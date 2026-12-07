@@ -14365,6 +14365,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14704,6 +14715,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14867,6 +14889,42 @@ receiver uses all of it. Each byte, on the other hand, costs time on a slow link
 <p>The Rust <code>flatbuffers</code> crate builds without <code>std</code>, but its builder and its verifier keep <code>Vec</code>s, so it needs an
 allocator. Reading a buffer that has passed the verifier needs none. <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> reads and writes without an
 allocator. A writer fills a buffer the caller gives it, and a reader borrows strings and lists from the received buffer.</p>
+<h2 id="types-and-the-shape-of-an-api">Types and the shape of an API<a class="headerlink" href="#types-and-the-shape-of-an-api" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>FlatBuffers</th>
+<th>ShrinkWrap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Types</td>
+<td>8- to 64-bit integers, floats, an 8-bit <code>bool</code>, strings, vectors, fixed arrays inside structs, enums and unions of tables; no maps, generics, bounds or units</td>
+<td>Integers of any width up to 64 bits and 128-bit ones, <code>f32</code>, <code>f64</code>, strings, lists, fixed arrays, <code>Option</code>, <code>Result</code>, tuples, structs, enums with data, generics and recursive types; <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> and units in the type; no map type</td>
+</tr>
+<tr>
+<td>Maps</td>
+<td>A vector sorted by a <code>key</code> field, searched with a binary search</td>
+<td>None: a list of pairs; in an API, a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a></td>
+</tr>
+<tr>
+<td>Identity of an API</td>
+<td>An optional 4-byte file identifier, checked by the verifier; <code>flatc --conform</code> checks a schema change at build time</td>
+<td>Nothing in a value's bytes; the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> checks a change at build time</td>
+</tr>
+<tr>
+<td>Shared interfaces</td>
+<td><code>include</code> and namespaces; no inheritance</td>
+<td>Types of any crate, such as <code>ww_si</code>'s units and <code>ww_version</code>'s versions</td>
+</tr>
+</tbody>
+</table>
+<p>A FlatBuffers vector sorted by its <code>key</code> field is searched in place, without decoding it. <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> has no map
+type, and a reader walks a list of pairs one by one.</p>
+<p>A <code>bool</code> takes a byte in FlatBuffers and a bit in ShrinkWrap. FlatBuffers has no integers between its fixed sizes, while
+ShrinkWrap writes a <code>U12</code> in exactly 12 bits.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>FlatBuffers fits large data that is read in parts, such as files, caches and shared memory. It also fits messages
 between programs on computers, where size matters less than read speed.</p>
@@ -14880,7 +14938,7 @@ without an allocator. In WireWeaver it carries every call, reply and <a aria-des
 <li>Rust: <a href="https://flatbuffers.dev/languages/rust/">https://flatbuffers.dev/languages/rust/</a></li>
 <li>White paper: <a href="https://flatbuffers.dev/white_paper/">https://flatbuffers.dev/white_paper/</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div></div>
 
 
 
@@ -14973,7 +15031,7 @@ without an allocator. In WireWeaver it carries every call, reply and <a aria-des
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

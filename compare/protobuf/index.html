@@ -14284,6 +14284,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14704,6 +14715,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14881,6 +14903,42 @@ strings and bytes from the buffer without an allocator.</p>
 <p><a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> reads strings and lists where they lie in the received buffer and writes into a buffer the caller gives
 it. The size limits that nanopb keeps in its options file are part of the Rust types. A <code>MaxLen&lt;String, 64&gt;</code>, for
 example, holds a string of at most 64 bytes.</p>
+<h2 id="types-and-the-shape-of-an-api">Types and the shape of an API<a class="headerlink" href="#types-and-the-shape-of-an-api" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Protocol Buffers</th>
+<th>ShrinkWrap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Types</td>
+<td>32- and 64-bit integers in several encodings, <code>float</code>, <code>double</code>, <code>bool</code>, <code>string</code>, <code>bytes</code>, lists, maps, <code>oneof</code>, nested and recursive messages; no 8- or 16-bit integers, fixed arrays, generics, bounds or units</td>
+<td>Integers of any width up to 64 bits and 128-bit ones, <code>f32</code>, <code>f64</code>, strings, lists, fixed arrays, <code>Option</code>, <code>Result</code>, tuples, structs, enums with data, generics and recursive types; <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> and units in the type; no map type</td>
+</tr>
+<tr>
+<td>Maps</td>
+<td><code>map&lt;K, V&gt;</code> with integer or string keys</td>
+<td>None: a list of pairs; in an API, a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a></td>
+</tr>
+<tr>
+<td>Identity of an API</td>
+<td>Field numbers only; <code>Any</code> names a type with a URL</td>
+<td>Nothing in a value's bytes; the <a aria-describedby="vz-card-term-api-hash-7b87e7" class="vz-ref vz-term" data-vz-card="vz-card-term-api-hash-7b87e7" href="/glossary/#term-api-hash">API hash</a> names an API's revision</td>
+</tr>
+<tr>
+<td>Shared interfaces</td>
+<td>Well-known types such as <code>Timestamp</code>, <code>Duration</code> and <code>Any</code>; Google's common protos</td>
+<td>Types of any crate, such as <code>ww_si</code>'s units and <code>ww_version</code>'s versions</td>
+</tr>
+</tbody>
+</table>
+<p>Protobuf's integers start at 32 bits, and a value's range or unit lives in a comment, as in <code>google.type.LatLng</code>.
+<a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> has integers of every width, and a <code>Fixed</code> carries its unit and its bounds in the type.</p>
+<p>Protobuf has a map type and ShrinkWrap does not: a list of pairs takes its place. In an API, a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a> gives
+items that a host finds by a key.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>Protobuf fits data that many languages and teams share, where its generators, its tools and its JSON mapping matter. Its
 field numbers also fit schemas whose fields come and go often.</p>
@@ -14898,7 +14956,7 @@ WireWeaver's units and bounds, which protobuf has no way to state.</p>
 <li>femtopb: <a href="https://docs.rs/femtopb/latest/femtopb/">https://docs.rs/femtopb/latest/femtopb/</a></li>
 <li>buf breaking: <a href="https://buf.build/docs/breaking/">https://buf.build/docs/breaking/</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div></div>
 
 
 
@@ -14991,7 +15049,7 @@ WireWeaver's units and bounds, which protobuf has no way to state.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

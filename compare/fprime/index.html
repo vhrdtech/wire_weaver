@@ -14579,6 +14579,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14702,6 +14713,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#types-and-the-shape-of-an-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14770,8 +14792,8 @@
 <p>F Prime, written F´, is a framework for flight software from NASA's Jet Propulsion Laboratory. It runs on CubeSats,
 small spacecraft and instruments, and <abbr title="Jet Propulsion Laboratory of NASA">JPL</abbr> lists the Mars helicopter Ingenuity among its projects. Of the frameworks in
 this section, F Prime is the closest to WireWeaver in what a device offers to the ground. Commands, telemetry channels,
-events and parameters correspond to <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> values, logs and settings. The two differ in how the ground learns
-the device's model and in how the model changes.</p>
+events and parameters correspond to <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> values, logs and settings. The two differ in how the
+ground learns the device's model and in how the model changes.</p>
 <h2 id="what-each-one-is">What each one is<a class="headerlink" href="#what-each-one-is" title="Permanent link">&para;</a></h2>
 <p>An F Prime system is a set of components connected through typed ports, and the graph of them is a topology. You
 describe components, ports and types in <abbr title="F Prime Prime, the modeling language of F Prime">FPP</abbr>, F Prime's modeling language. Its tools generate C++ classes and a JSON
@@ -14793,7 +14815,7 @@ keep its model in flash and send it on request.</p>
 <tr>
 <td>Definition</td>
 <td><abbr title="F Prime Prime, the modeling language of F Prime">FPP</abbr> models of components, ports and topologies</td>
-<td>A Rust trait</td>
+<td>A Rust trait and Rust types</td>
 </tr>
 <tr>
 <td>Firmware language</td>
@@ -14861,10 +14883,10 @@ keep its model in flash and send it on request.</p>
 <p>An F Prime command answers with a status: done, invalid opcode, validation error, busy and a few more. Data that a
 command produces comes back separately, as an event or a telemetry value. This fits operations over a slow and
 intermittent link, where an operator sends a command and watches its effects later.</p>
-<p>A WireWeaver <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returns its result in the reply, with its own type and its own error type. Telemetry is a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>
-that the host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a>. Its type carries its unit and its bounds, so the host knows that a value is in millivolts and
-can never exceed 3300. F Prime keeps limits on the ground as alarm levels, and units stay in the format string and the
-documentation.</p>
+<p>A WireWeaver <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returns its result in the reply, with its own type and its own error type. Telemetry is a
+<a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> that the host <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a>. Its type carries its unit and its bounds, so the host knows that a value is in
+millivolts and can never exceed 3300. F Prime keeps limits on the ground as alarm levels, and units stay in the format
+string and the documentation.</p>
 <h2 id="the-dictionary-and-the-devices-model">The dictionary and the device's model<a class="headerlink" href="#the-dictionary-and-the-devices-model" title="Permanent link">&para;</a></h2>
 <p>F Prime's dictionary is a file built with the flight software. The ground must load the dictionary of exactly the build
 that is flying. Its metadata records the framework and project versions for an operator to compare. Command opcodes and
@@ -14874,6 +14896,60 @@ channel ids are numbers fixed in the model.</p>
 items, types, units and documentation without the API crate. A build without it saves that flash.</p>
 <p>The two ends also compare <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> lines when they connect, so a host refuses a device it cannot talk to. The
 <code>ww api check</code> command compares each change with the saved <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and names the version bump it needs.</p>
+<h2 id="types-and-the-shape-of-an-api">Types and the shape of an API<a class="headerlink" href="#types-and-the-shape-of-an-api" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>F Prime</th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Types</td>
+<td>8- to 64-bit integers, <code>F32</code>, <code>F64</code>, <code>bool</code>, strings with a maximum size, fixed arrays, structs, enums; no unions, optional values or variable-length lists</td>
+<td>Integers of any width up to 64 bits and 128-bit ones, <code>f32</code>, <code>f64</code>, strings, lists, fixed arrays, <code>Option</code>, <code>Result</code>, tuples, structs, enums with data, generics and recursive types; <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> and units in the type; no map type</td>
+</tr>
+<tr>
+<td>Many instances of one interface</td>
+<td>Component instances, each with a base id added to its command, event and channel ids; port arrays</td>
+<td>An <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of traits, properties, streams or sinks, such as <code>port[]</code>; the device checks each index before a handler runs</td>
+</tr>
+<tr>
+<td>Items found by a key</td>
+<td>Numeric ids for commands, channels, events and parameters</td>
+<td>A <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a>: elements found by any key without a float; the client caches each key's index</td>
+</tr>
+<tr>
+<td>APIs attached at run time</td>
+<td>None: the topology is fixed when the software is built</td>
+<td>A <a aria-describedby="vz-card-term-mount-slot-e791ae" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-slot-e791ae" href="/glossary/#term-mount-slot">mount slot</a>: an API served by another process or a loaded module, learned at run time</td>
+</tr>
+<tr>
+<td>Identity of an API</td>
+<td>Framework and project versions in the dictionary; no hash</td>
+<td>The <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a>, checked at link setup, and the <a aria-describedby="vz-card-term-api-hash-7b87e7" class="vz-ref vz-term" data-vz-card="vz-card-term-api-hash-7b87e7" href="/glossary/#term-api-hash">API hash</a>, 8 bytes of <abbr title="Secure Hash Algorithm">SHA</abbr>-256 over the API's description</td>
+</tr>
+<tr>
+<td>Shared interfaces</td>
+<td>Framework components such as the command dispatcher and the parameter database, reused across missions</td>
+<td>Traits of any crate, attached with <code>ww_impl!</code>; the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s traits have <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait paths</a>, so tools find them on any device</td>
+</tr>
+<tr>
+<td>Errors</td>
+<td>A command response code such as <code>VALIDATION_ERROR</code>; events with a severity</td>
+<td>Each method's own error type, <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> such as <code>Busy</code>, and framework errors that name where they arose</td>
+</tr>
+</tbody>
+</table>
+<p>F Prime reuses components, not interfaces. A mission instantiates the framework's command dispatcher, telemetry channel
+and parameter database, and each instance gets a base id. The ids of all instances form one flat numeric space, fixed
+when the software is built. A WireWeaver API attaches traits from other crates by path. Tools find the
+<a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s traits on any device by their <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait paths</a>.</p>
+<p>F Prime has no union, optional value or variable-length list, and a command returns only a status code such as
+<code>VALIDATION_ERROR</code>. A WireWeaver <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returns its own type, which can be an enum with data, a list or an <code>Option</code>.
+It also has its own error type.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>F Prime fits flight software: a whole spacecraft or instrument built from components, on links where <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> framing is
 required. It brings rate groups, command sequencing, file transfer and a ground system that missions have flown.</p>
@@ -14891,7 +14967,7 @@ device can also sit inside a larger system as one of its parts.</p>
 <li>Supported platforms: <a href="https://fprime.jpl.nasa.gov/latest/docs/user-manual/framework/supported-platforms/">https://fprime.jpl.nasa.gov/latest/docs/user-manual/framework/supported-platforms/</a></li>
 <li>The 2018 SmallSat paper: <a href="https://digitalcommons.usu.edu/smallsat/2018/all2018/328">https://digitalcommons.usu.edu/smallsat/2018/all2018/328</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
 
 
 
@@ -14968,7 +15044,7 @@ device can also sit inside a larger system as one of its parts.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

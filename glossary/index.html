@@ -14603,6 +14603,8 @@
 links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-api-crate"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on. <a href="../../basic/first_device/">More</a></p>
 
+<p class="vz-gloss" id="term-api-hash"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it. <a href="../../api/introspection/">More</a></p>
+
 <p class="vz-gloss" id="term-api-model"><strong>API model</strong>: The encoding of requests and events that every generated server and client speaks, defined by <code>ww_client_server</code>; its version travels in <code>DeviceInfo</code>, and a new major version of it breaks every API. <a href="../../evolution/versions/">More</a></p>
 
 <p class="vz-gloss" id="term-api-trait"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits. <a href="../../basic/first_device/">More</a></p>
@@ -15018,7 +15020,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796665092">wire_weaver 0.6.0 · cf8259c · built 2026-12-07 17:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

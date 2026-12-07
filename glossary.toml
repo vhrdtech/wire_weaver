@@ -7,6 +7,12 @@ short = "A `no_std` crate holding an API trait and its types, which the firmware
 chapter = "../basic/first_device/"
 
 [[term]]
+name = "API hash"
+forms = ["API hashes"]
+short = "The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it."
+chapter = "../api/introspection/"
+
+[[term]]
 name = "API model"
 short = "The encoding of requests and events that every generated server and client speaks, defined by `ww_client_server`; its version travels in `DeviceInfo`, and a new major version of it breaks every API."
 chapter = "../evolution/versions/"

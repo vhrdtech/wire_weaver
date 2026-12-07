@@ -529,6 +529,19 @@ nav = [
     { "Articles" = [
             { "Everything Series" = "articles/series.md" }
         ]
+    },
+    { "Comparisons" = [
+            "compare/index.md",
+            "compare/binder.md",
+            "compare/protobuf.md",
+            "compare/grpc.md",
+            "compare/capnproto.md",
+            "compare/flatbuffers.md",
+            "compare/postcard.md",
+            "compare/erpc.md",
+            "compare/mavlink.md",
+            "compare/ble_gatt.md"
+        ]
     }
 ]
 

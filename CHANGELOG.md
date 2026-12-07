@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book: a Comparisons section, one page each for Binder, protobuf, gRPC, Cap'n Proto, FlatBuffers, postcard-rpc, eRPC, MAVLink and GATT (DOC-22).
 - `source_bundle!()` builds on an API with a `mount!` slot, `ww_version`'s definitions in-line (EVO-93); see `wire_weaver_core`.
 - `ww_device::mount::ModelModule` serves a mount slot from a model built at run time, its values in a table (SRV-92); see `ww_device`.
 - Breaking: `#[track(state, dims(..))]` records a stream as a state track, each item in force until the next; model format 0.9.0 (API-74); see `ww_self`, `wire_weaver_core`.

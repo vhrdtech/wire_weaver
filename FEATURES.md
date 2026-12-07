@@ -2410,6 +2410,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_si`, `ww_numeric`, `ww_date_time`, `ww_version`) runs on compiled examples, with bytes and outputs from `book_*`
   tests of ww_base and from `tests/quantities` and `tests/customary`. In a page copied by `ww_book`, `--8<--
   "@book/path:section"` includes a file of this repository.
+- ✅ **DOC-22 Comparison pages** — The book's Comparisons section sets WireWeaver beside Binder, Protocol Buffers,
+  gRPC, Cap'n Proto, FlatBuffers, postcard-rpc, eRPC, MAVLink and Bluetooth GATT: one page each, with a side-by-side
+  table, the differences that matter when choosing, and the other project's sources (`docs/compare/`).
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`
@@ -2417,6 +2420,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   figure shown as an image, with a colour or font, or without a label. `[figure_waivers]` in `book_checks.toml` lists
   the hand-drawn figures not redrawn yet and only shrinks. Done: the call path, the four generated figures, and the
   figures of the sensor, instrument and API-change chapters. Open: the remaining hand-drawn figures.
+- 📋 **DOC-23 Figures on the comparison pages** — Each page of `docs/compare/` explains in prose how the other format
+  or framework differs and has no figure. Done looks like a generated figure per page where bytes differ, such as one
+  message from `examples/compare_wire_formats` laid out in both formats, drawn by `book_outputs::svg::Svg` from a real
+  run.
 - 🚧 **DOC-17 Book chapters built on the examples** — Each chapter runs on one example device, shows code only as
   includes of marked sections of compiled sources, and shows output (a `ww` transcript, a Python run) written by a
   golden test into `docs/generated/`. Missing: the other chapters of the outline. Done:

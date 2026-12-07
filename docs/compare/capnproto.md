@@ -1,0 +1,77 @@
+---
+level: basic
+---
+
+# WireWeaver and Cap'n Proto
+
+Cap'n Proto is a data format and a remote procedure call system. Its messages are laid out in memory as they travel, so
+a reader uses them without a decoding step. Its RPC system passes references to remote objects and lets a caller chain
+calls on results that have not arrived yet. Both it and WireWeaver read data in place and let schemas grow. They differ
+in what they spend bytes on and in where their RPC can run.
+
+## What each one is
+
+A Cap'n Proto schema declares structs, enums and interfaces in its own language, with every field numbered `@0`, `@1`
+and so on. The encoding is built from 8-byte words. Each struct has a data section of fixed-width fields, and a section
+of 64-bit pointers to its strings, lists and nested structs. An optional packing step removes zero bytes for links where
+size matters.
+
+A WireWeaver API is a Rust trait. One macro generates the device's [[server]] and the host's [[client]] from it.
+[[ShrinkWrap]] encodes the values. It packs bits and writes numbers at their declared width. It keeps the lengths of
+strings and lists as 4-bit nibbles at the back of the buffer.
+
+## Side by side
+
+| | Cap'n Proto | WireWeaver |
+|---|---|---|
+| Definition | A `.capnp` schema | A Rust trait |
+| Encoding | 8-byte words, fixed-width fields, 64-bit pointers; optional packing | ShrinkWrap: bits packed, variable lengths as nibbles |
+| Reading | In place, through pointers checked as they are followed | In place, walking from the front |
+| Optional fields | None: every primitive field takes its space | `Option<T>` costs one bit when absent |
+| Adding fields | New fields with the next number; older code ignores them | Fields appended with a default; older code skips them |
+| RPC model | Interfaces passed as object references, promise pipelining | Methods, properties and streams addressed by path |
+| RPC on a microcontroller | The Rust RPC crate needs `std` | The server runs in `no_std` without an allocator |
+| Transport | Any two-way byte stream | USB, RTT, UDP, WebSocket, and byte streams on a PC |
+| Introspection | Schemas compiled into the program; no schema sent at run time | The device sends its [[API model]] |
+| Security | Capabilities: holding a reference grants the right to call it | None on device links; services on a PC have an [[authorization hook]] |
+| Languages | C++, Rust and many others | Rust; Python and the `ww` tool without generated code |
+
+## What the bytes are spent on
+
+Cap'n Proto's layout matches the layout of a struct in memory: integers at their full width, aligned to their size, with
+pointers between the parts. That is what makes reading free of a decoding step. Its own documentation names the cost:
+fixed-width integers, unset fields and padding take space, and packing brings the size back near protobuf's.
+
+[[ShrinkWrap]] spends its bytes the other way round. A `bool` takes one bit, an absent `Option` one bit, and a number
+can be given the exact width its values need. A reader walks the message from the front instead of following pointers,
+so it reads fields in order rather than any field directly. For a device that sends small messages over a 64-byte USB
+packet or an 8-byte CAN [[frame]], the bytes cost more than the walk.
+
+## Remote objects and resource paths
+
+In Cap'n Proto, an interface reference is a value. A method can return a new object, and the caller can pass it on
+to a third party. The caller can even call the new object before the call that created it has returned. This promise
+pipelining saves a round trip for each step of a chain. The references also carry the security model: only a holder of a
+reference can call the object behind it.
+
+A WireWeaver device exposes one tree of [[resources]], fixed when the firmware is built. A [[request]] names a resource
+by its path, such as the second channel's gain, rather than by a reference handed out earlier. This fits a device whose
+parts are fixed in hardware. The device also never has to track references that hosts hold.
+
+## Which one fits
+
+Cap'n Proto fits services on computers that pass large messages and many calls. There, reading without a decoding step
+saves time, and promise pipelining saves round trips. Its capabilities fit systems where access control between parties
+matters.
+
+WireWeaver fits a microcontroller that serves its API over a small link. It keeps messages small and keeps the
+[[server]] free of an allocator and of reference tracking.
+
+## Sources
+
+- Cap'n Proto overview: <https://capnproto.org/>
+- Encoding: <https://capnproto.org/encoding.html>
+- Schema language and evolution rules: <https://capnproto.org/language.html>
+- RPC protocol, pipelining and security: <https://capnproto.org/rpc.html>
+- Frequently asked questions, on optional fields and size: <https://capnproto.org/faq.html>
+- Rust implementation: <https://github.com/capnproto/capnproto-rust>

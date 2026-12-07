@@ -135,3 +135,5 @@ grow. A marker on each of those types would add a bit each to the ASN.1 sizes.
   [[ShrinkWrap]] bytes and reads them bit by bit.
 - [Wire sizes compared](../examples/wire_sizes.md) in the Reference lists every message, every format's setting and
   the bytes of each encoding.
+- [Comparisons](../compare/index.md) sets WireWeaver beside other formats and frameworks one at a time, such as
+  protobuf, gRPC, postcard-rpc and Bluetooth GATT.

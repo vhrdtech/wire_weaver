@@ -41,7 +41,7 @@ mechanism without a figure.
 
 The badge above a page's title comes from its front matter and is drawn by [`overrides/partials/level.html`]. The
 navigation reads as one book in four parts, Introduction, Basic, Advanced and Nomicon, each holding pages of one
-level. The Reference and the Articles follow, outside that order. `just book-check` checks the frame from
+level. The Reference, the Articles and the Comparisons follow, outside that order. `just book-check` checks the frame from
 `book_checks.toml`:
 
 - A page has a level: `level: basic`, `level: advanced` or `level: nomicon`.

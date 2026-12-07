@@ -1,0 +1,96 @@
+---
+level: basic
+---
+
+# WireWeaver and Binder
+
+Binder is the inter-process communication system of Android. Apps, system services and hardware drivers call each other
+through it, and a kernel driver carries every call from one process to another. Its design comes from OpenBinder, which
+ran on BeOS and Palm OS before Android adopted it. Binder and WireWeaver both generate code from an interface definition
+and both let that interface grow, but they connect different things. Binder connects processes on one Linux kernel, and
+WireWeaver connects a host to a device over a link.
+
+## What each one is
+
+A Binder interface is written in AIDL, the Android Interface Definition Language, and generated for Java, C++ or Rust. A
+call goes into the kernel driver, which copies the request once, straight into memory that the receiving process has
+mapped. A thread from the receiver's pool runs the call, and the caller waits for the reply unless the method is
+`oneway`. Calls can also pass references to objects and file descriptors from one process to another.
+
+A WireWeaver API is a Rust trait with [[method]], [[property]], [[stream]] and [[sink]] items. One macro generates the
+device's [[server]] and the host's [[client]]. The server runs in `no_std` Rust without an allocator, and the messages
+travel over USB, a network or a [[debug probe]] in [[ShrinkWrap]], WireWeaver's [[wire format]].
+
+## Side by side
+
+| | Binder | WireWeaver |
+|---|---|---|
+| Purpose | Calls between processes on one device | Calls between a host and a device, or between programs on a PC |
+| Where the server runs | Linux with the Binder driver, which needs an MMU | A microcontroller, `no_std` and without an allocator; also a PC |
+| Definition | AIDL files | A Rust trait |
+| Generated code | Java, C++ and Rust | Rust; Python and the `ww` tool need no generated code |
+| Transport | The kernel driver, one copy; Binder RPC over sockets and vsock | USB, RTT, UDP, WebSocket; TCP and local sockets on a PC |
+| Calls | Methods, waiting or `oneway` | Methods, properties with get, set and observe, streams and sinks |
+| Object references | Passed between processes, reference counted, with death notifications | None: every [[resource]] has a fixed path in the API's tree |
+| File descriptors and shared memory | Passed in calls | None |
+| Encoding | Parcel: fields in order, each padded to 4 bytes | ShrinkWrap: bits packed, lengths as 4-bit nibbles at the back |
+| Message size | A 1 MB buffer per process, shared by all calls in progress | Bounded by the device's buffers; the [[framer]] splits large messages |
+| Versioning | Stable AIDL: frozen versions, append-only changes, a hash per version | [[wire version]] lines checked at connection, append-only changes, saved [[snapshot]] files |
+| Introspection | The interface's name, version and hash | The device sends its [[API model]], with types, docs and units |
+| Security | The kernel tells the server the caller's user id; SELinux checks every call | None on device links; services on a PC see the caller's user id and have an [[authorization hook]] |
+
+## Objects and paths
+
+Binder's central idea is the object reference. A method can take or return an interface, and the receiving process
+gets a handle that it can call. The handle can travel on to a third process, and the kernel counts the references to it.
+When the process behind a handle dies, the holders get a death notification. A handle also acts as a token: a service
+can hand one out, and only the processes that hold it can call it.
+
+A WireWeaver device has no objects to hand out. Its API is one tree of [[resources]], fixed when the firmware is built.
+A [[request]] names a resource by its path, such as the gain of the second channel. The device never tracks which host
+holds what. This fits hardware whose parts do not come and go.
+
+## How interfaces grow
+
+Both systems let an interface grow while old code keeps working. Both check this when the code is built. Stable AIDL
+freezes each released version of an interface into an `aidl_api` folder with its hash. The build then accepts only
+changes that append, such as methods at the end and parcelable fields at the end with a default.
+
+A structured parcelable starts with its size, so an old reader skips the fields that it does not know. An old server
+answers a new method with `UNKNOWN_TRANSACTION`, and a client can ask for the server's version first.
+
+WireWeaver follows the same plan. An [[evolvable]] struct stores its size, and new fields go at its end with a default.
+`ww api check` compares an API with its saved [[snapshot]] and names the version bump that each change needs.
+
+At [[connection]], the [[link layer]] compares the [[wire versions]] of the two ends and refuses ends from different
+lines. A client also knows what an older device lacks, and refuses such a call before sending it.
+[Versions](../evolution/versions.md) explains the rules.
+
+## Binder away from Android
+
+Binder RPC carries the Binder protocol over Unix sockets, vsock and TCP. Android's virtualization framework uses it
+between virtual machines, and libbinder also builds for plain Linux and the Trusty secure OS. All of these still need a
+Linux-class system. Binder has no implementation for microcontrollers.
+
+## Which one fits
+
+Binder fits calls between processes on one Linux system, where its object references, file descriptor passing and
+kernel-checked caller identity matter. On Android it is the standard way to talk to system services and hardware.
+
+WireWeaver fits a device that a host reaches over a link. Its API can be mostly data, such as values to [[observe]],
+[[streams]] of samples and settings, next to [[method]] calls. It keeps the firmware small and lets tools read the API
+from the device.
+
+## Sources
+
+- Binder overview: <https://source.android.com/docs/core/architecture/ipc/binder-overview>
+- Binder IPC, device nodes and priority inheritance: <https://source.android.com/docs/core/architecture/hidl/binder-ipc>
+- The AIDL language and its generated code: <https://source.android.com/docs/core/architecture/aidl/aidl-language>, <https://source.android.com/docs/core/architecture/aidl/aidl-backends>
+- Stable AIDL and versioning: <https://source.android.com/docs/core/architecture/aidl/stable-aidl>
+- `IBinder` reference: <https://developer.android.com/reference/android/os/IBinder>
+- `Parcel` reference: <https://developer.android.com/reference/android/os/Parcel>
+- `Binder` reference: <https://developer.android.com/reference/android/os/Binder>
+- Transaction size limit: <https://developer.android.com/reference/android/os/TransactionTooLargeException>
+- Binder in the Android Virtualization Framework: <https://source.android.com/docs/core/virtualization/microdroid>
+- The Rust Binder driver in Linux: <https://rust-for-linux.com/android-binder-driver>
+- OpenBinder documentation: <http://www.angryredplanet.com/~hackbod/openbinder/docs/html/main.html>

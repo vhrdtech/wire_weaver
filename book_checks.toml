@@ -7,7 +7,7 @@
 # `[figure_waivers]`: figures not yet drawn with the classes of vz-figures.css, from the repository root, with the
 # task that redraws them. A figure redrawn drops its line; the list may only shrink.
 
-outside = ["Reference", "Articles"]
+outside = ["Reference", "Articles", "Comparisons"]
 logos = [
     "docs/assets/wire_weaver_logo.svg",
     "docs/assets/wire_weaver_logo-dark.svg",

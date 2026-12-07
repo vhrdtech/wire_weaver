@@ -331,7 +331,7 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   (``### `ww_repr = <repr>` (enums only)`` is `#ww_repr-repr-enums-only`); grep the built `site/` if unsure.
 - A new page needs a reading level in its front matter (`level: basic`, `advanced` or `nomicon`, `docs/intro/reading.md`, for writers `docs/reference/for_writers.md`)
   and an entry in `zensical.toml`'s `nav`, in the part of its level (Introduction and Basic, Advanced, Nomicon;
-  Reference and Articles outside that order). `just book-check` (`book_checks.toml`, also in `just test`) fails a
+  Reference, Articles and Comparisons outside that order). `just book-check` (`book_checks.toml`, also in `just test`) fails a
   step down, a page without a level, a page listed twice and a generated file no page includes.
 - Code on a page is an include of a marked section of a compiled source (`// --8<-- [start:NAME]`, `--8<--
   "path:NAME"`); only a Nomicon page may show a sketch (`title="sketch: ..."`). A page not rewritten yet keeps its

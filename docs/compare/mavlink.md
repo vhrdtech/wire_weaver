@@ -97,10 +97,14 @@ The [[standard library]]'s traits serve the same purpose in WireWeaver, at any p
 | Flow control | Message rates set by command; a radio reports its free buffer space | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | 255-byte payloads; files go through MAVLink FTP in parts of about 239 bytes | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | `PARAM_REQUEST_LIST` asks for every parameter, and each comes back in a message of its own; one command per message | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | No: one message per packet, and PX4 writes each packet by itself | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None defined | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
 
-MAVLink resends a command until an ACK arrives and counts the attempts in the command. A WireWeaver
-client sends a call once and reports a timeout to the caller, which decides whether to call again. MAVLink sets each message's rate by command,
-and a WireWeaver host [[observes]] a property with its own mode and rate.
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
+
+MAVLink resends a command until an ACK arrives and counts the attempts in the command. A WireWeaver client sends a call
+once and reports a timeout to the caller, which decides whether to call again. MAVLink sets each message's rate by
+command, and a WireWeaver host [[observes]] a property with its own mode and rate.
 
 ## Metadata, languages and tools
 

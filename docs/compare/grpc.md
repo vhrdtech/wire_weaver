@@ -92,6 +92,10 @@ reports its [[wire version]] and its [[API hash]] when the link is set up.
 | Flow control | HTTP/2 flow control per stream: the receiver's reads open the window, and a writer waits while it is full | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | A receive limit per message, 4 MB by default in the C# implementation; nothing splits a larger message, so a stream carries it in parts | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | One call per stream; many calls share one HTTP/2 connection at the same time | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | Write buffers put HTTP/2 frames of many calls into one socket write; no timer, and TCP_NODELAY is set | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None in gRPC; HTTP/2 deprecated its own priority frames | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 gRPC and a WireWeaver service on a PC both send the deadline with the request and stop a handler on a
 cancel. A WireWeaver device gets neither, so its handlers stay small, and the client keeps the timeout. HTTP/2 slows

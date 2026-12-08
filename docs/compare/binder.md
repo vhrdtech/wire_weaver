@@ -101,6 +101,10 @@ reconnects learns the API again before it calls.
 | Flow control | None for calls; bulk data goes through a fast message queue in shared memory, in C++ only | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | A 1 MB transaction buffer shared by every call of the process in flight; a larger call fails | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | One call per transaction; `oneway` calls return without waiting for a reply | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | No packets: one transaction per call | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None in the call; Android kernels pass the caller's thread priority to the thread that serves it | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 Binder calls block without a deadline, and a caller cancels nothing on the wire. Android passes a
 `CancellationSignal` object for operations that the service may cancel. WireWeaver cancels when a call's future is

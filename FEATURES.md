@@ -2416,7 +2416,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sources (`docs/compare/`). A second table per page compares types, instances, keys, run-time attachment, API
   identity, shared interfaces and errors. Two more per page compare calls over time (timeouts, cancel, flow control,
   large data, several items in one request) and metadata, languages, tools and maturity; `at_a_glance.md` holds
-  all frameworks in two tables.
+  all frameworks in two tables, and `framing.md` compares packing, splitting, time windows and priority.
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`

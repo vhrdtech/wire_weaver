@@ -96,6 +96,10 @@ request. A WireWeaver [[array]] declares the items once for all channels, and th
 | Flow control | Topics without flow control; a full subscription queue on the host drops messages | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Set by each transport's buffers; a frame too long is an error | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | One request per frame; several can be in flight, told apart by their sequence numbers | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | No: one message per frame, COBS on serial and one bulk transfer on USB | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 postcard-rpc and WireWeaver both run on embassy with Rust on both ends. postcard-rpc leaves timeouts to
 the caller and has no flow control on topics. WireWeaver gives each call a timeout and each [[stream]] a flow control

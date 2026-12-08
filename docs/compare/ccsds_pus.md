@@ -103,6 +103,10 @@ edition, and the ground must load the database that matches the flight software.
 | Flow control | None in PUS; a mission's link layer and its ground system limit what is sent | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | ST[13] splits a large packet into parts; files go over CFDP or another file protocol below ST[23] | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | ST[20] reports or sets several parameters in one telecommand; ST[3] groups many parameters into one housekeeping report | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | Space Packets fill fixed-length telemetry frames sent at a constant rate; idle data fills the gaps | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | Virtual channels share the link in an order each mission chooses; telecommand bypass frames skip retransmission, not the queue | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 PUS reports each stage of a command: accepted, started, progressed and completed. Each report is asked for
 by a bit in the command, and the ground system waits for each within a window. A WireWeaver call has a single

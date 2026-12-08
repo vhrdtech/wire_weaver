@@ -7,6 +7,7 @@ level: basic
 This page puts every framework of the comparison pages into two tables, one row each. The cells are short, so each row
 links to its page, where the full comparison and the sources are. The first table says what each framework is and how
 it names an API. The second says how calls behave over time and which languages each framework reaches.
+[Packing messages into packets](framing.md) has a third table, on how each framework fills its packets.
 
 ## What each one is and its identity
 

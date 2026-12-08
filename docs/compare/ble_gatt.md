@@ -92,6 +92,10 @@ declarations of services and characteristics, so a changed value layout behind t
 | Flow control | One request at a time per bearer, and an indication waits for its confirmation; notifications are not acknowledged | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Values up to 512 bytes, read and written in parts larger than the MTU of 23 bytes or what both sides agree | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | Read Multiple reads several values in one request; prepared writes queue several writes, then one request carries them out together | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | One ATT message per L2CAP packet; several packets go in one connection event, the link's time window | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None in ATT; one request at a time per bearer, several bearers with Enhanced ATT since Bluetooth 5.2 | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 GATT allows one request at a time per bearer, and a request that takes 30 seconds ends the bearer. A
 WireWeaver client sends many requests at once, each with its own timeout. GATT values stop at 512 bytes, while a

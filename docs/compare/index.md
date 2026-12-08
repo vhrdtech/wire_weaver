@@ -10,7 +10,9 @@ choose. Further tables compare the types and the parts of an API, how calls beha
 languages, tools and maturity of each. The pages are meant for an engineer who knows one of the two and wants to place
 the other.
 
-[All frameworks at a glance](at_a_glance.md) puts every framework into two tables, one row each.
+[All frameworks at a glance](at_a_glance.md) puts every framework into two tables, one row each. [Packing messages
+into packets](framing.md) compares how each framework packs small messages, splits large ones and treats urgent
+ones.
 
 Some pages compare whole frameworks: an interface definition, generated code and a way to make calls. Others compare
 data formats only, and there the comparison is with [[ShrinkWrap]], WireWeaver's [[wire format]]. Facts about the other

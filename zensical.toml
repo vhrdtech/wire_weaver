@@ -533,6 +533,7 @@ nav = [
     { "Comparisons" = [
             "compare/index.md",
             "compare/at_a_glance.md",
+            "compare/framing.md",
             "compare/binder.md",
             "compare/protobuf.md",
             "compare/grpc.md",

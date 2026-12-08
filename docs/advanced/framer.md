@@ -216,3 +216,5 @@ that were sent, in order unless a frame was corrupted.
 - [The framer on the wire](../nomicon/framer_head.md) has the bytes of every [[message head]] form and of the
   [[frame prefix]].
 - [Following a reboot](follow_reboot.md) keeps a host connected while the device starts again.
+- [Packing messages into packets](../compare/framing.md) compares the framer with how other frameworks pack, split
+  and prioritize messages.

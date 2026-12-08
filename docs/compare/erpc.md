@@ -96,6 +96,10 @@ name. The hash leaves doc comments out, so a changed comment changes nothing on 
 | Flow control | None: no streams, and each call blocks | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | 256-byte buffers by default; the framed transport takes frames up to 64 KB | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | One call per message; `oneway` functions return without waiting for a reply | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | No: one message per frame, behind a 6-byte header | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 eRPC keeps calls simple: each one blocks, and nothing cancels it. WireWeaver calls run side by side, each
 with its own timeout, and [[streams]] and [[sinks]] add flow control. eRPC sizes its buffers at build time, as

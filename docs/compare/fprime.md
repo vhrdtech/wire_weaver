@@ -93,6 +93,10 @@ It also has its own error type.
 | Flow control | A priority queue sends the next message only after the radio reports success; fixed-size buffers come from a buffer manager | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Files go up and down in packets; a file can reach 4 GiB | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | One command per packet; a command sequence on board runs many commands in order | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | ComAggregator packs packets into fixed-size frames, sent when full or on a rate-group tick | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | ComQueue serves events, files and telemetry by priority, changed by command; a full queue drops | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 F Prime commands carry no deadline, and timeouts live in the sequencer on board or in the ground system.
 A WireWeaver client keeps each call's timeout. F Prime's communications queue waits for the radio before it sends

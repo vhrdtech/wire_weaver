@@ -104,6 +104,10 @@ WireWeaver device reports its [[API hash]] at link setup, so a host knows the ex
 | Flow control | `-> stream` methods in C++ wait while the socket's send buffer is full; other languages leave flow control to the application | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | The reader stops at 64 MiB and a nesting depth of 64 by default; nothing splits a message | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | Independent calls go out without waiting, each a message of its own; promise pipelining chains dependent calls in one round trip | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | The C++ RPC holds messages until the end of the event loop's turn and writes them together; no timer | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | None | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 Cap'n Proto cancels a call when the caller drops its promise, as WireWeaver does when a call's future is
 dropped. Neither carries a deadline to a device. A Cap'n Proto `-> stream` method gives flow control in C++, while

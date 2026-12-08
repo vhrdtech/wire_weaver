@@ -116,6 +116,10 @@ type hash to each key, so that publishers and subscribers of different types nev
 | Flow control | Per publisher: drop or block when a queue is full, and seven priorities with a queue each | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Messages larger than a batch or the link's MTU travel in fragments | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | A query on a key expression with wildcards gets one reply per matching key; a put writes one key | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
+| Small messages in one packet | Batches of up to 64 KiB while the link pushes back, held 1 ms at most; `express` skips batching | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
+| Urgent traffic | Seven priorities, each with its own queue, served most urgent first | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+
+[Packing messages into packets](framing.md) compares how each framework fills its packets.
 
 Zenoh carries a query's timeout to the routers, as a WireWeaver client carries a deadline to a service on
 a PC. A Zenoh publisher chooses whether to drop or wait when its queue is full. A WireWeaver [[stream]] chooses

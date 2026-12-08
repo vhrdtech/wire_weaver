@@ -95,6 +95,7 @@ request. A WireWeaver [[array]] declares the items once for all channels, and th
 | Cancelling a call | None in the protocol | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | Topics without flow control; a full subscription queue on the host drops messages | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Set by each transport's buffers; a frame too long is an error | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | One request per frame; several can be in flight, told apart by their sequence numbers | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 postcard-rpc and WireWeaver both run on embassy with Rust on both ends. postcard-rpc leaves timeouts to
 the caller and has no flow control on topics. WireWeaver gives each call a timeout and each [[stream]] a flow control

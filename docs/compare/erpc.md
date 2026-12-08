@@ -95,6 +95,7 @@ name. The hash leaves doc comments out, so a changed comment changes nothing on 
 | Cancelling a call | None; a `oneway` function does not wait for a reply | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | None: no streams, and each call blocks | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | 256-byte buffers by default; the framed transport takes frames up to 64 KB | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | One call per message; `oneway` functions return without waiting for a reply | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 eRPC keeps calls simple: each one blocks, and nothing cancels it. WireWeaver calls run side by side, each
 with its own timeout, and [[streams]] and [[sinks]] add flow control. eRPC sizes its buffers at build time, as

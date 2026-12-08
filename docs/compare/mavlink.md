@@ -96,6 +96,7 @@ The [[standard library]]'s traits serve the same purpose in WireWeaver, at any p
 | Cancelling a call | `COMMAND_CANCEL`, still marked work in progress, answered with `MAV_RESULT_CANCELLED` | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | Message rates set by command; a radio reports its free buffer space | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | 255-byte payloads; files go through MAVLink FTP in parts of about 239 bytes | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | `PARAM_REQUEST_LIST` asks for every parameter, and each comes back in a message of its own; one command per message | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 MAVLink resends a command until an ACK arrives and counts the attempts in the command. A WireWeaver
 client sends a call once and reports a timeout to the caller, which decides whether to call again. MAVLink sets each message's rate by command,

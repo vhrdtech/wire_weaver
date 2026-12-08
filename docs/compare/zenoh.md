@@ -115,6 +115,7 @@ type hash to each key, so that publishers and subscribers of different types nev
 | Cancelling a call | Local only: the querier drops the query, and queryables never learn of it | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | Per publisher: drop or block when a queue is full, and seven priorities with a queue each | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Messages larger than a batch or the link's MTU travel in fragments | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | A query on a key expression with wildcards gets one reply per matching key; a put writes one key | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 Zenoh carries a query's timeout to the routers, as a WireWeaver client carries a deadline to a service on
 a PC. A Zenoh publisher chooses whether to drop or wait when its queue is full. A WireWeaver [[stream]] chooses

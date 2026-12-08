@@ -91,6 +91,7 @@ declarations of services and characteristics, so a changed value layout behind t
 | Cancelling a call | None, except that a client may drop the writes it has prepared | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | One request at a time per bearer, and an indication waits for its confirmation; notifications are not acknowledged | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | Values up to 512 bytes, read and written in parts larger than the MTU of 23 bytes or what both sides agree | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | Read Multiple reads several values in one request; prepared writes queue several writes, then one request carries them out together | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 GATT allows one request at a time per bearer, and a request that takes 30 seconds ends the bearer. A
 WireWeaver client sends many requests at once, each with its own timeout. GATT values stop at 512 bytes, while a

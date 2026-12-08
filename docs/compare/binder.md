@@ -100,6 +100,7 @@ reconnects learns the API again before it calls.
 | Cancelling a call | No cancel message; a `oneway` call does not wait, and a client learns of a dead service through a death notification | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | None for calls; bulk data goes through a fast message queue in shared memory, in C++ only | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | A 1 MB transaction buffer shared by every call of the process in flight; a larger call fails | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | One call per transaction; `oneway` calls return without waiting for a reply | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 Binder calls block without a deadline, and a caller cancels nothing on the wire. Android passes a
 `CancellationSignal` object for operations that the service may cancel. WireWeaver cancels when a call's future is

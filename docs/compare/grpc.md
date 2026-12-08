@@ -91,6 +91,7 @@ reports its [[wire version]] and its [[API hash]] when the link is set up.
 | Cancelling a call | A cancel resets the HTTP/2 stream, and the server learns of it; an expired deadline cancels too | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | HTTP/2 flow control per stream: the receiver's reads open the window, and a writer waits while it is full | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | A receive limit per message, 4 MB by default in the C# implementation; nothing splits a larger message, so a stream carries it in parts | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | One call per stream; many calls share one HTTP/2 connection at the same time | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 gRPC and a WireWeaver service on a PC both send the deadline with the request and stop a handler on a
 cancel. A WireWeaver device gets neither, so its handlers stay small, and the client keeps the timeout. HTTP/2 slows

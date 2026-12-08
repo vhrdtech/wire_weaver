@@ -102,6 +102,7 @@ edition, and the ground must load the database that matches the flight software.
 | Cancelling a call | No general cancel; ST[11] deletes a scheduled command, and some services abort their own work, such as a memory dump | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
 | Flow control | None in PUS; a mission's link layer and its ground system limit what is sent | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
 | Large data | ST[13] splits a large packet into parts; files go over CFDP or another file protocol below ST[23] | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+| Several items in one request | ST[20] reports or sets several parameters in one telecommand; ST[3] groups many parameters into one housekeeping report | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 
 PUS reports each stage of a command: accepted, started, progressed and completed. Each report is asked for
 by a bit in the command, and the ground system waits for each within a window. A WireWeaver call has a single

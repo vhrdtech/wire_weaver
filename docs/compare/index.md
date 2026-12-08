@@ -6,8 +6,11 @@ level: basic
 
 These pages compare WireWeaver with other frameworks and formats that solve a part of the same problem. Each page says
 what the other one is and sets the two side by side in a table. It then explains the differences that matter when you
-choose. A second table compares the types and the parts of an API: instances, keys, run-time attachment, identity,
-shared interfaces and errors. The pages are meant for an engineer who knows one of the two and wants to place the other.
+choose. Further tables compare the types and the parts of an API, how calls behave over time, and the metadata,
+languages, tools and maturity of each. The pages are meant for an engineer who knows one of the two and wants to place
+the other.
+
+[All frameworks at a glance](at_a_glance.md) puts every framework into two tables, one row each.
 
 Some pages compare whole frameworks: an interface definition, generated code and a way to make calls. Others compare
 data formats only, and there the comparison is with [[ShrinkWrap]], WireWeaver's [[wire format]]. Facts about the other
@@ -24,7 +27,7 @@ projects come from their own documentation, listed at the end of each page, and 
 | [eRPC](erpc.md) | NXP's remote calls for multicore and multichip systems in C | eRPC needs both ends built from the same interface; WireWeaver connects different versions |
 | [MAVLink](mavlink.md) | Messages for drones and ground stations | MAVLink defines messages and conventions; WireWeaver defines typed calls, properties and streams |
 | [Bluetooth GATT](ble_gatt.md) | The attribute model of Bluetooth Low Energy devices | GATT values are opaque bytes; WireWeaver values have types that every tool knows |
-| [Zenoh](zenoh.md) | Publish, subscribe and query over keys, across a mesh of machines | Zenoh moves untyped bytes between any nodes; WireWeaver serves one typed API per device |
+| [Zenoh](zenoh.md) | Publish, subscribe and query over keys, across a mesh of machines | Zenoh moves untyped bytes between any nodes of any network; WireWeaver's planned bus protocol sends typed requests to the nodes of one bus |
 | [ASN.1](asn1.md) | The ITU-T's notation for messages, with several encoding rules | ASN.1 types grow only where their first version allows it; ShrinkWrap types grow by default |
 | [CCSDS and PUS](ccsds_pus.md) | The packet and service standards of spacecraft telemetry and telecommand | Spacecraft packets are decoded with a ground database; a WireWeaver device can describe itself |
 | [F Prime](fprime.md) | NASA JPL's framework for flight software | F Prime commands answer with a status; WireWeaver methods return typed results |

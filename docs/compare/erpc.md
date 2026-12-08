@@ -87,6 +87,32 @@ frame with `kErpcStatus_CrcCheckFailed`, the same error that a corrupted frame g
 A WireWeaver device reports its [[wire version]] and its [[API hash]] at link setup, and a host refuses a mismatch by
 name. The hash leaves doc comments out, so a changed comment changes nothing on the wire.
 
+## Calls over time
+
+| | eRPC | WireWeaver |
+|---|---|---|
+| Timeouts | Only in the transports, which return a timeout status; no deadline in a message | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | None; a `oneway` function does not wait for a reply | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | None: no streams, and each call blocks | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | 256-byte buffers by default; the framed transport takes frames up to 64 KB | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+eRPC keeps calls simple: each one blocks, and nothing cancels it. WireWeaver calls run side by side, each
+with its own timeout, and [[streams]] and [[sinks]] add flow control. eRPC sizes its buffers at build time, as
+WireWeaver's `no_alloc` servers do.
+
+## Metadata, languages and tools
+
+| | eRPC | WireWeaver |
+|---|---|---|
+| Metadata of an item | Annotations such as `@length`, `@max_length`, `@nullable` and `@crc`; Doxygen comments reach the header; no units or bounds | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | C and C++, Python, and Java as an experiment | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | `erpcgen`, and `erpcsniffer`, which prints decoded calls with their arguments and times | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | Released by NXP in 2016, 1.14 in 2025; middleware of the MCUXpresso SDK and a Zephyr module | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+eRPC's annotations shape the generated C, such as a list's length field or shared memory. WireWeaver puts
+[[bounds]] into the type and checks them on decode. eRPC reaches Python through generated code, while WireWeaver's
+Python module reads any device's API at run time.
+
 ## Which one fits
 
 eRPC fits firmware written in C or C++, and especially RPC between the cores of one NXP chip over RPMsg. It also fits a
@@ -101,3 +127,4 @@ fits an API that is mostly data: values to [[observe]] and [[streams]] of sample
 - IDL reference, including `@crc` and callbacks: <https://github.com/EmbeddedRPC/erpc/wiki/IDL-Reference>
 - eRPC's infrastructure, including calls in both directions: <https://github.com/EmbeddedRPC/erpc/wiki/eRPC-infrastructure>
 - Footprint measurements: <https://github.com/EmbeddedRPC/erpc/wiki/eRPC-footprint>
+- `erpcsniffer`: <https://github.com/EmbeddedRPC/erpc/wiki/erpcsniffer>

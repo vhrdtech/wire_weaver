@@ -6,9 +6,11 @@ level: basic
 
 Zenoh is a protocol for publishing, storing and querying data across a network of machines and devices. It comes from
 the Eclipse Foundation, and ROS 2 supports it as a middleware. Zenoh moves bytes between keys such as
-`robot/arm/joint3/angle`, from any number of publishers to any number of subscribers. WireWeaver defines one typed API
-per device instead. The two overlap where a host reads values from devices, and they differ in what they know about
-those values.
+`robot/arm/joint3/angle`, from any number of publishers to any number of subscribers. A WireWeaver [[connection]]
+joins one host and one device, so the closer counterpart to Zenoh is WireWeaver on a shared bus.
+
+Part of WireWeaver on a bus exists today, and its bus protocol is planned. This page compares Zenoh with both and marks
+what is planned.
 
 ## What each one is
 
@@ -18,22 +20,44 @@ requests on its keys, and a storage keeps the latest values for later queries. P
 through routers, and routers form a mesh between networks.
 
 A WireWeaver API is a Rust trait with [[method]], [[property]], [[stream]] and [[sink]] items. One macro generates the
-device's [[server]] and the host's [[client]]. A host connects to one device at a time. The device can keep its
-[[introspection]] data in flash and send it on request, so that tools know every item and its type.
+device's [[server]] and the host's [[client]]. The device can keep its [[introspection]] data in flash and send it on
+request, so that tools know every item and its type.
+
+## WireWeaver on a bus
+
+A bus such as CAN joins many nodes on one medium, and WireWeaver reaches it in three steps. The first exists today,
+and the other two are planned in the
+[feature tracker](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md):
+
+- **[`ww_can_bus`](../std_library/ww_can_bus.md)**, the [[standard library]]'s API of CAN controllers. A USB-CAN
+  adapter, a gateway or a node with a CAN port serves it. A host configures the bus, sends frames and receives them
+  with their times and losses. WireWeaver types the adapter here, while the frames on the bus carry whatever the nodes
+  speak.
+- **Calls to one node** (TR-6, planned). A host calls one node of a CAN or CAN FD bus by its node id, as it calls a
+  USB device. The source, the destination and the priority go into the 29-bit CAN identifier.
+- **Chorus** (CBUS-1 to CBUS-10, planned), the bus counterpart of the one-to-one protocol. A request goes to one node,
+  a group or all nodes, and the host collects one reply from each. Nodes run different firmware and share traits,
+  which a request names by a short global id.
+
+Chorus is the part that Zenoh resembles: both send one request to many nodes and gather the answers. They differ in
+scale. Zenoh routes between networks of any size, while Chorus serves the nodes of one bus with tight timing.
 
 ## Side by side
 
-| | Zenoh | WireWeaver |
+The WireWeaver column describes Chorus, which is planned, unless a cell says otherwise.
+
+| | Zenoh | WireWeaver on a bus |
 |---|---|---|
-| Model | Keys with publishers, subscribers, queryables and storages | One API per device: methods, properties, streams and sinks |
-| Who talks to whom | Any node to any node, routed through a mesh | A host and a device; a [[hub]] shares a device between programs on a PC |
+| Model | Keys with publishers, subscribers, queryables and storages | Traits on each node; requests to one node, a group or all nodes |
+| Who talks to whom | Any node to any node, routed through a mesh | A host and the nodes of one bus; today a host reaches a bus through a `ww_can_bus` adapter |
 | Payloads | Opaque bytes with an optional encoding tag | Typed values in [[ShrinkWrap]] |
+| One request, many answers | A `get` reaches every matching queryable, and the answers end with a final message or at the timeout | A request to a group, and a result per node: answered, failed, missing, incompatible or late |
+| Writing many values | A put on a key: every subscriber gets the same value | One frame with a value for each member of a group, applied together at a sync |
+| Who is there | Liveliness tokens: subscribers see a token appear, and see it vanish when its node leaves | A heartbeat from every node and a roster on the host |
+| Time | Timestamps from a hybrid logical clock; routers stamp the data that has none | Sync frames with hardware timestamps steer each node's clock, and requests can run at a shared time |
 | Schema and evolution | None in the protocol | Types that grow with defaults, [[wire version]] lines, the [[evolution checker]] |
-| Request and reply | A `get` with an untyped parameter string, zero or more replies | A method call with typed arguments and a typed result or error |
-| Watching a value | Subscribe to its key | [[observe]] a property with a mode: on change, periodic, or on change with a heartbeat |
-| Discovery | Multicast or gossip scouting; wildcard queries list keys | Optional: the device keeps its [[introspection]] data in flash and sends it on request |
-| Transports | TCP, UDP, QUIC, TLS, WebSocket, serial, shared memory, Unix sockets | USB, RTT, UDP, WebSocket; TCP and local sockets on a PC |
-| Microcontrollers | zenoh-pico in C, on Zephyr, FreeRTOS, ESP-IDF, Arduino and more | `no_std` Rust without an allocator |
+| Media | TCP, UDP, QUIC, TLS, WebSocket, serial, shared memory, Unix sockets; no CAN link | CAN and CAN FD first, then RS-485 and UDP multicast |
+| Microcontrollers | zenoh-pico in C, on Zephyr, FreeRTOS, ESP-IDF, Arduino and more | `no_std` Rust without an allocator; today, one-to-one links only |
 | Rust | The `zenoh` crate needs `std` and tokio; a `no_std` port is in early development | Server `no_std`, client `std` |
 | Security | TLS and mutual TLS, user and password, access control per key | None on device links; services on a PC have an [[authorization hook]] |
 
@@ -83,13 +107,40 @@ Zenoh carries no schema identity: the payload has an encoding tag and a free-for
 type hash to each key, so that publishers and subscribers of different types never meet. WireWeaver compares the
 [[wire version]] once per link, and the [[API hash]] names the exact revision.
 
+## Calls over time
+
+| | Zenoh | WireWeaver |
+|---|---|---|
+| Timeouts | A query carries its timeout, and routers end a query with a timeout reply when it runs out; 10 seconds by default | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | Local only: the querier drops the query, and queryables never learn of it | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | Per publisher: drop or block when a queue is full, and seven priorities with a queue each | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | Messages larger than a batch or the link's MTU travel in fragments | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+Zenoh carries a query's timeout to the routers, as a WireWeaver client carries a deadline to a service on
+a PC. A Zenoh publisher chooses whether to drop or wait when its queue is full. A WireWeaver [[stream]] chooses
+between dropping and counting losses, a window, and credit.
+
+## Metadata, languages and tools
+
+| | Zenoh | WireWeaver |
+|---|---|---|
+| Metadata of an item | None in the protocol; a payload has a free-form encoding string and optional attachments | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | A Rust core with Python, C, C++, Java, Kotlin, Go and TypeScript; zenoh-pico in C for microcontrollers | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | The `zenohd` router with storage and REST plugins; a Wireshark dissector | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | First released in 2020, 1.0 in 2024, an Eclipse project; a Tier 1 middleware of ROS 2 since Kilted | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+Zenoh carries bytes and leaves their meaning to the application, so its tools show keys and payloads. A
+WireWeaver tool shows each item with its type, unit and doc comment, because the API describes them. Zenoh has many
+more languages and a large community around ROS 2.
+
 ## Which one fits
 
 Zenoh fits systems of many machines that share data without knowing each other: robots, vehicles and fleets, from cloud
 to microcontroller. Its routing, storage and access control per key serve that well.
 
 WireWeaver fits a device and the host that controls it, with an API whose types every tool knows. It also fits
-microcontrollers without an RTOS or a network stack.
+microcontrollers without an RTOS or a network stack. On a CAN bus it types the adapter today. Chorus, once built, will
+fit the nodes of one bus that act together on tight timing.
 
 ## Sources
 
@@ -104,3 +155,12 @@ microcontrollers without an RTOS or a network stack.
 - zenoh-pico on the Raspberry Pi Pico, 2025: <https://zenoh.io/blog/2025-01-08-introducing-raspberry-pi-pico-support-in-zenoh-pico/>
 - The `no_std` port: <https://github.com/eclipse-zenoh/zenoh-nostd>
 - ROS 2 middleware tiers: <https://www.ros.org/reps/rep-2000.html>
+- Request extensions: timeout, target and budget: <https://docs.rs/zenoh-protocol/latest/src/zenoh_protocol/network/request.rs.html>
+- Congestion control: <https://docs.rs/zenoh/latest/zenoh/qos/enum.CongestionControl.html>
+- Query targets: <https://docs.rs/zenoh/latest/zenoh/query/enum.QueryTarget.html>
+- Consolidation: <https://docs.rs/zenoh/latest/zenoh/query/enum.ConsolidationMode.html>
+- Liveliness: <https://docs.rs/zenoh/latest/zenoh/liveliness/index.html>
+- Timestamps: <https://docs.rs/zenoh/latest/zenoh/time/index.html>
+- Links: <https://github.com/eclipse-zenoh/zenoh/tree/main/io/zenoh-links>
+- The Wireshark dissector: <https://github.com/eclipse-zenoh/zenoh-dissector>
+- ROS 2 Kilted with Zenoh as Tier 1: <https://discourse.openrobotics.org/t/ros-2-kilted-kaiju-release/43902>

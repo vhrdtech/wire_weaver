@@ -2414,7 +2414,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   gRPC, Cap'n Proto, FlatBuffers, postcard-rpc, eRPC, MAVLink, Bluetooth GATT, Zenoh, ASN.1, CCSDS with PUS, and F
   Prime: one page each, with a side-by-side table, the differences that matter when choosing, and the other project's
   sources (`docs/compare/`). A second table per page compares types, instances, keys, run-time attachment, API
-  identity, shared interfaces and errors.
+  identity, shared interfaces and errors. Two more per page compare calls over time (timeouts, cancel, flow control,
+  large data) and metadata, languages, tools and maturity; `at_a_glance.md` holds all frameworks in two tables.
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`

@@ -88,6 +88,32 @@ by name.
 MAVLink shares an API by including `common.xml`: a vehicle that speaks it works with ground stations written for others.
 The [[standard library]]'s traits serve the same purpose in WireWeaver, at any place in an API.
 
+## Calls over time
+
+| | MAVLink | WireWeaver |
+|---|---|---|
+| Timeouts | Kept by the sender, which sends a command again when no ACK arrives; a long command reports progress | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | `COMMAND_CANCEL`, still marked work in progress, answered with `MAV_RESULT_CANCELLED` | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | Message rates set by command; a radio reports its free buffer space | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | 255-byte payloads; files go through MAVLink FTP in parts of about 239 bytes | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+MAVLink resends a command until an ACK arrives and counts the attempts in the command. A WireWeaver
+client sends a call once and reports a timeout to the caller, which decides whether to call again. MAVLink sets each message's rate by command,
+and a WireWeaver host [[observes]] a property with its own mode and rate.
+
+## Metadata, languages and tools
+
+| | MAVLink | WireWeaver |
+|---|---|---|
+| Metadata of an item | Units, multipliers, minimum and maximum, sentinel values, descriptions and deprecation in the XML; units reach C as comments | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | About 13 from the project, such as C, C++, Python, Java and Rust; more from others, such as Go | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | QGroundControl's MAVLink Inspector; MAVProxy; a generated Wireshark dissector | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | Released in 2009; part of the Dronecode Project of the Linux Foundation; PX4, ArduPilot and QGroundControl | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+MAVLink's XML carries units and ranges next to each field, as WireWeaver's types do. In MAVLink they reach
+the generated code as comments. In WireWeaver they are part of the type: the decoder checks the bounds, and every tool
+shows the unit.
+
 ## Which one fits
 
 MAVLink fits drones and vehicles that should work with existing ground stations, autopilots and tools. Its shared
@@ -107,3 +133,6 @@ each command its own types, and it can give the host the device's API at run tim
 - Message signing: <https://mavlink.io/en/guide/message_signing.html>
 - Routing and addressing: <https://mavlink.io/en/guide/routing.html>
 - Rust implementation: <https://github.com/mavlink/rust-mavlink>
+- MAVLink FTP: <https://mavlink.io/en/services/ftp.html>
+- The Wireshark dissector: <https://mavlink.io/en/guide/wireshark.html>
+- QGroundControl's MAVLink Inspector: <https://docs.qgroundcontrol.com/master/en/qgc-user-guide/analyze_view/mavlink_inspector.html>

@@ -92,6 +92,33 @@ Both name an API revision with a hash. Stable AIDL hashes the frozen AIDL files 
 whether to compare it. A WireWeaver device reports its [[API hash]] at link setup. A host that meets a new hash when it
 reconnects learns the API again before it calls.
 
+## Calls over time
+
+| | Binder | WireWeaver |
+|---|---|---|
+| Timeouts | None in a call: `transact()` blocks until the service returns | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | No cancel message; a `oneway` call does not wait, and a client learns of a dead service through a death notification | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | None for calls; bulk data goes through a fast message queue in shared memory, in C++ only | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | A 1 MB transaction buffer shared by every call of the process in flight; a larger call fails | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+Binder calls block without a deadline, and a caller cancels nothing on the wire. Android passes a
+`CancellationSignal` object for operations that the service may cancel. WireWeaver cancels when a call's future is
+dropped, and a service on a PC stops the handler. Both cap a message: Binder at 1 MB per process, WireWeaver at the
+limit both sides agree on.
+
+## Metadata, languages and tools
+
+| | Binder | WireWeaver |
+|---|---|---|
+| Metadata of an item | Annotations such as `@nullable`, `@Backing` and `@VintfStability`; `@deprecated` in a comment reaches Java; no units or bounds | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | Java, C++ in two forms, and Rust, all from AOSP | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | `dumpsys` lists and dumps services, and `service` calls one from a shell | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | In the mainline Linux kernel since 2015, with roots in Be's OpenBinder; every Android device | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+Binder runs in every Android device, and its tools come with the platform. Its annotations tell the code
+generator how to store a value, not what a call does. A WireWeaver [[effect]] says what a call does, and a GUI or an
+agent reads it from the device.
+
 ## Which one fits
 
 Binder fits calls between processes on one Linux system, where its object references, file descriptor passing and
@@ -114,3 +141,5 @@ its API to tools.
 - Binder in the Android Virtualization Framework: <https://source.android.com/docs/core/virtualization/microdroid>
 - The Rust Binder driver in Linux: <https://rust-for-linux.com/android-binder-driver>
 - OpenBinder documentation: <http://www.angryredplanet.com/~hackbod/openbinder/docs/html/main.html>
+- Fast message queues: <https://source.android.com/docs/core/architecture/hidl/fmq>
+- AIDL annotations: <https://source.android.com/docs/core/architecture/aidl/aidl-annotations>

@@ -87,6 +87,32 @@ the exact revision.
 An endpoint has one path, fixed when it is compiled. Four channels are therefore four endpoints, or an index inside each
 request. A WireWeaver [[array]] declares the items once for all channels, and the device lists the valid indices.
 
+## Calls over time
+
+| | postcard and postcard-rpc | WireWeaver |
+|---|---|---|
+| Timeouts | Kept by the host: a call waits forever unless the caller adds a timeout | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | None in the protocol | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | Topics without flow control; a full subscription queue on the host drops messages | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | Set by each transport's buffers; a frame too long is an error | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+postcard-rpc and WireWeaver both run on embassy with Rust on both ends. postcard-rpc leaves timeouts to
+the caller and has no flow control on topics. WireWeaver gives each call a timeout and each [[stream]] a flow control
+of its own.
+
+## Metadata, languages and tools
+
+| | postcard and postcard-rpc | WireWeaver |
+|---|---|---|
+| Metadata of an item | Names and types only: no doc comments, units or bounds | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | Rust; other languages through Poststation's HTTP and WebSocket bridge | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | Poststation, a commercial device manager with a CLI and an SDK | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | First released in 2023, 0.12 in 2025; probe-rs uses it | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+postcard-rpc's schemas carry names and types, which is enough to compute its keys. WireWeaver's
+[[introspection]] data also carries doc comments, units and [[effects]], so that a generic tool can show a device's
+API to a person.
+
 ## Which one fits
 
 postcard-rpc fits firmware whose host software is built and shipped with it. Both ends then always agree, and a mismatch
@@ -105,3 +131,5 @@ directly.
 - postcard-rpc 0.12.1 header: <https://github.com/jamesmunns/postcard-rpc/blob/v0.12.1/source/postcard-rpc/src/header.rs>
 - postcard-rpc 0.12.1 standard endpoints: <https://github.com/jamesmunns/postcard-rpc/blob/v0.12.1/source/postcard-rpc/src/standard_icd.rs>
 - Schema keys: <https://github.com/jamesmunns/postcard/blob/main/spec/tracey/schema/02-keys.md>
+- `NamedType` in postcard-schema: <https://docs.rs/postcard-schema/latest/postcard_schema/schema/struct.NamedType.html>
+- Poststation: <https://poststation.rs/>

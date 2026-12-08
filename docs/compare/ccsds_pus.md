@@ -94,6 +94,33 @@ Neither PUS nor XTCE identifies a database revision on the wire. A packet carrie
 edition, and the ground must load the database that matches the flight software. A WireWeaver device reports its
 [[API hash]] at link setup.
 
+## Calls over time
+
+| | CCSDS packets with PUS | WireWeaver |
+|---|---|---|
+| Timeouts | None in a telecommand; ST[11] runs a command at an absolute time; the ground system checks each stage within a time window | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | No general cancel; ST[11] deletes a scheduled command, and some services abort their own work, such as a memory dump | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | None in PUS; a mission's link layer and its ground system limit what is sent | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | ST[13] splits a large packet into parts; files go over CFDP or another file protocol below ST[23] | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+PUS reports each stage of a command: accepted, started, progressed and completed. Each report is asked for
+by a bit in the command, and the ground system waits for each within a window. A WireWeaver call has a single
+answer, and a [[stream]] carries progress where an API needs it. PUS schedules commands on board by absolute time,
+which WireWeaver does not do.
+
+## Metadata, languages and tools
+
+| | CCSDS packets with PUS | WireWeaver |
+|---|---|---|
+| Metadata of an item | None in packets; XTCE holds units, calibrators, valid ranges, alarm levels and long descriptions | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | No official code; open-source libraries in C++ and Rust; Yamcs in Java | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | Yamcs' web interface for commands, telemetry and alarms; Wireshark decodes the space packet header | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | PUS issued by ECSS in 2003, its C version in 2016; ESA's missions use it | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+The mission database holds what the packets do not: units, calibrators, alarm levels and descriptions.
+WireWeaver puts units and [[bounds]] into the type, and the device carries its doc comments in its [[introspection]]
+data. PUS has two decades of flight heritage at ESA, while WireWeaver is pre-1.0.
+
 ## Which one fits
 
 CCSDS and PUS fit spacecraft. Ground stations, relay networks and mission control software speak them, and agencies
@@ -123,3 +150,8 @@ data, but no such [[transport]] exists yet.
 - XTCE, OMG specification: <https://www.omg.org/spec/XTCE>
 - Yamcs mission database: <https://docs.yamcs.org/yamcs-server-manual/mdb/>
 - Space Data Link Security, CCSDS 355.0-B-2: <https://public.ccsds.org/Pubs/355x0b2.pdf>
+- XTCE schema 1.2: verifiers, units, alarms and calibrators: <https://www.omg.org/spec/XTCE/20180204/SpaceSystem.xsd>
+- Yamcs command verification: <https://github.com/yamcs/yamcs/blob/master/docs/server-manual/mdb/loaders/sheet/command-verification.rst>
+- Yamcs CFDP: <https://github.com/yamcs/yamcs/blob/master/docs/server-manual/services/instance/cfdp.rst>
+- The Wireshark CCSDS dissector: <https://www.wireshark.org/docs/dfref/c/ccsds.html>
+- ESA missions on PUS, 2014: <https://indico.esa.int/event/40/contributions/2415/attachments/1948/2257/02-Session_1_-_SAVOIR_Mass_Memory_Day_-_File_based_Operations_-_Is1.pdf>

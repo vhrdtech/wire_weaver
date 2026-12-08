@@ -72,6 +72,19 @@ type, and a reader walks a list of pairs one by one.
 A `bool` takes a byte in FlatBuffers and a bit in ShrinkWrap. FlatBuffers has no integers between its fixed sizes, while
 ShrinkWrap writes a `U12` in exactly 12 bits.
 
+## Metadata, languages and tools
+
+| | FlatBuffers | ShrinkWrap |
+|---|---|---|
+| Metadata of an item | Attributes such as `deprecated`, `required` and `key`, and declared attributes of one's own, readable through reflection; doc comments reach C++ and reflection; no units or bounds | Units and [[bounds]] in the type; doc comments reach rustdoc and the API's description |
+| Languages | 14 languages, among them C++, C#, Go, Java, Python, Rust and Swift; reflection is complete only in C++ | Rust; C99 for reading and writing; Python and other dynamic readers from the type's description |
+| Tools | `flatc` compiles schemas and turns a buffer into JSON | `ww api check` and `diff` for type changes; a conformance corpus shared by the Rust, C and Python readers |
+| Maturity | Released by Google in 2014; used by LiteRT, formerly TensorFlow Lite, for its model files | Started with WireWeaver in 2020; pre-1.0, 0.1 on crates.io; golden bytes in a conformance corpus guard the format |
+
+FlatBuffers keeps doc comments and attributes in its binary schemas, so a program can read them at run time.
+ShrinkWrap keeps them in the type's description, which a WireWeaver device sends as its [[introspection]] data.
+FlatBuffers' languages differ in features, and its verifier exists only in C++, C and Swift.
+
 ## Which one fits
 
 FlatBuffers fits large data that is read in parts, such as files, caches and shared memory. It also fits messages
@@ -87,3 +100,7 @@ without an allocator. In WireWeaver it carries every call, reply and [[stream]] 
 - Schema language, structs and `rpc_service`: <https://flatbuffers.dev/schema/>
 - Rust: <https://flatbuffers.dev/languages/rust/>
 - White paper: <https://flatbuffers.dev/white_paper/>
+- The reflection schema: <https://github.com/google/flatbuffers/blob/master/reflection/reflection.fbs>
+- Languages and their features: <https://flatbuffers.dev/support/>
+- `flatc`: <https://flatbuffers.dev/flatc/>
+- The announcement, 2014: <https://opensource.googleblog.com/2014/06/flatbuffers-memory-efficient.html>

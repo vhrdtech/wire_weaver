@@ -83,6 +83,32 @@ The Database Hash lets a client check its cached copy of the attribute table wit
 declarations of services and characteristics, so a changed value layout behind the same UUID leaves it unchanged. The
 [[API hash]] covers every type, so any change to a value's layout changes it.
 
+## Calls over time
+
+| | Bluetooth GATT | WireWeaver |
+|---|---|---|
+| Timeouts | 30 seconds for every request, kept locally; after a timeout the bearer takes no more requests | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | None, except that a client may drop the writes it has prepared | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | One request at a time per bearer, and an indication waits for its confirmation; notifications are not acknowledged | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | Values up to 512 bytes, read and written in parts larger than the MTU of 23 bytes or what both sides agree | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+GATT allows one request at a time per bearer, and a request that takes 30 seconds ends the bearer. A
+WireWeaver client sends many requests at once, each with its own timeout. GATT values stop at 512 bytes, while a
+WireWeaver message reaches the limit that both sides agree on, and the framer splits it over packets.
+
+## Metadata, languages and tools
+
+| | Bluetooth GATT | WireWeaver |
+|---|---|---|
+| Metadata of an item | Properties such as read, write and notify; a user description; a presentation format with a unit and an exponent; all read from the device | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | None generated: each stack declares its attributes in code, such as Zephyr's `BT_GATT_SERVICE()` | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | nRF Connect browses, reads and writes any device; Wireshark dissects ATT | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | Part of Bluetooth since 4.0 in 2009, from Nokia's Wibree; in every phone | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+GATT and WireWeaver both describe an item to the host at run time. GATT's presentation format gives a unit
+and an exponent, as a WireWeaver `Fixed` does. GATT tools are everywhere, because every phone speaks it, while
+WireWeaver tools need its own `ww` or Python module.
+
 ## Which one fits
 
 GATT fits any device that talks to phones over Bluetooth Low Energy. It also fits any device that must work with
@@ -101,3 +127,7 @@ values, calls and [[streams]]. A Bluetooth [[transport]] for WireWeaver does not
 - Assigned Numbers, including units and format types: <https://www.bluetooth.com/specifications/assigned-numbers/>
 - Glucose Service, Record Access Control Point: <https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/GLS_v1.0.1/out/en/index-en.html>
 - trouble, a Bluetooth Low Energy host in Rust: <https://github.com/embassy-rs/trouble>
+- Bluetooth Core 6.2, Attribute Protocol: timeouts, MTU, long values: <https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-62/out/en/host/attribute-protocol--att-.html>
+- Bluetooth Core 6.2, Generic Attribute Profile: descriptors: <https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-62/out/en/host/generic-attribute-profile--gatt-.html>
+- Zephyr's GATT API: <https://docs.zephyrproject.org/latest/services/connectivity/bluetooth/api/gatt.html>
+- nRF Connect for Mobile: <https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile>

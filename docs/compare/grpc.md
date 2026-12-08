@@ -83,6 +83,34 @@ A gRPC call names its method as `/package.Service/Method`, and nothing checks th
 method answers `UNIMPLEMENTED`, and a changed field follows protobuf's rules for unknown fields. A WireWeaver device
 reports its [[wire version]] and its [[API hash]] when the link is set up.
 
+## Calls over time
+
+| | gRPC | WireWeaver |
+|---|---|---|
+| Timeouts | The deadline travels to the server in the `grpc-timeout` header, and some languages pass it on to the calls a handler makes | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | A cancel resets the HTTP/2 stream, and the server learns of it; an expired deadline cancels too | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | HTTP/2 flow control per stream: the receiver's reads open the window, and a writer waits while it is full | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | A receive limit per message, 4 MB by default in the C# implementation; nothing splits a larger message, so a stream carries it in parts | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+gRPC and a WireWeaver service on a PC both send the deadline with the request and stop a handler on a
+cancel. A WireWeaver device gets neither, so its handlers stay small, and the client keeps the timeout. HTTP/2 slows
+every stream down to its reader. WireWeaver lets each stream choose: a sensor stream drops and counts its losses, and a
+firmware upload waits for credit.
+
+## Metadata, languages and tools
+
+| | gRPC | WireWeaver |
+|---|---|---|
+| Metadata of an item | Protobuf's custom options, `deprecated`, and an idempotency level per method; doc comments reach some languages' code and leave the descriptors by default | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | 13 official languages, among them C++, Java, Go, Python and Rust | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | grpcurl and Postman through server reflection; a Wireshark dissector that reads `.proto` files | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | Open-sourced by Google in 2015, 1.0 in 2016, a CNCF project; used by Netflix, Square and Cisco | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+gRPC's idempotency level says whether a method changes anything, and a WireWeaver [[effect]] says how:
+it edits, persists, actuates or destroys. gRPC has far more languages and a mature ecosystem. WireWeaver reaches
+Python and other tools through the [[dynamic client]] instead of generated code, so a new API needs no build step
+there.
+
 ## Which one fits
 
 gRPC fits services on servers and in containers that call each other over a network, written in many languages. There
@@ -103,3 +131,10 @@ side can also serve an API from a PC program, so one model covers a device and t
 - An unofficial ESP32 port: <https://github.com/chrisomatic/esp-grpc>
 - A user report of gRPC's code size: <https://groups.google.com/g/grpc-io/c/r7dcGF-FzXM/m/8BJA_pcRAQAJ>
 - Pigweed pw_rpc: <https://pigweed.dev/pw_rpc/design.html>
+- Cancellation: <https://grpc.io/docs/guides/cancellation/>
+- Flow control: <https://grpc.io/docs/guides/flow-control/>
+- Message size limits in the C# implementation: <https://learn.microsoft.com/aspnet/core/grpc/configuration>
+- Supported languages: <https://grpc.io/docs/languages/>
+- grpcurl: <https://github.com/fullstorydev/grpcurl>
+- The Wireshark dissector: <https://wiki.wireshark.org/gRPC>
+- History and users: <https://grpc.io/about/>

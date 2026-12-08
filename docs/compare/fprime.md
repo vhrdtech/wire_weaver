@@ -84,6 +84,33 @@ F Prime has no union, optional value or variable-length list, and a command retu
 `VALIDATION_ERROR`. A WireWeaver [[method]] returns its own type, which can be an enum with data, a list or an `Option`.
 It also has its own error type.
 
+## Calls over time
+
+| | F Prime | WireWeaver |
+|---|---|---|
+| Timeouts | None in a command; the on-board sequencer can give each command of a sequence a timeout | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | None for one command; a running sequence and a file transfer can be cancelled, and the dispatcher can clear its pending commands | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | A priority queue sends the next message only after the radio reports success; fixed-size buffers come from a buffer manager | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | Files go up and down in packets; a file can reach 4 GiB | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+F Prime commands carry no deadline, and timeouts live in the sequencer on board or in the ground system.
+A WireWeaver client keeps each call's timeout. F Prime's communications queue waits for the radio before it sends
+more, a kind of flow control that WireWeaver leaves to each [[stream]] and [[sink]].
+
+## Metadata, languages and tools
+
+| | F Prime | WireWeaver |
+|---|---|---|
+| Metadata of an item | Annotations written as `@` comments reach the C++ code and the JSON dictionary; telemetry has a display format and yellow, orange and red limits; no units | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | C++ on board; the FPP compiler in Scala; ground tools in Python | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | The ground data system's browser UI for commands, events, channels and files; `fprime-cli` | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | Developed at JPL, on GitHub since 2017, 4.4 in 2026; flew on Ingenuity, ASTERIA and ISS-RapidScat | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+F Prime's dictionary carries doc annotations and telemetry limits to the ground system, as WireWeaver's
+[[introspection]] data carries doc comments and [[bounds]] to its tools. F Prime has flown on several missions,
+including the Mars helicopter Ingenuity. WireWeaver puts units into the type, which F Prime's dictionary does not
+hold.
+
 ## Which one fits
 
 F Prime fits flight software: a whole spacecraft or instrument built from components, on links where CCSDS framing is
@@ -103,3 +130,7 @@ device can also sit inside a larger system as one of its parts.
 - CCSDS protocols and link security: <https://fprime.jpl.nasa.gov/latest/docs/reference/system-functional/ccsds-protocol/>
 - Supported platforms: <https://fprime.jpl.nasa.gov/latest/docs/user-manual/framework/supported-platforms/>
 - The 2018 SmallSat paper: <https://digitalcommons.usu.edu/smallsat/2018/all2018/328>
+- The command sequencer, with timeouts and cancel: <https://github.com/nasa/fprime/blob/devel/Svc/CmdSequencer/docs/sdd.md>
+- The communications queue: <https://github.com/nasa/fprime/blob/devel/Svc/ComQueue/docs/sdd.md>
+- The JSON dictionary: <https://github.com/nasa/fprime/blob/devel/docs/reference/fpp-json-dict.md>
+- The ground data system: <https://github.com/nasa/fprime/blob/devel/docs/user-manual/overview/gds-introduction.md>

@@ -79,6 +79,19 @@ Protobuf's integers start at 32 bits, and a value's range or unit lives in a com
 Protobuf has a map type and ShrinkWrap does not: a list of pairs takes its place. In an API, a [[keyed array]] gives
 items that a host finds by a key.
 
+## Metadata, languages and tools
+
+| | Protocol Buffers | ShrinkWrap |
+|---|---|---|
+| Metadata of an item | Custom options on any element, kept or stripped at build time; `deprecated`; no units or bounds; doc comments reach generated Java, Kotlin and C#, not C++ or Python | Units and [[bounds]] in the type; doc comments reach rustdoc and the API's description |
+| Languages | Eight languages built into `protoc` and Go and Dart as plugins; many more from others, such as nanopb in C and prost in Rust | Rust; C99 for reading and writing; Python and other dynamic readers from the type's description |
+| Tools | `protoc --decode` and `--decode_raw`; a Wireshark dissector that reads `.proto` files | `ww api check` and `diff` for type changes; a conformance corpus shared by the Rust, C and Python readers |
+| Maturity | Open-sourced by Google in 2008, release 36 in 2026; the most used data format at Google | Started with WireWeaver in 2020; pre-1.0, 0.1 on crates.io; golden bytes in a conformance corpus guard the format |
+
+A protobuf custom option can carry a unit or a range, but nothing checks it unless a tool is written for it.
+ShrinkWrap puts both in the type, so the decoder checks the range and every tool shows the unit. Protobuf runs in
+far more languages, and `--decode_raw` reads a message without its schema.
+
 ## Which one fits
 
 Protobuf fits data that many languages and teams share, where its generators, its tools and its JSON mapping matter. Its
@@ -98,3 +111,7 @@ WireWeaver's units and bounds, which protobuf has no way to state.
 - nanopb: <https://jpa.kapsi.fi/nanopb/docs/>
 - femtopb: <https://docs.rs/femtopb/latest/femtopb/>
 - buf breaking: <https://buf.build/docs/breaking/>
+- Descriptors, options and `idempotency_level`: <https://github.com/protocolbuffers/protobuf/blob/main/src/google/protobuf/descriptor.proto>
+- Languages and history: <https://protobuf.dev/overview/>
+- Third-party implementations: <https://github.com/protocolbuffers/protobuf/blob/main/docs/third_party.md>
+- Releases and editions: <https://protobuf.dev/support/version-support/>

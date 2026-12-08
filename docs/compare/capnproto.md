@@ -95,6 +95,32 @@ Every Cap'n Proto interface has a 64-bit id, random or derived from its parent's
 the method's number, and an unknown pair raises `unimplemented`. Nothing compares schemas when a connection starts. A
 WireWeaver device reports its [[API hash]] at link setup, so a host knows the exact revision before its first call.
 
+## Calls over time
+
+| | Cap'n Proto | WireWeaver |
+|---|---|---|
+| Timeouts | Local to the caller: no deadline in the protocol | Set per call by the [[client]]; a [[server]] on a PC also receives the deadline with the request and drops the request when it runs out; a device does not |
+| Cancelling a call | The caller sends `Finish`, and the callee may stop early, but implementations need not | A call whose future is dropped is cancelled; a server on a PC learns of it and stops the [[handler]]; a device does not |
+| Flow control | `-> stream` methods in C++ wait while the socket's send buffer is full; other languages leave flow control to the application | Chosen per [[stream]]: a host queue that drops and counts each loss, a window of bytes for [[reliable streams]], or credit in bytes for [[credit sinks]] |
+| Large data | The reader stops at 64 MiB and a nesting depth of 64 by default; nothing splits a message | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
+
+Cap'n Proto cancels a call when the caller drops its promise, as WireWeaver does when a call's future is
+dropped. Neither carries a deadline to a device. A Cap'n Proto `-> stream` method gives flow control in C++, while
+each WireWeaver stream or sink declares its own.
+
+## Metadata, languages and tools
+
+| | Cap'n Proto | WireWeaver |
+|---|---|---|
+| Metadata of an item | Typed annotations on any element, readable at run time; doc comments reach code generator plugins; no units, bounds or deprecated marker | Doc comments, optional in the [[introspection]] data; units and [[bounds]] in the type; [[effects]], [[claims]] and labels as typed attributes, with the effects mapped to MCP tool annotations |
+| Languages | C++ and JavaScript from the author; Rust, Go, Python and others from third parties | Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes [[ShrinkWrap]] |
+| Tools | The `capnp` tool compiles, decodes and encodes; third-party Wireshark dissector and language server | `ww`: list, introspect, call, observe and stream; `ww api check` and `diff` for API changes; a Python console; a [[hub]] that shares a device between programs |
+| Maturity | First release in 2013, 1.0 in 2023; Cloudflare Workers use it heavily | Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new [[wire version]] line |
+
+A Cap'n Proto annotation is typed, like a WireWeaver attribute, but its meaning is up to the tool that reads
+it. WireWeaver's [[effects]] and [[claims]] have one meaning for every tool: the [[hub]], `ww`, GUIs and MCP clients
+read them the same way.
+
 ## Which one fits
 
 Cap'n Proto fits services on computers that pass large messages and many calls. There, reading without a decoding step
@@ -112,3 +138,8 @@ WireWeaver fits a microcontroller that serves its API over a small link. It keep
 - RPC protocol, pipelining and security: <https://capnproto.org/rpc.html>
 - Frequently asked questions, on optional fields and size: <https://capnproto.org/faq.html>
 - Rust implementation: <https://github.com/capnproto/capnproto-rust>
+- The RPC protocol schema, with `Finish`: <https://github.com/capnproto/capnproto/blob/v2/c%2B%2B/src/capnp/rpc.capnp>
+- Streaming in 0.8: <https://capnproto.org/news/2020-04-23-capnproto-0.8.html>
+- Other languages: <https://capnproto.org/otherlang.html>
+- The `capnp` tool: <https://capnproto.org/capnp-tool.html>
+- Release 1.0: <https://capnproto.org/news/2023-07-28-capnproto-1.0.html>

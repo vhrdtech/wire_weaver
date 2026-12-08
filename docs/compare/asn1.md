@@ -96,6 +96,20 @@ and a `Range` bound is checked on decode without changing the bytes.
 ASN.1 has no units, and Dubuisson's book carries one in a comment: `-- in Centigrade scale`. A `Fixed` in ShrinkWrap
 holds its unit and scale in the type, at no cost in bytes.
 
+## Metadata, languages and tools
+
+| | ASN.1 with UPER | WireWeaver with [[ShrinkWrap]] |
+|---|---|---|
+| Metadata of an item | Constraints that the encoders check and that shrink PER; comments never reach the code; 3GPP marks presence rules in comments such as `-- Need M` | Units and [[bounds]] in the type; doc comments reach rustdoc and the API's description |
+| Languages | No official compiler: commercial ones for C, C++, C# and Java, open-source asn1c, asn1tools and Erlang's | Rust; C99 for reading and writing; Python and other dynamic readers from the type's description |
+| Tools | About 130 Wireshark dissectors generated from ASN.1 modules, among them those of NR RRC, NGAP and X.509 | `ww api check` and `diff` for type changes; a conformance corpus shared by the Rust, C and Python readers |
+| Maturity | Standardized in 1984 as X.409, now ITU-T X.680; in every mobile network, certificate and LDAP server | Started with WireWeaver in 2020; pre-1.0, 0.1 on crates.io; golden bytes in a conformance corpus guard the format |
+
+ASN.1 is the oldest and most widely deployed format here, with tools from several vendors. Its constraints
+are formal and checked, as ShrinkWrap's [[bounds]] are. Its comments are not, so 3GPP writes machine-read presence
+rules inside comments. ROSE, the operation layer above ASN.1, can cancel an operation that lists the `cancelled`
+error.
+
 ## Which one fits
 
 ASN.1 fits protocols that many vendors implement independently from one written standard, and that live for decades. It
@@ -123,3 +137,7 @@ describe itself to tools. It also fits types that will grow in ways nobody plann
 - ESA's ASN1SCC: <https://github.com/esa/asn1scc>
 - Compilers disagreeing on UPER, an ETSI and DLR report: <https://elib.dlr.de/206239/>
 - NSS CVE-2021-43527: <https://www.mozilla.org/en-US/security/advisories/mfsa2021-51/>
+- ITU-T's list of ASN.1 tools: <https://www.itu.int/en/ITU-T/asn1/Pages/Tools.aspx>
+- Wireshark's ASN.1 modules: <https://gitlab.com/wireshark/wireshark/-/tree/master/epan/dissectors/asn1>
+- ROSE's cancel operation, X.880 Amendment 1: <https://www.itu.int/rec/T-REC-X.880-199511-I!Amd1/en>
+- X.680: <https://www.itu.int/rec/T-REC-X.680/en>

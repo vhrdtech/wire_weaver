@@ -498,6 +498,8 @@
       
         
       
+        
+      
     
     
     
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14288,6 +14319,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
       </span>
     </span>
   </a>
@@ -14726,6 +14768,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14939,6 +14992,41 @@ example, holds a string of at most 64 bytes.</p>
 <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> has integers of every width, and a <code>Fixed</code> carries its unit and its bounds in the type.</p>
 <p>Protobuf has a map type and ShrinkWrap does not: a list of pairs takes its place. In an API, a <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed array</a> gives
 items that a host finds by a key.</p>
+<h2 id="metadata-languages-and-tools">Metadata, languages and tools<a class="headerlink" href="#metadata-languages-and-tools" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Protocol Buffers</th>
+<th>ShrinkWrap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata of an item</td>
+<td>Custom options on any element, kept or stripped at build time; <code>deprecated</code>; no units or bounds; doc comments reach generated Java, Kotlin and C#, not C++ or Python</td>
+<td>Units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the type; doc comments reach rustdoc and the API's description</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>Eight languages built into <code>protoc</code> and Go and Dart as plugins; many more from others, such as nanopb in C and prost in Rust</td>
+<td>Rust; C99 for reading and writing; Python and other dynamic readers from the type's description</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td><code>protoc --decode</code> and <code>--decode_raw</code>; a Wireshark dissector that reads <code>.proto</code> files</td>
+<td><code>ww api check</code> and <code>diff</code> for type changes; a conformance corpus shared by the Rust, C and Python readers</td>
+</tr>
+<tr>
+<td>Maturity</td>
+<td>Open-sourced by Google in 2008, release 36 in 2026; the most used data format at Google</td>
+<td>Started with WireWeaver in 2020; pre-1.0, 0.1 on crates.io; golden bytes in a conformance corpus guard the format</td>
+</tr>
+</tbody>
+</table>
+<p>A protobuf custom option can carry a unit or a range, but nothing checks it unless a tool is written for it.
+ShrinkWrap puts both in the type, so the decoder checks the range and every tool shows the unit. Protobuf runs in
+far more languages, and <code>--decode_raw</code> reads a message without its schema.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>Protobuf fits data that many languages and teams share, where its generators, its tools and its JSON mapping matter. Its
 field numbers also fit schemas whose fields come and go often.</p>
@@ -14955,6 +15043,10 @@ WireWeaver's units and bounds, which protobuf has no way to state.</p>
 <li>nanopb: <a href="https://jpa.kapsi.fi/nanopb/docs/">https://jpa.kapsi.fi/nanopb/docs/</a></li>
 <li>femtopb: <a href="https://docs.rs/femtopb/latest/femtopb/">https://docs.rs/femtopb/latest/femtopb/</a></li>
 <li>buf breaking: <a href="https://buf.build/docs/breaking/">https://buf.build/docs/breaking/</a></li>
+<li>Descriptors, options and <code>idempotency_level</code>: <a href="https://github.com/protocolbuffers/protobuf/blob/main/src/google/protobuf/descriptor.proto">https://github.com/protocolbuffers/protobuf/blob/main/src/google/protobuf/descriptor.proto</a></li>
+<li>Languages and history: <a href="https://protobuf.dev/overview/">https://protobuf.dev/overview/</a></li>
+<li>Third-party implementations: <a href="https://github.com/protocolbuffers/protobuf/blob/main/docs/third_party.md">https://github.com/protocolbuffers/protobuf/blob/main/docs/third_party.md</a></li>
+<li>Releases and editions: <a href="https://protobuf.dev/support/version-support/">https://protobuf.dev/support/version-support/</a></li>
 </ul>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div></div>
 
@@ -15049,7 +15141,7 @@ WireWeaver's units and bounds, which protobuf has no way to state.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

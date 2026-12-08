@@ -19,7 +19,7 @@
         <link rel="prev" href="../articles/series/">
       
       
-        <link rel="next" href="./binder/">
+        <link rel="next" href="./at_a_glance/">
       
       
         
@@ -470,6 +470,8 @@
       
         
           
+        
+      
         
       
         
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14579,8 +14610,10 @@
 <h1 id="comparisons">Comparisons<a class="headerlink" href="#comparisons" title="Permanent link">&para;</a></h1>
 <p>These pages compare WireWeaver with other frameworks and formats that solve a part of the same problem. Each page says
 what the other one is and sets the two side by side in a table. It then explains the differences that matter when you
-choose. A second table compares the types and the parts of an API: instances, keys, run-time attachment, identity,
-shared interfaces and errors. The pages are meant for an engineer who knows one of the two and wants to place the other.</p>
+choose. Further tables compare the types and the parts of an API, how calls behave over time, and the metadata,
+languages, tools and maturity of each. The pages are meant for an engineer who knows one of the two and wants to place
+the other.</p>
+<p><a href="at_a_glance/">All frameworks at a glance</a> puts every framework into two tables, one row each.</p>
 <p>Some pages compare whole frameworks: an interface definition, generated code and a way to make calls. Others compare
 data formats only, and there the comparison is with <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, WireWeaver's <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>. Facts about the other
 projects come from their own documentation, listed at the end of each page, and were checked in December 2026.</p>
@@ -14641,11 +14674,11 @@ projects come from their own documentation, listed at the end of each page, and 
 <tr>
 <td><a href="zenoh/">Zenoh</a></td>
 <td>Publish, subscribe and query over keys, across a mesh of machines</td>
-<td>Zenoh moves untyped bytes between any nodes; WireWeaver serves one typed API per device</td>
+<td>Zenoh moves untyped bytes between any nodes of any network; WireWeaver's planned bus protocol sends typed requests to the nodes of one bus</td>
 </tr>
 <tr>
 <td><a href="asn1/">ASN.1</a></td>
-<td>The ITU-T's notation for messages, with several encoding rules</td>
+<td>The <abbr title="International Telecommunication Union">ITU</abbr>-T's notation for messages, with several encoding rules</td>
 <td>ASN.1 types grow only where their first version allows it; ShrinkWrap types grow by default</td>
 </tr>
 <tr>
@@ -14723,13 +14756,13 @@ formats on the same messages.</p>
         
         
           
-          <a href="./binder/" class="md-footer__link md-footer__link--next" aria-label="Next: WireWeaver and Binder">
+          <a href="./at_a_glance/" class="md-footer__link md-footer__link--next" aria-label="Next: All frameworks at a glance">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                WireWeaver and Binder
+                All frameworks at a glance
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -14755,7 +14788,7 @@ formats on the same messages.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -498,6 +498,8 @@
       
         
       
+        
+      
     
     
     
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14434,6 +14465,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
       </span>
     </span>
   </a>
@@ -14748,6 +14801,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14967,6 +15042,76 @@ interface files, comments included. Both ends use it as the start value of every
 frame with <code>kErpcStatus_CrcCheckFailed</code>, the same error that a corrupted frame gives.</p>
 <p>A WireWeaver device reports its <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> and its <a aria-describedby="vz-card-term-api-hash-7b87e7" class="vz-ref vz-term" data-vz-card="vz-card-term-api-hash-7b87e7" href="/glossary/#term-api-hash">API hash</a> at link setup, and a host refuses a mismatch by
 name. The hash leaves doc comments out, so a changed comment changes nothing on the wire.</p>
+<h2 id="calls-over-time">Calls over time<a class="headerlink" href="#calls-over-time" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>eRPC</th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeouts</td>
+<td>Only in the transports, which return a timeout status; no deadline in a message</td>
+<td>Set per call by the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>; a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a PC also receives the deadline with the request and drops the request when it runs out; a device does not</td>
+</tr>
+<tr>
+<td>Cancelling a call</td>
+<td>None; a <code>oneway</code> function does not wait for a reply</td>
+<td>A call whose future is dropped is cancelled; a server on a PC learns of it and stops the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>; a device does not</td>
+</tr>
+<tr>
+<td>Flow control</td>
+<td>None: no streams, and each call blocks</td>
+<td>Chosen per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>: a host queue that drops and counts each loss, a window of bytes for <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a>, or credit in bytes for <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sinks</a></td>
+</tr>
+<tr>
+<td>Large data</td>
+<td>256-byte buffers by default; the framed transport takes frames up to 64 <abbr title="kilobyte">KB</abbr></td>
+<td>Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that</td>
+</tr>
+</tbody>
+</table>
+<p>eRPC keeps calls simple: each one blocks, and nothing cancels it. WireWeaver calls run side by side, each
+with its own timeout, and <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a> add flow control. eRPC sizes its buffers at build time, as
+WireWeaver's <code>no_alloc</code> servers do.</p>
+<h2 id="metadata-languages-and-tools">Metadata, languages and tools<a class="headerlink" href="#metadata-languages-and-tools" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>eRPC</th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata of an item</td>
+<td>Annotations such as <code>@length</code>, <code>@max_length</code>, <code>@nullable</code> and <code>@crc</code>; Doxygen comments reach the header; no units or bounds</td>
+<td>Doc comments, optional in the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data; units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the type; <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>, <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claims</a> and labels as typed attributes, with the effects mapped to <abbr title="Model Context Protocol">MCP</abbr> tool annotations</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>C and C++, Python, and Java as an experiment</td>
+<td>Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a></td>
+</tr>
+<tr>
+<td>Tools</td>
+<td><code>erpcgen</code>, and <code>erpcsniffer</code>, which prints decoded calls with their arguments and times</td>
+<td><code>ww</code>: list, introspect, call, observe and stream; <code>ww api check</code> and <code>diff</code> for API changes; a Python console; a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> that shares a device between programs</td>
+</tr>
+<tr>
+<td>Maturity</td>
+<td>Released by <abbr title="NXP Semiconductors, a chip maker">NXP</abbr> in 2016, 1.14 in 2025; middleware of the MCUXpresso <abbr title="software development kit">SDK</abbr> and a Zephyr module</td>
+<td>Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> line</td>
+</tr>
+</tbody>
+</table>
+<p>eRPC's annotations shape the generated C, such as a list's length field or shared memory. WireWeaver puts
+<a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> into the type and checks them on decode. eRPC reaches Python through generated code, while WireWeaver's
+Python module reads any device's API at run time.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>eRPC fits firmware written in C or C++, and especially <abbr title="remote procedure call">RPC</abbr> between the cores of one <abbr title="NXP Semiconductors, a chip maker">NXP</abbr> chip over RPMsg. It also fits a
 product whose two ends are always built and updated together.</p>
@@ -14978,8 +15123,9 @@ fits an API that is mostly data: values to <a aria-describedby="vz-card-term-obs
 <li><abbr title="interface definition language">IDL</abbr> reference, including <code>@crc</code> and callbacks: <a href="https://github.com/EmbeddedRPC/erpc/wiki/IDL-Reference">https://github.com/EmbeddedRPC/erpc/wiki/IDL-Reference</a></li>
 <li>eRPC's infrastructure, including calls in both directions: <a href="https://github.com/EmbeddedRPC/erpc/wiki/eRPC-infrastructure">https://github.com/EmbeddedRPC/erpc/wiki/eRPC-infrastructure</a></li>
 <li>Footprint measurements: <a href="https://github.com/EmbeddedRPC/erpc/wiki/eRPC-footprint">https://github.com/EmbeddedRPC/erpc/wiki/eRPC-footprint</a></li>
+<li><code>erpcsniffer</code>: <a href="https://github.com/EmbeddedRPC/erpc/wiki/erpcsniffer">https://github.com/EmbeddedRPC/erpc/wiki/erpcsniffer</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-link-layer-7204d7" role="tooltip"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-link-layer-7204d7" role="tooltip"><strong>link layer</strong>: The layer (<code>ww_link</code>) above the framer that opens a session with a device, checks versions and gives each message a kind; the framer below it packs the messages into packets.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -15072,7 +15218,7 @@ fits an API that is mostly data: values to <a aria-describedby="vz-card-term-obs
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

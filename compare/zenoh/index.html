@@ -498,6 +498,8 @@
       
         
       
+        
+      
     
     
     
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14467,6 +14498,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wireweaver-on-a-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        WireWeaver on a bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#side-by-side" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14515,6 +14557,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
       </span>
     </span>
   </a>
@@ -14693,6 +14757,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#wireweaver-on-a-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        WireWeaver on a bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#side-by-side" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14741,6 +14816,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Types and the shape of an API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
       </span>
     </span>
   </a>
@@ -14815,36 +14912,55 @@
 <h1 id="wireweaver-and-zenoh">WireWeaver and Zenoh<a class="headerlink" href="#wireweaver-and-zenoh" title="Permanent link">&para;</a></h1>
 <p>Zenoh is a protocol for publishing, storing and querying data across a network of machines and devices. It comes from
 the Eclipse Foundation, and <abbr title="Robot Operating System">ROS</abbr> 2 supports it as a middleware. Zenoh moves bytes between keys such as
-<code>robot/arm/joint3/angle</code>, from any number of publishers to any number of subscribers. WireWeaver defines one typed API
-per device instead. The two overlap where a host reads values from devices, and they differ in what they know about
-those values.</p>
+<code>robot/arm/joint3/angle</code>, from any number of publishers to any number of subscribers. A WireWeaver <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>
+joins one host and one device, so the closer counterpart to Zenoh is WireWeaver on a shared bus.</p>
+<p>Part of WireWeaver on a bus exists today, and its bus protocol is planned. This page compares Zenoh with both and marks
+what is planned.</p>
 <h2 id="what-each-one-is">What each one is<a class="headerlink" href="#what-each-one-is" title="Permanent link">&para;</a></h2>
 <p>Zenoh names data with key expressions: paths with <code>/</code> between their parts and wildcards such as <code>*</code> and <code>**</code>. A
 publisher puts values on a key, and every subscriber whose expression matches gets them. A queryable answers <code>get</code>
 requests on its keys, and a storage keeps the latest values for later queries. Peers find each other by multicast or
 through routers, and routers form a mesh between networks.</p>
 <p>A WireWeaver API is a Rust trait with <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> items. One macro generates the
-device's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and the host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. A host connects to one device at a time. The device can keep its
-<a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data in flash and send it on request, so that tools know every item and its type.</p>
+device's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> and the host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. The device can keep its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data in flash and send it on
+request, so that tools know every item and its type.</p>
+<h2 id="wireweaver-on-a-bus">WireWeaver on a bus<a class="headerlink" href="#wireweaver-on-a-bus" title="Permanent link">&para;</a></h2>
+<p>A bus such as <abbr title="Controller Area Network">CAN</abbr> joins many nodes on one medium, and WireWeaver reaches it in three steps. The first exists today,
+and the other two are planned in the
+<a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">feature tracker</a>:</p>
+<ul>
+<li><strong><a href="../../std_library/ww_can_bus/"><code>ww_can_bus</code></a></strong>, the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s API of <abbr title="Controller Area Network">CAN</abbr> controllers. A USB-<abbr title="Controller Area Network">CAN</abbr>
+  adapter, a gateway or a node with a <abbr title="Controller Area Network">CAN</abbr> port serves it. A host configures the bus, sends frames and receives them
+  with their times and losses. WireWeaver types the adapter here, while the frames on the bus carry whatever the nodes
+  speak.</li>
+<li><strong>Calls to one node</strong> (TR-6, planned). A host calls one node of a <abbr title="Controller Area Network">CAN</abbr> or <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus by its node id, as it calls a
+  USB device. The source, the destination and the priority go into the 29-bit <abbr title="Controller Area Network">CAN</abbr> identifier.</li>
+<li><strong>Chorus</strong> (CBUS-1 to CBUS-10, planned), the bus counterpart of the one-to-one protocol. A request goes to one node,
+  a group or all nodes, and the host collects one reply from each. Nodes run different firmware and share traits,
+  which a request names by a short global id.</li>
+</ul>
+<p>Chorus is the part that Zenoh resembles: both send one request to many nodes and gather the answers. They differ in
+scale. Zenoh routes between networks of any size, while Chorus serves the nodes of one bus with tight timing.</p>
 <h2 id="side-by-side">Side by side<a class="headerlink" href="#side-by-side" title="Permanent link">&para;</a></h2>
+<p>The WireWeaver column describes Chorus, which is planned, unless a cell says otherwise.</p>
 <table>
 <thead>
 <tr>
 <th></th>
 <th>Zenoh</th>
-<th>WireWeaver</th>
+<th>WireWeaver on a bus</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Model</td>
 <td>Keys with publishers, subscribers, queryables and storages</td>
-<td>One API per device: methods, properties, streams and sinks</td>
+<td>Traits on each node; requests to one node, a group or all nodes</td>
 </tr>
 <tr>
 <td>Who talks to whom</td>
 <td>Any node to any node, routed through a mesh</td>
-<td>A host and a device; a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> shares a device between programs on a PC</td>
+<td>A host and the nodes of one bus; today a host reaches a bus through a <code>ww_can_bus</code> adapter</td>
 </tr>
 <tr>
 <td>Payloads</td>
@@ -14852,34 +14968,39 @@ device's <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term"
 <td>Typed values in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a></td>
 </tr>
 <tr>
+<td>One request, many answers</td>
+<td>A <code>get</code> reaches every matching queryable, and the answers end with a final message or at the timeout</td>
+<td>A request to a group, and a result per node: answered, failed, missing, incompatible or late</td>
+</tr>
+<tr>
+<td>Writing many values</td>
+<td>A put on a key: every subscriber gets the same value</td>
+<td>One frame with a value for each member of a group, applied together at a sync</td>
+</tr>
+<tr>
+<td>Who is there</td>
+<td>Liveliness tokens: subscribers see a token appear, and see it vanish when its node leaves</td>
+<td>A heartbeat from every node and a roster on the host</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>Timestamps from a hybrid logical clock; routers stamp the data that has none</td>
+<td>Sync frames with hardware timestamps steer each node's clock, and requests can run at a shared time</td>
+</tr>
+<tr>
 <td>Schema and evolution</td>
 <td>None in the protocol</td>
 <td>Types that grow with defaults, <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> lines, the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a></td>
 </tr>
 <tr>
-<td>Request and reply</td>
-<td>A <code>get</code> with an untyped parameter string, zero or more replies</td>
-<td>A method call with typed arguments and a typed result or error</td>
-</tr>
-<tr>
-<td>Watching a value</td>
-<td>Subscribe to its key</td>
-<td><a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> a property with a mode: on change, periodic, or on change with a heartbeat</td>
-</tr>
-<tr>
-<td>Discovery</td>
-<td>Multicast or gossip scouting; wildcard queries list keys</td>
-<td>Optional: the device keeps its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data in flash and sends it on request</td>
-</tr>
-<tr>
-<td>Transports</td>
-<td>TCP, UDP, <abbr title="a connection protocol on top of UDP">QUIC</abbr>, TLS, WebSocket, serial, shared memory, Unix sockets</td>
-<td>USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, UDP, WebSocket; TCP and local sockets on a PC</td>
+<td>Media</td>
+<td>TCP, UDP, <abbr title="a connection protocol on top of UDP">QUIC</abbr>, TLS, WebSocket, serial, shared memory, Unix sockets; no <abbr title="Controller Area Network">CAN</abbr> link</td>
+<td><abbr title="Controller Area Network">CAN</abbr> and <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> first, then RS-485 and UDP multicast</td>
 </tr>
 <tr>
 <td>Microcontrollers</td>
 <td>zenoh-pico in C, on Zephyr, FreeRTOS, ESP-IDF, Arduino and more</td>
-<td><code>no_std</code> Rust without an allocator</td>
+<td><code>no_std</code> Rust without an allocator; today, one-to-one links only</td>
 </tr>
 <tr>
 <td>Rust</td>
@@ -14964,11 +15085,82 @@ whose key matches. A WireWeaver array and its keyed form live on one device, and
 <p>Zenoh carries no schema identity: the payload has an encoding tag and a free-form schema string. <abbr title="Robot Operating System">ROS</abbr> 2 over Zenoh adds a
 type hash to each key, so that publishers and subscribers of different types never meet. WireWeaver compares the
 <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> once per link, and the <a aria-describedby="vz-card-term-api-hash-7b87e7" class="vz-ref vz-term" data-vz-card="vz-card-term-api-hash-7b87e7" href="/glossary/#term-api-hash">API hash</a> names the exact revision.</p>
+<h2 id="calls-over-time">Calls over time<a class="headerlink" href="#calls-over-time" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Zenoh</th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeouts</td>
+<td>A query carries its timeout, and routers end a query with a timeout reply when it runs out; 10 seconds by default</td>
+<td>Set per call by the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>; a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a PC also receives the deadline with the request and drops the request when it runs out; a device does not</td>
+</tr>
+<tr>
+<td>Cancelling a call</td>
+<td>Local only: the querier drops the query, and queryables never learn of it</td>
+<td>A call whose future is dropped is cancelled; a server on a PC learns of it and stops the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>; a device does not</td>
+</tr>
+<tr>
+<td>Flow control</td>
+<td>Per publisher: drop or block when a queue is full, and seven priorities with a queue each</td>
+<td>Chosen per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>: a host queue that drops and counts each loss, a window of bytes for <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a>, or credit in bytes for <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sinks</a></td>
+</tr>
+<tr>
+<td>Large data</td>
+<td>Messages larger than a batch or the link's <abbr title="maximum transmission unit">MTU</abbr> travel in fragments</td>
+<td>Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that</td>
+</tr>
+</tbody>
+</table>
+<p>Zenoh carries a query's timeout to the routers, as a WireWeaver client carries a deadline to a service on
+a PC. A Zenoh publisher chooses whether to drop or wait when its queue is full. A WireWeaver <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> chooses
+between dropping and counting losses, a window, and credit.</p>
+<h2 id="metadata-languages-and-tools">Metadata, languages and tools<a class="headerlink" href="#metadata-languages-and-tools" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Zenoh</th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata of an item</td>
+<td>None in the protocol; a payload has a free-form encoding string and optional attachments</td>
+<td>Doc comments, optional in the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data; units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the type; <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>, <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claims</a> and labels as typed attributes, with the effects mapped to <abbr title="Model Context Protocol">MCP</abbr> tool annotations</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>A Rust core with Python, C, C++, Java, Kotlin, Go and TypeScript; zenoh-pico in C for microcontrollers</td>
+<td>Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a></td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>The <code>zenohd</code> router with storage and REST plugins; a Wireshark dissector</td>
+<td><code>ww</code>: list, introspect, call, observe and stream; <code>ww api check</code> and <code>diff</code> for API changes; a Python console; a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> that shares a device between programs</td>
+</tr>
+<tr>
+<td>Maturity</td>
+<td>First released in 2020, 1.0 in 2024, an Eclipse project; a Tier 1 middleware of <abbr title="Robot Operating System">ROS</abbr> 2 since Kilted</td>
+<td>Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> line</td>
+</tr>
+</tbody>
+</table>
+<p>Zenoh carries bytes and leaves their meaning to the application, so its tools show keys and payloads. A
+WireWeaver tool shows each item with its type, unit and doc comment, because the API describes them. Zenoh has many
+more languages and a large community around <abbr title="Robot Operating System">ROS</abbr> 2.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>Zenoh fits systems of many machines that share data without knowing each other: robots, vehicles and fleets, from cloud
 to microcontroller. Its routing, storage and access control per key serve that well.</p>
 <p>WireWeaver fits a device and the host that controls it, with an API whose types every tool knows. It also fits
-microcontrollers without an <abbr title="real-time operating system">RTOS</abbr> or a network stack.</p>
+microcontrollers without an <abbr title="real-time operating system">RTOS</abbr> or a network stack. On a <abbr title="Controller Area Network">CAN</abbr> bus it types the adapter today. Chorus, once built, will
+fit the nodes of one bus that act together on tight timing.</p>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
 <ul>
 <li>What Zenoh is: <a href="https://zenoh.io/docs/overview/what-is-zenoh/">https://zenoh.io/docs/overview/what-is-zenoh/</a></li>
@@ -14982,8 +15174,17 @@ microcontrollers without an <abbr title="real-time operating system">RTOS</abbr>
 <li>zenoh-pico on the Raspberry Pi Pico, 2025: <a href="https://zenoh.io/blog/2025-01-08-introducing-raspberry-pi-pico-support-in-zenoh-pico/">https://zenoh.io/blog/2025-01-08-introducing-raspberry-pi-pico-support-in-zenoh-pico/</a></li>
 <li>The <code>no_std</code> port: <a href="https://github.com/eclipse-zenoh/zenoh-nostd">https://github.com/eclipse-zenoh/zenoh-nostd</a></li>
 <li><abbr title="Robot Operating System">ROS</abbr> 2 middleware tiers: <a href="https://www.ros.org/reps/rep-2000.html">https://www.ros.org/reps/rep-2000.html</a></li>
+<li>Request extensions: timeout, target and budget: <a href="https://docs.rs/zenoh-protocol/latest/src/zenoh_protocol/network/request.rs.html">https://docs.rs/zenoh-protocol/latest/src/zenoh_protocol/network/request.rs.html</a></li>
+<li>Congestion control: <a href="https://docs.rs/zenoh/latest/zenoh/qos/enum.CongestionControl.html">https://docs.rs/zenoh/latest/zenoh/qos/enum.CongestionControl.html</a></li>
+<li>Query targets: <a href="https://docs.rs/zenoh/latest/zenoh/query/enum.QueryTarget.html">https://docs.rs/zenoh/latest/zenoh/query/enum.QueryTarget.html</a></li>
+<li>Consolidation: <a href="https://docs.rs/zenoh/latest/zenoh/query/enum.ConsolidationMode.html">https://docs.rs/zenoh/latest/zenoh/query/enum.ConsolidationMode.html</a></li>
+<li>Liveliness: <a href="https://docs.rs/zenoh/latest/zenoh/liveliness/index.html">https://docs.rs/zenoh/latest/zenoh/liveliness/index.html</a></li>
+<li>Timestamps: <a href="https://docs.rs/zenoh/latest/zenoh/time/index.html">https://docs.rs/zenoh/latest/zenoh/time/index.html</a></li>
+<li>Links: <a href="https://github.com/eclipse-zenoh/zenoh/tree/main/io/zenoh-links">https://github.com/eclipse-zenoh/zenoh/tree/main/io/zenoh-links</a></li>
+<li>The Wireshark dissector: <a href="https://github.com/eclipse-zenoh/zenoh-dissector">https://github.com/eclipse-zenoh/zenoh-dissector</a></li>
+<li><abbr title="Robot Operating System">ROS</abbr> 2 Kilted with Zenoh as Tier 1: <a href="https://discourse.openrobotics.org/t/ros-2-kilted-kaiju-release/43902">https://discourse.openrobotics.org/t/ros-2-kilted-kaiju-release/43902</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -15076,7 +15277,7 @@ microcontrollers without an <abbr title="real-time operating system">RTOS</abbr>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

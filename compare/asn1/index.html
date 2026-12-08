@@ -498,6 +498,8 @@
       
         
       
+        
+      
     
     
     
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14549,6 +14580,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14759,6 +14801,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14835,7 +14888,7 @@
 
 
 <h1 id="wireweaver-and-asn1">WireWeaver and ASN.1<a class="headerlink" href="#wireweaver-and-asn1" title="Permanent link">&para;</a></h1>
-<p>ASN.1, Abstract Syntax Notation One, is the ITU-T's notation for describing messages, in use since the 1980s. It
+<p>ASN.1, Abstract Syntax Notation One, is the <abbr title="International Telecommunication Union">ITU</abbr>-T's notation for describing messages, in use since the 1980s. It
 describes structure only, and separate encoding rules turn values into bytes. Mobile networks, vehicles talking to each
 other, certificates and network management all run on it. Its packed encoding is the format closest to <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> in
 size, and the two let types grow in similar ways. They differ in what a reader has to know beforehand and in what it
@@ -14863,12 +14916,12 @@ no tags. Layout directives play the role of ASN.1's constraints, such as a numbe
 <tbody>
 <tr>
 <td>5G radio control between phone and base station</td>
-<td><abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> TS 38.331, RRC</td>
+<td><abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> TS 38.331, <abbr title="Radio Resource Control, the protocol that sets up a phone's radio link">RRC</abbr></td>
 <td>Unaligned <abbr title="Packed Encoding Rules of ASN.1">PER</abbr></td>
 </tr>
 <tr>
 <td>5G core network signalling</td>
-<td><abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> TS 38.413, NGAP</td>
+<td><abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> TS 38.413, <abbr title="Next Generation Application Protocol, between a 5G base station and the core network">NGAP</abbr></td>
 <td>Aligned <abbr title="Packed Encoding Rules of ASN.1">PER</abbr></td>
 </tr>
 <tr>
@@ -14893,7 +14946,7 @@ no tags. Layout directives play the role of ASN.1's constraints, such as a numbe
 </tr>
 <tr>
 <td>Directory and network management</td>
-<td><abbr title="Request for Comments, an IETF standard document">RFC</abbr> 4511 (LDAP), <abbr title="Request for Comments, an IETF standard document">RFC</abbr> 3417 (SNMP)</td>
+<td><abbr title="Request for Comments, an IETF standard document">RFC</abbr> 4511 (<abbr title="Lightweight Directory Access Protocol">LDAP</abbr>), <abbr title="Request for Comments, an IETF standard document">RFC</abbr> 3417 (SNMP)</td>
 <td>Restricted <abbr title="Basic Encoding Rules of ASN.1">BER</abbr></td>
 </tr>
 <tr>
@@ -14957,7 +15010,7 @@ let <abbr title="Packed Encoding Rules of ASN.1">PER</abbr> write a number from 
 </tr>
 <tr>
 <td>Tools</td>
-<td>asn1c, rasn, asn1tools, ESA's ASN1SCC; commercial compilers</td>
+<td>asn1c, rasn, asn1tools, <abbr title="European Space Agency">ESA</abbr>'s ASN1SCC; commercial compilers</td>
 <td>One crate, derives and the <code>ww</code> tool</td>
 </tr>
 <tr>
@@ -15017,7 +15070,7 @@ and the ShrinkWrap reader is fuzzed for it in its own repository.</p>
 </tr>
 <tr>
 <td>Errors</td>
-<td>None in the notation; protocols define their own, such as ROSE's operations with <code>ERRORS</code></td>
+<td>None in the notation; protocols define their own, such as <abbr title="Remote Operations Service Element, ASN.1's operations with arguments, results and errors">ROSE</abbr>'s operations with <code>ERRORS</code></td>
 <td>Each method's own error type, <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common errors</a> such as <code>Busy</code>, and framework errors that name where they arose</td>
 </tr>
 </tbody>
@@ -15027,6 +15080,42 @@ encoding, and a parameterized type works like a generic. ShrinkWrap picks the wi
 and a <code>Range</code> bound is checked on decode without changing the bytes.</p>
 <p>ASN.1 has no units, and Dubuisson's book carries one in a comment: <code>-- in Centigrade scale</code>. A <code>Fixed</code> in ShrinkWrap
 holds its unit and scale in the type, at no cost in bytes.</p>
+<h2 id="metadata-languages-and-tools">Metadata, languages and tools<a class="headerlink" href="#metadata-languages-and-tools" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>ASN.1 with <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr></th>
+<th>WireWeaver with <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata of an item</td>
+<td>Constraints that the encoders check and that shrink <abbr title="Packed Encoding Rules of ASN.1">PER</abbr>; comments never reach the code; <abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> marks presence rules in comments such as <code>-- Need M</code></td>
+<td>Units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the type; doc comments reach rustdoc and the API's description</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>No official compiler: commercial ones for C, C++, C# and Java, open-source asn1c, asn1tools and Erlang's</td>
+<td>Rust; C99 for reading and writing; Python and other dynamic readers from the type's description</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>About 130 Wireshark dissectors generated from ASN.1 modules, among them those of <abbr title="New Radio, the 5G radio interface">NR</abbr> <abbr title="Radio Resource Control, the protocol that sets up a phone's radio link">RRC</abbr>, <abbr title="Next Generation Application Protocol, between a 5G base station and the core network">NGAP</abbr> and X.509</td>
+<td><code>ww api check</code> and <code>diff</code> for type changes; a conformance corpus shared by the Rust, C and Python readers</td>
+</tr>
+<tr>
+<td>Maturity</td>
+<td>Standardized in 1984 as X.409, now <abbr title="International Telecommunication Union">ITU</abbr>-T X.680; in every mobile network, certificate and <abbr title="Lightweight Directory Access Protocol">LDAP</abbr> server</td>
+<td>Started with WireWeaver in 2020; pre-1.0, 0.1 on crates.io; golden bytes in a conformance corpus guard the format</td>
+</tr>
+</tbody>
+</table>
+<p>ASN.1 is the oldest and most widely deployed format here, with tools from several vendors. Its constraints
+are formal and checked, as ShrinkWrap's <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> are. Its comments are not, so <abbr title="3rd Generation Partnership Project, the body behind the mobile network standards">3GPP</abbr> writes machine-read presence
+rules inside comments. <abbr title="Remote Operations Service Element, ASN.1's operations with arguments, results and errors">ROSE</abbr>, the operation layer above ASN.1, can cancel an operation that lists the <code>cancelled</code>
+error.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p>ASN.1 fits protocols that many vendors implement independently from one written standard, and that live for decades. It
 is required wherever a standard uses it: radio, vehicle communication, certificates and payment cards.</p>
@@ -15037,22 +15126,26 @@ describe itself to tools. It also fits types that will grow in ways nobody plann
 <li>Olivier Dubuisson, <em>ASN.1: Communication between Heterogeneous Systems</em>, free from <abbr title="OSS Nokalva, a maker of ASN.1 tools">OSS</abbr> Nokalva. Chapter 20 explains
   <abbr title="Packed Encoding Rules of ASN.1">PER</abbr> bit by bit: <a href="https://www.oss.com/asn1/resources/books-whitepapers-pubs/asn1-books.html">https://www.oss.com/asn1/resources/books-whitepapers-pubs/asn1-books.html</a></li>
 <li>John Larmouth, <em>ASN.1 Complete</em>, on the same page.</li>
-<li>The ITU-T recommendations X.680 to X.693: <a href="https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en">https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en</a></li>
+<li>The <abbr title="International Telecommunication Union">ITU</abbr>-T recommendations X.680 to X.693: <a href="https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en">https://www.itu.int/rec/T-REC-X.680-X.693-202102-I/en</a></li>
 <li><abbr title="OSS Nokalva, a maker of ASN.1 tools">OSS</abbr> Nokalva's introduction, <em>ASN.1 Made Simple</em>: <a href="https://www.oss.com/asn1/resources/asn1-made-simple/introduction.html">https://www.oss.com/asn1/resources/asn1-made-simple/introduction.html</a></li>
 </ul>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
 <ul>
-<li>ITU-T's introduction to ASN.1: <a href="https://www.itu.int/en/ITU-T/asn1/Pages/introduction.aspx">https://www.itu.int/en/ITU-T/asn1/Pages/introduction.aspx</a></li>
+<li><abbr title="International Telecommunication Union">ITU</abbr>-T's introduction to ASN.1: <a href="https://www.itu.int/en/ITU-T/asn1/Pages/introduction.aspx">https://www.itu.int/en/ITU-T/asn1/Pages/introduction.aspx</a></li>
 <li>Encoding rules: <a href="https://www.oss.com/asn1/resources/asn1-made-simple/encoding-rules.html">https://www.oss.com/asn1/resources/asn1-made-simple/encoding-rules.html</a></li>
 <li>X.509 certificates: <a href="https://www.rfc-editor.org/rfc/rfc5280">https://www.rfc-editor.org/rfc/rfc5280</a></li>
 <li>Kerberos and <abbr title="Basic Encoding Rules of ASN.1">BER</abbr> decoding: <a href="https://www.rfc-editor.org/rfc/rfc4120">https://www.rfc-editor.org/rfc/rfc4120</a></li>
 <li>asn1c and its maintained fork: <a href="https://github.com/vlm/asn1c">https://github.com/vlm/asn1c</a>, <a href="https://github.com/mouse07410/asn1c">https://github.com/mouse07410/asn1c</a></li>
 <li>rasn: <a href="https://github.com/librasn/rasn">https://github.com/librasn/rasn</a></li>
-<li>ESA's ASN1SCC: <a href="https://github.com/esa/asn1scc">https://github.com/esa/asn1scc</a></li>
+<li><abbr title="European Space Agency">ESA</abbr>'s ASN1SCC: <a href="https://github.com/esa/asn1scc">https://github.com/esa/asn1scc</a></li>
 <li>Compilers disagreeing on <abbr title="Unaligned Packed Encoding Rules of ASN.1">UPER</abbr>, an <abbr title="European Telecommunications Standards Institute">ETSI</abbr> and <abbr title="German Aerospace Center">DLR</abbr> report: <a href="https://elib.dlr.de/206239/">https://elib.dlr.de/206239/</a></li>
 <li><abbr title="Network Security Services, Mozilla's cryptography library">NSS</abbr> CVE-2021-43527: <a href="https://www.mozilla.org/en-US/security/advisories/mfsa2021-51/">https://www.mozilla.org/en-US/security/advisories/mfsa2021-51/</a></li>
+<li><abbr title="International Telecommunication Union">ITU</abbr>-T's list of ASN.1 tools: <a href="https://www.itu.int/en/ITU-T/asn1/Pages/Tools.aspx">https://www.itu.int/en/ITU-T/asn1/Pages/Tools.aspx</a></li>
+<li>Wireshark's ASN.1 modules: <a href="https://gitlab.com/wireshark/wireshark/-/tree/master/epan/dissectors/asn1">https://gitlab.com/wireshark/wireshark/-/tree/master/epan/dissectors/asn1</a></li>
+<li><abbr title="Remote Operations Service Element, ASN.1's operations with arguments, results and errors">ROSE</abbr>'s cancel operation, X.880 Amendment 1: <a href="https://www.itu.int/rec/T-REC-X.880-199511-I!Amd1/en">https://www.itu.int/rec/T-REC-X.880-199511-I!Amd1/en</a></li>
+<li>X.680: <a href="https://www.itu.int/rec/T-REC-X.680/en">https://www.itu.int/rec/T-REC-X.680/en</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
 
 
 
@@ -15145,7 +15238,7 @@ describe itself to tools. It also fits types that will grow in ways nobody plann
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -498,6 +498,8 @@
       
         
       
+        
+      
     
     
     
@@ -14091,6 +14093,8 @@
       
         
       
+        
+      
     
     
     
@@ -14145,6 +14149,33 @@
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
               
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at_a_glance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  All frameworks at a glance
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
                 
               
                 
@@ -14576,6 +14607,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14759,6 +14812,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#calls-over-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calls over time
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#metadata-languages-and-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Metadata, languages and tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#which-one-fits" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14836,7 +14911,7 @@
 
 <h1 id="wireweaver-and-spacecraft-telemetry">WireWeaver and spacecraft telemetry<a class="headerlink" href="#wireweaver-and-spacecraft-telemetry" title="Permanent link">&para;</a></h1>
 <p>Spacecraft talk to the ground through standards. <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr>, the Consultative Committee for Space Data Systems, defines the
-packets and the links. ESA's <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> defines the services on top: commands, housekeeping reports, events and parameters. A
+packets and the links. <abbr title="European Space Agency">ESA</abbr>'s <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> defines the services on top: commands, housekeeping reports, events and parameters. A
 ground system decodes it all with a mission database, often written in <abbr title="XML Telemetric and Command Exchange">XTCE</abbr>.</p>
 <p>Together they solve the problem WireWeaver solves, for a device far away on a slow link that can drop data. They differ
 in where the description of the data lives.</p>
@@ -15023,6 +15098,77 @@ compare their <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-r
 <p>Neither <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> nor <abbr title="XML Telemetric and Command Exchange">XTCE</abbr> identifies a database revision on the wire. A packet carries only the <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> version, 2 for the 2016
 edition, and the ground must load the database that matches the flight software. A WireWeaver device reports its
 <a aria-describedby="vz-card-term-api-hash-7b87e7" class="vz-ref vz-term" data-vz-card="vz-card-term-api-hash-7b87e7" href="/glossary/#term-api-hash">API hash</a> at link setup.</p>
+<h2 id="calls-over-time">Calls over time<a class="headerlink" href="#calls-over-time" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> packets with <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr></th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeouts</td>
+<td>None in a telecommand; <abbr title="STMicroelectronics">ST</abbr>[11] runs a command at an absolute time; the ground system checks each stage within a time window</td>
+<td>Set per call by the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>; a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a PC also receives the deadline with the request and drops the request when it runs out; a device does not</td>
+</tr>
+<tr>
+<td>Cancelling a call</td>
+<td>No general cancel; <abbr title="STMicroelectronics">ST</abbr>[11] deletes a scheduled command, and some services abort their own work, such as a memory dump</td>
+<td>A call whose future is dropped is cancelled; a server on a PC learns of it and stops the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>; a device does not</td>
+</tr>
+<tr>
+<td>Flow control</td>
+<td>None in <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr>; a mission's link layer and its ground system limit what is sent</td>
+<td>Chosen per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>: a host queue that drops and counts each loss, a window of bytes for <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable streams</a>, or credit in bytes for <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sinks</a></td>
+</tr>
+<tr>
+<td>Large data</td>
+<td><abbr title="STMicroelectronics">ST</abbr>[13] splits a large packet into parts; files go over <abbr title="CCSDS File Delivery Protocol">CFDP</abbr> or another file protocol below <abbr title="STMicroelectronics">ST</abbr>[23]</td>
+<td>Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that</td>
+</tr>
+</tbody>
+</table>
+<p><abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> reports each stage of a command: accepted, started, progressed and completed. Each report is asked for
+by a bit in the command, and the ground system waits for each within a window. A WireWeaver call has a single
+answer, and a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> carries progress where an API needs it. <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> schedules commands on board by absolute time,
+which WireWeaver does not do.</p>
+<h2 id="metadata-languages-and-tools">Metadata, languages and tools<a class="headerlink" href="#metadata-languages-and-tools" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> packets with <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr></th>
+<th>WireWeaver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metadata of an item</td>
+<td>None in packets; <abbr title="XML Telemetric and Command Exchange">XTCE</abbr> holds units, calibrators, valid ranges, alarm levels and long descriptions</td>
+<td>Doc comments, optional in the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data; units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> in the type; <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>, <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claims</a> and labels as typed attributes, with the effects mapped to <abbr title="Model Context Protocol">MCP</abbr> tool annotations</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>No official code; open-source libraries in C++ and Rust; Yamcs in Java</td>
+<td>Rust on devices and hosts; Python and other dynamic clients without generated code; C99 reads and writes <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a></td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>Yamcs' web interface for commands, telemetry and alarms; Wireshark decodes the space packet header</td>
+<td><code>ww</code>: list, introspect, call, observe and stream; <code>ww api check</code> and <code>diff</code> for API changes; a Python console; a <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> that shares a device between programs</td>
+</tr>
+<tr>
+<td>Maturity</td>
+<td><abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> issued by <abbr title="European Cooperation for Space Standardization">ECSS</abbr> in 2003, its C version in 2016; <abbr title="European Space Agency">ESA</abbr>'s missions use it</td>
+<td>Started in 2020; pre-1.0, 0.4 on crates.io; each wire break starts a new <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> line</td>
+</tr>
+</tbody>
+</table>
+<p>The mission database holds what the packets do not: units, calibrators, alarm levels and descriptions.
+WireWeaver puts units and <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> into the type, and the device carries its doc comments in its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a>
+data. <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> has two decades of flight heritage at <abbr title="European Space Agency">ESA</abbr>, while WireWeaver is pre-1.0.</p>
 <h2 id="which-one-fits">Which one fits<a class="headerlink" href="#which-one-fits" title="Permanent link">&para;</a></h2>
 <p><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> and <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> fit spacecraft. Ground stations, relay networks and mission control software speak them, and agencies
 require them. Their links and their retransmission are built for long delays and frames lost in space.</p>
@@ -15034,7 +15180,7 @@ data, but no such <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-
 <li><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 130.0-G-4, <em>Overview of Space Communications Protocols</em>, the best map of the whole stack:
   <a href="https://public.ccsds.org/Pubs/130x0g4e1.pdf">https://public.ccsds.org/Pubs/130x0g4e1.pdf</a></li>
 <li><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 133.0-B-2, <em>Space Packet Protocol</em>, short and precise: <a href="https://ccsds.org/Pubs/133x0b2e2.pdf">https://ccsds.org/Pubs/133x0b2e2.pdf</a></li>
-<li>ECSS-E-<abbr title="STMicroelectronics">ST</abbr>-70-41C, the Packet Utilization Standard. Clause 5 explains the concepts, and clause 8 lays out every packet:
+<li><abbr title="European Cooperation for Space Standardization">ECSS</abbr>-E-<abbr title="STMicroelectronics">ST</abbr>-70-41C, the Packet Utilization Standard. Clause 5 explains the concepts, and clause 8 lays out every packet:
   <a href="https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf">https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf</a></li>
 <li><abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 660.1-G-2, the <abbr title="XML Telemetric and Command Exchange">XTCE</abbr> element description: <a href="https://public.ccsds.org/Pubs/660x1g2.pdf">https://public.ccsds.org/Pubs/660x1g2.pdf</a></li>
 <li>The Yamcs server manual on its mission database: <a href="https://docs.yamcs.org/yamcs-server-manual/mdb/">https://docs.yamcs.org/yamcs-server-manual/mdb/</a></li>
@@ -15045,12 +15191,17 @@ data, but no such <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-
 <ul>
 <li>Space Packet Protocol, <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 133.0-B-2: <a href="https://ccsds.org/Pubs/133x0b2e2.pdf">https://ccsds.org/Pubs/133x0b2e2.pdf</a></li>
 <li>Overview of space communications protocols, <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 130.0-G-4: <a href="https://public.ccsds.org/Pubs/130x0g4e1.pdf">https://public.ccsds.org/Pubs/130x0g4e1.pdf</a></li>
-<li>ECSS-E-<abbr title="STMicroelectronics">ST</abbr>-70-41C, Packet Utilization Standard: <a href="https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf">https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf</a></li>
+<li><abbr title="European Cooperation for Space Standardization">ECSS</abbr>-E-<abbr title="STMicroelectronics">ST</abbr>-70-41C, Packet Utilization Standard: <a href="https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf">https://ecss.nl/wp-content/uploads/2016/06/ECSS-E-ST-70-41C15April2016.pdf</a></li>
 <li><abbr title="XML Telemetric and Command Exchange">XTCE</abbr>, <abbr title="Object Management Group">OMG</abbr> specification: <a href="https://www.omg.org/spec/XTCE">https://www.omg.org/spec/XTCE</a></li>
 <li>Yamcs mission database: <a href="https://docs.yamcs.org/yamcs-server-manual/mdb/">https://docs.yamcs.org/yamcs-server-manual/mdb/</a></li>
 <li>Space Data Link Security, <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> 355.0-B-2: <a href="https://public.ccsds.org/Pubs/355x0b2.pdf">https://public.ccsds.org/Pubs/355x0b2.pdf</a></li>
+<li><abbr title="XML Telemetric and Command Exchange">XTCE</abbr> schema 1.2: verifiers, units, alarms and calibrators: <a href="https://www.omg.org/spec/XTCE/20180204/SpaceSystem.xsd">https://www.omg.org/spec/XTCE/20180204/SpaceSystem.xsd</a></li>
+<li>Yamcs command verification: <a href="https://github.com/yamcs/yamcs/blob/master/docs/server-manual/mdb/loaders/sheet/command-verification.rst">https://github.com/yamcs/yamcs/blob/master/docs/server-manual/mdb/loaders/sheet/command-verification.rst</a></li>
+<li>Yamcs <abbr title="CCSDS File Delivery Protocol">CFDP</abbr>: <a href="https://github.com/yamcs/yamcs/blob/master/docs/server-manual/services/instance/cfdp.rst">https://github.com/yamcs/yamcs/blob/master/docs/server-manual/services/instance/cfdp.rst</a></li>
+<li>The Wireshark <abbr title="Consultative Committee for Space Data Systems">CCSDS</abbr> dissector: <a href="https://www.wireshark.org/docs/dfref/c/ccsds.html">https://www.wireshark.org/docs/dfref/c/ccsds.html</a></li>
+<li><abbr title="European Space Agency">ESA</abbr> missions on <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr>, 2014: <a href="https://indico.esa.int/event/40/contributions/2415/attachments/1948/2257/02-Session_1_-_SAVOIR_Mass_Memory_Day_-_File_based_Operations_-_Is1.pdf">https://indico.esa.int/event/40/contributions/2415/attachments/1948/2257/02-Session_1_-_SAVOIR_Mass_Memory_Day_-_File_based_Operations_-_Is1.pdf</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div></div>
 
 
 
@@ -15143,7 +15294,7 @@ data, but no such <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796667159">wire_weaver 0.6.0 · 9e0eede · built 2026-12-07 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

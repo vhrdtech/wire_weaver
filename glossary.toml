@@ -1,6 +1,12 @@
 # The book's glossary, one entry per term, read by vhrd_zensical.glossary. `
 
 [[term]]
+name = "accumulation window"
+forms = ["accumulation windows"]
+short = "The time in which the host and the device collect messages into one frame before sending it; the device sets it at link setup, and urgent requests skip it."
+chapter = "../advanced/framer/#latency"
+
+[[term]]
 name = "API crate"
 forms = ["API crates"]
 short = "A `no_std` crate holding an API trait and its types, which the firmware and every host depend on."

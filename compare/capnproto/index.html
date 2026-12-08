@@ -15082,6 +15082,11 @@ WireWeaver device reports its <a aria-describedby="vz-card-term-api-hash-7b87e7"
 <td>The reader stops at 64 MiB and a nesting depth of 64 by default; nothing splits a message</td>
 <td>Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that</td>
 </tr>
+<tr>
+<td>Several items in one request</td>
+<td>Independent calls go out without waiting, each a message of its own; promise pipelining chains dependent calls in one round trip</td>
+<td>A <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi request</a> reads, writes or calls several items at one level, or one item across a whole <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>; each item answers in its own slot, and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> opts in with <code>multi_req = true</code></td>
+</tr>
 </tbody>
 </table>
 <p>Cap'n Proto cancels a call when the caller drops its promise, as WireWeaver does when a call's future is
@@ -15235,7 +15240,7 @@ matters.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796709031">wire_weaver 0.6.0 · a5e717c · built 2026-12-08 05:50 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

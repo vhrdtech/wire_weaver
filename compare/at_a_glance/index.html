@@ -14841,6 +14841,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <th>Deadline in the request</th>
 <th>Cancel reaches the other side</th>
 <th>Flow control</th>
+<th>Several items in one request</th>
 <th>Languages</th>
 </tr>
 </thead>
@@ -14850,10 +14851,12 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No</td>
 <td>No; a death notification tells a client its service is gone</td>
 <td>None; bulk data in shared-memory queues</td>
+<td>No</td>
 <td>Java, C++ and Rust</td>
 </tr>
 <tr>
 <td><a href="../protobuf/">Protocol Buffers</a></td>
+<td>A data format</td>
 <td>A data format</td>
 <td>A data format</td>
 <td>A data format</td>
@@ -14864,6 +14867,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>Yes, <code>grpc-timeout</code></td>
 <td>Yes</td>
 <td>HTTP/2 windows per stream</td>
+<td>No; calls share a connection</td>
 <td>13 official</td>
 </tr>
 <tr>
@@ -14871,10 +14875,12 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No</td>
 <td><code>Finish</code>, which the callee may honour</td>
 <td><code>-&gt; stream</code> methods in C++</td>
+<td>Promise pipelining for dependent calls</td>
 <td>C++ and JavaScript; others from third parties</td>
 </tr>
 <tr>
 <td><a href="../flatbuffers/">FlatBuffers</a></td>
+<td>A data format</td>
 <td>A data format</td>
 <td>A data format</td>
 <td>A data format</td>
@@ -14885,6 +14891,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No</td>
 <td>No</td>
 <td>None on topics</td>
+<td>No</td>
 <td>Rust</td>
 </tr>
 <tr>
@@ -14892,6 +14899,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No</td>
 <td>No</td>
 <td>None</td>
+<td>No</td>
 <td>C, C++ and Python; Java as an experiment</td>
 </tr>
 <tr>
@@ -14899,6 +14907,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No; the sender retries</td>
 <td><code>COMMAND_CANCEL</code>, still work in progress</td>
 <td>Message rates set by command</td>
+<td>No; all parameters on request</td>
 <td>About 13 from the project</td>
 </tr>
 <tr>
@@ -14906,6 +14915,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No; 30 seconds, kept locally</td>
 <td>No</td>
 <td>One request at a time</td>
+<td>Read Multiple, prepared writes</td>
 <td>None generated</td>
 </tr>
 <tr>
@@ -14913,12 +14923,14 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>Yes, a query's timeout</td>
 <td>No</td>
 <td>Drop or block per publisher</td>
+<td>Queries with wildcards</td>
 <td>A Rust core and seven bindings; zenoh-pico in C</td>
 </tr>
 <tr>
 <td><a href="../asn1/">ASN.1</a></td>
 <td>A notation</td>
 <td><abbr title="Remote Operations Service Element, ASN.1's operations with arguments, results and errors">ROSE</abbr>'s cancel operation</td>
+<td>A notation</td>
 <td>A notation</td>
 <td>Compilers from several vendors</td>
 </tr>
@@ -14927,6 +14939,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No; commands can run at a set time</td>
 <td>No; some services abort their own work</td>
 <td>None in <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr></td>
+<td>Several parameters in <abbr title="STMicroelectronics">ST</abbr>[20] and <abbr title="STMicroelectronics">ST</abbr>[3]</td>
 <td>No official code</td>
 </tr>
 <tr>
@@ -14934,6 +14947,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>No</td>
 <td>Only sequences and file transfers</td>
 <td>A queue that waits for the radio</td>
+<td>No; sequences on board</td>
 <td>C++ on board; Python on the ground</td>
 </tr>
 <tr>
@@ -14941,6 +14955,7 @@ does the same before the deadline. The data formats have no calls, so their cell
 <td>To a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on a PC; not to a device</td>
 <td>To a server on a PC; not to a device</td>
 <td>Chosen per <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>: drop and count, a window, or credit</td>
+<td>Yes, <a aria-describedby="vz-card-term-multi-request-7c3265" class="vz-ref vz-term" data-vz-card="vz-card-term-multi-request-7c3265" href="/glossary/#term-multi-request">multi requests</a> at one level or across an <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a></td>
 <td>Rust; Python through the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a>; C99 for data</td>
 </tr>
 </tbody>
@@ -14948,7 +14963,9 @@ does the same before the deadline. The data formats have no calls, so their cell
 <p>gRPC and Zenoh carry a deadline in the request, and gRPC also carries a cancel. WireWeaver does both towards a service
 on a PC and keeps a device's handlers free of them. Protobuf, gRPC and FlatBuffers reach the most languages, while
 WireWeaver reaches other languages through the dynamic client instead of generated code.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
+<p>WireWeaver, <abbr title="Generic Attribute Profile, the data model of Bluetooth Low Energy">GATT</abbr> and <abbr title="Packet Utilization Standard, ECSS-E-ST-70-41">PUS</abbr> put several named items into one request, and a Zenoh query reaches every key its
+wildcards match. Cap'n Proto saves round trips the other way: it chains calls that depend on each other.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-api-hash-7b87e7" role="tooltip"><strong>API hash</strong>: The first 8 bytes of the SHA-256 of an API's introspection data without docs: a device reports it at link setup, and a host finds the API's description by it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div></div>
 
 
 
@@ -15041,7 +15058,7 @@ WireWeaver reaches other languages through the dynamic client instead of generat
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796703137">wire_weaver 0.6.0 · 70fb7b5 · built 2026-12-08 04:12 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796709031">wire_weaver 0.6.0 · a5e717c · built 2026-12-08 05:50 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

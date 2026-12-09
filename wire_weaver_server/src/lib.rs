@@ -26,6 +26,9 @@
 //! saw it, and what the request does where. The hook is `wire_weaver::authorize`'s, the one [Authorized] asks in
 //! front of a local trait's implementation (SRV-72); a [Pending] verdict holds the request until its answer comes.
 //!
+//! A server generated with `serve_trait` forwards to the API's local trait ([Serves]); the items written to its
+//! sinks reach the trait as streams it reads ([sink], [ServesSinks]).
+//!
 //! Between requests a [Backend] does its own work: it sends stream items and observed properties when its
 //! [wait](Backend::wait) completes or its [next_wake](Backend::next_wake) comes. A [Fanout] carries what many
 //! connections follow at once.
@@ -47,6 +50,7 @@ mod outbox;
 mod pump;
 mod server;
 mod serves;
+pub mod sink;
 mod sync;
 #[cfg(feature = "udp")]
 pub mod udp;
@@ -58,7 +62,7 @@ pub use lifecycle::ShutdownReason;
 pub use listener::{Accept, Accepted, Listener};
 pub use pump::{LocalPumps, PumpHandle, PumpId, Pumps};
 pub use server::{Accepting, Limits, Local, MakeBackend, Server};
-pub use serves::Serves;
+pub use serves::{Serves, ServesSinks};
 pub use wire_weaver::authorize::{
     Access, Authorize, Authorized, Denied, Pending, Place, Resource, Step, TraitRef, Verdict,
     from_fn,

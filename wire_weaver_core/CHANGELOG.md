@@ -1,8 +1,14 @@
 ## Unreleased
 
+### ⚠️ Breaking
+
+- A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
+
 ### 🚀 Features
 
 - A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor (CLT-90).
+- Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
+- `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
 - `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).
@@ -33,6 +39,9 @@
 
 ### 🐛 Fixes
 
+- A `MaxLen`, `ArrayString` or array length takes a const imported by name, by glob or by path (API-75).
+- A type imported through the root's glob re-export from a sibling module resolves; it failed as leading back (API-76).
+- `ww_codegen!(my_api::Trait, ..)` works in `my_api`'s own tests, examples and benches (API-77).
 - `load_crate_inlined` walks the crates a walked dependency names when a signature needs them: `source_bundle!()` on an API with `mount!` no longer fails on `ww_version::FullVersion` (EVO-93).
 - The crate walker reads `shrink_wrap::ArrayString<N>` as a string of at most `N` bytes; it failed on `usize` (EVO-87).
 - A local trait generated in its API crate (`crate :: Api`) names crates reached through a re-export, so `ww_si::Fixed` items compile (CLT-57).

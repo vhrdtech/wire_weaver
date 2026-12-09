@@ -1,6 +1,7 @@
 //! A server generated with `serve_trait` (SRV-49): [Service] implements the local trait [Served], [server::Server]
 //! has no handler written by hand, [client::Client] is the generated client implementing [Served] too. [not_send]
-//! is the same without `Send` (SRV-73): state in `Rc` / `RefCell`, served on one thread.
+//! is the same without `Send` (SRV-73): state in `Rc` / `RefCell`, served on one thread. The sinks reach the
+//! trait as item sources it reads (CLT-76).
 
 use futures_lite::stream;
 use serve_trait_api::{Gate, How, ServeError, Served, Tick};
@@ -8,7 +9,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::sync::{Notify, watch};
 use wire_weaver::CallContext;
-use wire_weaver::call::{CallError, Error, ItemStream, item_stream};
+use wire_weaver::call::{CallError, Error, ItemSource, ItemStream, item_stream, next_item};
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 
 /// Gates calls wait for, the property and what happened, in order.
@@ -19,6 +21,8 @@ pub struct Service {
     mode: Mutex<Option<Gate>>,
     lamp: watch::Sender<Gate>,
     log: Mutex<Vec<String>>,
+    /// The sinks read nothing while it is true.
+    paused: watch::Sender<bool>,
 }
 
 impl Default for Service {
@@ -30,6 +34,7 @@ impl Default for Service {
             mode: Mutex::default(),
             lamp: watch::Sender::new(Gate(0)),
             log: Mutex::default(),
+            paused: watch::Sender::new(false),
         }
     }
 }
@@ -62,6 +67,21 @@ impl Service {
     /// What happened, in order.
     pub fn log(&self) -> Vec<String> {
         locked(&self.log).clone()
+    }
+
+    /// Stop the sinks reading (`true`) or let them go on.
+    pub fn pause(&self, paused: bool) {
+        self.paused.send_replace(paused);
+    }
+
+    /// The next item of `items`, once the sinks are not paused.
+    async fn next_unpaused<T>(&self, items: &mut ItemSource<T>) -> Option<T> {
+        let mut paused = self.paused.subscribe();
+        paused
+            .wait_for(|paused| !*paused)
+            .await
+            .expect("the service owns the sender");
+        next_item(items).await
     }
 
     fn note(&self, what: String) {
@@ -153,6 +173,30 @@ impl Served for Service {
         let items = stream::iter((0..count.0).map(|n| Ok(Tick(n))));
         Ok(Ok((count, item_stream(items))))
     }
+
+    // --8<-- [start:sink]
+    async fn notes(&self, _cx: &CallContext, mut items: ItemSource<Gate>) -> Result<(), Error> {
+        while let Some(gate) = self.next_unpaused(&mut items).await {
+            self.note(format!("note {}", gate.0));
+        }
+        self.note("notes end".to_owned());
+        Ok(())
+    }
+    // --8<-- [end:sink]
+
+    async fn plan(
+        &self,
+        _cx: &CallContext,
+        mut items: ItemSource<TailBytesOwned>,
+    ) -> Result<(), Error> {
+        let (mut chunks, mut bytes) = (0, 0);
+        while let Some(chunk) = self.next_unpaused(&mut items).await {
+            chunks += 1;
+            bytes += chunk.0.len();
+        }
+        self.note(format!("plan {bytes} bytes in {chunks} chunks"));
+        Ok(())
+    }
 }
 
 /// The server: every handler generated, forwarding to the shared [Service].
@@ -160,7 +204,8 @@ pub mod server {
     use super::Service;
     use std::sync::Arc;
     use wire_weaver::{EventWriter, MessageSink};
-    use wire_weaver_server::{Backend, Connection, Pumps, Serves};
+    use wire_weaver_server::sink::SinkLimits;
+    use wire_weaver_server::{Backend, Connection, Pumps, Serves, ServesSinks};
     use ww_device::Instant;
     use ww_stream::observe::ObserveLimits;
 
@@ -200,6 +245,23 @@ pub mod server {
             &self.pumps
         }
     }
+
+    // --8<-- [start:serves_sinks]
+    /// Two notes or 64 bytes of a plan wait for the service, so that a test sees the back pressure.
+    pub const SINK_LIMITS: SinkLimits = SinkLimits::new(2, 64);
+
+    impl ServesSinks for Server {
+        type Handle = Arc<Service>;
+
+        fn service_handle(&self) -> Arc<Service> {
+            self.service.clone()
+        }
+
+        fn sink_limits(&self) -> SinkLimits {
+            SINK_LIMITS
+        }
+    }
+    // --8<-- [end:serves_sinks]
 
     impl Backend for Server {
         fn wait(&mut self) -> impl Future<Output = ()> {

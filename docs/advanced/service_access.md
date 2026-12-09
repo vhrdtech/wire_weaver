@@ -170,12 +170,12 @@ too. What the hook sees for a call through `Authorized`:
 
 | `Resource` field | For a local call |
 |---|---|
-| `access` | `Call` for a method and a keyed array's `index_of`, `Read` for a property read, valid indices and a key, `Write` for a property write, `Stream` for a stream and `keys` |
+| `access` | `Call` for a method and a keyed array's `index_of`, `Read` for a property read, valid indices and a key, `Write` for a property write and each item of a [[sink]], `Stream` for a stream, `keys` and a sink's call |
 | `place`, `path` | always absolute: item ids from the root, each array index after its array's id |
 | `items` | one `Step` per level on the way and the item, with the effects and `ww_self` metadata of the API's model |
 | `multi` | `false` |
 | `api` | the model given to `Authorized::with_api`, else `None`: the steps come from constants the code generation wrote |
-| `payload` | the call's arguments or the written value, encoded as a client would send them only when the hook asks |
+| `payload` | the call's arguments, the written value or a sink's item (`Value` for a plain sink's, `Item` for a credit sink's), encoded as a client would send them only when the hook asks |
 
 The `CallContext` is the caller's. `CallContext::local()` gives `Peer::Local`, and a server forwarding to the wrapper
 passes `cx.call()` with the remote [[peer]]. A server asks the hook about the same call with the same access, path and
@@ -191,6 +191,9 @@ steps and payload bytes, so one policy covers both; `tests/serve_trait` checks t
 - **Pending.** A pending verdict is awaited inside the call's future, before the implementation runs. Dropping the
   call withdraws the question. Nothing else bounds the wait, so a caller that wants a limit puts a timeout around the
   call.
+- **Sinks.** A [[sink]]'s call asks once, as the open a server sees, and gives the implementation a source of the items
+  the hook allows, each asked as a write carrying it. A denied item is dropped, as a server drops a denied write, and
+  the call then returns the first denial once the implementation returned `Ok`.
 - **Hooks.** The hook is any `Authorize`: a `from_fn` closure, a type of yours, or a `&`, `Box` or `Arc` of one. The
   wrapper of the `Send` trait needs a hook that is `Send + Sync`. The wrapper of the [trait without
   `Send`](serve_not_send.md) needs neither, or `Sync` when a level of another crate keeps its `Send` trait.

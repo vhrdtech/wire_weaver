@@ -21,10 +21,13 @@ use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, Effects, MetaOwned
 use crate::{CallContext, Principal};
 
 mod payload;
+mod sink;
 #[cfg(feature = "json")]
 mod text;
 
 pub use payload::{Payload, PayloadKind};
+#[doc(hidden)]
+pub use sink::Checked;
 #[cfg(feature = "json")]
 pub use text::{PayloadText, PayloadTextError};
 

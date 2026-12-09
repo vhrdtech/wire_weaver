@@ -24,10 +24,13 @@
 //!
 //! A `+observe` property has `observe_<name>`, an item stream of its value now and then each change.
 //!
+//! A sink takes the items written to it as an `ItemSource` (CLT-76): the implementation reads them, its pace is the
+//! flow control.
+//!
 //! A mount slot has `<slot>(cx)`, a `wire_weaver::slot::SlotView` of the slot's backend (CLT-87), and a `keyed!` array
 //! of slots a provided `<slots>_by`.
 //!
-//! Left out, and listed in each trait's docs: sinks, counted, reliable or batched streams.
+//! Left out, and listed in each trait's docs: counted, reliable or batched streams.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common;
 use crate::codegen::by_path;
@@ -100,6 +103,8 @@ pub(crate) enum LocalFnKind {
     Key,
     /// The `keys` stream of a `keyed!` array, `<array>_keys`.
     Keys,
+    /// A sink, plain or credit: the implementation reads the items written to it (CLT-76).
+    Sink,
     /// A mount slot's view, `<slot>` (CLT-87).
     Mount,
 }
@@ -321,6 +326,61 @@ pub(crate) fn local_level<'b>(
     Ok(out)
 }
 
+/// The function of the sink `item` of type `ty`: it takes the items as an `ItemSource`, which the client sends to
+/// the device's sink one by one, opening it first and closing it once the items end (a credit sink's close waits
+/// until the device accepted all of them).
+fn sink_fn(
+    api_bundle: &CodegenBundle,
+    item_index: usize,
+    item: &ApiItemOwned,
+    ty: &TypeOwned,
+    index: Option<TokenStream>,
+    send: bool,
+) -> LocalFn {
+    let ident = Ident::new(&item.ident, Span::call_site());
+    let client_index = index.iter().map(|_| quote! { index });
+    let (item_ty, send_item) = if ty.is_byte_slice(api_bundle).expect("the sink's type") {
+        (
+            quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned },
+            quote! { sink.send_bytes(&item.0).await },
+        )
+    } else {
+        let owned = ty_def(api_bundle, ty, true, TyPos::Arg).expect("the sink's type");
+        let borrowed = ty_def(api_bundle, ty, false, TyPos::Arg).expect("the sink's type");
+        // a type holding a `Vec` or a `String` has an owned form, serialized as such
+        let send_item = if owned.to_string() == borrowed.to_string() {
+            quote! { sink.send(item).await }
+        } else {
+            quote! { sink.send_owned(item).await }
+        };
+        (owned, send_item)
+    };
+    let source = if send {
+        quote! { wire_weaver::call::ItemSource<#item_ty> }
+    } else {
+        quote! { wire_weaver::call::LocalItemSource<#item_ty> }
+    };
+    LocalFn {
+        client_body: quote! {
+            let mut items = items;
+            let mut sink = Self::#ident(self, #(#client_index),*).await.map_err(wire_weaver::call::Error::from)?;
+            sink.open().await?;
+            while let Some(item) = wire_weaver::call::next_item(&mut items).await {
+                #send_item?;
+            }
+            sink.close().await?;
+            Ok(())
+        },
+        ident,
+        docs: item.docs.clone(),
+        index,
+        args: vec![(Ident::new("items", Span::call_site()), source)],
+        output: quote! { Result<(), wire_weaver::call::Error> },
+        kind: LocalFnKind::Sink,
+        item: item_index,
+    }
+}
+
 /// The functions or accessor of `item`, or its name in `out.skipped`.
 fn local_item<'b>(
     api_bundle: &'b CodegenBundle,
@@ -463,8 +523,9 @@ fn local_item<'b>(
                 item: item_index,
             });
         }
-        ApiItemKindOwned::Stream { is_up: false, .. } | ApiItemKindOwned::FlowSink { .. } => {
-            out.skipped.push(format!("`{}` (sink)", item.ident));
+        ApiItemKindOwned::Stream { is_up: false, ty } | ApiItemKindOwned::FlowSink { ty, .. } => {
+            out.fns
+                .push(sink_fn(api_bundle, item_index, item, ty, index, send));
         }
         ApiItemKindOwned::Trait { .. } => {
             let level = item.get_as_level(api_bundle).map_err(|e| {
@@ -1172,11 +1233,13 @@ fn authorized_payload(
         LocalFnKind::IndexOf => f.args.iter().map(|(n, t)| quote! { #n: #t }).collect(),
         // the open of a `keys` stream carries no arguments
         LocalFnKind::Keys => vec![],
-        // a slot's view gives each request's payload to the hook itself
+        // a sink's open carries nothing, its items are asked one by one ([authorized_impl]); a slot's view gives
+        // each request's payload to the hook itself
         LocalFnKind::Read
         | LocalFnKind::Observe
         | LocalFnKind::ValidIndices
         | LocalFnKind::Key
+        | LocalFnKind::Sink
         | LocalFnKind::Mount => {
             return (TokenStream::new(), none, TokenStream::new());
         }
@@ -1276,6 +1339,8 @@ fn authorized_impl(
             LocalFnKind::Read => (quote! { Read }, vec![step(item, index)]),
             LocalFnKind::Write => (quote! { Write }, vec![step(item, index)]),
             LocalFnKind::Stream => (quote! { Stream }, vec![step(item, index)]),
+            // asked as the open a server sees, then each item as a write
+            LocalFnKind::Sink => (quote! { Stream }, vec![step(item, index)]),
             // a server asks for observing at the level, whatever the request observes there
             LocalFnKind::Observe => (quote! { Observe }, vec![]),
             LocalFnKind::ValidIndices => (quote! { Read }, vec![step(item, None)]),
@@ -1296,6 +1361,31 @@ fn authorized_impl(
         let defs = f.arg_defs();
         let names = f.arg_names();
         let (pack, payload, unpack) = authorized_payload(api_bundle, f, item);
+        let forward = if f.kind == LocalFnKind::Sink {
+            // a plain sink's item comes as a `Write` (its value), a credit sink's as a `SinkWrite` (an item)
+            let kind = match item.kind {
+                ApiItemKindOwned::FlowSink { .. } => quote! { Item },
+                _ => quote! { Value },
+            };
+            let source = if send {
+                quote! { wire_weaver::call::item_source }
+            } else {
+                quote! { wire_weaver::call::local_item_source }
+            };
+            let index = f.index.as_ref().map(|_| quote! { index, });
+            quote! {
+                self.__check_items(
+                    cx,
+                    &[#(#steps),*],
+                    wire_weaver::authorize::PayloadKind::#kind,
+                    items,
+                    move |items| <T as #trait_path>::#ident(self.inner(), cx, #index #source(items)),
+                )
+                .await
+            }
+        } else {
+            quote! { <T as #trait_path>::#ident(self.inner(), cx, #(#names),*).await }
+        };
         items.push(quote! {
             async fn #ident(&self, cx: &wire_weaver::CallContext, #(#defs),*) -> #output {
                 #pack
@@ -1307,7 +1397,7 @@ fn authorized_impl(
                 #unpack
                 // the implementation runs for the principal the hook named (SRV-95)
                 let cx = &principal.map_or(*cx, |principal| cx.with_principal(principal));
-                <T as #trait_path>::#ident(self.inner(), cx, #(#names),*).await
+                #forward
             }
         });
     }

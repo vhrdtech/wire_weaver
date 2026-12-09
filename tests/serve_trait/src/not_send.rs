@@ -7,7 +7,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use tokio::sync::watch;
 use wire_weaver::CallContext;
-use wire_weaver::call::{CallError, Error, LocalItemStream, local_item_stream};
+use wire_weaver::call::{
+    CallError, Error, LocalItemSource, LocalItemStream, local_item_stream, next_item,
+};
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 
 /// The property, what happened in order and how many stream items were made, none of it `Send`.
 pub struct LocalService {
@@ -100,6 +103,31 @@ impl LocalServed for LocalService {
         Ok(Ok((count, local_item_stream(items))))
     }
     // --8<-- [end:ticks]
+
+    async fn notes(
+        &self,
+        _cx: &CallContext,
+        mut items: LocalItemSource<Gate>,
+    ) -> Result<(), Error> {
+        while let Some(gate) = next_item(&mut items).await {
+            self.log.borrow_mut().push(format!("note {}", gate.0));
+        }
+        self.log.borrow_mut().push("notes end".to_owned());
+        Ok(())
+    }
+
+    async fn plan(
+        &self,
+        _cx: &CallContext,
+        mut items: LocalItemSource<TailBytesOwned>,
+    ) -> Result<(), Error> {
+        let mut bytes = 0;
+        while let Some(chunk) = next_item(&mut items).await {
+            bytes += chunk.0.len();
+        }
+        self.log.borrow_mut().push(format!("plan {bytes} bytes"));
+        Ok(())
+    }
 }
 
 /// The server: every handler generated, forwarding to the shared [LocalService].
@@ -107,7 +135,7 @@ pub mod server {
     use super::LocalService;
     use std::rc::Rc;
     use wire_weaver::{EventWriter, MessageSink};
-    use wire_weaver_server::{Backend, LocalConnection, LocalPumps, Serves};
+    use wire_weaver_server::{Backend, LocalConnection, LocalPumps, Serves, ServesSinks};
     use ww_device::Instant;
     use ww_stream::observe::ObserveLimits;
 
@@ -173,6 +201,14 @@ pub mod server {
         }
     }
     // --8<-- [end:server]
+
+    impl ServesSinks for Server {
+        type Handle = Rc<LocalService>;
+
+        fn service_handle(&self) -> Rc<LocalService> {
+            self.service.clone()
+        }
+    }
 
     pub mod api_impl {
         wire_weaver::ww_codegen!(

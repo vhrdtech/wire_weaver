@@ -67,6 +67,15 @@ pub enum Command {
         /// The caller's trace (SRV-47), sent with the timeout as the request's context to a device that reads one.
         trace: Option<wire_weaver::TraceContext>,
     },
+    /// Send a request whose answer nobody waits for, though the event loop routes it: a stream's or a sink's
+    /// sideband, whose answer goes to the stream by its path. It takes a seq like [Command::SendMessage] with a
+    /// response, but its caller going away doesn't cancel it: a `Close` queued behind a slow request still reaches
+    /// the device.
+    SendDetached {
+        bytes: Vec<u8>,
+        timeout: Duration,
+        trace: Option<wire_weaver::TraceContext>,
+    },
     /// Open a counted or reliable stream: send the `StreamOpen` request in `bytes` like [Command::SendMessage], and
     /// route the stream's events to `hook` once the device answered that it is open.
     OpenStream {
@@ -192,6 +201,7 @@ impl Command {
                 }
             }
             Command::OpenStream { done_tx, .. } => _ = done_tx.send(Err(error)),
+            Command::SendDetached { .. } => {}
             Command::DisconnectAndExit {
                 disconnected_tx, ..
             }

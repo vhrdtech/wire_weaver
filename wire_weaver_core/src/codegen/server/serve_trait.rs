@@ -7,8 +7,9 @@
 //! by side, writes and stream opens take `&mut self` and run alone. A resource array's indices are checked through
 //! its `<array>_valid_indices`, an index the accessor refuses is answered `BadIndex`. A stream open registers the
 //! trait's item stream as a pump of the connection, named by the stream and the element's indices, whose end closes
-//! the client's stream; the client's close removes it. Items the traits leave out are handlers written by hand
-//! beside the generated ones.
+//! the client's stream; the client's close removes it. A sink's session is a call reading its items, run as a pump
+//! (CLT-76): its server implements `wire_weaver_server::ServesSinks` too. Items the traits leave out are handlers
+//! written by hand beside the generated ones.
 //!
 //! `level_forwards` is the per-level part: the path from the service to a level and the call of each of its
 //! functions, for any wrapper that forwards to a local implementation.
@@ -425,6 +426,7 @@ fn handler(
                 }
             }
         }
+        LocalFnKind::Sink => sink_handlers(api_bundle, level, f, cx_ty),
         LocalFnKind::Mount => unreachable!("left to the program above"),
         LocalFnKind::ValidIndices => {
             // the dispatcher asks it before every request under the array, and answers the indices read with it
@@ -567,6 +569,138 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, b| {
         (hash ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
     })
+}
+
+/// The write and sideband handlers of the sink `f`, and `credit_<name>` of a credit sink (CLT-76): each session
+/// of the sink is a call of `f`, run as the connection's pump by `wire_weaver_server::Pumps::start_sink`, reading
+/// the items the writes queue in the sink's `wire_weaver_server::sink::SinkSession`. A session starts with the
+/// host's `Open` (a credit sink's new session), or a plain sink's write without one, and its items end with the
+/// host's `Close`.
+fn sink_handlers(
+    api_bundle: &CodegenBundle,
+    level: &LevelForwards<'_>,
+    f: &LocalFn,
+    cx_ty: &TokenStream,
+) -> TokenStream {
+    let item = &level.local.level.items[f.item];
+    let (ty, credit) = match &item.kind {
+        ApiItemKindOwned::Stream { ty, is_up: false } => (ty, false),
+        ApiItemKindOwned::FlowSink { ty, .. } => (ty, true),
+        _ => unreachable!("a sink's function comes from a sink"),
+    };
+    let own = f.index.is_some();
+    let pump_id = pump_id(level, f, own);
+    let name = level.prefixed(&item.ident);
+    let chain = level.chain_def(own);
+    let chain_arg = if chain.is_empty() {
+        quote! {}
+    } else {
+        quote! { index_chain, }
+    };
+    // the dispatcher hands bytes over as they came, any other item deserialized
+    let bytes = matches!(ty, TypeOwned::Vec(_) | TypeOwned::MaxLen { .. })
+        && ty.is_byte_slice(api_bundle).expect("the sink's type");
+    let (item_ty, value_def, to_item) = if bytes {
+        (
+            quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned },
+            quote! { data: &wire_weaver::shrink_wrap::tail_bytes::TailBytes<'_> },
+            quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(data.0.to_vec()) },
+        )
+    } else {
+        let ty = ty_def(api_bundle, ty, true, TyPos::Arg).expect("the trait has it");
+        (ty.clone(), quote! { value: #ty }, quote! { value })
+    };
+    let ser = level.serializer();
+    let item_ident = &item.ident;
+    let sideband_ser = Ident::new(&format!("{item_ident}_sideband"), Span::call_site());
+    let max_item = Ident::new(&format!("{item_ident}_max_item_bytes"), Span::call_site());
+    let own_index = if own {
+        let position = level.depth;
+        quote! { index_chain[#position].get().0, }
+    } else {
+        quote! {}
+    };
+    let session_fn = Ident::new(&format!("ww_sink_session_{name}"), Span::call_site());
+    let start_fn = Ident::new(&format!("ww_sink_start_{name}"), Span::call_site());
+    let write_fn = Ident::new(&format!("write_{name}"), Span::call_site());
+    let sideband_fn = Ident::new(&format!("sideband_{name}"), Span::call_site());
+    let new_credit = if credit {
+        quote! { Some(limits.credit(#ser.#max_item())) }
+    } else {
+        quote! { None }
+    };
+    let service = quote! { &*ww_service };
+    let fail = quote! { Err(e) };
+    let reach = level.reach(service, &fail);
+    let call = level.call(f, quote! { &ww_cx }, &fail);
+    let session_ty = quote! { wire_weaver_server::sink::SinkSession<#item_ty> };
+    // a plain sink's write without a session starts one; a credit sink's session starts with its open
+    let start_on_write = (!credit).then(|| {
+        quote! {
+            if session.needs_start() {
+                self.#start_fn(cx.call(), #chain_arg &session);
+            }
+        }
+    });
+    let credit_fn = credit.then(|| {
+        let credit_fn = Ident::new(&format!("credit_{name}"), Span::call_site());
+        quote! {
+            fn #credit_fn(&mut self, #chain) -> wire_weaver_server::sink::SinkCreditHandle<#item_ty> {
+                self.#session_fn(#chain_arg).credit()
+            }
+        }
+    });
+    quote! {
+        /// The sink's session the connection has, or a new one.
+        fn #session_fn(&self, #chain) -> #session_ty {
+            let limits = wire_weaver_server::ServesSinks::sink_limits(self);
+            wire_weaver_server::Serves::pumps(self).sink(#pump_id, &limits, #new_credit)
+        }
+
+        /// Start a session of the sink: the trait's call reading its items, as the connection's pump.
+        fn #start_fn(&self, cx: &wire_weaver::CallContext, #chain session: &#session_ty) {
+            let ww_service = wire_weaver_server::ServesSinks::service_handle(self);
+            // the session outlives the request that started it
+            let mut ww_cx = *cx;
+            ww_cx.deadline = None;
+            let ser = #ser;
+            wire_weaver_server::Serves::pumps(self).start_sink(
+                #pump_id,
+                session,
+                move |items| async move {
+                    let items = ::std::boxed::Box::pin(items);
+                    #reach
+                    #call
+                },
+                move |sideband, buf| ser.#sideband_ser(#own_index *sideband, buf).map(<[u8]>::len),
+            );
+        }
+
+        async fn #write_fn(&mut self, cx: #cx_ty, #chain #value_def) {
+            let session = self.#session_fn(#chain_arg);
+            #start_on_write
+            session.write(#to_item).await;
+        }
+
+        async fn #sideband_fn(
+            &mut self,
+            cx: #cx_ty,
+            #chain
+            sideband: ww_client_server::StreamSideband,
+        ) -> Option<ww_client_server::StreamSideband> {
+            match sideband {
+                ww_client_server::StreamSideband::Open => {
+                    let session = self.#session_fn(#chain_arg);
+                    self.#start_fn(cx.call(), #chain_arg &session);
+                }
+                ww_client_server::StreamSideband::Close => self.#session_fn(#chain_arg).close(),
+                _ => {}
+            }
+            None
+        }
+
+        #credit_fn
+    }
 }
 
 /// The open, close and sideband handlers of a plain stream returning `return_ty` on its open, or of a `keys`

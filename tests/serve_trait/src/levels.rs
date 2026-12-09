@@ -1,14 +1,18 @@
 //! Nested levels and resource arrays through the local traits (CLT-58): [LocalPlant] implements [Plant] and hands
 //! out its levels by reference, [server::Server] forwards every item of every level to it (`serve_trait`), and
-//! [client::Client] implements the same traits on its level structs.
+//! [client::Client] implements the same traits on its level structs. A sink of a resource array and one in an
+//! element of an array reach the trait with their indices (CLT-76).
 
 use futures_lite::stream;
 use serve_trait_gauge_api::{Gauge, Reading};
 use serve_trait_levels_api::{Channel, ChannelIdx, Desk, Level, Plant, PlantError, Tag, Unit};
 use std::sync::Mutex;
 use tokio::sync::watch;
-use wire_weaver::call::{CallError, Error, ErrorKind, ItemStream, item_stream};
+use wire_weaver::call::{
+    CallError, Error, ErrorKind, ItemSource, ItemStream, item_stream, next_item,
+};
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{CallContext, Principal, ValidIndicesOwned};
 use ww_keyed::KeyEvent;
 
@@ -49,6 +53,7 @@ impl Default for LocalPlant {
                     id,
                     level: watch::Sender::new(Level(0)),
                     channels: (0..CHANNELS).map(LocalChannel).collect(),
+                    logged: Mutex::default(),
                 })
                 .collect(),
             gauge: LocalGauge {
@@ -69,12 +74,21 @@ pub struct LocalUnit {
     id: u32,
     level: watch::Sender<Level>,
     channels: Vec<LocalChannel>,
+    /// The bytes written to its `log` sink, each session ended with a `|`.
+    logged: Mutex<Vec<u8>>,
 }
 
 pub struct LocalChannel(u8);
 
 pub struct LocalGauge {
     zero: Mutex<Reading>,
+}
+
+impl LocalPlant {
+    /// The bytes written to the `log` sink of unit `index`, each session ended with a `|`.
+    pub fn logged(&self, index: usize) -> Vec<u8> {
+        locked(&self.units[index].logged).clone()
+    }
 }
 
 /// The value `values` holds now, then each new one, until its sender is gone.
@@ -174,6 +188,26 @@ impl Plant for LocalPlant {
     async fn feed_valid_indices(&self, _cx: &CallContext) -> Result<ValidIndicesOwned, Error> {
         Ok(first(SLOTS))
     }
+
+    async fn intake(
+        &self,
+        _cx: &CallContext,
+        index: u32,
+        mut items: ItemSource<Level>,
+    ) -> Result<(), Error> {
+        while let Some(level) = next_item(&mut items).await {
+            let mut slots = locked(&self.slots);
+            let Some(slot) = slots.get_mut(index as usize) else {
+                return Err(ErrorKind::BadIndex.into());
+            };
+            slot.0 += level.0;
+        }
+        Ok(())
+    }
+
+    async fn intake_valid_indices(&self, _cx: &CallContext) -> Result<ValidIndicesOwned, Error> {
+        Ok(first(SLOTS))
+    }
 }
 
 impl Desk for LocalDesk {
@@ -244,6 +278,18 @@ impl Unit for LocalUnit {
         Ok(Level(self.id))
     }
 
+    async fn log(
+        &self,
+        _cx: &CallContext,
+        mut items: ItemSource<TailBytesOwned>,
+    ) -> Result<(), Error> {
+        while let Some(bytes) = next_item(&mut items).await {
+            locked(&self.logged).extend_from_slice(&bytes.0);
+        }
+        locked(&self.logged).push(b'|');
+        Ok(())
+    }
+
     async fn read_level(&self, _cx: &CallContext) -> Result<Level, Error> {
         Ok(*self.level.borrow())
     }
@@ -304,7 +350,7 @@ pub mod server {
     use super::LocalPlant;
     use std::sync::Arc;
     use wire_weaver::{EventWriter, MessageSink};
-    use wire_weaver_server::{Backend, Connection, Pumps, Serves};
+    use wire_weaver_server::{Backend, Connection, Pumps, Serves, ServesSinks};
     use ww_device::Instant;
     use ww_stream::observe::ObserveLimits;
 
@@ -346,6 +392,14 @@ pub mod server {
 
         fn pumps(&self) -> &Pumps {
             &self.pumps
+        }
+    }
+
+    impl ServesSinks for Server {
+        type Handle = Arc<LocalPlant>;
+
+        fn service_handle(&self) -> Arc<LocalPlant> {
+            self.plant.clone()
         }
     }
 

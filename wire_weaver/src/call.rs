@@ -1,7 +1,7 @@
 //! What a call through an API's local trait (CLT-57) gives besides its value, without the client runtime (SRV-48):
-//! [Error] and [CallError] for the ways a call fails, [ItemStream] for the items of a stream, [BoxFuture] for the
-//! trait's `Dyn` companion; [LocalItemStream] and [LocalBoxFuture] for a trait made with `local_trait_send = false`
-//! (SRV-73).
+//! [Error] and [CallError] for the ways a call fails, [ItemStream] for the items of a stream, [ItemSource] for the
+//! items written to a sink (CLT-76), [BoxFuture] for the trait's `Dyn` companion; [LocalItemStream],
+//! [LocalItemSource] and [LocalBoxFuture] for a trait made with `local_trait_send = false` (SRV-73).
 //!
 //! The generated client, a local implementation and (later) a trait server all speak these types, so an API crate's
 //! `local` feature needs `wire_weaver` with `std` only. `wire_weaver_client`'s errors convert into them and stay
@@ -40,6 +40,36 @@ pub fn local_item_stream<T>(
     stream: impl futures_core::Stream<Item = Result<T, Error>> + 'static,
 ) -> LocalItemStream<T> {
     Box::pin(stream)
+}
+
+/// Items written to a sink through a local trait (CLT-76): the implementation reads them as a stream, and how fast
+/// it reads is the flow control. Ends when the writer closes the sink.
+///
+/// A server forwarding to the trait feeds it the host's writes, a caller of a local implementation any stream
+/// ([item_source]); the generated client sends each item to the device's sink.
+pub type ItemSource<T> = Pin<Box<dyn futures_core::Stream<Item = T> + Send>>;
+
+/// An [ItemSource] from any `Send` stream, e.g. `futures_lite::stream::iter` or a channel receiver.
+pub fn item_source<T>(
+    stream: impl futures_core::Stream<Item = T> + Send + 'static,
+) -> ItemSource<T> {
+    Box::pin(stream)
+}
+
+/// [ItemSource] of a local trait without `Send` (`local_trait_send = false`). An [ItemSource] coerces into it.
+pub type LocalItemSource<T> = Pin<Box<dyn futures_core::Stream<Item = T>>>;
+
+/// A [LocalItemSource] from any stream, `Send` or not.
+pub fn local_item_source<T>(
+    stream: impl futures_core::Stream<Item = T> + 'static,
+) -> LocalItemSource<T> {
+    Box::pin(stream)
+}
+
+/// The next item of `items`, None once they ended: a stream's `next` without a combinator crate, for generated
+/// code.
+pub async fn next_item<S: futures_core::Stream + Unpin + ?Sized>(items: &mut S) -> Option<S::Item> {
+    std::future::poll_fn(|cx| Pin::new(&mut *items).poll_next(cx)).await
 }
 
 /// The cause a call error carries: a message, another error (the client's, kept whole), or nothing.

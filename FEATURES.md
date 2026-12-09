@@ -185,6 +185,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   such as `ww_json`'s TOML codec over settings files. It needs no server or client and works in the API crate itself.
   Code `wire_weaver_core::codegen::bundle`; `ww_json` test `compiled_bundle_reads_levels_as_the_loaded_one`;
   [docs](docs/api/json.md#the-model-in-a-program).
+- ✅ **API-75 Lengths from imported consts** — A `MaxLen<T, N>` bound, an `ArrayString<N>` or an array length takes a
+  const imported by name or through a glob, or named by its path (`limits::NAME_MAX`, `crate::NAME_MAX`), as types
+  are looked up; a missing one is named in the error. Test `wire_weaver_core` (`lengths_from_imported_consts`).
+- ✅ **API-76 Glob re-exports that lead back** — A module importing a sibling's type through the root's glob re-export
+  (`use crate::B` beside `pub use b::*`) resolves it: a glob whose module only leads back is passed over for the next.
+  Test `wire_weaver_core` (`glob_re_exports_that_lead_back_are_passed_over`).
+- ✅ **API-77 Code generated in an API crate's own tests** — `ww_codegen!(my_api::Trait, ..)` in the API crate's
+  `tests/it`, examples or benches names the package's own library, which no package lists as a dependency: the walker
+  takes the package itself. Test `tests/own_tests_api`.
+- 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
+  modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
+  names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the
+  manifest's `[[test]]` path) with its own module tree, and a test crate defines and serves a trait.
 - 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
   `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
   Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with
@@ -489,7 +502,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   callers use, including nested levels and arrays (CLT-58). Items the trait leaves out are handlers written by hand;
   firmware links none of it (`just flash-budget` unchanged). SRV-46's authorization hook runs before any handler.
   `+observe` properties are observed through the trait's `observe_<name>`, watched in the connection's pumps; the
-  batched `Samples` mode isn't served this way. Pointers: [docs](docs/advanced/serve_trait.md#observing),
+  batched `Samples` mode isn't served this way. Sinks run the trait's function per session, fed by the host's writes
+  (CLT-76). Pointers: [docs](docs/advanced/serve_trait.md#observing),
   `examples/door_lock`, `tests/serve_trait`.
 - ✅ **SRV-73 Non-Send local trait** — `ww_codegen!(.., local_trait = "Name", local_trait_send = false)` gives the local
   trait without `Send`, for single-threaded hosts whose state is `Rc`/`RefCell`; the client implements it and
@@ -992,13 +1006,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   local implementation (no server, no serialization) or a remote device. Every function takes the caller's
   `cx: &CallContext` first (SRV-48 call-context), so a server forwards who asked with `cx.call()`. The API crate's
   `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes,
-  observing and plain streams (`ItemStream<T>`) are done at every nested level and in resource and keyed arrays
-  (CLT-58). See
+  observing, plain streams (`ItemStream<T>`) and sinks (`ItemSource<T>`, CLT-76) are done at every nested level and
+  in resource and keyed arrays (CLT-58). See
   `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
   [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
-    - Sinks and counted, reliable and batched streams exist only on the client (CLT-76, CLT-77). A sink could be a
-      `futures` `Sink`. Counted and reliable streams need cursors in the trait (`resume(cursor)`), which a local
-      implementation would have to keep.
+    - Counted, reliable and batched streams exist only on the client (CLT-77). They need cursors in the trait
+      (`resume(cursor)`), which a local implementation would have to keep.
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
@@ -1032,10 +1045,18 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent; arrays take the index first and have
   `<array>_valid_indices`, keyed arrays `<array>_index_of`, `<array>_key`, `<array>_keys` and `<array>_by`. A served
   trait opens a watch on `observe_<name>` when a host starts observing and sends the value read at each change.
-  Sinks (CLT-76), counted, reliable and batched streams (CLT-77) and arrays of `+observe` properties stay
-  client-only, with the reason in the docs; mount slots are CLT-87; `impl_local_trait` on a shared sub-level client is CLT-86. Pointers:
+  Sinks are in the trait too (CLT-76), mount slots as views (CLT-87). Counted, reliable and batched streams
+  (CLT-77) and arrays of `+observe` properties stay client-only, with the reason in the docs; `impl_local_trait` on a
+  shared sub-level client is CLT-86. Pointers:
   [docs](docs/advanced/in_process.md#observing-a-property), [levels](docs/advanced/in_process_levels.md),
   `tests/serve_trait` (`levels`), `examples/door_lock`.
+- ✅ **CLT-76 Sinks in the local trait** — A plain or credit sink is a trait function taking `items: ItemSource<T>`,
+  a stream the implementation reads; how fast it reads is the flow control. The client writes the items to the
+  device's sink, a local implementation gets the caller's stream, and SRV-49's server runs the function per session
+  fed by the host's writes, holding the connection (plain) or the host's credit (credit) while it doesn't read.
+  `Authorized` asks the call as an open and each item as a write carrying it, as a server does (SRV-93).
+  Pointers: [docs](docs/advanced/in_process.md#writing-to-a-sink), [served](docs/advanced/serve_trait.md#sinks),
+  [authorized](docs/advanced/service_access.md), `tests/serve_trait`.
 - ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives a keyed array element's client by
   its key (API-67), through a key cache shared by the connection's clones; `ww`, dynamic client and Python paths
   take keys too (`flow[FlowKey { .. }].packets`, `dev.flow[key]`). Partial keys are CLT-73. Tests: `tests/keyed`,
@@ -1569,6 +1590,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   oldest line of its `#[moved_from]` chain (EVO-40), so a renamed resource's tape tracks keep their ids (ww_tape
   name-path identity). Bundles without a rename keep their bytes. Only renames within one trait are covered: a move to
   another trait keeps the name, and its path prefix is a follow-up. Test `thermo` `every_line_dynamically`.
+- ✅ **INT-20 Default value of a `Result`** — `ValueOwned::default` of a `Result` is `Ok` with the default of its ok
+  type, a value that writes, so a form or a sample of any return type starts from a success. Test `ww_self`
+  (`value::tests::default_of_a_result_is_ok`).
+- ✅ **INT-21 Default value of an `AnyQuantity`** — `ValueOwned::default` of exact_units' `SIExpr` is the dimensionless
+  `Ratio` in full, so an `AnyQuantity` defaults to 0, not to an unnamed unit no reader takes. A ratio written as
+  text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. Tests `ww_json` (`default_any_quantity_writes`),
+  `ww_quantity` (`parse_quantity` tests).
 
 ## Evolution, versioning and compatibility (`EVO`)
 

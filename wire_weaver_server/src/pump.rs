@@ -5,7 +5,11 @@
 //! A connection's pumps come in two kinds, picked by its [MakeBackend](crate::MakeBackend): [Pumps] take `Send`
 //! streams and leave the connection `Send`, [LocalPumps] take any stream and make the connection `!Send`, for a
 //! single-threaded program whose state is `Rc` / `RefCell` (SRV-73).
+//!
+//! A sink's session (CLT-76) is a pump too: it runs the implementation's call reading the sink, and sends the
+//! credit it gives back; the connection keeps each sink's [SinkSession] beside its pumps.
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::pin::Pin;
 use std::rc::{self, Rc};
@@ -14,8 +18,11 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::stream::Stream;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
+use ww_client_server::StreamSideband;
+use ww_stream::sink::SinkCredit;
 
 use crate::outbox::Outbox;
+use crate::sink::{SinkLimits, SinkPumpOf, SinkSession, SinkSource};
 use crate::sync::locked;
 
 /// Names a pump of one connection, so that the handler that closes its stream can [remove](Pumps::remove) it: a
@@ -70,7 +77,7 @@ impl PumpId {
 /// }
 /// ```
 #[derive(Clone, Default)]
-pub struct Pumps(Weak<Mutex<Inner<dyn Pump + Send>>>);
+pub struct Pumps(Weak<Mutex<Inner<dyn Pump + Send, dyn AnySink + Send>>>);
 
 /// The pumps of one connection, for streams that are not `Send`: [Pumps] for a single-threaded connection.
 ///
@@ -78,7 +85,7 @@ pub struct Pumps(Weak<Mutex<Inner<dyn Pump + Send>>>);
 /// [Local](crate::Local) does; the connection's future is then not `Send`, so it runs in
 /// [serve](crate::Server::serve) on a single-threaded executor, or is spawned as a local task.
 #[derive(Clone, Default)]
-pub struct LocalPumps(rc::Weak<RefCell<Inner<dyn Pump>>>);
+pub struct LocalPumps(rc::Weak<RefCell<Inner<dyn Pump, dyn AnySink>>>);
 
 /// The kind of a connection's pump handle: [Pumps] or [LocalPumps].
 pub trait PumpHandle: Clone + Default + std::fmt::Debug + 'static + sealed::Kind {
@@ -112,12 +119,12 @@ pub trait PumpSetOps {
 }
 
 /// The pumps of a connection with [Pumps].
-pub struct PumpSet(Arc<Mutex<Inner<dyn Pump + Send>>>);
+pub struct PumpSet(Arc<Mutex<Inner<dyn Pump + Send, dyn AnySink + Send>>>);
 
 /// The pumps of a connection with [LocalPumps].
-pub struct LocalPumpSet(Rc<RefCell<Inner<dyn Pump>>>);
+pub struct LocalPumpSet(Rc<RefCell<Inner<dyn Pump, dyn AnySink>>>);
 
-struct Inner<P: ?Sized> {
+struct Inner<P: ?Sized, S: ?Sized> {
     /// Added and not sending yet: a pump starts once the answer of the request that added it went out, so the
     /// client knows the stream before its first item.
     added: Vec<(PumpId, Box<P>)>,
@@ -128,9 +135,12 @@ struct Inner<P: ?Sized> {
     changed: Vec<PumpId>,
     /// Who waits for a watch's item: the backend's [changed](Pumps::changed).
     watcher: Option<Waker>,
+    /// The connection's sinks with a session or a credit, each a [SinkSession] of its item type; forgotten once
+    /// idle.
+    sinks: Vec<(PumpId, Box<S>)>,
 }
 
-impl<P: ?Sized> Default for Inner<P> {
+impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
     fn default() -> Self {
         Inner {
             added: Vec::new(),
@@ -138,6 +148,7 @@ impl<P: ?Sized> Default for Inner<P> {
             connection: None,
             changed: Vec::new(),
             watcher: None,
+            sinks: Vec::new(),
         }
     }
 }
@@ -209,6 +220,49 @@ impl Pumps {
             .upgrade()
             .map(|inner| std::mem::take(&mut locked(&inner).changed))
             .unwrap_or_default()
+    }
+
+    /// The sink `id` with items of type `T` (CLT-76): the one the connection has, or a new one without a session,
+    /// plain or with `credit`, buffering as `limits` say. One the connection no longer has after it ended.
+    pub fn sink<T: Send + 'static>(
+        &self,
+        id: PumpId,
+        limits: &SinkLimits,
+        credit: Option<SinkCredit>,
+    ) -> SinkSession<T> {
+        let new = || {
+            let session = SinkSession::new(limits, credit);
+            (
+                session.clone(),
+                Box::new(session) as Box<dyn AnySink + Send>,
+            )
+        };
+        match self.0.upgrade() {
+            Some(inner) => locked(&inner).sink(id, new),
+            None => new().0,
+        }
+    }
+
+    /// Start a session of `session`, the sink `id`, ending the one before (its call dropped, its queued items too):
+    /// `call` makes the implementation's call reading the session's items, run as the pump `id`. It goes on
+    /// between requests, and the credit it gives back is sent as `Ack` sidebands, each serialized by `ser` (the
+    /// generated `stream_data_ser().<name>_sideband(sideband, buf)`). Its result reaches nobody. Starts as an added
+    /// pump does.
+    pub fn start_sink<T, C, F, R, S>(&self, id: PumpId, session: &SinkSession<T>, call: C, ser: S)
+    where
+        T: Send + 'static,
+        C: FnOnce(SinkSource<T>) -> F,
+        F: Future<Output = R> + Send + 'static,
+        S: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+    {
+        let source = session.start();
+        let pump = SinkPumpOf::of(&source);
+        // the result reaches nobody: a sink has no answer
+        let call = call(source);
+        let call: Pin<Box<dyn Future<Output = ()> + Send>> = Box::pin(async move {
+            let _ = call.await;
+        });
+        self.add(id, pump.with_call(call), ser);
     }
 
     /// Completes when a watch had an item that [take_changed](Self::take_changed) didn't take yet: a backend's
@@ -284,6 +338,42 @@ impl LocalPumps {
             .unwrap_or_default()
     }
 
+    /// The sink `id`, as [Pumps::sink] gives it, with items that need not be `Send`.
+    pub fn sink<T: 'static>(
+        &self,
+        id: PumpId,
+        limits: &SinkLimits,
+        credit: Option<SinkCredit>,
+    ) -> SinkSession<T> {
+        let new = || {
+            let session = SinkSession::new(limits, credit);
+            (session.clone(), Box::new(session) as Box<dyn AnySink>)
+        };
+        match self.0.upgrade() {
+            Some(inner) => inner.borrow_mut().sink(id, new),
+            None => new().0,
+        }
+    }
+
+    /// Run the implementation's `call` reading a sink, as [Pumps::start_sink] does, from a future that need not be
+    /// `Send`.
+    pub fn start_sink<T, C, F, R, S>(&self, id: PumpId, session: &SinkSession<T>, call: C, ser: S)
+    where
+        T: 'static,
+        C: FnOnce(SinkSource<T>) -> F,
+        F: Future<Output = R> + 'static,
+        S: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+    {
+        let source = session.start();
+        let pump = SinkPumpOf::of(&source);
+        // the result reaches nobody: a sink has no answer
+        let call = call(source);
+        let call: Pin<Box<dyn Future<Output = ()>>> = Box::pin(async move {
+            let _ = call.await;
+        });
+        self.add(id, pump.with_call(call), ser);
+    }
+
     /// Completes when a watch had an item not taken yet, as [Pumps::changed] does.
     pub fn changed(&self) -> impl Future<Output = ()> + 'static {
         let inner = self.0.clone();
@@ -348,7 +438,7 @@ impl PumpSetOps for LocalPumpSet {
     }
 }
 
-impl<P: Pump + ?Sized> Inner<P> {
+impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
     fn add(&mut self, id: PumpId, pump: Box<P>) {
         self.remove(&id);
         self.added.push((id, pump));
@@ -383,6 +473,7 @@ impl<P: Pump + ?Sized> Inner<P> {
     fn poll_into(&mut self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool {
         self.connection = Some(cx.waker().clone());
         let mut queued = false;
+        let mut ended = false;
         let (changed, watcher) = (&mut self.changed, &mut self.watcher);
         self.running.retain_mut(|(id, pump)| {
             while outbox.has_room() {
@@ -400,14 +491,46 @@ impl<P: Pump + ?Sized> Inner<P> {
                             waker.wake();
                         }
                     }
-                    Poll::Ready(None) => return false,
+                    Poll::Ready(None) => {
+                        ended = true;
+                        return false;
+                    }
                     Poll::Pending => return true,
                 }
             }
             // the outbox wakes the connection when it has room again
             true
         });
+        if ended {
+            self.forget_idle_sinks();
+        }
         queued
+    }
+
+    /// Forget the sinks without a session or an open credit session.
+    fn forget_idle_sinks(&mut self) {
+        self.sinks.retain(|(_, sink)| !sink.is_idle());
+    }
+
+    /// The sink `id` of item type `T`, made by `new` if there is none (or one of another type).
+    fn sink<T: 'static>(
+        &mut self,
+        id: PumpId,
+        new: impl FnOnce() -> (SinkSession<T>, Box<S>),
+    ) -> SinkSession<T> {
+        if let Some(session) = self
+            .sinks
+            .iter()
+            .find(|(i, _)| *i == id)
+            .and_then(|(_, sink)| sink.as_any().downcast_ref::<SinkSession<T>>())
+        {
+            return session.clone();
+        }
+        self.forget_idle_sinks();
+        self.sinks.retain(|(i, _)| *i != id);
+        let (session, sink) = new();
+        self.sinks.push((id, sink));
+        session
     }
 
     fn counts(&self) -> (usize, usize) {
@@ -451,6 +574,25 @@ enum Polled {
     Event(Result<usize, ShrinkWrapError>),
     /// A watch's item: nothing to send, the pump's id changed.
     Changed,
+}
+
+/// A sink's session with its item type hidden, as the connection keeps it.
+pub(crate) trait AnySink: Any {
+    /// No call runs and no credit session is open: the connection may forget it.
+    fn is_idle(&self) -> bool;
+
+    /// For the session's own type.
+    fn as_any(&self) -> &dyn Any;
+}
+
+impl<T: 'static> AnySink for SinkSession<T> {
+    fn is_idle(&self) -> bool {
+        SinkSession::is_idle(self)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
 }
 
 /// A pump with its item type hidden.

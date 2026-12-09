@@ -214,6 +214,9 @@ pub(crate) struct TxCore {
     request_context: bool,
     /// Requests that wait for a seq number to be freed (all are in flight), sent in order as seqs come back.
     waiting_for_seq: VecDeque<HeldMessage>,
+    /// The receivers of [Command::SendDetached] requests not answered yet: kept here, so that rx doesn't take their
+    /// caller for gone and cancel them. Dropped once answered (or timed out).
+    detached: Vec<crate::event_loop::rx_dispatcher::ResponseReceiver>,
 
     /// Running [Command::LoopbackTest], only while the link is up
     loopback: Option<LoopbackTest>,
@@ -323,6 +326,7 @@ impl TxCore {
             held_until_up: VecDeque::new(),
             request_context: false,
             waiting_for_seq: VecDeque::new(),
+            detached: Vec::new(),
             loopback: None,
             loopback_held: None,
             adopt: None,
@@ -662,6 +666,16 @@ impl TxCore {
                 };
                 self.on_send_message(now, bytes, waiter, None);
             }
+            Command::SendDetached {
+                bytes,
+                timeout,
+                trace,
+            } => {
+                let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+                self.forget_answered_detached();
+                self.detached.push(done_rx);
+                self.on_send_message(now, bytes, Waiter::Response(done_tx, timeout, trace), None);
+            }
             Command::Forward {
                 bytes,
                 tag,
@@ -739,6 +753,16 @@ impl TxCore {
             } => self.start_loopback_test(now, test_duration, packet_size, *params, progress_tx),
         }
         Ok(Flow::Continue)
+    }
+
+    /// Drop the receivers of the [Command::SendDetached] requests that were answered, timed out or failed.
+    fn forget_answered_detached(&mut self) {
+        self.detached.retain_mut(|done_rx| {
+            matches!(
+                done_rx.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+            )
+        });
     }
 
     fn on_send_message(
@@ -1035,6 +1059,7 @@ impl TxCore {
             },
             ToTx::Freed(seq) => {
                 self.in_flight.remove(&seq);
+                self.forget_answered_detached();
                 if self.phase == Phase::Up {
                     // the first waiting one takes the seq (or waits again, first), the rest keep waiting behind it
                     let mut waiting = std::mem::take(&mut self.waiting_for_seq);

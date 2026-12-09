@@ -1,5 +1,10 @@
 ## Unreleased
 
+### 🐛 Fixes
+
+- `ValueOwned::default` of a `Result` is `Ok` with its ok type's default, not an `Err` holding it (INT-20).
+- `ValueOwned::default` of an `AnyQuantity` is 0 in `Ratio`, not an unnamed unit no reader takes (INT-21).
+
 ### 📚 Documentation
 
 - Crate-level docs and a comment on the `std` and `serde` features.

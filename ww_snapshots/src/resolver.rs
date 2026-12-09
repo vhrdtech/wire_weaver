@@ -1,6 +1,7 @@
 //! The chain that finds a snapshot by crate name and version, and a definition by signature when the snapshot found
 //! has it under another one; see the [crate docs](crate) for the order and the trust model.
 
+use crate::bundles;
 use crate::cache;
 use crate::cargo::{self, CargoSources};
 use crate::dir::Dir;
@@ -32,6 +33,14 @@ pub enum Origin {
     Cargo(PathBuf),
     /// Fetched from the network (and stored in the cache).
     Fetched,
+}
+
+/// A device bundle [Resolver::device_bundle] found: where, its file name, its bytes (checked against the name).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceBundle {
+    pub origin: Origin,
+    pub file_name: String,
+    pub bytes: Vec<u8>,
 }
 
 /// Sets registered with [embed], read by [Resolver::global].
@@ -105,6 +114,8 @@ pub struct Resolver {
     definitions: Option<PathBuf>,
     memo: FrozenMap<FullVersionOwned, Box<ApiBundleOwned>>,
     superseded: FrozenMap<SupersededKey, Box<Option<ApiBundleOwned>>>,
+    /// Device bundles found by [Self::device_bundle], by hash; a miss is looked for again.
+    bundles: FrozenMap<bundles::Hash, Box<DeviceBundle>>,
     origins: Mutex<HashMap<FullVersionOwned, Origin>>,
     missing: Mutex<HashSet<FullVersionOwned>>,
     /// A version whose file some source had but could not read (an old or damaged model format, EVO-82), by the
@@ -134,6 +145,7 @@ impl Resolver {
             definitions: None,
             memo: FrozenMap::new(),
             superseded: FrozenMap::new(),
+            bundles: FrozenMap::new(),
             origins: Mutex::new(HashMap::new()),
             missing: Mutex::new(HashSet::new()),
             read_errors: Mutex::new(HashMap::new()),
@@ -352,6 +364,114 @@ impl Resolver {
                 None
             }
         }
+    }
+
+    /// The device bundle (introspection data, as the device's build encoded and hashed it) of API hash `hash`, from
+    /// the first source whose `bundles/` has it (INT-22, [mod@crate::bundles]): embedded sets, the directories the
+    /// caller named, the cache, then by `version` (what the device reports) the crate in Cargo's sources and a fetch
+    /// of its archive. A hit after the cache is copied into it. The bytes always hash to `hash`; decoding them is the
+    /// caller's. Found once per hash; a miss is looked for again.
+    pub fn device_bundle(
+        &self,
+        version: Option<&FullVersionOwned>,
+        hash: &bundles::Hash,
+    ) -> Option<&DeviceBundle> {
+        if let Some(found) = self.bundles.get(hash) {
+            return Some(found);
+        }
+        let found = self.find_device_bundle(version, hash)?;
+        debug!("device bundle {} from {:?}", found.file_name, found.origin);
+        Some(self.bundles.insert(*hash, Box::new(found)))
+    }
+
+    fn find_device_bundle(
+        &self,
+        version: Option<&FullVersionOwned>,
+        hash: &bundles::Hash,
+    ) -> Option<DeviceBundle> {
+        let version = version.filter(|v| file::is_plain_crate_name(&v.crate_id));
+        let found = |origin, (file_name, bytes)| DeviceBundle {
+            origin,
+            file_name,
+            bytes,
+        };
+        let mut past_cache = false;
+        for (index, place) in self.places() {
+            let hit = match place {
+                Place::Set(set) => set.bundle(hash).map(|(name, bytes)| {
+                    found(Origin::Set(index), (name.to_owned(), bytes.to_vec()))
+                }),
+                Place::Dir(dir, is_cache) => {
+                    past_cache |= is_cache;
+                    let origin = if is_cache {
+                        Origin::Cache
+                    } else {
+                        Origin::Dir(dir.path().to_path_buf())
+                    };
+                    self.read_bundle(dir, version, hash)
+                        .map(|hit| found(origin, hit))
+                }
+                Place::Cargo(scan) => version.and_then(|version| {
+                    self.cargo_dirs(index, scan, version)
+                        .into_iter()
+                        .find_map(|crate_dir| {
+                            let hit =
+                                self.read_bundle(&Dir::of_crate(&crate_dir), Some(version), hash)?;
+                            Some(found(Origin::Cargo(crate_dir), hit))
+                        })
+                }),
+                #[cfg(feature = "fetch")]
+                Place::Fetch(fetcher) => version
+                    .and_then(|version| fetcher.bundle(version, hash))
+                    .map(|hit| found(Origin::Fetched, hit)),
+                Place::Fallback(resolver) => resolver.device_bundle(version, hash).cloned(),
+            };
+            if let Some(hit) = hit {
+                if past_cache && !matches!(hit.origin, Origin::Cache | Origin::Fetched) {
+                    self.store_bundle(&hit);
+                }
+                return Some(hit);
+            }
+        }
+        None
+    }
+
+    /// A directory's bundle of `hash`; a damaged or mismatched file is named in the log and counts as none.
+    fn read_bundle(
+        &self,
+        dir: &Dir,
+        version: Option<&FullVersionOwned>,
+        hash: &bundles::Hash,
+    ) -> Option<bundles::Found> {
+        match dir.bundle(version, hash) {
+            Ok(found) => found,
+            Err(e) => {
+                warn!("{e:#}");
+                None
+            }
+        }
+    }
+
+    /// Copies a device bundle found outside the cache into it.
+    fn store_bundle(&self, hit: &DeviceBundle) {
+        let Some(cache) = self.cache() else { return };
+        if let Err(e) = cache::store_file(&cache.bundles_dir(), &hit.file_name, &hit.bytes) {
+            warn!("copying {} into the cache: {e:#}", hit.file_name);
+        }
+    }
+
+    /// Stores a device bundle into the cache, as a download from the device or codegen does; `version` is the
+    /// bundle's root crate, which names the file. `Ok(None)` without a cache.
+    pub fn store_device_bundle(
+        &self,
+        version: &FullVersionOwned,
+        bytes: &[u8],
+    ) -> Result<Option<String>> {
+        let Some(cache) = self.cache() else {
+            return Ok(None);
+        };
+        let (name, _) = bundles::store(&cache.bundles_dir(), version, bytes)?;
+        Ok(Some(name))
     }
 
     /// Where the snapshot of `version` came from, once [Self::snapshot] found it.
@@ -808,6 +928,67 @@ mod tests {
     /// A file that exists but is in an old model format (EVO-82) is not a usable snapshot, but it is not "no
     /// snapshot" either: [Resolver::snapshot] still answers `None`, so a caller must check [Resolver::read_error]
     /// before treating that `None` as safe to inline.
+    /// A device bundle is found by hash in a set, a named directory and the cache, in that order; a file whose bytes
+    /// do not hash to its name is skipped for the next source; a hit outside the cache is copied into it (INT-22).
+    #[test]
+    fn a_device_bundle_is_found_by_hash_through_the_chain() {
+        let root = scratch("bundles");
+        let version = FullVersionOwned::new("dev_api".into(), VersionOwned::new(0, 2, 0));
+        let bytes = b"the device bundle".to_vec();
+        let hash = bundles::hash_of(&bytes);
+        let name = bundles::file_name(&version, &hash);
+
+        // only in a crate's archive: found there, copied into the cache
+        let crate_dir = root.join("dev_api");
+        bundles::store(&Dir::of_crate(&crate_dir).bundles_dir(), &version, &bytes).unwrap();
+        let cache_root = root.join("home");
+        let resolver = Resolver::new()
+            .with_cache(&cache_root)
+            .with_crate_dirs([&crate_dir]);
+        let found = resolver.device_bundle(Some(&version), &hash).unwrap();
+        assert_eq!(
+            found.origin,
+            Origin::Dir(Dir::of_crate(&crate_dir).path().to_path_buf())
+        );
+        assert_eq!(
+            (found.file_name.as_str(), found.bytes.as_slice()),
+            (name.as_str(), &bytes[..])
+        );
+        let cached = cache::snapshots_dir(&cache_root).bundles_dir().join(&name);
+        assert_eq!(fs::read(&cached).unwrap(), bytes);
+
+        // the cache alone, asked with a version of another crate: found by hash
+        let other = FullVersionOwned::new("reported".into(), VersionOwned::new(1, 0, 0));
+        let resolver = Resolver::new().with_cache(&cache_root);
+        assert_eq!(
+            resolver.device_bundle(Some(&other), &hash).unwrap().origin,
+            Origin::Cache
+        );
+        assert!(resolver.device_bundle(None, &[0; 8]).is_none());
+
+        // an embedded set first; a damaged cache file is skipped, the next source answers
+        let set: &'static Set = Box::leak(Box::new(Set::new(
+            &[],
+            &[],
+            Box::leak(Box::new([(
+                Box::leak(name.clone().into_boxed_str()) as &str,
+                Box::leak(bytes.clone().into_boxed_slice()) as &[u8],
+            )])),
+        )));
+        let resolver = Resolver::new().with_set(set).with_cache(&cache_root);
+        assert_eq!(
+            resolver.device_bundle(None, &hash).unwrap().origin,
+            Origin::Set(0)
+        );
+        fs::write(&cached, b"changed in place").unwrap();
+        let resolver = Resolver::new()
+            .with_cache(&cache_root)
+            .with_crate_dirs([&crate_dir]);
+        let found = resolver.device_bundle(Some(&version), &hash).unwrap();
+        assert!(matches!(found.origin, Origin::Dir(_)), "{:?}", found.origin);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn an_unreadable_file_is_remembered_as_a_read_error_not_a_miss() {
         let root = scratch("unreadable");
@@ -849,7 +1030,7 @@ mod tests {
             Box::leak(file::file_name(&embedded.ext_crates[0]).into_boxed_str());
         let snapshots: &'static [(&'static str, &'static [u8])] =
             Box::leak(vec![(name, bytes)].into_boxed_slice());
-        let set: &'static Set = Box::leak(Box::new(Set::new(snapshots, &[])));
+        let set: &'static Set = Box::leak(Box::new(Set::new(snapshots, &[], &[])));
         let resolver = Resolver::new()
             .with_set(set)
             .with_crate_dirs([root.join("a")]);

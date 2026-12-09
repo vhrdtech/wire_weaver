@@ -3,8 +3,8 @@
 //! An application that knows which API crates its devices use (the layer-7 `ww` and the Python wheel for the
 //! standard library, a product's host tool for its own API) embeds their snapshots so that skipped definitions
 //! resolve with nothing on disk and no network. The set holds the shrink_wrap bytes of each snapshot (the RON was
-//! checked and encoded at build time) and the superseded definitions kept next to them (EVO-68); each is decoded on
-//! its first use, so a client talking to a device that uses two of fifty crates doesn't decode fifty.
+//! checked and encoded at build time), the superseded definitions kept next to them (EVO-68) and the device bundles of
+//! `bundles/` (INT-22, [crate::bundles]); each is decoded on its first use, so a client talking to a device that uses two of fifty crates doesn't decode fifty.
 
 use crate::file;
 use std::sync::OnceLock;
@@ -24,6 +24,8 @@ pub struct Set {
     snapshots: &'static [(&'static str, &'static [u8])],
     /// (file name as [definition_cache::file_name] names it, canonical bytes)
     superseded: &'static [(&'static str, &'static [u8])],
+    /// (file name as [crate::bundles::file_name] names it, the bundle's bytes)
+    bundles: &'static [(&'static str, &'static [u8])],
     decoded: OnceLock<Box<[OnceLock<Option<ApiBundleOwned>>]>>,
     superseded_decoded: OnceLock<Box<[OnceLock<Option<Superseded>>]>>,
 }
@@ -34,17 +36,19 @@ impl Set {
     pub const fn new(
         snapshots: &'static [(&'static str, &'static [u8])],
         superseded: &'static [(&'static str, &'static [u8])],
+        bundles: &'static [(&'static str, &'static [u8])],
     ) -> Self {
         Set {
             snapshots,
             superseded,
+            bundles,
             decoded: OnceLock::new(),
             superseded_decoded: OnceLock::new(),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.snapshots.is_empty() && self.superseded.is_empty()
+        self.snapshots.is_empty() && self.superseded.is_empty() && self.bundles.is_empty()
     }
 
     /// The snapshot of exactly this crate version, if embedded.
@@ -72,6 +76,27 @@ impl Set {
     /// File names of the embedded superseded definitions.
     pub fn superseded_file_names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.superseded.iter().map(|(name, _)| *name)
+    }
+
+    /// File names of the embedded device bundles.
+    pub fn bundle_file_names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.bundles.iter().map(|(name, _)| *name)
+    }
+
+    /// The embedded device bundle of `hash`, checked against its file name ([crate::bundles::check]).
+    pub fn bundle(&self, hash: &crate::bundles::Hash) -> Option<(&'static str, &'static [u8])> {
+        let suffix = crate::bundles::hash_suffix(hash);
+        let (name, bytes) = *self
+            .bundles
+            .iter()
+            .find(|(name, _)| name.ends_with(&suffix))?;
+        match crate::bundles::check(name, bytes) {
+            Ok(_) => Some((name, bytes)),
+            Err(e) => {
+                error!("embedded bundle: {e:#}");
+                None
+            }
+        }
     }
 
     fn decoded(&self, index: usize) -> &Option<ApiBundleOwned> {
@@ -155,6 +180,7 @@ impl std::fmt::Debug for Set {
         f.debug_struct("Set")
             .field("snapshots", &self.snapshots.len())
             .field("superseded", &self.superseded.len())
+            .field("bundles", &self.bundles.len())
             .finish()
     }
 }

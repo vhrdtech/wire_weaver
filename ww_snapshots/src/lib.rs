@@ -20,12 +20,16 @@
 //! (shape, EVO-69): what the device sent is the anchor, no source can make a host decode with another layout. Sizes,
 //! counts and timeouts are bounded by [limits].
 //!
+//! A device's own bundle (its introspection data, for a device that does not send it) is found by its API hash
+//! through the same sources, from their `bundles/` ([mod@bundles], [Resolver::device_bundle]).
+//!
 //! No snapshot of any other crate is compiled into this crate.
 
 // `proc_macro::is_available`: a walk in a proc macro is no build script's ([rustc::BuildScript])
 extern crate proc_macro;
 
 pub mod build;
+pub mod bundles;
 pub mod cache;
 pub mod cargo;
 mod cargo_config;
@@ -41,7 +45,7 @@ mod set;
 
 pub use dir::{Dir, SNAPSHOTS_DIR, SUPERSEDED_DIR};
 pub use file::Snapshot;
-pub use resolver::{CargoScan, Origin, Resolver, embed};
+pub use resolver::{CargoScan, DeviceBundle, Origin, Resolver, embed};
 pub use set::Set;
 pub use ww_self;
 pub use ww_version;

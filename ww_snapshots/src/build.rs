@@ -4,9 +4,11 @@
 //! script does not, and reading a lock there fails ([crate::rustc::LeavesBuildScript]).
 //!
 //! The RON of every snapshot is read and checked here ([crate::file]), the binary gets the shrink_wrap bytes only; a
-//! superseded definition is checked ([crate::cache]) and embedded as it is. A file that fails its check fails the
+//! superseded definition is checked ([crate::cache]) and a device bundle against its name ([crate::bundles]), each
+//! embedded as it is. A file that fails its check fails the
 //! compile and is named.
 
+use crate::bundles;
 use crate::cache;
 use crate::cargo::CargoSources;
 use crate::dir::Dir;
@@ -25,6 +27,8 @@ pub struct SetFiles {
     pub snapshots: Vec<SetFile>,
     /// Every superseded definition, in order; its name is the one computed from what was checked.
     pub superseded: Vec<SetFile>,
+    /// Every device bundle (`bundles/*.swb`), checked against its name, each hash once.
+    pub bundles: Vec<SetFile>,
 }
 
 /// One file of a [SetFiles].
@@ -32,7 +36,7 @@ pub struct SetFiles {
 pub struct SetFile {
     /// The name the [Set](crate::Set) knows it by.
     pub name: String,
-    /// The bytes the set holds: a snapshot's shrink_wrap bytes, a superseded definition's file as it is.
+    /// The bytes the set holds: a snapshot's shrink_wrap bytes, a superseded definition's or a bundle's file as it is.
     pub bytes: Vec<u8>,
     /// The file read.
     pub path: PathBuf,
@@ -78,12 +82,14 @@ fn crates_with_snapshots(top: &Path) -> Result<Vec<PathBuf>> {
     Ok(dirs)
 }
 
-/// The snapshots and superseded definitions in the `api_snapshots/` of every crate at `crate_dirs`, read and
-/// checked. A version met twice is taken from the first directory, a superseded definition met twice once.
+/// The snapshots, superseded definitions and device bundles in the `api_snapshots/` of every crate at `crate_dirs`,
+/// read and checked. A version met twice is taken from the first directory, a superseded definition or a bundle met
+/// twice once.
 pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
     let mut files = SetFiles::default();
     let mut versions: Vec<FullVersionOwned> = vec![];
     let mut seen_superseded = HashSet::new();
+    let mut seen_bundles = HashSet::new();
     for crate_dir in crate_dirs {
         let dir = Dir::of_crate(crate_dir);
         for (version, path) in dir.files()? {
@@ -116,6 +122,19 @@ pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
                 .with_context(|| path.display().to_string())?;
             if seen_superseded.insert(name.clone()) {
                 files.superseded.push(SetFile { name, bytes, path });
+            }
+        }
+        for path in bundles::files(&dir.bundles_dir())? {
+            let Some(bytes) = bundles::read(&path)? else {
+                continue;
+            };
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .context("file name")?
+                .to_owned();
+            if seen_bundles.insert(bundles::hash_of(&bytes)) {
+                files.bundles.push(SetFile { name, bytes, path });
             }
         }
     }

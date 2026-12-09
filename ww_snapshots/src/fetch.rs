@@ -4,8 +4,9 @@
 //! crate `sources.toml` names a repository for ([Sources]), `https://github.com/<owner>/<repo>/archive/<ref>.tar.gz`
 //! (only GitHub is fetched from): old versions' snapshots never leave a crate's `api_snapshots/`, so the default
 //! branch has every version's. Both are tar.gz archives read the same way, in memory, within [crate::limits]: only
-//! regular entries named `**/api_snapshots/<plain>.ron` and `**/api_snapshots/superseded/<plain>.ww` under a
-//! directory whose `Cargo.toml` names the crate are kept, each checked ([crate::file], the cache's superseded check).
+//! regular entries named `**/api_snapshots/<plain>.ron`, `**/api_snapshots/superseded/<plain>.ww` and
+//! `**/api_snapshots/bundles/<plain>.swb` under a directory whose `Cargo.toml` names the crate are kept, each checked
+//! ([crate::file], the cache's superseded check, [crate::bundles::check]).
 //! Nothing from the archive forms a path on disk: what is kept goes into the cache under file names computed from
 //! the checked content. TLS is rustls through `ureq`, no system library. One `info` line names each URL tried; a
 //! fetch that found nothing is remembered in the cache ([cache::mark_missing]) and not tried again for
@@ -16,8 +17,8 @@ use crate::dir::Dir;
 use crate::file::{self, Snapshot};
 use crate::limits::{
     ARCHIVE_BYTES_MAX, ARCHIVE_ENTRIES_MAX, ARCHIVE_FILES_KEPT_MAX, ARCHIVE_UNPACKED_BYTES_MAX,
-    FETCH_CONNECT_TIMEOUT, FETCH_REDIRECTS_MAX, FETCH_RETRY_AFTER, FETCH_TIMEOUT,
-    MANIFEST_BYTES_MAX, SNAPSHOT_FILE_BYTES_MAX, SUPERSEDED_FILE_BYTES_MAX,
+    BUNDLE_FILE_BYTES_MAX, FETCH_CONNECT_TIMEOUT, FETCH_REDIRECTS_MAX, FETCH_RETRY_AFTER,
+    FETCH_TIMEOUT, MANIFEST_BYTES_MAX, SNAPSHOT_FILE_BYTES_MAX, SUPERSEDED_FILE_BYTES_MAX,
 };
 use crate::locked::Locked;
 use anyhow::{Context, Result, bail};
@@ -48,12 +49,15 @@ pub(crate) struct Fetched {
     pub snapshots: Vec<Snapshot>,
     /// (file name computed from the content, bytes)
     pub superseded: Vec<(String, Vec<u8>)>,
+    /// Device bundles, checked against their names.
+    pub bundles: Vec<crate::bundles::Found>,
 }
 
 /// An entry of an archive worth keeping, before the manifests are known.
 enum Kept {
     Snapshot(String),
     Superseded { name: String, bytes: Vec<u8> },
+    Bundle { name: String, bytes: Vec<u8> },
 }
 
 impl Fetcher {
@@ -136,6 +140,24 @@ impl Fetcher {
             name,
             reference,
         )
+    }
+
+    /// The device bundle of `hash` the archive of crate version `version` has in its `api_snapshots/bundles/`,
+    /// fetched as [Self::snapshot] fetches (once per process, stored in the cache, a miss remembered).
+    pub(crate) fn bundle(
+        &self,
+        version: &FullVersionOwned,
+        hash: &crate::bundles::Hash,
+    ) -> Option<crate::bundles::Found> {
+        self.snapshot(version)?;
+        let suffix = crate::bundles::hash_suffix(hash);
+        let tried = self.tried.locked();
+        let fetched = tried.get(version)?.as_ref()?;
+        fetched
+            .bundles
+            .iter()
+            .find(|(name, _)| name.ends_with(&suffix))
+            .cloned()
     }
 
     /// Every URL tried for `version`, then the first archive that has the crate's snapshot of it.
@@ -221,6 +243,12 @@ impl Fetched {
                 warn!("storing a fetched superseded definition: {e:#}");
             }
         }
+        let bundles_dir = cache.bundles_dir();
+        for (name, bytes) in &self.bundles {
+            if let Err(e) = cache::store_file(&bundles_dir, name, bytes) {
+                warn!("storing a fetched bundle: {e:#}");
+            }
+        }
     }
 }
 
@@ -255,7 +283,8 @@ fn github_archive_url(url: &str, git_ref: Option<&str>) -> Result<String> {
     ))
 }
 
-/// Everything of the crate `crate_name` in a tar.gz archive: its whole-crate snapshots and superseded definitions,
+/// Everything of the crate `crate_name` in a tar.gz archive: its whole-crate snapshots, superseded definitions and
+/// device bundles,
 /// each checked, from the `api_snapshots/` of every directory whose `Cargo.toml` names the crate. Read in memory,
 /// within [crate::limits]; an archive past them is an error, an entry past its file's limit is skipped and logged.
 pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
@@ -303,6 +332,13 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
             {
                 (dir, SUPERSEDED_FILE_BYTES_MAX)
             }
+            [dir @ .., snapshots, bundles]
+                if snapshots == crate::dir::SNAPSHOTS_DIR
+                    && bundles == crate::bundles::BUNDLES_DIR
+                    && crate::bundles::parse_file_name(last).is_some() =>
+            {
+                (dir, BUNDLE_FILE_BYTES_MAX)
+            }
             _ => continue,
         };
         if entry.size() > limit {
@@ -334,6 +370,11 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
                 name: last.clone(),
                 bytes,
             }
+        } else if crate::bundles::parse_file_name(last).is_some() {
+            Kept::Bundle {
+                name: last.clone(),
+                bytes,
+            }
         } else {
             Kept::Snapshot(String::from_utf8(bytes).with_context(|| path.display().to_string())?)
         };
@@ -359,6 +400,10 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
             Kept::Superseded { name, bytes } => match cache::check_superseded(&name, &bytes) {
                 Ok(name) => fetched.superseded.push((name, bytes)),
                 Err(e) => warn!("{dir}: a superseded definition refused: {e:#}"),
+            },
+            Kept::Bundle { name, bytes } => match crate::bundles::check(&name, &bytes) {
+                Ok(_) => fetched.bundles.push((name, bytes)),
+                Err(e) => warn!("{dir}: a bundle refused: {e:#}"),
             },
         }
     }
@@ -517,6 +562,28 @@ mod tests {
         gz.write_all(&tar.into_inner().unwrap()).unwrap();
         let fetched = read_archive(&gz.finish().unwrap(), "dep").unwrap();
         assert!(fetched.snapshots.is_empty());
+    }
+
+    /// Device bundles in the crate's `api_snapshots/bundles/` are kept when their bytes hash to their name (INT-22).
+    #[test]
+    fn the_crates_checked_bundles_are_kept() {
+        let v1 = bundle_of("dep", VersionOwned::new(0, 1, 0));
+        let ron = file::render_ron(&v1).unwrap();
+        let bytes = b"a device's introspection data".as_slice();
+        let name = crate::bundles::file_name(&v1.ext_crates[0], &crate::bundles::hash_of(bytes));
+        let wrong = crate::bundles::file_name(&v1.ext_crates[0], &[0; 8]);
+        let gz = archive(&[
+            (
+                "dep-0.1.0/Cargo.toml",
+                b"[package]\nname = \"dep\"\nversion = \"0.1.0\"\n",
+            ),
+            ("dep-0.1.0/api_snapshots/dep_0_1_0.ron", ron.as_bytes()),
+            (&format!("dep-0.1.0/api_snapshots/bundles/{name}"), bytes),
+            (&format!("dep-0.1.0/api_snapshots/bundles/{wrong}"), bytes),
+            (&format!("loose/api_snapshots/bundles/{name}"), bytes),
+        ]);
+        let fetched = read_archive(&gz, "dep").unwrap();
+        assert_eq!(fetched.bundles, vec![(name, bytes.to_vec())]);
     }
 
     #[test]

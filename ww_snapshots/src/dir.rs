@@ -53,6 +53,21 @@ impl Dir {
         self.path.join(SUPERSEDED_DIR)
     }
 
+    /// `bundles/`: device bundles by API hash ([crate::bundles]).
+    pub fn bundles_dir(&self) -> PathBuf {
+        self.path.join(crate::bundles::BUNDLES_DIR)
+    }
+
+    /// The bundle of `hash` in `bundles/`, checked against its name, `Ok(None)` when there is none; `version` (the
+    /// device's report) names the file looked at first.
+    pub fn bundle(
+        &self,
+        version: Option<&FullVersionOwned>,
+        hash: &crate::bundles::Hash,
+    ) -> Result<Option<crate::bundles::Found>> {
+        crate::bundles::find(&self.bundles_dir(), version, hash)
+    }
+
     /// The checked snapshot of exactly `version`, `Ok(None)` when the directory has none.
     pub fn snapshot(&self, version: &FullVersionOwned) -> Result<Option<Snapshot>> {
         if !file::is_plain_crate_name(&version.crate_id) {

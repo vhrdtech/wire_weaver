@@ -2,10 +2,11 @@
 //!
 //! ```text
 //! ~/.wire_weaver/
-//!   <crate>_<x>_<y>_<z>-<hash>[+docs].ron   device API bundles by API hash (wire_weaver_client)
 //!   definitions/<...>.ww                     definition cache by signature (ww_self::definition_cache)
 //!   snapshots/<crate>_<x>_<y>_<z>.ron        whole-crate snapshots, byte for byte as `ww api save` wrote them
 //!   snapshots/superseded/<...>.ww            kept definitions, named as in a crate's api_snapshots/superseded/
+//!   snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb   device bundles by API hash ([crate::bundles]): codegen,
+//!                                            downloads from devices, and what a source after the cache had
 //!   snapshots/missing/<crate>_<x>_<y>_<z>    a fetch found nothing; its time says when to try again
 //!   sources.toml                             offline, and the git repository of a crate the fetch may use
 //! ```
@@ -77,12 +78,14 @@ pub struct Stored {
     pub snapshots: Vec<FullVersionOwned>,
     /// Superseded definitions written.
     pub superseded: usize,
+    /// Device bundles written.
+    pub bundles: usize,
     /// Files refused, with why.
     pub refused: Vec<(PathBuf, String)>,
 }
 
 /// Copies every whole-crate snapshot of `from` (a crate's `api_snapshots/` or any directory in that layout) and the
-/// definitions in its `superseded/` into `into`, each read and checked first.
+/// definitions in its `superseded/` and the bundles in its `bundles/` into `into`, each read and checked first.
 pub fn store_crate(into: &Dir, from: &Dir) -> Result<Stored> {
     let mut stored = Stored::default();
     for (version, path) in from.files()? {
@@ -115,6 +118,24 @@ pub fn store_crate(into: &Dir, from: &Dir) -> Result<Stored> {
         };
         if store_file(&superseded_into, &name, &bytes)? {
             stored.superseded += 1;
+        }
+    }
+    let bundles_into = into.bundles_dir();
+    for path in crate::bundles::files(&from.bundles_dir())? {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if same_bytes(&path, &bundles_into.join(name)) {
+            continue;
+        }
+        match crate::bundles::read(&path) {
+            Ok(Some(bytes)) => {
+                if store_file(&bundles_into, name, &bytes)? {
+                    stored.bundles += 1;
+                }
+            }
+            Ok(None) => {}
+            Err(e) => stored.refused.push((path, format!("{e:#}"))),
         }
     }
     Ok(stored)

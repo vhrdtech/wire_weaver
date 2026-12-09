@@ -12,6 +12,13 @@ pub const SUPERSEDED_FILE_BYTES_MAX: u64 = ww_self::definition_cache::ENTRY_BYTE
 /// Entries looked at in one `superseded/` directory.
 pub const SUPERSEDED_FILES_MAX: usize = 4096;
 
+/// A device bundle file (`bundles/<...>.swb`): one device's introspection data, uncompressed. The largest today is
+/// a few hundred KB.
+pub const BUNDLE_FILE_BYTES_MAX: u64 = 16 << 20;
+
+/// Entries looked at in one `bundles/` directory; the cache's holds a bundle per device build a host met.
+pub const BUNDLE_FILES_MAX: usize = 65_536;
+
 /// Depth the RON reader follows into a snapshot file.
 pub const RON_RECURSION_LIMIT: usize = 256;
 
@@ -49,7 +56,7 @@ pub const ARCHIVE_UNPACKED_BYTES_MAX: u64 = 256 << 20;
 /// Entries looked at in one archive.
 pub const ARCHIVE_ENTRIES_MAX: usize = 100_000;
 
-/// Snapshot and superseded files kept in memory out of one archive.
+/// Snapshot, superseded and bundle files kept in memory out of one archive.
 pub const ARCHIVE_FILES_KEPT_MAX: usize = 8192;
 
 /// A `Cargo.toml` read out of an archive, to learn which crate a directory is.

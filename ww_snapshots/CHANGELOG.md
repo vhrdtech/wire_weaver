@@ -4,6 +4,7 @@
 
 ### ⚠️ Breaking
 
+- `Set::new` takes a third slice, the set's device bundles; pass `&[]` for none (INT-22).
 - In a build script `CargoSources` reads no `Cargo.lock` and fails with `rustc::LeavesBuildScript`, naming `snapshot_set!` (`rustc::BuildScript`, field `build_script`); `build::workspace_set`, `build::write_set` and `build::Written` are gone, a binary embeds its set with `ww_api::snapshot_set!()`. `RustcBuild::from_script_env` and `script_out_dir` are gone (API-14).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `file::parse` refuses a snapshot of another model format than `ww_self::VERSION` before reading it, naming the re-save step (EVO-82); new `file::check_format`. Test `model_format_frozen` fails when the model changes without a new format.
@@ -24,6 +25,8 @@
 
 ### 🚀 Features
 
+- `Resolver::device_bundle` finds a device's bundle by API hash in sets, directories, the cache, Cargo's sources and fetched archives (INT-22).
+- New `bundles` module: `api_snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb` files, checked against their hash on every read (INT-22).
 - `file::parse` reads model format 0.8.0 beside 0.9.0, which only adds `TrackLayout::State` (API-74).
 - `build::set_files` and `build::locked_crate_dirs`: the files of a `Set`, read and checked, for `snapshot_set!` (EVO-90).
 - `CargoSources::lock_file`: the `Cargo.lock` to use, known already, for walks of a compiled crate's dependencies in a proc macro (EVO-89).

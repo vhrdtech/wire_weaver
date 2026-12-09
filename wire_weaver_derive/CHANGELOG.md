@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `snapshot_set!()` also embeds every crate's `api_snapshots/bundles/`, so a host resolves those devices offline (INT-22).
 - `serve_trait` servers observe `+observe` properties through the local trait's `observe_<name>` (CLT-58).
 - `wire_version!()`: the `WireVersion` the crate's `Cargo.toml` declares, a compile error without one (EVO-91).
 - `source_bundle!()` also emits `SOURCE_WIRE: Option<WireVersion>`, the wire line the crate's `Cargo.toml` declares (EVO-91).

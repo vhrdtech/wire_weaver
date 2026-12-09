@@ -18,6 +18,7 @@ fetch = ["dep:flate2", "dep:tar", "dep:ureq"]
 anyhow.workspace = true
 elsa.workspace = true
 flate2 = { workspace = true, optional = true }
+hex = { workspace = true, features = ["std"] }
 ron.workspace = true
 rustc-stable-hash.workspace = true
 semver.workspace = true

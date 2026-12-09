@@ -65,17 +65,19 @@ fn expand(args: &Args) -> Result<TokenStream, String> {
     };
     let snapshots = entries(&files.snapshots);
     let superseded = entries(&files.superseded);
+    let bundles = entries(&files.bundles);
     // the crate compiles again when one of these files changes; a file added to a directory isn't seen until then
     let read: Vec<String> = std::iter::once(lock.as_path())
         .chain(files.snapshots.iter().map(|f| f.path.as_path()))
         .chain(files.superseded.iter().map(|f| f.path.as_path()))
+        .chain(files.bundles.iter().map(|f| f.path.as_path()))
         .map(Path::to_string_lossy)
         .map(String::from)
         .collect();
     Ok(quote! {
         {
             #(const _: &[u8] = include_bytes!(#read);)*
-            ::ww_snapshots::Set::new(&[#(#snapshots),*], &[#(#superseded),*])
+            ::ww_snapshots::Set::new(&[#(#snapshots),*], &[#(#superseded),*], &[#(#bundles),*])
         }
     })
 }

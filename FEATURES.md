@@ -1496,6 +1496,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   changes back into a parsed document, keeping its comments; the markers `{ unset_to_none = true }` and `{ use_parent =
   true }` stand in for a field's value. Tests `ww_json` (`toml`, against `tests/toml_settings_api`); [JSON and TOML for
   any API](docs/api/json.md#toml).
+- ✅ **INT-19 Scaled JSON output** — `Codec::scaled()` writes a `Fixed` or `Coded` quantity of an integer storage in
+  the largest prefix of its unit that keeps it exact and at least 1, never above the unit itself: `"12.345 s"` for
+  12 345 000 000 ns. Every text reads back into the same number; `Codec::type_schema` and its siblings describe the
+  scaled form, marked `x-scaled`. Tests `ww_quantity` (`scaled`), `ww_json` (`quantities`, `schema`),
+  `tests/conformance` (`json`); [JSON and TOML for any API](docs/api/json.md#scaled-output).
 - 💡 **INT-7 `ww_self` strings compressed with a pre-shared dictionary** — Leaving snapshot-known traits and types out of
   introspection data partly covers this.
 - 💡 **INT-8 Model enums that tolerate newer variants** — The `ww_self` enums (`Type`, `ApiItemKind`, `Fields`, ...) and

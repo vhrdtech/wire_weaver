@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww_json::Codec::scaled` writes quantities in the largest exact prefix, `"12.345 s"` (INT-19); see `ww_json`, `ww_quantity`.
 - Book: a comparison page on packing messages into packets, with framing rows on each comparison page (DOC-22).
 - Book: each comparison page and the at-a-glance page compare sending several items in one request (DOC-22).
 - Book: comparisons of timeouts, cancel, flow control, metadata, languages and maturity; an at-a-glance page; Zenoh against Chorus (DOC-22).

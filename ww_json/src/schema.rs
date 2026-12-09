@@ -15,7 +15,7 @@
 //! | enum | `oneOf` the variants: `{"const": "Unit"}` or `{"Variant": fields}` |
 //! | `Option<T>` | `anyOf` `null` and `T` |
 //! | `Result<T, E>` | `oneOf` `{"Ok": T}` and `{"Err": E}` |
-//! | `ww_si` quantity, `Fixed`, `Point`, `AnyQuantity`, `Coded` | `{"type": "string"}` with `x-unit`, `x-min`, `x-max` and a description |
+//! | `ww_si` quantity, `Fixed`, `Point`, `AnyQuantity`, `Coded` | `{"type": "string"}` with `x-unit`, `x-min`, `x-max` and a description; `x-scaled` where a [scaled](crate::Codec::scaled) codec writes it in another prefix |
 //! | `Index`, `IndexFrom1`, `Seq` | an integer |
 //!
 //! Struct and enum definitions are `$defs` referenced with `$ref` (also what makes a recursive type finite); doc
@@ -32,6 +32,7 @@ use ww_self::{
     MAX_DECODE_DEPTH, TypeOwned,
 };
 
+use crate::Codec;
 use crate::doc::EXACT_INT;
 use crate::value::{base_name, is_u8};
 
@@ -70,64 +71,86 @@ pub struct ItemSchemas {
     pub description: Option<String>,
 }
 
-/// The schemas of `item`, `None` for a resource that holds none (a trait, a mount slot, a key companion's operations).
+/// The schemas of `item` for the default codec ([Codec::new]), `None` for a resource that holds none (a trait, a
+/// mount slot, a key companion's operations).
 pub fn item_schemas(item: &ApiItemOwned, bundle: &ApiBundleOwned) -> Result<ItemSchemas> {
-    let mut schemas = ItemSchemas {
-        description: docs(&item.docs),
-        ..ItemSchemas::default()
-    };
-    let ty = |ty: &TypeOwned| type_schema(ty, bundle);
-    match &item.kind {
-        ApiItemKindOwned::Method {
-            args, return_ty, ..
-        } => {
-            schemas.arguments = Some(args_schema(args, bundle)?);
-            schemas.result = return_ty.as_ref().map(ty).transpose()?;
-        }
-        ApiItemKindOwned::Property {
-            ty: value,
-            write_err_ty,
-            ..
-        } => {
-            schemas.value = Some(ty(value)?);
-            schemas.write_error = write_err_ty.as_ref().map(ty).transpose()?;
-        }
-        ApiItemKindOwned::Stream { ty: value, .. }
-        | ApiItemKindOwned::FlowSink { ty: value, .. } => {
-            schemas.value = Some(ty(value)?);
-        }
-        ApiItemKindOwned::StreamFn {
-            ty: value,
-            args,
-            return_ty,
-            ..
-        } => {
-            schemas.arguments = Some(args_schema(args, bundle)?);
-            schemas.result = return_ty.as_ref().map(ty).transpose()?;
-            schemas.value = Some(ty(value)?);
-        }
-        ApiItemKindOwned::Keys { key, .. } => schemas.value = Some(ty(key)?),
-        // a mount slot is a level: its `presence` is an item of `ww_self::mount::slot_level` (SRV-76)
-        ApiItemKindOwned::Trait { .. } | ApiItemKindOwned::Mount { .. } => {}
-    }
-    Ok(schemas)
+    Codec::new(bundle).item_schemas(item)
 }
 
-/// The schema of a value of type `ty`, a complete document with the `$defs` it refers to.
+/// The schema of a value of type `ty` for the default codec ([Codec::new]), a complete document with the `$defs` it
+/// refers to.
 pub fn type_schema(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Result<J> {
-    let mut b = Builder::new(bundle);
-    let mut schema = b.ty(ty, 0)?;
-    Ok(b.finish(&mut schema))
+    Codec::new(bundle).type_schema(ty)
 }
 
-/// The schema of the arguments of a call: one object by name, with the required ones listed (those without a default
-/// and not an `Option`), a `#[flatten]` argument's fields in its place.
+/// The schema of the arguments of a call for the default codec ([Codec::new]): one object by name, with the required
+/// ones listed (those without a default and not an `Option`), a `#[flatten]` argument's fields in its place.
 pub fn args_schema(args: &[ArgumentOwned], bundle: &ApiBundleOwned) -> Result<J> {
-    let fields =
-        ArgumentOwned::as_fields(args, bundle).map_err(|e| SchemaError::Model(format!("{e:#}")))?;
-    let mut b = Builder::new(bundle);
-    let mut schema = b.object(&fields.iter().collect::<Vec<_>>(), 0)?;
-    Ok(b.finish(&mut schema))
+    Codec::new(bundle).args_schema(args)
+}
+
+impl Codec<'_> {
+    /// The schemas of `item` as this codec writes and reads it: [item_schemas] for a [scaled](Codec::scaled) codec
+    /// too. The structural form ([Codec::raw]) has no schema.
+    pub fn item_schemas(&self, item: &ApiItemOwned) -> Result<ItemSchemas> {
+        let mut schemas = ItemSchemas {
+            description: docs(&item.docs),
+            ..ItemSchemas::default()
+        };
+        let ty = |ty: &TypeOwned| self.type_schema(ty);
+        match &item.kind {
+            ApiItemKindOwned::Method {
+                args, return_ty, ..
+            } => {
+                schemas.arguments = Some(self.args_schema(args)?);
+                schemas.result = return_ty.as_ref().map(ty).transpose()?;
+            }
+            ApiItemKindOwned::Property {
+                ty: value,
+                write_err_ty,
+                ..
+            } => {
+                schemas.value = Some(ty(value)?);
+                schemas.write_error = write_err_ty.as_ref().map(ty).transpose()?;
+            }
+            ApiItemKindOwned::Stream { ty: value, .. }
+            | ApiItemKindOwned::FlowSink { ty: value, .. } => {
+                schemas.value = Some(ty(value)?);
+            }
+            ApiItemKindOwned::StreamFn {
+                ty: value,
+                args,
+                return_ty,
+                ..
+            } => {
+                schemas.arguments = Some(self.args_schema(args)?);
+                schemas.result = return_ty.as_ref().map(ty).transpose()?;
+                schemas.value = Some(ty(value)?);
+            }
+            ApiItemKindOwned::Keys { key, .. } => schemas.value = Some(ty(key)?),
+            // a mount slot is a level: its `presence` is an item of `ww_self::mount::slot_level` (SRV-76)
+            ApiItemKindOwned::Trait { .. } | ApiItemKindOwned::Mount { .. } => {}
+        }
+        Ok(schemas)
+    }
+
+    /// The schema of a value of type `ty` as this codec writes and reads it: [type_schema] for a
+    /// [scaled](Codec::scaled) codec too. The structural form ([Codec::raw]) has no schema.
+    pub fn type_schema(&self, ty: &TypeOwned) -> Result<J> {
+        let mut b = Builder::new(self)?;
+        let mut schema = b.ty(ty, 0)?;
+        Ok(b.finish(&mut schema))
+    }
+
+    /// The schema of the arguments of a call as this codec writes and reads them: [args_schema] for a
+    /// [scaled](Codec::scaled) codec too. The structural form ([Codec::raw]) has no schema.
+    pub fn args_schema(&self, args: &[ArgumentOwned]) -> Result<J> {
+        let fields = ArgumentOwned::as_fields(args, self.bundle())
+            .map_err(|e| SchemaError::Model(format!("{e:#}")))?;
+        let mut b = Builder::new(self)?;
+        let mut schema = b.object(&fields.iter().collect::<Vec<_>>(), 0)?;
+        Ok(b.finish(&mut schema))
+    }
 }
 
 /// Joined doc lines, `None` for no docs.
@@ -139,18 +162,27 @@ fn docs(lines: &[String]) -> Option<String> {
 
 struct Builder<'a> {
     bundle: &'a ApiBundleOwned,
+    /// Quantities written in the largest prefix that keeps them exact ([Codec::scaled]).
+    scaled: bool,
     defs: Map<String, J>,
     /// `type_idx` -> its key in `$defs`.
     keys: std::collections::HashMap<u32, String>,
 }
 
 impl<'a> Builder<'a> {
-    fn new(bundle: &'a ApiBundleOwned) -> Self {
-        Builder {
-            bundle,
+    /// A builder of the schemas of `codec`'s form, an error for the structural one.
+    fn new(codec: &Codec<'a>) -> Result<Self> {
+        if codec.is_raw() {
+            return Err(SchemaError::Unsupported(
+                "the structural form (`Codec::raw`) has no schema".into(),
+            ));
+        }
+        Ok(Builder {
+            bundle: codec.bundle(),
+            scaled: codec.is_scaled(),
             defs: Map::new(),
             keys: Default::default(),
-        }
+        })
     }
 
     /// `schema` as a document: the dialect and the `$defs`.
@@ -262,12 +294,23 @@ impl<'a> Builder<'a> {
         }
         if let Some(coded) = coded_of(ty, bundle) {
             let unit = coded.linear.symbol();
-            return Ok(Some(json!({
+            let scaled = self.scaled && coded.linear.scaled_example().is_some();
+            let written = match scaled {
+                true => {
+                    ", in the largest prefix that keeps it exact and at least 1, up to the unit itself"
+                }
+                false => "",
+            };
+            let mut schema = json!({
                 "type": "string",
-                "description": format!("The linear value of a code, written as text with its unit (in {}); a plain number is the code itself.", unit_text(&unit)),
+                "description": format!("The linear value of a code, written as text with its unit (in {}){written}; a plain number is the code itself.", unit_text(&unit)),
                 "x-quantity": "coded",
                 "x-unit": unit,
-            })));
+            });
+            if scaled {
+                schema["x-scaled"] = true.into();
+            }
+            return Ok(Some(schema));
         }
         if let Some(fixed) = fixed_of(ty, bundle) {
             let symbol = fixed.symbol();
@@ -285,11 +328,21 @@ impl<'a> Builder<'a> {
                         .map_or("the highest the storage holds".into(), show)
                 ),
             };
+            let example = self.scaled.then(|| fixed.scaled_example()).flatten();
+            let written = match &example {
+                Some((scaled, stored)) => format!(
+                    "written as text with its unit in the largest prefix that keeps it exact and at least 1, up to the unit itself: `{scaled}` for `{stored}`; a whole number of {symbol}"
+                ),
+                None => format!("written as text with its unit: `5 {symbol}`, in whole {symbol}"),
+            };
             let description = format!(
-                "A quantity of {}, written as text with its unit: `5 {symbol}`, in whole {symbol} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.",
+                "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.",
                 fixed.unit.name(),
                 fixed.storage.name(),
             );
+            if example.is_some() {
+                schema.insert("x-scaled".into(), true.into());
+            }
             if let Some(min) = &bounds.min {
                 schema.insert("x-min".into(), show(min).into());
             }

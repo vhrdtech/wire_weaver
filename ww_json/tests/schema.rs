@@ -211,3 +211,42 @@ fn doc_comments_are_descriptions() {
     let bound = &s.arguments.unwrap()["properties"]["delay"];
     assert_eq!(bound["x-max"], "5000000 µs");
 }
+
+#[test]
+fn scaled_schemas_follow_the_codec() {
+    let b = quantities();
+    let scaled = Codec::new(b).scaled();
+    let schema = |codec: &Codec, name: &str| codec.type_schema(property(b, name)).unwrap();
+    let uptime = schema(&scaled, "uptime");
+    assert_eq!(uptime["x-scaled"], true);
+    assert_eq!(uptime["x-unit"], "µs");
+    let description = uptime["description"].as_str().unwrap();
+    assert!(
+        description.contains("`1.5 s` for `1500000 µs`"),
+        "{description}"
+    );
+    // the default codec's schema has no mark, nor one of a type that doesn't scale
+    assert_eq!(schema(&Codec::new(b), "uptime").get("x-scaled"), None);
+    assert_eq!(schema_of(b, "uptime"), schema(&Codec::new(b), "uptime"));
+    for name in ["buffer", "sense", "adc", "board_temp", "voltage", "voice"] {
+        assert_eq!(schema(&scaled, name).get("x-scaled"), None, "{name}");
+    }
+    // what the scaled codec writes validates against its schema
+    let ty = property(b, "uptime");
+    let value = scaled.from_json(&json!("12.345 s"), ty).unwrap();
+    validator(&uptime)
+        .validate(&scaled.to_json(&value, ty).unwrap())
+        .unwrap();
+    let args = method_args(b, "wait");
+    let args_schema = scaled.args_schema(args).unwrap();
+    let values = scaled
+        .args_from_json(&json!({"delay": "2 s"}), args)
+        .unwrap();
+    validator(&args_schema)
+        .validate(&scaled.args_to_json(&values, args).unwrap())
+        .unwrap();
+    let item = b.root.items.iter().find(|i| i.ident == "uptime").unwrap();
+    assert_eq!(scaled.item_schemas(item).unwrap().value, Some(uptime));
+    // the structural form has no schema
+    assert!(Codec::new(b).raw().type_schema(ty).is_err());
+}

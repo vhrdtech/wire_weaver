@@ -304,7 +304,7 @@ where
 fn policy() -> impl Authorize + Send + Sync + 'static {
     from_fn(|_cx: &CallContext, resource: &Resource<'_>| {
         if resource.effects().contains(Effects::DESTRUCTIVE) {
-            return Err(Denied);
+            return Err(Denied::new());
         }
         Ok(())
     })

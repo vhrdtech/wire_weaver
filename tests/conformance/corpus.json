@@ -1167,8 +1167,26 @@
       "type": "Error",
       "value": {"err_seq": 66, "kind": "Denied"},
       "bytes": "a8101301",
+      "direction": "decode",
+      "wire_change": "EVO-96 / the bytes of a server from before the appended reason, read as None; encoding None now writes its flag",
       "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model"},
       "note": "ww_client_server ErrorKind::Denied (SRV-47, feature std), appended after Overloaded: refused by a host server's policy (SRV-46); sent only to a client whose model is w2.1 or later, an older one gets UserStr"
+    },
+    {
+      "name": "client_server.error.denied_no_reason",
+      "type": "Error",
+      "value": {"err_seq": 66, "kind": {"Denied": {"reason": null}}},
+      "bytes": "a810130002",
+      "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model"},
+      "note": "ww_client_server ErrorKind::Denied without a reason (SRV-94, EVO-96): the flag of the appended reason is written"
+    },
+    {
+      "name": "client_server.error.denied_reason",
+      "type": "Error",
+      "value": {"err_seq": 66, "kind": {"Denied": {"reason": "only reads"}}},
+      "bytes": "a81013806f6e6c792072656164732959",
+      "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model"},
+      "note": "ww_client_server ErrorKind::Denied with the reason the authorization hook gave (SRV-94, EVO-96)"
     },
     {
       "name": "client_server.error.deadline_exceeded",
@@ -1334,6 +1352,14 @@
       "bytes": "808080800050200001032013",
       "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model"},
       "note": "a request a mount forwarder sent on for a client its transport says nothing about (SRV-79): never the forwarder's own identity"
+    },
+    {
+      "name": "client_server.request.context_principal",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": {"trace": null, "deadline": null, "forwarded_for": "Unknown", "principal": 7}, "path_kind": {"Absolute": {"path": [3]}}, "kind": "Read"},
+      "bytes": "808080800050200080070000000000000001032149",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model"},
+      "note": "a request a mount forwarder sent on with the principal its authorization hook named (SRV-95), read only from a trusted forwarder"
     },
     {
       "name": "client_server.request.cancel",

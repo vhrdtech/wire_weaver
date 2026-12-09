@@ -28,6 +28,7 @@
 ### 🚀 Features
 
 - `Observer::into_item_stream`; the generated client implements a local trait's `observe_<name>` (CLT-58).
+- `Error::deny_reason`: the reason a server's hook refused the request; `call::Error` keeps it (SRV-94).
 - `MountSlot::view` gives a `MountView`: requests into a mounted API, checked against its own learned introspection and hashes (CLT-84).
 - A `MountView` follows its slot: `status()`, relearning on a new API hash, streams resumed after a link gap (CLT-84).
 - `DynResource::walk_mounted` walks into mounted APIs (`hub.mute`, `ext.cast.mute`), returning `DynWalked` with its view (CLT-84).

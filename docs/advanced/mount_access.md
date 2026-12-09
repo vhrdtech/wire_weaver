@@ -38,12 +38,16 @@ Then the hub's [[handlers]] and its own hook see the front's client as `cx.call(
 
 A trusted peer may name any client for any request, so trust only the forwarder.
 
+## The approver goes on
+
+When the front's hook answers `Verdict::AllowFor` a [[principal]], the forwarder puts it in the request's context too, in `RequestContext::principal`. A backend that trusts the forwarder hands it to its own hook and handlers as `cx.call().principal`; any other backend ignores it, like the client's name. The principal is the one the front's hook named, never one the client sent. `tests/mounts` checks both sides in `the_fronts_principal_reaches_the_backends_hook`.
+
 ## What each side relies on
 
 | Side | Trusts | A hostile one can |
 |---|---|---|
 | Front | its mount table, and the peer listening on the backend's socket | (backend) misstate the effects of its own items; it reaches nothing of the front's own tree |
-| Backend | the forwarders that `trust_forwarders` admits | (trusted forwarder) name any client for any request; (any other peer) nothing: its names are ignored |
+| Backend | the forwarders that `trust_forwarders` admits | (trusted forwarder) name any client and any principal for any request; (any other peer) nothing: its names are ignored |
 
 Every [[effect]] passes a slot: the front limits a [[mounted]] API's calls through its hook. Network [[peers]] are known by their address only, until peer authentication lands (`TR-24` in `FEATURES.md`).
 

@@ -95,10 +95,13 @@ impl QueueBackend {
         Ready(())
     }
 
-    async fn clear(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
-        self.queue.clear();
+    // --8<-- [start:principal]
+    async fn clear(&mut self, cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
+        // who the hook let clear it: the person who approved, not the caller
+        self.queue.clear(cx.call().principal);
         Ready(())
     }
+    // --8<-- [end:principal]
 
     // --8<-- [start:paused]
     async fn set_paused(

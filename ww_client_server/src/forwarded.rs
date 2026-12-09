@@ -4,7 +4,7 @@
 //! other it is ignored, and the request is the connection's own.
 
 use wire_weaver::prelude::*;
-use wire_weaver::{Gid, Peer, PeerKey, Pid};
+use wire_weaver::{Gid, Peer, PeerKey, Pid, Principal};
 
 /// [wire_weaver::Peer] on the wire, as the front's transport saw it; [Peer::Local] has no form here, since a call
 /// from the forwarder's own process is the forwarder's.
@@ -28,6 +28,27 @@ pub enum ForwardedPeer {
     Key(KeyBytes),
     /// A network peer known by its address only: [Peer::Addr].
     Addr { ip: IpBytes, port: Port },
+}
+
+/// A [wire_weaver::Principal] on the wire: the application's own id of who a forwarded request runs for (SRV-95).
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Debug, Clone, Copy, PartialEq, Eq),
+    sized
+)]
+pub struct ForwardedPrincipal(pub u64);
+
+impl From<Principal> for ForwardedPrincipal {
+    fn from(principal: Principal) -> Self {
+        ForwardedPrincipal(principal.0)
+    }
+}
+
+impl From<ForwardedPrincipal> for Principal {
+    fn from(principal: ForwardedPrincipal) -> Self {
+        Principal(principal.0)
+    }
 }
 
 /// A user id on the front's machine.
@@ -85,12 +106,14 @@ pub enum IpBytes {
 )]
 pub struct Port(pub u16);
 
-/// The context a forwarder sends `request` on with: the client's trace and deadline, and `peer`, the client as the
-/// forwarder's transport saw it, in place of whatever the client put in `forwarded_for`; `None` when there is
-/// nothing to say. A firmware reads no context: there [Request::context](crate::Request::context) is a flag alone.
+/// The context a forwarder sends `request` on with: the client's trace and deadline, `peer`, the client as the
+/// forwarder's transport saw it, and `principal`, who the forwarder's hook ran it for, in place of whatever the
+/// client put in `forwarded_for` and `principal`; `None` when there is nothing to say. A firmware reads no context:
+/// there [Request::context](crate::Request::context) is a flag alone.
 #[cfg(feature = "std")]
 pub fn forwarded_context(
     peer: Peer,
+    principal: Option<Principal>,
     request: &crate::Request<'_>,
 ) -> Option<crate::RequestContext> {
     // one that doesn't read loses its trace and deadline; who the client is never comes from it
@@ -102,9 +125,12 @@ pub fn forwarded_context(
         trace: terms.and_then(|terms| terms.trace),
         deadline: terms.and_then(|terms| terms.deadline),
         forwarded_for: ForwardedPeer::from_peer(peer),
+        principal: principal.map(ForwardedPrincipal::from),
     };
-    let empty =
-        context.trace.is_none() && context.deadline.is_none() && context.forwarded_for.is_none();
+    let empty = context.trace.is_none()
+        && context.deadline.is_none()
+        && context.forwarded_for.is_none()
+        && context.principal.is_none();
     (!empty).then_some(context)
 }
 

@@ -1219,11 +1219,14 @@ fn authorized_impl(
         items.push(quote! {
             async fn #ident(&self, cx: &wire_weaver::CallContext, #(#defs),*) -> #output {
                 #pack
-                self.__check(cx, wire_weaver::authorize::Access::#access, &[#(#steps),*], #payload)
+                let principal = self
+                    .__check(cx, wire_weaver::authorize::Access::#access, &[#(#steps),*], #payload)
                     .resolve()
                     .await
                     .map_err(wire_weaver::call::Error::from)?;
                 #unpack
+                // the implementation runs for the principal the hook named (SRV-95)
+                let cx = &principal.map_or(*cx, |principal| cx.with_principal(principal));
                 <T as #trait_path>::#ident(self.inner(), cx, #(#names),*).await
             }
         });

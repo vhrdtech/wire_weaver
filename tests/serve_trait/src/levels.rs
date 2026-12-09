@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use tokio::sync::watch;
 use wire_weaver::call::{CallError, Error, ErrorKind, ItemStream, item_stream};
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver::{CallContext, ValidIndicesOwned};
+use wire_weaver::{CallContext, Principal, ValidIndicesOwned};
 use ww_keyed::KeyEvent;
 
 use super::locked;
@@ -31,7 +31,7 @@ pub fn channel_key(index: u8) -> Level {
 
 /// The plant: its levels are fields, handed out as `&` references.
 pub struct LocalPlant {
-    desk: LocalDesk,
+    pub desk: LocalDesk,
     units: Vec<LocalUnit>,
     gauge: LocalGauge,
     slots: Mutex<Vec<Level>>,
@@ -42,6 +42,7 @@ impl Default for LocalPlant {
         LocalPlant {
             desk: LocalDesk {
                 lamp: watch::Sender::new(Level(0)),
+                pinged_for: Mutex::new(Vec::new()),
             },
             units: (0..UNITS)
                 .map(|id| LocalUnit {
@@ -60,6 +61,8 @@ impl Default for LocalPlant {
 
 pub struct LocalDesk {
     lamp: watch::Sender<Level>,
+    /// The principal each `ping` ran for (SRV-95).
+    pub pinged_for: Mutex<Vec<Option<Principal>>>,
 }
 
 pub struct LocalUnit {
@@ -174,7 +177,8 @@ impl Plant for LocalPlant {
 }
 
 impl Desk for LocalDesk {
-    async fn ping(&self, _cx: &CallContext, n: Level) -> Result<Level, Error> {
+    async fn ping(&self, cx: &CallContext, n: Level) -> Result<Level, Error> {
+        locked(&self.pinged_for).push(cx.principal);
         Ok(Level(n.0 + 1))
     }
 

@@ -72,13 +72,15 @@ pub mod hub {
     use super::*;
     use wire_weaver::ReplyTo;
 
-    /// Requests of `hang`, never answered, the seqs the hub's clients cancelled, and who called `add` as the hub
-    /// saw it: the peer and whether a trusted forwarder named it (SRV-79).
+    /// Requests of `hang`, never answered, the seqs the hub's clients cancelled, who called `add` as the hub
+    /// saw it: the peer and whether a trusted forwarder named it (SRV-79), and the principal the hub's hook was
+    /// asked for, per request (SRV-95).
     #[derive(Default)]
     pub struct Hung(
         pub Mutex<Vec<ReplyTo<()>>>,
         pub Mutex<Vec<u32>>,
         pub Mutex<Vec<(wire_weaver::Peer, bool)>>,
+        pub Mutex<Vec<Option<wire_weaver::Principal>>>,
     );
 
     pub struct Hub {
@@ -334,8 +336,8 @@ mod tests {
 
     use std::net::SocketAddr;
     use tokio::sync::mpsc;
-    use wire_weaver::authorize::{Denied, Resource, Step, from_fn};
-    use wire_weaver::{CallContext, Peer};
+    use wire_weaver::authorize::{Denied, Resource, Step, Verdict, from_fn};
+    use wire_weaver::{CallContext, Peer, Principal};
     use wire_weaver_client::internal::{Command, ForwardSink, Forwarded};
     use wire_weaver_client::{ClientConfig, Commander, DynClient, Error};
     use wire_weaver_server::Server;
@@ -402,6 +404,7 @@ mod tests {
             );
             let hung = Arc::new(hub::Hung::default());
             let for_backends = hung.clone();
+            let for_hook = hung.clone();
             let (stop, stopped) = oneshot::channel::<()>();
             let link = ww_device::LinkConfig::new(
                 mount_backend_api::HUB_FULL_GID,
@@ -419,7 +422,12 @@ mod tests {
                 let shutdown = async {
                     let _ = stopped.await;
                 };
-                let mut server = Server::new(TokioClock::new());
+                // the hub's own hook lets everything through, noting who each request runs for
+                let hook = from_fn(move |call: &CallContext, _: &Resource<'_>| {
+                    for_hook.3.lock().unwrap().push(call.principal);
+                    Ok::<(), Denied>(())
+                });
+                let mut server = Server::new(TokioClock::new()).authorize(hook, None);
                 if trust {
                     // the socket lets in no other user
                     server = server.trust_forwarders(|peer| matches!(peer, Peer::Unix { .. }));
@@ -531,7 +539,7 @@ mod tests {
 
     /// A TV's authorization hook.
     type Hook = wire_weaver::authorize::FromFn<
-        Box<dyn Fn(&CallContext, &Resource<'_>) -> Result<(), Denied> + Send + Sync>,
+        Box<dyn Fn(&CallContext, &Resource<'_>) -> Verdict + Send + Sync>,
     >;
 
     async fn soon<T>(what: &str, f: impl std::future::Future<Output = T>) -> T {
@@ -1000,6 +1008,44 @@ mod tests {
         assert!(matches!(peer, Peer::Unix { .. }) && !forwarded, "{peer:?}");
     }
 
+    /// The principals the hub's hook is asked for when the TV's hook runs every request for `approver` and the hub
+    /// trusts the TV when `trust`.
+    async fn hub_hook_sees(name: &str, approver: Principal, trust: bool) -> Vec<Option<Principal>> {
+        let socket = socket_path(name);
+        let hub = HubProcess::start_with(&socket, trust);
+        let policy = move |_: &CallContext, _: &Resource<'_>| Verdict::AllowFor(approver);
+        let hook =
+            from_fn(Box::new(policy)
+                as Box<
+                    dyn Fn(&CallContext, &Resource<'_>) -> Verdict + Send + Sync,
+                >);
+        let tv = TvProcess::start_with(&format!("mounts/forwarder/{name}"), phone(), Some(hook));
+        tv.mount_hub(&socket);
+        tv.hub_up(true).await;
+        let client = tv.client().await;
+        hub.hung.3.lock().unwrap().clear();
+        assert_eq!(add(client.cmd(), 2, 3).await.unwrap(), 5);
+        let seen = hub.hung.3.lock().unwrap().clone();
+        hub.stop().await;
+        std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+        seen
+    }
+
+    /// The principal the TV's hook named goes on to the hub's hook through the mount (SRV-95), only when the hub
+    /// trusts the TV: an untrusted forwarder's word on it counts for nothing.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_fronts_principal_reaches_the_backends_hook() {
+        let approver = Principal(0x0a11_ce00);
+        assert_eq!(
+            hub_hook_sees("principal", approver, true).await,
+            [Some(approver)]
+        );
+        assert_eq!(
+            hub_hook_sees("principal-untrusted", approver, false).await,
+            [None]
+        );
+    }
+
     /// The TV's hook sees a mounted call's effects and arguments, from the API learned from the hub (SRV-79,
     /// SRV-93): a policy refusing edits refuses the hub's `add`, whose arguments it reads, and lets a read of its lamp
     /// through.
@@ -1023,22 +1069,25 @@ mod tests {
             let text = resource.payload_text(1024).unwrap().map(|t| t.text);
             record.lock().unwrap().push((names, mount, text));
             if resource.effects().contains(ww_self::Effects::EDIT) {
-                Err(Denied)
+                Verdict::Deny(Denied::because("edits need the owner"))
             } else {
-                Ok(())
+                Verdict::Allow
             }
         };
-        let hook = from_fn(Box::new(policy)
-            as Box<
-                dyn Fn(&CallContext, &Resource<'_>) -> Result<(), Denied> + Send + Sync,
-            >);
+        let hook =
+            from_fn(Box::new(policy)
+                as Box<
+                    dyn Fn(&CallContext, &Resource<'_>) -> Verdict + Send + Sync,
+                >);
         let tv = TvProcess::start_with("mounts/forwarder/effects", phone(), Some(hook));
         tv.mount_hub(&socket);
         tv.hub_up(true).await;
         let client = tv.client().await;
         let cmd = client.cmd();
         seen.lock().unwrap().clear();
-        assert_refused(add(cmd, 1, 2).await.map(|_| vec![]), ErrorKindOwned::Denied);
+        // the reason reaches the client through the mount (SRV-94)
+        let denied = add(cmd, 1, 2).await.expect_err("edits are refused");
+        assert_eq!(denied.deny_reason(), Some("edits need the owner"));
         let on = raw(cmd, under_hub(&[LAMP, ON]), RequestKindOwned::Read)
             .await
             .expect("a read goes through");

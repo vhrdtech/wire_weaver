@@ -1,7 +1,7 @@
 //! The queue served to several clients at once: who asked, observing, streams, holds, the policy and the
 //! listeners.
 
-use crate::access::Question;
+use crate::access::{AT_THE_PC, Question};
 use crate::client::QueueClient;
 use crate::serve::{self, MESSAGE_LEN_MAX};
 use crate::*;
@@ -10,7 +10,7 @@ use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
-use wire_weaver::authorize::{PayloadText, Resource, Verdict, from_fn};
+use wire_weaver::authorize::{Denied, PayloadText, Resource, Verdict, from_fn};
 use wire_weaver::call::ErrorKind;
 use wire_weaver::{CallContext, Gid, Peer};
 use wire_weaver_client::CallError;
@@ -214,10 +214,12 @@ async fn the_network_only_reads() {
     assert_eq!(denied.call_kind(), ErrorKind::Denied);
     let denied = client.write_paused(true).write().await.unwrap_err();
     assert_eq!(denied.call_kind(), ErrorKind::Denied);
+    assert_eq!(denied.deny_reason(), Some("only reads over the network"));
 }
 
 // --8<-- [start:approval]
-/// Clearing the queue waits for the person at the PC: a no is `Denied`, a yes clears it.
+/// Clearing the queue waits for the person at the PC: a no is `Denied` with the hook's reason, a yes clears it for
+/// the person who approved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn book_output_clearing_waits_for_the_person() {
     let queue = Queue::new();
@@ -239,12 +241,16 @@ async fn book_output_clearing_waits_for_the_person() {
             question.answer.send(approve).unwrap();
         };
         let (cleared, ()) = tokio::join!(client.clear().call(), person);
-        match approve {
-            false => assert_eq!(cleared.unwrap_err().call_kind(), ErrorKind::Denied),
-            true => cleared.unwrap(),
+        match cleared {
+            Err(denied) => {
+                assert_eq!(denied.call_kind(), ErrorKind::Denied);
+                seen.push(format!("  {}", denied.deny_reason().unwrap_or("-")));
+            }
+            Ok(()) => seen.push(format!("  cleared for {:?}", queue.cleared_by())),
         }
     }
     assert_eq!(queue.queued().jobs.get(), 0);
+    assert_eq!(queue.cleared_by(), Some(AT_THE_PC));
     // --8<-- [end:approval]
     book_outputs::check("job_queue/approval.txt", &(seen.join("\n") + "\n"));
 }
@@ -265,7 +271,7 @@ async fn book_output_the_hook_reads_the_arguments() {
             Ok(Some(PayloadText { text, cut: false })) => text,
             Ok(Some(PayloadText { text, cut: true })) => text + "...",
             Ok(None) => String::new(),
-            Err(_) => return Verdict::Deny,
+            Err(_) => return Verdict::Deny(Denied::new()),
         };
         written.lock().unwrap().push(format!("{item} {carries}"));
         Verdict::Allow

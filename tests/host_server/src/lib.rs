@@ -1091,7 +1091,7 @@ mod tests {
     fn start_authorized(path: &str, peer: Peer, asked: Asked) -> Bench {
         let hook = from_fn(move |call: &CallContext, resource: &Resource<'_>| {
             let Peer::Unix { uid, .. } = call.peer else {
-                return Err(Denied);
+                return Err(Denied::new());
             };
             let item = resource.item().map(|step| step.ident.to_owned());
             asked.lock().unwrap().push((
@@ -1103,7 +1103,7 @@ mod tests {
             match (uid.0, resource.access, item.as_deref()) {
                 (1000, _, _) | (_, Access::Read | Access::Introspect, _) => Ok(()),
                 (_, Access::Call, Some("echo" | "whoami")) => Ok(()),
-                _ => Err(Denied),
+                _ => Err(Denied::because("uid 1000 only")),
             }
         });
         start_bench!(
@@ -1164,12 +1164,16 @@ mod tests {
         assert_eq!(client.echo(3).call().await.unwrap(), 3);
         assert_eq!(client.read_mode().read().await.unwrap(), 0);
         // denied: a call that runs alone, a shared one, and a write
+        // the hook's reason reaches the client (SRV-94)
         let denied = |error: wire_weaver_client::Error| {
             assert_eq!(
                 error.call_kind(),
                 wire_weaver::call::ErrorKind::Denied,
                 "{error:?}"
             );
+            assert_eq!(error.deny_reason(), Some("uid 1000 only"));
+            let error = wire_weaver::call::Error::from(error);
+            assert_eq!(error.deny_reason(), Some("uid 1000 only"));
         };
         // its handler would wait for a gate nobody opens: a run would hang the test
         denied(soon("hold", client.hold(1).call()).await.unwrap_err());
@@ -1205,6 +1209,7 @@ mod tests {
             wire_weaver::call::ErrorKind::Denied,
             "{error:?}"
         );
+        assert_eq!(error.deny_reason(), None, "the hook gave no reason");
     }
 
     /// A pending verdict (SRV-72) holds its request until a person answers, while the connection's other shared
@@ -1221,7 +1226,7 @@ mod tests {
             Verdict::Pending(Pending::new(async move {
                 match answered.await {
                     Ok(true) => Ok(()),
-                    _ => Err(Denied),
+                    _ => Err(Denied::because("the person said no")),
                 }
             }))
         });
@@ -1245,10 +1250,9 @@ mod tests {
             if approve {
                 assert_eq!(answered.unwrap(), 0);
             } else {
-                assert_eq!(
-                    answered.unwrap_err().call_kind(),
-                    wire_weaver::call::ErrorKind::Denied
-                );
+                let error = answered.unwrap_err();
+                assert_eq!(error.call_kind(), wire_weaver::call::ErrorKind::Denied);
+                assert_eq!(error.deny_reason(), Some("the person said no"));
             }
         }
     }

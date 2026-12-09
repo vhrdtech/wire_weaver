@@ -600,6 +600,18 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   a slot (SRV-79). Pointers: [docs](docs/advanced/service_access.md#what-a-request-carries), `tests/serve_trait`
   `authorized_calls_*`, `tests/host_server` `the_hook_renders_a_requests_payload`, `tests/mounts`
   `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
+- ✅ **SRV-94 A refusal's reason** — `Denied::because` gives a refusal of the `Authorize` hook a reason, at most
+  `DENY_REASON_BYTES_MAX` bytes, that reaches the caller in `ErrorKind::Denied` (EVO-96): `deny_reason()` reads it
+  from the client's error and from `call::Error`, through a mount and in process alike. Pointers:
+  [docs](docs/advanced/service_access.md#why-and-for-whom), `tests/host_server` `a_denied_request_*`,
+  `tests/serve_trait` `authorized_calls_are_denied_or_wait_for_an_answer`, `tests/mounts`
+  `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
+- ✅ **SRV-95 The principal a hook names** — `Verdict::AllowFor(Principal)` names whom a request runs for (the person
+  who approved it); handlers and an `Authorized` implementation read it in `CallContext::principal`. A mount
+  forwarder passes it on in `RequestContext::principal`, which a backend reads only from a trusted forwarder.
+  Pointers: [docs](docs/advanced/service_access.md#why-and-for-whom),
+  [mounts](docs/advanced/mount_access.md#the-approver-goes-on), `tests/mounts`
+  `the_fronts_principal_reaches_the_backends_hook`, `examples/job_queue`.
 - 📋 **SRV-90 Other Windows users of a pipe** — A Windows listener takes `PeerPolicy::SameUser` only; `Users` and
   `Any` are `Unsupported`. Done looks like a policy naming accounts and groups by SID, a DACL that grants them read
   and write but not `FILE_CREATE_PIPE_INSTANCE` (`FILE_APPEND_DATA` on a pipe: whoever holds it can add instances of
@@ -1658,6 +1670,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_api::mount::MountPresence` and the `ww_version::FullVersion` it holds, though the API itself never names
   `ww_version`: the crates a walked dependency names are walked in turn when a signature needs their definitions.
   Tests `tests/source_bundle_mount_api`.
+- ✅ **EVO-96 `ErrorKind::Denied` carries a reason** — `ww_client_server`'s `ErrorKind::Denied` holds an optional
+  reason (SRV-94), appended with a default. A server's old bytes read as no reason, and an old client reads the new
+  ones as `Denied`; encoding no reason now writes its flag, one byte more. Conformance cases
+  `client_server.error.denied*`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

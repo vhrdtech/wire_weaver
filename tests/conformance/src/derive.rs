@@ -805,7 +805,22 @@ pub fn table() -> Vec<Typed> {
         case_debug("client_server.error.denied", || {
             ww_client_server::ErrorOwned::new(
                 ww_client_server::err_seq::REQUEST_DENIED,
-                ww_client_server::ErrorKindOwned::Denied,
+                ww_client_server::ErrorKindOwned::Denied { reason: None },
+            )
+        }),
+        case_debug("client_server.error.denied_no_reason", || {
+            ww_client_server::ErrorOwned::new(
+                ww_client_server::err_seq::REQUEST_DENIED,
+                ww_client_server::ErrorKindOwned::Denied { reason: None },
+            )
+        }),
+        // the reason the hook gave (SRV-94, EVO-96)
+        case_debug("client_server.error.denied_reason", || {
+            ww_client_server::ErrorOwned::new(
+                ww_client_server::err_seq::REQUEST_DENIED,
+                ww_client_server::ErrorKindOwned::Denied {
+                    reason: Some("only reads".to_owned()),
+                },
             )
         }),
         case_debug("client_server.error.deadline_exceeded", || {
@@ -1380,6 +1395,7 @@ pub fn table() -> Vec<Typed> {
                     trace: None,
                     deadline: Some(ww_si::Millis::new(UNib32(250))),
                     forwarded_for: None,
+                    principal: None,
                 },
             )
         }),
@@ -1390,6 +1406,7 @@ pub fn table() -> Vec<Typed> {
                     trace: None,
                     deadline: Some(ww_si::Millis::new(UNib32(1500))),
                     forwarded_for: None,
+                    principal: None,
                 },
             )
         }),
@@ -1404,6 +1421,7 @@ pub fn table() -> Vec<Typed> {
                     }),
                     deadline: None,
                     forwarded_for: None,
+                    principal: None,
                 },
             )
         }),
@@ -1423,6 +1441,18 @@ pub fn table() -> Vec<Typed> {
         }),
         case_debug("client_server.request.context_forwarded_unknown", || {
             forwarded_request(ww_client_server::forwarded::ForwardedPeer::Unknown)
+        }),
+        // the principal a trusted forwarder's hook named (SRV-95)
+        case_debug("client_server.request.context_principal", || {
+            context_request(
+                ww_client_server::Priority::NORMAL,
+                ww_client_server::RequestContext {
+                    trace: None,
+                    deadline: None,
+                    forwarded_for: Some(ww_client_server::forwarded::ForwardedPeer::Unknown),
+                    principal: Some(ww_client_server::forwarded::ForwardedPrincipal(7)),
+                },
+            )
         }),
         case_debug("client_server.request.cancel", || {
             ww_client_server::RequestOwned {
@@ -1903,6 +1933,7 @@ fn forwarded_request(
             trace: None,
             deadline: None,
             forwarded_for: Some(peer),
+            principal: None,
         },
     )
 }

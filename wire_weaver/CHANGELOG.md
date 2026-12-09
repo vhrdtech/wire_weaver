@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).
+- `Verdict::AllowFor`, `Principal`, `CallContext::principal`: the hook names whom a request runs for (SRV-95).
 - `Authorized::with_api`: the hook reads in-process calls' payloads by the API's model (SRV-93).
 - `Resource::payload_text` (feature `json`): the payload as ww_json text, cut at a given length (SRV-93).
 - `authorize::Resource::payload`, `Payload`, `PayloadKind`, `item_model`: the hook sees a request's arguments, value or sink item (SRV-93).
@@ -22,6 +24,8 @@
 
 ### ⚠️ Breaking
 
+- `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
+- `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
 - `RpcResult`, `GetResult` and `SetResult` have a `Failed(Failure)` variant (SRV-49); an exhaustive match on them needs one more arm.
 - `WireWeaverSharedApiBackend::process_exclusive_bytes(&mut self, origin, ..)` (SRV-12): the exclusive entry with the connection's origin, required; implementors forward it to the generated `process_request_from`.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

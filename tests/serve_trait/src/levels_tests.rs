@@ -13,7 +13,7 @@ use wire_weaver::authorize::{
 use wire_weaver::call::{CallError, Error, ErrorKind};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned as _;
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver::{CallContext, ValidIndicesOwned};
+use wire_weaver::{CallContext, Principal, ValidIndicesOwned};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::{Connection, Server};
@@ -412,21 +412,22 @@ async fn authorized_calls_render_their_payload() {
     );
 }
 
-/// A hook that denies a call stops it before the implementation; a pending one holds it until its answer, and a
-/// dropped call withdraws the question.
+/// A hook that denies a call stops it before the implementation, with its reason; a pending one holds it until its
+/// answer, which names who the call runs for, and a dropped call withdraws the question.
 #[tokio::test]
 async fn authorized_calls_are_denied_or_wait_for_an_answer() {
+    const APPROVER: Principal = Principal(42);
     let (questions, mut asked) = futures_channel::mpsc::unbounded::<oneshot::Sender<bool>>();
     let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
         match (resource.access, resource.item().map(|s| s.ident)) {
-            (Access::Write, _) => Verdict::Deny,
+            (Access::Write, _) => Verdict::Deny(Denied::because("the lamp is read-only")),
             (Access::Call, Some("ping")) => {
                 let (answer, answered) = oneshot::channel();
                 questions.unbounded_send(answer).unwrap();
                 Verdict::Pending(Pending::new(async move {
                     match answered.await {
-                        Ok(true) => Ok(()),
-                        _ => Err(Denied),
+                        Ok(true) => Verdict::AllowFor(APPROVER),
+                        _ => Verdict::Deny(Denied::because("the person said no")),
                     }
                 }))
             }
@@ -438,6 +439,8 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
     let desk = Plant::desk(&plant);
     let denied = desk.write_lamp(cx, Level(7)).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::Denied);
+    // the hook's reason, as a remote client gets it (SRV-94)
+    assert_eq!(denied.deny_reason(), Some("the lamp is read-only"));
     assert_eq!(
         desk.read_lamp(cx).await.unwrap(),
         Level(0),
@@ -455,9 +458,18 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
         let (answered, ()) = tokio::join!(desk.ping(cx, Level(3)), person);
         match approve {
             true => assert_eq!(answered.unwrap(), Level(4)),
-            false => assert_eq!(answered.unwrap_err().kind(), ErrorKind::Denied),
+            false => {
+                let denied = answered.unwrap_err();
+                assert_eq!(denied.kind(), ErrorKind::Denied);
+                assert_eq!(denied.deny_reason(), Some("the person said no"));
+            }
         }
     }
+    // the approved ping ran for the approver the hook named (SRV-95), the denied one never ran
+    assert_eq!(
+        *plant.inner().desk.pinged_for.lock().unwrap(),
+        [Some(APPROVER)]
+    );
     // a call dropped while it waits withdraws its question
     {
         let mut call = std::pin::pin!(desk.ping(cx, Level(1)));

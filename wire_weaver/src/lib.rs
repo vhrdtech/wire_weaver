@@ -24,8 +24,8 @@ mod test;
 mod valid_indices;
 
 pub use call_context::{
-    CallContext, ConnectionId, Gid, Peer, PeerKey, Pid, SpanId, TraceContext, TraceFlags, TraceId,
-    Uid,
+    CallContext, ConnectionId, Gid, Peer, PeerKey, Pid, Principal, SpanId, TraceContext,
+    TraceFlags, TraceId, Uid,
 };
 pub use context::{
     BlockingEventOut, BlockingMessageSink, Context, EventOut, EventQueue, EventWriter, MessageSink,

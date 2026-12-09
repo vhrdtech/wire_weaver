@@ -37,6 +37,8 @@ use ww_si::tree::{self, Tree};
 use ww_si::{AnyQuantity, AnyQuantityOwned, Magnitude, Offset, SIExpr, SIExprOwned, UnitTable};
 pub use ww_si::{Dim, DimOwned, MAX_UNIT_DEPTH, Prefix, UnitExpr};
 
+mod scaled;
+
 /// The unit of a `Quantity<U>`, built from `U` as introspection data describes it, or of an `AnyQuantity`, built
 /// from the `SIExpr` the device sent with the value.
 // A few per API on a host, the size of a named one doesn't matter there

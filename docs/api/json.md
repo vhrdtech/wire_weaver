@@ -103,6 +103,25 @@ A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python ac
 
 A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i32` or `f32`. A value read back is the same quantity, possibly with another number type than the device sent.
 
+### Scaled output
+
+A field in nanoseconds writes a 12-second interval as `"12345000000 ns"`, which a person or an AI agent has to count digits to read. A codec made with `Codec::new(bundle).scaled()` writes a quantity in the largest prefix of its unit that keeps it exact, with a number of at least 1: `"12.345 s"`. Input is unchanged, so the codec reads what it writes back into the same stored number.
+
+```json
+12345000000 ns   → "12.345 s"    (Nanos<i64>)
+1500 µs          → "1.5 ms"      (Fixed<Second, Micro, u64>)
+999 µs           → "999 µs"
+7200000000 µs    → "7200 s"      (never kiloseconds)
+-2500 µW         → "-2.5 mW"
+12345 c°         → "123.45 °"
+4096 KiB         → "4096 KiB"    (a binary prefix stays)
+3300 mV          → "3300 mV"     (a Quantity<Volt> keeps the prefix the device chose)
+```
+
+The prefix is a multiple of three (milli, micro, and so on) or the type's own, and never above the unit itself or the type's own prefix. A value in seconds is therefore never written in kiloseconds, and a value in bytes never in kilobytes. Only a `Fixed` or `Coded` value with an integer storage at a power of ten scales, because its type fixes the scale that the text converts back into. A float, a binary prefix, a scale like `33/40960 V`, a `Point`, a `ww_si::Quantity<U>`, and an `AnyQuantity` are written as the default codec writes them. The scaled form applies to TOML too, since both forms share one writer.
+
+Each scaled text is checked by reading it back into the stored number. A text that does not read back exactly is not written: a value with 19 significant digits stays in its stored prefix, and a ratio in the unit itself, which has no symbol, stays in percent.
+
 ### Arguments
 
 A [[method]]'s or [[stream]] function's arguments are one object by name, in the order of the definition. A `#[flatten]` argument's fields stand in its place. An argument with a default (`#[default]`, a trailing `Option`, `Vec` or `String`) may be left out:
@@ -210,6 +229,8 @@ streamer.audio.window: `3 V`: expected a quantity in Second (s), e.g. `1 s` or w
 - `type_schema` and `args_schema` for any type or argument list.
 
 Each schema is a complete document with the `$defs` it refers to, and doc comments become its `description` fields. A test validates every value the codec writes for the [[conformance corpus]] against the schema of its type.
+
+These functions describe the default codec. The methods of the same names on `Codec` (`codec.item_schemas(item)`, `codec.type_schema(ty)`, and `codec.args_schema(args)`) describe the form that codec writes, so a scaled codec's schemas say that its quantities are scaled. A quantity that the scaled codec writes in another prefix carries `"x-scaled": true` and an example in its description, such as `` `1.5 s` for `1500000 µs` ``. The structural form has no schema.
 
 A struct is an object with `properties` in the order of the definition and `additionalProperties: false`. Its `required` lists the fields without a default that are not `Option`. An enum is a `oneOf`: `{"const": "Unit"}` or `{"Variant": fields}`. A quantity is a string that names its unit and [[bounds]]:
 

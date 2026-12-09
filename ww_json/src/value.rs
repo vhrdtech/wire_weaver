@@ -57,6 +57,7 @@ pub struct Codec<'a> {
     bundle: &'a ApiBundleOwned,
     root: &'a str,
     raw: bool,
+    scaled: bool,
 }
 
 impl<'a> Codec<'a> {
@@ -66,6 +67,7 @@ impl<'a> Codec<'a> {
             bundle,
             root: "value",
             raw: false,
+            scaled: false,
         }
     }
 
@@ -74,6 +76,16 @@ impl<'a> Codec<'a> {
     /// What the conformance corpus is written in, so every consumer reads the same values (TEST-23).
     pub fn raw(mut self) -> Self {
         self.raw = true;
+        self
+    }
+
+    /// Quantities of a `Fixed` or `Coded` type written in the largest prefix of their unit that keeps them exact
+    /// (INT-19): `"12.345 s"` for 12 345 000 000 ns, not `"12345000000 ns"`. The prefix is a multiple of three or the
+    /// type's own, never above the unit itself or the type's own prefix ([DynQuantity::scaled]). Input is unchanged:
+    /// it takes any unit that converts exactly, so what this writes reads back into the same value. The schemas of a
+    /// scaled codec ([Codec::type_schema]) say so.
+    pub fn scaled(mut self) -> Self {
+        self.scaled = true;
         self
     }
 
@@ -138,6 +150,7 @@ impl<'a> Codec<'a> {
             bundle: self.bundle,
             path: self.path(),
             raw: self.raw,
+            scaled: self.scaled,
             form,
         }
     }
@@ -197,6 +210,11 @@ impl<'a> Codec<'a> {
     /// Whether quantities are written as the structs they are on the wire.
     pub(crate) fn is_raw(&self) -> bool {
         self.raw
+    }
+
+    /// Whether quantities are written in the largest prefix that keeps them exact.
+    pub(crate) fn is_scaled(&self) -> bool {
+        self.scaled
     }
 
     /// The path errors start with.
@@ -279,6 +297,7 @@ struct Ser<'a> {
     bundle: &'a ApiBundleOwned,
     path: JsonPath,
     raw: bool,
+    scaled: bool,
     form: Form,
 }
 
@@ -309,7 +328,7 @@ impl Ser<'_> {
             .map_err(|e| self.err(ErrorKind::Model(format!("{e:#}"))))?;
         if !self.raw && quantity_type(ty, bundle) {
             if let Some(q) = DynQuantity::from_value(value, ty, bundle) {
-                return Ok(quantity_doc(&q));
+                return Ok(quantity_doc(&q, self.scaled));
             }
             return Err(self.err(ErrorKind::Quantity(format!(
                 "{value:?} is no value of {}",
@@ -467,12 +486,16 @@ impl Ser<'_> {
     }
 }
 
-/// A quantity as text, a value that is no finite number as the plain number (`"NaN"`).
-fn quantity_doc(q: &DynQuantity) -> Doc {
+/// A quantity as text, `scaled` in the largest prefix that keeps it exact, a value that is no finite number as the
+/// plain number (`"NaN"`).
+fn quantity_doc(q: &DynQuantity, scaled: bool) -> Doc {
     if q.origin.is_none() && q.value.is_float() && !q.value.to_f64().is_finite() {
         return numeric_doc(&q.value).unwrap_or(Doc::Null);
     }
-    Doc::String(q.to_string())
+    Doc::String(match scaled {
+        true => q.scaled(),
+        false => q.to_string(),
+    })
 }
 
 // ------------------------------------------------------------------------------------------------ doc -> value

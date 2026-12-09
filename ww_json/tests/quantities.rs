@@ -245,3 +245,90 @@ fn big_stored_numbers_stay_exact() {
         json!("9007199254740993 µs")
     );
 }
+
+/// `value` as the scaled codec writes it (INT-19), read back into the same bytes, and the same through TOML.
+fn scaled(property_name: &str, typed: impl SerializeShrinkWrapOwned) -> serde_json::Value {
+    scaled_bytes(property_name, typed.to_ww_bytes_owned().unwrap())
+}
+
+/// [scaled] of the stored number `stored`.
+fn scaled_stored(property_name: &str, stored: i64) -> serde_json::Value {
+    scaled_bytes(property_name, write(property_name, json!(stored)).unwrap())
+}
+
+fn scaled_bytes(property_name: &str, bytes: Vec<u8>) -> serde_json::Value {
+    let bundle = quantities();
+    let ty = property(bundle, property_name);
+    let codec = Codec::new(bundle).scaled();
+    let value = ValueOwned::des_shrink_wrap_dyn(&bytes, ty, bundle).unwrap();
+    let json = codec.to_json(&value, ty).unwrap();
+    for back in [
+        codec.from_json(&json, ty).unwrap(),
+        Codec::new(bundle).from_json(&json, ty).unwrap(),
+    ] {
+        assert_eq!(
+            back.ser_shrink_wrap_dyn(ty, bundle).unwrap(),
+            bytes,
+            "{property_name}: {json}"
+        );
+    }
+    let toml = codec.to_toml(&value, ty).unwrap();
+    assert_eq!(toml.as_str(), json.as_str(), "{property_name}: TOML");
+    let back = codec.from_toml(&toml, ty).unwrap();
+    assert_eq!(back.ser_shrink_wrap_dyn(ty, bundle).unwrap(), bytes);
+    json
+}
+
+#[test]
+fn scaled_output_takes_the_largest_exact_prefix() {
+    let us = |x| Fixed::<Second, Micro, u64>::new(x);
+    assert_eq!(scaled("uptime", us(12_345_000)), json!("12.345 s"));
+    assert_eq!(scaled("uptime", us(12_000_000)), json!("12 s"));
+    assert_eq!(scaled("uptime", us(1_500)), json!("1.5 ms"));
+    assert_eq!(scaled("uptime", us(999)), json!("999 µs"));
+    assert_eq!(scaled("uptime", us(0)), json!("0 µs"));
+    // never above the unit itself
+    assert_eq!(scaled("uptime", us(7_200_000_000)), json!("7200 s"));
+    assert_eq!(
+        scaled("timeout", Fixed::<Second, Milli, u16>::new(1_250)),
+        json!("1.25 s")
+    );
+    assert_eq!(scaled_stored("power", -2_500), json!("-2.5 mW"));
+    assert_eq!(scaled_stored("phase", 12_345), json!("123.45 °"));
+}
+
+#[test]
+fn scaled_output_leaves_what_does_not_scale() {
+    assert_eq!(
+        scaled("buffer", Fixed::<Byte, Kibi, u16>::new(4_096)),
+        json!("4096 KiB")
+    );
+    assert_eq!(scaled("voltage", Volt::milli(3300i32)), json!("3300 mV"));
+    assert_eq!(scaled_stored("survey", 1_500), json!("1500 γ"));
+    let bundle = quantities();
+    let codec = Codec::new(bundle).scaled();
+    for (name, input) in [
+        ("sense", json!("3300 mV")),
+        ("adc", json!("100·33/40960 V")),
+        ("board_temp", json!("25 °C")),
+        ("voice", json!("-6751·2⁻¹³")),
+        ("sensor", json!("3300 mV")),
+    ] {
+        let ty = property(bundle, name);
+        let value = codec.from_json(&input, ty).unwrap();
+        assert_eq!(codec.to_json(&value, ty).unwrap(), input, "{name}");
+    }
+}
+
+#[test]
+fn scaled_arguments() {
+    let bundle = quantities();
+    let args = method_args(bundle, "wait");
+    let codec = Codec::new(bundle).scaled().root("args");
+    let values = codec
+        .args_from_json(&json!({"delay": "2000000 µs"}), args)
+        .unwrap();
+    let json = codec.args_to_json(&values, args).unwrap();
+    assert_eq!(json, json!({"delay": "2 s"}));
+    assert_eq!(codec.args_from_json(&json, args).unwrap(), values);
+}

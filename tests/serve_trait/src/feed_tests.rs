@@ -4,6 +4,7 @@ use serve_trait_feed_api::{Change, Feed, FeedByPath, FeedError, Job, Step};
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use wire_weaver::CallContext;
+use wire_weaver::authorize::{Access, Authorize, Authorized, PayloadKind, Resource, Verdict};
 use wire_weaver::by_path::{ByPath, PathOp};
 use wire_weaver::call::{ErrorKind, ItemStream};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
@@ -14,12 +15,21 @@ use wire_weaver_server::{Connection, Server};
 
 /// `feed` served on `path` until the sender is dropped, and a client connected to it.
 async fn served(path: &str, feed: Arc<LocalFeed>) -> (client::Client, oneshot::Sender<()>) {
+    served_with(path, feed, |server| server).await
+}
+
+/// [served], the server set up by `configure`.
+async fn served_with(
+    path: &str,
+    feed: Arc<LocalFeed>,
+    configure: impl FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static,
+) -> (client::Client, oneshot::Sender<()>) {
     tests_common::api!(server::api_impl).seed();
     let listener = InProcessListener::new(path, server::MESSAGE_LEN);
     let (stop, stopped) = oneshot::channel::<()>();
     tokio::spawn(async move {
         let make = move |connection: &Connection| server::Server::new(feed.clone(), connection);
-        Server::new(TokioClock::new())
+        configure(Server::new(TokioClock::new()))
             .serve(server::link_config(), listener, make, async {
                 let _ = stopped.await;
             })
@@ -199,6 +209,72 @@ async fn the_status_of_a_served_stream_says_where_it_is() {
     assert_eq!(status.session.map(|s| s.0), Some(SESSION));
     assert_eq!(status.next.0, 2);
 }
+
+/// What a hook was asked: the access and the payload's kind and bytes.
+type Asked = (Access, Option<(PayloadKind, Vec<u8>)>);
+
+/// A hook that records what it is asked and allows it all.
+#[derive(Default)]
+struct Recorder(std::sync::Mutex<Vec<Asked>>);
+
+impl Authorize for Recorder {
+    fn check(&self, _call: &CallContext, resource: &Resource<'_>) -> Verdict {
+        let payload = resource
+            .payload
+            .map(|p| (p.kind(), p.bytes().expect("encodes").into_owned()));
+        let mut asked = self.0.lock().expect("not poisoned");
+        asked.push((resource.access, payload));
+        Verdict::Allow
+    }
+}
+
+/// The opens and the resume of [authorized_streams_ask_what_a_server_asks].
+async fn open_and_resume(feed: &impl Feed) {
+    let cx = cx();
+    let cursor = Cursor {
+        session: SESSION,
+        pos: 0,
+    };
+    let mut items = feed.changes_resume(&cx, cursor).await.expect("resumes");
+    assert!(matches!(next(&mut items).await, Seen::Session(_)));
+    let (_, mut steps) = feed
+        .progress(&cx, Job(2))
+        .await
+        .expect("answers")
+        .expect("opens");
+    assert!(matches!(next(&mut steps).await, Seen::Session(_)));
+}
+
+/// `Authorized` asks the hook before a stream's open and its resume what a server asks for the same requests: a
+/// resume carries no arguments, an open its own (CLT-77, SRV-93).
+#[tokio::test]
+async fn authorized_streams_ask_what_a_server_asks() {
+    let local = Arc::new(Recorder::default());
+    open_and_resume(&Authorized::new(LocalFeed::default(), local.clone())).await;
+    let remote = Arc::new(Recorder::default());
+    let hook = remote.clone();
+    let feed = Arc::new(LocalFeed::default());
+    let (client, _stop) = served_with("serve_trait_feed_authorized", feed, move |server| {
+        server.authorize(hook, None)
+    })
+    .await;
+    open_and_resume(&client).await;
+    let local = local.0.lock().expect("not poisoned").clone();
+    let remote = remote.0.lock().expect("not poisoned").clone();
+    // the server is also asked for the closes of the streams the client drops, which carry nothing
+    let remote: Vec<_> = remote.into_iter().filter(|a| a.1.is_some()).collect();
+    assert_eq!(local, remote);
+    let args = |a: &Asked| a.1.as_ref().map(|(kind, bytes)| (*kind, bytes.is_empty()));
+    let asked: Vec<_> = local.iter().map(|a| (a.0, args(a))).collect();
+    assert_eq!(
+        asked,
+        [
+            (Access::Stream, Some((PayloadKind::Args, true))),
+            (Access::Stream, Some((PayloadKind::Args, false))),
+        ]
+    );
+}
+
 /// By path, a counted or a reliable stream is refused `Unimplemented`: a `PathAnswer` has no place for positions
 /// (CLT-88).
 #[tokio::test]

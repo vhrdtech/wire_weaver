@@ -1274,8 +1274,8 @@ fn authorized_payload(
             _ => vec![],
         },
         LocalFnKind::IndexOf => f.args.iter().map(|(n, t)| quote! { #n: #t }).collect(),
-        // the open of a `keys` stream carries no arguments
-        LocalFnKind::Keys => vec![],
+        // the open of a `keys` stream carries no arguments, nor does a resume: its cursor goes beside them (CLT-77)
+        LocalFnKind::Keys | LocalFnKind::StreamResume => vec![],
         // a sink's open carries nothing, its items are asked one by one ([authorized_impl]); a slot's view gives
         // each request's payload to the hook itself
         LocalFnKind::Read

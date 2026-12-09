@@ -171,6 +171,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`observe_batched_api`](tests/observe_batched_api) | runtime | API of the batched observe tests (API-39): +observe+batched properties next to a plain one |
 | [`own_snapshot`](tests/own_snapshot) | runtime | Tests own_snapshot! (EVO-86): a crate's embedded snapshot equals what ww_snapshots encodes from its saved file. |
 | [`own_snapshot_api`](tests/own_snapshot_api) | runtime | Plain wire types on w0, with no API root, that embed their own saved snapshot (EVO-86). |
+| [`own_tests_api`](tests/own_tests_api) | runtime | An API whose own integration test generates its bundle with ww_codegen!, naming the package's library. |
 | [`pins_dep`](tests/pins_dep) | runtime | Stand-in dependency for wire_weaver_evolution's own pins::refresh tests (EVO-70) |
 | [`power_stage_api`](examples/power_stage_api) | runtime | A power converter's values observed at its switching rate, for the high-rate observe benches |
 | [`properties`](tests/properties) | runtime | Tests of properties_api's get/set dispatch and multi-request indices (CLT-15) against an array of channels |

@@ -24,7 +24,10 @@
 //!
 //! A `+observe` property has `observe_<name>`, an item stream of its value now and then each change.
 //!
-//! Left out, and listed in each trait's docs: sinks, counted, reliable or batched streams, mount slots.
+//! A mount slot has `<slot>(cx)`, a `wire_weaver::slot::SlotView` of the slot's backend (CLT-87), and a `keyed!` array
+//! of slots a provided `<slots>_by`.
+//!
+//! Left out, and listed in each trait's docs: sinks, counted, reliable or batched streams.
 use crate::codegen::CodegenBundle;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::transform::CratePaths;
@@ -95,14 +98,17 @@ pub(crate) enum LocalFnKind {
     Key,
     /// The `keys` stream of a `keyed!` array, `<array>_keys`.
     Keys,
+    /// A mount slot's view, `<slot>` (CLT-87).
+    Mount,
 }
 
-/// The provided `<array>_by` of a `keyed!` array of levels: its `index_of`, then its accessor.
+/// The provided `<array>_by` of a `keyed!` array of levels or of mount slots: its `index_of`, then its accessor.
 pub(crate) struct KeyedBy {
     ident: Ident,
     index_of: Ident,
     accessor: Ident,
-    assoc: Ident,
+    /// What the accessor hands out: the level's associated type, or a slot's view (`None`).
+    assoc: Option<Ident>,
     key: TokenStream,
 }
 
@@ -471,21 +477,34 @@ fn local_item<'b>(
                 level,
             });
         }
-        // the keys of `mounts!` go with its slots, which a local trait leaves out
-        ApiItemKindOwned::Keys { of, .. }
-            if out.level.items.iter().any(|array| {
-                array.id == *of && matches!(array.kind, ApiItemKindOwned::Mount { .. })
-            }) =>
-        {
-            out.skipped
-                .push(format!("`{}` (keys of mount slots)", item.ident));
-        }
         ApiItemKindOwned::Keys { of, .. } => {
             keyed_fns(api_bundle, out, item_index, item, *of, send)?;
         }
-        // TODO(SRV-76): a local trait has no view of a mounted API
         ApiItemKindOwned::Mount { .. } => {
-            out.skipped.push(format!("`{}` (mount slot)", item.ident));
+            let mut docs = item.docs.clone();
+            if !docs.is_empty() {
+                docs.push(String::new());
+            }
+            docs.push(format!(
+                " The mount slot `{}`: its presence, the mounted API's model and requests by path in it.",
+                item.ident
+            ));
+            out.fns.push(LocalFn {
+                client_body: quote! {
+                    Self::#ident(self, #(#client_index),*)?
+                        .view()
+                        .await
+                        .map(|view| wire_weaver::slot::SlotView::new(::std::sync::Arc::new(view)))
+                        .map_err(wire_weaver::call::Error::from)
+                },
+                ident,
+                docs,
+                index,
+                args: vec![],
+                output: quote! { Result<wire_weaver::slot::SlotView<'_>, wire_weaver::call::Error> },
+                kind: LocalFnKind::Mount,
+                item: item_index,
+            });
         }
     }
     Ok(())
@@ -606,12 +625,20 @@ fn keyed_fns(
         kind: LocalFnKind::Keys,
         item: item_index,
     });
-    if let ApiItemKindOwned::Trait { .. } = array.kind {
+    let assoc = match array.kind {
+        ApiItemKindOwned::Trait { .. } => Some(Some(Ident::new(
+            &array_ident.to_case(Case::Pascal),
+            Span::call_site(),
+        ))),
+        ApiItemKindOwned::Mount { .. } => Some(None),
+        _ => None,
+    };
+    if let Some(assoc) = assoc {
         out.keyed_by.push(KeyedBy {
             ident: name("by"),
             index_of,
             accessor: Ident::new(array_ident, Span::call_site()),
-            assoc: Ident::new(&array_ident.to_case(Case::Pascal), Span::call_site()),
+            assoc,
             key: key.clone(),
         });
     }
@@ -885,13 +912,21 @@ fn gen_level_trait(
             #(#docs)*
             fn #ident(&self, cx: &wire_weaver::CallContext, #(#defs),*) -> impl ::core::future::Future<Output = #output> #future_send;
         });
-        // the boxed future borrows both `self` and `cx`
+        // the boxed future borrows both `self` and `cx`; a slot's view borrows `self` alone, for as long as it lives
+        let (generics, this, dyn_output) = match f.kind {
+            LocalFnKind::Mount => (
+                quote! { <'a, 's: 'a> },
+                quote! { &'s self },
+                quote! { Result<wire_weaver::slot::SlotView<'s>, wire_weaver::call::Error> },
+            ),
+            _ => (quote! { <'a> }, quote! { &'a self }, output.clone()),
+        };
         dyn_items.push(quote! {
             #(#docs)*
-            fn #ident<'a>(&'a self, cx: &'a wire_weaver::CallContext, #(#defs),*) -> #box_future<'a, #output>;
+            fn #ident #generics(#this, cx: &'a wire_weaver::CallContext, #(#defs),*) -> #box_future<'a, #dyn_output>;
         });
         blanket_items.push(quote! {
-            fn #ident<'a>(&'a self, cx: &'a wire_weaver::CallContext, #(#defs),*) -> #box_future<'a, #output> {
+            fn #ident #generics(#this, cx: &'a wire_weaver::CallContext, #(#defs),*) -> #box_future<'a, #dyn_output> {
                 ::std::boxed::Box::pin(<T as #trait_ident>::#ident(self, cx, #(#names),*))
             }
         });
@@ -918,12 +953,22 @@ fn gen_level_trait(
         let doc = format!(
             " The element of `{accessor}[]` with `key`, `None` when there is none: `{index_of}`, then `{accessor}`."
         );
+        let (element, reach) = match assoc {
+            Some(assoc) => (
+                quote! { Self::#assoc<'_> },
+                quote! { self.#accessor(index) },
+            ),
+            None => (
+                quote! { wire_weaver::slot::SlotView<'_> },
+                quote! { self.#accessor(cx, index).await },
+            ),
+        };
         trait_items.push(quote! {
             #[doc = #doc]
-            fn #ident(&self, cx: &wire_weaver::CallContext, key: #key) -> impl ::core::future::Future<Output = Result<Option<Self::#assoc<'_>>, wire_weaver::call::Error>> #future_send {
+            fn #ident(&self, cx: &wire_weaver::CallContext, key: #key) -> impl ::core::future::Future<Output = Result<Option<#element>, wire_weaver::call::Error>> #future_send {
                 async move {
                     match self.#index_of(cx, key).await? {
-                        Some(index) => self.#accessor(index).map(Some),
+                        Some(index) => #reach.map(Some),
                         None => Ok(None),
                     }
                 }
@@ -1099,7 +1144,9 @@ fn authorized_impl(
         .accessors
         .iter()
         .any(|a| a.level.crate_idx != api_bundle.root.crate_idx);
-    let hook_bounds = match (send, foreign_child) {
+    // a slot's view holds the hook as `&(dyn Authorize + Sync)`
+    let slot = local.fns.iter().any(|f| f.kind == LocalFnKind::Mount);
+    let hook_bounds = match (send, foreign_child || slot) {
         (true, _) => quote! { wire_weaver::authorize::Authorize + Send + Sync },
         (false, true) => quote! { wire_weaver::authorize::Authorize + Sync },
         (false, false) => quote! { wire_weaver::authorize::Authorize },
@@ -1133,6 +1180,22 @@ fn authorized_impl(
     for f in &local.fns {
         let item = &local.level.items[f.item];
         let index = f.index.as_ref().map(|_| index_u32());
+        if f.kind == LocalFnKind::Mount {
+            // reaching the slot asks nothing; its view asks the hook before each request
+            let step = step(item, index);
+            let ident = &f.ident;
+            let output = &f.output;
+            let defs = f.arg_defs();
+            let names = f.arg_names();
+            items.push(quote! {
+                async fn #ident(&self, cx: &wire_weaver::CallContext, #(#defs),*) -> #output {
+                    let step = #step;
+                    let view = <T as #trait_path>::#ident(self.inner(), cx, #(#names),*).await?;
+                    Ok(self.__slot(view, step))
+                }
+            });
+            continue;
+        }
         let (access, steps) = match f.kind {
             LocalFnKind::Method => (quote! { Call }, vec![step(item, index)]),
             LocalFnKind::Read => (quote! { Read }, vec![step(item, index)]),
@@ -1151,6 +1214,7 @@ fn authorized_impl(
                 let companion = step_tokens(name, op, index, Effects::READ, None);
                 (access, vec![step(item, None), companion])
             }
+            LocalFnKind::Mount => unreachable!("handled above"),
         };
         let ident = &f.ident;
         let output = &f.output;

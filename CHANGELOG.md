@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Local traits hand out mount slots as views, requests by path, gated by `Authorized` (CLT-87); see `wire_weaver`.
 - Local traits observe `+observe` properties as item streams, served by `serve_trait` (CLT-58); see `wire_weaver_core`.
 - `ww_json::Codec::scaled` writes quantities in the largest exact prefix, `"12.345 s"` (INT-19); see `ww_json`, `ww_quantity`.
 - Book: a comparison page on packing messages into packets, with framing rows on each comparison page (DOC-22).

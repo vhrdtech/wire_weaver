@@ -15,6 +15,7 @@ default = ["std"]
 # build against std instead of no_std: boxed item streams (call::ItemStream) through futures-core, the
 # authorization hook (authorize) with the items' ww_self metadata
 std = [
+    "dep:futures-channel",
     "dep:futures-core",
     "exact_units/information",
     "shrink_wrap/std",
@@ -40,6 +41,7 @@ serde = ["shrink_wrap/serde", "ww_api/serde"]
 defmt = { workspace = true, optional = true }
 # `Millis` of `CallContext::deadline`, with `std` `Bytes` of `call::MessageTooBig`: type aliases, no code
 exact_units = { workspace = true, features = ["time"] }
+futures-channel = { workspace = true, optional = true, features = ["std"] }
 futures-core = { workspace = true, optional = true }
 shrink_wrap = { workspace = true, default-features = false }
 ww_api = { workspace = true, default-features = false }

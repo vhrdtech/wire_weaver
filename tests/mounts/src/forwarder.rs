@@ -323,6 +323,8 @@ pub fn hub_api_path() -> Vec<ResourceIndex> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod local_trait;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 

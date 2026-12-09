@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- `authorize::walk` and `Walk` moved here from `wire_weaver_server`: the items and mount of a path (CLT-87).
+- `slot::SlotView`, `MountBackend`, `MountCell` and `by_path::ByPath`: mount slots in process, gated by `Authorized` (CLT-87).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).

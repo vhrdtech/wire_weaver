@@ -35,7 +35,7 @@ A level defined in another crate keeps that crate's trait. The other crate gener
 and re-exports it at its root, next to the `#[ww_trait]` it belongs to. The root's trait finds it there.
 
 A level whose API is known only at run time, such as another process's that may come and go, is not a nested level.
-It is a [[mount]] ([Mounts](mounts.md)).
+It is a [[mount]] ([Mounts](mounts.md)), and the trait hands out a view of it ([Mount slots](#mount-slots)).
 
 ## Resource arrays
 
@@ -83,6 +83,57 @@ never implements `door_by`. The door lock's doors never change, so its `door_key
 The [[client]] asks the device once per key and keeps the answer in the [[connection]]'s key cache, which follows the
 `keys` [[stream]]. The call site's `lock.door_by(cx, DoorNameOwned("front".into()))` therefore costs one [[request]] the first
 time and none after that.
+
+## Mount slots
+
+A [[mount]] slot holds an API that is known only at run time. The parent's trait can't have a level trait for it, so
+it hands out a view instead: `hub(cx)` for `mount!(hub)`, and `ext(cx, index)` with `ext_valid_indices`, `ext_index_of`,
+`ext_key`, `ext_keys`, and `ext_by` for `mounts!(ext)`. A view, `wire_weaver::slot::SlotView`, answers four questions
+about the slot:
+
+| Function | What it gives |
+|----------|---------------|
+| `presence(cx)` | whether a backend is mounted, and which API it serves |
+| `presence_changes(cx)` | an `ItemStream` of the presence now and after each change |
+| `api(cx)` | the mounted API's model, `None` while nothing is mounted or the model is unknown |
+| `request(cx, path, op)` | a call, read, write, or stream open at `path` in the mounted API |
+
+Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
+the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, and `open` wrap
+`request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
+the hub that the TV process mounts:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_view"
+```
+
+A local implementation fills its slot with a backend, any type that implements `wire_weaver::slot::MountBackend`. A
+connection to a device (a `Commander`) and a client's mount view are backends, and `MountCell` is a slot that the
+program fills and empties at run time. An empty cell is `Absent`, and requests to it fail with
+`ErrorKind::Unavailable`:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_impl"
+```
+
+Behind `Authorized`, getting the view asks nothing. Each function of the view then asks the hook first, with the
+items a server's hook sees for the same request: the slot, its `api`, and the mounted API's items with the effects
+that the mounted API declares. `Resource::mount` names the mounted API's path and model. Here the hook refuses
+every item with the `edit` effect, so the hub's `add` is denied before it reaches the hub:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_fill"
+```
+
+The program mounts a backend whenever it has one, and the view follows:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_mount"
+```
+
+A request by path opens only plain streams. Counted and reliable streams are refused with `ErrorKind::Unimplemented`,
+because their items come with positions. A server that serves a trait ([Serving a trait](serve_trait.md)) leaves a
+slot's handlers, `get_<slot>_presence` and `<slot>_request`, to the program.
 
 ## Where to go next
 

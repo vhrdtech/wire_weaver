@@ -27,6 +27,7 @@
 
 ### 🚀 Features
 
+- `Commander` and `MountView` implement `MountBackend`: they fill a local trait's mount slot (CLT-87).
 - `Observer::into_item_stream`; the generated client implements a local trait's `observe_<name>` (CLT-58).
 - `MountSlot::view` gives a `MountView`: requests into a mounted API, checked against its own learned introspection and hashes (CLT-84).
 - A `MountView` follows its slot: `status()`, relearning on a new API hash, streams resumed after a link gap (CLT-84).

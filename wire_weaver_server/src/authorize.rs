@@ -3,124 +3,11 @@
 use std::sync::Arc;
 
 use wire_weaver::CallContext;
-use wire_weaver::authorize::{Authorize, Mounted, Place, Resource, Step, Verdict};
+use wire_weaver::authorize::{Authorize, Mounted, Place, Resource, Verdict, walk};
 use ww_client_server::target::Target;
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, Effects, keys, mount};
+use ww_self::{ApiBundleOwned, ApiLevelOwned};
 
 use crate::mount::MountRoutes;
-
-/// What a walk of a request's path through the model finds.
-struct Walk<'a> {
-    /// The items on the way ([Resource::items]); `None` when the path names nothing in the model, or goes below a
-    /// mount slot whose API isn't learned.
-    items: Option<Vec<Step<'a>>>,
-    /// The length of the path to the `api` of the mount slot it goes below.
-    mount_at: Option<usize>,
-    /// The mounted API the items below the slot are from.
-    mounted: Option<&'a ApiBundleOwned>,
-}
-
-/// The items `path` goes through in `api`, as the hook sees them ([Resource::items]): a keyed array's companion
-/// (`index_of`, `key[]`, `keys`) is a step of its own, `read` like every one of its items, and so is a mount slot's
-/// `presence` or `api`. Below a slot's `api` the walk goes on in `mounted`, the API learned from the backend at the
-/// slot whose `api` is at that path, with the effects it declares (SRV-79); without it the items are `None`.
-fn walk<'a>(
-    api: &'a ApiBundleOwned,
-    path: &[u32],
-    mounted: Option<(&[u32], &'a ApiBundleOwned)>,
-) -> Walk<'a> {
-    let mut walk = Walk {
-        items: None,
-        mount_at: None,
-        mounted: None,
-    };
-    let mut steps = Vec::new();
-    let mut bundle = api;
-    let mut level = &api.root;
-    let mut rest = path;
-    while let Some((id, after)) = rest.split_first() {
-        let Some(item) = level.items.iter().find(|i| i.id.0 == *id) else {
-            return walk;
-        };
-        let (index, after) = match (item.is_array(), after.split_first()) {
-            (true, Some((index, after))) => (Some(*index), after),
-            _ => (None, after),
-        };
-        steps.push(Step::new(
-            &item.ident,
-            item.id.0,
-            index,
-            item.effects(),
-            item.meta.as_ref(),
-        ));
-        rest = after;
-        if rest.is_empty() {
-            break;
-        }
-        if let ApiItemKindOwned::Keys { .. } = item.kind {
-            walk.items = keys_step(rest).map(|step| {
-                steps.push(step);
-                steps
-            });
-            return walk;
-        }
-        if let ApiItemKindOwned::Mount { .. } = item.kind {
-            let Some((&op, after)) = rest.split_first() else {
-                return walk;
-            };
-            let Some(ident) = mount::item_name(op) else {
-                return walk;
-            };
-            if op == mount::PRESENCE {
-                if after.is_empty() {
-                    steps.push(Step::new(ident, op, None, Effects::READ, None));
-                    walk.items = Some(steps);
-                }
-                return walk;
-            }
-            // the slot's `api`: the root of the mounted API, a level that does nothing by itself
-            steps.push(Step::new(ident, op, None, Effects::NONE, None));
-            rest = after;
-            if rest.is_empty() {
-                break;
-            }
-            if walk.mount_at.is_some() {
-                // a slot of the mounted API: what is below it is only its own backend's to know
-                return walk;
-            }
-            let at = path.len() - rest.len();
-            walk.mount_at = Some(at);
-            match mounted {
-                Some((api_path, mounted)) if api_path == &path[..at] => {
-                    walk.mounted = Some(mounted);
-                    bundle = mounted;
-                    level = &mounted.root;
-                    continue;
-                }
-                _ => return walk,
-            }
-        }
-        let Ok(next) = item.get_as_level(bundle) else {
-            return walk;
-        };
-        level = next;
-    }
-    walk.items = Some(steps);
-    walk
-}
-
-/// The step of a keyed array's companion at `rest`, the path below the array.
-fn keys_step<'a>(rest: &[u32]) -> Option<Step<'a>> {
-    let (&op, after) = rest.split_first()?;
-    let ident = keys::item_name(op)?;
-    let (index, after) = match (op == keys::KEY, after.split_first()) {
-        (true, Some((index, after))) => (Some(*index), after),
-        _ => (None, after),
-    };
-    after
-        .is_empty()
-        .then(|| Step::new(ident, op, index, Effects::READ, None))
-}
 
 /// The hook and the API's model, as a server keeps them.
 pub(crate) struct Authorization {
@@ -209,7 +96,8 @@ mod tests {
     use ww_client_server::target::TraitRef;
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex};
 
-    use wire_weaver::authorize::{Access, Denied, from_fn};
+    use wire_weaver::authorize::{Access, Denied, Step, from_fn};
+    use ww_self::{ApiItemKindOwned, Effects, mount};
 
     use super::*;
 

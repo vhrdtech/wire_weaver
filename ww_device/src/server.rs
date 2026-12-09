@@ -465,8 +465,11 @@ async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clo
         backend.global_into_mount(request, buf)
     });
     let mut out = events.queue();
-    let dispatch = backend.process_bytes(&mut out, medium, request, scratch);
-    let reply = events.serve(dispatch, &mut *sink).await;
+    // pinned where it is built: `serve` would copy a future taken by value
+    let reply = {
+        let dispatch = core::pin::pin!(backend.process_bytes(&mut out, medium, request, scratch));
+        events.serve(dispatch, &mut *sink).await
+    };
     let refused = events.refused();
     if refused != 0 {
         warn!("{} events of a handler not sent", refused);

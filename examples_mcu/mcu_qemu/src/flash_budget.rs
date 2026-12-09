@@ -254,7 +254,8 @@ macro_rules! flash_budget_server_impl {
                 let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
                 let mut fut = core::pin::pin!(async {
                     let mut out = buffer.queue();
-                    let dispatch = server.process_request_bytes(request, &mut scratch, &mut out, ());
+                    let dispatch =
+                        core::pin::pin!(server.process_request_bytes(request, &mut scratch, &mut out, ()));
                     buffer.serve(dispatch, &mut DummyTx).await
                 });
                 let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -374,7 +375,8 @@ macro_rules! flash_budget_observe_server {
                     let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
                     let mut fut = core::pin::pin!(async {
                         let mut queue = buffer.queue();
-                        let dispatch = server.process_request_bytes(request, &mut scratch, &mut queue, ());
+                        let dispatch =
+                            core::pin::pin!(server.process_request_bytes(request, &mut scratch, &mut queue, ()));
                         buffer.serve(dispatch, &mut DummyTx).await
                     });
                     match fut.as_mut().poll(&mut cx) {

@@ -2,7 +2,7 @@
 //! change notifications, deferred replies) from handlers and from the rest of the event loop.
 
 use core::future::{Future, poll_fn};
-use core::pin::pin;
+use core::pin::Pin;
 use core::task::Poll;
 
 use shrink_wrap::prelude::{BufWriter, SerializeShrinkWrap, ShrinkWrapError};
@@ -471,9 +471,13 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
 
     /// Run `dispatch`, the dispatcher's future sending to this buffer's [queue](Self::queue), and drain the buffer
     /// into `sink` whenever a send waits for room, then once more after it returns. A send never waits outside of
-    /// `serve`.
-    pub async fn serve<F: Future>(&self, dispatch: F, sink: &mut impl MessageSink) -> F::Output {
-        let mut dispatch = pin!(dispatch);
+    /// `serve`. The caller pins `dispatch` where it builds it (`core::pin::pin!`): taken by value, the future (half
+    /// a kilobyte in a firmware) was copied into `serve`'s.
+    pub async fn serve<F: Future>(
+        &self,
+        mut dispatch: Pin<&mut F>,
+        sink: &mut impl MessageSink,
+    ) -> F::Output {
         self.set_serving(true);
         let output = loop {
             // a send waiting for a drain registers no waker: it is polled again here right after the drain
@@ -1008,6 +1012,7 @@ pub struct ReplyTo<M = ()> {
 
 #[cfg(test)]
 mod tests {
+    use core::pin::pin;
     use std::cell::RefCell as StdRefCell;
     use std::rc::Rc;
     use std::sync::Arc;
@@ -1359,7 +1364,7 @@ mod tests {
             queue.send_with(|b| copy_into(&[23], b)).await.unwrap();
             "reply"
         };
-        let output = run_checking_wakes(buffer.serve(dispatch, &mut sink), &parked);
+        let output = run_checking_wakes(buffer.serve(pin!(dispatch), &mut sink), &parked);
         assert_eq!(output, "reply");
         let mut expected: Vec<_> = (0..20u8).map(|i| (vec![i; 6], None)).collect();
         expected.push((vec![20; 2], Some(Priority::URGENT)));
@@ -1380,7 +1385,7 @@ mod tests {
         let buffer = EventBuffer::new(&mut buf);
         let mut queue = buffer.queue();
         let mut sink = Log::default();
-        let dispatch = async { queue.send_with(|b| copy_into(&[1], b)).await };
+        let dispatch = pin!(async { queue.send_with(|b| copy_into(&[1], b)).await });
         let serve = buffer.serve(dispatch, &mut sink);
         send(&serve);
     }

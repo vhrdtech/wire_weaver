@@ -58,7 +58,8 @@ fn serve_reply<'a>(request: &[u8], scratch: &'a mut [u8]) -> Option<&'a [u8]> {
         let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
         let mut fut = core::pin::pin!(async {
             let mut out = buffer.queue();
-            let dispatch = server.process_request_bytes(request, scratch, &mut out, ());
+            let dispatch =
+                core::pin::pin!(server.process_request_bytes(request, scratch, &mut out, ()));
             buffer.serve(dispatch, &mut DummyTx).await
         });
         let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -80,15 +81,14 @@ fn record_future_bytes() {
     let mut server = ServerState {};
     let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
     let mut out = buffer.queue();
-    let fut = server.process_request_bytes(&[], &mut scratch, &mut out, ());
-    FUTURE_BYTES.store(
-        core::mem::size_of_val(&fut),
-        core::sync::atomic::Ordering::Relaxed,
-    );
+    let fut = core::pin::pin!(server.process_request_bytes(&[], &mut scratch, &mut out, ()));
+    let future_bytes = core::mem::size_of_val(&*fut);
+    FUTURE_BYTES.store(future_bytes, core::sync::atomic::Ordering::Relaxed);
     let mut tx = DummyTx;
+    // `serve` polls the future pinned where it was built, beside its own
     let serve = buffer.serve(fut, &mut tx);
     SERVE_FUTURE_BYTES.store(
-        core::mem::size_of_val(&serve),
+        future_bytes + core::mem::size_of_val(&serve),
         core::sync::atomic::Ordering::Relaxed,
     );
 }
@@ -97,7 +97,7 @@ fn record_future_bytes() {
 #[cfg_attr(not(feature = "flash-async"), allow(dead_code))]
 static FUTURE_BYTES: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
-/// The size of the `EventBuffer::serve` future, the dispatcher's future included: what an async server holds.
+/// The dispatcher's future and the `EventBuffer::serve` future polling it: what an async server holds.
 #[cfg_attr(not(feature = "flash-async"), allow(dead_code))]
 static SERVE_FUTURE_BYTES: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(0);

@@ -54,8 +54,8 @@ impl DynQuantity {
     /// Only a `Fixed` or `Coded` value of an integer storage at a power of ten ([FixedType::scales]) is scaled: its
     /// type fixes the scale, so the text reads back into the same stored number. A `Quantity<U>` or `AnyQuantity`
     /// carries its prefix as part of the value, and a `Point` is shown in its origin: those, and every value that
-    /// doesn't scale, are written as [Display](fmt::Display) writes them. Every text this gives reads back into the
-    /// same number through [parse_quantity_in] with the type's unit and scale, and carries a unit symbol (a ratio's
+    /// doesn't scale, are written as [Display](std::fmt::Display) writes them. Every text this gives reads back into
+    /// the same number through [parse_quantity_in] with the type's unit and scale, and carries a unit symbol (a ratio's
     /// `1.5` would read as a stored number), else a smaller prefix is taken.
     pub fn scaled(&self) -> String {
         self.scaled_text().unwrap_or_else(|| self.to_string())

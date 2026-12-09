@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🐛 Fixes
+
+- `ValueOwned::default` of a `Result` is `Ok` with its ok type's default, not an `Err` holding it (INT-20).
+
 ### 📚 Documentation
 
 - Crate-level docs and a comment on the `std` and `serde` features.

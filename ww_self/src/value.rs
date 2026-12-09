@@ -507,7 +507,7 @@ fn default_inner(
                 Err(refers_back.unwrap_or_else(|| anyhow!("Enum is empty")))
             }
             TypeOwned::Option { .. } => Ok(ValueOwned::Option(None)),
-            TypeOwned::Result { ok_ty, .. } => Ok(ValueOwned::Result(Err(Box::new(default_in(
+            TypeOwned::Result { ok_ty, .. } => Ok(ValueOwned::Result(Ok(Box::new(default_in(
                 ok_ty, api_bundle, b,
             )?)))),
             TypeOwned::Box(inner) => Ok(default_in(inner, api_bundle, b)?),
@@ -1813,6 +1813,26 @@ mod tests {
         assert!(
             err.contains("does not have a variant with discriminant 300"),
             "{err}"
+        );
+    }
+
+    /// INT-20: the default of a `Result` is `Ok` with the default of its ok type, and it writes.
+    #[test]
+    fn default_of_a_result_is_ok() {
+        let bundle = crate::fuzz_series::bundle_of(vec![], vec![]);
+        let ty = TypeOwned::Result {
+            ok_ty: Box::new(TypeOwned::String),
+            err_ty: Box::new(TypeOwned::Bool),
+        };
+        let value = ValueOwned::default(&ty, &bundle).unwrap();
+        assert_eq!(
+            value,
+            ValueOwned::Result(Ok(Box::new(ValueOwned::String(String::new()))))
+        );
+        let bytes = value.ser_shrink_wrap_dyn(&ty, &bundle).unwrap();
+        assert_eq!(
+            ValueOwned::des_shrink_wrap_dyn(&bytes, &ty, &bundle).unwrap(),
+            value
         );
     }
 }

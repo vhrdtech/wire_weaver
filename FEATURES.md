@@ -1526,6 +1526,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   oldest line of its `#[moved_from]` chain (EVO-40), so a renamed resource's tape tracks keep their ids (ww_tape
   name-path identity). Bundles without a rename keep their bytes. Only renames within one trait are covered: a move to
   another trait keeps the name, and its path prefix is a follow-up. Test `thermo` `every_line_dynamically`.
+- ✅ **INT-20 Default value of a `Result`** — `ValueOwned::default` of a `Result` is `Ok` with the default of its ok
+  type, a value that writes, so a form or a sample of any return type starts from a success. Test `ww_self`
+  (`value::tests::default_of_a_result_is_ok`).
 
 ## Evolution, versioning and compatibility (`EVO`)
 

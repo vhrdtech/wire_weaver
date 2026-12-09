@@ -1569,7 +1569,10 @@ impl Commander {
     pub fn disconnect(&self) -> PreparedDisconnect {
         // a reconnect through the same Commander (`keep_streams`) may find other firmware
         self.clear_const_cache();
-        PreparedDisconnect::new(self.transport_cmd_tx.clone())
+        let disconnect = PreparedDisconnect::new(self.transport_cmd_tx.clone());
+        #[cfg(feature = "clock_sync")]
+        let disconnect = disconnect.with_clock_sync(self.clock_sync.clone());
+        disconnect
     }
 }
 

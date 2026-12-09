@@ -15015,17 +15015,34 @@ without its <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz
 <p>A device with <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off answers with <code>Close</code> alone, and the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reports no introspection data. The
 client joins the data events in order, so the size of each piece is not part of the format.</p>
 <p>A device built with introspection off still has <code>WW_SELF_BYTES</code> in its <code>api_impl</code>. Its code doesn't use them, so they
-take no flash. A host that knows the device's build puts them into a client's cache with
-<code>wire_weaver_client::cache_introspection</code>. The client then finds the API without asking the device, as the test
-harness (<code>tests_common::api!</code>) does.</p>
+take no flash. The device reports only its API hashes, and the host finds the bytes by hash (below). The build that
+compiles the device keeps them in the host's cache on that machine. On another machine, the bytes come from the
+<code>api_snapshots/bundles/</code> directory of a crate, or from a program that knows the device's build and calls
+<code>wire_weaver_client::cache_introspection</code>, as the test harness (<code>tests_common::api!</code>) does.</p>
 <p>A device leaves out the traits and types that the API <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> of <code>ww_stdlib</code> and the framework know. The client
 puts them back (<code>ww_snapshots</code>, <a href="../../evolution/snapshots/">finding snapshots</a>). What is left is mostly the
 device's own API and its doc comments: on a real board the docs are the larger part.</p>
 <h2 id="api-hashes-and-the-cache">API hashes and the cache<a class="headerlink" href="#api-hashes-and-the-cache" title="Permanent link">&para;</a></h2>
 <p><code>API_HASH_NO_DOCS</code> and <code>API_HASH_WITH_DOCS</code> (<code>api_hash()</code>, <code>API_ID</code>) are the hashes of the bundle without and with
-docs, as a device would send it uncompressed. A device reports them at link setup. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> looks the bundle up in
-its cache (<code>~/.wire_weaver/</code>) by them before it downloads anything. <code>Introspect::get</code> uses the cache, while
-<code>download</code> and <code>download_promise</code> always ask the device and store what they got.</p>
+docs, as a device would send it uncompressed. A device reports them at link setup. Before it downloads anything, a
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> looks the bundle up by these hashes, the one with docs first. <code>Introspect::get</code> and the connection's own
+lookup do this, while <code>download</code> and <code>download_promise</code> always ask the device and store what they got.</p>
+<p>A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
+<code>blinky_api_0_1_2.44f8762679cf4380.swb</code>. The resolver of <code>ww_snapshots</code> (<code>Resolver::device_bundle</code>) looks for the
+file in the <code>bundles/</code> directory of every source of its <a href="../../evolution/snapshots/#the-chain">chain</a>, in the same
+order as for <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a>:</p>
+<ol>
+<li>The sets embedded in <code>ww</code> and the Python wheel, which carry the <code>api_snapshots/bundles/</code> of every crate in their
+   build.</li>
+<li>The directories the caller names.</li>
+<li>The cache, <code>~/.wire_weaver/snapshots/bundles/</code>. Codegen writes every bundle it builds there, and a client writes
+   every bundle it downloads.</li>
+<li>The <code>api_snapshots/bundles/</code> of the crate the device names, in Cargo's sources on this machine or in a fetched
+   archive. The resolver copies such a hit into the cache.</li>
+</ol>
+<p>The resolver opens the file named after the version the device reports first. When that crate is not the bundle's
+root crate, it lists the directory for the hash. Every read checks that the bytes hash to the name, so a file changed
+in place or under another name is refused, and the next source answers.</p>
 <h2 id="compressed-introspection-data">Compressed introspection data<a class="headerlink" href="#compressed-introspection-data" title="Permanent link">&para;</a></h2>
 <p><code>introspect_compression = "lz4"</code> keeps <code>WW_SELF_BYTES</code> compressed. The build compresses the bundle with <code>ww_lz4</code>'s
 encoder. The device only stores the bytes and sends them, and carries no decoder.</p>
@@ -15192,7 +15209,7 @@ Clients built before INT-16 don't check the magic: they fail to decode compresse
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796820766">wire_weaver 0.6.0 · 8e838c5 · built 2026-12-09 12:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796823780">wire_weaver 0.6.0 · 2be8331 · built 2026-12-09 13:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

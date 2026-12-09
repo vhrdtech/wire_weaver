@@ -14955,8 +14955,13 @@ bytes a lookup would take on the device go to the introspection data instead, wh
 </ul>
 <p>Trait clients, <code>DynClient::global_attachment</code>, the <code>ww</code> commands and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> work the same either way.</p>
 <h2 id="a-device-without-introspection">A device without introspection<a class="headerlink" href="#a-device-without-introspection" title="Permanent link">&para;</a></h2>
-<p>The device resolves global paths itself, without names in its flash. It has a <code>const</code> table of the reachable traits.
-Each entry holds:</p>
+<p>By default, the device resolves only <code>GlobalCompact</code> paths itself, by the traits' <code>ww_global</code> ids. Only the traits of
+the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a> and the framework have such an id. A <code>GlobalFull</code> path gets <code>TraitNotFound</code>. The client then
+resolves it as for a device with introspection, from the device's bundle: the device reports its API hashes, and the
+client finds the bundle by them on the host (<a href="../../api/introspection/#api-hashes-and-the-cache">introspection data</a>).
+A host without the bundle can't reach a trait without a <code>ww_global</code> id by a global path.</p>
+<p>With <code>global_paths = "full"</code>, the device also resolves <code>GlobalFull</code> paths, without names in its flash. It has a
+<code>const</code> table of the reachable traits. Each entry holds:</p>
 <ul>
 <li>the 32-bit FNV-1a hash of the trait's crate and trait name (<code>ww_global::trait_hash</code>);</li>
 <li>the crate's major and minor version;</li>
@@ -14994,12 +14999,15 @@ array is not in the table. <code>GlobalCompact</code> paths are served by the tr
 </tr>
 </tbody>
 </table>
-<p>Left out, it is <code>"full"</code> without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> and <code>"none"</code> with it.</p>
+<p>Left out, it is <code>"compact"</code> without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> and <code>"none"</code> with it.</p>
 <h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
-<p>Per trait reachable this way, a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> without <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> spends 80 bytes at <code>fw-z</code> on a Cortex-M0+, its
+<p>Per trait reachable this way, a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> with <code>global_paths = "full"</code> spends 80 bytes at <code>fw-z</code> on a Cortex-M0+, its
 level included. That is 40 bytes less than matching the names did. One with introspection carries no lookup at all, 120-156 bytes
 less. <a href="../flash_reply_paths/#global-trait-paths-by-hash-srv-53">What a server costs in flash</a> has the measurement.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
+<p>The default <code>"compact"</code> keeps only the arms of the traits with a <code>ww_global</code> id. Portwright, built without
+introspection at <code>opt-level = "z"</code> with fat <abbr title="link-time optimization">LTO</abbr>, reaches 25 traits by a global path, 12 of them with an id. There,
+<code>"compact"</code> takes 648 bytes less flash than <code>"full"</code>: 232 bytes of code and 416 bytes of read-only data.</p>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div></div>
 
 
 
@@ -15092,7 +15100,7 @@ less. <a href="../flash_reply_paths/#global-trait-paths-by-hash-srv-53">What a s
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796820766">wire_weaver 0.6.0 · 8e838c5 · built 2026-12-09 12:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796823780">wire_weaver 0.6.0 · 2be8331 · built 2026-12-09 13:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

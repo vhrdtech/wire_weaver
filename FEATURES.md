@@ -191,6 +191,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-76 Glob re-exports that lead back** — A module importing a sibling's type through the root's glob re-export
   (`use crate::B` beside `pub use b::*`) resolves it: a glob whose module only leads back is passed over for the next.
   Test `wire_weaver_core` (`glob_re_exports_that_lead_back_are_passed_over`).
+- ✅ **API-77 Code generated in an API crate's own tests** — `ww_codegen!(my_api::Trait, ..)` in the API crate's
+  `tests/it`, examples or benches names the package's own library, which no package lists as a dependency: the walker
+  takes the package itself. Test `tests/own_tests_api`.
 - 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
   `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
   Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with

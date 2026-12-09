@@ -1,7 +1,7 @@
 // ww_timebase 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 8486a9c9b94aff8aac9f6362e642b33467d20c8350ff58a5b235a505eb7078c6
-(magic: 2837124336, ww_self_version: (major: 0, minor: 8, patch: 0), root: (docs: [
+// shrink_wrap sha256: a0c49600564ff47d357ea9aa4025ec9063f783020932044e5e878767491a3f72
+(magic: 2837124336, ww_self_version: (major: 0, minor: 9, patch: 0), root: (docs: [
     "Device time and synchronisation over WireWeaver.",
     "",
     "Every device has one free-running clock that timestamps everything it captures, as [Second]s since the clock",

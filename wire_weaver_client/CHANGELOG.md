@@ -13,6 +13,7 @@
 ### 🐛 Fixes
 
 - `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
+- A stream's or sink's `close` and other sidebands queued on the device behind a long call are no longer cancelled (SRV-47).
 - The dynamic client and Python resume a reliable stream whose function returns a `Result`: it no longer ends as closed (API-31).
 - TCP, command and stream connects wait the config's `link_setup_timeout` for the preamble answer, not 2 s (TR-19).
 - `quantity::parse_quantity_in` reads what `DynQuantity` writes: a ratio's `%`, `‰`, `ppm` and `ppb`, a `Fixed` scale without a symbol as its factor (`3·2⁻¹⁵ V`) and `Pow10`, `Pow2` and `FullScale` prefixes (`12345·10⁻⁴ s`).

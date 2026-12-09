@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- `call::ItemSource`, `item_source`, `LocalItemSource`, `local_item_source`, `next_item`: the items a local trait's sink reads (CLT-76).
+- `Authorized` asks the hook about each item a local trait's sink reads, with the item as its payload, and drops a denied one (CLT-76).
 - `authorize::walk` and `Walk` moved here from `wire_weaver_server`: the items and mount of a path (CLT-87).
 - `slot::SlotView`, `MountBackend`, `MountCell`, `by_path::ByPath`: mount slots in process, gated by `Authorized` with payloads (CLT-87).
 - `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).

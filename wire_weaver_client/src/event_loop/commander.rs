@@ -2278,12 +2278,14 @@ impl TransportCommander {
         Ok(())
     }
 
+    /// Send a stream's or a sink's `sideband` and return once it is queued: its answer goes to the stream by its
+    /// path, and the caller not waiting for it doesn't cancel it ([Command::SendDetached]).
     pub(crate) async fn send_stream_sideband(
         &self,
         path_kind: PathKindOwned,
         sideband: StreamSideband,
         timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
+    ) -> Result<(), Error> {
         let req = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
             priority: self.priority.to_wire(),
@@ -2292,18 +2294,24 @@ impl TransportCommander {
             kind: RequestKindOwned::StreamSideband { sideband },
         };
         let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response(req, done_tx, timeout)
-            .await?;
-        Ok(done_rx)
+        self.cmd_tx
+            .send(Command::SendDetached {
+                bytes: req,
+                timeout: timeout.unwrap_or(self.default_timeout),
+                trace: self.trace,
+            })
+            .await
+            .map_err(|_| Error::EventLoopNotRunning)
     }
 
+    /// Send a stream's or a sink's `sideband` and return once it is queued: its answer goes to the stream by its
+    /// path, and the caller not waiting for it doesn't cancel it ([Command::SendDetached]).
     pub(crate) fn send_stream_sideband_blocking(
         &self,
         path_kind: PathKindOwned,
         sideband: StreamSideband,
         timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
+    ) -> Result<(), Error> {
         let req = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
             priority: self.priority.to_wire(),
@@ -2312,9 +2320,13 @@ impl TransportCommander {
             kind: RequestKindOwned::StreamSideband { sideband },
         };
         let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response_blocking(req, done_tx, timeout)?;
-        Ok(done_rx)
+        self.cmd_tx
+            .blocking_send(Command::SendDetached {
+                bytes: req,
+                timeout: timeout.unwrap_or(self.default_timeout),
+                trace: self.trace,
+            })
+            .map_err(|_| Error::EventLoopNotRunning)
     }
 
     pub(crate) async fn send_introspect(

@@ -2,7 +2,8 @@ use super::*;
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
-use wire_weaver::call::ErrorKind;
+use wire_weaver::call::{ErrorKind, item_source};
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::{Connection, Server};
@@ -54,6 +55,13 @@ impl Bench {
     /// Until `count` calls wait for a gate.
     async fn waiting(&self, count: u32) {
         while self.service.waiting() != count {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// Until the service noted `what`.
+    async fn noted(&self, what: &str) {
+        while !self.service.log().iter().any(|line| line == what) {
             tokio::task::yield_now().await;
         }
     }
@@ -185,5 +193,78 @@ async fn a_cancelled_call_drops_the_traits_future() {
     assert_eq!(
         Served::fail(&*client, &cx(), How::Not).await.unwrap(),
         Gate(0)
+    );
+}
+
+/// The lines of the service's log that start with `prefix`.
+fn lines(service: &Service, prefix: &str) -> Vec<String> {
+    let mut log = service.log();
+    log.retain(|line| line.starts_with(prefix));
+    log
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sinks_items_reach_the_trait_and_a_full_queue_holds_the_connection() {
+    let bench = Bench::start("serve_trait/sink");
+    let client = bench.connect().await;
+    bench.service.pause(true);
+    // --8<-- [start:sink_call]
+    // a plain sink's call returns once its items are sent
+    let notes = item_source(stream::iter((1..=5).map(Gate)));
+    Served::notes(&*client, &cx(), notes).await.unwrap();
+    // --8<-- [end:sink_call]
+    // two notes wait in the queue and the third write for room: the read after it waits too
+    let read = tokio::spawn({
+        let client = client.clone();
+        async move { Served::read_mode(&*client, &cx()).await.unwrap() }
+    });
+    bench.still_pending(&[&read]).await;
+    assert!(bench.service.log().is_empty());
+    bench.service.pause(false);
+    assert_eq!(read.await.unwrap(), Gate(0));
+    bench.noted("notes end").await;
+    assert_eq!(
+        lines(&bench.service, "note"),
+        [
+            "note 1",
+            "note 2",
+            "note 3",
+            "note 4",
+            "note 5",
+            "notes end"
+        ]
+    );
+    // the next call is a new session
+    let notes = item_source(stream::iter([Gate(6)]));
+    Served::notes(&*client, &cx(), notes).await.unwrap();
+    while lines(&bench.service, "notes end").len() < 2 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(lines(&bench.service, "note 6"), ["note 6"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_credit_sinks_host_waits_for_the_trait_to_read() {
+    let bench = Bench::start("serve_trait/credit_sink");
+    let client = bench.connect().await;
+    bench.service.pause(true);
+    let chunks = || item_source(stream::iter((0..20u8).map(|n| TailBytesOwned(vec![n; 16]))));
+    let plan = tokio::spawn({
+        let client = client.clone();
+        async move { Served::plan(&*client, &cx(), chunks()).await.unwrap() }
+    });
+    // 320 bytes against 64 of credit: the host sends the rest once the service read what it has
+    bench.still_pending(&[&plan]).await;
+    bench.service.pause(false);
+    plan.await.unwrap();
+    bench.noted("plan 320 bytes in 20 chunks").await;
+    // the next call opens a new session with the whole credit
+    Served::plan(&*client, &cx(), chunks()).await.unwrap();
+    while lines(&bench.service, "plan").len() < 2 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        lines(&bench.service, "plan"),
+        ["plan 320 bytes in 20 chunks", "plan 320 bytes in 20 chunks"]
     );
 }

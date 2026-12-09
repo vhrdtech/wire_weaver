@@ -48,11 +48,12 @@ door lock has two doors, so `lock.door(2)` fails at once on the local lock. On t
 device's indices, so the call on the door fails with `BadIndex` when it reaches the device. The call site of
 [One call site](in_process.md#one-call-site) checks both.
 
-An array of [[properties]] or [[streams]] has no accessor. Its functions take the element's index as their first argument
-after `cx`:
+An array of [[properties]], [[streams]] or [[sinks]] has no accessor. Its functions take the element's index as their
+first argument after `cx`:
 
 - `read_slot(cx, index)` and `write_slot(cx, index, value)` for `property!(rw slot[]: ..)`;
-- `feed(cx, index)` for `stream!(feed[]: ..)`.
+- `feed(cx, index)` for `stream!(feed[]: ..)`;
+- `intake(cx, index, items)` for `sink!(intake[]: ..)`.
 
 The index is a `u32` for an array declared `name[]`. An array with an index type of its own, such as
 `channel[ChannelIdx]`, takes that type instead. The type converts into `u32` for the client (`From<ChannelIdx> for

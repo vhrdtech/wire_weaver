@@ -1,7 +1,13 @@
 ## Unreleased
 
+### ⚠️ Breaking
+
+- A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
+
 ### 🚀 Features
 
+- Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
+- `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
 - `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).

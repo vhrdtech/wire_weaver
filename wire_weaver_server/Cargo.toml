@@ -44,6 +44,7 @@ ww_device.workspace = true
 ww_link = { workspace = true, features = ["std"] }
 ww_local_socket = { workspace = true, optional = true }
 ww_self = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

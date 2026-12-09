@@ -10,9 +10,11 @@ use wire_weaver::authorize::{
     Access, Authorize, Authorized, Denied, PayloadKind, PayloadText, Pending, Resource, Verdict,
     from_fn,
 };
-use wire_weaver::call::{CallError, Error, ErrorKind};
+use wire_weaver::call::{CallError, Error, ErrorKind, item_source};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned as _;
+use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned as _;
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{CallContext, Principal, ValidIndicesOwned};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
@@ -30,12 +32,22 @@ async fn served_with(
     path: &str,
     configure: impl FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static,
 ) -> (client::Client, oneshot::Sender<()>) {
+    let (client, _plant, stop) = served_plant(path, configure).await;
+    (client, stop)
+}
+
+/// [served_with], and the plant served.
+async fn served_plant(
+    path: &str,
+    configure: impl FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static,
+) -> (client::Client, Arc<LocalPlant>, oneshot::Sender<()>) {
     tests_common::api!(server::api_impl).seed();
     let plant = Arc::new(LocalPlant::default());
+    let served = plant.clone();
     let listener = InProcessListener::new(path, server::MESSAGE_LEN);
     let (stop, stopped) = oneshot::channel::<()>();
     tokio::spawn(async move {
-        let make = move |connection: &Connection| server::Server::new(plant.clone(), connection);
+        let make = move |connection: &Connection| server::Server::new(served.clone(), connection);
         configure(Server::new(TokioClock::new()))
             .serve(server::link_config(), listener, make, async {
                 let _ = stopped.await;
@@ -51,7 +63,7 @@ async fn served_with(
     .connect()
     .await
     .expect("connect");
-    (client, stop)
+    (client, plant, stop)
 }
 
 /// The id of unit `index`, or the kind of the error on the way: the local plant refuses the index at the accessor,
@@ -326,7 +338,10 @@ fn api_model() -> Arc<ww_self::ApiBundleOwned> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn authorized_calls_ask_what_a_server_asks() {
     let local = Arc::new(Recorder::default());
-    exercise(&Authorized::new(LocalPlant::default(), local.clone())).await;
+    let cx = &CallContext::local();
+    let plant = Authorized::new(LocalPlant::default(), local.clone());
+    exercise(&plant).await;
+    pour_and_log(&plant, cx).await;
     let remote = Arc::new(Recorder::default());
     let hook = remote.clone();
     let (client, _stop) = served_with("serve_trait/levels_authorized", move |server| {
@@ -334,8 +349,13 @@ async fn authorized_calls_ask_what_a_server_asks() {
     })
     .await;
     exercise(&client).await;
-    let remote = remote.0.lock().unwrap().clone();
+    pour_and_log(&client, cx).await;
     let local = local.0.lock().unwrap().clone();
+    // the plain `log` sink's call returns once its items are sent: the server asks for them as they arrive
+    while !local.iter().all(|a| remote.0.lock().unwrap().contains(a)) {
+        tokio::task::yield_now().await;
+    }
+    let remote = remote.0.lock().unwrap().clone();
     let missing: Vec<_> = local.iter().filter(|a| !remote.contains(a)).collect();
     assert!(
         missing.is_empty(),
@@ -348,7 +368,8 @@ async fn authorized_calls_ask_what_a_server_asks() {
             .any(|(_, _, steps, _)| steps.iter().any(|s| s.0 == ident))
     };
     for ident in [
-        "desk", "unit", "channel", "index_of", "key", "keys", "gauge", "slot", "feed",
+        "desk", "unit", "channel", "index_of", "key", "keys", "gauge", "slot", "feed", "intake",
+        "log",
     ] {
         assert!(reached(ident), "{ident} was not asked: {local:#?}");
     }
@@ -371,6 +392,30 @@ async fn authorized_calls_ask_what_a_server_asks() {
             "no {kind:?} payload: {local:#?}"
         );
     }
+    // a sink is asked once as the open a server sees, then each item as a write carrying it (CLT-76)
+    let at = |ident: &str| {
+        local
+            .iter()
+            .filter(|a| a.2.last().is_some_and(|s| s.0 == ident))
+            .map(|a| (a.0, a.3.clone()))
+            .collect::<Vec<_>>()
+    };
+    // a credit sink's item comes as an item, a plain sink's as a write's value
+    let level = |n| Some((PayloadKind::Item, Level(n).to_ww_bytes_owned().unwrap()));
+    assert_eq!(
+        at("intake"),
+        [
+            (Access::Stream, None),
+            (Access::Write, level(2)),
+            (Access::Write, level(3))
+        ]
+    );
+    let bytes = |b: &[u8]| (Access::Write, Some((PayloadKind::Value, b.to_vec())));
+    let open = (Access::Stream, None);
+    assert_eq!(
+        at("log"),
+        [open.clone(), bytes(b"ab"), bytes(b"c"), open, bytes(b"de")]
+    );
     let reads = local.iter().filter(|a| a.0 == Access::Read);
     assert!(reads.clone().count() > 0, "a read was asked");
     for read in reads {
@@ -450,6 +495,14 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
         Plant::desk(plant.inner()).read_lamp(cx).await.unwrap(),
         Level(0)
     );
+    // a sink's items are writes: denied ones never reach the implementation, and the call ends denied
+    let levels = item_source(futures_lite::stream::iter([Level(2)]));
+    let denied = Plant::intake(&plant, cx, 1, levels).await.unwrap_err();
+    assert_eq!(denied.deny_reason(), Some("the lamp is read-only"));
+    assert_eq!(
+        Plant::read_slot(plant.inner(), cx, 1).await.unwrap(),
+        Level(0)
+    );
     for approve in [true, false] {
         let person = async {
             let answer = asked.next().await.unwrap();
@@ -477,4 +530,40 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
     }
     let answer = asked.next().await.unwrap();
     assert!(answer.is_closed());
+}
+
+/// The sinks of `plant`: levels poured into slot 1, bytes logged to unit 1 in two sessions.
+async fn pour_and_log(plant: &impl Plant, cx: &CallContext) {
+    let levels = item_source(futures_lite::stream::iter([Level(2), Level(3)]));
+    Plant::intake(plant, cx, 1, levels).await.unwrap();
+    let unit = plant.unit(1).unwrap();
+    for session in [vec![b"ab".to_vec(), b"c".to_vec()], vec![b"de".to_vec()]] {
+        let bytes = session.into_iter().map(TailBytesOwned);
+        Unit::log(&unit, cx, item_source(futures_lite::stream::iter(bytes)))
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sinks_of_an_array_and_in_its_element_reach_their_level() {
+    let cx = CallContext::local();
+    let here = LocalPlant::default();
+    pour_and_log(&here, &cx).await;
+    assert_eq!(Plant::read_slot(&here, &cx, 1).await.unwrap(), Level(5));
+    assert_eq!(here.logged(1), b"abc|de|");
+
+    let (client, plant, _stop) = served_plant("serve_trait/level_sinks", |server| server).await;
+    pour_and_log(&client, &cx).await;
+    // the calls returned once the device took the items: the plant reads on
+    while plant.logged(1) != b"abc|de|"
+        || Plant::read_slot(&client, &cx, 1).await.unwrap() != Level(5)
+    {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(plant.logged(0), b"");
+    assert_eq!(Plant::read_slot(&client, &cx, 0).await.unwrap(), Level(0));
+    // a sink past the array's end is refused by the dispatcher
+    let levels = item_source(futures_lite::stream::iter([Level(1)]));
+    assert!(Plant::intake(&client, &cx, SLOTS, levels).await.is_err());
 }

@@ -3294,6 +3294,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "own_tests_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_self",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -175,11 +175,14 @@ fn load_dep_walked(
     let current_crate_manifest = ManifestContext::load(&current_crate_path)?;
     scratch.enter(&current_crate_manifest.crate_path);
     let current_features = current_crate_manifest.default_features();
-    let (dep_manifest, dep_features) = current_crate_manifest.load_dependent_manifest(
-        dep_name,
-        &current_features,
-        &mut scratch,
-    )?;
+    // the package's own library, named from its tests, examples or benches (API-77): no package depends on itself
+    let (dep_manifest, dep_features) = if current_crate_manifest.lib_name().as_deref()
+        == Some(dep_name)
+    {
+        (current_crate_manifest.clone(), current_features)
+    } else {
+        current_crate_manifest.load_dependent_manifest(dep_name, &current_features, &mut scratch)?
+    };
     scratch
         .manifests
         .insert(current_crate_path, current_crate_manifest.clone());
@@ -1815,6 +1818,23 @@ impl ManifestContext {
             manifest,
             package_version: Default::default(),
         }))
+    }
+
+    /// The name other targets of the package use for its library (`[lib] name`, else the package name with `-` as
+    /// `_`); `None` without a `src/lib.rs` or a `[lib]` path.
+    fn lib_name(&self) -> Option<String> {
+        let lib = self.manifest.lib.as_ref();
+        let has_lib =
+            lib.is_some_and(|l| l.path.is_some()) || self.crate_path.join("src/lib.rs").exists();
+        if !has_lib {
+            return None;
+        }
+        lib.and_then(|l| l.name.clone()).or_else(|| {
+            self.manifest
+                .package
+                .as_ref()
+                .map(|p| p.name.replace('-', "_"))
+        })
     }
 
     /// Look for a parent Cargo.toml that is a workspace and load it.

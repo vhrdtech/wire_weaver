@@ -185,6 +185,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   such as `ww_json`'s TOML codec over settings files. It needs no server or client and works in the API crate itself.
   Code `wire_weaver_core::codegen::bundle`; `ww_json` test `compiled_bundle_reads_levels_as_the_loaded_one`;
   [docs](docs/api/json.md#the-model-in-a-program).
+- ✅ **API-75 Lengths from imported consts** — A `MaxLen<T, N>` bound, an `ArrayString<N>` or an array length takes a
+  const imported by name or through a glob, or named by its path (`limits::NAME_MAX`, `crate::NAME_MAX`), as types
+  are looked up; a missing one is named in the error. Test `wire_weaver_core` (`lengths_from_imported_consts`).
+- ✅ **API-76 Glob re-exports that lead back** — A module importing a sibling's type through the root's glob re-export
+  (`use crate::B` beside `pub use b::*`) resolves it: a glob whose module only leads back is passed over for the next.
+  Test `wire_weaver_core` (`glob_re_exports_that_lead_back_are_passed_over`).
+- ✅ **API-77 Code generated in an API crate's own tests** — `ww_codegen!(my_api::Trait, ..)` in the API crate's
+  `tests/it`, examples or benches names the package's own library, which no package lists as a dependency: the walker
+  takes the package itself. Test `tests/own_tests_api`.
+- 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
+  modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
+  names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the
+  manifest's `[[test]]` path) with its own module tree, and a test crate defines and serves a trait.
 - 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
   `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
   Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with
@@ -1545,6 +1558,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   oldest line of its `#[moved_from]` chain (EVO-40), so a renamed resource's tape tracks keep their ids (ww_tape
   name-path identity). Bundles without a rename keep their bytes. Only renames within one trait are covered: a move to
   another trait keeps the name, and its path prefix is a follow-up. Test `thermo` `every_line_dynamically`.
+- ✅ **INT-20 Default value of a `Result`** — `ValueOwned::default` of a `Result` is `Ok` with the default of its ok
+  type, a value that writes, so a form or a sample of any return type starts from a success. Test `ww_self`
+  (`value::tests::default_of_a_result_is_ok`).
+- ✅ **INT-21 Default value of an `AnyQuantity`** — `ValueOwned::default` of exact_units' `SIExpr` is the dimensionless
+  `Ratio` in full, so an `AnyQuantity` defaults to 0, not to an unnamed unit no reader takes. A ratio written as
+  text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. Tests `ww_json` (`default_any_quantity_writes`),
+  `ww_quantity` (`parse_quantity` tests).
 
 ## Evolution, versioning and compatibility (`EVO`)
 

@@ -1138,6 +1138,7 @@ dependencies = [
  "spin 0.9.9",
  "ww_api",
  "ww_self",
+ "ww_si",
  "ww_trace_context",
  "ww_version",
 ]

@@ -53,9 +53,9 @@ ww_api = { workspace = true, default-features = false }
 ww_json = { workspace = true, optional = true }
 # the API model's metadata and effects of the items an authorization hook sees (authorize, std only)
 ww_self = { workspace = true, optional = true }
-ww_trace_context = { workspace = true, default-features = false }
 # the device time of a positioned stream item (stream::Positioned, std only)
 ww_si = { workspace = true, optional = true, features = ["time"] }
+ww_trace_context = { workspace = true, default-features = false }
 ww_version = { workspace = true, default-features = false }
 
 [lints]

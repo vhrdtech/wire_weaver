@@ -931,16 +931,21 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   servers, every request through both entries, side-by-side calls, origins; a trybuild case for a `&mut self` handler of
   a shared item), [docs](docs/api/shared_handlers.md).
 - ✅ **SRV-66 One dispatcher for every medium** — `process_bytes` of `WireWeaverAsyncApiBackend` and
-  `WireWeaverApiBackend` takes `&mut wire_weaver::EventQueue`, which implements `EventOut` and `BlockingEventOut` and
-  keeps each deferred reply's priority. `ww_device::Server` and `blocking::Server` drain it into their medium after the
-  dispatcher returns, so a firmware compiles the dispatcher once whatever its media, and a sync handler's urgent reply
-  is flushed at once (SRV-42). A request's events must fit `event_scratch` together. Flash (`qemu-media-*`, thumbv7m):
-  a second medium costs 2692 B instead of 4108 B at `fw-z` and 4664 B instead of 6084 B at `fw-3`; one medium grows
-  360 B at `fw-z` (632 B on thumbv6m) and 1144 B at `fw-3`. A large server (Portwright, thumbv6m `fw-z`): a second
-  medium 3364 B instead of 24408 B, one medium +416 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +30
-  instructions at `fw-z` and +12 at `fw-3` sync, +42 and +18 `use_async`; the dispatcher's future 504 → 488 B, the
-  server's frame 24 B smaller. Pointers: [docs](docs/api/methods.md#events-sent-while-a-request-is-served),
-  `wire_weaver_client` `flush_e2e_tests` `deferred_reply_from_a_handler_keeps_its_priority`.
+  `WireWeaverApiBackend` takes a `wire_weaver::EventQueue` (`BlockingEventQueue` for the sync trait) over an
+  `EventBuffer`, which keeps each deferred reply's priority, so a firmware compiles the dispatcher once whatever its
+  media and a sync handler's urgent reply is flushed at once (SRV-42). The async server runs the dispatcher, pinned in
+  place, in `EventBuffer::serve`: an event that doesn't fit what is left waits while the buffer goes to the medium, so a
+  handler is held back by a slow medium and each event may take the whole buffer. The blocking server sends each event
+  as it is written (`EventBuffer::with_blocking_sink`), into a sink that need not be `Send`; the queue is `Send` on
+  thumbv6m too (`portable-atomic`'s critical section). A message over the link's limit (`max_message_len`) is refused
+  when sent, a module slot's reply is answered as `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second
+  medium costs 3144 B instead of 4112 B at `fw-z` and 5456 B instead of 6092 B at `fw-3`; one medium grows 1620 B at
+  `fw-z` (1832 B on thumbv6m) and 2412 B at `fw-3`, mostly `serve`'s send path per medium. A large server
+  (Portwright, thumbv6m `fw-z`): a second medium 3920 B instead of 24424 B, one medium +1424 B; `calc.wasm` +1074 B.
+  Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +18 instructions at `fw-z` and +15 at `fw-3` sync, +158 and
+  +136 `use_async`; the futures 504 → 660 B (dispatcher 520 B and `serve` around it), the serving task's frame 896 →
+  1120 B. Pointers: [docs](docs/api/methods.md#events-sent-while-a-request-is-served), `wire_weaver_client`
+  `flush_e2e_tests` `deferred_reply_from_a_handler_keeps_its_priority`, `wire_weaver` `context` tests.
 - 📋 **SRV-59 Marking an element's change from another task** — `ObserveSignal` (SRV-25) has a bit per observable
   property of the flat levels. A property of a level under resource arrays (API-63) is marked on the server with
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Done looks

@@ -124,7 +124,9 @@ handler back and each event may take the whole buffer. Its queue is `Send`, also
 blocking server sends each event as it is written (`BlockingEventQueue`, `EventBuffer::with_blocking_sink`), into a
 medium that need not be `Send`. A deferred reply keeps its [[request]]'s priority: an urgent one is flushed at
 once. An event longer than the event scratch buffer fails with `SendError::Serialize`; under `std` a deferred reply
-that long is kept on the heap until it is sent. Updates sent outside of a request, through `Server::sink()`, don't go
+that long is kept on the heap until it is sent. A message over the link's message limit (`EventBuffer::max_message_len`,
+the agreed limit on `ww_device`) is refused when sent, with `SendError::Sink`, so a reply that long gets the [error of
+its own](large_messages.md#over-the-limit). Updates sent outside of a request, through `Server::sink()`, don't go
 through the queue.
 
 ### Handler context

@@ -490,6 +490,9 @@ fn default_inner(
             }),
             // the first variant that doesn't contain the type itself (`Lit` of `enum Expr { Add(Box<Expr>, ..),
             // Lit(u32) }`)
+            TypeOwned::Enum(item_enum) if is_unit_expr(item_enum, api_bundle) => {
+                default_unit_expr(ty, api_bundle)
+            }
             TypeOwned::Enum(item_enum) => {
                 let mut refers_back = None;
                 for variant in &item_enum.variants {
@@ -519,6 +522,25 @@ fn default_inner(
             )),
         }
     }
+}
+
+/// Whether `item_enum` is exact_units' `SIExpr`, the unit an `ww_si::AnyQuantity` carries.
+fn is_unit_expr(item_enum: &ItemEnumOwned, api_bundle: &ApiBundleOwned) -> bool {
+    item_enum.ident == "SIExpr"
+        && api_bundle
+            .crate_version(item_enum.crate_idx.0)
+            .is_ok_and(|v| v.crate_id == "exact_units")
+}
+
+/// The default of exact_units' `SIExpr` (INT-21): the dimensionless `Ratio`, described in full. The first variant's
+/// own defaults are an unnamed unit no reader takes.
+fn default_unit_expr(ty: &TypeOwned, api_bundle: &ApiBundleOwned) -> Result<ValueOwned> {
+    use shrink_wrap::SerializeShrinkWrap;
+    // `Ratio`'s names and dimension, a few dozen bytes
+    const RATIO_BYTES_MAX: usize = 256;
+    let mut buf = [0u8; RATIO_BYTES_MAX];
+    let bytes = exact_units::SIExpr::of::<exact_units::units::Ratio>().to_ww_bytes(&mut buf)?;
+    ValueOwned::des_shrink_wrap_dyn(bytes, ty, api_bundle)
 }
 
 fn default_fields_in(

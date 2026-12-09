@@ -962,11 +962,11 @@ pub fn parse_quantity_in(
             })?;
             (prefix, unit.clone())
         }
-        // every unit has the empty symbol in front of it: no symbol would pick one at random
-        None if symbol.is_empty() => {
-            return Err(format!(
-                "`{text}`: a number alone has no unit, write its symbol (`{text} V`)"
-            ));
+        // a ratio is written as a number alone or with `%`, `‰`, `ppm` or `ppb` (INT-21): read back the same
+        None if symbol.is_empty() || ratio_prefix(&symbol).is_some() => {
+            let ratio = DynUnit::from_name("Ratio").expect("ww_si lists Ratio");
+            let prefix = ratio_prefix(&symbol).unwrap_or(DynPrefix::UNIT);
+            (prefix, ratio)
         }
         None => ww_si::units::ALL
             .iter()
@@ -990,6 +990,19 @@ pub fn parse_quantity_in(
     })
 }
 
+/// The prefix a ratio's `symbol` stands for: a ratio has no symbol of its own, its prefixes are written as `%`, `‰`,
+/// `ppm`, `ppb` (as `exact_units` writes them).
+fn ratio_prefix(symbol: &str) -> Option<DynPrefix> {
+    let prefix = match symbol {
+        "%" => Prefix::Centi,
+        "‰" | "permille" => Prefix::Milli,
+        "ppm" => Prefix::Micro,
+        "ppb" => Prefix::Nano,
+        _ => return None,
+    };
+    Some(prefix.into())
+}
+
 /// The prefix `symbol` has in front of `unit`'s symbol: `Unit` when it is that symbol (or empty). An SI or binary
 /// prefix, or `scale`'s symbol; a compound unit's symbol may stand in parentheses after it (`k(N·m)`).
 fn prefix_before(symbol: &str, unit: &str, scale: Option<&DynPrefix>) -> Option<DynPrefix> {
@@ -997,18 +1010,10 @@ fn prefix_before(symbol: &str, unit: &str, scale: Option<&DynPrefix>) -> Option<
     if symbol == unit || symbol.is_empty() {
         return Some(DynPrefix::UNIT);
     }
-    // a ratio has no symbol of its own, its prefixes are written as `%`, `‰`, `ppm`, `ppb` (as `exact_units` writes them)
-    if unit.is_empty() {
-        let prefix = match symbol {
-            "%" => Some(Prefix::Centi),
-            "‰" | "permille" => Some(Prefix::Milli),
-            "ppm" => Some(Prefix::Micro),
-            "ppb" => Some(Prefix::Nano),
-            _ => None,
-        };
-        if let Some(p) = prefix {
-            return Some(p.into());
-        }
+    if unit.is_empty()
+        && let Some(p) = ratio_prefix(symbol)
+    {
+        return Some(p);
     }
     let head = symbol
         .strip_suffix(unit.as_str())
@@ -1800,12 +1805,12 @@ mod tests {
         assert_eq!(any("3_000_000_000 m").1, NumericValue::I64(3_000_000_000));
         assert!(parse_quantity("20 furlongs", None).is_err());
         assert!(parse_quantity("V", None).is_err());
-        // a number alone is in no unit: refused, not read as the first unit that matches the empty symbol
-        assert!(
-            parse_quantity("5", None)
-                .unwrap_err()
-                .contains("a number alone has no unit")
-        );
+        // a number alone, or with a ratio's prefix, is a ratio: the form a ratio is written in (INT-21)
+        let ratio = DynUnit::from_name("Ratio").unwrap();
+        let five = parse_quantity("5", None).unwrap();
+        assert_eq!((five.prefix, five.unit), (DynPrefix::UNIT, ratio.clone()));
+        let percent = parse_quantity("5 %", None).unwrap();
+        assert_eq!((percent.prefix, percent.unit), (Prefix::Centi.into(), ratio));
         // with the unit given, it is in the unit itself
         let ratio = DynUnit::from_name("Ratio").unwrap();
         assert_eq!(

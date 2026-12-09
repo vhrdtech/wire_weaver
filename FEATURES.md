@@ -1529,6 +1529,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **INT-20 Default value of a `Result`** — `ValueOwned::default` of a `Result` is `Ok` with the default of its ok
   type, a value that writes, so a form or a sample of any return type starts from a success. Test `ww_self`
   (`value::tests::default_of_a_result_is_ok`).
+- ✅ **INT-21 Default value of an `AnyQuantity`** — `ValueOwned::default` of exact_units' `SIExpr` is the dimensionless
+  `Ratio` in full, so an `AnyQuantity` defaults to 0, not to an unnamed unit no reader takes. A ratio written as
+  text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. Tests `ww_json` (`default_any_quantity_writes`),
+  `ww_quantity` (`parse_quantity` tests).
 
 ## Evolution, versioning and compatibility (`EVO`)
 

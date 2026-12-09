@@ -15113,6 +15113,10 @@ It gives the same report as the local lock.</p>
 <td>the first write or the open calls the trait's function with an <code>ItemSource</code> fed by the host's writes; the close ends it (<a href="#sinks">Sinks</a>)</td>
 </tr>
 <tr>
+<td>counted or reliable stream</td>
+<td>the open and the resume call <code>&lt;name&gt;</code> and <code>&lt;name&gt;_resume</code>, answer with the session of the first item and add the rest as the connection's pump, each item with the head its position makes; a <code>Resend</code> calls <code>&lt;name&gt;_resume</code> again; the status says where the pump is</td>
+</tr>
+<tr>
 <td>observed property</td>
 <td><code>watch_x</code>, called when a host starts <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>: adds <code>observe_x</code>'s stream as a watch of the connection's pumps (<a href="#observing">Observing</a>)</td>
 </tr>
@@ -15228,8 +15232,8 @@ to the service, and it implements <code>ServesSinks</code> besides <code>Serves<
 <h2 id="what-serve_trait-sets">What <code>serve_trait</code> sets<a class="headerlink" href="#what-serve_trait-sets" title="Permanent link">&para;</a></h2>
 <p><code>serve_trait</code> sets the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>' shape itself: <code>use_async = true</code>, <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> arguments (<code>no_alloc = false</code>), calls and
 reads shared (<code>receiver_model = "_=shared"</code>), immediate <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, and getters and setters. Leave out those arguments.</p>
-<p>Items the trait leaves out (<a href="../in_process/#what-the-trait-leaves-out">What the trait leaves out</a>) are handlers written by
-hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
+<p>Items the trait leaves out (<a href="../in_process/#what-the-trait-leaves-out">What the trait leaves out</a>) and batched streams
+(CLT-89) are handlers written by hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
 --receiver-model "_=shared"</code> prints their signatures. A <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> slot's handlers, <code>get_&lt;slot&gt;_presence</code> and
 <code>&lt;slot&gt;_request</code>, are written by hand too (<a href="../in_process_levels/#mount-slots">Mount slots</a>). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.</p>
@@ -15331,7 +15335,7 @@ owned types and boxed futures don't fit it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796823780">wire_weaver 0.6.0 · 2be8331 · built 2026-12-09 13:43 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796826473">wire_weaver 0.6.0 · fc8e59c · built 2026-12-09 14:27 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

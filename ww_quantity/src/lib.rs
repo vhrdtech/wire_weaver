@@ -1810,7 +1810,10 @@ mod tests {
         let five = parse_quantity("5", None).unwrap();
         assert_eq!((five.prefix, five.unit), (DynPrefix::UNIT, ratio.clone()));
         let percent = parse_quantity("5 %", None).unwrap();
-        assert_eq!((percent.prefix, percent.unit), (Prefix::Centi.into(), ratio));
+        assert_eq!(
+            (percent.prefix, percent.unit),
+            (Prefix::Centi.into(), ratio)
+        );
         // with the unit given, it is in the unit itself
         let ratio = DynUnit::from_name("Ratio").unwrap();
         assert_eq!(

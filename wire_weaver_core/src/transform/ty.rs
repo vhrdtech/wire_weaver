@@ -299,9 +299,8 @@ fn find_item_in(
     {
         return Ok((current_crate.clone(), item));
     }
-    Err(first_err.unwrap_or_else(|| {
-        anyhow!("{what} {name} not found").context(current_crate.err_context())
-    }))
+    Err(first_err
+        .unwrap_or_else(|| anyhow!("{what} {name} not found").context(current_crate.err_context())))
 }
 
 /// The user type `segment` names, defined as `item` in `def_cx`: an out-of-line reference, or an instance of a
@@ -1009,9 +1008,9 @@ fn convert_length(
     {
         return convert_length(expr, current_crate, scratch);
     }
-    match const_expr_value(expr, current_crate, scratch).context(
-        "expected an integer literal, a const of one or a const parameter",
-    )? {
+    match const_expr_value(expr, current_crate, scratch)
+        .context("expected an integer literal, a const of one or a const parameter")?
+    {
         ConstValue::Int(v) => u32::try_from(v)
             .map(|v| Length::Fixed(UNib32(v)))
             .map_err(|e| anyhow!(e).context(format!("{v} is not a length"))),
@@ -1523,8 +1522,8 @@ fn convert_ty_max_len(
     else {
         return Err(err("expected a type and a length"));
     };
-    let max_len = convert_length_arg(len, current_crate, scratch)
-        .map_err(|e| e.context(err("N")))?;
+    let max_len =
+        convert_length_arg(len, current_crate, scratch).map_err(|e| e.context(err("N")))?;
     let inner_ty = convert_ty(inner_ty, current_crate, scratch)?;
     if !matches!(inner_ty, TypeOwned::Vec(_) | TypeOwned::String) {
         return Err(err("T must be a Vec, RefVec, String or &str"));
@@ -1548,8 +1547,8 @@ fn convert_ty_array_string(
     let [len] = Vec::from_iter(&args.args)[..] else {
         return Err(err("expected a length"));
     };
-    let max_len = convert_length_arg(len, current_crate, scratch)
-        .map_err(|e| e.context(err("N")))?;
+    let max_len =
+        convert_length_arg(len, current_crate, scratch).map_err(|e| e.context(err("N")))?;
     Ok(TypeOwned::MaxLen {
         max_len,
         ty: Box::new(TypeOwned::String),
@@ -2296,12 +2295,7 @@ mod module_path_tests {
 
     #[test]
     fn missing_consts_are_named() {
-        let e = load(
-            "missing_const",
-            "fn a(n: MaxLen<&'i str, NAME_MAX>);",
-            "",
-        )
-        .unwrap_err();
+        let e = load("missing_const", "fn a(n: MaxLen<&'i str, NAME_MAX>);", "").unwrap_err();
         assert!(
             format!("{e:#}").contains("Const NAME_MAX not found"),
             "{e:#}"

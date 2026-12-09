@@ -181,11 +181,7 @@ fn load_dep_walked(
     {
         (current_crate_manifest.clone(), current_features)
     } else {
-        current_crate_manifest.load_dependent_manifest(
-            dep_name,
-            &current_features,
-            &mut scratch,
-        )?
+        current_crate_manifest.load_dependent_manifest(dep_name, &current_features, &mut scratch)?
     };
     scratch
         .manifests
@@ -1828,12 +1824,17 @@ impl ManifestContext {
     /// `_`); `None` without a `src/lib.rs` or a `[lib]` path.
     fn lib_name(&self) -> Option<String> {
         let lib = self.manifest.lib.as_ref();
-        let has_lib = lib.is_some_and(|l| l.path.is_some()) || self.crate_path.join("src/lib.rs").exists();
+        let has_lib =
+            lib.is_some_and(|l| l.path.is_some()) || self.crate_path.join("src/lib.rs").exists();
         if !has_lib {
             return None;
         }
-        lib.and_then(|l| l.name.clone())
-            .or_else(|| self.manifest.package.as_ref().map(|p| p.name.replace('-', "_")))
+        lib.and_then(|l| l.name.clone()).or_else(|| {
+            self.manifest
+                .package
+                .as_ref()
+                .map(|p| p.name.replace('-', "_"))
+        })
     }
 
     /// Look for a parent Cargo.toml that is a workspace and load it.

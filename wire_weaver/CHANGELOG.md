@@ -16,6 +16,7 @@
 - `stream`: `Run`, `Cause`, `Cursor`, `Session` and, with `std`, `Positioned`, the items of a local trait's counted and reliable streams (CLT-77).
 - `EventBuffer` holds a request's events; its `EventQueue` implements `EventOut`, keeps reply priority; `serve`, `with_blocking_sink` (SRV-66).
 - `BlockingEventBuffer`, `BlockingEventQueue`: a sync server's buffer, whose blocking sink need not be `Send` (SRV-66).
+- `EventBuffer::max_message_len`: a message over the link's limit is refused when sent, so the call gets an error (SRV-66).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).

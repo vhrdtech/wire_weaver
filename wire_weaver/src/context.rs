@@ -313,6 +313,8 @@ struct QueueState<'b, S: ?Sized> {
     wants_drain: bool,
     dropped: u32,
     refused: u32,
+    /// The link's limit: a longer message is refused when it is sent ([EventBuffer::max_message_len]).
+    max_message_len: usize,
     sink: Option<&'b mut S>,
     /// Messages after one longer than `buf`, each behind its header.
     #[cfg(feature = "std")]
@@ -400,11 +402,19 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
                 wants_drain: false,
                 dropped: 0,
                 refused: 0,
+                max_message_len: usize::MAX,
                 sink,
                 #[cfg(feature = "std")]
                 overflow: Vec::new(),
             }),
         }
+    }
+
+    /// Refuse a message longer than `len`, the link's limit, when it is sent ([SendError::Sink], counted in
+    /// [refused](Self::refused)), not later in a drain: a handler then still answers its call with an error (CLT-55).
+    pub fn max_message_len(mut self, len: usize) -> Self {
+        self.state.get_mut().max_message_len = len;
+        self
     }
 
     /// The handle a dispatcher sends through.
@@ -433,7 +443,8 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
         self.state.try_lock().map_or(0, |s| s.dropped)
     }
 
-    /// Messages the sink refused, in drains and with a blocking sink.
+    /// Messages the sink refused, in drains and with a blocking sink, and those over the
+    /// [max_message_len](Self::max_message_len).
     pub fn refused(&self) -> u32 {
         self.state.try_lock().map_or(0, |s| s.refused)
     }
@@ -619,10 +630,24 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let pushed = self.push_inner(kind, ser);
-        if let Err(SendError::Serialize(_)) = pushed {
-            self.dropped = self.dropped.saturating_add(1);
+        self.count(pushed)
+    }
+
+    fn count(&mut self, pushed: Result<(), SendError>) -> Result<(), SendError> {
+        match pushed {
+            Err(SendError::Serialize(_)) => self.dropped = self.dropped.saturating_add(1),
+            Err(SendError::Sink) => self.refused = self.refused.saturating_add(1),
+            Ok(()) => {}
         }
         pushed
+    }
+
+    /// A message of `len` bytes the sink would refuse: over the link's limit.
+    fn over_limit(&self, len: usize) -> Result<(), SendError> {
+        if len > self.max_message_len {
+            return Err(SendError::Sink);
+        }
+        Ok(())
     }
 
     fn push_inner<F>(&mut self, kind: u8, ser: F) -> Result<(), SendError>
@@ -637,12 +662,14 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
             };
             return send_blocking(sink, message).map_err(|()| SendError::Sink);
         }
+        let max = self.max_message_len;
         #[cfg(feature = "std")]
         if !self.overflow.is_empty() {
-            return push_owned(&mut self.overflow, self.buf.len(), kind, ser);
+            return push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
         }
         if self.len == 0 && !self.in_band {
             let len = ser_checked(self.buf, ser)?;
+            self.over_limit(len)?;
             self.first = Some((len, kind));
             self.len = len;
             return Ok(());
@@ -652,6 +679,9 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
             return Err(too_long());
         };
         let len = ser_checked(free, ser)?;
+        if len > max {
+            return Err(SendError::Sink);
+        }
         *header = header_of(len, kind)?;
         self.len += QUEUE_HEADER_LEN + len;
         Ok(())
@@ -659,12 +689,11 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
 
     /// A message serialized elsewhere: with `std` one longer than what is left goes to the overflow.
     fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
-        #[cfg(feature = "std")]
-        if self.sink.is_none() && !self.in_band && !self.fits(message.len()) {
-            return push_owned(&mut self.overflow, message.len(), kind, |b| {
-                copy_into(message, b)
-            });
-        }
+        let pushed = self.push_bytes_inner(kind, message);
+        self.count(pushed)
+    }
+
+    fn push_bytes_inner(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
         if let Some(sink) = self.sink.as_deref_mut() {
             let message = QueuedEvent {
                 bytes: message,
@@ -672,7 +701,15 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
             };
             return send_blocking(sink, message).map_err(|()| SendError::Sink);
         }
-        self.push(kind, |b| copy_into(message, b))
+        self.over_limit(message.len())?;
+        #[cfg(feature = "std")]
+        if !self.in_band && !self.fits(message.len()) {
+            let max = self.max_message_len;
+            return push_owned(&mut self.overflow, message.len(), max, kind, |b| {
+                copy_into(message, b)
+            });
+        }
+        self.push_inner(kind, |b| copy_into(message, b))
     }
 }
 
@@ -704,14 +741,24 @@ where
 
 /// `ser` behind a header at the end of `overflow`, with up to `room` bytes.
 #[cfg(feature = "std")]
-fn push_owned<F>(overflow: &mut Vec<u8>, room: usize, kind: u8, ser: F) -> Result<(), SendError>
+fn push_owned<F>(
+    overflow: &mut Vec<u8>,
+    room: usize,
+    max: usize,
+    kind: u8,
+    ser: F,
+) -> Result<(), SendError>
 where
     F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
     let start = overflow.len();
     overflow.resize(start + QUEUE_HEADER_LEN + room, 0);
-    let pushed = ser_checked(&mut overflow[start + QUEUE_HEADER_LEN..], ser)
-        .and_then(|len| Ok((len, header_of(len, kind)?)));
+    let pushed = ser_checked(&mut overflow[start + QUEUE_HEADER_LEN..], ser).and_then(|len| {
+        if len > max {
+            return Err(SendError::Sink);
+        }
+        Ok((len, header_of(len, kind)?))
+    });
     match pushed {
         Ok((len, header)) => {
             overflow[start..start + QUEUE_HEADER_LEN].copy_from_slice(&header);
@@ -1070,6 +1117,28 @@ mod tests {
             ]
         );
         assert!(buffer.is_empty());
+    }
+
+    /// A message over the link's limit is refused when it is sent, so that a handler can still answer with an error,
+    /// instead of later in a drain (CLT-55, SRV-66).
+    #[test]
+    fn message_over_the_limit_refused_when_sent() {
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf).max_message_len(6);
+        let mut queue = buffer.queue();
+        assert_eq!(
+            queue.send_reply_bytes_blocking(Priority::NORMAL, &[2; 100]),
+            Err(SendError::Sink),
+            "longer than the buffer"
+        );
+        assert_eq!(
+            queue.send_with_blocking(|b| copy_into(&[3; 7], b)),
+            Err(SendError::Sink),
+            "fits the buffer"
+        );
+        queue.send_with_blocking(|b| copy_into(&[4; 6], b)).unwrap();
+        assert_eq!((buffer.refused(), buffer.dropped()), (2, 0));
+        assert_eq!(collect(&buffer), [(vec![4u8; 6], None)]);
     }
 
     /// What a sink was asked to send, `None` for a plain event.

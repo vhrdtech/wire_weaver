@@ -246,12 +246,15 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                 if let Some((kind, message)) = self.rx.message() {
                     match self.link.handle_message(now, kind, message) {
                         Some(Received::Data(request)) => {
+                            // a reply over the link's limit is refused when sent: the call is answered with an error
+                            let max_message_len = self.link.agreed_max_message_len();
                             let mut sink = Sink {
                                 link: &mut self.link,
                                 tx: &mut self.tx,
                                 clock: &self.clock,
                             };
-                            let events = EventBuffer::new(&mut *self.event_scratch);
+                            let events = EventBuffer::new(&mut *self.event_scratch)
+                                .max_message_len(max_message_len);
                             process_request(
                                 &events,
                                 &mut sink,

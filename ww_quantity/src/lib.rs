@@ -933,8 +933,8 @@ fn parse_name(s: &str, depth: usize) -> Result<(DynUnit, &str), String> {
 /// A quantity written as text, `3300 mV`, `3.3 V`, `-5 V`, `1.2e-4 N·m/(rad/s)`: a number, then the unit's symbol with
 /// a prefix in front of it or none. Spaces don't matter, `*` stands for `·` and `u` for `µ`. `unit` is the unit the
 /// value must be in (a `Quantity<U>`), the number alone is in the unit itself; `None` (an `AnyQuantity`) takes any
-/// named unit of `ww_si` by its symbol. Integers are stored as `i32` (`i64` when larger), other numbers as `f32` when
-/// that keeps the number as written, else `f64`.
+/// named unit of `ww_si` by its symbol. Integers are stored as `i32` (`i64`, `u64`, `i128` or `u128` when larger),
+/// other numbers as `f32` when that keeps the number as written, else `f64`.
 pub fn parse_quantity(text: &str, unit: Option<&DynUnit>) -> Result<DynQuantity, String> {
     parse_quantity_in(text, unit, None)
 }
@@ -1095,6 +1095,16 @@ fn number_value(text: &str) -> Option<NumericValue> {
             Ok(i) => NumericValue::I32(i),
             Err(_) => NumericValue::I64(i),
         });
+    }
+    // past i64: still exact, a `u64` counter's top half or an `i128`
+    if let Ok(i) = text.parse::<u64>() {
+        return Some(NumericValue::U64(i));
+    }
+    if let Ok(i) = text.parse::<i128>() {
+        return Some(NumericValue::I128(i));
+    }
+    if let Ok(i) = text.parse::<u128>() {
+        return Some(NumericValue::U128(i));
     }
     let f: f64 = text.parse().ok()?;
     // f32, the storage every device has, when its shortest text is the same number

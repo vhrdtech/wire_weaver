@@ -332,3 +332,11 @@ fn scaled_arguments() {
     assert_eq!(json, json!({"delay": "2 s"}));
     assert_eq!(codec.args_from_json(&json, args).unwrap(), values);
 }
+
+#[test]
+fn integers_past_i64_read_back() {
+    assert_eq!(
+        read("uptime", Fixed::<Second, Micro, u64>::new(u64::MAX)),
+        json!("18446744073709551615 µs")
+    );
+}

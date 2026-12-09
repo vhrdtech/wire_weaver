@@ -940,11 +940,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`NoopRawMutex` in thread mode, `CriticalSectionRawMutex` for a `Send` future, also on thumbv6m) guards only the
   queue's bookkeeping; `just queue-guard` fails when a thread-mode async firmware links a lock or a blocking sink. A
   message over the link's limit (`max_message_len`) is refused when sent, a module slot's reply is answered as
-  `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second medium costs 3144 B instead of 4112 B at `fw-z` and
-  5456 B instead of 6092 B at `fw-3`; one medium grows 1620 B at `fw-z` (1832 B on thumbv6m) and 2412 B at `fw-3`,
-  mostly `serve`'s send path per medium. A large server (Portwright, thumbv6m `fw-z`): a second medium 3920 B instead of
-  24424 B, one medium +1424 B; `calc.wasm` +1074 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +18
-  instructions at `fw-z` and +15 at `fw-3` sync, +158 and +136 `use_async`; the futures 504 → 660 B (dispatcher 520 B
+  `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second medium costs 3060 B instead of 4112 B at `fw-z` and
+  5240 B instead of 6092 B at `fw-3`; one medium grows 1412 B at `fw-z` (1576 B on thumbv6m) and 2280 B at `fw-3`,
+  mostly `serve`'s send path per medium. A large server (Portwright, thumbv6m `fw-z`): a second medium 4112 B instead of
+  24424 B, one medium +1480 B; `calc.wasm` +932 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +15
+  instructions at `fw-z` and +14 at `fw-3` sync, +130 and +112 `use_async`; the futures 504 → 660 B (dispatcher 520 B
   and `serve` around it), the serving task's frame 896 → 1120 B. Pointers:
   [docs](docs/api/methods.md#events-sent-while-a-request-is-served), `wire_weaver_client` `flush_e2e_tests`
   `deferred_reply_from_a_handler_keeps_its_priority`, `wire_weaver` `context` tests.

@@ -60,6 +60,11 @@ ww_si = { workspace = true, optional = true, features = ["time"] }
 ww_trace_context = { workspace = true, default-features = false }
 ww_version = { workspace = true, default-features = false }
 
+# a target without compare-and-swap (thumbv6m, riscv32i) takes it in a critical section, as firmware's statics do:
+# the firmware links an implementation (cortex-m `critical-section-single-core`, embassy's)
+[target.'cfg(not(target_has_atomic = "8"))'.dependencies]
+portable-atomic = { workspace = true, features = ["critical-section"] }
+
 [dev-dependencies]
 # block_on for the async drain of EventQueue in unit tests
 futures-lite = { workspace = true }

@@ -64,8 +64,9 @@ This covers [[method]] returns, [[property]] reads and the deferred `<method>_se
 the over-limit error when the [[sink]] refuses the reply. Three cases stay bound by a fixed buffer:
 
 - An item of a [multi request](multi_requests.md) goes into the one reply the [[request]] shares, in `scratch`.
-- A deferred reply or [[event]] a handler sends through `cx` waits in `event_scratch` until its [[request]] is
-  served (`EventQueue`), so a long one has to fit there. One sent later through `Server::sink()` doesn't.
+- An [[event]] a handler sends through `cx` goes through `event_scratch`, sent on whenever the next one doesn't fit
+  (`EventBuffer::serve`), so each has to fit there. A deferred reply longer than `event_scratch` is kept on the heap
+  until it is sent, and one sent later through `Server::sink()` isn't bound by it.
 - A [[stream]] item goes through `event_scratch`, as it does in a `no_alloc` server.
 
 ## Result sets

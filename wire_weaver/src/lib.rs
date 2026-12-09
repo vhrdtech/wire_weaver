@@ -14,6 +14,9 @@ pub mod by_path;
 pub mod call;
 mod call_context;
 mod context;
+// only its `critical-section` feature: spin's atomics on a target without compare-and-swap
+#[cfg(not(target_has_atomic = "8"))]
+use portable_atomic as _;
 mod disconnect_reason;
 #[cfg(feature = "std")]
 pub mod forward;
@@ -33,8 +36,8 @@ pub use call_context::{
     TraceFlags, TraceId, Uid,
 };
 pub use context::{
-    BlockingEventOut, BlockingMessageSink, Context, EventBuffer, EventOut, EventQueue, EventWriter,
-    MessageSink, QueuedEvent, ReplyTo, SendError,
+    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
+    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, QueuedEvent, ReplyTo, SendError,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use priority::Priority;
@@ -68,9 +71,10 @@ pub mod prelude {
     pub use crate::valid_indices::ValidIndicesOwned;
     pub use crate::ww_unimplemented;
     pub use crate::{
-        BlockingEventOut, BlockingMessageSink, CallContext, Context, EventBuffer, EventOut,
-        EventQueue, EventWriter, MessageSink, Priority, QueuedEvent, ReplyTo, SendError,
-        WireWeaverApiBackend, WireWeaverAsyncApiBackend, WireWeaverSharedApiBackend,
+        BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink,
+        CallContext, Context, EventBuffer, EventOut, EventQueue, EventWriter, MessageSink,
+        Priority, QueuedEvent, ReplyTo, SendError, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
+        WireWeaverSharedApiBackend,
     };
     pub use ww_api::prelude::*;
 }
@@ -159,7 +163,7 @@ pub trait WireWeaverApiBackend {
     /// [WireWeaverAsyncApiBackend::process_bytes].
     fn process_bytes<'a>(
         &mut self,
-        out: &mut EventQueue<'_>,
+        out: &mut BlockingEventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

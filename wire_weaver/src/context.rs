@@ -285,13 +285,21 @@ const QUEUE_PLAIN_EVENT: u8 = 0xFF;
 /// A deferred reply keeps its request's priority, so an urgent one is still flushed at once (SRV-42). With `std`, a
 /// reply longer than the buffer ([EventOut::send_reply_bytes], CLT-55) goes to an owned overflow, sent in order after
 /// the messages before it.
-pub struct EventBuffer<'b> {
+///
+/// `S` is the type of a [with_blocking_sink](Self::with_blocking_sink) sink. The default, `Send`, keeps a server's
+/// future holding a queue `Send`; a sync server ([crate::WireWeaverApiBackend]) takes a [BlockingEventBuffer], whose
+/// sink need not be `Send`.
+pub struct EventBuffer<'b, S: ?Sized = dyn BlockingMessageSink + Send + 'b> {
     // a try-lock, never contended: a send runs while the dispatcher is polled, a drain while it is not; `Sync`, so
-    // that a server's future holding a queue stays `Send`
-    state: spin::Mutex<QueueState<'b>>,
+    // that a server's future holding a queue stays `Send`, also on a target without compare-and-swap (thumbv6m), where
+    // portable-atomic takes the lock in a critical section
+    state: spin::Mutex<QueueState<'b, S>>,
 }
 
-struct QueueState<'b> {
+/// The [EventBuffer] of a sync server: its blocking sink need not be `Send`.
+pub type BlockingEventBuffer<'b> = EventBuffer<'b, dyn BlockingMessageSink + 'b>;
+
+struct QueueState<'b, S: ?Sized> {
     buf: &'b mut [u8],
     /// Bytes of `buf` the queued messages take.
     len: usize,
@@ -305,7 +313,7 @@ struct QueueState<'b> {
     wants_drain: bool,
     dropped: u32,
     refused: u32,
-    sink: Option<&'b mut (dyn BlockingMessageSink + Send + 'b)>,
+    sink: Option<&'b mut S>,
     /// Messages after one longer than `buf`, each behind its header.
     #[cfg(feature = "std")]
     overflow: Vec<u8>,
@@ -342,19 +350,46 @@ impl<'b> EventBuffer<'b> {
         Self::with(buf, true, None)
     }
 
+    /// The first message of `bytes`, the start of an [in_band](Self::in_band) buffer
+    /// ([queued_bytes](Self::queued_bytes) of it), and the rest after it; `None` at the end, or when `bytes` ends
+    /// inside a message.
+    pub fn first_entry(bytes: &[u8]) -> Option<(QueuedEvent<'_>, &[u8])> {
+        let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
+        let [l0, l1, l2, l3, kind] = *header;
+        let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
+        let (bytes, tail) = tail.split_at_checked(len)?;
+        Some((
+            QueuedEvent {
+                bytes,
+                reply: reply_of(kind),
+            },
+            tail,
+        ))
+    }
+}
+
+impl<'b> BlockingEventBuffer<'b> {
     /// Each message goes to `sink` as soon as it is serialized into `buf`.
     pub fn with_blocking_sink(
         buf: &'b mut [u8],
-        sink: &'b mut (dyn BlockingMessageSink + Send + 'b),
+        sink: &'b mut (dyn BlockingMessageSink + 'b),
     ) -> Self {
         Self::with(buf, false, Some(sink))
     }
 
-    fn with(
-        buf: &'b mut [u8],
-        in_band: bool,
-        sink: Option<&'b mut (dyn BlockingMessageSink + Send + 'b)>,
-    ) -> Self {
+    /// [EventBuffer::new] for a sync server.
+    pub fn new_blocking(buf: &'b mut [u8]) -> Self {
+        Self::with(buf, false, None)
+    }
+
+    /// [EventBuffer::in_band] for a sync server.
+    pub fn in_band_blocking(buf: &'b mut [u8]) -> Self {
+        Self::with(buf, true, None)
+    }
+}
+
+impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
+    fn with(buf: &'b mut [u8], in_band: bool, sink: Option<&'b mut S>) -> Self {
         EventBuffer {
             state: spin::Mutex::new(QueueState {
                 buf,
@@ -373,7 +408,7 @@ impl<'b> EventBuffer<'b> {
     }
 
     /// The handle a dispatcher sends through.
-    pub fn queue(&'b self) -> EventQueue<'b> {
+    pub fn queue(&'b self) -> EventQueue<'b, S> {
         EventQueue { buffer: self }
     }
 
@@ -421,23 +456,6 @@ impl<'b> EventBuffer<'b> {
         entries_of(s.buf.get(..s.len).unwrap_or_default(), s.first).for_each(&mut f);
         #[cfg(feature = "std")]
         entries_of(&s.overflow, None).for_each(&mut f);
-    }
-
-    /// The first message of `bytes`, the start of an [in_band](Self::in_band) buffer
-    /// ([queued_bytes](Self::queued_bytes) of it), and the rest after it; `None` at the end, or when `bytes` ends
-    /// inside a message.
-    pub fn first_entry(bytes: &[u8]) -> Option<(QueuedEvent<'_>, &[u8])> {
-        let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
-        let [l0, l1, l2, l3, kind] = *header;
-        let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
-        let (bytes, tail) = tail.split_at_checked(len)?;
-        Some((
-            QueuedEvent {
-                bytes,
-                reply: reply_of(kind),
-            },
-            tail,
-        ))
     }
 
     /// Run `dispatch`, the dispatcher's future sending to this buffer's [queue](Self::queue), and drain the buffer
@@ -559,7 +577,7 @@ impl<'b> EventBuffer<'b> {
 
     fn with_state(
         &self,
-        f: impl FnOnce(&mut QueueState<'b>) -> Result<(), SendError>,
+        f: impl FnOnce(&mut QueueState<'b, S>) -> Result<(), SendError>,
     ) -> Result<(), SendError> {
         // only `drain` holds the state across an await, and it takes the buffer out first
         let mut s = self.state.try_lock().ok_or(SendError::Sink)?;
@@ -567,7 +585,7 @@ impl<'b> EventBuffer<'b> {
     }
 }
 
-impl QueueState<'_> {
+impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
     fn has_queued(&self) -> bool {
         #[cfg(feature = "std")]
         if !self.overflow.is_empty() {
@@ -745,18 +763,21 @@ fn send_blocking(
 }
 
 /// What a server's dispatcher sends its events to: a handle to an [EventBuffer] ([EventBuffer::queue]).
-pub struct EventQueue<'q> {
-    buffer: &'q EventBuffer<'q>,
+pub struct EventQueue<'q, S: ?Sized = dyn BlockingMessageSink + Send + 'q> {
+    buffer: &'q EventBuffer<'q, S>,
 }
 
-impl<'q> EventQueue<'q> {
+/// The [EventQueue] of a sync server ([crate::WireWeaverApiBackend]): its blocking sink need not be `Send`.
+pub type BlockingEventQueue<'q> = EventQueue<'q, dyn BlockingMessageSink + 'q>;
+
+impl<'q, S: ?Sized> EventQueue<'q, S> {
     /// The buffer behind the handle.
-    pub fn buffer(&self) -> &'q EventBuffer<'q> {
+    pub fn buffer(&self) -> &'q EventBuffer<'q, S> {
         self.buffer
     }
 }
 
-impl EventOut for EventQueue<'_> {
+impl<S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, S> {
     async fn send_with<F>(&mut self, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
@@ -784,7 +805,7 @@ impl EventOut for EventQueue<'_> {
     }
 }
 
-impl BlockingEventOut for EventQueue<'_> {
+impl<S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, S> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,

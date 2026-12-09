@@ -79,7 +79,7 @@ impl<'a, P: PacketSink> Server<'a, P> {
     }
 }
 
-impl<'a, P: PacketSink + Send, M: Copy> Server<'a, P, M> {
+impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2> {
         Server {
@@ -268,9 +268,7 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
-    ) where
-        P: Send,
-    {
+    ) {
         let Scratch {
             reply: scratch,
             event: event_scratch,

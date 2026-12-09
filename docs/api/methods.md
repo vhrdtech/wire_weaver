@@ -115,12 +115,17 @@ With `use_async = false`, `ww_codegen!` generates a blocking implementation. Its
 
 ### Events sent while a request is served
 
-On both `ww_device` servers, async and blocking, the [[events]] a handler sends through `cx` wait in a queue
-(`EventQueue`, in the event scratch buffer) and go out after the dispatcher returns, before the reply. A deferred
-reply keeps its [[request]]'s priority there: an urgent one is flushed at once. The dispatcher sees this one queue type
-whatever the medium, so a firmware serving several media compiles it once. The event scratch buffer limits what one
-request may send: an event past its room fails with `SendError::Serialize`. Updates sent outside of a request, through
-`Server::sink()`, don't go through the queue.
+On both `ww_device` servers the [[events]] a handler sends through `cx` go through one queue type (`EventQueue`, in
+the event scratch buffer), whatever the medium, so a firmware serving several media compiles the dispatcher once. They
+all go out before the reply. The async server runs the dispatcher in `EventBuffer::serve`: when an event doesn't fit
+what the buffer has left, the handler waits while the buffer is sent into the medium, so a slow medium holds the
+handler back and each event may take the whole buffer. Its queue is `Send`, also on a target without compare-and-swap
+(thumbv6m, through `portable-atomic`'s critical section), so the server may run from an interrupt executor. The
+blocking server sends each event as it is written (`BlockingEventQueue`, `EventBuffer::with_blocking_sink`), into a
+medium that need not be `Send`. A deferred reply keeps its [[request]]'s priority: an urgent one is flushed at
+once. An event longer than the event scratch buffer fails with `SendError::Serialize`; under `std` a deferred reply
+that long is kept on the heap until it is sent. Updates sent outside of a request, through `Server::sink()`, don't go
+through the queue.
 
 ### Handler context
 

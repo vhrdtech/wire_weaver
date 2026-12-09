@@ -65,7 +65,7 @@ impl WireWeaverApiBackend for Calc {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut wire_weaver::EventQueue<'_>,
+        out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

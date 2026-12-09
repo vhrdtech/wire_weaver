@@ -1878,6 +1878,7 @@ version = "0.6.0"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
+ "portable-atomic",
  "shrink_wrap",
  "spin",
  "ww_api",

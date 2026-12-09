@@ -27,7 +27,8 @@ use shrink_wrap::{BufReader, RefVec};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
-    BlockingEventOut, Context, EventBuffer, EventOut, EventQueue, Priority, WireWeaverApiBackend,
+    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, Context, EventBuffer, EventOut,
+    Priority, WireWeaverApiBackend,
 };
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
@@ -173,9 +174,9 @@ impl<'b> Outbox<'b> {
     }
 
     /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
-    pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut EventQueue<'_>) -> R) -> R {
+    pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R) -> R {
         let free = self.buf.get_mut(self.written..).unwrap_or_default();
-        let buffer = EventBuffer::in_band(free);
+        let buffer = BlockingEventBuffer::in_band_blocking(free);
         let result = f(&mut buffer.queue());
         self.written += buffer.queued_bytes();
         self.dropped = self.dropped.saturating_add(buffer.dropped());

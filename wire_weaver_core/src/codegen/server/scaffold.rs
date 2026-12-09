@@ -649,7 +649,7 @@ impl Scaffold<'_> {
             self.handlers,
             "/// A request under the API mounted at `{}`: send it on with `request.path`, or answer `Unavailable`.\n\
              {}fn {name}_request(&mut self, {}{}request: ww_client_server::mount::MountRequest<'_, '_>) -> \
-             ww_client_server::mount::MountAnswer {{\n\
+             ww_client_server::mount::MountAnswer<'_> {{\n\
              ww_client_server::mount::MountAnswer::Unavailable\n\
              }}\n",
             mount.ident,

@@ -21,7 +21,7 @@ pub const OUT: usize = 1024;
 pub struct Control {
     /// Loaded at the next poll; `Some(None)` unloads.
     pub next: Option<Option<Loaded>>,
-    /// The slot's counters after its last request or poll.
+    /// The slot's counters after its last poll.
     pub counters: ModuleCounters,
 }
 
@@ -45,10 +45,9 @@ impl Tv {
         &mut self,
         cx: &mut Context<'_, impl EventOut>,
         request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = self.hub.forward(cx, &request).await;
-        self.control.lock().unwrap().counters = self.hub.counters();
-        answer
+    ) -> MountAnswer<'_> {
+        // the answer may borrow the slot's reply: the counters are read at the next poll
+        self.hub.forward(cx, &request).await
     }
 
     fn valid_indices_root_ext(&mut self) -> ValidIndices<'_> {
@@ -68,7 +67,7 @@ impl Tv {
         _cx: &mut Context<'_, impl EventOut>,
         _index_chain: [ResourceIndex; 1],
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 

@@ -18,6 +18,7 @@ The box runs as one process with a [[connection]] per client. The mount table is
 
 - `presence` is always a getter, whatever the `property_model`. It is observable, and the box calls `mark_changed_hub_presence()` when a [[backend]] comes or goes.
 - `hub_request` gets a `MountRequest`: the request as it arrived, and `path`, the part below `api`. The forwarder sends it on and returns `MountAnswer::Forwarded`. The backend's reply then reaches the [[client]] under the request's own seq.
+- `MountAnswer::Replied` hands back a reply the backend gave at once, a whole [[event]]: it goes out as the request's own reply, so it needs no room in the server's `event_scratch`. A [[mount module]] slot answers this way.
 - `MountAnswer::Unavailable` answers the request at once with `ErrorKind::Unavailable`, the answer a client sees from an empty slot.
 - A request in a [[multi request]] below a slot is refused with `OperationNotSupported` before the handler runs.
 

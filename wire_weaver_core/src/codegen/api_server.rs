@@ -884,6 +884,8 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
                         WrAction::Deferred => {
                             Ok(&[])
                         }
+                        // a mount slot's reply, written whole over the started one
+                        WrAction::Whole => wr.finish_and_take(),
                         WrAction::Failed(e) => Err(e),
                     }
                 }
@@ -1603,6 +1605,8 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
                             // TODO(CLT-15): a deferred answer inside a multi request, the handler answers later with
                             // the multi request's seq, which the host doesn't expect
                             WrAction::Deferred => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
+                            // a mount slot refuses a request in a multi request before it could answer whole
+                            WrAction::Whole => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
                             action => action,
                         }
                     }
@@ -1610,7 +1614,7 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
                 };
                 let is_ok = match action {
                     WrAction::WrittenOk | WrAction::Acknowledged => true,
-                    WrAction::WrittenErr | WrAction::Deferred => false,
+                    WrAction::WrittenErr | WrAction::Deferred | WrAction::Whole => false,
                     WrAction::Failed(_) => {
                         overflow = true;
                         break;
@@ -2421,6 +2425,7 @@ fn handle_mount(
     let request_fn = Ident::new(&format!("{prefixed}_request"), Span::call_site());
     let es_unavailable = item_err_seq("mount", "HANDLER");
     let es_multi = item_err_seq("mount", "IN_MULTI");
+    let es_reply = item_err_seq("mount", "REPLY");
     let es_path = fixed_err_seq("LEVEL_BAD_PATH");
     let es_level = fixed_err_seq("LEVEL_NOT_SUPPORTED");
     let slot_arms = |index_chain: IndexChain| {
@@ -2459,6 +2464,9 @@ fn handle_mount(
                                 ww_err(wr, d, #es_unavailable, ErrorKindDiscriminants::Unavailable)
                             }
                             ww_client_server::mount::MountAnswer::Forwarded => WrAction::Deferred,
+                            ww_client_server::mount::MountAnswer::Replied(event) => {
+                                ww_client_server::dispatch::whole_event(wr, d, event, #es_reply)
+                            }
                         }
                     }
                     _ => ww_err(wr, d, #es_path, ErrorKindDiscriminants::BadPath),

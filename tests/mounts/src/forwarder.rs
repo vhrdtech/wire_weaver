@@ -218,7 +218,7 @@ pub mod tv {
             &mut self,
             cx: &mut Context<'_, impl EventOut>,
             request: MountRequest<'_, '_>,
-        ) -> MountAnswer {
+        ) -> MountAnswer<'_> {
             self.forwarder.forward(cx.call(), &request)
         }
 
@@ -239,7 +239,7 @@ pub mod tv {
             cx: &mut Context<'_, impl EventOut>,
             _index_chain: [ResourceIndex; 1],
             request: MountRequest<'_, '_>,
-        ) -> MountAnswer {
+        ) -> MountAnswer<'_> {
             self.forwarder.forward(cx.call(), &request)
         }
 

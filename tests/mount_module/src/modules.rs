@@ -165,7 +165,7 @@ impl TvModule {
         &mut self,
         _cx: &mut Context<'_, impl BlockingEventOut>,
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 
@@ -186,7 +186,7 @@ impl TvModule {
         _cx: &mut Context<'_, impl BlockingEventOut>,
         _index_chain: [ResourceIndex; 1],
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 

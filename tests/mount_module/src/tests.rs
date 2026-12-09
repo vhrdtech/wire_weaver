@@ -480,3 +480,48 @@ fn own_traits_are_known_to_the_tv() {
     };
     assert!(!crate::tv::api_impl::has_global_trait(&absolute));
 }
+
+/// The module's reply to a forwarded request is the request's own reply, not an event: it needs no room in the
+/// server's event buffer, so a reply longer than a `no_std` server's `event_scratch` (no overflow there) still gets
+/// out, after the module's events.
+#[tokio::test]
+async fn a_slot_reply_needs_no_event_room() {
+    let mut tv = crate::tv::Tv {
+        hub: Box::new(ww_device::mount::ModuleSlot::new()),
+        control: Arc::new(Mutex::new(Control::default())),
+        valid: vec![],
+        observe: crate::tv::api_impl::ObserveState::new(Default::default()),
+        started: std::time::Instant::now(),
+    };
+    let (hub, _) = hub_module();
+    assert!(tv.hub.load(hub).is_ok(), "the hub module loads");
+    let request = RequestOwned {
+        seq: UVlq32Backfill(7),
+        priority: ww_client_server::Priority::NORMAL.to_wire(),
+        context: None,
+        path_kind: PathKindOwned::Absolute {
+            path: path(&[HUB, API, ADD]),
+        },
+        kind: add_args(2, 3),
+    }
+    .to_ww_bytes_owned()
+    .unwrap();
+    let mut events = [0u8; 2];
+    // every header in the buffer and no overflow, as on `no_std`
+    let buffer = wire_weaver::EventBuffer::in_band(&mut events);
+    let mut scratch = [0u8; 64];
+    let reply = tv
+        .process_request_bytes(&request, &mut scratch, &mut buffer.queue(), ())
+        .await
+        .expect("answered")
+        .to_vec();
+    assert!(buffer.is_empty(), "the reply went through the event buffer");
+    assert_eq!(buffer.dropped(), 0);
+    assert!(reply.len() > 2, "{reply:?}");
+    let event = ww_client_server::Event::from_ww_bytes(&reply).unwrap();
+    assert_eq!(event.seq.0, 7);
+    let Ok(ww_client_server::EventKind::Value { data }) = event.result else {
+        panic!("{:?}", event.result);
+    };
+    assert_eq!(u32::from_ww_bytes(data.0).unwrap(), 5);
+}

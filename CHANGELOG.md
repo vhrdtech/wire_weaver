@@ -19,7 +19,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Hosts find the bundle of a device with introspection off by API hash (INT-22); see `ww_snapshots`, `wire_weaver_client`.
 - Local traits hand out mount slots as views, requests by path, gated by `Authorized` (CLT-87); see `wire_weaver`.
 - Local traits take counted, reliable and batched streams, resumed by cursor and served by `serve_trait` (CLT-77); see `wire_weaver_core`, `wire_weaver_server`.
-- Breaking: one dispatcher for every medium; backends' `process_bytes` take `&mut EventQueue`, which keeps reply priority (SRV-66); see `wire_weaver`, `ww_device`.
+- Breaking: one dispatcher for every medium; events go out while it runs; mount slots answer `Replied` (SRV-66); see `wire_weaver`, `ww_device`, `ww_client_server`.
 - Local traits observe `+observe` properties as item streams, served by `serve_trait` (CLT-58); see `wire_weaver_core`.
 - `disconnect().asynch()` also waits for the connection's clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - `ww_json::Codec::scaled` writes quantities in the largest exact prefix, `"12.345 s"` (INT-19); see `ww_json`, `ww_quantity`.

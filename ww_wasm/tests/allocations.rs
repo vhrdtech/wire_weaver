@@ -103,10 +103,13 @@ fn allocations_per_call<M: Module>(module: M, calls: u32) -> Vec<usize> {
         let mut out = Discard;
         let mut cx = Context::new(seq, (), &mut out);
         COUNT.with(|c| c.set(Some(0)));
-        let answer = slot.forward_blocking(&mut cx, &mount);
+        let replied = matches!(
+            slot.forward_blocking(&mut cx, &mount),
+            MountAnswer::Replied(_)
+        );
         slot.poll_blocking(&mut out);
         counts.push(COUNT.with(|c| c.replace(None)).unwrap_or(0));
-        assert_eq!(answer, MountAnswer::Forwarded);
+        assert!(replied, "the module answers at once");
         assert!(slot.is_loaded());
     }
     counts

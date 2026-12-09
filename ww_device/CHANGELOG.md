@@ -8,6 +8,7 @@
 
 ### 🚀 Features
 
+- `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `EventQueue`, for the module's `process_bytes` (SRV-66).
 - `mount::ModelModule`, `PropertyTable`, `PropertyRefusal`, `ModelError` (feature `model`): serve a mount slot from a `ww_self` model built at run time, its properties' values in a table (SRV-92).
 - `Server` and `blocking::Server` call the backend's `global_into_mount` before dispatch (SRV-82).
@@ -17,6 +18,7 @@
 
 ### 🐛 Fixes
 
+- `ModuleSlot::forward` returns the module's reply `Replied`, so it needs no room in `event_scratch` (SRV-66).
 - A deferred urgent reply sent from a sync handler goes out at once on the async `Server` (SRV-42, SRV-66).
 - `udp::StdUdpSocket` skips receive errors about one datagram: ICMP `ConnectionRefused`, Windows' too-long datagram (SRV-75).
 - With both `log` and `defmt` on, cargo no longer reports `log` as an unused dependency.

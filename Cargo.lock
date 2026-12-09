@@ -2936,6 +2936,7 @@ dependencies = [
 name = "mounts"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "mount_backend_api",
  "mounts_api",
  "tests_common",
@@ -2956,6 +2957,7 @@ dependencies = [
 name = "mounts_api"
 version = "0.1.0"
 dependencies = [
+ "wire_weaver",
  "ww_api",
  "ww_keyed",
 ]
@@ -3291,6 +3293,14 @@ dependencies = [
  "wire_weaver_evolution",
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "own_tests_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_self",
 ]
 
 [[package]]
@@ -5717,6 +5727,7 @@ version = "0.6.0"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
+ "futures-channel",
  "futures-core",
  "serde_json",
  "shrink_wrap",

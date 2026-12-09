@@ -203,6 +203,17 @@ fn any_quantity_carries_its_unit() {
     assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
 }
 
+/// INT-21: the default of an `AnyQuantity` is a value the codec writes and reads back.
+#[test]
+fn default_any_quantity_writes() {
+    let bundle = quantities();
+    let ty = property(bundle, "sensor");
+    let value = ValueOwned::default(ty, bundle).unwrap();
+    let json = to_json(&value, ty, bundle).unwrap();
+    let back = from_json(&json, ty, bundle).unwrap();
+    assert_eq!(to_json(&back, ty, bundle).unwrap(), json);
+}
+
 #[test]
 fn floats_and_non_finite() {
     assert_eq!(convert("sense", json!("3.3 V")).unwrap(), json!("3300 mV"));

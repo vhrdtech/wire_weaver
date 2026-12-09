@@ -1,0 +1,199 @@
+//! The TV's local trait (CLT-87): a slot is a view of whatever fills it. The generated client's view reaches the
+//! hub mounted in the TV process; a local TV fills its own slot with that view, and `Authorized` asks its hook
+//! with the mounted API's items.
+
+use super::*;
+use futures_lite::StreamExt;
+use mounts_api::LocalTv;
+use wire_weaver::ValidIndicesOwned;
+use wire_weaver::authorize::{Authorized, PayloadKind};
+use wire_weaver::by_path::PathAnswer;
+use wire_weaver::call::{self, ErrorKind, ItemStream};
+use wire_weaver::slot::{MountBackend, MountCell, SlotView};
+use wire_weaver::ww_api::mount::MountNameOwned;
+use ww_keyed::KeyEvent;
+
+use crate::tests::std_client::Client;
+
+// --8<-- [start:slot_impl]
+/// A TV whose hub slot is a cell the program fills; it has no extensions.
+struct LocalTvImpl {
+    hub: Arc<MountCell>,
+}
+
+impl LocalTv for LocalTvImpl {
+    async fn hub(&self, _: &CallContext) -> Result<SlotView<'_>, call::Error> {
+        Ok(SlotView::new(self.hub.clone()))
+    }
+    // --8<-- [end:slot_impl]
+
+    async fn ext(&self, _: &CallContext, _: u32) -> Result<SlotView<'_>, call::Error> {
+        Err(call::Error::unimplemented("no extensions"))
+    }
+
+    async fn ext_valid_indices(&self, _: &CallContext) -> Result<ValidIndicesOwned, call::Error> {
+        Err(call::Error::unimplemented("no extensions"))
+    }
+
+    async fn ext_index_of(
+        &self,
+        _: &CallContext,
+        _: MountNameOwned,
+    ) -> Result<Option<u32>, call::Error> {
+        Ok(None)
+    }
+
+    async fn ext_key(&self, _: &CallContext, _: u32) -> Result<MountNameOwned, call::Error> {
+        Err(call::Error::unimplemented("no extensions"))
+    }
+
+    async fn ext_keys(
+        &self,
+        _: &CallContext,
+    ) -> Result<ItemStream<KeyEvent<u32, MountNameOwned>>, call::Error> {
+        Err(call::Error::unimplemented("no extensions"))
+    }
+
+    async fn mute(&self, _: &CallContext) -> Result<(), call::Error> {
+        Ok(())
+    }
+}
+
+async fn client(tv: &TvProcess) -> Client {
+    Client::config(|c| {
+        c.in_process_path(tv.path.clone())
+            .resolver(tests_common::resolver())
+    })
+    .connect()
+    .await
+    .expect("connect")
+}
+
+fn is_up(presence: &MountPresenceOwned) -> bool {
+    matches!(presence, MountPresenceOwned::Up { .. })
+}
+
+/// The client's `hub(cx)` is a view of the hub the TV mounts: its presence, its model and requests by path.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_clients_slot_view_reaches_the_mounted_hub() {
+    let socket = socket_path("local-view");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/local-view");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let cx = CallContext::default();
+
+    // --8<-- [start:slot_view]
+    let view = LocalTv::hub(&client, &cx).await.expect("the slot's view");
+    assert!(is_up(&view.presence(&cx).await.unwrap()));
+    let api = view.api(&cx).await.unwrap().expect("the hub's model");
+    assert!(api.root.items.iter().any(|item| item.ident == "add"));
+    let sum = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap();
+    assert_eq!(u32::from_ww_bytes(&sum).unwrap(), 3);
+    // --8<-- [end:slot_view]
+    let toggled = view.call(&cx, &[LAMP, TOGGLE], vec![]).await.unwrap();
+    assert!(bool::from_ww_bytes(&toggled).unwrap());
+    let on = view.read(&cx, &[LAMP, ON]).await.unwrap();
+    assert!(bool::from_ww_bytes(&on).unwrap());
+    let PathAnswer::Stream { opened, .. } = view.open(&cx, &[TICKS], vec![]).await.unwrap() else {
+        panic!("the ticks stream opens");
+    };
+    assert!(opened.is_empty(), "a `stream!` has no result");
+    let refused = view
+        .read(&cx, &[LAMP, TOGGLE])
+        .await
+        .expect_err("a method isn't read");
+    assert_ne!(refused.kind(), ErrorKind::Denied);
+
+    hub.stop().await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+/// A local TV fills its slot with the client's view; behind `Authorized`, the view asks the hook before each
+/// request, with the mounted API's items and effects, as the TV's own front does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_authorized_local_slot_asks_the_hook() {
+    let socket = socket_path("local-hook");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/local-hook");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let mounted = client.hub().unwrap().view().await.expect("the view");
+    let mounted: Arc<dyn MountBackend> = Arc::new(mounted);
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let record = seen.clone();
+    let policy = move |_: &CallContext, resource: &Resource<'_>| {
+        let names: Vec<String> = resource
+            .items
+            .unwrap_or_default()
+            .iter()
+            .map(|step: &Step<'_>| step.ident.to_owned())
+            .collect();
+        let mount = resource
+            .mount
+            .map(|m| (m.api_path.to_vec(), m.api.is_some()));
+        let payload = resource
+            .payload
+            .as_ref()
+            .map(|p| (p.kind(), p.bytes().unwrap().into_owned()));
+        record.lock().unwrap().push((names, mount, payload));
+        if resource.effects().contains(ww_self::Effects::EDIT) {
+            Err(Denied::new())
+        } else {
+            Ok(())
+        }
+    };
+    let hook = from_fn(Box::new(policy)
+        as Box<
+            dyn Fn(&CallContext, &Resource<'_>) -> Result<(), Denied> + Send + Sync,
+        >);
+    // --8<-- [start:slot_fill]
+    let cell = Arc::new(MountCell::new());
+    let local = Authorized::new(LocalTvImpl { hub: cell.clone() }, hook);
+    // --8<-- [end:slot_fill]
+    let cx = CallContext::default();
+
+    let view = LocalTv::hub(&local, &cx).await.expect("the slot's view");
+    let mut changes = view.presence_changes(&cx).await.unwrap();
+    let first = soon("the first presence", changes.next()).await;
+    assert!(!is_up(&first.unwrap().unwrap()), "the cell starts empty");
+    let empty = view.read(&cx, &[LAMP, ON]).await.unwrap_err();
+    assert_eq!(empty.kind(), ErrorKind::Unavailable);
+    // --8<-- [start:slot_mount]
+    cell.mount(mounted.clone());
+    // --8<-- [end:slot_mount]
+    let up = soon("the hub's presence", changes.next()).await;
+    assert!(is_up(&up.unwrap().unwrap()));
+
+    seen.lock().unwrap().clear();
+    let denied = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::Denied);
+    let on = view.read(&cx, &[LAMP, ON]).await.unwrap();
+    assert!(!bool::from_ww_bytes(&on).unwrap());
+    assert!(is_up(&view.presence(&cx).await.unwrap()));
+    let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let api = Some((HUB_API.to_vec(), true));
+    // the hook sees a request's arguments as the server's hook does (SRV-93)
+    let args = Some((PayloadKind::Args, add_args(1, 2)));
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            (names(&["hub", "api", "add"]), api.clone(), args),
+            (names(&["hub", "api", "lamp", "on"]), api, None),
+            (names(&["hub", "presence"]), None, None),
+        ]
+    );
+    assert!(
+        hub.hung.2.lock().unwrap().is_empty(),
+        "the denied add never ran"
+    );
+
+    cell.unmount();
+    let gone = soon("the empty slot", changes.next()).await;
+    assert!(!is_up(&gone.unwrap().unwrap()));
+    hub.stop().await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}

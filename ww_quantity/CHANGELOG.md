@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 🐛 Fixes
+
+- `parse_quantity` without a unit reads `5`, `5 %` or `3 ppm` as a ratio, the form a ratio is written in (INT-21).
+
 ### 🚀 Features
 
 - `DynQuantity::scaled` writes a `Fixed` in the largest exact prefix of its unit, `FixedType::scales` and `scaled_example` (INT-19).

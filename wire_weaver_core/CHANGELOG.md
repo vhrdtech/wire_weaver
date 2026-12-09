@@ -8,6 +8,7 @@
 
 - Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
+- Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
 - `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).
 - `Authorized` code gives the hook each call's arguments or written value, encoded only when asked (SRV-93).
@@ -37,6 +38,9 @@
 
 ### 🐛 Fixes
 
+- A `MaxLen`, `ArrayString` or array length takes a const imported by name, by glob or by path (API-75).
+- A type imported through the root's glob re-export from a sibling module resolves; it failed as leading back (API-76).
+- `ww_codegen!(my_api::Trait, ..)` works in `my_api`'s own tests, examples and benches (API-77).
 - `load_crate_inlined` walks the crates a walked dependency names when a signature needs them: `source_bundle!()` on an API with `mount!` no longer fails on `ww_version::FullVersion` (EVO-93).
 - The crate walker reads `shrink_wrap::ArrayString<N>` as a string of at most `N` bytes; it failed on `usize` (EVO-87).
 - A local trait generated in its API crate (`crate :: Api`) names crates reached through a re-export, so `ww_si::Fixed` items compile (CLT-57).
@@ -47,6 +51,7 @@
 
 ### ⚠️ Breaking
 
+- Local implementations of APIs with mount slots implement `<slot>(cx)` and the `mounts!` keyed functions (CLT-87).
 - In a build script the crate walker reads only the script's own package: `load_dep`, `dependency_dir` and a walk reaching a dependency fail with `ww_snapshots::rustc::LeavesBuildScript`, naming `source_bundle!` or `ww_codegen!` (API-14).
 - A local trait whose API has a nested level needs `#[ww_trait(local = "Name")]` on that level's definition (CLT-58).
 - `#[effect(..)]` is required on every method, writable property and sink, on the item or its trait (API-58); the codegen refuses an API without it.

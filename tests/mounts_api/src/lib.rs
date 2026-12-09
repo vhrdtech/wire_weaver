@@ -15,6 +15,26 @@ trait Tv {
     fn mute();
 }
 
+/// `Tv` as a local trait (CLT-87): the slots are `hub(cx)` and `ext(cx, index)`, views of whatever fills them.
+#[cfg(feature = "local")]
+mod local {
+    wire_weaver::ww_codegen!(crate::Tv, local_trait = "Tv");
+}
+#[cfg(feature = "local")]
+pub use local::{Tv as LocalTv, TvDyn};
+
+/// `TvNotSend`, the same without `Send`.
+#[cfg(feature = "local")]
+mod local_not_send {
+    wire_weaver::ww_codegen!(
+        crate::Tv,
+        local_trait = "TvNotSend",
+        local_trait_send = false
+    );
+}
+#[cfg(feature = "local")]
+pub use local_not_send::{TvNotSend, TvNotSendDyn};
+
 /// The doc trait shows the slots as `Mount` and the names of `ext` as a key companion: checked by the compiler.
 #[expect(
     dead_code,

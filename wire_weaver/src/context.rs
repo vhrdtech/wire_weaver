@@ -633,8 +633,70 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let pushed = self.push_inner(kind, ser);
+        #[cfg(feature = "std")]
+        if self.sink.is_none() && !self.overflow.is_empty() {
+            let max = self.max_message_len;
+            let pushed = push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
+            return self.count(pushed);
+        }
+        // only the call of `ser` is generic, so that a dispatcher's many serializers share the rest: a message to the
+        // sink, or the first one, may take the whole buffer (its header is kept aside), the others go behind theirs
+        let start = if self.sink.is_none() && (self.len > 0 || self.in_band) {
+            self.len + QUEUE_HEADER_LEN
+        } else {
+            0
+        };
+        let Some(free) = self.buf.get_mut(start..) else {
+            return self.count(Err(too_long()));
+        };
+        let room = free.len();
+        let len = ser(free);
+        self.finish(kind, start, room, len)
+    }
+
+    /// The rest of a [push](Self::push), after `ser` wrote `len` bytes from `start` of `buf`, which had `room`.
+    fn finish(
+        &mut self,
+        kind: u8,
+        start: usize,
+        room: usize,
+        len: Result<usize, ShrinkWrapError>,
+    ) -> Result<(), SendError> {
+        let pushed = self.finish_inner(kind, start, room, len);
         self.count(pushed)
+    }
+
+    fn finish_inner(
+        &mut self,
+        kind: u8,
+        start: usize,
+        room: usize,
+        len: Result<usize, ShrinkWrapError>,
+    ) -> Result<(), SendError> {
+        let len = len?;
+        // a length past the room it had is a broken writer: refused, never read past
+        if len > room {
+            return Err(too_long());
+        }
+        if let Some(sink) = self.sink.as_deref_mut() {
+            let message = QueuedEvent {
+                bytes: self.buf.get(..len).unwrap_or_default(),
+                reply: reply_of(kind),
+            };
+            return send_blocking(sink, message).map_err(|()| SendError::Sink);
+        }
+        self.over_limit(len)?;
+        if start != 0 {
+            let header = header_of(len, kind)?;
+            if let Some(h) = self.buf.get_mut(self.len..start) {
+                h.copy_from_slice(&header);
+            }
+            self.len = start + len;
+        } else {
+            self.first = Some((len, kind));
+            self.len = len;
+        }
+        Ok(())
     }
 
     fn count(&mut self, pushed: Result<(), SendError>) -> Result<(), SendError> {
@@ -654,67 +716,28 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
         Ok(())
     }
 
-    fn push_inner<F>(&mut self, kind: u8, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
-        #[cfg(feature = "std")]
-        if self.sink.is_none() && !self.overflow.is_empty() {
-            let max = self.max_message_len;
-            return push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
-        }
-        // one call of `ser`, so that it is inlined into each send of a dispatcher: a message to the sink, or the
-        // first one, may take the whole buffer (its header is kept aside), the others go behind their header
-        let behind = self.sink.is_none() && (self.len > 0 || self.in_band);
-        let start = if behind { self.len + QUEUE_HEADER_LEN } else { 0 };
-        let Some(free) = self.buf.get_mut(start..) else {
-            return Err(too_long());
-        };
-        let len = ser_checked(free, ser)?;
-        if let Some(sink) = self.sink.as_deref_mut() {
-            let message = QueuedEvent {
-                bytes: self.buf.get(..len).unwrap_or_default(),
-                reply: reply_of(kind),
-            };
-            return send_blocking(sink, message).map_err(|()| SendError::Sink);
-        }
-        self.over_limit(len)?;
-        if behind {
-            let header = header_of(len, kind)?;
-            if let Some(h) = self.buf.get_mut(self.len..start) {
-                h.copy_from_slice(&header);
-            }
-            self.len = start + len;
-        } else {
-            self.first = Some((len, kind));
-            self.len = len;
-        }
-        Ok(())
-    }
-
     /// A message serialized elsewhere: with `std` one longer than what is left goes to the overflow.
     fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
-        let pushed = self.push_bytes_inner(kind, message);
-        self.count(pushed)
-    }
-
-    fn push_bytes_inner(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
         if let Some(sink) = self.sink.as_deref_mut() {
             let message = QueuedEvent {
                 bytes: message,
                 reply: reply_of(kind),
             };
-            return send_blocking(sink, message).map_err(|()| SendError::Sink);
+            let sent = send_blocking(sink, message).map_err(|()| SendError::Sink);
+            return self.count(sent);
         }
-        self.over_limit(message.len())?;
+        if let Err(e) = self.over_limit(message.len()) {
+            return self.count(Err(e));
+        }
         #[cfg(feature = "std")]
         if !self.in_band && !self.fits(message.len()) {
             let max = self.max_message_len;
-            return push_owned(&mut self.overflow, message.len(), max, kind, |b| {
+            let pushed = push_owned(&mut self.overflow, message.len(), max, kind, |b| {
                 copy_into(message, b)
             });
+            return self.count(pushed);
         }
-        self.push_inner(kind, |b| copy_into(message, b))
+        self.push(kind, |b| copy_into(message, b))
     }
 }
 
@@ -732,6 +755,7 @@ fn header_of(len: usize, kind: u8) -> Result<[u8; QUEUE_HEADER_LEN], SendError> 
 }
 
 /// `ser` into `buf`; a length past the room it had is a broken writer: refused, never read past.
+#[cfg(feature = "std")]
 fn ser_checked<F>(buf: &mut [u8], ser: F) -> Result<usize, SendError>
 where
     F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,

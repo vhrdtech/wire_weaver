@@ -61,9 +61,39 @@ The server gets the hook together with the API's model, which gives the hook eac
   `keyed!` item, all `read`. `items` is `None` without the model; `resource.item()` is the last step and
   `resource.effects()` its effects.
 - `api`: the model, for what the steps leave out. `api.item_chain(path)` gives the items' kinds and types.
+- `payload`: what the request carries to its item, see [What a request carries](#what-a-request-carries).
 
 A hook that names what it allows and answers `Denied` to the rest denies by default, also for items added to the API
 later. Without `authorize`, every request runs.
+
+## What a request carries
+
+`Resource::payload` holds the bytes a [[request]] carries to its item: a [[method]]'s or a [[stream]] function's
+arguments (`PayloadKind::Args`), the value a [[property]] write sets (`Value`), or an item written to a sink (`Item`).
+A read, an observe and a [[multi request]] carry nothing. The hook gets the bytes as the request has them, borrowed
+from it. Nothing is copied or decoded while the hook doesn't ask.
+
+`Resource::payload_text(text_bytes_max)` (feature `json` of `wire_weaver`) reads them by the API's model and gives
+compact ww_json text: an object of the arguments by name, or the value written. Text longer than `text_bytes_max`
+is cut at a character boundary and marked `cut`, so a question to a person or an audit line stays short. The job
+queue's hook writes down what each edit carries, and refuses a payload it can't read:
+
+```rust
+--8<-- "examples/job_queue/src/tests.rs:arguments"
+```
+
+```text
+--8<-- "docs/generated/job_queue/arguments.txt"
+```
+
+The text needs the model: the server's (`Server::authorize`'s second argument), or a [[mounted]] API's below a slot
+(`Resource::item_model` picks it). Without one, `payload_text` answers `PayloadTextError::NoModel`. The model is
+read as given, prepared as a client prepares a device's: a type of another crate needs its definition in-line, and
+generic types instantiated. The job queue puts back exact_units' definitions from its API crate's `source_bundle!()`
+and runs `ww_self::generics::prepare`. A [[mounted]] API's model comes as its backend sends it, unless the learner
+given to `Mounts::learn_with` prepares it, as `wire_weaver_client::inline_known` does. Bytes that
+don't decode as the item's type, as from a client of another version, are a `Decode` error. A hook that shows the
+arguments to a person refuses then, rather than ask about a call nobody can read.
 
 ## Waiting for an answer
 
@@ -122,11 +152,13 @@ too. What the hook sees for a call through `Authorized`:
 | `place`, `path` | always absolute: item ids from the root, each array index after its array's id |
 | `items` | one `Step` per level on the way and the item, with the effects and `ww_self` metadata of the API's model |
 | `multi` | `false` |
-| `api` | `None`: the steps come from constants the code generation wrote, no model is decoded |
+| `api` | the model given to `Authorized::with_api`, else `None`: the steps come from constants the code generation wrote |
+| `payload` | the call's arguments or the written value, encoded as a client would send them only when the hook asks |
 
 The `CallContext` is the caller's. `CallContext::local()` gives `Peer::Local`, and a server forwarding to the wrapper
 passes `cx.call()` with the remote [[peer]]. A server asks the hook about the same call with the same access, path and
-steps, so one policy covers both; `tests/serve_trait` checks this in `authorized_calls_ask_what_a_server_asks`.
+steps and payload bytes, so one policy covers both; `tests/serve_trait` checks this in
+`authorized_calls_ask_what_a_server_asks`.
 
 - **Levels.** An accessor asks nothing. It hands out the level wrapped with the same hook. Every function of a
   nested level and of an [[array]] element is then checked, with the element's index in the path. A level of another crate

@@ -1253,6 +1253,46 @@ mod tests {
         }
     }
 
+    /// The hook reads a request's payload by the server's model: a call's arguments and a write's value as ww_json
+    /// text, cut at the length it asks for, nothing for a read (SRV-93).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_hook_renders_a_requests_payload() {
+        let texts = Arc::new(Mutex::new(Vec::new()));
+        let seen = texts.clone();
+        let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+            let text = |max| resource.payload_text(max).unwrap().map(|t| (t.text, t.cut));
+            let item = resource.item().map(|step| step.ident.to_owned());
+            seen.lock().unwrap().push((item, text(1024), text(3)));
+            Verdict::Allow
+        });
+        let path = "host_server/authorize_payload";
+        let bench = start_bench!(
+            InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(unix_peer(1000)),
+            Reach::InProcess(path.to_owned()),
+            small(),
+            false,
+            move |server: Server<TokioClock>| server.authorize(hook, Some(api_model())),
+        );
+        let client = bench.connect().await;
+        assert_eq!(client.echo(1234).call().await.unwrap(), 1234);
+        client.write_mode(9).write().await.unwrap();
+        assert_eq!(client.read_mode().read().await.unwrap(), 9);
+        let text = |t: &str, cut| Some((t.to_owned(), cut));
+        let item = |i: &str| Some(i.to_owned());
+        assert_eq!(
+            *texts.lock().unwrap(),
+            [
+                (
+                    item("echo"),
+                    text(r#"{"x":1234}"#, false),
+                    text(r#"{"x"#, true)
+                ),
+                (item("mode"), text("9", false), text("9", false)),
+                (item("mode"), None, None),
+            ]
+        );
+    }
+
     /// A socket in a directory of the test's own.
     #[cfg(unix)]
     fn socket_path(name: &str) -> std::path::PathBuf {

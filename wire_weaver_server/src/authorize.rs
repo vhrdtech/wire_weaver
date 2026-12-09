@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use wire_weaver::CallContext;
-use wire_weaver::authorize::{Authorize, Mounted, Place, Resource, Step, Verdict};
+use wire_weaver::authorize::{Authorize, Mounted, Payload, Place, Resource, Step, Verdict};
 use ww_client_server::target::Target;
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, Effects, keys, mount};
 
@@ -151,6 +151,7 @@ impl Authorization {
             access,
             place,
             multi,
+            payload,
         }) = ww_client_server::target::target(request)
         else {
             return Verdict::Deny;
@@ -196,7 +197,9 @@ impl Authorization {
         let items = walked.as_ref().and_then(|walked| walked.items.as_deref());
         self.hook.check(
             call,
-            &Resource::new(access, &place, path.as_deref(), multi, items, api).with_mount(mount),
+            &Resource::new(access, &place, path.as_deref(), multi, items, api)
+                .with_mount(mount)
+                .with_payload(payload.map(|(kind, bytes)| Payload::wire(kind, bytes))),
         )
     }
 }

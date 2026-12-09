@@ -18,7 +18,7 @@ The media box refuses everything destructive, in its own items and in its slots 
 --8<-- "examples/media_box/src/tv.rs:policy"
 ```
 
-`Resource::mount` says that a request goes into a slot. Its `api_path` is the path of the slot's `api`, and its `api` the learned API. The front may fail to learn an API, because the backend turned [[introspection]] off or its data is longer than 4 MiB. `api` is then `None`, and so are the items. The front knows nothing of what such a request does, so `effects()` is empty.
+`Resource::mount` says that a request goes into a slot. Its `api_path` is the path of the slot's `api`, and its `api` the learned API. `Resource::payload_text` reads a mounted call's arguments by that API ([What a request carries](service_access.md#what-a-request-carries)). The front may fail to learn an API, because the backend turned [[introspection]] off or its data is longer than 4 MiB. `api` is then `None`, and so are the items. The front knows nothing of what such a request does, so `effects()` is empty.
 
 A stricter policy refuses such a request with one more check, `resource.mount.is_some_and(|m| m.api.is_none())`. That check also refuses every request into an empty slot, with `Denied` instead of `Unavailable`.
 

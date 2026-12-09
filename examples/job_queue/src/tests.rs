@@ -7,12 +7,16 @@ use crate::serve::{self, MESSAGE_LEN_MAX};
 use crate::*;
 use job_queue_api::{QueueError, UserId};
 use std::future::Future;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
+use wire_weaver::authorize::{PayloadText, Resource, Verdict, from_fn};
 use wire_weaver::call::ErrorKind;
-use wire_weaver::{Gid, Peer};
+use wire_weaver::{CallContext, Gid, Peer};
 use wire_weaver_client::CallError;
+use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
+use ww_self::Effects;
 
 /// Waits for `f`, failing the test after 10 s instead of hanging it.
 async fn soon<T>(what: &str, f: impl Future<Output = T>) -> T {
@@ -243,6 +247,57 @@ async fn book_output_clearing_waits_for_the_person() {
     assert_eq!(queue.queued().jobs.get(), 0);
     // --8<-- [end:approval]
     book_outputs::check("job_queue/approval.txt", &(seen.join("\n") + "\n"));
+}
+
+// --8<-- [start:arguments]
+/// A hook that writes down what each edit carries, read by the API's model: a call's arguments, a property's new
+/// value. A payload it can't read is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn book_output_the_hook_reads_the_arguments() {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let written = log.clone();
+    let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+        if !resource.effects().contains(Effects::EDIT) {
+            return Verdict::Allow;
+        }
+        let item = resource.item().map_or("?", |step| step.ident);
+        let carries = match resource.payload_text(48) {
+            Ok(Some(PayloadText { text, cut: false })) => text,
+            Ok(Some(PayloadText { text, cut: true })) => text + "...",
+            Ok(None) => String::new(),
+            Err(_) => return Verdict::Deny,
+        };
+        written.lock().unwrap().push(format!("{item} {carries}"));
+        Verdict::Allow
+    });
+    // --8<-- [end:arguments]
+    tests_common::api!(crate::backend::api_impl).seed();
+    let (_stop, stopped) = stop();
+    let listener =
+        InProcessListener::new("job_queue/arguments", MESSAGE_LEN_MAX).with_peer(user(1000));
+    let queue = Queue::new();
+    tokio::spawn(async move {
+        wire_weaver_server::Server::new(TokioClock::new())
+            .authorize(hook, Some(crate::backend::api_model()))
+            .serve(
+                crate::backend::link(),
+                listener,
+                serve::make(queue),
+                stopped,
+            )
+            .await
+    });
+    let client = connect("job_queue/arguments").await;
+    client
+        .submit("report".into(), pages(12))
+        .call()
+        .await
+        .unwrap();
+    let long = "the quarterly report with every appendix".to_owned();
+    client.submit(long, pages(140)).call().await.unwrap();
+    client.write_paused(true).write().await.unwrap();
+    let log = log.lock().unwrap().join("\n") + "\n";
+    book_outputs::check("job_queue/arguments.txt", &log);
 }
 
 /// Connections as tasks serve as `serve` does.

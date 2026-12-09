@@ -1000,10 +1000,11 @@ mod tests {
         assert!(matches!(peer, Peer::Unix { .. }) && !forwarded, "{peer:?}");
     }
 
-    /// The TV's hook sees a mounted call's effects, from the API learned from the hub (SRV-79): a policy refusing
-    /// edits refuses the hub's `add`, and lets a read of its lamp through.
+    /// The TV's hook sees a mounted call's effects and arguments, from the API learned from the hub (SRV-79,
+    /// SRV-93): a policy refusing edits refuses the hub's `add`, whose arguments it reads, and lets a read of its lamp
+    /// through.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_fronts_hook_sees_effects_inside_the_mount() {
+    async fn the_fronts_hook_sees_effects_and_arguments_inside_the_mount() {
         let socket = socket_path("effects");
         let hub = HubProcess::start(&socket);
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -1018,7 +1019,9 @@ mod tests {
             let mount = resource
                 .mount
                 .map(|m| (m.api_path.to_vec(), m.api.is_some()));
-            record.lock().unwrap().push((names, mount));
+            // read with the mounted API's model (SRV-93)
+            let text = resource.payload_text(1024).unwrap().map(|t| t.text);
+            record.lock().unwrap().push((names, mount, text));
             if resource.effects().contains(ww_self::Effects::EDIT) {
                 Err(Denied)
             } else {
@@ -1044,7 +1047,7 @@ mod tests {
             .lock()
             .unwrap()
             .iter()
-            .filter(|(_, mount)| mount.is_some())
+            .filter(|(_, mount, _)| mount.is_some())
             .cloned()
             .collect();
         let mounted = Some((HUB_API.to_vec(), true));
@@ -1053,11 +1056,13 @@ mod tests {
             vec![
                 (
                     vec!["hub".into(), "api".into(), "add".into()],
-                    mounted.clone()
+                    mounted.clone(),
+                    Some(r#"{"a":1,"b":2}"#.to_owned()),
                 ),
                 (
                     vec!["hub".into(), "api".into(), "lamp".into(), "on".into()],
-                    mounted
+                    mounted,
+                    None,
                 ),
             ]
         );

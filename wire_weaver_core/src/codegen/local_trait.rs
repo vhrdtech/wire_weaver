@@ -26,6 +26,7 @@
 //!
 //! Left out, and listed in each trait's docs: sinks, counted, reliable or batched streams, mount slots.
 use crate::codegen::CodegenBundle;
+use crate::codegen::api_common;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::transform::CratePaths;
 use convert_case::{Case, Casing};
@@ -1078,6 +1079,64 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
     }
 }
 
+/// What a function of [authorized_impl] gives the hook as the call's payload (SRV-93), as the code that packs the
+/// arguments before the check, the `Option<Payload>` expression and the code that unpacks them after it. The
+/// arguments go into the struct a client serializes them through, so that the hook's bytes are the request's; the
+/// struct is encoded only when the hook asks.
+fn authorized_payload(
+    api_bundle: &CodegenBundle,
+    f: &LocalFn,
+    item: &ApiItemOwned,
+) -> (TokenStream, TokenStream, TokenStream) {
+    let payload = quote! { wire_weaver::authorize::Payload };
+    let kind = quote! { wire_weaver::authorize::PayloadKind };
+    let none = quote! { ::core::option::Option::None };
+    let fields = match f.kind {
+        LocalFnKind::Write => {
+            let (value, _) = f.args.first().expect("a write takes its value");
+            let value =
+                quote! { ::core::option::Option::Some(#payload::local(#kind::Value, &#value)) };
+            return (TokenStream::new(), value, TokenStream::new());
+        }
+        LocalFnKind::Method | LocalFnKind::Stream => match &item.kind {
+            ApiItemKindOwned::Method { args, .. } | ApiItemKindOwned::StreamFn { args, .. } => {
+                if let [arg] = args.as_slice()
+                    && arg.is_flatten()
+                {
+                    // EVO-22: the argument's struct is the args struct
+                    let arg = Ident::new(&arg.ident, Span::call_site());
+                    let value = quote! { ::core::option::Option::Some(#payload::local(#kind::Args, &#arg)) };
+                    return (TokenStream::new(), value, TokenStream::new());
+                }
+                api_common::args_struct_fields(api_bundle, args, false)
+            }
+            // a plain stream's open carries no arguments
+            _ => vec![],
+        },
+        LocalFnKind::IndexOf => f.args.iter().map(|(n, t)| quote! { #n: #t }).collect(),
+        // the open of a `keys` stream carries no arguments
+        LocalFnKind::Keys => vec![],
+        LocalFnKind::Read | LocalFnKind::Observe | LocalFnKind::ValidIndices | LocalFnKind::Key => {
+            return (TokenStream::new(), none, TokenStream::new());
+        }
+    };
+    if fields.is_empty() {
+        let value = quote! { ::core::option::Option::Some(#payload::wire(#kind::Args, &[])) };
+        return (TokenStream::new(), value, TokenStream::new());
+    }
+    let names: Vec<_> = f.args.iter().map(|(n, _)| n).collect();
+    let pack = quote! {
+        #[wire_weaver::derive_shrink_wrap(owned)]
+        struct AuthorizedArgsOwned {
+            #(#fields),*
+        }
+        let args = AuthorizedArgsOwned { #(#names),* };
+    };
+    let value = quote! { ::core::option::Option::Some(#payload::local(#kind::Args, &args)) };
+    let unpack = quote! { let AuthorizedArgsOwned { #(#names),* } = args; };
+    (pack, value, unpack)
+}
+
 /// `index` (the trait's index argument, `u32` or the array's own type) as the `u32` of a path.
 fn index_u32() -> TokenStream {
     quote! { ::core::convert::Into::<u32>::into(::core::clone::Clone::clone(&index)) }
@@ -1156,12 +1215,15 @@ fn authorized_impl(
         let output = &f.output;
         let defs = f.arg_defs();
         let names = f.arg_names();
+        let (pack, payload, unpack) = authorized_payload(api_bundle, f, item);
         items.push(quote! {
             async fn #ident(&self, cx: &wire_weaver::CallContext, #(#defs),*) -> #output {
-                self.__check(cx, wire_weaver::authorize::Access::#access, &[#(#steps),*])
+                #pack
+                self.__check(cx, wire_weaver::authorize::Access::#access, &[#(#steps),*], #payload)
                     .resolve()
                     .await
                     .map_err(wire_weaver::call::Error::from)?;
+                #unpack
                 <T as #trait_path>::#ident(self.inner(), cx, #(#names),*).await
             }
         });

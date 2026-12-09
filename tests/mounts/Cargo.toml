@@ -34,6 +34,7 @@ ww_self = { workspace = true, features = ["std"] }
 ww_stream.workspace = true
 
 [dev-dependencies]
+wire_weaver = { workspace = true, features = ["json"] }
 ww_local_socket = { workspace = true, features = ["socket"] }
 
 [lints]

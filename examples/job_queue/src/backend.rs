@@ -268,10 +268,21 @@ pub fn link() -> ww_device::LinkConfig<'static> {
 }
 // --8<-- [end:link]
 
-/// The model of the API, as the server decodes its own introspection bytes: the authorization hook reads the items'
-/// effects from it.
+/// The model of the API, as the server decodes its own introspection bytes, with the definitions of other crates
+/// put back from the API crate's `SOURCE_BUNDLE` and its generic types instantiated (`ww_self::generics::prepare`):
+/// the authorization hook reads the items' effects and the arguments of calls from it.
 pub fn api_model() -> Arc<ww_self::ApiBundleOwned> {
     let bytes =
         ww_self::compressed::bundle_bytes(&api_impl::WW_SELF_BYTES).expect("the API's own bytes");
-    Arc::new(ww_self::ApiBundleOwned::from_ww_bytes_owned(&bytes).expect("the API's own model"))
+    let mut model =
+        ww_self::ApiBundleOwned::from_ww_bytes_owned(&bytes).expect("the API's own model");
+    let source =
+        ww_self::snapshot::decode(job_queue_api::SOURCE_BUNDLE).expect("the API's own bundle");
+    let left = ww_self::inline::inline_skipped(&mut model, &|_| Some(&source));
+    assert!(
+        left.is_empty(),
+        "the source bundle defines every type: {left:?}"
+    );
+    ww_self::generics::prepare(&mut model).expect("the API's own model prepares");
+    Arc::new(model)
 }

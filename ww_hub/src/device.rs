@@ -643,6 +643,7 @@ impl Device {
                 access,
                 place,
                 multi,
+                ..
             }) => {
                 let path = match place {
                     Place::Absolute(path) => Some(path),

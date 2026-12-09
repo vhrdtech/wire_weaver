@@ -414,6 +414,10 @@ size-bench-reply *args:
 connect-bench *args:
     cargo run -q --release -p wire_weaver_client_benchmarks --bin connect_bench -- {{ args }}
 
+# What an authorization hook costs an in-process call (SRV-93): with and without reading the call's arguments
+authorize-bench:
+    cargo run -q --release -p wire_weaver_benchmarks --bin authorize_bench
+
 # Units firmware budget (TEST-27): ww_si::Fixed against plain fields in instructions (QEMU M3), flash and stack, at the
 # shipped firmware's profile; `--qemu-host HOST` runs QEMU there (this PC has none), `--cycles` adds the STM32H725 (DWT)
 [working-directory('examples_mcu/fw_budget')]

@@ -5718,11 +5718,24 @@ dependencies = [
  "defmt 1.1.1",
  "exact_units",
  "futures-core",
+ "serde_json",
  "shrink_wrap",
  "ww_api",
+ "ww_json",
  "ww_self",
  "ww_trace_context",
  "ww_version",
+]
+
+[[package]]
+name = "wire_weaver_benchmarks"
+version = "0.1.0"
+dependencies = [
+ "door_lock",
+ "door_lock_api",
+ "futures-lite",
+ "wire_weaver",
+ "ww_self",
 ]
 
 [[package]]

@@ -519,7 +519,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (API-58), and the forwarder names the client in every request it sends on (EVO-85), so a backend that trusts it serves
   the request as that client's. There are no effect caps per mount yet (TR-24 adds peer authentication). Pointers:
   [Docs](docs/advanced/mount_access.md), `tests/mounts` `a_trusting_backend_sees_the_fronts_client`,
-  `the_fronts_hook_sees_effects_inside_the_mount`.
+  `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
 - ✅ **SRV-81 Mount slot served in process** — `ww_device::mount` serves a mount slot (SRV-76) from a module in the
   firmware itself, a wasm module or a linked server, with no link and no heap, rewriting paths like SRV-77. Everything
   the module says is checked, and a fault unloads it. A call takes 4 180 instructions and 1.6 KB of stack on a Cortex-M3
@@ -593,6 +593,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [docs](docs/advanced/service_access.md#the-same-hook-in-the-same-process), [waiting for an
   answer](docs/advanced/service_access.md#waiting-for-an-answer), `tests/serve_trait` `authorized_calls_*`,
   `tests/host_server` `a_pending_verdict_waits_for_its_answer`.
+- ✅ **SRV-93 The hook sees a request's arguments** — `Resource::payload` gives the `Authorize` hook (SRV-46, SRV-72)
+  what a request carries: a method's or stream function's arguments, a property write's value, a sink item. A server
+  lends it from the request and `Authorized` encodes it only when asked, as a client would. `Resource::payload_text`
+  (feature `json`) renders it as ww_json text (INT-14) cut at a length the hook names, with a mounted API's model below
+  a slot (SRV-79). Pointers: [docs](docs/advanced/service_access.md#what-a-request-carries), `tests/serve_trait`
+  `authorized_calls_*`, `tests/host_server` `the_hook_renders_a_requests_payload`, `tests/mounts`
+  `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
 - 📋 **SRV-90 Other Windows users of a pipe** — A Windows listener takes `PeerPolicy::SameUser` only; `Users` and
   `Any` are `Unsupported`. Done looks like a policy naming accounts and groups by SID, a DACL that grants them read
   and write but not `FILE_CREATE_PIPE_INSTANCE` (`FILE_APPEND_DATA` on a pipe: whoever holds it can add instances of

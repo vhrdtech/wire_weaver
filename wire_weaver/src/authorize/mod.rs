@@ -15,9 +15,17 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::vec::Vec;
 
-use ww_self::{ApiBundleOwned, Effects, MetaOwned};
+use ww_self::{ApiBundleOwned, ApiItemOwned, Effects, MetaOwned};
 
 use crate::CallContext;
+
+mod payload;
+#[cfg(feature = "json")]
+mod text;
+
+pub use payload::{Payload, PayloadKind};
+#[cfg(feature = "json")]
+pub use text::{PayloadText, PayloadTextError};
 
 /// What a request or a call does to the resource at its path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -131,11 +139,18 @@ pub struct Resource<'a> {
     /// through). [Authorized] always has them, from constants its code generation wrote.
     pub items: Option<&'a [Step<'a>]>,
     /// The API's model a server was given, for what [items](Self::items) leaves out (`api.item_chain(path)`: the
-    /// items' kinds and types); `None` for a call through [Authorized].
+    /// items' kinds and types); for a call through [Authorized], the model given to
+    /// [with_api](Authorized::with_api). `None` without one.
     pub api: Option<&'a ApiBundleOwned>,
     /// The mount slot (SRV-76) the request goes into, when [path](Self::path) goes below a slot's `api`: the request
     /// is sent on to the slot's backend. `None` for every other request.
     pub mount: Option<Mounted<'a>>,
+    /// What the request carries to its item (SRV-93): a call's arguments, a property write's value, a sink's item.
+    /// Borrowed from the request a server received; for a call through [Authorized], encoded only when the hook
+    /// asks for its [bytes](Payload::bytes). [item_model](Self::item_model) has the types to read it with, and
+    /// [payload_text](Self::payload_text) (feature `json`) renders it. `None` for a request that carries nothing
+    /// (a read, an observe, a sideband) and for a multi request, whose payload goes to several items.
+    pub payload: Option<Payload<'a>>,
 }
 
 /// Where a request goes into a mount slot, see [Resource::mount].
@@ -175,6 +190,7 @@ impl<'a> Resource<'a> {
             items,
             api,
             mount: None,
+            payload: None,
         }
     }
 
@@ -183,6 +199,47 @@ impl<'a> Resource<'a> {
     pub fn with_mount(mut self, mount: Option<Mounted<'a>>) -> Self {
         self.mount = mount;
         self
+    }
+
+    /// The same resource, carrying `payload` to its item.
+    #[must_use]
+    pub fn with_payload(mut self, payload: Option<Payload<'a>>) -> Self {
+        self.payload = payload;
+        self
+    }
+
+    /// The item the request names in the API's model, with the model it is in: below a mount slot's `api` the
+    /// mounted API's ([Mounted::api]), else [api](Self::api). `None` without that model, for a path that names no
+    /// item in it, and for a keyed array's companion or a mount slot's `presence`, which the model has no item of.
+    pub fn item_model(&self) -> Option<(&'a ApiBundleOwned, &'a ApiItemOwned)> {
+        let path = self.path?;
+        let (bundle, path) = match self.mount {
+            Some(mount) => (mount.api?, path.get(mount.api_path.len()..)?),
+            None => (self.api?, path),
+        };
+        let (item, _) = *bundle.item_chain(path)?.last()?;
+        Some((bundle, item))
+    }
+
+    /// The [payload](Self::payload) as compact ww_json text (INT-14) of at most `text_bytes_max` bytes, read with
+    /// the [item_model](Self::item_model): an object of the arguments by name, or the value written. `None` for a
+    /// request without a payload. Nothing is decoded or encoded unless this is called. The model is read as given: a
+    /// type of another crate decodes only when that crate's definition is in-line and generic types are instantiated
+    /// (`ww_self::inline`, `ww_self::generics::prepare`), as a client prepares the model a device sends.
+    ///
+    /// # Errors
+    ///
+    /// [PayloadTextError] without a model of the item, or when the payload doesn't decode as its type.
+    #[cfg(feature = "json")]
+    pub fn payload_text(
+        &self,
+        text_bytes_max: usize,
+    ) -> Result<Option<PayloadText>, PayloadTextError> {
+        let Some(payload) = &self.payload else {
+            return Ok(None);
+        };
+        let (bundle, item) = self.item_model().ok_or(PayloadTextError::NoModel)?;
+        text::render(payload, bundle, item, text_bytes_max).map(Some)
     }
 
     /// The last item on the way: the one the request names.
@@ -360,7 +417,8 @@ where
 /// An implementation of an API's local trait (CLT-57) behind an [Authorize] hook (SRV-72): every function asks the
 /// hook with the call's `CallContext`, the item's path (array indices included) and the items on the way, then
 /// forwards to `T`, or answers `ErrorKind::Denied`. A call in the same process passes the check a remote one does
-/// (the same hook given to `wire_weaver_server::Server::authorize` sees the same path and items).
+/// (the same hook given to `wire_weaver_server::Server::authorize` sees the same path and items, and the same
+/// payload bytes, encoded only when the hook asks for them).
 ///
 /// `ww_codegen!(.., local_trait = "..")` implements every level's trait for it: a nested level's accessor gives the
 /// level's implementation wrapped with the same hook (`Authorized<T::Sub<'_>, &A>`), so a level and its arrays are
@@ -370,6 +428,8 @@ pub struct Authorized<T, A> {
     hook: A,
     /// The levels on the way from the root to this one.
     at: Vec<Step<'static>>,
+    /// The API's model the hook reads payloads with ([Resource::api]).
+    api: Option<Arc<ApiBundleOwned>>,
 }
 
 impl<T: fmt::Debug, A> fmt::Debug for Authorized<T, A> {
@@ -388,7 +448,18 @@ impl<T, A: Authorize> Authorized<T, A> {
             inner,
             hook,
             at: Vec::new(),
+            api: None,
         }
+    }
+
+    /// The same wrapper, giving the hook the API's model `api` ([Resource::api]), so that it can read a call's
+    /// [payload](Resource::payload) by its types ([Resource::payload_text]). The model of the root the wrapper
+    /// stands for: `ww_codegen!(.., bundle = "no_docs")` writes it as a byte const (API-73), to be prepared as
+    /// [Resource::payload_text] says when its types come from other crates.
+    #[must_use]
+    pub fn with_api(mut self, api: Arc<ApiBundleOwned>) -> Self {
+        self.api = Some(api);
+        self
     }
 
     /// The implementation calls are forwarded to, unchecked.
@@ -415,12 +486,20 @@ impl<T, A: Authorize> Authorized<T, A> {
             inner,
             hook: &self.hook,
             at,
+            api: self.api.clone(),
         }
     }
 
-    /// The hook's verdict on `access` to the item `steps` lead to from this level. Generated code calls it.
+    /// The hook's verdict on `access` to the item `steps` lead to from this level, carrying `payload`. Generated
+    /// code calls it.
     #[doc(hidden)]
-    pub fn __check(&self, cx: &CallContext, access: Access, steps: &[Step<'static>]) -> Verdict {
+    pub fn __check(
+        &self,
+        cx: &CallContext,
+        access: Access,
+        steps: &[Step<'static>],
+        payload: Option<Payload<'_>>,
+    ) -> Verdict {
         let items = self.at.iter().chain(steps).copied().collect::<Vec<_>>();
         let path = items
             .iter()
@@ -432,7 +511,15 @@ impl<T, A: Authorize> Authorized<T, A> {
         };
         self.hook.check(
             cx,
-            &Resource::new(access, &place, Some(path), false, Some(&items), None),
+            &Resource::new(
+                access,
+                &place,
+                Some(path),
+                false,
+                Some(&items),
+                self.api.as_deref(),
+            )
+            .with_payload(payload),
         )
     }
 }
@@ -464,12 +551,12 @@ mod tests {
         let cx = CallContext::local();
         let read = Step::new("id", 0, None, Effects::READ, None);
         assert!(matches!(
-            unit.__check(&cx, Access::Call, &[read]),
+            unit.__check(&cx, Access::Call, &[read], None),
             Verdict::Allow
         ));
         let edit = Step::new("level", 1, None, Effects::EDIT, None);
         assert!(matches!(
-            unit.__check(&cx, Access::Write, &[edit]),
+            unit.__check(&cx, Access::Write, &[edit], None),
             Verdict::Deny
         ));
         assert_eq!(

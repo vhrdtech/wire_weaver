@@ -26,6 +26,7 @@
 
 ### ⚠️ Breaking
 
+- `target::Target` borrows the request and has `payload`: a call's arguments, a write's value, a sink item (SRV-93).
 - `mount::MountPrefix<S>` is generic over its `PathStore`: `MountPrefix::new(vec)` is `MountPrefix::from_vec(vec)`, `join` returns `Result<&[ResourceIndex], _>` (SRV-80).
 - `mount::RewriteError::PathTooLong`: a joined path past a `PathArray`'s capacity (SRV-80).
 - `target::Access`, `Place` and `TraitRef` are `wire_weaver::authorize`'s, re-exported at the same paths (SRV-72).

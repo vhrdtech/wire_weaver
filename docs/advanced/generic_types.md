@@ -58,6 +58,11 @@ The API model has no entry for the alias itself. The `voltage` [[property]] is a
 takes no bits on the wire. The model leaves it out of the definition of a struct, and `U` becomes a parameter that no
 field uses.
 
+Generated code names a type as the model has it, by the crates its definitions are in. Where the crate generating the
+code can't name one of them, it uses an alias the source wrote instead. An API crate that writes
+`sw_types::SessionTime`, an alias of `ww_si::origins::UnixMicros<u64>`, needs no dependency on `exact_units`, where
+`Point` and `Micros` are defined. The alias must be `pub` and reachable from other crates.
+
 ## Not supported yet
 
 - `char` and maps such as `HashMap` and `BTreeMap`. Use a list of key and value tuples for now.

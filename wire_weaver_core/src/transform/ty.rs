@@ -1,5 +1,5 @@
 use super::{
-    crate_walker::{CrateContext, LookupKey, Scratch, TypeInProgress},
+    crate_walker::{AliasUse, CrateContext, LookupKey, Scratch, TypeInProgress},
     markers::{CrateRefs, generic_codec_error, is_built_in, is_generic_codec, marker_def},
     projection::{Projection, param_bounds},
     unit_hint::{is_silenced, suggest, unreasoned_silence},
@@ -377,7 +377,7 @@ fn convert_alias(
     )?;
     let alias_args = params
         .into_iter()
-        .zip(args)
+        .zip(args.iter().cloned())
         .map(|((param, _), arg)| (param.ident, arg))
         .collect();
     // the right-hand side is written in the alias' crate: the caller's parameters are not in scope there
@@ -389,7 +389,36 @@ fn convert_alias(
     scratch.trait_bounds = saved_bounds;
     scratch.generic_scope = saved_scope;
     scratch.alias_args = saved_alias_args;
-    ty.with_context(|| format!("type alias {ident}"))
+    let ty = ty.with_context(|| format!("type alias {ident}"))?;
+    note_alias_use(&ty, def_cx, item_type, args, scratch);
+    Ok(ty)
+}
+
+/// Keeps the use of the alias `item_type` with `args`, expanding to `ty`, for generated code that can't name the
+/// crates of `ty` ([CratePaths::aliases](super::CratePaths::aliases)). An alias other crates can't name (not `pub`,
+/// or in a private module) is not kept.
+fn note_alias_use(
+    ty: &TypeOwned,
+    def_cx: &CrateContext,
+    item_type: &syn::ItemType,
+    args: Vec<GenericArgOwned>,
+    scratch: &mut Scratch,
+) {
+    if !matches!(item_type.vis, syn::Visibility::Public(_)) {
+        return;
+    }
+    let Ok(path) = def_cx.public_path(&item_type.ident.to_string(), scratch) else {
+        return;
+    };
+    let alias = AliasUse {
+        ty: ty.clone(),
+        crate_name: def_cx.crate_name().to_string(),
+        path,
+        args,
+    };
+    if !scratch.alias_uses.contains(&alias) {
+        scratch.alias_uses.push(alias);
+    }
 }
 
 /// Converts the definition of a struct or enum (generic or not, without arguments) into the types array, e.g. for

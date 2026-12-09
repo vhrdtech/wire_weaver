@@ -54,6 +54,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_lz4`](ww_lz4) | api_description | Streaming LZ4 block encoder for no_std and no alloc: one standard LZ4 block per chunk, history kept across chunks |
 | [`ww_self`](ww_self) | api_description | WireWeaver AST describing API and data types, can also be serialized using ShrinkWrap for introspection |
 | [`ww_snapshots`](ww_snapshots) | api_description | API snapshots of WireWeaver crates found by crate name and version: embedded sets, the per-user cache, Cargo's sources on disk and a fetch, each file verified against what the device sent |
+| [`alias_paths_api`](tests/alias_paths_api) | runtime | Test API naming types only through aliases of another crate, its local trait reached by path, used by tests/serve_trait |
+| [`alias_paths_types`](tests/alias_paths_types) | runtime | Type aliases over ww_si and standalone_units, used by tests/alias_paths_api without depending on their crates |
 | [`args_evolution`](tests/args_evolution) | runtime | Tests EVO-22 (arguments that evolve): trailing defaulted arguments and #[flatten] struct arguments, through the generated and dynamic clients |
 | [`args_evolution_api`](tests/args_evolution_api) | runtime | API of the argument-evolution tests (EVO-22): trailing arguments with defaults and a #[flatten] struct argument |
 | [`array_of_streams`](tests/array_of_streams) | runtime | Tests array_of_streams_api's server dispatch: nested arrays of sub-traits, each with a stream and an array of streams |

@@ -212,7 +212,9 @@ pub fn dependency_dir(crate_path: &Path, dep_name: &str) -> Result<PathBuf> {
 /// code. A crate the generating crate doesn't depend on is still reachable when a crate it does depend on
 /// re-exports it at its root (`pub use exact_units;` in `ww_si`): generated code then names it
 /// `ww_si::exact_units::units::Second`. Crates the generating crate depends on under their own name aren't listed.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// A type made of crates it can't reach at all is named by a type alias of a crate it can reach, where the walk
+/// converted one.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CratePaths {
     paths: BTreeMap<String, Vec<String>>,
     /// Paths naming one item at a crate's root, by crate and item name, through the crate re-exporting it
@@ -224,6 +226,25 @@ pub struct CratePaths {
     local_traits: BTreeMap<(String, String), String>,
     /// The directory of every crate the walk read, sorted: where their `api_snapshots/` are.
     crate_dirs: Vec<PathBuf>,
+    /// Every crate generated code can name: the generating crate's dependencies and the crates they re-export.
+    nameable: BTreeSet<String>,
+    /// The uses of type aliases the walk converted, in the order it converted them.
+    aliases: Vec<AliasUse>,
+}
+
+/// A use of a public type alias the walk converted (API-45): what it expands to, and the path generated code names it
+/// by. The API model has only the expansion; a crate that can't name the expansion's crates (`exact_units` behind
+/// `sw_types::SessionTime = ww_si::origins::UnixMicros<u64>`) names the type by the alias.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AliasUse {
+    /// The type the alias names with `args`, as the API model has it.
+    pub(crate) ty: TypeOwned,
+    /// The crate defining the alias.
+    pub(crate) crate_name: String,
+    /// Path after the crate name by which other crates name the alias (API-46): `["limits", "Timeout"]`.
+    pub(crate) path: Vec<String>,
+    /// The alias' generic arguments, in the order of its parameters.
+    pub(crate) args: Vec<ww_self::GenericArgOwned>,
 }
 
 impl CratePaths {
@@ -257,8 +278,10 @@ impl CratePaths {
             .map(String::as_str)
     }
 
-    /// The modules and local traits of the traits walked in `scratch`, and the directories of the crates it read.
+    /// The modules and local traits of the traits walked in `scratch`, the directories of the crates it read and the
+    /// type aliases it converted.
     fn with_trait_modules(mut self, scratch: &Scratch) -> Self {
+        self.aliases = scratch.alias_uses.clone();
         self.local_traits = scratch.local_traits.clone();
         self.trait_modules = scratch
             .trait_modules
@@ -280,7 +303,20 @@ impl CratePaths {
     /// Name `crate_name` by `path` in generated code: `["crate"]` for code generated inside that crate itself
     /// (`ww_codegen!(crate :: Trait, local_trait = ..)`, CLT-57).
     pub fn insert(&mut self, crate_name: impl Into<String>, path: Vec<String>) {
-        self.paths.insert(crate_name.into(), path);
+        let crate_name = crate_name.into();
+        self.nameable.insert(crate_name.clone());
+        self.paths.insert(crate_name, path);
+    }
+
+    /// Whether generated code can name `crate_name`: the generating crate depends on it, or on a crate re-exporting
+    /// it. Always false for paths built without a generating crate (`CratePaths::default()`).
+    pub fn nameable(&self, crate_name: &str) -> bool {
+        self.nameable.contains(crate_name)
+    }
+
+    /// The uses of public type aliases the walk converted ([AliasUse]).
+    pub(crate) fn aliases(&self) -> &[AliasUse] {
+        &self.aliases
     }
 
     /// Paths for the crates of `bundle` that `current`, the generating crate, doesn't depend on: through the root
@@ -338,6 +374,7 @@ impl CratePaths {
             .collect();
         CratePaths {
             paths,
+            nameable: found.into_keys().collect(),
             ..Default::default()
         }
     }
@@ -416,6 +453,7 @@ impl CratePaths {
                 (path.len() > 1).then(|| (c.crate_id.clone(), path.clone()))
             })
             .collect();
+        paths.nameable = found.into_keys().collect();
         paths
     }
 }
@@ -682,6 +720,8 @@ pub(crate) struct Scratch {
     /// Definitions with a lifetime whose `#[derive_shrink_wrap(..)]` has no `owned`, so no `<Name>Owned` exists for
     /// code that keeps a value (a `keyed!` key, API-72).
     pub(crate) no_owned_form: HashSet<UNib32>,
+    /// Every use of a public type alias converted so far, each once ([CratePaths::aliases]).
+    pub(crate) alias_uses: Vec<AliasUse>,
 }
 
 /// Whether no `#[cfg(..)]` of `attrs` is known to be false for a crate built with `features`.

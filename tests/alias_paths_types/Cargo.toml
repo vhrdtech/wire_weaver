@@ -1,0 +1,17 @@
+[package]
+name = "alias_paths_types"
+version = "0.1.0"
+description = "Type aliases over ww_si and standalone_units, used by tests/alias_paths_api without depending on their crates"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+standalone_units = { workspace = true, features = ["shrink_wrap", "std"] }
+ww_si = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

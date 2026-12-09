@@ -32,6 +32,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "alias_paths_api"
+version = "0.1.0"
+dependencies = [
+ "alias_paths_types",
+ "wire_weaver",
+ "ww_api",
+]
+
+[[package]]
+name = "alias_paths_types"
+version = "0.1.0"
+dependencies = [
+ "standalone_units",
+ "ww_si",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4111,6 +4128,8 @@ dependencies = [
 name = "serve_trait"
 version = "0.1.0"
 dependencies = [
+ "alias_paths_api",
+ "alias_paths_types",
  "futures-channel",
  "futures-lite",
  "serve_trait_api",

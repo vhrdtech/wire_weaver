@@ -25,6 +25,8 @@ ww_keyed = { workspace = true, features = ["std"] }
 ww_stream = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
+alias_paths_api = { workspace = true, features = ["local"] }
+alias_paths_types.workspace = true
 futures-channel = { workspace = true, features = ["std"] }
 tests_common.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

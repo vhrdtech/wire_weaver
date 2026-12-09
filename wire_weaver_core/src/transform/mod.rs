@@ -13,7 +13,7 @@ mod moved_from;
 mod projection;
 mod settings_group;
 mod track;
-pub(crate) use crate_walker::PRELUDE_REEXPORTS;
+pub(crate) use crate_walker::{AliasUse, PRELUDE_REEXPORTS};
 mod snapshot;
 mod stamps;
 mod ty;

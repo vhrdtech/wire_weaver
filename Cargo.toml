@@ -230,6 +230,8 @@ ww_timebase = { version = "0.1.0", path = "./ww_timebase", default-features = fa
 ww_trace_context = { version = "0.1.0", path = "./ww_trace_context", default-features = false }
 
 # examples and tests, not published
+alias_paths_api = { version = "0.1.0", path = "./tests/alias_paths_api" }
+alias_paths_types = { version = "0.1.0", path = "./tests/alias_paths_types" }
 args_evolution_api = { version = "0.1.0", path = "./tests/args_evolution_api" }
 array_of_streams_api = { version = "0.1.0", path = "./tests/array_of_streams_api" }
 bench_supply_api = { version = "1.0.0", path = "./examples/bench_supply_api" }

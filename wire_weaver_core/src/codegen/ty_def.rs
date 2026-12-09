@@ -6,6 +6,8 @@ use syn::{Lit, LitInt};
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType};
 use ww_self::{GenericArgOwned, TypeOwned, ValueOwned};
 
+use crate::transform::AliasUse;
+
 use crate::codegen::util::maybe_quote_cl;
 use crate::transform::PRELUDE_REEXPORTS;
 
@@ -46,6 +48,9 @@ fn ty_def_inner(
     crate_idx: Option<u32>,
 ) -> Result<TokenStream> {
     let maybe_turbofish = maybe_quote_cl(matches!(ty_pos, TyPos::Expr), || quote! { :: });
+    if let Some(alias) = alias_naming(api_bundle, ty)? {
+        return alias_ty(api_bundle, alias, alloc, ty_pos);
+    }
     match ty {
         TypeOwned::Bool => Ok(quote! { bool }),
         TypeOwned::NumericAny(numeric_any) => ty_def_numeric_any(numeric_any),
@@ -198,6 +203,114 @@ fn ty_def_inner(
     }
 }
 
+/// The type alias generated code names `ty` by, where it can't name a crate `ty` is made of: one whose expansion is
+/// `ty` and whose crate it can name (`sw_types::SessionTime` for `exact_units::Point<..>`). An alias is the same type
+/// wherever it is used, so any such alias will do; the first one the walk converted is taken. `None` where `ty` is
+/// named as the API model has it: every crate in it can be named, no alias fits, or `ty` has a lifetime, which takes
+/// the owned or borrowed form of its definition an alias can't name.
+fn alias_naming<'b>(api_bundle: &'b CodegenBundle, ty: &TypeOwned) -> Result<Option<&'b AliasUse>> {
+    let paths = api_bundle.crate_paths();
+    let Some(alias) = paths
+        .aliases()
+        .iter()
+        .find(|alias| alias.ty == *ty && paths.nameable(&alias.crate_name))
+    else {
+        return Ok(None);
+    };
+    if names_every_crate(api_bundle, ty)? || ty.is_lifetime(api_bundle)? {
+        return Ok(None);
+    }
+    Ok(Some(alias))
+}
+
+/// Whether generated code can name every definition `ty` names (the definitions themselves, not their fields).
+fn names_every_crate(api_bundle: &CodegenBundle, ty: &TypeOwned) -> Result<bool> {
+    let each = |types: &mut dyn Iterator<Item = &TypeOwned>| -> Result<bool> {
+        for ty in types {
+            if !names_every_crate(api_bundle, ty)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    };
+    Ok(match ty {
+        TypeOwned::OutOfLine { type_idx } => {
+            let (def, crate_idx) = api_bundle.get_ty(type_idx.0)?;
+            names_definition(api_bundle, def, crate_idx)?
+        }
+        TypeOwned::Instance { type_idx, args } => {
+            let (def, crate_idx) = api_bundle.get_ty(type_idx.0)?;
+            names_definition(api_bundle, def, crate_idx)?
+                && each(&mut args.iter().filter_map(|arg| match arg {
+                    GenericArgOwned::Type(ty) => Some(ty),
+                    _ => None,
+                }))?
+        }
+        TypeOwned::Vec(ty)
+        | TypeOwned::Array { ty, .. }
+        | TypeOwned::Option { some_ty: ty }
+        | TypeOwned::Box(ty)
+        | TypeOwned::Series(ty)
+        | TypeOwned::MaxLen { ty, .. } => names_every_crate(api_bundle, ty)?,
+        TypeOwned::Tuple(types) => each(&mut types.iter())?,
+        TypeOwned::Result { ok_ty, err_ty } => each(&mut [&**ok_ty, &**err_ty].into_iter())?,
+        _ => true,
+    })
+}
+
+/// Whether generated code can name the struct or enum `def` of the crate `crate_idx`, as [source_path] names it.
+fn names_definition(api_bundle: &CodegenBundle, def: &TypeOwned, crate_idx: u32) -> Result<bool> {
+    let (ident, path) = match def {
+        TypeOwned::Struct(item_struct) => (&item_struct.ident, &item_struct.path),
+        TypeOwned::Enum(item_enum) => (&item_enum.ident, &item_enum.path),
+        _ => return Ok(true),
+    };
+    let name = api_bundle.crate_name(crate_idx)?;
+    let first = path.as_deref().and_then(<[String]>::first).unwrap_or(ident);
+    let paths = api_bundle.crate_paths();
+    Ok(name == "ww_api"
+        || PRELUDE_REEXPORTS.contains(&name)
+        || paths.nameable(name)
+        || paths.item(name, first).is_some())
+}
+
+/// `alias` with its arguments: `sw_types::SessionTime`, `sw_types::Stamp<u32>`.
+fn alias_ty(
+    api_bundle: &CodegenBundle,
+    alias: &AliasUse,
+    alloc: bool,
+    ty_pos: TyPos,
+) -> Result<TokenStream> {
+    let (ident, modules) = alias.path.split_last().ok_or_else(|| {
+        anyhow!(
+            "internal: type alias of {} without a path",
+            alias.crate_name
+        )
+    })?;
+    let path = crate_item_path(
+        &alias.crate_name,
+        modules,
+        &Ident::new(ident, Span::call_site()),
+        api_bundle,
+    );
+    if alias.args.is_empty() {
+        return Ok(path);
+    }
+    let maybe_turbofish = maybe_quote_cl(matches!(ty_pos, TyPos::Expr), || quote! { :: });
+    let args = alias
+        .args
+        .iter()
+        .map(|arg| match arg {
+            GenericArgOwned::Type(ty) => ty_def_inner(api_bundle, ty, alloc, ty_pos, None),
+            GenericArgOwned::Const(value) => const_arg(value),
+            GenericArgOwned::ConstParam(_) => Err(anyhow!(
+                "const parameter of the type alias {ident} outside of a generic definition"
+            )),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(quote! { #path #maybe_turbofish < #(#args),* > })
+}
+
 /// A const argument as a literal: `64`, `-1`, `true`.
 fn const_arg(value: &ValueOwned) -> Result<TokenStream> {
     match value {
@@ -244,22 +357,35 @@ fn source_path(
     api_bundle: &CodegenBundle,
 ) -> Result<TokenStream> {
     let modules = path.as_deref().unwrap_or_default();
-    let idents = modules.iter().map(|m| Ident::new(m, Span::call_site()));
-    Ok(if let Some(crate_idx) = crate_idx {
-        let name = api_bundle.crate_name(crate_idx)?;
-        if name == "ww_api" {
-            // `Totals` without a dependency on `ww_api`, through the runtime's re-export of it
-            quote! { wire_weaver::ww_api #(::#idents)* :: #ty_name }
-        } else if PRELUDE_REEXPORTS.contains(&name) {
-            // `CommonError` without a dependency on `ww_error`, through the runtime's `ww_api` re-export
-            let name = Ident::new(name, Span::call_site());
-            quote! { wire_weaver::ww_api::#name #(::#idents)* :: #ty_name }
-        } else {
-            api_bundle.item_path(name, modules, ty_name)
-        }
-    } else {
-        quote! { :: #ty_name }
+    Ok(match crate_idx {
+        Some(crate_idx) => crate_item_path(
+            api_bundle.crate_name(crate_idx)?,
+            modules,
+            ty_name,
+            api_bundle,
+        ),
+        None => quote! { :: #ty_name },
     })
+}
+
+/// The path of `ty_name` in the modules `modules` of the crate `name`.
+fn crate_item_path(
+    name: &str,
+    modules: &[String],
+    ty_name: &Ident,
+    api_bundle: &CodegenBundle,
+) -> TokenStream {
+    let idents = modules.iter().map(|m| Ident::new(m, Span::call_site()));
+    if name == "ww_api" {
+        // `Totals` without a dependency on `ww_api`, through the runtime's re-export of it
+        quote! { wire_weaver::ww_api #(::#idents)* :: #ty_name }
+    } else if PRELUDE_REEXPORTS.contains(&name) {
+        // `CommonError` without a dependency on `ww_error`, through the runtime's `ww_api` re-export
+        let name = Ident::new(name, Span::call_site());
+        quote! { wire_weaver::ww_api::#name #(::#idents)* :: #ty_name }
+    } else {
+        api_bundle.item_path(name, modules, ty_name)
+    }
 }
 
 fn user_ty_def(

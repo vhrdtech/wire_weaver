@@ -31,6 +31,11 @@ impl<'a> CodegenBundle<'a> {
         }
     }
 
+    /// How the generated code names the crates of the API's types and traits.
+    pub(crate) fn crate_paths(&self) -> &CratePaths {
+        self.crate_paths
+    }
+
     /// The directory of every crate the walk read, where their `api_snapshots/` are ([CratePaths::crate_dirs]).
     pub(crate) fn crate_dirs(&self) -> &[std::path::PathBuf] {
         self.crate_paths.crate_dirs()

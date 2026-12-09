@@ -90,8 +90,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-45 Type aliases in APIs** · `v0.5` — Plain and generic type aliases (`pub type Volt = Quantity<VoltUnit>;`,
   `type Reading<T> = Timed<Quantity<T>>`) work in every API position, found in any module or crate and through renames
   (API-46). The API model has no alias definitions: what an alias names is used directly (ww_si generic D2 a); alias
-  definitions in `ww_self` are an idea for later. Tests `tests/generics`, `wire_weaver_core` unit tests, `ww api tree`;
-  docs `docs/advanced/generic_types.md#type-aliases`.
+  definitions in `ww_self` are an idea for later. Generated code names a type by a public alias the source used where
+  the generating crate can't name the expansion's crates (`exact_units` behind a ww_si alias). Tests `tests/generics`,
+  `tests/serve_trait` (`alias_tests`), `wire_weaver_core` unit tests, `ww api tree`; docs
+  `docs/advanced/generic_types.md#type-aliases`.
 - ✅ **API-47 Resend and resume from inside a multi-unit event** · `v0.5` — A host may ask again for an event of several
   units (a block, a batch, API-41) from a position inside it, with a `Resend` or a resume from a cursor user code
   confirmed (`AckMode::Explicit`). The device sends the whole event again, and the host gives only the new units. Tests

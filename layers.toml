@@ -50,6 +50,8 @@ ww_api = { layer = "api_description", no_std = true }
 ww_lz4 = { layer = "api_description", no_std = true, unsafe = true }
 ww_self = { layer = "api_description", no_std = true }
 ww_snapshots = { layer = "api_description" }
+alias_paths_api = { layer = "runtime" }
+alias_paths_types = { layer = "runtime" }
 args_evolution = { layer = "runtime" }
 args_evolution_api = { layer = "runtime" }
 array_of_streams = { layer = "runtime" }

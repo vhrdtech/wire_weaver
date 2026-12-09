@@ -6,9 +6,9 @@
 
 ### 🚀 Features
 
-- A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor (CLT-90).
 - Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
+- A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor (CLT-90).
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
 - `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).

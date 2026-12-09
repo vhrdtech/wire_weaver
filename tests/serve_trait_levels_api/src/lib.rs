@@ -17,6 +17,9 @@ pub trait PlantApi {
     property!(rw slot[]: Level);
     /// The slot's level, then its double
     stream!(feed[]: Level);
+    /// Levels poured into a slot, under credit flow control (CLT-76)
+    #[credit]
+    sink!(intake[]: Level);
 }
 
 #[ww_trait(local = "Desk")]
@@ -39,6 +42,8 @@ pub trait UnitApi {
     /// `count` ticks from the unit's id, `Err(PlantError::Refused)` for 0
     #[stream(Level)]
     fn ticks(count: Level) -> Result<Level, PlantError>;
+    /// Bytes logged to the unit (CLT-76)
+    sink!(log: [u8]);
     /// Channels by their own index type
     ww_impl!(channel[ChannelIdx]: ChannelApi);
     /// Channels by their level

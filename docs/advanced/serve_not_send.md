@@ -24,6 +24,7 @@ What changes against the `Send` form:
 |---|---|---|
 | the trait | `Served: Send + Sync`, futures `+ Send` | no `Send` anywhere |
 | a stream | `ItemStream<T>`, `item_stream(..)` | `LocalItemStream<T>`, `local_item_stream(..)` |
+| a sink's items | `ItemSource<T>`, `item_source(..)` | `LocalItemSource<T>`, `local_item_source(..)` |
 | the companion's futures | `BoxFuture<'a, T>` | `LocalBoxFuture<'a, T>` |
 | shared trait object | `Arc<dyn ServedDyn>` | `Rc<dyn LocalServedDyn>` |
 

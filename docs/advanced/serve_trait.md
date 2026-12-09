@@ -37,6 +37,7 @@ It gives the same report as the local lock.
 | property read | `get_x(&self, ..)`, calls `read_x` |
 | property write | `set_x(&mut self, ..)`, calls `write_x` |
 | stream | the open calls the trait's function and adds the `ItemStream` as the connection's pump; the close removes it |
+| sink | the first write or the open calls the trait's function with an `ItemSource` fed by the host's writes; the close ends it ([Sinks](#sinks)) |
 | observed property | `watch_x`, called when a host starts [[observing]]: adds `observe_x`'s stream as a watch of the connection's pumps ([Observing](#observing)) |
 | nested level | each of its handlers reaches the level through the accessors from the service, then calls the level's function |
 | array element | the element's index from the request, the array's index type through `TryFrom<u32>` |
@@ -83,6 +84,30 @@ properties adds one, returns it from `observe_state` and wires three of the back
 is due. Observing a level under a [[mount]] slot is not part of the trait. The batched `Samples` mode of
 `+observe+batched` properties needs a sample per item, which the watch doesn't give, so such a server serves the
 other modes.
+
+## Sinks
+
+A [[sink]] is served as one call of the trait's function per session, run as a [[pump]] of the [[connection]]. The
+host's writes go into a queue that the function reads as its `ItemSource`. The host's close ends the source once the
+function read what was queued. The call outlives the handler that started it, so the [[server]] needs an owned handle
+to the service, and it implements `ServesSinks` besides `Serves`:
+
+```rust
+--8<-- "tests/serve_trait/src/lib.rs:serves_sinks"
+```
+
+`SinkLimits` sets how much waits for the function to read:
+
+- **Plain sink.** At most `items_queued_max` items wait. A write past that waits for room, and since writes run alone,
+  the connection's next [[requests]] wait with it. A plain sink has no other back pressure: the host sends as fast as
+  the connection takes it.
+- **Credit sink.** The host may send `credit_bytes` ahead, raised to the largest item and capped by `ww_stream`'s
+  `MAX_WINDOW`. Every item the function reads gives its bytes back, and the pump sends the host the new credit. The host
+  waits for credit, so the connection stays free.
+- **The function's end.** A function that returns before the source ended ends the session: the server drops later
+  writes until the host closes the sink. Its result reaches nobody, since a sink has no answer.
+- **A new session.** The host's next open ends the previous source and calls the function again. A plain sink also
+  starts again at its first write after a close.
 
 ## What `serve_trait` sets
 

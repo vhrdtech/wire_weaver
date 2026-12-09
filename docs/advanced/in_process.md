@@ -24,9 +24,9 @@ cargo nextest run -p door_lock
 ```
 
 !!! note "What the trait covers"
-    [[Methods]], [[property]] reads and writes, [[observing]] and plain [[streams]] are in the trait, at every nested
-    level. They are also in [[arrays]] and [[keyed arrays]] ([Levels and arrays in process](in_process_levels.md)).
-    [[Sinks]] and counted, reliable or batched streams are not in it yet ([What the trait leaves
+    [[Methods]], [[property]] reads and writes, [[observing]], plain [[streams]] and [[sinks]] are in the trait, at
+    every nested level. They are also in [[arrays]] and [[keyed arrays]] ([Levels and arrays in
+    process](in_process_levels.md)). Counted, reliable or batched streams are not in it yet ([What the trait leaves
     out](#what-the-trait-leaves-out)); use the client for those.
 
 ## The trait, in the API crate
@@ -155,6 +155,29 @@ in-process [[transport]]. Both give the same report:
 Only the names differ, `local` and `served`, because the two locks are different structs. The served lock is a
 [`LocalDoorLock`] too, behind a [[server]] whose [[handlers]] are generated from the trait ([Serving a trait](serve_trait.md)).
 
+## Writing to a sink
+
+A [[sink]], plain or [[credit sink]], is a function that takes the items to write as an `ItemSource<T>`: a stream the
+implementation reads. A byte sink's items are `TailBytesOwned` chunks. The implementation reads until the stream ends,
+and how fast it reads is the flow control. The test API's `sink!(notes: Gate)` is implemented like this:
+
+```rust
+--8<-- "tests/serve_trait/src/lib.rs:sink"
+```
+
+The caller hands over any stream with `item_source`, for example `futures_lite::stream::iter` or a channel's
+receiver:
+
+```rust
+--8<-- "tests/serve_trait/src/tests.rs:sink_call"
+```
+
+When the trait is a local implementation, the call returns when the implementation returns. When it is the
+[[client]], the call opens the device's sink, writes every item and closes it. A plain sink's call then returns once
+its items are sent. A credit sink's call returns once the device accepted them, so it waits while the device has no
+room. A trait made with `local_trait_send = false` takes a `LocalItemSource<T>` (`local_item_source`), without
+`Send`.
+
 ## What the trait leaves out
 
 Some items have no function in the trait yet, as their client handles carry more than values. The trait's rustdoc
@@ -162,7 +185,6 @@ lists the items it leaves out of each level. Use the [[client]] for them:
 
 | Item | Why it isn't in the trait |
 |---|---|
-| [[sinks]] and credit sinks | the writer's side waits for room and resumes at a position, which needs a sink handle in the trait (CLT-76) |
 | counted, reliable and batched streams | their items come with positions, resume points and batches that an `ItemStream` of values drops (CLT-77) |
 | an [[array]] of `+observe` properties | the client observes the property of every element in one table, not one element's |
 | [[mount]] slots | the slot's level is known only at run time ([Mounts](mounts.md)) |

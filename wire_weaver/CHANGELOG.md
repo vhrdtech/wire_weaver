@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- `call::ItemSource`, `item_source`, `LocalItemSource`, `local_item_source`, `next_item`: the items a local trait's sink reads (CLT-76).
+- `Authorized` asks the hook about each item a local trait's sink reads, with the item as its payload, and drops a denied one (CLT-76).
 - `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).
 - `Verdict::AllowFor`, `Principal`, `CallContext::principal`: the hook names whom a request runs for (SRV-95).
 - `Authorized::with_api`: the hook reads in-process calls' payloads by the API's model (SRV-93).

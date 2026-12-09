@@ -16,6 +16,11 @@ pub trait ServeTrait {
     /// `count` ticks, `Err(ServeError::Refused)` for 0
     #[stream(Tick)]
     fn ticks(count: Tick) -> Result<Tick, ServeError>;
+    /// Gates written in order, read by the trait (CLT-76)
+    sink!(notes: Gate);
+    /// Bytes under credit flow control (CLT-76)
+    #[credit]
+    sink!(plan: [u8]);
 }
 
 /// Which gate a call waits for.

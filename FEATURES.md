@@ -1017,6 +1017,15 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **CLT-88 Counted and reliable streams by path** — `ByPath` opens plain streams only; a counted or reliable one
   is refused `Unimplemented`. Done looks like `PathOp::Open` answering positions and a resume cursor, as
   `PositionedStream` has them, for mount slot views and the dispatch by path.
+- ✅ **CLT-90 Local trait by path with bytes** — The API crate of a root trait `Plant` gets `PlantByPath<T>`, a
+  `by_path::ByPath` over any implementor, `Authorized` included: methods, property reads and writes, plain streams,
+  valid indices, `keyed!` companions and requests into mount slots, with the bytes the wire carries. A caller with
+  argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
+  [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- 📋 **CLT-91 Property write errors by path from a client** — A `Commander` by path answers a property's write
+  error (the wire's `UserBytes`) as `ErrorKind::Internal`, without its bytes, where `PlantByPath` answers
+  `Result<(), E>`. Done looks like the client's raw write answering the same `Result<(), E>` bytes, built from the
+  model's error type.
 - ✅ **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource and keyed arrays by
   index, and `+observe` properties as `observe_<name>`, an `ItemStream` of the value now and each change; the client,
   plain implementations, `Authorized` and SRV-49's server all take them. A level names its trait with

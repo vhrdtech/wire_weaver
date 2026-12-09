@@ -3893,7 +3893,7 @@ fn args_structs_recursive(
 ) {
     let mod_name = util::mod_name(api_level, api_bundle);
     if !seen.contains(&mod_name) {
-        let args_structs = api_common::args_structs(api_bundle, api_level, no_alloc);
+        let args_structs = api_common::args_structs(api_bundle, api_level, no_alloc, &quote! {});
         ts.extend(quote! {
             mod #mod_name {
                 use wire_weaver::shrink_wrap::prelude::*;
@@ -3908,7 +3908,8 @@ fn args_structs_recursive(
         {
             let keys_mod = keys_mod_name(&mod_name, item);
             if !seen.contains(&keys_mod) {
-                let args_structs = api_common::args_structs(api_bundle, &keys, no_alloc);
+                let args_structs =
+                    api_common::args_structs(api_bundle, &keys, no_alloc, &quote! {});
                 ts.extend(quote! {
                     mod #keys_mod {
                         use wire_weaver::shrink_wrap::prelude::*;

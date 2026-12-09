@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `by_path` helpers that a generated `<Root>ByPath` decodes, calls and encodes with (CLT-90).
 - `authorize::walk` and `Walk` moved here from `wire_weaver_server`: the items and mount of a path (CLT-87).
 - `slot::SlotView`, `MountBackend`, `MountCell`, `by_path::ByPath`: mount slots in process, gated by `Authorized` with payloads (CLT-87).
 - `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).

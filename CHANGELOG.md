@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A local trait is reached by path with bytes, `<Root>ByPath` (CLT-90); see `wire_weaver_core`.
 - Local traits hand out mount slots as views, requests by path, gated by `Authorized` (CLT-87); see `wire_weaver`.
 - Local traits observe `+observe` properties as item streams, served by `serve_trait` (CLT-58); see `wire_weaver_core`.
 - `disconnect().asynch()` also waits for the connection's clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).

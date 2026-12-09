@@ -276,6 +276,8 @@ pub mod levels;
 pub mod not_send;
 
 #[cfg(test)]
+mod by_path_tests;
+#[cfg(test)]
 mod levels_tests;
 #[cfg(test)]
 mod not_send_tests;

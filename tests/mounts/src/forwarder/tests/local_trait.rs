@@ -1,13 +1,13 @@
 //! The TV's local trait (CLT-87): a slot is a view of whatever fills it. The generated client's view reaches the
 //! hub mounted in the TV process; a local TV fills its own slot with that view, and `Authorized` asks its hook
-//! with the mounted API's items.
+//! with the mounted API's items. `TvByPath` reaches the slot by path with bytes (CLT-90).
 
 use super::*;
 use futures_lite::StreamExt;
-use mounts_api::LocalTv;
+use mounts_api::{LocalTv, TvByPath};
 use wire_weaver::ValidIndicesOwned;
 use wire_weaver::authorize::{Authorized, PayloadKind};
-use wire_weaver::by_path::PathAnswer;
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
 use wire_weaver::slot::{MountBackend, MountCell, SlotView};
 use wire_weaver::ww_api::mount::MountNameOwned;
@@ -181,14 +181,38 @@ async fn an_authorized_local_slot_asks_the_hook() {
     assert_eq!(
         *seen.lock().unwrap(),
         vec![
-            (names(&["hub", "api", "add"]), api.clone(), args),
-            (names(&["hub", "api", "lamp", "on"]), api, None),
+            (names(&["hub", "api", "add"]), api.clone(), args.clone()),
+            (names(&["hub", "api", "lamp", "on"]), api.clone(), None),
             (names(&["hub", "presence"]), None, None),
         ]
     );
     assert!(
         hub.hung.2.lock().unwrap().is_empty(),
         "the denied add never ran"
+    );
+
+    // by path: the slot's presence, then a request into the mounted API, the hook asked the same way
+    seen.lock().unwrap().clear();
+    let by_path = TvByPath::new(&local);
+    let presence = [HUB, ww_self::mount::PRESENCE];
+    let up = by_path.request(&cx, &presence, PathOp::Read).await.unwrap();
+    let up = MountPresenceOwned::from_ww_bytes_owned(&up.into_bytes().unwrap()).unwrap();
+    assert!(is_up(&up));
+    let lamp_on = [HUB_API.as_slice(), &[LAMP, ON]].concat();
+    let on = by_path.request(&cx, &lamp_on, PathOp::Read).await.unwrap();
+    assert!(!bool::from_ww_bytes(&on.into_bytes().unwrap()).unwrap());
+    let add = [HUB_API.as_slice(), &[ADD]].concat();
+    let denied = by_path
+        .request(&cx, &add, PathOp::Call(add_args(1, 2)))
+        .await;
+    assert_eq!(denied.err().map(|e| e.kind()), Some(ErrorKind::Denied));
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            (names(&["hub", "presence"]), None, None),
+            (names(&["hub", "api", "lamp", "on"]), api.clone(), None),
+            (names(&["hub", "api", "add"]), api, args),
+        ]
     );
 
     cell.unmount();

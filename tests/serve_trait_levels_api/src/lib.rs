@@ -114,4 +114,4 @@ mod local {
     wire_weaver::ww_codegen!(crate::PlantApi, local_trait = "Plant");
 }
 #[cfg(feature = "local")]
-pub use local::{Channel, ChannelDyn, Desk, DeskDyn, Plant, PlantDyn, Unit, UnitDyn};
+pub use local::{Channel, ChannelDyn, Desk, DeskDyn, Plant, PlantByPath, PlantDyn, Unit, UnitDyn};

@@ -65,13 +65,25 @@ pub(crate) struct Shared {
     phase: watch::Receiver<Phase>,
     status: watch::Receiver<Status>,
     paused: watch::Sender<bool>,
-    task: Mutex<Option<JoinHandle<()>>>,
+    pub(crate) task: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Drop for Shared {
     fn drop(&mut self) {
         if let Some(task) = self.task.lock().unwrap_or_else(|e| e.into_inner()).take() {
             task.abort();
+        }
+    }
+}
+
+impl Shared {
+    /// Ends the steering task and waits until it is gone: a task only aborted ends when the runtime next gets to it,
+    /// which can be after the runtime began shutting down.
+    pub(crate) async fn stop(&self) {
+        let task = self.task.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(task) = task {
+            task.abort();
+            _ = task.await;
         }
     }
 }

@@ -6,6 +6,9 @@ use crate::{Error, internal::Command};
 pub struct PreparedDisconnect {
     transport_cmd_tx: mpsc::Sender<Command>,
     reason: DisconnectReason,
+    /// The connection's clock steering, ended and joined by [Self::asynch]
+    #[cfg(feature = "clock_sync")]
+    clock_sync: Option<std::sync::Arc<crate::clock_sync::auto::Shared>>,
     // pub(crate) timeout_override: Option<Duration>,
 }
 
@@ -14,7 +17,19 @@ impl PreparedDisconnect {
         Self {
             transport_cmd_tx,
             reason: DisconnectReason::RequestByUser,
+            #[cfg(feature = "clock_sync")]
+            clock_sync: None,
         }
+    }
+
+    /// [Self::asynch] also waits for the connection's clock steering task to end.
+    #[cfg(feature = "clock_sync")]
+    pub(crate) fn with_clock_sync(
+        mut self,
+        shared: Option<std::sync::Arc<crate::clock_sync::auto::Shared>>,
+    ) -> Self {
+        self.clock_sync = shared;
+        self
     }
 
     pub fn reason(self, reason: DisconnectReason) -> Self {
@@ -24,18 +39,28 @@ impl PreparedDisconnect {
     }
 
     /// Send disconnect command to a device, stop the event loop and drop all remaining streams or requests.
-    /// Returns once the device is released and can be connected to again.
+    /// Returns once the device is released and can be connected to again, and the tasks of the connection have ended
+    /// (the event loop, its endpoints, the clock steering): a runtime dropped right after has nothing left to wind
+    /// down.
     pub async fn asynch(self) -> Result<(), Error> {
         let (tx, rx) = oneshot::channel::<()>();
-        self.transport_cmd_tx
+        let sent = self
+            .transport_cmd_tx
             .send(Command::DisconnectAndExit {
                 disconnected_tx: Some(tx),
                 reason: self.reason,
             })
             .await
-            .map_err(|_| Error::EventLoopNotRunning)?;
-        rx.await.map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
+            .map_err(|_| Error::EventLoopNotRunning);
+        let released = match sent {
+            Ok(()) => rx.await.map_err(|_| Error::EventLoopNotRunning),
+            Err(e) => Err(e),
+        };
+        #[cfg(feature = "clock_sync")]
+        if let Some(shared) = &self.clock_sync {
+            shared.stop().await;
+        }
+        released
     }
 
     /// Send disconnect command to a device, stop the event loop and drop all remaining streams or requests.
@@ -128,5 +153,56 @@ impl PreparedDisconnect {
             .map_err(|_| Error::EventLoopNotRunning)?;
         rx.blocking_recv().map_err(|_| Error::EventLoopNotRunning)?;
         Ok(())
+    }
+}
+
+#[cfg(all(test, feature = "clock_sync"))]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::*;
+
+    /// Sets the flag when the future holding it is dropped.
+    struct Gone(Arc<AtomicBool>);
+
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// `asynch` returns once the clock steering task is gone, not only asked to end: a runtime dropped right after
+    /// would otherwise wind it down during its own shutdown (a timer polled then panics in a worker).
+    #[tokio::test]
+    async fn asynch_waits_for_the_clock_steering_task() {
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(4);
+        // the event loop: answers the disconnect
+        tokio::spawn(async move {
+            if let Some(Command::DisconnectAndExit {
+                disconnected_tx: Some(tx),
+                ..
+            }) = cmd_rx.recv().await
+            {
+                _ = tx.send(());
+            }
+        });
+        let (shared, _senders) = crate::clock_sync::auto::prepare();
+        let gone = Arc::new(AtomicBool::new(false));
+        let guard = Gone(gone.clone());
+        let task = tokio::spawn(async move {
+            let _guard = guard;
+            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+        });
+        *shared.task.lock().unwrap() = Some(task);
+        tokio::task::yield_now().await;
+        assert!(!gone.load(Ordering::SeqCst));
+
+        PreparedDisconnect::new(cmd_tx)
+            .with_clock_sync(Some(shared))
+            .asynch()
+            .await
+            .unwrap();
+        assert!(gone.load(Ordering::SeqCst), "the steering task is gone");
     }
 }

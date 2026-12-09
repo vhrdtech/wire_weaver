@@ -658,36 +658,37 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
+        #[cfg(feature = "std")]
+        if self.sink.is_none() && !self.overflow.is_empty() {
+            let max = self.max_message_len;
+            return push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
+        }
+        // one call of `ser`, so that it is inlined into each send of a dispatcher: a message to the sink, or the
+        // first one, may take the whole buffer (its header is kept aside), the others go behind their header
+        let behind = self.sink.is_none() && (self.len > 0 || self.in_band);
+        let start = if behind { self.len + QUEUE_HEADER_LEN } else { 0 };
+        let Some(free) = self.buf.get_mut(start..) else {
+            return Err(too_long());
+        };
+        let len = ser_checked(free, ser)?;
         if let Some(sink) = self.sink.as_deref_mut() {
-            let len = ser_checked(self.buf, ser)?;
             let message = QueuedEvent {
                 bytes: self.buf.get(..len).unwrap_or_default(),
                 reply: reply_of(kind),
             };
             return send_blocking(sink, message).map_err(|()| SendError::Sink);
         }
-        let max = self.max_message_len;
-        #[cfg(feature = "std")]
-        if !self.overflow.is_empty() {
-            return push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
-        }
-        if self.len == 0 && !self.in_band {
-            let len = ser_checked(self.buf, ser)?;
-            self.over_limit(len)?;
+        self.over_limit(len)?;
+        if behind {
+            let header = header_of(len, kind)?;
+            if let Some(h) = self.buf.get_mut(self.len..start) {
+                h.copy_from_slice(&header);
+            }
+            self.len = start + len;
+        } else {
             self.first = Some((len, kind));
             self.len = len;
-            return Ok(());
         }
-        let free = self.buf.get_mut(self.len..).unwrap_or_default();
-        let Some((header, free)) = free.split_first_chunk_mut::<QUEUE_HEADER_LEN>() else {
-            return Err(too_long());
-        };
-        let len = ser_checked(free, ser)?;
-        if len > max {
-            return Err(SendError::Sink);
-        }
-        *header = header_of(len, kind)?;
-        self.len += QUEUE_HEADER_LEN + len;
         Ok(())
     }
 

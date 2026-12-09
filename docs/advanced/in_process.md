@@ -24,9 +24,10 @@ cargo nextest run -p door_lock
 ```
 
 !!! note "What the trait covers"
-    [[Methods]], [[property]] reads and writes and plain [[streams]] are in the trait, at every nested level. They are
-    also in [[arrays]] and [[keyed arrays]] ([Levels and arrays in process](in_process_levels.md)). [[Observing]], [[sinks]] and counted, reliable or
-    batched streams are not in it yet. The trait's rustdoc lists what it leaves out; use the client for those.
+    [[Methods]], [[property]] reads and writes, [[observing]] and plain [[streams]] are in the trait, at every nested
+    level. They are also in [[arrays]] and [[keyed arrays]] ([Levels and arrays in process](in_process_levels.md)).
+    [[Sinks]] and counted, reliable or batched streams are not in it yet ([What the trait leaves
+    out](#what-the-trait-leaves-out)); use the client for those.
 
 ## The trait, in the API crate
 
@@ -101,6 +102,25 @@ on the host is full:
 --8<-- "examples/door_lock/src/lib.rs:events"
 ```
 
+## Observing a property
+
+A `+observe` [[property]] gets `observe_<name>(cx)` besides its read and write: `property!(rw+observe lamp: Level)`
+gives `observe_lamp(cx) -> Result<ItemStream<Level>, Error>`, a stream of the value now, then of each change, until
+the stream ends. A local implementation builds it from whatever tells it of a change. `tests/serve_trait` keeps a
+level in a tokio `watch` channel, so a write is `send_replace` and the stream is its receiver:
+
+```rust
+--8<-- "tests/serve_trait/src/levels.rs:changes"
+```
+
+```rust
+--8<-- "tests/serve_trait/src/levels.rs:observe"
+```
+
+The [[client]]'s `observe_lamp` observes the property on change and gives the values as they come. A served trait
+calls `observe_lamp` when a host starts [[observing]], and sends the property's value at each item ([Serving a
+trait](serve_trait.md#observing)).
+
 ## The client implements it too
 
 The [[client]]'s `ww_codegen!` names the trait with `impl_local_trait`:
@@ -134,6 +154,18 @@ in-process [[transport]]. Both give the same report:
 
 Only the names differ, `local` and `served`, because the two locks are different structs. The served lock is a
 [`LocalDoorLock`] too, behind a [[server]] whose [[handlers]] are generated from the trait ([Serving a trait](serve_trait.md)).
+
+## What the trait leaves out
+
+Some items have no function in the trait yet, as their client handles carry more than values. The trait's rustdoc
+lists the items it leaves out of each level. Use the [[client]] for them:
+
+| Item | Why it isn't in the trait |
+|---|---|
+| [[sinks]] and credit sinks | the writer's side waits for room and resumes at a position, which needs a sink handle in the trait (CLT-76) |
+| counted, reliable and batched streams | their items come with positions, resume points and batches that an `ItemStream` of values drops (CLT-77) |
+| an [[array]] of `+observe` properties | the client observes the property of every element in one table, not one element's |
+| [[mount]] slots | the slot's level is known only at run time ([Mounts](mounts.md)) |
 
 ## Picking at run time: trait objects
 

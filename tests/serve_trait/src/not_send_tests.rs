@@ -34,6 +34,11 @@ async fn exercise(served: &impl LocalServed) -> Vec<String> {
     report.push(format!("ticks {count:?} {items:?}"));
     let refused = served.ticks(&cx, Tick(0)).await.unwrap();
     assert!(matches!(refused, Err(ServeError::Refused)));
+    // observing through a watch of the `!Send` stream, in the connection's local pumps (CLT-58)
+    let mut lamp = served.observe_lamp(&cx).await.unwrap();
+    report.push(format!("lamp {:?}", lamp.next().await.unwrap().unwrap()));
+    served.write_lamp(&cx, Gate(3)).await.unwrap();
+    report.push(format!("lamp {:?}", lamp.next().await.unwrap().unwrap()));
     report
 }
 
@@ -87,6 +92,8 @@ fn local_service_and_client_answer_alike_on_one_thread() {
                 "wait Gate(2)",
                 &format!("fail {:?}", Some(ErrorKind::Denied)),
                 "ticks Tick(3) [0, 1, 2]",
+                "lamp Gate(0)",
+                "lamp Gate(3)",
             ]
         );
         // the served items came from the service's `!Send` stream, through the connection's local pump

@@ -21,6 +21,7 @@ wire_weaver_server.workspace = true
 ww_client_server.workspace = true
 ww_device.workspace = true
 ww_keyed = { workspace = true, features = ["std"] }
+ww_stream = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 futures-channel = { workspace = true, features = ["std"] }

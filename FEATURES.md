@@ -487,9 +487,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-49 Server forwarding to the local trait** · `v0.5` — `ww_codegen!(.., server = true, serve_trait =
   "api::Name")` generates a server whose handlers call the local trait (CLT-57), the same implementation in-process
   callers use, including nested levels and arrays (CLT-58). Items the trait leaves out are handlers written by hand;
-  firmware links none of it (`just flash-budget` unchanged). SRV-46's authorization hook runs before any handler. Next:
-  observing, with the rest of CLT-58. Pointers: [docs](docs/advanced/serve_trait.md), `examples/door_lock`,
-  `tests/serve_trait`.
+  firmware links none of it (`just flash-budget` unchanged). SRV-46's authorization hook runs before any handler.
+  `+observe` properties are observed through the trait's `observe_<name>`, watched in the connection's pumps; the
+  batched `Samples` mode isn't served this way. Pointers: [docs](docs/advanced/serve_trait.md#observing),
+  `examples/door_lock`, `tests/serve_trait`.
 - ✅ **SRV-73 Non-Send local trait** — `ww_codegen!(.., local_trait = "Name", local_trait_send = false)` gives the local
   trait without `Send`, for single-threaded hosts whose state is `Rc`/`RefCell`; the client implements it and
   `serve_trait` serves it the same way. Pointers: [docs](docs/advanced/serve_not_send.md), `tests/serve_trait`
@@ -966,13 +967,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`impl_local_trait = ".."`), and so can a plain struct with `async fn`s, so one generic call site runs against a
   local implementation (no server, no serialization) or a remote device. Every function takes the caller's
   `cx: &CallContext` first (SRV-48 call-context), so a server forwards who asked with `cx.call()`. The API crate's
-  `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes
-  and plain streams (`ItemStream<T>`) are done at every nested level and in resource and keyed arrays (CLT-58). See
+  `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes,
+  observing and plain streams (`ItemStream<T>`) are done at every nested level and in resource and keyed arrays
+  (CLT-58). See
   `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
   [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
-    - Observing (`+observe` properties), sinks, and counted, reliable and batched streams exist only on the client.
-      Observing could be an `ItemStream` of updates and a sink a `futures` `Sink`. Counted and reliable streams
-      need cursors in the trait (`resume(cursor)`), which a local implementation would have to keep.
+    - Sinks and counted, reliable and batched streams exist only on the client (CLT-76, CLT-77). A sink could be a
+      `futures` `Sink`. Counted and reliable streams need cursors in the trait (`resume(cursor)`), which a local
+      implementation would have to keep.
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
@@ -981,6 +983,16 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
+- ✅ **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource and keyed arrays by
+  index, and `+observe` properties as `observe_<name>`, an `ItemStream` of the value now and each change; the client,
+  plain implementations, `Authorized` and SRV-49's server all take them. A level names its trait with
+  `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent; arrays take the index first and have
+  `<array>_valid_indices`, keyed arrays `<array>_index_of`, `<array>_key`, `<array>_keys` and `<array>_by`. A served
+  trait opens a watch on `observe_<name>` when a host starts observing and sends the value read at each change.
+  Sinks (CLT-76), counted, reliable and batched streams (CLT-77), arrays of `+observe` properties and mount slots stay
+  client-only, with the reason in the docs; `impl_local_trait` on a shared sub-level client is CLT-86. Pointers:
+  [docs](docs/advanced/in_process.md#observing-a-property), [levels](docs/advanced/in_process_levels.md),
+  `tests/serve_trait` (`levels`), `examples/door_lock`.
 - ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives a keyed array element's client by
   its key (API-67), through a key cache shared by the connection's clones; `ww`, dynamic client and Python paths
   take keys too (`flow[FlowKey { .. }].packets`, `dev.flow[key]`). Partial keys are CLT-73. Tests: `tests/keyed`,
@@ -1000,17 +1012,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate that fills the
   `wire_weaver._wire_weaver` module, and the wheel is the `cdylib` crate `wire_weaver_wheel` in vhrdtech/ww_tools.
   [Docs](docs/python.md#installation).
-- 🚧 **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource arrays by index and
-  `+observe` properties as a stream of updates, on the client, in plain implementations and in SRV-49's server.
-  Done: a level names its trait with `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent
-  (`fn unit(&self, index) -> Result<Self::Unit<'_>, Error>` for an array); a level from another crate keeps that
-  crate's trait. Arrays take the index first, have `<array>_valid_indices`, and convert a typed index through
-  `TryFrom<u32>` with `call::ErrorKind::BadIndex` both ways. Keyed arrays have `<array>_index_of`, `<array>_key`,
-  `<array>_keys` and a provided `<array>_by`. The client implements every level, and `serve_trait` forwards every
-  item at every level. See `tests/serve_trait` (`levels`), `examples/door_lock` (doors),
-  [docs](docs/advanced/in_process_levels.md#nested-levels). Missing: `+observe` properties as a stream of updates;
-  observing under an array in a `serve_trait` server also needs async valid indices in the observe codegen. Also
-  missing: `impl_local_trait` on a client whose level is a shared client (CLT-68).
+- 📋 **CLT-86 Local trait on a shared sub-level client** — `impl_local_trait` doesn't implement a level's trait on a
+  client whose level is a shared sub-level client (CLT-68), so a call site generic over the trait can't reach that
+  level through the client. Done means the shared client implements the level's trait as the other level structs do,
+  checked in a test with a stdlib-like trait shared by two lines.
 - 🚧 **CLT-10 Trait calls that work on any device** · `v0.5` — Serial, user label and a CLI that work with all
   devices. Done: `ww list` with filters, USB interface string metadata, and global trait calls on any device whatever
   its API version: `ClientConfig::traits_only()`, `DynClient::global_attachment()` (served through API-20,

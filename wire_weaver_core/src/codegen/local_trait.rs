@@ -22,7 +22,9 @@
 //! hook with its access and the steps to its item (ids, indices, effects and metadata from the model, as constants),
 //! then forwards; an accessor wraps the level it hands out.
 //!
-//! Left out, and listed in each trait's docs: observing, sinks, counted, reliable or batched streams, mount slots.
+//! A `+observe` property has `observe_<name>`, an item stream of its value now and then each change.
+//!
+//! Left out, and listed in each trait's docs: sinks, counted, reliable or batched streams, mount slots.
 use crate::codegen::CodegenBundle;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::transform::CratePaths;
@@ -83,6 +85,8 @@ pub(crate) enum LocalFnKind {
     Write,
     /// Open of a plain stream.
     Stream,
+    /// The values of a `+observe` property as an item stream, `observe_<name>`.
+    Observe,
     /// The valid indices of a resource array, `<array>_valid_indices`.
     ValidIndices,
     /// The index of a key of a `keyed!` array, `<array>_index_of`.
@@ -346,7 +350,7 @@ fn local_item<'b>(
             if let PropertyAccess::ReadOnly { observe: true }
             | PropertyAccess::ReadWrite { observe: true } = access
             {
-                out.skipped.push(format!("observing `{}`", item.ident));
+                observe_fn(out, item_index, item, &ty, index.clone(), send);
             }
             if matches!(
                 access,
@@ -485,6 +489,56 @@ fn local_item<'b>(
         }
     }
     Ok(())
+}
+
+/// `observe_<name>` of a `+observe` property: its value now, then every change, as an item stream. A property
+/// array (`name[]`) is left out, as the client observes only whole values of a level.
+fn observe_fn(
+    out: &mut LocalLevel<'_>,
+    item_index: usize,
+    item: &ApiItemOwned,
+    ty: &TokenStream,
+    index: Option<TokenStream>,
+    send: bool,
+) {
+    if index.is_some() {
+        out.skipped
+            .push(format!("observing `{}` (a property array)", item.ident));
+        return;
+    }
+    let ident = Ident::new(&format!("observe_{}", item.ident), Span::call_site());
+    let handle = if send {
+        quote! { wire_weaver::call::ItemStream<#ty> }
+    } else {
+        quote! { wire_weaver::call::LocalItemStream<#ty> }
+    };
+    let mut docs = item.docs.clone();
+    if !docs.is_empty() {
+        docs.push(String::new());
+    }
+    docs.push(format!(
+        " The value of `{}` now, then each change, until the stream ends. A remote device sends changes as \
+        it observes them on change.",
+        item.ident
+    ));
+    out.fns.push(LocalFn {
+        // the device sends every change it sees; `cx` has nothing a subscription takes
+        client_body: quote! {{
+            let _ = cx;
+            Self::#ident(self, wire_weaver_client::observe::on_change(::core::time::Duration::ZERO))
+                .subscribe()
+                .await
+                .map(|o| { let s: #handle = o.into_item_stream(); s })
+                .map_err(::core::convert::Into::into)
+        }},
+        ident,
+        docs,
+        index: None,
+        args: vec![],
+        output: quote! { Result<#handle, wire_weaver::call::Error> },
+        kind: LocalFnKind::Observe,
+        item: item_index,
+    });
 }
 
 /// The functions of the `keyed!` companion `keys` of the array `of` of `out`'s level: `<array>_index_of`,
@@ -1084,6 +1138,8 @@ fn authorized_impl(
             LocalFnKind::Read => (quote! { Read }, vec![step(item, index)]),
             LocalFnKind::Write => (quote! { Write }, vec![step(item, index)]),
             LocalFnKind::Stream => (quote! { Stream }, vec![step(item, index)]),
+            // a server asks for observing at the level, whatever the request observes there
+            LocalFnKind::Observe => (quote! { Observe }, vec![]),
             LocalFnKind::ValidIndices => (quote! { Read }, vec![step(item, None)]),
             LocalFnKind::IndexOf | LocalFnKind::Key | LocalFnKind::Keys => {
                 let (access, op) = match f.kind {

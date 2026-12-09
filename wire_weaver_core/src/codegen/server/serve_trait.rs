@@ -392,6 +392,33 @@ fn handler(
         LocalFnKind::IndexOf | LocalFnKind::Key | LocalFnKind::Keys => {
             keyed_handler(api_bundle, level, f, cx_ty)
         }
+        LocalFnKind::Observe => {
+            // the observe codegen opens it when a host starts observing the property, and takes its changes
+            let fail = quote! { Err(wire_weaver::Failure::from(e)) };
+            let reach = level.reach(service, &fail);
+            let call = level.call(f, quote! { cx }, &fail);
+            let name = level.prefixed(&item.ident);
+            let ident = Ident::new(&format!("watch_{name}"), Span::call_site());
+            let id = Literal::u64_suffixed(watch_id(&name));
+            let chain = level.chain_def(false);
+            let pump_id = if level.depth == 0 {
+                quote! { wire_weaver_server::PumpId::new(#id) }
+            } else {
+                let indices = (0..level.depth).map(|i| quote! { index_chain[#i].get().0 });
+                quote! { wire_weaver_server::PumpId::indexed(#id, &[#(#indices),*]) }
+            };
+            quote! {
+                async fn #ident(
+                    &self,
+                    cx: &wire_weaver::CallContext,
+                    #chain
+                ) -> Result<(), wire_weaver::Failure> {
+                    let items = { #reach #call }.map_err(wire_weaver::Failure::from)?;
+                    wire_weaver_server::Serves::pumps(self).watch(#pump_id, items);
+                    Ok(())
+                }
+            }
+        }
         LocalFnKind::ValidIndices => {
             // the dispatcher asks it before every request under the array, and answers the indices read with it
             let fail = quote! { Err(wire_weaver::Failure::from(e)) };
@@ -520,6 +547,12 @@ fn pump_id(level: &LevelForwards<'_>, f: &LocalFn, own: bool) -> TokenStream {
         let indices = (0..len).map(|i| quote! { index_chain[#i].get().0 });
         quote! { wire_weaver_server::PumpId::indexed(#id, &[#(#indices),*]) }
     }
+}
+
+/// The number of the watch of the `+observe` property `prefixed` (its handlers' prefixed name): the pump whose items
+/// mark it changed for observing (CLT-58).
+pub(crate) fn watch_id(prefixed: &str) -> u64 {
+    fnv1a(format!("observe_{prefixed}").as_bytes())
 }
 
 /// FNV-1a of `bytes`: a stream's pump number from its handler's name, the same in every build.

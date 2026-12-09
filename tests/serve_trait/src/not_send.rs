@@ -5,16 +5,28 @@ use futures_lite::{StreamExt, stream};
 use serve_trait_api::{Gate, How, LocalServed, ServeError, Tick};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use tokio::sync::watch;
 use wire_weaver::CallContext;
 use wire_weaver::call::{CallError, Error, LocalItemStream, local_item_stream};
 
 /// The property, what happened in order and how many stream items were made, none of it `Send`.
-#[derive(Default)]
 pub struct LocalService {
     mode: RefCell<Option<Gate>>,
+    lamp: watch::Sender<Gate>,
     log: RefCell<Vec<String>>,
     /// Shared with the item streams, so they are not `Send` either.
     ticks_made: Rc<Cell<u32>>,
+}
+
+impl Default for LocalService {
+    fn default() -> Self {
+        LocalService {
+            mode: RefCell::default(),
+            lamp: watch::Sender::new(Gate(0)),
+            log: RefCell::default(),
+            ticks_made: Rc::default(),
+        }
+    }
 }
 
 impl LocalService {
@@ -56,6 +68,21 @@ impl LocalServed for LocalService {
         Ok(())
     }
 
+    async fn read_lamp(&self, _cx: &CallContext) -> Result<Gate, Error> {
+        Ok(*self.lamp.borrow())
+    }
+
+    async fn write_lamp(&self, _cx: &CallContext, lamp: Gate) -> Result<(), Error> {
+        self.lamp.send_replace(lamp);
+        Ok(())
+    }
+
+    async fn observe_lamp(&self, _cx: &CallContext) -> Result<LocalItemStream<Gate>, Error> {
+        Ok(local_item_stream(crate::gate_changes(
+            self.lamp.subscribe(),
+        )))
+    }
+
     // --8<-- [start:ticks]
     async fn ticks(
         &self,
@@ -79,13 +106,18 @@ impl LocalServed for LocalService {
 pub mod server {
     use super::LocalService;
     use std::rc::Rc;
+    use wire_weaver::{EventWriter, MessageSink};
     use wire_weaver_server::{Backend, LocalConnection, LocalPumps, Serves};
+    use ww_device::Instant;
+    use ww_stream::observe::ObserveLimits;
 
     // --8<-- [start:server]
     /// One connection's server.
     pub struct Server {
         service: Rc<LocalService>,
         pumps: LocalPumps,
+        observe: api_impl::ObserveState,
+        update_buf: Vec<u8>,
     }
 
     impl Server {
@@ -94,7 +126,13 @@ pub mod server {
             Server {
                 service,
                 pumps: connection.pumps.clone(),
+                observe: api_impl::ObserveState::new(ObserveLimits::DEFAULT),
+                update_buf: vec![0; crate::levels::server::MESSAGE_LEN],
             }
+        }
+
+        fn observe_state(&mut self) -> &mut api_impl::ObserveState {
+            &mut self.observe
         }
     }
 
@@ -111,7 +149,29 @@ pub mod server {
         }
     }
 
-    impl Backend for Server {}
+    impl Backend for Server {
+        fn wait(&mut self) -> impl Future<Output = ()> {
+            self.pumps.changed()
+        }
+
+        fn next_wake(&mut self, now: Instant) -> Option<Instant> {
+            self.observe_next_wake(now.as_micros())
+                .map(Instant::from_micros)
+        }
+
+        async fn poll(
+            &mut self,
+            out: &mut EventWriter<'_, impl MessageSink>,
+            medium: (),
+            now: Instant,
+        ) {
+            let mut buf = std::mem::take(&mut self.update_buf);
+            let _ = self
+                .poll_properties(out, medium, now.as_micros(), &mut buf)
+                .await;
+            self.update_buf = buf;
+        }
+    }
     // --8<-- [end:server]
 
     pub mod api_impl {

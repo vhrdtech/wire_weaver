@@ -11,6 +11,8 @@ pub trait ServeTrait {
     fn fail(how: How) -> Result<Gate, ServeError>;
     /// The gate a write names
     property!(rw mode: Gate);
+    /// A gate observed on change (CLT-58)
+    property!(rw+observe lamp: Gate);
     /// `count` ticks, `Err(ServeError::Refused)` for 0
     #[stream(Tick)]
     fn ticks(count: Tick) -> Result<Tick, ServeError>;

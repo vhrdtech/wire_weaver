@@ -14,13 +14,14 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::Omissions;
 use crate::codegen::server::scaffold::DEFAULT_BATCH;
+use crate::codegen::server::serve_trait::watch_id;
 use crate::codegen::ty_def::{TyPos, ty_def};
 use crate::codegen::util::{
     Handlers, add_prefix, dotted, fixed_err_seq, maybe_quote, maybe_quote_cl,
 };
 use crate::property_model::{PropertyModel, PropertyModelKind};
 use convert_case::{Case, Casing};
-use proc_macro2::{Ident, Span, TokenStream};
+use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::{format_ident, quote};
 use std::collections::BTreeSet;
 use ww_self::{ApiItemKindOwned, ApiLevelOwned, Multiplicity, PropertyAccess, TypeOwned};
@@ -75,6 +76,8 @@ struct Prop {
     batched: bool,
     /// `+batched` and this server takes samples of it, `Samples` mode included, unless `observe_samples = false`
     samples: bool,
+    /// Its changes come from the watch of the local trait's `observe_<name>` (`watch_<prefixed>`, CLT-58)
+    watch: bool,
 }
 
 impl Level {
@@ -184,6 +187,9 @@ pub(crate) struct Observe {
     arrays: Vec<Array>,
     /// Element tables of each level under arrays (`observe_elements = K`)
     elements: usize,
+    /// The changes come from watches of the local trait's `observe_<name>` (CLT-58, `serve_trait`): see
+    /// [GenServerConfigRaw::observe_watches](crate::codegen::api_server::GenServerConfigRaw::observe_watches).
+    watches: bool,
 }
 
 /// Element tables of a level under resource arrays unless `observe_elements = K` says otherwise (API-63).
@@ -196,11 +202,13 @@ impl Observe {
         property_model: &PropertyModel,
         observe_samples: bool,
         observe_elements: Option<usize>,
+        watches: bool,
     ) -> Self {
         let mut observe = Observe {
             levels: vec![],
             arrays: vec![],
             elements: observe_elements.unwrap_or(DEFAULT_ELEMENTS).max(1),
+            watches,
         };
         observe.walk(
             api_bundle,
@@ -213,6 +221,7 @@ impl Observe {
             "root",
             &mut vec![],
             None,
+            false,
         );
         // arrays without anything observable under them need no `element_removed_*`
         let levels = &observe.levels;
@@ -243,6 +252,7 @@ impl Observe {
         chain: &str,
         path: &mut Vec<u32>,
         elements: Option<&Elements>,
+        in_mount: bool,
     ) {
         let omitted = omissions.level(item_path);
         let mut props = vec![];
@@ -271,8 +281,14 @@ impl Observe {
                         ident,
                         ty: ty.clone(),
                         batched: batched.is_some(),
-                        // the samples of an element of an array have no batcher yet (API-63)
-                        samples: batched.is_some() && observe_samples && elements.is_none(),
+                        // the samples of an element of an array have no batcher yet (API-63); a watch gives
+                        // changes, no samples (CLT-58)
+                        samples: batched.is_some()
+                            && observe_samples
+                            && elements.is_none()
+                            && !self.watches,
+                        // a mount slot's level is no part of the local trait
+                        watch: self.watches && !in_mount,
                     });
                 }
                 ApiItemKindOwned::Trait { .. } | ApiItemKindOwned::Mount { .. } => {
@@ -306,6 +322,7 @@ impl Observe {
                         Some(e)
                     };
                     // a mount slot's level (SRV-76): its `presence`, always through its getter
+                    let is_mount = matches!(item.kind, ApiItemKindOwned::Mount { .. });
                     let slot;
                     let get_set = PropertyModel::default();
                     let (child, property_model) = if let ApiItemKindOwned::Mount { .. } = item.kind
@@ -327,6 +344,7 @@ impl Observe {
                         &format!("{chain}_{}", item.ident),
                         path,
                         elements.as_ref(),
+                        in_mount || is_mount,
                     );
                     if !flat {
                         path.pop();
@@ -394,11 +412,17 @@ impl Observe {
         self.levels.iter().any(|l| !l.props.is_empty())
     }
 
-    /// Prefixed names of the observable properties: `mark_changed_<name>()` exists for them.
+    /// Prefixed names of the observable properties a successful write marks changed (`mark_changed_<name>()`). A
+    /// watched one is left out: its watch has the write as an item, which would send the value twice (CLT-58).
     pub(crate) fn observable(&self) -> BTreeSet<String> {
         self.levels
             .iter()
-            .flat_map(|l| l.props.iter().map(|p| p.prefixed.to_string()))
+            .flat_map(|l| {
+                l.props
+                    .iter()
+                    .filter(|p| !p.watch)
+                    .map(|p| p.prefixed.to_string())
+            })
             .collect()
     }
 
@@ -1734,11 +1758,140 @@ impl Observe {
             }
         });
         let poll = self.poll_properties(api_bundle, handlers, medium_ty, no_alloc);
+        let watched = self.take_watched();
         quote! {
             #observe_request
             #(#mark_changed)*
             #(#removed)*
+            #watched
             #poll
+        }
+    }
+
+    /// The pump of the watch of `p` in `level` (CLT-58), the element's `chain` for a level under arrays.
+    fn watch_pump(level: &Level, p: &Prop) -> TokenStream {
+        let id = Literal::u64_suffixed(watch_id(&p.prefixed.to_string()));
+        match &level.elements {
+            Some(e) => {
+                let indices = (0..e.holes.len()).map(|i| quote! { chain[#i].get().0 });
+                quote! { wire_weaver_server::PumpId::indexed(#id, &[#(#indices),*]) }
+            }
+            None => quote! { wire_weaver_server::PumpId::new(#id) },
+        }
+    }
+
+    /// In `observe_request` after an `Observe` was applied to `level` and answered (CLT-58, watches): the watch of
+    /// each property observed from now on is opened, that of each one no longer observed removed. A watch that fails
+    /// to open puts the level's settings back, removes what this request opened and refuses the request.
+    fn watch_step(&self, level: &Level, es_watch: &TokenStream) -> TokenStream {
+        let watched: Vec<(usize, &Prop)> = level
+            .props
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.watch)
+            .collect();
+        if watched.is_empty() {
+            return quote! {};
+        }
+        let field = &level.field;
+        let chain_arg = maybe_quote(level.elements.is_some(), quote! { chain });
+        let (mut states, mut opens, mut closes, mut undo) = (vec![], vec![], vec![], vec![]);
+        for (k, p) in watched {
+            let (on, was, opened) = (
+                Ident::new(&format!("ww_on_{k}"), Span::call_site()),
+                Ident::new(&format!("ww_was_{k}"), Span::call_site()),
+                Ident::new(&format!("ww_opened_{k}"), Span::call_site()),
+            );
+            let watch = Ident::new(&format!("watch_{}", p.prefixed), Span::call_site());
+            let pump = Self::watch_pump(level, p);
+            states.push(quote! {
+                let #on = table.is_observed(#k);
+                let #was = before.is_observed(#k);
+                let mut #opened = false;
+            });
+            opens.push(quote! {
+                if failed.is_none() && #on && !#was {
+                    match self.#watch(call, #chain_arg).await {
+                        Ok(()) => #opened = true,
+                        Err(failure) => failed = Some(failure),
+                    }
+                }
+            });
+            undo.push(quote! {
+                if #opened {
+                    wire_weaver_server::Serves::pumps(self).remove(#pump);
+                }
+            });
+            closes.push(quote! {
+                if #was && !#on {
+                    wire_weaver_server::Serves::pumps(self).remove(#pump);
+                }
+            });
+        }
+        let restore = match &level.elements {
+            Some(_) => quote! {
+                let element = &mut self.observe_state().#field[e];
+                element.table = before;
+                element.settle();
+            },
+            None => quote! { self.observe_state().#field = before; },
+        };
+        quote! {
+            #(#states)*
+            let mut failed: Option<wire_weaver::Failure> = None;
+            #(#opens)*
+            if let Some(failure) = failed {
+                #(#undo)*
+                #restore
+                return Err(ww_client_server::dispatch::ObserveFailed::Failed { err_seq: #es_watch, failure });
+            }
+            #(#closes)*
+        }
+    }
+
+    /// `take_watched` and `observe_next_wake` of a server whose changes come from watches (CLT-58).
+    fn take_watched(&self) -> TokenStream {
+        if !self.watches {
+            return quote! {};
+        }
+        let arms = self.tables().flat_map(|level| {
+            level.props.iter().filter(|p| p.watch).map(move |p| {
+                let id = Literal::u64_suffixed(watch_id(&p.prefixed.to_string()));
+                let mark = mark_changed_ident(&p.prefixed);
+                match &level.elements {
+                    Some(e) => {
+                        let d = e.holes.len();
+                        quote! {
+                            #id => {
+                                if let Ok(chain) = <[u32; #d]>::try_from(id.indices()) {
+                                    self.#mark(chain.map(|i| ww_client_server::ResourceIndex::new(UNib32(i))));
+                                }
+                            }
+                        }
+                    }
+                    None => quote! { #id => self.#mark(), },
+                }
+            })
+        });
+        quote! {
+            /// Marks the properties whose watches had an item since the last call as changed (CLT-58): each item of
+            /// the local trait's `observe_<name>` is a change, its value read through the getter when sent.
+            /// `poll_properties` and `observe_next_wake` call it.
+            fn take_watched(&mut self) {
+                for id in wire_weaver_server::Serves::pumps(self).take_changed() {
+                    match id.id() {
+                        #(#arms)*
+                        _ => {}
+                    }
+                }
+            }
+
+            /// `ObserveState::next_wake` after the watches' changes were taken: the backend's `next_wake`. The
+            /// backend's `wait` is `Serves::pumps(self).changed()`, which completes when a watch has a change.
+            pub fn observe_next_wake(&mut self, now_us: u64) -> Option<u64> {
+                self.take_watched();
+                self.observe_state().next_wake(now_us)
+            }
         }
     }
 
@@ -1762,6 +1915,8 @@ impl Observe {
                 quote! { [#(#path),*] => Some(#item_count), }
             });
         let es_index = fixed_err_seq("LEVEL_BAD_INDEX");
+        let es_failed = fixed_err_seq("LEVEL_INDICES_FAILED");
+        let es_watch = fixed_err_seq("OBSERVE_WATCH");
         let arms = self.levels.iter().filter(|l| !l.props.is_empty()).map(|level| {
             let path = level.path_pattern(true);
             let n = level.props.len();
@@ -1800,9 +1955,21 @@ impl Observe {
                             i > 0,
                             quote! { [#(ww_client_server::ResourceIndex::new(UNib32(*#before))),*] },
                         );
+                        if self.watches {
+                            // the local trait's, which may fail on its way (CLT-58)
+                            return quote! {
+                                match self.#valid(call, #arg).await {
+                                    Ok(indices) if indices.contains(*#index) => {}
+                                    Ok(_) => return Err(Error::new(#es_index, ErrorKind::BadIndex).into()),
+                                    Err(failure) => {
+                                        return Err(ww_client_server::dispatch::ObserveFailed::Failed { err_seq: #es_failed, failure });
+                                    }
+                                }
+                            };
+                        }
                         quote! {
                             if !self.#valid(#arg).contains(*#index) {
-                                return Err(Error::new(#es_index, ErrorKind::BadIndex));
+                                return Err(Error::new(#es_index, ErrorKind::BadIndex).into());
                             }
                         }
                     });
@@ -1815,7 +1982,7 @@ impl Observe {
                             let in_use = state.budget_in_use();
                             let Some(e) = ww_stream::observe::element_for(&mut state.#field, &chain) else {
                                 // every table of the level observes another element
-                                return Err(Error::new(#es_array, ErrorKind::OperationNotSupported));
+                                return Err(Error::new(#es_array, ErrorKind::OperationNotSupported).into());
                             };
                             let element = &mut state.#field[e];
                             let others = in_use.saturating_sub(element.budget());
@@ -1834,6 +2001,7 @@ impl Observe {
                     quote! {},
                 ),
             };
+            let watch = self.watch_step(level, &es_watch);
             quote! {
                 [#(#path),*] => {
                     #desc
@@ -1844,10 +2012,10 @@ impl Observe {
                     let refused_len = match table.apply(cfg, &DESC, &limits, others, &mut refused) {
                         Ok(len) => len,
                         Err(ww_stream::observe::ObserveError::Malformed(_)) => {
-                            return Err(Error::new(#es_malformed, ErrorKind::ArgsDesFailed));
+                            return Err(Error::new(#es_malformed, ErrorKind::ArgsDesFailed).into());
                         }
                         Err(ww_stream::observe::ObserveError::TooManyRefused) => {
-                            return Err(Error::new(#es_refused, ErrorKind::BadIndex));
+                            return Err(Error::new(#es_refused, ErrorKind::BadIndex).into());
                         }
                     };
                     let mut entries = [ObserveEntry { index: ww_client_server::ResourceIndex::new(UNib32(0)), mode: ObserveMode::Off }; #n];
@@ -1859,22 +2027,37 @@ impl Observe {
                     };
                     if granted.ser_shrink_wrap(wr).is_err() {
                         *table = before;
-                        return Err(Error::new(#es_ser, ErrorKind::ResponseSerFailed));
+                        return Err(Error::new(#es_ser, ErrorKind::ResponseSerFailed).into());
                     }
+                    #watch
                     #settle
                     #sync_gates
                 }
             }
         });
+        let (maybe_async, maybe_call, watch_doc) = if self.watches {
+            (
+                quote! { async },
+                quote! { call: &wire_weaver::CallContext, },
+                quote! {
+                    /// A property the host starts observing gets its watch (`watch_<name>`, CLT-58), opened with
+                    /// `call`; one it stops observing loses it. A watch that fails to open refuses the request.
+                },
+            )
+        } else {
+            (quote! {}, quote! {}, quote! {})
+        };
         quote! {
+            #watch_doc
             /// `RequestKind::Observe` on the trait level at `path` (SRV-18): validated and clamped by
             /// `ww_stream::observe::ObserveTable::apply`, answered with `ObserveGranted`.
-            fn observe_request(
+            #maybe_async fn observe_request(
                 &mut self,
+                #maybe_call
                 path: &[ww_client_server::ResourceIndex],
                 cfg: &ww_client_server::observe::ObserveRequest<'_>,
                 wr: &mut BufWriter<'_>,
-            ) -> Result<(), Error<'static>> {
+            ) -> Result<(), ww_client_server::dispatch::ObserveFailed> {
                 #![allow(unreachable_patterns)]
                 use ww_client_server::observe::{ObserveEntry, ObserveGranted, ObserveMode, ObserveRefusal, ObserveRefused};
                 // more refused entries than this fail the request as a whole
@@ -1884,7 +2067,7 @@ impl Observe {
                 // the path's numbers, for the levels' slice patterns: no level's path is longer than this
                 let mut numbers = [0u32; #max_path];
                 let Some(numbers) = numbers.get_mut(..path.len()) else {
-                    return Err(Error::bad_path(#es_path));
+                    return Err(Error::bad_path(#es_path).into());
                 };
                 for (n, index) in numbers.iter_mut().zip(path) {
                     *n = index.get().0;
@@ -1898,10 +2081,10 @@ impl Observe {
                     let refused_len = match ww_stream::observe::refuse_all(cfg, item_count, &mut refused) {
                         Ok(len) => len,
                         Err(ww_stream::observe::ObserveError::Malformed(_)) => {
-                            return Err(Error::new(#es_malformed, ErrorKind::ArgsDesFailed));
+                            return Err(Error::new(#es_malformed, ErrorKind::ArgsDesFailed).into());
                         }
                         Err(ww_stream::observe::ObserveError::TooManyRefused) => {
-                            return Err(Error::new(#es_refused, ErrorKind::BadIndex));
+                            return Err(Error::new(#es_refused, ErrorKind::BadIndex).into());
                         }
                     };
                     let granted = ObserveGranted {
@@ -1910,14 +2093,14 @@ impl Observe {
                         budget: ww_client_server::observe::Budget::new(UNib32(0)),
                     };
                     if granted.ser_shrink_wrap(wr).is_err() {
-                        return Err(Error::new(#es_ser, ErrorKind::ResponseSerFailed));
+                        return Err(Error::new(#es_ser, ErrorKind::ResponseSerFailed).into());
                     }
                     event_kind_builder.finish_with_kind(EventKindDiscriminants::Value, wr);
                     return Ok(());
                 }
                 match numbers {
                     #(#arms)*
-                    _ => return Err(Error::bad_path(#es_path)),
+                    _ => return Err(Error::bad_path(#es_path).into()),
                 }
                 event_kind_builder.finish_with_kind(EventKindDiscriminants::Value, wr);
                 Ok(())
@@ -1950,6 +2133,7 @@ impl Observe {
         let numbers = self.numbers();
         // one number per table: an element level's are its element tables (API-63)
         let level_count = numbers.last().map_or(0, |(_, hi)| hi + 1);
+        let take_watched = maybe_quote(self.watches, quote! { self.take_watched(); });
         let pat = |i: usize| {
             let (lo, hi) = numbers[i];
             if lo == hi {
@@ -2262,6 +2446,7 @@ impl Observe {
                 const PATHS: [&[ww_client_server::ResourceIndex]; #level_count] = [#(#paths),*];
                 #[allow(unused_mut)]
                 let mut cx = wire_weaver::Context::new(0, medium, out);
+                #take_watched
                 // changes marked outside the server state since the last poll (SRV-25)
                 {
                     let state = self.observe_state();

@@ -37,6 +37,7 @@ It gives the same report as the local lock.
 | property read | `get_x(&self, ..)`, calls `read_x` |
 | property write | `set_x(&mut self, ..)`, calls `write_x` |
 | stream | the open calls the trait's function and adds the `ItemStream` as the connection's pump; the close removes it |
+| observed property | `watch_x`, called when a host starts [[observing]]: adds `observe_x`'s stream as a watch of the connection's pumps ([Observing](#observing)) |
 | nested level | each of its handlers reaches the level through the accessors from the service, then calls the level's function |
 | array element | the element's index from the request, the array's index type through `TryFrom<u32>` |
 | valid indices | `<array>_valid_indices`, asked before every request under the array |
@@ -63,12 +64,32 @@ The rules that follow from it:
   business: the door lock uses a `broadcast` channel. The pump ends at the stream's end or its first error and closes
   the client's stream, so the client's `ItemStream` ends there too.
 
+## Observing
+
+A `+observe` [[property]] is observed through the trait's `observe_<name>`. When a host starts [[observing]] it, the
+server calls the function once for the [[connection]] and keeps the stream as a watch in its [[pumps]]. Each item marks
+the property changed. The server then reads the value with `read_<name>` when it is due and sends it, as a device does.
+When the host stops observing, the server drops the stream. A function that fails refuses the host's request with its
+error, and nothing changes.
+
+The server keeps what the host observes in the generated `ObserveState`, so a [[backend]] with `+observe`
+properties adds one, returns it from `observe_state` and wires three of the backend's functions:
+
+```rust
+--8<-- "tests/serve_trait/src/levels.rs:backend"
+```
+
+`wait` completes when a watch has a change, `next_wake` is when an observed property is due, and `poll` sends what
+is due. Observing a level under a [[mount]] slot is not part of the trait. The batched `Samples` mode of
+`+observe+batched` properties needs a sample per item, which the watch doesn't give, so such a server serves the
+other modes.
+
 ## What `serve_trait` sets
 
 `serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, [[owned]] arguments (`no_alloc = false`), calls and
 reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters and setters. Leave out those arguments.
 
-Items the trait leaves out, such as [[observing]] (see [What the trait covers](in_process.md)), are handlers written by
+Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) are handlers written by
 hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
 --receiver-model "_=shared"` prints their signatures. Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.

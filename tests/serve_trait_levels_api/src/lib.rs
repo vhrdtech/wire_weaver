@@ -24,7 +24,8 @@ pub trait PlantApi {
 pub trait DeskApi {
     /// `n` plus one
     fn ping(n: Level) -> Level;
-    property!(rw lamp: Level);
+    /// The desk lamp, observed on change (CLT-58)
+    property!(rw+observe lamp: Level);
 }
 
 #[ww_trait(local = "Unit")]
@@ -33,7 +34,8 @@ pub trait UnitApi {
     /// The unit's index
     #[effect(read)]
     fn id() -> Level;
-    property!(rw level: Level);
+    /// The unit's level, observed on change in each unit (CLT-58)
+    property!(rw+observe level: Level);
     /// `count` ticks from the unit's id, `Err(PlantError::Refused)` for 0
     #[stream(Level)]
     fn ticks(count: Level) -> Result<Level, PlantError>;

@@ -3,6 +3,7 @@
 //! The types live in [wire_weaver::call] (SRV-48), so an API crate names them without the client; they are
 //! re-exported here.
 
+use crate::observe::{LevelUpdate, Observer};
 use crate::{Priority, RawStreamEvent, Stream, StreamError};
 use std::time::Duration;
 use wire_weaver::CallContext;
@@ -28,6 +29,29 @@ impl<T: DeserializeShrinkWrapOwned + Send + 'static> Stream<T> {
                     | Err(StreamError::UnexpectedEvent(RawStreamEvent::Sideband(
                         StreamSideband::Close,
                     ))) => None,
+                    Err(e) => Some((Err(e.into()), None)),
+                }
+            },
+        ))
+    }
+}
+
+impl<U, T> Observer<U, T>
+where
+    U: LevelUpdate,
+    T: Send + 'static,
+{
+    /// This observer as the [ItemStream] of a local trait's `observe_<name>` (CLT-58): each value [Observer::recv]
+    /// gives, ending when the observing ends ([StreamError::Closed]); any other error is the last item, as
+    /// [Stream::into_item_stream] gives it.
+    pub fn into_item_stream(self) -> ItemStream<T> {
+        Box::pin(futures_lite::stream::unfold(
+            Some(self),
+            |observer| async move {
+                let mut observer = observer?;
+                match observer.recv().await {
+                    Ok(observed) => Some((Ok(observed.value), Some(observer))),
+                    Err(StreamError::Closed) => None,
                     Err(e) => Some((Err(e.into()), None)),
                 }
             },

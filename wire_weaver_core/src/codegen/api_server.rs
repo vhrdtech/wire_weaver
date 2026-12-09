@@ -215,6 +215,10 @@ pub struct GenServerConfigRaw {
     /// (`<array>_keys`, `close_<array>_keys`, `sideband_<array>_keys`), instead of by the generated code alone: what
     /// `serve_trait` generates from the local traits (CLT-58).
     pub keys_stream_handlers: bool,
+    /// Observed properties change through watches of the local traits' `observe_<name>` (`watch_<name>` handlers,
+    /// opened when a host starts observing), and `observe_request` is async with the request's call context: what
+    /// `serve_trait` generates (CLT-58). The server's `Serves::pumps` holds the watches. Needs `use_async`.
+    pub observe_watches: bool,
 }
 
 impl From<GenServerConfig> for GenServerConfigRaw {
@@ -242,6 +246,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             global_paths: config.global_paths,
             async_valid_indices: false,
             keys_stream_handlers: false,
+            observe_watches: false,
         }
     }
 }
@@ -316,6 +321,7 @@ pub fn gen_server(
         &config.property_model,
         config.observe_samples,
         config.observe_elements,
+        config.observe_watches && config.use_async,
     );
     let cells_errors = if config.observe_samples {
         observe.use_cells(&config.observe_cells)
@@ -437,6 +443,12 @@ pub fn gen_server(
     let not_into_mount = not_into_mount(api_bundle, api_level);
     let observe_arm = if observe.is_enabled() {
         let es = fixed_err_seq("OBSERVE_MALFORMED");
+        // a server forwarding to the local traits opens watches with the request's call context (CLT-58)
+        let observe_call = if config.observe_watches && config.use_async {
+            quote! { self.observe_request(cx.call(), path, &cfg, &mut wr).await }
+        } else {
+            quote! { self.observe_request(path, &cfg, &mut wr) }
+        };
         quote! {
             RequestKind::Observe { cfg } #not_into_mount => {
                 // decoded here, not with the request: only a server that observes links the decoder (SRV-54)
@@ -445,7 +457,7 @@ pub fn gen_server(
                     event_builder.finish(false, &mut wr);
                     return wr.finish_and_take();
                 };
-                match self.observe_request(path, &cfg, &mut wr) {
+                match #observe_call {
                     Ok(()) => {
                         if request.seq.0 == 0 {
                             return Ok(&[])
@@ -455,7 +467,7 @@ pub fn gen_server(
                     }
                     Err(e) => {
                         wr.restore_state(before_process);
-                        wr.write(&e)?;
+                        e.write(&mut wr)?;
                         event_builder.finish(false, &mut wr);
                         wr.finish_and_take()
                     }
@@ -1602,7 +1614,7 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
 
 #[derive(Clone)]
 struct ApiServerCGContext<'i> {
-    /// Prefixed names of observable properties (SRV-18), they have a `mark_changed_<name>()`
+    /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
     observable: BTreeSet<String>,
     ident_prefix: Option<String>,
     /// Names of the trait items on the way to this level, for `handler_model` paths

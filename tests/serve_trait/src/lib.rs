@@ -6,19 +6,45 @@ use futures_lite::stream;
 use serve_trait_api::{Gate, How, ServeError, Served, Tick};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use wire_weaver::CallContext;
 use wire_weaver::call::{CallError, Error, ItemStream, item_stream};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 
 /// Gates calls wait for, the property and what happened, in order.
-#[derive(Default)]
 pub struct Service {
     open: Mutex<Vec<Gate>>,
     opened: Notify,
     waiting: AtomicU32,
     mode: Mutex<Option<Gate>>,
+    lamp: watch::Sender<Gate>,
     log: Mutex<Vec<String>>,
+}
+
+impl Default for Service {
+    fn default() -> Self {
+        Service {
+            open: Mutex::default(),
+            opened: Notify::new(),
+            waiting: AtomicU32::new(0),
+            mode: Mutex::default(),
+            lamp: watch::Sender::new(Gate(0)),
+            log: Mutex::default(),
+        }
+    }
+}
+
+/// The gate `gates` holds now, then each new one, until its sender is gone.
+fn gate_changes(
+    gates: watch::Receiver<Gate>,
+) -> impl futures_lite::Stream<Item = Result<Gate, Error>> {
+    stream::unfold((gates, true), |(mut gates, first)| async move {
+        if !first {
+            gates.changed().await.ok()?;
+        }
+        let gate = *gates.borrow_and_update();
+        Some((Ok(gate), (gates, false)))
+    })
 }
 
 impl Service {
@@ -103,6 +129,19 @@ impl Served for Service {
         Ok(())
     }
 
+    async fn read_lamp(&self, _cx: &CallContext) -> Result<Gate, Error> {
+        Ok(*self.lamp.borrow())
+    }
+
+    async fn write_lamp(&self, _cx: &CallContext, lamp: Gate) -> Result<(), Error> {
+        self.lamp.send_replace(lamp);
+        Ok(())
+    }
+
+    async fn observe_lamp(&self, _cx: &CallContext) -> Result<ItemStream<Gate>, Error> {
+        Ok(item_stream(gate_changes(self.lamp.subscribe())))
+    }
+
     async fn ticks(
         &self,
         _cx: &CallContext,
@@ -120,12 +159,17 @@ impl Served for Service {
 pub mod server {
     use super::Service;
     use std::sync::Arc;
+    use wire_weaver::{EventWriter, MessageSink};
     use wire_weaver_server::{Backend, Connection, Pumps, Serves};
+    use ww_device::Instant;
+    use ww_stream::observe::ObserveLimits;
 
     /// One connection's server.
     pub struct Server {
         service: Arc<Service>,
         pumps: Pumps,
+        observe: api_impl::ObserveState,
+        update_buf: Vec<u8>,
     }
 
     impl Server {
@@ -134,7 +178,13 @@ pub mod server {
             Server {
                 service,
                 pumps: connection.pumps.clone(),
+                observe: api_impl::ObserveState::new(ObserveLimits::DEFAULT),
+                update_buf: vec![0; crate::levels::server::MESSAGE_LEN],
             }
+        }
+
+        fn observe_state(&mut self) -> &mut api_impl::ObserveState {
+            &mut self.observe
         }
     }
 
@@ -151,7 +201,29 @@ pub mod server {
         }
     }
 
-    impl Backend for Server {}
+    impl Backend for Server {
+        fn wait(&mut self) -> impl Future<Output = ()> {
+            self.pumps.changed()
+        }
+
+        fn next_wake(&mut self, now: Instant) -> Option<Instant> {
+            self.observe_next_wake(now.as_micros())
+                .map(Instant::from_micros)
+        }
+
+        async fn poll(
+            &mut self,
+            out: &mut EventWriter<'_, impl MessageSink>,
+            medium: (),
+            now: Instant,
+        ) {
+            let mut buf = std::mem::take(&mut self.update_buf);
+            let _ = self
+                .poll_properties(out, medium, now.as_micros(), &mut buf)
+                .await;
+            self.update_buf = buf;
+        }
+    }
 
     /// What a client checks in link setup.
     pub fn link_config() -> ww_device::LinkConfig<'static> {

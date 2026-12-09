@@ -394,6 +394,11 @@ impl ObserveTable {
         self.budget
     }
 
+    /// Whether the property in slot `k` is observed, in any mode.
+    pub fn is_observed(&self, k: usize) -> bool {
+        self.slots.get(k).is_some_and(|slot| slot.mode != Mode::Off)
+    }
+
     /// Whether any property of the level is observed.
     pub fn is_active(&self) -> bool {
         self.active

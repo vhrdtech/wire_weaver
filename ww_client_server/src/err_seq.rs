@@ -198,6 +198,9 @@ pub const MOUNT_QUEUE_FULL: u32 = 68;
 /// A request or its answer longer than the other side of a mount takes. Answered with
 /// [ResponseSerFailed](crate::ErrorKind::ResponseSerFailed).
 pub const MOUNT_TOO_LONG: u32 = 69;
+/// Observe request: opening the watch of a property the host starts observing failed, in a server forwarding to a
+/// local trait (CLT-58); nothing applied. The answer is the local trait's error.
+pub const OBSERVE_WATCH: u32 = 70;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -213,7 +216,7 @@ pub enum Site {
     Level(u32),
     /// The request as a whole, one of the `REQUEST_*`, `MULTI_*`, `OBSERVE_*` sites, [INTROSPECT], [REPLY_OVER_LIMIT]
     /// [REQUEST_KIND_UNKNOWN], [REQUEST_NOT_SHARED], [REQUEST_OVERLOADED], [REQUEST_DEADLINE],
-    /// [REQUEST_CANCELLED], [REQUEST_DENIED] or a `MOUNT_*` site.
+    /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*` site or [OBSERVE_WATCH].
     Request(u32),
     /// [GENERIC].
     Generic,
@@ -227,7 +230,7 @@ impl Site {
             0..ITEM_END => Site::Item(err_seq),
             DEFERRED_OUTPUT_SER..=DEFERRED_EVENT_FINISH => Site::DeferredReturn(err_seq),
             LEVEL_BAD_PATH..=REPLY_START => Site::Level(err_seq),
-            REQUEST_TRAIT_NOT_FOUND..=MOUNT_TOO_LONG => Site::Request(err_seq),
+            REQUEST_TRAIT_NOT_FOUND..=OBSERVE_WATCH => Site::Request(err_seq),
             GENERIC => Site::Generic,
             _ => Site::Unknown(err_seq),
         }
@@ -291,6 +294,7 @@ impl Site {
             MOUNT_BACKEND_GONE => "mount: the backend's link went down",
             MOUNT_QUEUE_FULL => "mount: too many requests wait for the backend",
             MOUNT_TOO_LONG => "mount: longer than the other side takes",
+            OBSERVE_WATCH => "observe request: the property's watch failed to open",
             _ => return None,
         })
     }

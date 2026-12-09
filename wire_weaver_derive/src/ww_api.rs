@@ -212,6 +212,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                 global_paths,
                 async_valid_indices: serve_trait.is_some(),
                 keys_stream_handlers: serve_trait.is_some(),
+                observe_watches: serve_trait.is_some(),
             },
         );
         codegen_ts.append_all(ts);

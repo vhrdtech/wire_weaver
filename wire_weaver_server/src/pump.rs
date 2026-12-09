@@ -1,4 +1,6 @@
 //! Streams of events a connection sends on its own, whatever else runs: the items of a stream a client opened.
+//! A [watch](Pumps::watch) is a stream whose items send nothing: each marks its id changed, for the backend to take
+//! (the values of an observed property, CLT-58).
 //!
 //! A connection's pumps come in two kinds, picked by its [MakeBackend](crate::MakeBackend): [Pumps] take `Send`
 //! streams and leave the connection `Send`, [LocalPumps] take any stream and make the connection `!Send`, for a
@@ -39,6 +41,16 @@ impl PumpId {
             id,
             indices: indices.to_vec(),
         }
+    }
+
+    /// The number the pump was named with.
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// The element's indices, empty for a pump outside resource arrays.
+    pub fn indices(&self) -> &[u32] {
+        &self.indices
     }
 }
 
@@ -112,6 +124,10 @@ struct Inner<P: ?Sized> {
     running: Vec<(PumpId, Box<P>)>,
     /// The connection's task, woken when a pump starts.
     connection: Option<Waker>,
+    /// Watches with an item since the backend last took them, each once.
+    changed: Vec<PumpId>,
+    /// Who waits for a watch's item: the backend's [changed](Pumps::changed).
+    watcher: Option<Waker>,
 }
 
 impl<P: ?Sized> Default for Inner<P> {
@@ -120,6 +136,8 @@ impl<P: ?Sized> Default for Inner<P> {
             added: Vec::new(),
             running: Vec::new(),
             connection: None,
+            changed: Vec::new(),
+            watcher: None,
         }
     }
 }
@@ -165,6 +183,45 @@ impl Pumps {
             locked(&inner).remove(&id);
         }
     }
+
+    /// Watch `items` as pump `id`, a stream of a value's states such as a local trait's `observe_<name>`: its first
+    /// item is the state when the watch opened, which the caller reads itself, and marks nothing; each later item
+    /// sends nothing and marks `id` changed, for [take_changed](Self::take_changed). The watch starts as an added
+    /// pump does, after the answer of the request that added it, and ends with `items` or [remove](Self::remove). A
+    /// pump `id` already has is replaced.
+    pub fn watch<S>(&self, id: PumpId, items: S)
+    where
+        S: Stream + Send + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let pump: Box<dyn Pump + Send> = Box::new(Watch {
+            items: Box::pin(items),
+            opened: false,
+        });
+        locked(&inner).add(id, pump);
+    }
+
+    /// The watches with an item since the last call, each once, in the order their first item came.
+    pub fn take_changed(&self) -> Vec<PumpId> {
+        self.0
+            .upgrade()
+            .map(|inner| std::mem::take(&mut locked(&inner).changed))
+            .unwrap_or_default()
+    }
+
+    /// Completes when a watch had an item that [take_changed](Self::take_changed) didn't take yet: a backend's
+    /// [wait](crate::Backend::wait). Takes nothing, so it is cancel-safe. Never completes once the connection ended.
+    pub fn changed(&self) -> impl Future<Output = ()> + Send + 'static {
+        let inner = self.0.clone();
+        std::future::poll_fn(move |cx| {
+            let Some(inner) = inner.upgrade() else {
+                return Poll::Pending;
+            };
+            locked(&inner).poll_changed(cx)
+        })
+    }
 }
 
 impl LocalPumps {
@@ -202,6 +259,40 @@ impl LocalPumps {
         if let Some(inner) = self.0.upgrade() {
             inner.borrow_mut().remove(&id);
         }
+    }
+
+    /// Watch `items` as pump `id`, as [Pumps::watch] does, from a stream that need not be `Send`.
+    pub fn watch<S>(&self, id: PumpId, items: S)
+    where
+        S: Stream + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let pump: Box<dyn Pump> = Box::new(Watch {
+            items: Box::pin(items),
+            opened: false,
+        });
+        inner.borrow_mut().add(id, pump);
+    }
+
+    /// The watches with an item since the last call, as [Pumps::take_changed] gives them.
+    pub fn take_changed(&self) -> Vec<PumpId> {
+        self.0
+            .upgrade()
+            .map(|inner| std::mem::take(&mut inner.borrow_mut().changed))
+            .unwrap_or_default()
+    }
+
+    /// Completes when a watch had an item not taken yet, as [Pumps::changed] does.
+    pub fn changed(&self) -> impl Future<Output = ()> + 'static {
+        let inner = self.0.clone();
+        std::future::poll_fn(move |cx| {
+            let Some(inner) = inner.upgrade() else {
+                return Poll::Pending;
+            };
+            inner.borrow_mut().poll_changed(cx)
+        })
     }
 }
 
@@ -266,6 +357,16 @@ impl<P: Pump + ?Sized> Inner<P> {
     fn remove(&mut self, id: &PumpId) {
         self.added.retain(|(i, _)| i != id);
         self.running.retain(|(i, _)| i != id);
+        self.changed.retain(|i| i != id);
+    }
+
+    fn poll_changed(&mut self, cx: &mut Context<'_>) -> Poll<()> {
+        if self.changed.is_empty() {
+            self.watcher = Some(cx.waker().clone());
+            Poll::Pending
+        } else {
+            Poll::Ready(())
+        }
     }
 
     fn start_added(&mut self) {
@@ -282,14 +383,23 @@ impl<P: Pump + ?Sized> Inner<P> {
     fn poll_into(&mut self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool {
         self.connection = Some(cx.waker().clone());
         let mut queued = false;
-        self.running.retain_mut(|(_, pump)| {
+        let (changed, watcher) = (&mut self.changed, &mut self.watcher);
+        self.running.retain_mut(|(id, pump)| {
             while outbox.has_room() {
                 match pump.poll_event(cx, buf) {
-                    Poll::Ready(Some(Ok(len))) => {
+                    Poll::Ready(Some(Polled::Event(Ok(len)))) => {
                         queued |= outbox.try_push(&buf[..len], false);
                     }
                     // too long for the link: the item is skipped, the stream goes on
-                    Poll::Ready(Some(Err(_))) => {}
+                    Poll::Ready(Some(Polled::Event(Err(_)))) => {}
+                    Poll::Ready(Some(Polled::Changed)) => {
+                        if !changed.contains(id) {
+                            changed.push(id.clone());
+                        }
+                        if let Some(waker) = watcher.take() {
+                            waker.wake();
+                        }
+                    }
                     Poll::Ready(None) => return false,
                     Poll::Pending => return true,
                 }
@@ -335,14 +445,18 @@ fn debug_counts(
         .finish()
 }
 
+/// What a pump's next item came to.
+enum Polled {
+    /// An event serialized into the buffer: its length.
+    Event(Result<usize, ShrinkWrapError>),
+    /// A watch's item: nothing to send, the pump's id changed.
+    Changed,
+}
+
 /// A pump with its item type hidden.
 trait Pump {
-    /// The next item, serialized into `buf`: its length.
-    fn poll_event(
-        &mut self,
-        cx: &mut Context<'_>,
-        buf: &mut [u8],
-    ) -> Poll<Option<Result<usize, ShrinkWrapError>>>;
+    /// The next item: serialized into `buf`, or a watch's change.
+    fn poll_event(&mut self, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<Option<Polled>>;
 }
 
 /// The end event of a pump that has none.
@@ -362,18 +476,34 @@ where
     F: FnMut(&T, &mut [u8]) -> Result<usize, ShrinkWrapError>,
     E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
-    fn poll_event(
-        &mut self,
-        cx: &mut Context<'_>,
-        buf: &mut [u8],
-    ) -> Poll<Option<Result<usize, ShrinkWrapError>>> {
+    fn poll_event(&mut self, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<Option<Polled>> {
         if let Some(items) = self.items.as_mut() {
             match items.as_mut().poll_next(cx) {
-                Poll::Ready(Some(item)) => return Poll::Ready(Some((self.ser)(&item, buf))),
+                Poll::Ready(Some(item)) => {
+                    return Poll::Ready(Some(Polled::Event((self.ser)(&item, buf))));
+                }
                 Poll::Ready(None) => self.items = None,
                 Poll::Pending => return Poll::Pending,
             }
         }
-        Poll::Ready(self.end.take().map(|end| end(buf)))
+        Poll::Ready(self.end.take().map(|end| Polled::Event(end(buf))))
+    }
+}
+
+/// A watch's items, `S` a boxed stream: each one after the first a change.
+struct Watch<S> {
+    items: S,
+    /// The first item, the state at the open, was taken.
+    opened: bool,
+}
+
+impl<S: Stream + ?Sized> Pump for Watch<Pin<Box<S>>> {
+    fn poll_event(&mut self, cx: &mut Context<'_>, _buf: &mut [u8]) -> Poll<Option<Polled>> {
+        loop {
+            match self.items.as_mut().poll_next(cx) {
+                Poll::Ready(Some(_)) if !self.opened => self.opened = true,
+                polled => return polled.map(|item| item.map(|_| Polled::Changed)),
+            }
+        }
     }
 }

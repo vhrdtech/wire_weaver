@@ -31,7 +31,7 @@ async fn served_with(
 ) -> (client::Client, oneshot::Sender<()>) {
     tests_common::api!(server::api_impl).seed();
     let plant = Arc::new(LocalPlant::default());
-    let listener = InProcessListener::new(path, 4096);
+    let listener = InProcessListener::new(path, server::MESSAGE_LEN);
     let (stop, stopped) = oneshot::channel::<()>();
     tokio::spawn(async move {
         let make = move |connection: &Connection| server::Server::new(plant.clone(), connection);
@@ -72,6 +72,32 @@ async fn channel_gain(
     channel.gain(cx, Level(by)).await
 }
 
+/// `+observe` properties as item streams (CLT-58): the value now, then each change, of a nested level's property
+/// and of one in an element of an array, the other elements' untouched. Runs after the lamp became 7 and unit 1's
+/// level 5.
+async fn observing(plant: &impl Plant, cx: &CallContext) {
+    let desk = plant.desk();
+    let mut lamp = desk.observe_lamp(cx).await.unwrap();
+    assert_eq!(lamp.next().await.unwrap().unwrap(), Level(7));
+    desk.write_lamp(cx, Level(8)).await.unwrap();
+    assert_eq!(lamp.next().await.unwrap().unwrap(), Level(8));
+
+    let (one, zero) = (plant.unit(1).unwrap(), plant.unit(0).unwrap());
+    let mut level = one.observe_level(cx).await.unwrap();
+    let mut other = zero.observe_level(cx).await.unwrap();
+    assert_eq!(level.next().await.unwrap().unwrap(), Level(5));
+    assert_eq!(other.next().await.unwrap().unwrap(), Level(0));
+    one.write_level(cx, Level(6)).await.unwrap();
+    assert_eq!(level.next().await.unwrap().unwrap(), Level(6));
+    one.write_level(cx, Level(5)).await.unwrap();
+    assert_eq!(level.next().await.unwrap().unwrap(), Level(5));
+    desk.write_lamp(cx, Level(7)).await.unwrap();
+    assert_eq!(lamp.next().await.unwrap().unwrap(), Level(7));
+    // the lamp's change came after anything sent of unit 0
+    let extra = futures_lite::future::poll_once(other.next()).await;
+    assert!(extra.is_none(), "unit 0 didn't change: {extra:?}");
+}
+
 /// Every item of every level, the same whatever implements the traits.
 async fn exercise(plant: &impl Plant) {
     let cx = &CallContext::local();
@@ -94,6 +120,7 @@ async fn exercise(plant: &impl Plant) {
         plant.unit(0).unwrap().read_level(cx).await.unwrap(),
         Level(0)
     );
+    observing(plant, cx).await;
     let (count, ticks) = unit.ticks(cx, Level(3)).await.unwrap().unwrap();
     assert_eq!(count, Level(3));
     let ticks: Vec<_> = ticks.map(Result::unwrap).collect().await;

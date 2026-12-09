@@ -4102,6 +4102,7 @@ dependencies = [
  "ww_device",
  "ww_keyed",
  "ww_self",
+ "ww_stream",
 ]
 
 [[package]]

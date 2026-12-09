@@ -532,9 +532,28 @@ fn write_failure<const MULTI: bool>(
 ) -> WrAction {
     #[cfg(feature = "std")]
     {
+        write_error_at(wr, &d.before, &failure_error(err_seq, failure))
+    }
+    #[cfg(not(feature = "std"))]
+    {
+        let _ = failure;
+        err(
+            wr,
+            d,
+            err_seq,
+            ErrorKindDiscriminants::OperationNotSupported,
+        )
+    }
+}
+
+/// The error a host is answered for `failure` at `err_seq`: its common error, or its kind (`Unavailable`,
+/// `MessageTooBig` and `Internal` as `Internal`).
+pub fn failure_error(err_seq: u32, failure: &Failure) -> Error<'_> {
+    #[cfg(feature = "std")]
+    {
         use wire_weaver::call::ErrorKind as K;
         if let Some(c) = failure.common() {
-            return common_error(wr, d, err_seq, &c);
+            return Error::new(err_seq, ErrorKind::Common(c));
         }
         let kind = match failure.error().kind() {
             K::Unimplemented => ErrorKind::Unimplemented,
@@ -546,17 +565,44 @@ fn write_failure<const MULTI: bool>(
             K::Unavailable => ErrorKind::Unavailable,
             _ => ErrorKind::Internal,
         };
-        err_kind(wr, d, err_seq, kind)
+        Error::new(err_seq, kind)
     }
     #[cfg(not(feature = "std"))]
     {
-        let _ = failure;
-        err(
-            wr,
-            d,
-            err_seq,
-            ErrorKindDiscriminants::OperationNotSupported,
-        )
+        failure.inhabited();
+        Error::new(err_seq, ErrorKind::OperationNotSupported)
+    }
+}
+
+/// Why the generated `observe_request` refused an `Observe` request, nothing applied: an error of its own, or the
+/// failure of a call it made to the local trait (CLT-58: valid indices, opening a property's watch). Without `std`
+/// there is no failure, so it is the error alone.
+#[derive(Debug)]
+pub enum ObserveFailed {
+    /// Refused by the generated code itself.
+    Refused(Error<'static>),
+    /// A call to the local trait failed, answered at `err_seq`. Not in firmware, which has no local trait: the
+    /// type stays the size of an `Error` there.
+    #[cfg(feature = "std")]
+    Failed { err_seq: u32, failure: Failure },
+}
+
+impl ObserveFailed {
+    /// Write the error the host is answered with.
+    pub fn write(&self, wr: &mut BufWriter<'_>) -> Result<(), ShrinkWrapError> {
+        match self {
+            ObserveFailed::Refused(e) => wr.write(e),
+            #[cfg(feature = "std")]
+            ObserveFailed::Failed { err_seq, failure } => {
+                wr.write(&failure_error(*err_seq, failure))
+            }
+        }
+    }
+}
+
+impl From<Error<'static>> for ObserveFailed {
+    fn from(e: Error<'static>) -> Self {
+        ObserveFailed::Refused(e)
     }
 }
 

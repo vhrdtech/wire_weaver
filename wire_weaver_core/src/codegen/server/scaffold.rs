@@ -104,6 +104,7 @@ pub fn gen_server_scaffold(
         &property_model,
         config.observe_samples,
         None,
+        false,
     );
     if !config.observe_samples && !config.observe_cells.is_empty() {
         return Err(anyhow!(

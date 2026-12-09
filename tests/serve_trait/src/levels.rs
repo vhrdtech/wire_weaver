@@ -6,6 +6,7 @@ use futures_lite::stream;
 use serve_trait_gauge_api::{Gauge, Reading};
 use serve_trait_levels_api::{Channel, ChannelIdx, Desk, Level, Plant, PlantError, Tag, Unit};
 use std::sync::Mutex;
+use tokio::sync::watch;
 use wire_weaver::call::{CallError, Error, ErrorKind, ItemStream, item_stream};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::{CallContext, ValidIndicesOwned};
@@ -40,12 +41,12 @@ impl Default for LocalPlant {
     fn default() -> Self {
         LocalPlant {
             desk: LocalDesk {
-                lamp: Mutex::new(Level(0)),
+                lamp: watch::Sender::new(Level(0)),
             },
             units: (0..UNITS)
                 .map(|id| LocalUnit {
                     id,
-                    level: Mutex::new(Level(0)),
+                    level: watch::Sender::new(Level(0)),
                     channels: (0..CHANNELS).map(LocalChannel).collect(),
                 })
                 .collect(),
@@ -58,12 +59,12 @@ impl Default for LocalPlant {
 }
 
 pub struct LocalDesk {
-    lamp: Mutex<Level>,
+    lamp: watch::Sender<Level>,
 }
 
 pub struct LocalUnit {
     id: u32,
-    level: Mutex<Level>,
+    level: watch::Sender<Level>,
     channels: Vec<LocalChannel>,
 }
 
@@ -72,6 +73,22 @@ pub struct LocalChannel(u8);
 pub struct LocalGauge {
     zero: Mutex<Reading>,
 }
+
+/// The value `values` holds now, then each new one, until its sender is gone.
+// --8<-- [start:changes]
+fn changes(values: watch::Receiver<Level>) -> ItemStream<Level> {
+    item_stream(stream::unfold(
+        (values, true),
+        |(mut values, first)| async move {
+            if !first {
+                values.changed().await.ok()?;
+            }
+            let value = *values.borrow_and_update();
+            Some((Ok(value), (values, false)))
+        },
+    ))
+}
+// --8<-- [end:changes]
 
 /// `0..n` as valid indices.
 fn first(n: u32) -> ValidIndicesOwned {
@@ -162,13 +179,19 @@ impl Desk for LocalDesk {
     }
 
     async fn read_lamp(&self, _cx: &CallContext) -> Result<Level, Error> {
-        Ok(*locked(&self.lamp))
+        Ok(*self.lamp.borrow())
     }
 
     async fn write_lamp(&self, _cx: &CallContext, lamp: Level) -> Result<(), Error> {
-        *locked(&self.lamp) = lamp;
+        self.lamp.send_replace(lamp);
         Ok(())
     }
+
+    // --8<-- [start:observe]
+    async fn observe_lamp(&self, _cx: &CallContext) -> Result<ItemStream<Level>, Error> {
+        Ok(changes(self.lamp.subscribe()))
+    }
+    // --8<-- [end:observe]
 }
 
 impl Unit for LocalUnit {
@@ -218,12 +241,16 @@ impl Unit for LocalUnit {
     }
 
     async fn read_level(&self, _cx: &CallContext) -> Result<Level, Error> {
-        Ok(*locked(&self.level))
+        Ok(*self.level.borrow())
     }
 
     async fn write_level(&self, _cx: &CallContext, level: Level) -> Result<(), Error> {
-        *locked(&self.level) = level;
+        self.level.send_replace(level);
         Ok(())
+    }
+
+    async fn observe_level(&self, _cx: &CallContext) -> Result<ItemStream<Level>, Error> {
+        Ok(changes(self.level.subscribe()))
     }
 
     async fn ticks(
@@ -272,12 +299,21 @@ impl Gauge for LocalGauge {
 pub mod server {
     use super::LocalPlant;
     use std::sync::Arc;
+    use wire_weaver::{EventWriter, MessageSink};
     use wire_weaver_server::{Backend, Connection, Pumps, Serves};
+    use ww_device::Instant;
+    use ww_stream::observe::ObserveLimits;
+
+    /// The longest message, the in-process listener's.
+    pub const MESSAGE_LEN: usize = 4096;
 
     /// One connection's server.
     pub struct Server {
         plant: Arc<LocalPlant>,
         pumps: Pumps,
+        /// What the host observes, the watches of `observe_<name>` feeding it (CLT-58)
+        observe: api_impl::ObserveState,
+        update_buf: Vec<u8>,
     }
 
     impl Server {
@@ -286,7 +322,13 @@ pub mod server {
             Server {
                 plant,
                 pumps: connection.pumps.clone(),
+                observe: api_impl::ObserveState::new(ObserveLimits::DEFAULT),
+                update_buf: vec![0; MESSAGE_LEN],
             }
+        }
+
+        fn observe_state(&mut self) -> &mut api_impl::ObserveState {
+            &mut self.observe
         }
     }
 
@@ -303,7 +345,32 @@ pub mod server {
         }
     }
 
-    impl Backend for Server {}
+    // --8<-- [start:backend]
+    impl Backend for Server {
+        /// A watch had a change.
+        fn wait(&mut self) -> impl Future<Output = ()> {
+            self.pumps.changed()
+        }
+
+        fn next_wake(&mut self, now: Instant) -> Option<Instant> {
+            self.observe_next_wake(now.as_micros())
+                .map(Instant::from_micros)
+        }
+
+        async fn poll(
+            &mut self,
+            out: &mut EventWriter<'_, impl MessageSink>,
+            medium: (),
+            now: Instant,
+        ) {
+            let mut buf = std::mem::take(&mut self.update_buf);
+            let _ = self
+                .poll_properties(out, medium, now.as_micros(), &mut buf)
+                .await;
+            self.update_buf = buf;
+        }
+    }
+    // --8<-- [end:backend]
 
     /// What a client checks in link setup.
     pub fn link_config() -> ww_device::LinkConfig<'static> {

@@ -184,6 +184,7 @@ settings_evolution = { layer = "runtime" }
 settings_evolution_api = { layer = "runtime", no_std = true }
 serve_trait = { layer = "runtime" }
 serve_trait_api = { layer = "runtime" }
+serve_trait_feed_api = { layer = "runtime" }
 serve_trait_gauge_api = { layer = "runtime" }
 serve_trait_levels_api = { layer = "runtime" }
 shared_bench = { layer = "runtime" }

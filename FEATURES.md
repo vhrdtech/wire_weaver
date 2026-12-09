@@ -194,6 +194,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-77 Code generated in an API crate's own tests** — `ww_codegen!(my_api::Trait, ..)` in the API crate's
   `tests/it`, examples or benches names the package's own library, which no package lists as a dependency: the walker
   takes the package itself. Test `tests/own_tests_api`.
+- 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
+  modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
+  names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the
+  manifest's `[[test]]` path) with its own module tree, and a test crate defines and serves a trait.
 - 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
   `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
   Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with

@@ -26,8 +26,8 @@ cargo nextest run -p door_lock
 !!! note "What the trait covers"
     [[Methods]], [[property]] reads and writes, [[observing]], plain [[streams]] and [[sinks]] are in the trait, at
     every nested level. They are also in [[arrays]] and [[keyed arrays]] ([Levels and arrays in
-    process](in_process_levels.md)). Counted, reliable or batched streams are not in it yet ([What the trait leaves
-    out](#what-the-trait-leaves-out)); use the client for those.
+    process](in_process_levels.md)). So are counted, reliable and batched streams ([Counted and reliable
+    streams](#counted-and-reliable-streams)).
 
 ## The trait, in the API crate
 
@@ -185,8 +185,36 @@ lists the items it leaves out of each level. Use the [[client]] for them:
 
 | Item | Why it isn't in the trait |
 |---|---|
-| counted, reliable and batched streams | their items come with positions, resume points and batches that an `ItemStream` of values drops (CLT-77) |
 | an [[array]] of `+observe` properties | the client observes the property of every element in one table, not one element's |
+
+## Counted and reliable streams
+
+A [[counted stream]] or a [[reliable stream]] numbers its units: each item has a [[stream position]] in a [[stream
+session]], and a reader that saved its [[cursor]] continues from there ([Resuming a stream](lossless_resume.md)). In
+the trait such a stream has two functions. `<name>` opens a new session with the stream's arguments, and
+`<name>_resume(cx, cursor)` continues a session from a `wire_weaver::stream::Cursor`. Both give an `ItemStream` of
+`wire_weaver::stream::Positioned` items:
+
+| Item | What it says |
+|---|---|
+| `Session` | first, and again after a resume: the session, the oldest position kept, where the [[live run]] starts and where the [[backfill]] starts |
+| `Item` | an item with its position, its units, its device time, its run and its value |
+| `Gap` | units that won't come, and whose loss it is |
+| `BackfillDone` | the backfill is over, live items follow |
+| `Disconnected` | the link went down; the client resumes after a reconnect |
+
+A local implementation keeps what it can replay, and refuses a cursor it can't serve. The change feed of
+`tests/serve_trait` keeps every change, so a resume replays the changes from the cursor on as backfill, then
+continues live:
+
+```rust
+--8<-- "tests/serve_trait/src/feed.rs:resume"
+```
+
+The [[client]] gives the same items from its own stream handle, and a [[server]] generated from the trait serves them
+([Serving a trait](serve_trait.md#what-the-generated-handlers-do)). A batched stream is in the trait as its items:
+a plain one as its values, or as `Timed` values with their time when it is timed, and a counted or reliable one as
+`Positioned` items. A server generated from the trait leaves a batched stream's handlers to you (CLT-89).
 
 ## Picking at run time: trait objects
 

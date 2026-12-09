@@ -17,8 +17,11 @@ wire = "w1.0"
 default = ["std"]
 # turns no_std off, switches the derived types from borrowed to owned, and forwards std to ww_si
 std = ["ww_si/std"]
+# The API as a local trait, `Batched` (CLT-77): batched streams as items
+local = ["std", "dep:wire_weaver"]
 
 [dependencies]
+wire_weaver = { workspace = true, features = ["std"], optional = true }
 ww_api.workspace = true
 ww_si = { workspace = true, features = ["time"] }
 

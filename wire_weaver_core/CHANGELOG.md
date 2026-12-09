@@ -10,6 +10,10 @@
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
 - A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor, sinks included (CLT-90).
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
+- `GenServerConfigRaw::positioned_stream_handlers`: handlers open, resume and read counted and reliable streams (CLT-77).
+- A reliable stream's serializer has `<name>(head, value, buf)`, as a counted one does (CLT-77).
+- Local traits give batched streams, a timed one as `Timed` items; `serve_trait` leaves their handlers to the server (CLT-77, CLT-89).
+- Local traits give counted and reliable streams as `Positioned` items with `<name>_resume(cursor)`; `serve_trait` serves them (CLT-77).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
 - `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).
 - `Authorized` code gives the hook each call's arguments or written value, encoded only when asked (SRV-93).

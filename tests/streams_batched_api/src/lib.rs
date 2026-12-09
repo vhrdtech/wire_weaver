@@ -76,6 +76,15 @@ pub enum SampleError {
 
 ww_api::api_error!(SampleError);
 
+/// `Batched`, the API as an async trait: a timed plain stream gives `Timed` items, a counted or reliable one
+/// `Positioned` items (CLT-77).
+#[cfg(feature = "local")]
+mod local {
+    wire_weaver::ww_codegen!(crate::StreamsBatched, local_trait = "Batched",);
+}
+#[cfg(feature = "local")]
+pub use local::{Batched, BatchedDyn};
+
 /// The batched streams in an optional trait (API-54): a server leaving it out has no polled streams to send for.
 #[ww_api_root]
 #[effect(edit)]

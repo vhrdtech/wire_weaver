@@ -15,7 +15,8 @@ default = ["std"]
 std = []
 
 [dev-dependencies]
-streams_batched_api.workspace = true
+futures-lite.workspace = true
+streams_batched_api = { workspace = true, features = ["local"] }
 tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 tracing-subscriber.workspace = true

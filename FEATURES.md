@@ -1010,8 +1010,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   in resource and keyed arrays (CLT-58). See
   `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
   [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
-    - Counted, reliable and batched streams exist only on the client (CLT-77). They need cursors in the trait
-      (`resume(cursor)`), which a local implementation would have to keep.
+    - Counted, reliable and batched streams are in the trait (CLT-77); `serve_trait` doesn't serve batched ones yet
+      (CLT-89).
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
@@ -1046,9 +1046,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent; arrays take the index first and have
   `<array>_valid_indices`, keyed arrays `<array>_index_of`, `<array>_key`, `<array>_keys` and `<array>_by`. A served
   trait opens a watch on `observe_<name>` when a host starts observing and sends the value read at each change.
-  Sinks are in the trait too (CLT-76), mount slots as views (CLT-87). Counted, reliable and batched streams
-  (CLT-77) and arrays of `+observe` properties stay client-only, with the reason in the docs; `impl_local_trait` on a
-  shared sub-level client is CLT-86. Pointers:
+  Sinks are in the trait too (CLT-76), mount slots as views (CLT-87), counted, reliable and batched streams with
+  their positions (CLT-77). Arrays of `+observe` properties stay client-only, with the reason in the docs;
+  `impl_local_trait` on a shared sub-level client is CLT-86. Pointers:
   [docs](docs/advanced/in_process.md#observing-a-property), [levels](docs/advanced/in_process_levels.md),
   `tests/serve_trait` (`levels`), `examples/door_lock`.
 - ✅ **CLT-76 Sinks in the local trait** — A plain or credit sink is a trait function taking `items: ItemSource<T>`,
@@ -1058,6 +1058,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Authorized` asks the call as an open and each item as a write carrying it, as a server does (SRV-93).
   Pointers: [docs](docs/advanced/in_process.md#writing-to-a-sink), [served](docs/advanced/serve_trait.md#sinks),
   [authorized](docs/advanced/service_access.md), `tests/serve_trait`.
+- ✅ **CLT-77 Local trait: counted, reliable and batched streams** — A counted or reliable stream is in the local
+  trait as `<name>`, which opens a session, and `<name>_resume(cx, cursor)`, which continues one; both give an
+  `ItemStream` of `wire_weaver::stream::Positioned` items (session, item with position and run, gap, end of the
+  backfill). A plain implementation keeps what it can replay; the client and SRV-49's server take them, the server
+  answering `Resend` and the status from the pump's position. A batched stream gives its items, `Timed` when timed.
+  Pointers: [docs](docs/advanced/in_process.md#counted-and-reliable-streams), `tests/serve_trait` (`feed`).
 - ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives a keyed array element's client by
   its key (API-67), through a key cache shared by the connection's clones; `ww`, dynamic client and Python paths
   take keys too (`flow[FlowKey { .. }].packets`, `dev.flow[key]`). Partial keys are CLT-73. Tests: `tests/keyed`,
@@ -1077,6 +1083,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate that fills the
   `wire_weaver._wire_weaver` module, and the wheel is the `cdylib` crate `wire_weaver_wheel` in vhrdtech/ww_tools.
   [Docs](docs/python.md#installation).
+- 📋 **CLT-89 Batched streams served from a local trait** — `serve_trait` generates no handlers for a batched
+  stream, so a server writes them by hand. Done is the trait's items encoded into batches (series, times, positions)
+  by the generated handlers, as a device's batcher does, and answered by path (`ByPath` refuses them
+  `Unimplemented`), with a test in `tests/serve_trait`.
 - 📋 **CLT-86 Local trait on a shared sub-level client** — `impl_local_trait` doesn't implement a level's trait on a
   client whose level is a shared sub-level client (CLT-68), so a call site generic over the trait can't reach that
   level through the client. Done means the shared client implements the level's trait as the other level structs do,

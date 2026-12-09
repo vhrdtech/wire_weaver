@@ -256,6 +256,7 @@ mod tests {
             wire_weaver::ww_codegen!(
                 streams_batched_api :: StreamsBatched for super::Client,
                 client = "std_client",
+                impl_local_trait = "streams_batched_api::Batched",
             );
         }
     }
@@ -453,6 +454,46 @@ mod tests {
         assert_eq!(batch[0].t, Some(DeviceMicros::from_raw((1u64 << 32) + 900)));
         assert_eq!(batch[1].t, Some(DeviceMicros::from_raw((1u64 << 32) + 940)));
         assert_eq!(batch[1].value, Sample { value: 4 });
+    }
+
+    /// The local trait (CLT-77): the plain timed stream's items with their times, the counted one's with their
+    /// positions after its session.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn batched_streams_through_the_local_trait() {
+        use futures_lite::StreamExt;
+        use streams_batched_api::Batched as Local;
+        use wire_weaver::stream::{Positioned, Run};
+
+        let device = start("streams_batched/local_trait");
+        let client = connect(&device).await;
+        let cx = wire_weaver::CallContext::local();
+        let mut plain = Local::plain(&client, &cx).await.unwrap();
+        let mut counted = Local::counted(&client, &cx).await.unwrap();
+        let first = tokio::time::timeout(WAIT, counted.next()).await.unwrap();
+        assert!(
+            matches!(first, Some(Ok(Positioned::Session(_)))),
+            "{first:?}"
+        );
+        client.produce(3, 100).call().await.unwrap();
+        client.flush().call().await.unwrap();
+        for k in 0..3 {
+            let item = tokio::time::timeout(WAIT, plain.next()).await.unwrap();
+            let item = item.expect("open").expect("no error");
+            assert_eq!(item.value, Sample { value: k });
+            assert_eq!(Some(item.t), t_of(100, k as u64));
+        }
+        for k in 0..3u64 {
+            let item = tokio::time::timeout(WAIT, counted.next()).await.unwrap();
+            match item.expect("open").expect("no error") {
+                Positioned::Item {
+                    pos, t, run, value, ..
+                } => {
+                    assert_eq!((pos, run, t), (k, Run::Live, t_of(100, k)));
+                    assert_eq!(value, Sample { value: k as i32 });
+                }
+                other => panic!("an item, not {other:?}"),
+            }
+        }
     }
 
     /// `batched(time = DeviceMillis<u16>)` (API-61): the device's u16 ms clock wraps every 65.5 s, the host hands

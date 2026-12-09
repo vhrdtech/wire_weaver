@@ -219,6 +219,10 @@ pub struct GenServerConfigRaw {
     /// opened when a host starts observing), and `observe_request` is async with the request's call context: what
     /// `serve_trait` generates (CLT-58). The server's `Serves::pumps` holds the watches. Needs `use_async`.
     pub observe_watches: bool,
+    /// Counted and reliable streams the local traits express are opened, resumed, closed, given sideband and read
+    /// by handlers (`<name>`, `resume_<name>`, `close_<name>`, `sideband_<name>`, `status_<name>`) instead of
+    /// through a `stream_<name>()` state: what `serve_trait` generates (CLT-77). Needs `use_async`.
+    pub positioned_stream_handlers: bool,
 }
 
 impl From<GenServerConfig> for GenServerConfigRaw {
@@ -247,6 +251,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             async_valid_indices: false,
             keys_stream_handlers: false,
             observe_watches: false,
+            positioned_stream_handlers: false,
         }
     }
 }
@@ -349,6 +354,7 @@ pub fn gen_server(
         shared: false,
         async_valid_indices: config.async_valid_indices && config.use_async,
         keys_stream_handlers: config.keys_stream_handlers,
+        positioned_stream_handlers: config.positioned_stream_handlers && config.use_async,
     };
     let (introspect_enabled, include_docs) = match config.introspect_mode {
         IntrospectMode::Disabled => (false, false),
@@ -432,7 +438,12 @@ pub fn gen_server(
             &mut max_len_consts,
         );
     }
-    let poll_streams = poll_streams(api_bundle, &omissions, cx.handlers);
+    let poll_streams = poll_streams(
+        api_bundle,
+        &omissions,
+        cx.handlers,
+        cx.positioned_stream_handlers,
+    );
     let observe_items = observe.items(
         api_bundle,
         config.no_alloc,
@@ -888,6 +899,8 @@ struct PolledStream {
     path: Vec<u32>,
     delivery: Delivery,
     batched: bool,
+    /// Served by a local trait's handlers when they are generated (CLT-77)
+    positioned: bool,
 }
 
 /// `observe_samples = false` (SRV-56) generates no batches: an argument that sizes or places them is a contradiction.
@@ -951,12 +964,17 @@ fn polled_streams_recursive(
                     )));
                 } else {
                     let ident = Ident::new(&item.ident, Span::call_site());
+                    let positioned = item
+                        .kind
+                        .as_stream_fn()
+                        .is_some_and(|stream| trait_positioned(api_bundle, true, &stream));
                     out.push(Ok(PolledStream {
                         ident: add_prefix(prefix, &ident),
                         dotted: dotted(names, &item.ident),
                         path: path.clone(),
                         delivery: *delivery,
                         batched: batched.is_some(),
+                        positioned,
                     }));
                 }
             }
@@ -993,11 +1011,13 @@ fn polled_streams_recursive(
 /// (reliable streams need an async server).
 ///
 /// With `omit_if` conditions that leave out polled streams (or the traits holding them), one `poll_streams` per
-/// combination of the conditions, each under its `#[cfg(..)]`, with the same signature.
+/// combination of the conditions, each under its `#[cfg(..)]`, with the same signature. Streams a local trait's
+/// handlers serve (`positioned`, CLT-77) go through the connection's pumps instead.
 fn poll_streams(
     api_bundle: &CodegenBundle,
     omissions: &Omissions,
     handlers: Handlers<'_>,
+    positioned: bool,
 ) -> TokenStream {
     let mut errors: Vec<String> = vec![];
     let mut combinations = vec![];
@@ -1014,6 +1034,7 @@ fn poll_streams(
             false,
             &mut streams,
         );
+        streams.retain(|s| !matches!(s, Ok(s) if positioned && s.positioned));
         let mut ok = vec![];
         for s in streams {
             match s {
@@ -1638,6 +1659,8 @@ struct ApiServerCGContext<'i> {
     async_valid_indices: bool,
     /// [GenServerConfigRaw::keys_stream_handlers]
     keys_stream_handlers: bool,
+    /// [GenServerConfigRaw::positioned_stream_handlers]
+    positioned_stream_handlers: bool,
 }
 
 impl<'i> ApiServerCGContext<'i> {
@@ -3339,6 +3362,24 @@ fn handle_stream_fn(
             },
         ),
     };
+    // a counted or reliable stream a local trait expresses: everything goes to handlers (CLT-77)
+    if trait_positioned(api_bundle, cx.positioned_stream_handlers, &stream) {
+        return trait_positioned_dispatch(
+            cx,
+            ident,
+            &idx,
+            &prefixed_ident,
+            PositionedOpen {
+                args_des,
+                args_list,
+                maybe_args,
+                result_parts: result_parts.as_ref(),
+                enforce_ty: &enforce_ty,
+                ser_output: &ser_output,
+                closed_opened: &closed_opened,
+            },
+        );
+    }
     let open = if cx.no_alloc && delivery == Delivery::Plain && !batched {
         // SRV-51: no session, so the whole answer is the shared path's
         let reply_open = if result_parts.is_some() {
@@ -3476,46 +3517,11 @@ fn handle_stream_fn(
             WrAction::Acknowledged
         }
     };
-    let es_sb = item_err_seq("stream", "SIDEBAND");
     let sideband = match delivery {
         Delivery::Plain => {
             let sideband_fn = Ident::new(&format!("sideband_{prefixed_ident}"), ident.span());
             let sideband_call = cx.call(ident, quote! { self.#sideband_fn(cx, #idx *sideband) });
-            let ev_kind_builder = cx.prepare_event_kind_builder();
-            let es_unknown = item_err_seq("", "KIND_NOT_TAKEN");
-            // a sideband message this build doesn't know (newer, or `Ack`/`Resend`/`Query` without `streams`)
-            // never reaches the handler
-            let unknown = quote! {
-                RequestKind::StreamSideband { sideband: StreamSideband::Unknown(_) } => {
-                    ww_err(wr, d, #es_unknown, ErrorKindDiscriminants::OperationNotSupported)
-                }
-            };
-            if cx.no_alloc {
-                quote! {
-                    #unknown
-                    RequestKind::StreamSideband { sideband } => {
-                        let answer: Option<StreamSideband> = #sideband_call;
-                        ww_client_server::dispatch::reply_sideband(wr, d, answer)
-                    }
-                }
-            } else {
-                quote! {
-                    #unknown
-                    RequestKind::StreamSideband { sideband } => {
-                        // user fn returns Option<StreamSideband>
-                        match #sideband_call {
-                            Some(sideband) => {
-                                #ev_kind_builder
-                                __ww_try!(wr, d, wr.write(&RefVec::Slice { slice: &path }), #es_sb, ResponseSerFailed);
-                                __ww_try!(wr, d, wr.write(&sideband), #es_sb, ResponseSerFailed);
-                                WrAction::WrittenOk
-                            }
-                            // nothing to send back, but the host may wait with the request's seq
-                            None => WrAction::Acknowledged,
-                        }
-                    }
-                }
-            }
+            handler_sideband(cx, sideband_call)
         }
         // acknowledgements of a counted stream mean nothing: nothing is kept
         Delivery::Counted => quote! {
@@ -3574,6 +3580,208 @@ fn handle_stream_fn(
             #sideband
             #status
             _ => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }
+        }
+    }
+}
+
+/// What the open of a counted or reliable stream served by handlers needs from [handle_stream_fn].
+struct PositionedOpen<'a> {
+    args_des: TokenStream,
+    args_list: TokenStream,
+    maybe_args: TokenStream,
+    result_parts: Option<&'a (TokenStream, TokenStream)>,
+    enforce_ty: &'a TokenStream,
+    ser_output: &'a TokenStream,
+    closed_opened: &'a TokenStream,
+}
+
+/// Whether `stream` is served by a local trait's handlers when `on` ([GenServerConfigRaw::positioned_stream_handlers]):
+/// counted or reliable, not batched (CLT-89), opened with nothing or a `Result` (CLT-77).
+fn trait_positioned(api_bundle: &CodegenBundle, on: bool, stream: &StreamFnRef<'_>) -> bool {
+    let returns = stream.return_ty.map(|ty| ty.get_in_line(api_bundle));
+    on && stream.delivery != Delivery::Plain
+        && stream.batched.is_none()
+        && matches!(returns, None | Some(Ok(TypeOwned::Result { .. })))
+}
+
+/// The dispatch of a counted or reliable stream whose handlers forward to a local trait (CLT-77,
+/// [GenServerConfigRaw::positioned_stream_handlers]): `<name>` opens it and returns the session with the output,
+/// `resume_<name>` resumes it from the host's cursor, `close_<name>` and `sideband_<name>` as for a plain stream,
+/// `status_<name>` reads it. No `stream_<name>()` state: the handlers keep the position.
+fn trait_positioned_dispatch(
+    cx: &ApiServerCGContext<'_>,
+    ident: &Ident,
+    idx: &TokenStream,
+    prefixed_ident: &Ident,
+    open: PositionedOpen<'_>,
+) -> TokenStream {
+    let PositionedOpen {
+        args_des,
+        args_list,
+        maybe_args,
+        result_parts,
+        enforce_ty,
+        ser_output,
+        closed_opened,
+    } = open;
+    let es_open = item_err_seq("stream", "OPEN");
+    let es_resume = item_err_seq("stream", "RESUME");
+    let es_ser = item_err_seq("stream", "OPENED");
+    let named = |prefix: &str| Ident::new(&format!("{prefix}_{prefixed_ident}"), ident.span());
+    let open_call = cx.call(ident, quote! { self.#prefixed_ident(cx, #idx #args_list) });
+    let resume_fn = named("resume");
+    let resume_call = cx.call(ident, quote! { self.#resume_fn(cx, #idx cursor) });
+    let close_fn = named("close");
+    let close_call = cx.call(ident, quote! { self.#close_fn(cx, #idx) });
+    let sideband_fn = named("sideband");
+    let sideband_call = cx.call(ident, quote! { self.#sideband_fn(cx, #idx *sideband) });
+    let status_fn = named("status");
+    let status_call = cx.call(ident, quote! { self.#status_fn(cx, #idx) });
+    let take_output = match result_parts {
+        Some((ok_ty, err_ty)) => quote! {
+            let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> = output;
+            let output: #enforce_ty = match output {
+                Ok(value) => Ok(value),
+                Err(wire_weaver::Error::Api(e)) => Err(e),
+                Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
+            };
+        },
+        None => quote! { let output: () = output; },
+    };
+    // the answer of an open (head and output) or of a resume (head only)
+    let reply = |with_output: bool| {
+        if cx.no_alloc {
+            let output = if with_output {
+                quote! { &output }
+            } else {
+                quote! { &() }
+            };
+            quote! { ww_client_server::dispatch::reply_opened(wr, d, &opened, #output) }
+        } else {
+            let ev_kind_builder = cx.prepare_event_kind_builder();
+            let ser_output = maybe_quote(
+                with_output,
+                quote! { __ww_try!(wr, d, #ser_output, #es_ser, ResponseSerFailed); },
+            );
+            quote! {{
+                #ev_kind_builder
+                __ww_try!(wr, d, opened.ser_head(wr), #es_ser, ResponseSerFailed);
+                #ser_output
+                WrAction::WrittenOk
+            }}
+        }
+    };
+    let reply_open = reply(true);
+    let reply_resumed = reply(false);
+    let not_ready = |es: &TokenStream| {
+        quote! {
+            // a stream function answers right away: the session starts with its result
+            RpcResult::Deferred => ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported),
+            RpcResult::Unimplemented => ww_err(wr, d, #es, ErrorKindDiscriminants::Unimplemented),
+            RpcResult::Failed(f) => ww_client_server::dispatch::failed(wr, d, #es, &f),
+        }
+    };
+    let open_not_ready = not_ready(&es_open);
+    let resume_not_ready = not_ready(&es_resume);
+    let sideband = handler_sideband(cx, sideband_call);
+    let ev_kind_builder = cx.prepare_event_kind_builder();
+    let es_status = item_err_seq("stream", "STATUS");
+    let status = if cx.no_alloc {
+        quote! {
+            RequestKind::Read => {
+                let status: ww_client_server::stream::StreamStatus = #status_call;
+                ww_client_server::dispatch::reply_value(wr, d, &status, #es_status)
+            }
+        }
+    } else {
+        let ser_status = ser_value(cx.multi_req, quote! { status }, es_status);
+        quote! {
+            RequestKind::Read => {
+                let status: ww_client_server::stream::StreamStatus = #status_call;
+                #ev_kind_builder
+                #ser_status
+                WrAction::WrittenOk
+            }
+        }
+    };
+    let es = item_err_seq("", "KIND_NOT_TAKEN");
+    quote! {
+        match &request.kind {
+            RequestKind::StreamOpen { resume: None, #maybe_args } => {
+                #args_des
+                match #open_call {
+                    RpcResult::Ready((session, output)) => {
+                        let session: Option<wire_weaver::stream::Session> = session;
+                        #take_output
+                        // no session: the open was refused, the stream stays closed
+                        let opened = match &session {
+                            Some(session) => ww_client_server::stream::StreamOpened::of_session(session),
+                            None => #closed_opened,
+                        };
+                        #reply_open
+                    }
+                    #open_not_ready
+                }
+            }
+            RequestKind::StreamOpen { resume: Some(cursor), .. } => {
+                let cursor = wire_weaver::stream::Cursor::from(*cursor);
+                match #resume_call {
+                    RpcResult::Ready(session) => {
+                        let session: wire_weaver::stream::Session = session;
+                        let opened = ww_client_server::stream::StreamOpened::of_session(&session);
+                        #reply_resumed
+                    }
+                    #resume_not_ready
+                }
+            }
+            RequestKind::StreamSideband { sideband: StreamSideband::Close } => {
+                #close_call;
+                WrAction::Acknowledged
+            }
+            #sideband
+            #status
+            _ => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }
+        }
+    }
+}
+
+/// The sideband of a stream answered by its `sideband_<name>` handler, `sideband_call`: a plain stream's, or a
+/// counted or reliable one's served from a local trait.
+fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> TokenStream {
+    let es_sb = item_err_seq("stream", "SIDEBAND");
+    let ev_kind_builder = cx.prepare_event_kind_builder();
+    let es_unknown = item_err_seq("", "KIND_NOT_TAKEN");
+    // a sideband message this build doesn't know (newer, or `Ack`/`Resend`/`Query` without `streams`)
+    // never reaches the handler
+    let unknown = quote! {
+        RequestKind::StreamSideband { sideband: StreamSideband::Unknown(_) } => {
+            ww_err(wr, d, #es_unknown, ErrorKindDiscriminants::OperationNotSupported)
+        }
+    };
+    if cx.no_alloc {
+        quote! {
+            #unknown
+            RequestKind::StreamSideband { sideband } => {
+                let answer: Option<StreamSideband> = #sideband_call;
+                ww_client_server::dispatch::reply_sideband(wr, d, answer)
+            }
+        }
+    } else {
+        quote! {
+            #unknown
+            RequestKind::StreamSideband { sideband } => {
+                // user fn returns Option<StreamSideband>
+                match #sideband_call {
+                    Some(sideband) => {
+                        #ev_kind_builder
+                        __ww_try!(wr, d, wr.write(&RefVec::Slice { slice: &path }), #es_sb, ResponseSerFailed);
+                        __ww_try!(wr, d, wr.write(&sideband), #es_sb, ResponseSerFailed);
+                        WrAction::WrittenOk
+                    }
+                    // nothing to send back, but the host may wait with the request's seq
+                    None => WrAction::Acknowledged,
+                }
+            }
         }
     }
 }

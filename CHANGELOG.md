@@ -14,6 +14,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Local traits take sinks as item sources, served by `serve_trait` (CLT-76); see `wire_weaver_core`, `wire_weaver_server`.
 - A local trait is reached by path with bytes, `<Root>ByPath`, sinks included (CLT-90); see `wire_weaver_core`.
 - Local traits hand out mount slots as views, requests by path, gated by `Authorized` (CLT-87); see `wire_weaver`.
+- Local traits take counted, reliable and batched streams, resumed by cursor and served by `serve_trait` (CLT-77); see `wire_weaver_core`, `wire_weaver_server`.
 - Local traits observe `+observe` properties as item streams, served by `serve_trait` (CLT-58); see `wire_weaver_core`.
 - `disconnect().asynch()` also waits for the connection's clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - `ww_json::Codec::scaled` writes quantities in the largest exact prefix, `"12.345 s"` (INT-19); see `ww_json`, `ww_quantity`.

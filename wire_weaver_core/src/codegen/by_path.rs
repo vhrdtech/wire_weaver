@@ -6,9 +6,9 @@
 //!
 //! Every level reached gets a function `__<root>_by_path_<n>`, generic over its trait's implementor, and a module
 //! with the structs of its methods' arguments, the same ones a server decodes. A sink takes its items as their
-//! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view;
-//! the items the local trait leaves out (counted, reliable or batched streams) answer `Unimplemented`, as do
-//! observing and the presence changes of a slot, which have no path operation.
+//! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view.
+//! Counted and reliable streams (CLT-88) and batched streams (CLT-89) answer `Unimplemented`, as do observing and
+//! the presence changes of a slot, which have no path operation.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::{args_struct_ident, args_structs};
 use crate::codegen::local_trait::{
@@ -18,7 +18,7 @@ use crate::codegen::ty_def::{TyPos, ty_def};
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::quote;
-use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, TypeOwned};
+use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Delivery, TypeOwned};
 
 /// One level to dispatch: its local trait and what it has.
 struct Reached<'b> {
@@ -350,10 +350,14 @@ impl Gen<'_> {
                 }
             }
             ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
+                let stream = item.kind.as_stream_fn().expect("a stream");
+                // positions (CLT-88) and batches (CLT-89) have no place in a `PathAnswer`
+                if stream.delivery != Delivery::Plain || stream.batched.is_some() {
+                    return Ok(None);
+                }
                 let Some(f) = self.fn_of(item, LocalFnKind::Stream) else {
                     return Ok(None);
                 };
-                let stream = item.kind.as_stream_fn().expect("a stream");
                 let ident = &f.ident;
                 let (decode, names) = self.args(item, f, stream.args);
                 let call =

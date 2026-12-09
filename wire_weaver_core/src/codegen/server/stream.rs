@@ -436,10 +436,25 @@ fn positioned_ser_methods(
             })
         }
     };
+    if delivery != Delivery::Plain {
+        let ser = Ident::new(ident, Span::call_site());
+        ts.extend(quote! {
+            /// Serialize a StreamItem event with `head` and `value`.
+            pub fn #ser<#value_lifetime 'a>(
+                &self,
+                #maybe_index_arg
+                head: &ww_client_server::stream::StreamHead,
+                value: & #value_ty,
+                scratch: &'a mut [u8],
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                #let_index_chain
+                ww_client_server::stream::ser_stream_item_event(scratch, &index_chain, head, #write_item)
+            }
+        });
+    }
     match delivery {
         Delivery::Plain => {}
         Delivery::Counted => {
-            let ser = Ident::new(ident, Span::call_site());
             let send = Ident::new(&format!("{ident}_send"), Span::call_site());
             let send_blocking = Ident::new(&format!("{ident}_send_blocking"), Span::call_site());
             let send_doc = format!(
@@ -447,18 +462,6 @@ fn positioned_ser_methods(
                  is sent and the units are counted as lost while no host has it open, or when sending fails."
             );
             ts.extend(quote! {
-                /// Serialize a StreamItem event with `head` and `value`.
-                pub fn #ser<#value_lifetime 'a>(
-                    &self,
-                    #maybe_index_arg
-                    head: &ww_client_server::stream::StreamHead,
-                    value: & #value_ty,
-                    scratch: &'a mut [u8],
-                ) -> Result<&'a [u8], ShrinkWrapError> {
-                    #let_index_chain
-                    ww_client_server::stream::ser_stream_item_event(scratch, &index_chain, head, #write_item)
-                }
-
                 #[doc = #send_doc]
                 pub async fn #send<#value_lifetime>(
                     &self,

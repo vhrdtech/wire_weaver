@@ -35,6 +35,10 @@
 - `#[track(points | spans | series, dims(..), flags)]` on streams and traits, into `Meta::track` (API-71); refused on other items, a series must hold numbers.
 - Every level's local trait is implemented for `wire_weaver::authorize::Authorized<T, A>`: each function asks the hook with its access, path and steps (effects and metadata of the model, as constants), accessors wrap the levels they hand out (SRV-72).
 
+### ⚡ Performance
+
+- A server without mount slots carries no code for a slot's whole reply (SRV-66).
+
 ### 📚 Documentation
 
 - Crate-level docs and a comment on the `std` feature.

@@ -87,6 +87,8 @@ pub mod server {
             keyed_api :: Dissector for super::Server,
             server = true,
             serve_trait = "crate::local::traits::Dissect",
+            // compact ids only: a `serve_trait` server's not-found answer is an expression, not a block
+            global_paths = "compact",
             debug_to_file = "../../target/tests_keyed_serve_trait.rs"
         );
     }

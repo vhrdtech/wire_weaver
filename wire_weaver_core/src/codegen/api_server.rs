@@ -1328,7 +1328,7 @@ fn global_trait_path(
         ),
         GlobalPaths::Compact => (
             quote! {
-                PathKind::GlobalFull { .. } => #not_found
+                PathKind::GlobalFull { .. } => #not_found,
                 #compact_arm
             },
             global_compact_lookup(&traits),

@@ -40,6 +40,7 @@
 
 ### 🐛 Fixes
 
+- `global_paths = "compact"` compiles in a `serve_trait` server, whose not-found answer is an expression (SRV-53).
 - A `MaxLen`, `ArrayString` or array length takes a const imported by name, by glob or by path (API-75).
 - A type imported through the root's glob re-export from a sibling module resolves; it failed as leading back (API-76).
 - `ww_codegen!(my_api::Trait, ..)` works in `my_api`'s own tests, examples and benches (API-77).

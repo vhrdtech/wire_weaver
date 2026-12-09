@@ -15026,6 +15026,10 @@ are. A const parameter works too, as in <code>type Buf&lt;const N: usize&gt; = W
 <a aria-describedby="vz-card-term-unit-marker-505d4d" class="vz-ref vz-term" data-vz-card="vz-card-term-unit-marker-505d4d" href="/glossary/#term-unit-marker">unit marker</a> <code>units::Volt</code>, and <code>ww</code>, the <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> and Python show it that way. A <code>PhantomData&lt;U&gt;</code> field
 takes no bits on the wire. The model leaves it out of the definition of a struct, and <code>U</code> becomes a parameter that no
 field uses.</p>
+<p>Generated code names a type as the model has it, by the crates its definitions are in. Where the crate generating the
+code can't name one of them, it uses an alias the source wrote instead. An API crate that writes
+<code>sw_types::SessionTime</code>, an alias of <code>ww_si::origins::UnixMicros&lt;u64&gt;</code>, needs no dependency on <code>exact_units</code>, where
+<code>Point</code> and <code>Micros</code> are defined. The alias must be <code>pub</code> and reachable from other crates.</p>
 <h2 id="not-supported-yet">Not supported yet<a class="headerlink" href="#not-supported-yet" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>char</code> and maps such as <code>HashMap</code> and <code>BTreeMap</code>. Use a list of key and value tuples for now.</li>
@@ -15125,7 +15129,7 @@ number.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796826473">wire_weaver 0.6.0 · fc8e59c · built 2026-12-09 14:27 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796829418">wire_weaver 0.6.0 · 1af4590 · built 2026-12-09 15:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

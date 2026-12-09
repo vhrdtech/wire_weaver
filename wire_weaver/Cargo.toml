@@ -36,6 +36,8 @@ defmt = [
 ]
 # serde for the runtime's types
 serde = ["shrink_wrap/serde", "ww_api/serde"]
+# the authorization hook renders a request's payload as ww_json text (authorize::Resource::payload_text)
+json = ["std", "dep:serde_json", "dep:ww_json"]
 
 [dependencies]
 defmt = { workspace = true, optional = true }
@@ -43,8 +45,11 @@ defmt = { workspace = true, optional = true }
 exact_units = { workspace = true, features = ["time"] }
 futures-channel = { workspace = true, optional = true, features = ["std"] }
 futures-core = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 shrink_wrap = { workspace = true, default-features = false }
 ww_api = { workspace = true, default-features = false }
+# a request's payload as ww_json text in the authorization hook (json)
+ww_json = { workspace = true, optional = true }
 # the API model's metadata and effects of the items an authorization hook sees (authorize, std only)
 ww_self = { workspace = true, optional = true }
 ww_trace_context = { workspace = true, default-features = false }

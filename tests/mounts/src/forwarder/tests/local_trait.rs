@@ -6,7 +6,7 @@ use super::*;
 use futures_lite::StreamExt;
 use mounts_api::LocalTv;
 use wire_weaver::ValidIndicesOwned;
-use wire_weaver::authorize::Authorized;
+use wire_weaver::authorize::{Authorized, PayloadKind};
 use wire_weaver::by_path::PathAnswer;
 use wire_weaver::call::{self, ErrorKind, ItemStream};
 use wire_weaver::slot::{MountBackend, MountCell, SlotView};
@@ -135,9 +135,13 @@ async fn an_authorized_local_slot_asks_the_hook() {
         let mount = resource
             .mount
             .map(|m| (m.api_path.to_vec(), m.api.is_some()));
-        record.lock().unwrap().push((names, mount));
+        let payload = resource
+            .payload
+            .as_ref()
+            .map(|p| (p.kind(), p.bytes().unwrap().into_owned()));
+        record.lock().unwrap().push((names, mount, payload));
         if resource.effects().contains(ww_self::Effects::EDIT) {
-            Err(Denied)
+            Err(Denied::new())
         } else {
             Ok(())
         }
@@ -172,12 +176,14 @@ async fn an_authorized_local_slot_asks_the_hook() {
     assert!(is_up(&view.presence(&cx).await.unwrap()));
     let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
     let api = Some((HUB_API.to_vec(), true));
+    // the hook sees a request's arguments as the server's hook does (SRV-93)
+    let args = Some((PayloadKind::Args, add_args(1, 2)));
     assert_eq!(
         *seen.lock().unwrap(),
         vec![
-            (names(&["hub", "api", "add"]), api.clone()),
-            (names(&["hub", "api", "lamp", "on"]), api),
-            (names(&["hub", "presence"]), None),
+            (names(&["hub", "api", "add"]), api.clone(), args),
+            (names(&["hub", "api", "lamp", "on"]), api, None),
+            (names(&["hub", "presence"]), None, None),
         ]
     );
     assert!(

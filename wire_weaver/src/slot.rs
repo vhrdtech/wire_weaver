@@ -19,7 +19,9 @@ use ww_api::mount::MountPresenceOwned;
 use ww_self::{ApiBundleOwned, Effects, mount};
 
 use crate::CallContext;
-use crate::authorize::{Access, Authorize, Mounted, Place, Resource, Step, Verdict, walk};
+use crate::authorize::{
+    Access, Authorize, Mounted, Payload, PayloadKind, Place, Resource, Step, Verdict, walk,
+};
 use crate::by_path::{ByPath, PathAnswer, PathOp};
 use crate::call::{BoxFuture, Error, ItemStream};
 
@@ -58,8 +60,12 @@ enum Below<'p> {
     Slot,
     /// Introspects the slot's `api`.
     Api,
-    /// A request at `path` in the mounted API, described by `api`.
-    Request(&'p [u32], Option<&'p ApiBundleOwned>),
+    /// A request at `path` in the mounted API, described by `api`, with its payload.
+    Request(
+        &'p [u32],
+        Option<&'p ApiBundleOwned>,
+        Option<(PayloadKind, &'p [u8])>,
+    ),
 }
 
 impl Gate<'_> {
@@ -96,7 +102,7 @@ impl Gate<'_> {
                     items.push(fixed(mount::API, Effects::NONE));
                 }
             }
-            Below::Request(below, api) => {
+            Below::Request(below, api, _) => {
                 path.push(mount::API);
                 api_at = Some(path.len());
                 path.extend_from_slice(below);
@@ -116,13 +122,20 @@ impl Gate<'_> {
             unreachable!("built absolute above")
         };
         let mounted = match (api_at, below) {
-            (Some(at), Below::Request(_, api)) => Some(Mounted::new(&path[..at], *api)),
+            (Some(at), Below::Request(_, api, _)) => Some(Mounted::new(&path[..at], *api)),
+            _ => None,
+        };
+        let payload = match below {
+            Below::Request(_, _, payload) => {
+                payload.map(|(kind, bytes)| Payload::wire(kind, bytes))
+            }
             _ => None,
         };
         self.hook.check(
             cx,
             &Resource::new(access, &place, Some(path), false, items.as_deref(), None)
-                .with_mount(mounted),
+                .with_mount(mounted)
+                .with_payload(payload),
         )
     }
 }
@@ -183,12 +196,21 @@ impl<'a> SlotView<'a> {
         }
     }
 
-    async fn ask(&self, cx: &CallContext, access: Access, below: Below<'_>) -> Result<(), Error> {
-        // the outermost wrapper asks first, as a call passes it first
+    /// Asks every hook, the outermost first as a call passes it first; the context the request runs with, for the
+    /// principal a hook named (SRV-95), which the hooks after it see too.
+    async fn ask(
+        &self,
+        cx: &CallContext,
+        access: Access,
+        below: Below<'_>,
+    ) -> Result<CallContext, Error> {
+        let mut cx = *cx;
         for gate in self.gates.iter().rev() {
-            gate.check(cx, access, &below).resolve().await?;
+            if let Some(principal) = gate.check(&cx, access, &below).resolve().await? {
+                cx = cx.with_principal(principal);
+            }
         }
-        Ok(())
+        Ok(cx)
     }
 
     /// Whether a backend is mounted, and which API it serves: a read of the slot's `presence`.
@@ -237,12 +259,13 @@ impl<'a> SlotView<'a> {
         path: &[u32],
         op: PathOp,
     ) -> Result<PathAnswer, Error> {
-        if !self.gates.is_empty() {
-            let api = self.backend.api();
-            self.ask(cx, op.access(), Below::Request(path, api.as_deref()))
-                .await?;
+        if self.gates.is_empty() {
+            return self.backend.request(cx, path, op).await;
         }
-        self.backend.request(cx, path, op).await
+        let api = self.backend.api();
+        let below = Below::Request(path, api.as_deref(), op.payload());
+        let cx = self.ask(cx, op.access(), below).await?;
+        self.backend.request(&cx, path, op).await
     }
 
     /// Calls the method at `path` with the bytes of its arguments, answers the bytes of its return value.

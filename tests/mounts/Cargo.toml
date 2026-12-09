@@ -35,6 +35,7 @@ ww_stream.workspace = true
 
 [dev-dependencies]
 futures-lite.workspace = true
+wire_weaver = { workspace = true, features = ["json"] }
 ww_local_socket = { workspace = true, features = ["socket"] }
 
 [lints]

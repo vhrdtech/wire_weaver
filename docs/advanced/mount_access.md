@@ -18,7 +18,7 @@ The media box refuses everything destructive, in its own items and in its slots 
 --8<-- "examples/media_box/src/tv.rs:policy"
 ```
 
-`Resource::mount` says that a request goes into a slot. Its `api_path` is the path of the slot's `api`, and its `api` the learned API. The front may fail to learn an API, because the backend turned [[introspection]] off or its data is longer than 4 MiB. `api` is then `None`, and so are the items. The front knows nothing of what such a request does, so `effects()` is empty.
+`Resource::mount` says that a request goes into a slot. Its `api_path` is the path of the slot's `api`, and its `api` the learned API. `Resource::payload_text` reads a mounted call's arguments by that API ([What a request carries](service_access.md#what-a-request-carries)). The front may fail to learn an API, because the backend turned [[introspection]] off or its data is longer than 4 MiB. `api` is then `None`, and so are the items. The front knows nothing of what such a request does, so `effects()` is empty.
 
 A stricter policy refuses such a request with one more check, `resource.mount.is_some_and(|m| m.api.is_none())`. That check also refuses every request into an empty slot, with `Denied` instead of `Unavailable`.
 
@@ -38,12 +38,16 @@ Then the hub's [[handlers]] and its own hook see the front's client as `cx.call(
 
 A trusted peer may name any client for any request, so trust only the forwarder.
 
+## The approver goes on
+
+When the front's hook answers `Verdict::AllowFor` a [[principal]], the forwarder puts it in the request's context too, in `RequestContext::principal`. A backend that trusts the forwarder hands it to its own hook and handlers as `cx.call().principal`; any other backend ignores it, like the client's name. The principal is the one the front's hook named, never one the client sent. `tests/mounts` checks both sides in `the_fronts_principal_reaches_the_backends_hook`.
+
 ## What each side relies on
 
 | Side | Trusts | A hostile one can |
 |---|---|---|
 | Front | its mount table, and the peer listening on the backend's socket | (backend) misstate the effects of its own items; it reaches nothing of the front's own tree |
-| Backend | the forwarders that `trust_forwarders` admits | (trusted forwarder) name any client for any request; (any other peer) nothing: its names are ignored |
+| Backend | the forwarders that `trust_forwarders` admits | (trusted forwarder) name any client and any principal for any request; (any other peer) nothing: its names are ignored |
 
 Every [[effect]] passes a slot: the front limits a [[mounted]] API's calls through its hook. Network [[peers]] are known by their address only, until peer authentication lands (`TR-24` in `FEATURES.md`).
 

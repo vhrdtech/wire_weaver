@@ -12,7 +12,7 @@ use std::vec::Vec;
 use ww_self::ApiBundleOwned;
 
 use crate::CallContext;
-use crate::authorize::Access;
+use crate::authorize::{Access, PayloadKind};
 use crate::call::{BoxFuture, Error, ItemStream};
 
 /// What a request by path does, with its bytes.
@@ -30,6 +30,15 @@ pub enum PathOp {
 }
 
 impl PathOp {
+    /// The bytes it carries and what they are, as an authorization hook sees them: none for a read.
+    pub fn payload(&self) -> Option<(PayloadKind, &[u8])> {
+        match self {
+            PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
+            PathOp::Write(value) => Some((PayloadKind::Value, value)),
+            PathOp::Read => None,
+        }
+    }
+
     /// What it does as an authorization hook sees it.
     pub fn access(&self) -> Access {
         match self {

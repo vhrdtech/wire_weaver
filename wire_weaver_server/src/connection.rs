@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable, Either, select};
 use futures_util::stream::{FuturesUnordered, StreamExt};
-use wire_weaver::authorize::{Pending, Verdict};
+use wire_weaver::authorize::{Denied, Verdict};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, Error as ShrinkWrapError};
 use wire_weaver::ww_version::WireVersion;
-use wire_weaver::{CallContext, ConnectionId, EventWriter, Peer, Priority};
+use wire_weaver::{CallContext, ConnectionId, EventWriter, Peer, Principal, Priority};
 use ww_client_server::forwarded::ForwardedPeer;
 use ww_client_server::{ErrorKind, Request, RequestContext, RequestKind, err_seq};
 use ww_device::link::{Phase, Received, Transmit};
@@ -91,7 +91,7 @@ struct Dropped {
 }
 
 /// Why a request is answered without its handler's answer (SRV-12, SRV-47).
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Why {
     /// The server's cap on requests across connections.
     Overloaded,
@@ -99,12 +99,12 @@ enum Why {
     Deadline,
     /// The client sent a `Cancel` for it.
     Cancelled,
-    /// The server's [Authorize](crate::Authorize) hook denied it (SRV-46).
-    Denied,
+    /// The server's [Authorize](crate::Authorize) hook denied it (SRV-46), with the reason it gave (SRV-94).
+    Denied(Denied),
 }
 
 impl Why {
-    fn error(self) -> ww_client_server::Error<'static> {
+    fn error(&self) -> ww_client_server::Error<'_> {
         match self {
             Why::Overloaded => ww_client_server::Error::overloaded(),
             Why::Deadline => {
@@ -113,7 +113,12 @@ impl Why {
             Why::Cancelled => {
                 ww_client_server::Error::new(err_seq::REQUEST_CANCELLED, ErrorKind::Cancelled)
             }
-            Why::Denied => ww_client_server::Error::new(err_seq::REQUEST_DENIED, ErrorKind::Denied),
+            Why::Denied(denied) => ww_client_server::Error::new(
+                err_seq::REQUEST_DENIED,
+                ErrorKind::Denied {
+                    reason: denied.reason(),
+                },
+            ),
         }
     }
 }
@@ -129,6 +134,8 @@ struct Queued {
     trace: Option<wire_weaver::TraceContext>,
     /// Who a trusted mount forwarder sent the request on for (SRV-79).
     forwarded: Option<Peer>,
+    /// Who a trusted mount forwarder's hook ran the request for (SRV-95).
+    principal: Option<Principal>,
 }
 
 impl Queued {
@@ -142,6 +149,7 @@ impl Queued {
             deadline: None,
             trace: None,
             forwarded: None,
+            principal: None,
         };
         let Ok(head) = Request::from_ww_bytes(request) else {
             return Ok(queued);
@@ -161,6 +169,7 @@ impl Queued {
                 .map(|left| now + Duration::from_millis(left.get().0.into()));
         }
         queued.forwarded = forwarded_for(context.as_ref().ok(), forwarder);
+        queued.principal = forwarded_principal(context.as_ref().ok(), forwarder);
         Ok(queued)
     }
 
@@ -171,6 +180,7 @@ impl Queued {
         if let Some(peer) = self.forwarded {
             call = call.forwarded_for(peer);
         }
+        call.principal = self.principal;
         call.trace = self.trace;
         call.deadline = self.deadline.map(|at| {
             let left = at.saturating_duration_since(now).as_millis();
@@ -192,6 +202,40 @@ fn forwarded_for(context: Option<&RequestContext>, forwarder: bool) -> Option<Pe
         // a forwarder's request whose context doesn't read may be anyone's: never the forwarder's own
         None => Some(Peer::Unknown),
     }
+}
+
+/// Where in `scratch` the error answer to `seq` for `why` is, as `client_model` reads it, at most `len_max` bytes. A
+/// refusal whose reason makes it longer goes without the reason (SRV-94): the client still learns it was denied.
+fn error_reply(
+    scratch: &mut [u8],
+    seq: u32,
+    why: &Why,
+    client_model: Option<WireVersion>,
+    len_max: usize,
+) -> Option<std::ops::Range<usize>> {
+    let encode = |scratch: &mut [u8], why: &Why| {
+        let mut error = why.error();
+        error.kind = error.kind.for_client(client_model);
+        let reply = ww_client_server::util::ser_err_event(scratch, seq, error).ok()?;
+        let (at, len) = (reply.as_ptr().addr(), reply.len());
+        let start = at - scratch.as_ptr().addr();
+        (len <= len_max).then_some(start..start + len)
+    };
+    encode(scratch, why).or_else(|| match why {
+        Why::Denied(denied) if denied.reason().is_some() => {
+            encode(scratch, &Why::Denied(Denied::new()))
+        }
+        _ => None,
+    })
+}
+
+/// Who a trusted forwarder's hook ran a request for (SRV-95); `None` from any other connection, whatever it says,
+/// and for a context that doesn't read.
+fn forwarded_principal(context: Option<&RequestContext>, forwarder: bool) -> Option<Principal> {
+    if !forwarder {
+        return None;
+    }
+    context?.principal.map(Principal::from)
 }
 
 enum Step {
@@ -328,7 +372,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                     }
                     Finished::Dropped(dropped) => {
                         self.forget(dropped.seq);
-                        self.answer_error(dropped.seq, dropped.priority, dropped.why)
+                        self.answer_error(dropped.seq, dropped.priority, &dropped.why)
                             .await;
                     }
                     Finished::Woke => {}
@@ -401,7 +445,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         if let Some(at) = self.pending.iter().position(|queued| queued.seq == seq) {
             let queued = self.pending.remove(at).expect("found above");
             let priority = Request::peek_priority(&queued.request).unwrap_or_default();
-            self.answer_error(seq, priority, Why::Cancelled).await;
+            self.answer_error(seq, priority, &Why::Cancelled).await;
         } else if let Some((_, handle)) = self.running.iter().find(|(s, _)| *s == seq) {
             handle.abort();
         } else if self.cancels.len() < self.limits.pending_max {
@@ -419,7 +463,8 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         {
             let queued = self.pending.remove(at).expect("found above");
             let priority = Request::peek_priority(&queued.request).unwrap_or_default();
-            self.answer_error(queued.seq, priority, Why::Deadline).await;
+            self.answer_error(queued.seq, priority, &Why::Deadline)
+                .await;
         }
     }
 
@@ -506,49 +551,47 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     }
 
     /// Whether `queued` may run, as the server's hook says: `None` when it was denied, answered `Denied` here;
-    /// `Some` with the answer to wait for when the hook's verdict is pending.
+    /// `Some` with the verdict to run it by, pending or allowed ([approved]).
     async fn admit(
         &mut self,
         queued: &Queued,
         origin: &CallContext,
         authorization: Option<&Authorization>,
-    ) -> Option<Option<Pending>> {
+    ) -> Option<Verdict> {
         let Some(authorization) = authorization else {
-            return Some(None);
+            return Some(Verdict::Allow);
         };
         let priority = Request::peek_priority(&queued.request).unwrap_or_default();
         let mut call = queued.call(origin, self.clock.now());
         call.seq = queued.seq;
         call.priority = priority;
         match authorization.admits(&call, &queued.request, self.checks.routes.as_ref()) {
-            Verdict::Allow => return Some(None),
-            Verdict::Pending(pending) => return Some(Some(pending)),
-            Verdict::Deny => {}
+            Verdict::Deny(denied) => {
+                self.answer_error(queued.seq, priority, &Why::Denied(denied))
+                    .await;
+                None
+            }
+            verdict => Some(verdict),
         }
-        self.answer_error(queued.seq, priority, Why::Denied).await;
-        None
     }
 
     /// Answer a request with `Overloaded`, its handler never ran.
     async fn refuse(&mut self, queued: Queued) {
         let priority = Request::peek_priority(&queued.request).unwrap_or_default();
-        self.answer_error(queued.seq, priority, Why::Overloaded)
+        self.answer_error(queued.seq, priority, &Why::Overloaded)
             .await;
     }
 
     /// Answer request `seq` with the error of `why`, as this client reads it ([ErrorKind::for_client]); a request
     /// without a seq expects no answer.
-    async fn answer_error(&mut self, seq: u32, priority: Priority, why: Why) {
+    async fn answer_error(&mut self, seq: u32, priority: Priority, why: &Why) {
         if seq == 0 {
             return;
         }
-        let mut error = why.error();
-        error.kind = error.kind.for_client(self.client_model);
         let mut scratch = self.take_buffer();
-        if let Ok(reply) = ww_client_server::util::ser_err_event(&mut scratch, seq, error) {
-            let len = reply.len();
-            let start = reply.as_ptr().addr() - scratch.as_ptr().addr();
-            let _ = self.send(&scratch[start..start + len]).await;
+        let len_max = self.link.agreed_max_message_len();
+        if let Some(reply) = error_reply(&mut scratch, seq, why, self.client_model, len_max) {
+            let _ = self.send(&scratch[reply]).await;
             if priority.is_urgent() {
                 self.link.flush_now();
             }
@@ -685,24 +728,28 @@ async fn bounded<C: Clock>(work: impl Future<Output = Finished>, bounds: Bounds<
     }
 }
 
-/// Run `work` once the hook's `pending` answer allows it (SRV-72); a request it denies is answered `Denied` and never
-/// runs. The wait is part of the request: its deadline and a cancel end it, and drop the question.
-async fn approved(
-    pending: Option<Pending>,
-    work: impl Future<Output = Finished>,
-    seq: u32,
-    priority: Priority,
+/// Run `work` with `run` once the hook's `verdict` allows it (SRV-72), for the principal the hook named (SRV-95); a
+/// request it denies is answered `Denied` and never runs. A pending verdict's wait is part of the request: its
+/// deadline and a cancel end it, and drop the question.
+async fn approved<F: Future<Output = Finished>>(
+    verdict: Verdict,
+    mut work: Work,
+    run: impl FnOnce(Work) -> F,
+    bounds: (u32, Priority),
 ) -> Finished {
-    if let Some(pending) = pending
-        && pending.await.is_err()
-    {
-        return Finished::Dropped(Dropped {
-            seq,
-            priority,
-            why: Why::Denied,
-        });
+    match verdict.resolve().await {
+        Ok(principal) => {
+            if principal.is_some() {
+                work.call.principal = principal;
+            }
+            run(work).await
+        }
+        Err(denied) => Finished::Dropped(Dropped {
+            seq: bounds.0,
+            priority: bounds.1,
+            why: Why::Denied(denied),
+        }),
     }
-    work.await
 }
 
 /// Run one request alone, through the backend's `&mut self` entry.
@@ -922,7 +969,7 @@ async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps, B:
                 return;
             }
         } else if let Some(queued) = conn.pending.pop_front() {
-            let Some(pending) = conn.admit(&queued, origin, authorization).await else {
+            let Some(verdict) = conn.admit(&queued, origin, authorization).await else {
                 // nothing ran: no turn for the backend either
                 continue;
             };
@@ -932,11 +979,13 @@ async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps, B:
                 continue;
             };
             let (work, bounds) = conn.work(queued, origin);
-            let work = exclusive(backend, medium, outbox, work);
-            let work = pin!(bounded(
-                approved(pending, work, bounds.seq, bounds.priority),
-                bounds
-            ));
+            let run = approved(
+                verdict,
+                work,
+                |work| exclusive(backend, medium, outbox, work),
+                (bounds.seq, bounds.priority),
+            );
+            let work = pin!(bounded(run, bounds));
             if !conn.finish(work).await {
                 return;
             }
@@ -1004,7 +1053,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
                     .is_some_and(|queued| B::is_shared(&queued.request))
             {
                 let queued = self.pending.pop_front().expect("checked above");
-                let Some(pending) = self.admit(&queued, origin, authorization).await else {
+                let Some(verdict) = self.admit(&queued, origin, authorization).await else {
                     continue;
                 };
                 let Some(counted) = life.start_request(self.limits.requests_max) else {
@@ -1012,11 +1061,13 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
                     continue;
                 };
                 let (work, bounds) = self.work(queued, origin);
-                let work = shared(backend, medium, outbox, work, counted);
-                running.push(bounded(
-                    approved(pending, work, bounds.seq, bounds.priority),
-                    bounds,
-                ));
+                let run = approved(
+                    verdict,
+                    work,
+                    move |work| shared(backend, medium, outbox, work, counted),
+                    (bounds.seq, bounds.priority),
+                );
+                running.push(bounded(run, bounds));
             }
             if running.is_empty() {
                 return true;
@@ -1099,15 +1150,26 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wire_weaver::authorize::DENY_REASON_BYTES_MAX;
+    use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
     use wire_weaver::shrink_wrap::{RefBox, SerializeShrinkWrap, UVlq32Backfill};
     use wire_weaver::{Gid, Uid};
     use ww_client_server::PathKind;
+    use ww_client_server::forwarded::ForwardedPrincipal;
 
     fn request(forwarded_for: Option<ForwardedPeer>) -> Vec<u8> {
+        request_for(forwarded_for, None)
+    }
+
+    fn request_for(
+        forwarded_for: Option<ForwardedPeer>,
+        principal: Option<ForwardedPrincipal>,
+    ) -> Vec<u8> {
         let context = RequestContext {
             trace: None,
             deadline: None,
             forwarded_for,
+            principal,
         };
         let request = Request {
             seq: UVlq32Backfill(5),
@@ -1164,6 +1226,46 @@ mod tests {
     fn a_forwarders_own_request_is_its_own() {
         let (peer, forwarded) = peer_of(&request(None), true);
         assert!(matches!(peer, Peer::Unix { .. }) && !forwarded);
+    }
+
+    fn principal_of(request: &[u8], forwarder: bool) -> Option<Principal> {
+        let now = Instant::from_millis(0);
+        let queued = Queued::read(request, now, forwarder).expect("not a cancel");
+        queued.call(&CallContext::new(0), now).principal
+    }
+
+    #[test]
+    fn a_reason_too_long_for_the_client_is_left_out() {
+        let why = Why::Denied(Denied::because("r".repeat(DENY_REASON_BYTES_MAX)));
+        let client = Some(ww_client_server::WIRE_VERSION);
+        let mut scratch = vec![0; 1024];
+        let whole = error_reply(&mut scratch, 3, &why, client, 1024).expect("fits");
+        assert!(whole.len() > DENY_REASON_BYTES_MAX, "{whole:?}");
+        let short = error_reply(&mut scratch, 3, &why, client, 64).expect("fits without it");
+        let event = ww_client_server::Event::from_ww_bytes(&scratch[short]).expect("an event");
+        match event.result {
+            Err(error) => assert!(
+                matches!(error.kind, ErrorKind::Denied { reason: None }),
+                "{error:?}"
+            ),
+            Ok(kind) => panic!("expected an error, got {kind:?}"),
+        }
+        // any other answer that doesn't fit is not sent
+        assert_eq!(
+            error_reply(&mut scratch, 3, &Why::Overloaded, client, 2),
+            None
+        );
+    }
+
+    #[test]
+    fn only_a_trusted_forwarder_names_a_principal() {
+        let approver = Some(ForwardedPrincipal(7));
+        let forwarded = request_for(Some(PHONE), approver);
+        assert_eq!(principal_of(&forwarded, true), Some(Principal(7)));
+        // a client that names a principal speaks for nobody but itself
+        assert_eq!(principal_of(&forwarded, false), None);
+        assert_eq!(principal_of(&request_for(None, approver), false), None);
+        assert_eq!(forwarded_principal(None, true), None);
     }
 
     #[test]

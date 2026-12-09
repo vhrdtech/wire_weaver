@@ -36,6 +36,12 @@ pub struct CallContext {
     /// [peer](Self::peer) is the word of a mount forwarder this server trusts (SRV-79): the client of another
     /// server that sent the request on. The connection's own peer is the forwarder.
     pub forwarded: bool,
+    /// The application's own principal the call runs for (SRV-95): the person who approved an agent's call, as an
+    /// authorization hook named it ([Verdict::AllowFor](crate::authorize::Verdict::AllowFor)) here or on a trusted
+    /// mount forwarder before. Not who sent it: that is [peer](Self::peer). Only with `std`, so a firmware's
+    /// [CallContext] stays its size.
+    #[cfg(feature = "std")]
+    pub principal: Option<Principal>,
 }
 
 impl CallContext {
@@ -49,6 +55,8 @@ impl CallContext {
             deadline: None,
             connection: ConnectionId::LOCAL,
             forwarded: false,
+            #[cfg(feature = "std")]
+            principal: None,
         }
     }
 
@@ -63,6 +71,8 @@ impl CallContext {
             deadline: None,
             connection: ConnectionId::LOCAL,
             forwarded: false,
+            #[cfg(feature = "std")]
+            principal: None,
         }
     }
 
@@ -96,6 +106,13 @@ impl CallContext {
     pub const fn forwarded_for(mut self, peer: Peer) -> Self {
         self.peer = peer;
         self.forwarded = true;
+        self
+    }
+
+    /// The call as it runs for `principal` (SRV-95), see [principal](Self::principal).
+    #[cfg(feature = "std")]
+    pub const fn with_principal(mut self, principal: Principal) -> Self {
+        self.principal = Some(principal);
         self
     }
 
@@ -166,6 +183,13 @@ impl defmt::Format for Peer {
     }
 }
 
+/// An application's own name for who a call runs for (SRV-95): a user or approver id of its own, such as a hash of a
+/// person's name. The framework only carries it: from an authorization hook's [Verdict::AllowFor](
+/// crate::authorize::Verdict::AllowFor) to the handler, and through a trusted mount forwarder to the backend.
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Principal(pub u64);
+
 /// A user id on this machine (`uid_t`).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -227,10 +251,10 @@ mod tests {
     }
 
     /// It sits in every server `Context`: a change of size is a change of the firmware's stack (SRV-48 measured the
-    /// dispatch frames with it; `Peer` 36 B, the trace 26 B). With `std` [Peer::Windows] holds a whole [Sid](crate::Sid); a
-    /// firmware's stays 80 B (the `const` assertion above).
+    /// dispatch frames with it; `Peer` 36 B, the trace 26 B). With `std` [Peer::Windows] holds a whole [Sid](crate::Sid) and
+    /// the [Principal] adds 16 B; a firmware's stays 80 B (the `const` assertion above).
     #[test]
     fn size() {
-        assert_eq!(size_of::<CallContext>(), 120);
+        assert_eq!(size_of::<CallContext>(), 136);
     }
 }

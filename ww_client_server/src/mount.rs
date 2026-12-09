@@ -456,6 +456,7 @@ mod tests {
             trace: None,
             deadline: Some(ww_si::Millis::new(UNib32(250))),
             forwarded_for: None,
+            principal: None,
         };
         let kinds = [
             RequestKind::Read,

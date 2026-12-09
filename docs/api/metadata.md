@@ -62,7 +62,8 @@ Who reads them:
   (`resource.effects()` for the item itself). A [[server]]'s hook runs for every [[request]], and `Authorized`'s for
   every call in the same process ([Authorization](../advanced/service_access.md#authorization)). A hook can hold an
   `outbound` or `destructive` call until a person approves it
-  ([Waiting for an answer](../advanced/service_access.md#waiting-for-an-answer)).
+  ([Waiting for an answer](../advanced/service_access.md#waiting-for-an-answer)), and read the call's arguments as
+  text first ([What a request carries](../advanced/service_access.md#what-a-request-carries)).
 - `ww info --effects` lists the device's items that change something, by effect; `ww api tree` shows the attribute
   in front of each item, rustdoc of a `#[ww_trait]` notes it.
 

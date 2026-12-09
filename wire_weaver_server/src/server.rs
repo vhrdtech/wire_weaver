@@ -165,7 +165,8 @@ impl<C: Clock + Clone> Server<C> {
     /// The same server asking `hook` before every request (SRV-46): a request it denies is answered
     /// `ErrorKind::Denied` and no handler runs. `api` is the served API's model (`ww_self`, e.g. decoded from the
     /// generated `WW_SELF_BYTES`): with it the hook sees where a global path leads and the metadata of the items on
-    /// the way ([Resource](crate::Resource)). Without a hook every request runs.
+    /// the way ([Resource](crate::Resource)), and reads what a request carries when the model is prepared
+    /// (`Resource::payload_text`). Without a hook every request runs.
     #[must_use]
     pub fn authorize(
         mut self,

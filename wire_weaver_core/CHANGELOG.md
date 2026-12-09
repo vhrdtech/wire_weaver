@@ -4,6 +4,8 @@
 
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - Local traits have `observe_<name>` for `+observe` properties, an `ItemStream`; `serve_trait` servers watch it (CLT-58).
+- `Authorized` code runs the implementation with the principal the hook named in its `CallContext` (SRV-95).
+- `Authorized` code gives the hook each call's arguments or written value, encoded only when asked (SRV-93).
 - `#[track(state, dims(..))]` (API-74): a stream recorded as a state track; the macro refuses `flags` with it.
 - `declared_wire`: the wire version a crate's `Cargo.toml` declares, for a root too, read from the manifest alone (EVO-91).
 - `load_crate_inlined`: a crate's or root's bundle with other crates' definitions put back from their source, by the build's lock (EVO-89).

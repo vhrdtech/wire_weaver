@@ -61,15 +61,46 @@ The server gets the hook together with the API's model, which gives the hook eac
   `keyed!` item, all `read`. `items` is `None` without the model; `resource.item()` is the last step and
   `resource.effects()` its effects.
 - `api`: the model, for what the steps leave out. `api.item_chain(path)` gives the items' kinds and types.
+- `payload`: what the request carries to its item, see [What a request carries](#what-a-request-carries).
 
 A hook that names what it allows and answers `Denied` to the rest denies by default, also for items added to the API
 later. Without `authorize`, every request runs.
 
+## What a request carries
+
+`Resource::payload` holds the bytes a [[request]] carries to its item: a [[method]]'s or a [[stream]] function's
+arguments (`PayloadKind::Args`), the value a [[property]] write sets (`Value`), or an item written to a sink (`Item`).
+A read, an observe and a [[multi request]] carry nothing. The hook gets the bytes as the request has them, borrowed
+from it. Nothing is copied or decoded while the hook doesn't ask.
+
+`Resource::payload_text(text_bytes_max)` (feature `json` of `wire_weaver`) reads them by the API's model and gives
+compact ww_json text: an object of the arguments by name, or the value written. Text longer than `text_bytes_max`
+is cut at a character boundary and marked `cut`, so a question to a person or an audit line stays short. The job
+queue's hook writes down what each edit carries, and refuses a payload it can't read:
+
+```rust
+--8<-- "examples/job_queue/src/tests.rs:arguments"
+```
+
+```text
+--8<-- "docs/generated/job_queue/arguments.txt"
+```
+
+The text needs the model: the server's (`Server::authorize`'s second argument), or a [[mounted]] API's below a slot
+(`Resource::item_model` picks it). Without one, `payload_text` answers `PayloadTextError::NoModel`. The model is
+read as given, prepared as a client prepares a device's: a type of another crate needs its definition in-line, and
+generic types instantiated. The job queue puts back exact_units' definitions from its API crate's `source_bundle!()`
+and runs `ww_self::generics::prepare`. A [[mounted]] API's model comes as its backend sends it, unless the learner
+given to `Mounts::learn_with` prepares it, as `wire_weaver_client::inline_known` does. Bytes that
+don't decode as the item's type, as from a client of another version, are a `Decode` error. A hook that shows the
+arguments to a person refuses then, rather than ask about a call nobody can read.
+
 ## Waiting for an answer
 
-A hook answers a `Verdict`: `Allow`, `Deny`, or `Pending`, an answer that comes later. A pending verdict is a future
-of `Ok(())` or `Err(Denied)`. It serves a person approving an agent's `outbound` or `destructive` call, a second
-factor, or a policy service. The check itself stays quick and never blocks; what takes long is the future.
+A hook answers a `Verdict`: `Allow`, `AllowFor` a [[principal]], `Deny`, or `Pending`, an answer that comes later. A
+pending verdict is a future of another verdict, or of `Ok(())` and `Err(Denied)`. It serves a person approving an
+agent's `outbound` or `destructive` call, a second factor, or a policy service. The check itself stays quick and
+never blocks; what takes long is the future.
 
 The job queue's hook sends a `Question` to whoever answers them, here the test, and waits for the answer. The test
 refuses the first `clear` and approves the second:
@@ -91,7 +122,7 @@ The [[server]] waits for the answer as part of the [[request]]:
   Dropping the future withdraws the question: the job queue's `Question` sees its answer channel go away.
 - An approval starts the handler, and a refusal answers `Denied`.
 - A request without a deadline waits as long as the answer takes, and holds one of `Limits::requests_max` meanwhile.
-  A hook that asks a person therefore bounds its own future, with a timeout that answers `Err(Denied)`, and limits the
+  A hook that asks a person therefore bounds its own future, with a timeout that answers `Denied`, and limits the
   open questions per [[peer]].
 
 Nothing changes on the wire. The client sees a slower answer, then the result, `Denied` or `DeadlineExceeded`. A
@@ -101,6 +132,27 @@ The answer is a future rather than a "pending" answer on the wire for two reason
 allocation and no `.await` in the [[connection]]'s loop. An approval also reuses what every request already has: its
 deadline, its cancel and the connection's order. An answer "ask again later" would need a new error kind and a ticket
 to retry with in every client.
+
+## Why, and for whom
+
+`Denied::because` gives a refusal its reason. The [[client]] reads it with `deny_reason()`, on the client's error and
+on `wire_weaver::call::Error` alike, and a call in the same process gets it the same way. The reason is text the
+hook writes for the caller: it says what to do next ("only reads over the network"), never what the policy holds.
+The server sends at most `DENY_REASON_BYTES_MAX` (256) bytes of it, cut at a character boundary, and leaves it
+out when the answer would not fit the client's message size. A client reads it as the server's text: the `Display`
+of `Denied` escapes its control characters, and code that prints `deny_reason()` itself does the same.
+
+`Verdict::AllowFor` names a [[principal]] the request runs for: an application's number for whoever approved it,
+such as the person at the PC. The job queue's hook above answers its approval so, and the [[handler]] finds the
+principal in `cx.call().principal`:
+
+```rust
+--8<-- "examples/job_queue/src/backend.rs:principal"
+```
+
+The test above prints each outcome under its question: the reason of the refusal, then the principal the queue was
+cleared for. The peer stays who sent the request; the principal says whose decision let it run. The server keeps it
+only for that request, and a [mount](mount_access.md#the-approver-goes-on) passes it on to its backend.
 
 ## The same hook in the same process
 
@@ -122,17 +174,20 @@ too. What the hook sees for a call through `Authorized`:
 | `place`, `path` | always absolute: item ids from the root, each array index after its array's id |
 | `items` | one `Step` per level on the way and the item, with the effects and `ww_self` metadata of the API's model |
 | `multi` | `false` |
-| `api` | `None`: the steps come from constants the code generation wrote, no model is decoded |
+| `api` | the model given to `Authorized::with_api`, else `None`: the steps come from constants the code generation wrote |
+| `payload` | the call's arguments or the written value, encoded as a client would send them only when the hook asks |
 
 The `CallContext` is the caller's. `CallContext::local()` gives `Peer::Local`, and a server forwarding to the wrapper
 passes `cx.call()` with the remote [[peer]]. A server asks the hook about the same call with the same access, path and
-steps, so one policy covers both; `tests/serve_trait` checks this in `authorized_calls_ask_what_a_server_asks`.
+steps and payload bytes, so one policy covers both; `tests/serve_trait` checks this in
+`authorized_calls_ask_what_a_server_asks`.
 
 - **Levels.** An accessor asks nothing. It hands out the level wrapped with the same hook. Every function of a
   nested level and of an [[array]] element is then checked, with the element's index in the path. A level of another crate
   gets its implementation from that crate's `ww_codegen!`.
-- **Denied.** A denied call returns `ErrorKind::Denied` (`CallError::Denied` for a [[method]] with its own error), and the
-  implementation never runs.
+- **Denied.** A denied call returns `ErrorKind::Denied` (`CallError::Denied` for a [[method]] with its own error), with
+  the hook's reason in `deny_reason()`, and the implementation never runs. A verdict `AllowFor` runs the
+  implementation with the principal in its `CallContext`.
 - **Pending.** A pending verdict is awaited inside the call's future, before the implementation runs. Dropping the
   call withdraws the question. Nothing else bounds the wait, so a caller that wants a limit puts a timeout around the
   call.

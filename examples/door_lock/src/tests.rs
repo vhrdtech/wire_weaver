@@ -194,7 +194,7 @@ mod authorized {
             if resource.access == Access::Read || resource.effects().is_read() {
                 Ok(())
             } else {
-                Err(Denied)
+                Err(Denied::new())
             }
         }));
         let lock = Authorized::new(LocalDoorLock::new("guarded"), reads_only.clone());

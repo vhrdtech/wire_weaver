@@ -606,7 +606,7 @@ fn reconnect_resends_what_the_device_lacks() {
     // the device got 10..20 before the link went down
     assert_eq!(h.opened(&opened_at(1, 20), None, 5), Ok(20));
     assert_eq!(h.acked(), 20);
-    assert_eq!(resent(&mut h), [], "no grant yet");
+    assert_eq!(resent(&mut h), Vec::<u32>::new(), "no grant yet");
     h.on_sideband(&ack(20, 100), 5);
     assert_eq!(resent(&mut h), [20, 30]);
     assert_eq!(send(&mut h, 10, 10), Some(40));

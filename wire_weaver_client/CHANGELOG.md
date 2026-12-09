@@ -12,6 +12,7 @@
 
 ### 🐛 Fixes
 
+- `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - The dynamic client and Python resume a reliable stream whose function returns a `Result`: it no longer ends as closed (API-31).
 - TCP, command and stream connects wait the config's `link_setup_timeout` for the preamble answer, not 2 s (TR-19).
 - `quantity::parse_quantity_in` reads what `DynQuantity` writes: a ratio's `%`, `‰`, `ppm` and `ppb`, a `Fixed` scale without a symbol as its factor (`3·2⁻¹⁵ V`) and `Pow10`, `Pow2` and `FullScale` prefixes (`12345·10⁻⁴ s`).
@@ -29,6 +30,7 @@
 
 - `Commander` and `MountView` implement `MountBackend`: they fill a local trait's mount slot (CLT-87).
 - `Observer::into_item_stream`; the generated client implements a local trait's `observe_<name>` (CLT-58).
+- `Error::deny_reason`: the reason a server's hook refused the request; `call::Error` keeps it (SRV-94).
 - `MountSlot::view` gives a `MountView`: requests into a mounted API, checked against its own learned introspection and hashes (CLT-84).
 - A `MountView` follows its slot: `status()`, relearning on a new API hash, streams resumed after a link gap (CLT-84).
 - `DynResource::walk_mounted` walks into mounted APIs (`hub.mute`, `ext.cast.mute`), returning `DynWalked` with its view (CLT-84).

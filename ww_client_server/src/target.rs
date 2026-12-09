@@ -7,17 +7,21 @@ use std::vec::Vec;
 
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec};
 
-pub use wire_weaver::authorize::{Access, Place, TraitRef};
+pub use wire_weaver::authorize::{Access, PayloadKind, Place, TraitRef};
 
 use crate::{PathKind, Request, RequestKind, ResourceIndex};
 
-/// What a request does where.
+/// What a request does where, and what it carries there.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Target {
+pub struct Target<'r> {
     pub access: Access,
     pub place: Place,
     /// A multi request: it reaches resources under its path, by the indices in its body.
     pub multi: bool,
+    /// The bytes the request carries to its item, borrowed from it (SRV-93): a call's or a stream open's arguments,
+    /// a write's value (of a property, or an item of a plain sink: only the model tells them apart), a sink write's
+    /// item. `None` for a request that carries nothing, and for a multi request.
+    pub payload: Option<(PayloadKind, &'r [u8])>,
 }
 
 /// Why a request has no [Target].
@@ -35,22 +39,24 @@ pub enum Unplaced {
 ///
 /// [Unplaced] for a request that can't be placed: who decides on it must not let it through as if it were
 /// harmless.
-pub fn target(request: &[u8]) -> Result<Target, Unplaced> {
+pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
     let req = Request::from_ww_bytes(request).map_err(|_| Unplaced::Unreadable)?;
-    let (access, multi) = match &req.kind {
-        RequestKind::Call { .. } => (Access::Call, false),
-        RequestKind::MultiCall { .. } => (Access::Call, true),
-        RequestKind::Write { .. }
-        | RequestKind::SinkWrite { .. }
-        | RequestKind::SinkWriteUnits { .. } => (Access::Write, false),
-        RequestKind::MultiWrite { .. } => (Access::Write, true),
-        RequestKind::Read => (Access::Read, false),
-        RequestKind::MultiRead { .. } => (Access::Read, true),
-        RequestKind::StreamOpen { .. } | RequestKind::StreamSideband { .. } => {
-            (Access::Stream, false)
+    let (access, multi, payload) = match &req.kind {
+        RequestKind::Call { args } => (Access::Call, false, Some((PayloadKind::Args, args.0))),
+        RequestKind::MultiCall { .. } => (Access::Call, true, None),
+        RequestKind::Write { data } => (Access::Write, false, Some((PayloadKind::Value, data.0))),
+        RequestKind::SinkWrite { data, .. } | RequestKind::SinkWriteUnits { data, .. } => {
+            (Access::Write, false, Some((PayloadKind::Item, data.0)))
         }
-        RequestKind::Observe { .. } => (Access::Observe, false),
-        RequestKind::Introspect => (Access::Introspect, false),
+        RequestKind::MultiWrite { .. } => (Access::Write, true, None),
+        RequestKind::Read => (Access::Read, false, None),
+        RequestKind::MultiRead { .. } => (Access::Read, true, None),
+        RequestKind::StreamOpen { args, .. } => {
+            (Access::Stream, false, Some((PayloadKind::Args, args.0)))
+        }
+        RequestKind::StreamSideband { .. } => (Access::Stream, false, None),
+        RequestKind::Observe { .. } => (Access::Observe, false, None),
+        RequestKind::Introspect => (Access::Introspect, false, None),
         RequestKind::Cancel { .. } | RequestKind::Unknown(_) => return Err(Unplaced::NoResource),
     };
     let ids = |p: &RefVec<'_, ResourceIndex>| {
@@ -81,6 +87,7 @@ pub fn target(request: &[u8]) -> Result<Target, Unplaced> {
         access,
         place,
         multi,
+        payload,
     })
 }
 
@@ -110,29 +117,39 @@ mod tests {
 
     #[test]
     fn kinds_have_their_access() {
-        let at = |kind, access| {
+        let at = |kind, access, payload: Option<(PayloadKind, &[u8])>| {
             assert_eq!(
                 target(&request(&[2, 1], kind)),
                 Ok(Target {
                     access,
                     place: Place::Absolute(vec![2, 1]),
-                    multi: false
+                    multi: false,
+                    payload,
                 })
             );
         };
-        at(RequestKindOwned::Read, Access::Read);
-        at(RequestKindOwned::Introspect, Access::Introspect);
+        let bytes = |b: &[u8]| wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(b.to_vec());
+        at(RequestKindOwned::Read, Access::Read, None);
+        at(RequestKindOwned::Introspect, Access::Introspect, None);
         at(
             RequestKindOwned::Call {
-                args: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(std::vec![]),
+                args: bytes(&[7, 8]),
             },
             Access::Call,
+            Some((PayloadKind::Args, &[7, 8])),
         );
         at(
-            RequestKindOwned::Write {
-                data: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(std::vec![]),
+            RequestKindOwned::Write { data: bytes(&[9]) },
+            Access::Write,
+            Some((PayloadKind::Value, &[9])),
+        );
+        at(
+            RequestKindOwned::SinkWrite {
+                pos: UVlq32(4),
+                data: bytes(&[5, 6]),
             },
             Access::Write,
+            Some((PayloadKind::Item, &[5, 6])),
         );
     }
 

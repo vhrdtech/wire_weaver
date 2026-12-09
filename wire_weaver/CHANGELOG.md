@@ -3,7 +3,12 @@
 ### 🚀 Features
 
 - `authorize::walk` and `Walk` moved here from `wire_weaver_server`: the items and mount of a path (CLT-87).
-- `slot::SlotView`, `MountBackend`, `MountCell` and `by_path::ByPath`: mount slots in process, gated by `Authorized` (CLT-87).
+- `slot::SlotView`, `MountBackend`, `MountCell`, `by_path::ByPath`: mount slots in process, gated by `Authorized` with payloads (CLT-87).
+- `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).
+- `Verdict::AllowFor`, `Principal`, `CallContext::principal`: the hook names whom a request runs for (SRV-95).
+- `Authorized::with_api`: the hook reads in-process calls' payloads by the API's model (SRV-93).
+- `Resource::payload_text` (feature `json`): the payload as ww_json text, cut at a given length (SRV-93).
+- `authorize::Resource::payload`, `Payload`, `PayloadKind`, `item_model`: the hook sees a request's arguments, value or sink item (SRV-93).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).
@@ -21,6 +26,8 @@
 
 ### ⚠️ Breaking
 
+- `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
+- `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
 - `RpcResult`, `GetResult` and `SetResult` have a `Failed(Failure)` variant (SRV-49); an exhaustive match on them needs one more arm.
 - `WireWeaverSharedApiBackend::process_exclusive_bytes(&mut self, origin, ..)` (SRV-12): the exclusive entry with the connection's origin, required; implementors forward it to the generated `process_request_from`.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

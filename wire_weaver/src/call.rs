@@ -213,6 +213,16 @@ impl Error {
         Self::new(ErrorKind::Denied, why)
     }
 
+    /// The reason an authorization hook gave for denying the call (SRV-94): of a [Denied](crate::authorize::Denied)
+    /// cause, in the same process or as a client read it from the error answer. `None` for another kind of error and
+    /// for a denial without a reason. A remote reason is the peer's text: escape it before a terminal shows it.
+    pub fn deny_reason(&self) -> Option<&str> {
+        self.source
+            .as_deref()?
+            .downcast_ref::<crate::authorize::Denied>()?
+            .reason()
+    }
+
     pub fn unavailable(why: impl Into<Source>) -> Self {
         Self::new(ErrorKind::Unavailable, why)
     }

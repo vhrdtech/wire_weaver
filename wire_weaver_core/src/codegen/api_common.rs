@@ -4,7 +4,7 @@ use crate::codegen::util::maybe_quote;
 use convert_case::Casing;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{TokenStreamExt, quote};
-use ww_self::{ApiItemKindOwned, ApiLevelOwned};
+use ww_self::{ApiItemKindOwned, ApiLevelOwned, ArgumentOwned};
 
 /// Name of the struct a method's arguments are serialized through. With alloc the struct holds owned types
 /// (`Vec`, `String`), and shrink_wrap wants such a struct's name to end in `Owned`.
@@ -55,18 +55,7 @@ pub fn args_structs(
                 });
                 continue;
             }
-            let fields = args.iter().map(|f| {
-                let ident = Ident::new(&f.ident, Span::call_site());
-                let ty = ty_def(api_bundle, &f.ty, !no_alloc, TyPos::Def).unwrap();
-                // a client of a version without the argument sends fewer bytes (EVO-22)
-                let default = f.default().map(|default| {
-                    let default: syn::Expr = syn::parse_str(default).unwrap_or_else(|e| {
-                        panic!("argument `{}`: default `{default}`: {e}", f.ident)
-                    });
-                    quote! { #[default = #default] }
-                });
-                quote! { #default #ident: #ty }
-            });
+            let fields = args_struct_fields(api_bundle, args, no_alloc);
             // When none of the args end up needing a lifetime (e.g. all-plain scalar args, or
             // alloc-based args that were converted to their owned form), the generated struct is
             // otherwise ambiguous to derive_shrink_wrap - disambiguate it towards whichever
@@ -90,4 +79,25 @@ pub fn args_structs(
         }
     }
     defs
+}
+
+/// The fields of a method's or stream function's args struct: the arguments by name, with the default of one a
+/// client of an earlier version doesn't send (EVO-22).
+pub(crate) fn args_struct_fields(
+    api_bundle: &CodegenBundle,
+    args: &[ArgumentOwned],
+    no_alloc: bool,
+) -> Vec<TokenStream> {
+    args.iter()
+        .map(|f| {
+            let ident = Ident::new(&f.ident, Span::call_site());
+            let ty = ty_def(api_bundle, &f.ty, !no_alloc, TyPos::Def).unwrap();
+            let default = f.default().map(|default| {
+                let default: syn::Expr = syn::parse_str(default)
+                    .unwrap_or_else(|e| panic!("argument `{}`: default `{default}`: {e}", f.ident));
+                quote! { #[default = #default] }
+            });
+            quote! { #default #ident: #ty }
+        })
+        .collect()
 }

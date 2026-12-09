@@ -7,6 +7,7 @@
 //! the request's deadline and cancel, a local caller as part of the call's future, so dropping the call withdraws
 //! the question. Nothing changes on the wire: a remote client sees a slower answer, then the result or `Denied`.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
@@ -15,9 +16,17 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::vec::Vec;
 
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, Effects, MetaOwned, keys, mount};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, Effects, MetaOwned, keys, mount};
 
-use crate::CallContext;
+use crate::{CallContext, Principal};
+
+mod payload;
+#[cfg(feature = "json")]
+mod text;
+
+pub use payload::{Payload, PayloadKind};
+#[cfg(feature = "json")]
+pub use text::{PayloadText, PayloadTextError};
 
 /// What a request or a call does to the resource at its path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -131,11 +140,18 @@ pub struct Resource<'a> {
     /// through). [Authorized] always has them, from constants its code generation wrote.
     pub items: Option<&'a [Step<'a>]>,
     /// The API's model a server was given, for what [items](Self::items) leaves out (`api.item_chain(path)`: the
-    /// items' kinds and types); `None` for a call through [Authorized].
+    /// items' kinds and types); for a call through [Authorized], the model given to
+    /// [with_api](Authorized::with_api). `None` without one.
     pub api: Option<&'a ApiBundleOwned>,
     /// The mount slot (SRV-76) the request goes into, when [path](Self::path) goes below a slot's `api`: the request
     /// is sent on to the slot's backend. `None` for every other request.
     pub mount: Option<Mounted<'a>>,
+    /// What the request carries to its item (SRV-93): a call's arguments, a property write's value, a sink's item.
+    /// Borrowed from the request a server received; for a call through [Authorized], encoded only when the hook
+    /// asks for its [bytes](Payload::bytes). [item_model](Self::item_model) has the types to read it with, and
+    /// [payload_text](Self::payload_text) (feature `json`) renders it. `None` for a request that carries nothing
+    /// (a read, an observe, a sideband) and for a multi request, whose payload goes to several items.
+    pub payload: Option<Payload<'a>>,
 }
 
 /// Where a request goes into a mount slot, see [Resource::mount].
@@ -175,6 +191,7 @@ impl<'a> Resource<'a> {
             items,
             api,
             mount: None,
+            payload: None,
         }
     }
 
@@ -183,6 +200,47 @@ impl<'a> Resource<'a> {
     pub fn with_mount(mut self, mount: Option<Mounted<'a>>) -> Self {
         self.mount = mount;
         self
+    }
+
+    /// The same resource, carrying `payload` to its item.
+    #[must_use]
+    pub fn with_payload(mut self, payload: Option<Payload<'a>>) -> Self {
+        self.payload = payload;
+        self
+    }
+
+    /// The item the request names in the API's model, with the model it is in: below a mount slot's `api` the
+    /// mounted API's ([Mounted::api]), else [api](Self::api). `None` without that model, for a path that names no
+    /// item in it, and for a keyed array's companion or a mount slot's `presence`, which the model has no item of.
+    pub fn item_model(&self) -> Option<(&'a ApiBundleOwned, &'a ApiItemOwned)> {
+        let path = self.path?;
+        let (bundle, path) = match self.mount {
+            Some(mount) => (mount.api?, path.get(mount.api_path.len()..)?),
+            None => (self.api?, path),
+        };
+        let (item, _) = *bundle.item_chain(path)?.last()?;
+        Some((bundle, item))
+    }
+
+    /// The [payload](Self::payload) as compact ww_json text (INT-14) of at most `text_bytes_max` bytes, read with
+    /// the [item_model](Self::item_model): an object of the arguments by name, or the value written. `None` for a
+    /// request without a payload. Nothing is decoded or encoded unless this is called. The model is read as given: a
+    /// type of another crate decodes only when that crate's definition is in-line and generic types are instantiated
+    /// (`ww_self::inline`, `ww_self::generics::prepare`), as a client prepares the model a device sends.
+    ///
+    /// # Errors
+    ///
+    /// [PayloadTextError] without a model of the item, or when the payload doesn't decode as its type.
+    #[cfg(feature = "json")]
+    pub fn payload_text(
+        &self,
+        text_bytes_max: usize,
+    ) -> Result<Option<PayloadText>, PayloadTextError> {
+        let Some(payload) = &self.payload else {
+            return Ok(None);
+        };
+        let (bundle, item) = self.item_model().ok_or(PayloadTextError::NoModel)?;
+        text::render(payload, bundle, item, text_bytes_max).map(Some)
     }
 
     /// The last item on the way: the one the request names.
@@ -196,38 +254,97 @@ impl<'a> Resource<'a> {
     }
 }
 
-/// The answer of [Authorize::check] that refuses a request: it is answered `ErrorKind::Denied` and doesn't run.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub struct Denied;
+/// Longest [Denied::reason], in bytes: a longer one is cut at a character boundary. The reason goes back to the caller
+/// in the error answer, so it stays a short line.
+pub const DENY_REASON_BYTES_MAX: usize = 256;
 
+/// The answer of [Authorize::check] that refuses a request: it is answered `ErrorKind::Denied` and doesn't run. A
+/// [reason](Self::reason) reaches the caller, in the same process and over a link (SRV-94): it is for the person or
+/// agent that asked, so it says what to do, never what only the server may know.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Denied {
+    reason: Option<Cow<'static, str>>,
+}
+
+impl Denied {
+    /// Denied without a reason.
+    pub const fn new() -> Self {
+        Denied { reason: None }
+    }
+
+    /// Denied for `reason`, cut to [DENY_REASON_BYTES_MAX] bytes at a character boundary.
+    pub fn because(reason: impl Into<Cow<'static, str>>) -> Self {
+        let mut reason = reason.into();
+        if reason.len() > DENY_REASON_BYTES_MAX {
+            let end = reason.floor_char_boundary(DENY_REASON_BYTES_MAX);
+            match &mut reason {
+                Cow::Borrowed(text) => *text = &text[..end],
+                Cow::Owned(text) => text.truncate(end),
+            }
+        }
+        Denied {
+            reason: Some(reason),
+        }
+    }
+
+    /// Why the request was denied, as the hook said it: text of a peer when a client read it, to escape before a
+    /// terminal shows it (as [Display](fmt::Display) does).
+    pub fn reason(&self) -> Option<&str> {
+        self.reason.as_deref()
+    }
+
+    /// The reason, taken out.
+    pub fn into_reason(self) -> Option<Cow<'static, str>> {
+        self.reason
+    }
+}
+
+/// `denied: only reads`; control characters of the reason are escaped (`\u{1b}`): a reason a client read may come
+/// from a peer, and must not drive the terminal it is printed to.
 impl fmt::Display for Denied {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("denied by the authorization hook")
+        f.write_str("denied")?;
+        let Some(reason) = &self.reason else {
+            return Ok(());
+        };
+        f.write_str(": ")?;
+        for c in reason.chars() {
+            if c.is_control() {
+                write!(f, "{}", c.escape_unicode())?;
+            } else {
+                fmt::Write::write_char(f, c)?;
+            }
+        }
+        Ok(())
     }
 }
 
 impl std::error::Error for Denied {}
 
 impl From<Denied> for crate::call::Error {
-    fn from(_: Denied) -> Self {
-        crate::call::Error::from_kind(crate::call::ErrorKind::Denied)
+    /// `call::ErrorKind::Denied` with the [Denied] as its cause, read back by [call::Error::deny_reason](
+    /// crate::call::Error::deny_reason).
+    fn from(denied: Denied) -> Self {
+        crate::call::Error::denied(denied)
     }
 }
 
-/// An answer that comes later: a future of `Ok(())` (allowed) or `Err(Denied)`. It owns what it needs, since the
-/// [Resource] it was asked about lives only as long as the check: a pending approval copies the description a person
-/// reads. Dropping it (the call's deadline ran out, the caller cancelled or went away) withdraws the question.
-pub struct Pending(Pin<Box<dyn Future<Output = Result<(), Denied>> + Send + 'static>>);
+/// An answer that comes later: a future of a [Verdict], usually `Ok(())` (allowed) or `Err(Denied)`. It owns what it
+/// needs, since the [Resource] it was asked about lives only as long as the check: a pending approval copies the
+/// description a person reads. Dropping it (the call's deadline ran out, the caller cancelled or went away) withdraws
+/// the question.
+pub struct Pending(Pin<Box<dyn Future<Output = Verdict> + Send + 'static>>);
 
 impl Pending {
-    /// The verdict `answer` gives when it completes.
-    pub fn new(answer: impl Future<Output = Result<(), Denied>> + Send + 'static) -> Self {
-        Pending(Box::pin(answer))
+    /// The verdict `answer` gives when it completes: a `Result<(), Denied>` or a [Verdict] ([Verdict::AllowFor] for
+    /// an approval that names who approved).
+    pub fn new<V: Into<Verdict>>(answer: impl Future<Output = V> + Send + 'static) -> Self {
+        Pending(Box::pin(async move { answer.await.into() }))
     }
 }
 
 impl Future for Pending {
-    type Output = Result<(), Denied>;
+    type Output = Verdict;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.as_mut().poll(cx)
@@ -246,23 +363,30 @@ impl fmt::Debug for Pending {
 pub enum Verdict {
     /// The request runs.
     Allow,
-    /// The request is answered `Denied` and doesn't run.
-    Deny,
+    /// The request runs on behalf of an application's [Principal] (SRV-95): the person who approved an agent's call.
+    /// The handler reads it in its [CallContext::principal], and a mount forwards it to the backend.
+    AllowFor(Principal),
+    /// The request is answered `Denied`, with the [Denied::reason] if any, and doesn't run.
+    Deny(Denied),
     /// The answer comes later: the request waits for it, within its deadline, then runs or is denied.
     Pending(Pending),
 }
 
 impl Verdict {
-    /// The answer, waited for when it is pending.
+    /// The answer, waited for when it is pending: the [Principal] the request runs for, if the hook named one.
     ///
     /// # Errors
     ///
     /// [Denied] when the hook denied, at once or later.
-    pub async fn resolve(self) -> Result<(), Denied> {
-        match self {
-            Verdict::Allow => Ok(()),
-            Verdict::Deny => Err(Denied),
-            Verdict::Pending(pending) => pending.await,
+    pub async fn resolve(self) -> Result<Option<Principal>, Denied> {
+        let mut verdict = self;
+        loop {
+            match verdict {
+                Verdict::Allow => return Ok(None),
+                Verdict::AllowFor(principal) => return Ok(Some(principal)),
+                Verdict::Deny(denied) => return Err(denied),
+                Verdict::Pending(pending) => verdict = pending.await,
+            }
         }
     }
 }
@@ -271,8 +395,14 @@ impl From<Result<(), Denied>> for Verdict {
     fn from(answer: Result<(), Denied>) -> Self {
         match answer {
             Ok(()) => Verdict::Allow,
-            Err(Denied) => Verdict::Deny,
+            Err(denied) => Verdict::Deny(denied),
         }
+    }
+}
+
+impl From<Denied> for Verdict {
+    fn from(denied: Denied) -> Self {
+        Verdict::Deny(denied)
     }
 }
 
@@ -302,7 +432,7 @@ impl From<Pending> for Verdict {
 /// let only_reads_for_others = from_fn(|call: &CallContext, resource: &Resource<'_>| match call.peer {
 ///     Peer::Local => Ok(()),
 ///     _ if resource.access == Access::Read => Ok(()),
-///     _ => Err(Denied),
+///     _ => Err(Denied::because("only reads, for other users")),
 /// });
 /// ```
 pub trait Authorize {
@@ -338,7 +468,7 @@ impl<F> fmt::Debug for FromFn<F> {
     }
 }
 
-/// A hook that calls `f`, which answers a `Result<(), Denied>`, a [Pending] or a [Verdict].
+/// A hook that calls `f`, which answers a `Result<(), Denied>`, a [Denied], a [Pending] or a [Verdict].
 pub fn from_fn<F, R>(f: F) -> FromFn<F>
 where
     F: Fn(&CallContext, &Resource<'_>) -> R,
@@ -360,7 +490,8 @@ where
 /// An implementation of an API's local trait (CLT-57) behind an [Authorize] hook (SRV-72): every function asks the
 /// hook with the call's `CallContext`, the item's path (array indices included) and the items on the way, then
 /// forwards to `T`, or answers `ErrorKind::Denied`. A call in the same process passes the check a remote one does
-/// (the same hook given to `wire_weaver_server::Server::authorize` sees the same path and items).
+/// (the same hook given to `wire_weaver_server::Server::authorize` sees the same path and items, and the same
+/// payload bytes, encoded only when the hook asks for them).
 ///
 /// `ww_codegen!(.., local_trait = "..")` implements every level's trait for it: a nested level's accessor gives the
 /// level's implementation wrapped with the same hook (`Authorized<T::Sub<'_>, &A>`), so a level and its arrays are
@@ -370,6 +501,8 @@ pub struct Authorized<T, A> {
     hook: A,
     /// The levels on the way from the root to this one.
     at: Vec<Step<'static>>,
+    /// The API's model the hook reads payloads with ([Resource::api]).
+    api: Option<Arc<ApiBundleOwned>>,
 }
 
 impl<T: fmt::Debug, A> fmt::Debug for Authorized<T, A> {
@@ -388,7 +521,18 @@ impl<T, A: Authorize> Authorized<T, A> {
             inner,
             hook,
             at: Vec::new(),
+            api: None,
         }
+    }
+
+    /// The same wrapper, giving the hook the API's model `api` ([Resource::api]), so that it can read a call's
+    /// [payload](Resource::payload) by its types ([Resource::payload_text]). The model of the root the wrapper
+    /// stands for: `ww_codegen!(.., bundle = "no_docs")` writes it as a byte const (API-73), to be prepared as
+    /// [Resource::payload_text] says when its types come from other crates.
+    #[must_use]
+    pub fn with_api(mut self, api: Arc<ApiBundleOwned>) -> Self {
+        self.api = Some(api);
+        self
     }
 
     /// The implementation calls are forwarded to, unchecked.
@@ -415,6 +559,7 @@ impl<T, A: Authorize> Authorized<T, A> {
             inner,
             hook: &self.hook,
             at,
+            api: self.api.clone(),
         }
     }
 
@@ -434,9 +579,16 @@ impl<T, A: Authorize> Authorized<T, A> {
         view.__gated(&self.hook, at)
     }
 
-    /// The hook's verdict on `access` to the item `steps` lead to from this level. Generated code calls it.
+    /// The hook's verdict on `access` to the item `steps` lead to from this level, carrying `payload`. Generated
+    /// code calls it.
     #[doc(hidden)]
-    pub fn __check(&self, cx: &CallContext, access: Access, steps: &[Step<'static>]) -> Verdict {
+    pub fn __check(
+        &self,
+        cx: &CallContext,
+        access: Access,
+        steps: &[Step<'static>],
+        payload: Option<Payload<'_>>,
+    ) -> Verdict {
         let items = self.at.iter().chain(steps).copied().collect::<Vec<_>>();
         let path = items
             .iter()
@@ -448,7 +600,15 @@ impl<T, A: Authorize> Authorized<T, A> {
         };
         self.hook.check(
             cx,
-            &Resource::new(access, &place, Some(path), false, Some(&items), None),
+            &Resource::new(
+                access,
+                &place,
+                Some(path),
+                false,
+                Some(&items),
+                self.api.as_deref(),
+            )
+            .with_payload(payload),
         )
     }
 }
@@ -587,7 +747,7 @@ mod tests {
             if resource.effects().is_read() {
                 Ok(())
             } else {
-                Err(Denied)
+                Err(Denied::new())
             }
         });
         let root = Authorized::new((), hook);
@@ -595,13 +755,13 @@ mod tests {
         let cx = CallContext::local();
         let read = Step::new("id", 0, None, Effects::READ, None);
         assert!(matches!(
-            unit.__check(&cx, Access::Call, &[read]),
+            unit.__check(&cx, Access::Call, &[read], None),
             Verdict::Allow
         ));
         let edit = Step::new("level", 1, None, Effects::EDIT, None);
         assert!(matches!(
-            unit.__check(&cx, Access::Write, &[edit]),
-            Verdict::Deny
+            unit.__check(&cx, Access::Write, &[edit], None),
+            Verdict::Deny(_)
         ));
         assert_eq!(
             *seen.lock().expect("not poisoned"),
@@ -610,6 +770,30 @@ mod tests {
                 (Some(vec![2, 7, 1]), Some("level".to_owned()), Effects::EDIT),
             ]
         );
+    }
+
+    #[test]
+    fn a_reason_is_cut_at_a_character_boundary() {
+        let long = format!("a{}", "\u{e9}".repeat(DENY_REASON_BYTES_MAX));
+        let denied = Denied::because(long);
+        let reason = denied.reason().expect("a reason");
+        assert_eq!(
+            reason.len(),
+            DENY_REASON_BYTES_MAX - 1,
+            "the last whole character"
+        );
+        assert_eq!(
+            Denied::because("ask the owner").to_string(),
+            "denied: ask the owner"
+        );
+        assert_eq!(Denied::new().reason(), None);
+    }
+
+    #[test]
+    fn a_reason_cannot_drive_the_terminal() {
+        let denied = Denied::because("no\u{1b}[2J\nmore");
+        assert_eq!(denied.reason(), Some("no\u{1b}[2J\nmore"));
+        assert_eq!(denied.to_string(), "denied: no\\u{1b}[2J\\u{a}more");
     }
 
     #[test]
@@ -624,7 +808,19 @@ mod tests {
                 Poll::Pending => panic!("a ready answer"),
             }
         };
-        assert_eq!(block(Pending::new(async { Ok(()) })), Ok(()));
-        assert_eq!(block(Pending::new(async { Err(Denied) })), Err(Denied));
+        assert_eq!(block(Pending::new(async { Ok(()) })), Ok(None));
+        assert_eq!(
+            block(Pending::new(async { Err(Denied::new()) })),
+            Err(Denied::new())
+        );
+        let approver = Principal(7);
+        assert_eq!(
+            block(Pending::new(async move { Verdict::AllowFor(approver) })),
+            Ok(Some(approver))
+        );
+        // a pending answer that is pending again resolves through both
+        let twice =
+            Pending::new(async { Verdict::Pending(Pending::new(async { Err(Denied::new()) })) });
+        assert_eq!(block(twice), Err(Denied::new()));
     }
 }

@@ -118,7 +118,8 @@ program fills and empties at run time. An empty cell is `Absent`, and requests t
 
 Behind `Authorized`, getting the view asks nothing. Each function of the view then asks the hook first, with the
 items a server's hook sees for the same request: the slot, its `api`, and the mounted API's items with the effects
-that the mounted API declares. `Resource::mount` names the mounted API's path and model. Here the hook refuses
+that the mounted API declares. `Resource::mount` names the mounted API's path and model, and `Resource::payload` has
+the request's bytes. A request runs for the principal that a hook names. Here the hook refuses
 every item with the `edit` effect, so the hub's `add` is denied before it reaches the hub:
 
 ```rust

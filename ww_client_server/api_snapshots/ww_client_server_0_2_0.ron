@@ -1,7 +1,7 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 2ae903d00b6c4062fc8540a7c0fa6a29cd8bfec94f854805fc4b6a857d9dfdf5
-(magic: 2837124336, ww_self_version: (major: 0, minor: 8, patch: 0), root: (docs: [
+// shrink_wrap sha256: 805f1f1dcfbbf5bdedade5551b62f1b5e489dc3162d2fc22890b93ad29fb7e67
+(magic: 2837124336, ww_self_version: (major: 0, minor: 9, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
     "sequence-number bookkeeping ([`max_len`], [`err_seq`]). Generated client and server code builds on these; a",
@@ -307,7 +307,12 @@
             "Sent only to a client whose model knows it ([KINDS_SINCE](ErrorKind::KINDS_SINCE)), an older one gets",
             "[ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Feature `std`, as",
             "a device never sends it.",
-        ], ident: "Denied", fields: Unit, discriminant: 19, since: None),
+        ], ident: "Denied", fields: Named([
+            (ident: Some("reason"), default: Some(Bool(false)), since: None, ty: Option(some_ty: String), docs: [
+                "Why, as the hook said it (SRV-94): at most `wire_weaver::authorize::DENY_REASON_BYTES_MAX` bytes, a line",
+                "for the person or agent that asked. A client of w2.1 skips it.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 19, since: None),
         (docs: [
             "The request\'s deadline ([RequestContext::deadline]) ran out before it was answered: a host server dropped",
             "it, queued or running (SRV-47).",
@@ -802,6 +807,11 @@
             "its front\'s transport saw. A server takes it only from a connection it trusts to forward, see",
             "[forwarded](crate::forwarded).",
         ], slot: None, series_opaque: false),
+        (ident: Some("principal"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 32)), docs: [
+            "The application\'s principal a mount forwarder\'s authorization hook ran the request for (SRV-95): the person",
+            "who approved an agent\'s call there. A server takes it only from a connection it trusts to forward, as",
+            "[forwarded_for](Self::forwarded_for).",
+        ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "Operation (call, read, write, etc.) to be performed on a resource.",
@@ -887,7 +897,7 @@
             "`resume` with the arguments the session was opened with. Answered with [EventKind::Value] holding",
             "[stream::StreamOpened].",
         ], ident: "StreamOpen", fields: Named([
-            (ident: Some("resume"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 32)), docs: [
+            (ident: Some("resume"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 33)), docs: [
                 "Resume from this point instead of starting a new session.",
             ], slot: None, series_opaque: false),
             (ident: Some("max_age"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 0, args: [
@@ -916,7 +926,7 @@
             "`cfg` is decoded when it is read ([RefBox::read]), the same bytes as a plain [ObserveRequest]: a server that",
             "observes nothing never links its decoder (SRV-54).",
         ], ident: "Observe", fields: Named([
-            (ident: Some("cfg"), default: None, since: None, ty: Box(OutOfLine(type_idx: 33)), docs: [], slot: None, series_opaque: false),
+            (ident: Some("cfg"), default: None, since: None, ty: Box(OutOfLine(type_idx: 34)), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 9, since: None),
         (docs: [
             "Write an item of one unit to a credit sink (API-34): its position in units from the start of the session,",
@@ -978,24 +988,31 @@
         (docs: [
             "A process on the front\'s machine, from the unix socket\'s peer credentials: [Peer::Unix].",
         ], ident: "Unix", fields: Named([
-            (ident: Some("uid"), default: None, since: None, ty: OutOfLine(type_idx: 34), docs: [], slot: None, series_opaque: false),
-            (ident: Some("gid"), default: None, since: None, ty: OutOfLine(type_idx: 35), docs: [], slot: None, series_opaque: false),
-            (ident: Some("pid"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 36)), docs: [], slot: None, series_opaque: false),
+            (ident: Some("uid"), default: None, since: None, ty: OutOfLine(type_idx: 35), docs: [], slot: None, series_opaque: false),
+            (ident: Some("gid"), default: None, since: None, ty: OutOfLine(type_idx: 36), docs: [], slot: None, series_opaque: false),
+            (ident: Some("pid"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 37)), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
         (docs: [
             "A peer that proved a key: [Peer::Key].",
         ], ident: "Key", fields: Unnamed([
-            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 37), docs: [], slot: None, series_opaque: false),
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 38), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 2, since: None),
         (docs: [
             "A network peer known by its address only: [Peer::Addr].",
         ], ident: "Addr", fields: Named([
-            (ident: Some("ip"), default: None, since: None, ty: OutOfLine(type_idx: 38), docs: [], slot: None, series_opaque: false),
-            (ident: Some("port"), default: None, since: None, ty: OutOfLine(type_idx: 39), docs: [], slot: None, series_opaque: false),
+            (ident: Some("ip"), default: None, since: None, ty: OutOfLine(type_idx: 39), docs: [], slot: None, series_opaque: false),
+            (ident: Some("port"), default: None, since: None, ty: OutOfLine(type_idx: 40), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 3, since: None),
     ], path: Some([
         "forwarded",
     ]), instance_of: None, future_version: Some(Variant(ident: "Newer", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
+        "A [wire_weaver::Principal] on the wire: the application\'s own id of who a forwarded request runs for (SRV-95).",
+    ], ident: "ForwardedPrincipal", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "forwarded",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "A point in a stream: a position in a session. The host keeps one per open stream and passes it back to resume",
         "after a reconnect or a restart ([RequestKind::StreamOpen](crate::RequestKind::StreamOpen)).",
@@ -1015,7 +1032,7 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Body of [RequestKind::Observe](crate::RequestKind::Observe), sent to a trait level\'s path.",
     ], ident: "ObserveRequest", generics: [], fields: Named([
-        (ident: Some("entries"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 40)), docs: [
+        (ident: Some("entries"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 41)), docs: [
             "Settings per property, at most one entry per index.",
         ], slot: None, series_opaque: false),
         (ident: Some("patch"), default: None, since: None, ty: Bool, docs: [
@@ -1094,7 +1111,7 @@
         ]), docs: [
             "Resource index of the property within its trait level.",
         ], slot: None, series_opaque: false),
-        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 41), docs: [], slot: None, series_opaque: false),
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 42), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
@@ -1172,11 +1189,11 @@
         "Answer to [RequestKind::Observe](crate::RequestKind::Observe), in an",
         "[EventKind::Value](crate::EventKind::Value): the level\'s settings as the device applies them now.",
     ], ident: "ObserveGranted", generics: [], fields: Named([
-        (ident: Some("entries"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 40)), docs: [
+        (ident: Some("entries"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 41)), docs: [
             "Every property of the level that is observed now (not `Off`), with its period clamped to what the device can",
             "do, in index order.",
         ], slot: None, series_opaque: false),
-        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 43)), docs: [
+        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 44)), docs: [
             "Entries of the request that were not applied, and why.",
         ], slot: None, series_opaque: false),
         (ident: Some("budget"), default: None, since: None, ty: Instance(type_idx: 0, args: [
@@ -1201,7 +1218,7 @@
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 2)),
         ]), docs: [], slot: None, series_opaque: false),
-        (ident: Some("reason"), default: None, since: None, ty: OutOfLine(type_idx: 44), docs: [], slot: None, series_opaque: false),
+        (ident: Some("reason"), default: None, since: None, ty: OutOfLine(type_idx: 45), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
@@ -1322,7 +1339,7 @@
             "Batched streams (API-41): the most a batch waits on the device before it is sent, granted for the",
             "`max_age` of [StreamOpen](crate::RequestKind::StreamOpen); `None` for a stream that isn\'t batched.",
         ], slot: None, series_opaque: false),
-        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 46)), docs: [
+        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 47)), docs: [
             "Compressed streams (API-55): the codec the device compresses this session\'s events with, `None` for events",
             "sent as they are (the host asked for `raw`, or a stream that doesn\'t compress).",
         ], slot: None, series_opaque: false),
@@ -1358,7 +1375,7 @@
         ]), docs: [
             "Bytes sent and not acknowledged yet (reliable streams).",
         ], slot: None, series_opaque: false),
-        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 45)), docs: [
+        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 46)), docs: [
             "What the store holds, `None` without one (plain and counted streams).",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([

@@ -245,6 +245,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`wire_line_fixture_api`](tests/wire_line_fixture_api) | runtime | Test trait of EVO-26 (a sub-trait's #[since] names its own crate's wire line): used by wire_weaver_client's compat/global_paths tests instead of a path dependency on ww_stdlib/ww_board_info. |
 | [`wire_line_old_api`](tests/wire_line_old_api) | runtime | The API of tests/wire_line at its old version, wire w2.3, as firmware already in the field runs it. |
 | [`wire_weaver`](wire_weaver) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
+| [`wire_weaver_benchmarks`](wire_weaver_benchmarks) | runtime | Benchmarks of wire_weaver: what the authorization hook costs a call in the same process |
 | [`wire_weaver_cli`](wire_weaver_cli) | runtime | The generic commands of the WireWeaver command line tool, and the registry a binary assembles them with |
 | [`wire_weaver_client`](wire_weaver_client) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
 | [`wire_weaver_client_benchmarks`](wire_weaver_client_benchmarks) | runtime | Benchmarks of wire_weaver_client: where a connect's time goes, step by step |

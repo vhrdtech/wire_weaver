@@ -117,14 +117,16 @@ impl IntrospectCompression {
 /// with `TraitNotFound`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum GlobalPaths {
-    /// [GlobalPaths::Full] without introspection, [GlobalPaths::None] with it: a client resolves a global path to
-    /// an absolute one from the introspection data, so the device carries no lookup.
+    /// [GlobalPaths::Compact] without introspection (SRV-97), [GlobalPaths::None] with it: a client resolves a
+    /// global path to an absolute one from the introspection data, sent by the device or found by its API hash
+    /// (INT-22), so the device carries no by-hash table.
     #[default]
     Auto,
     /// `GlobalFull` paths by a `const` table of the traits' [ww_global::trait_hash] (no crate or trait names in
     /// flash), `GlobalCompact` paths by the traits' `ww_global` ids.
     Full,
-    /// Only `GlobalCompact` paths, by the traits' `ww_global` ids.
+    /// Only `GlobalCompact` paths, by the traits' `ww_global` ids. A trait without such an id is reached by a global
+    /// path only through a host that has the device's bundle (INT-22), until SRV-61 gives every trait an id.
     Compact,
     /// No global paths.
     None,
@@ -148,7 +150,7 @@ impl GlobalPaths {
     fn resolve(self, introspect: bool) -> Self {
         match self {
             GlobalPaths::Auto if introspect => GlobalPaths::None,
-            GlobalPaths::Auto => GlobalPaths::Full,
+            GlobalPaths::Auto => GlobalPaths::Compact,
             other => other,
         }
     }
@@ -4396,7 +4398,7 @@ mod tests {
     #[test]
     fn global_paths_auto_follows_introspection() {
         assert_eq!(GlobalPaths::Auto.resolve(true), GlobalPaths::None);
-        assert_eq!(GlobalPaths::Auto.resolve(false), GlobalPaths::Full);
+        assert_eq!(GlobalPaths::Auto.resolve(false), GlobalPaths::Compact);
         assert_eq!(GlobalPaths::Compact.resolve(true), GlobalPaths::Compact);
         assert_eq!(GlobalPaths::parse("").unwrap(), GlobalPaths::Auto);
         assert!(GlobalPaths::parse("names").is_err());

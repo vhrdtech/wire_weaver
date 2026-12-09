@@ -27,8 +27,14 @@ Trait clients, `DynClient::global_attachment`, the `ww` commands and the [[hub]]
 
 ## A device without introspection
 
-The device resolves global paths itself, without names in its flash. It has a `const` table of the reachable traits.
-Each entry holds:
+By default, the device resolves only `GlobalCompact` paths itself, by the traits' `ww_global` ids. Only the traits of
+the [[standard library]] and the framework have such an id. A `GlobalFull` path gets `TraitNotFound`. The client then
+resolves it as for a device with introspection, from the device's bundle: the device reports its API hashes, and the
+client finds the bundle by them on the host ([introspection data](../api/introspection.md#api-hashes-and-the-cache)).
+A host without the bundle can't reach a trait without a `ww_global` id by a global path.
+
+With `global_paths = "full"`, the device also resolves `GlobalFull` paths, without names in its flash. It has a
+`const` table of the reachable traits. Each entry holds:
 
 - the 32-bit FNV-1a hash of the trait's crate and trait name (`ww_global::trait_hash`);
 - the crate's major and minor version;
@@ -49,10 +55,14 @@ array is not in the table. `GlobalCompact` paths are served by the traits' `ww_g
 | `"compact"`    | `TraitNotFound` | by `ww_global` id |
 | `"none"`       | `TraitNotFound` | `TraitNotFound`   |
 
-Left out, it is `"full"` without [[introspection]] and `"none"` with it.
+Left out, it is `"compact"` without [[introspection]] and `"none"` with it.
 
 ## What it costs
 
-Per trait reachable this way, a [[server]] without [[introspection]] spends 80 bytes at `fw-z` on a Cortex-M0+, its
+Per trait reachable this way, a [[server]] with `global_paths = "full"` spends 80 bytes at `fw-z` on a Cortex-M0+, its
 level included. That is 40 bytes less than matching the names did. One with introspection carries no lookup at all, 120-156 bytes
 less. [What a server costs in flash](flash_reply_paths.md#global-trait-paths-by-hash-srv-53) has the measurement.
+
+The default `"compact"` keeps only the arms of the traits with a `ww_global` id. Portwright, built without
+introspection at `opt-level = "z"` with fat LTO, reaches 25 traits by a global path, 12 of them with an id. There,
+`"compact"` takes 648 bytes less flash than `"full"`: 232 bytes of code and 416 bytes of read-only data.

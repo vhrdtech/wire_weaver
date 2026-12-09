@@ -115,6 +115,8 @@ mod tests {
                 cross_version_old_api :: CrossVersion for super::OldDevice,
                 server = true, no_alloc = true, use_async = false,
                 method_model = "_=immediate",
+                // firmware that resolves GlobalFull paths itself, by hash (SRV-53)
+                global_paths = "full",
                 property_model = "_=get_set",
             );
         }
@@ -213,6 +215,67 @@ mod tests {
                 // whether the client had the introspection data in its cache or asked for it doesn't matter here
                 if !matches!(request.kind, RequestKind::Introspect) {
                     self.calls.write().unwrap().paths.push(path_kind(&request));
+                }
+                self.process_request_bytes(bytes, scratch, out, medium)
+            }
+        }
+    }
+
+    /// The old firmware built with the defaults: no introspection, `GlobalCompact` paths only (SRV-97). A host
+    /// reaches a trait without a compact id through the device's bundle, found by its API hash (INT-22).
+    mod compact_device {
+        use super::old_device::OldDevice;
+        use super::*;
+
+        /// [OldDevice]'s handlers, another dispatcher.
+        pub struct CompactDevice(pub OldDevice);
+
+        impl std::ops::Deref for CompactDevice {
+            type Target = OldDevice;
+            fn deref(&self) -> &OldDevice {
+                &self.0
+            }
+        }
+
+        impl std::ops::DerefMut for CompactDevice {
+            fn deref_mut(&mut self) -> &mut OldDevice {
+                &mut self.0
+            }
+        }
+
+        pub mod api_impl {
+            wire_weaver::ww_codegen!(
+                cross_version_old_api :: CrossVersion for super::CompactDevice,
+                server = true, no_alloc = true, use_async = false,
+                method_model = "_=immediate",
+                property_model = "_=get_set",
+            );
+        }
+
+        impl tests_common::TestProcessEvents for CompactDevice {
+            type Medium = ();
+
+            /// Answers a compact path as for a trait without an id: an id no server knows, `TraitNotFound`.
+            fn process_request_bytes<'a>(
+                &mut self,
+                bytes: &[u8],
+                scratch: &'a mut [u8],
+                out: &mut impl BlockingEventOut,
+                medium: (),
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                use ww_client_server::{PathKind, PathKindOwned, Request};
+                let request = Request::from_ww_bytes(bytes)?;
+                self.calls.write().unwrap().paths.push(path_kind(&request));
+                if matches!(request.path_kind, PathKind::GlobalCompact { .. }) {
+                    let mut unknown = request.make_owned()?;
+                    if let PathKindOwned::GlobalCompact { gid, .. } = &mut unknown.path_kind {
+                        gid.gid = wire_weaver::ww_version::GlobalTypeId::new(4000);
+                    }
+                    let mut unknown = unknown.to_ww_bytes_owned()?;
+                    let seq = Request::peek_seq(bytes)?;
+                    let len = Request::set_seq(&mut unknown, seq)?.len();
+                    let unknown = unknown.split_off(unknown.len() - len);
+                    return self.process_request_bytes(&unknown, scratch, out, medium);
                 }
                 self.process_request_bytes(bytes, scratch, out, medium)
             }
@@ -325,6 +388,23 @@ mod tests {
             FullVersion::new("cross_version_api", Version::new(0, 3, 0)),
             cross_version_old_api::CROSS_VERSION_WIRE_VERSION,
             tests_common::api!(introspecting_device::api_impl),
+        );
+        (calls, device)
+    }
+
+    /// [start_old_device], built with the defaults: no introspection, compact paths only.
+    fn start_compact_device(path: &str) -> (Arc<RwLock<Calls>>, tests_common::TestDevice) {
+        let _ = tracing_subscriber::fmt::try_init();
+        let calls = Arc::new(RwLock::new(Calls::default()));
+        let server = compact_device::CompactDevice(old_device::OldDevice {
+            calls: calls.clone(),
+        });
+        let device = tests_common::start_device(
+            path,
+            server,
+            FullVersion::new("cross_version_api", Version::new(0, 3, 0)),
+            cross_version_old_api::CROSS_VERSION_WIRE_VERSION,
+            tests_common::api!(compact_device::api_impl),
         );
         (calls, device)
     }
@@ -575,6 +655,31 @@ mod tests {
         );
         // the device resolves no global path: TraitNotFound to the compact one, then to the full one, then the
         // client asks with the absolute path from the introspection data, and the next call does that right away
+        assert_eq!(
+            paths(&calls),
+            [
+                format!("compact {id}"),
+                "full global_boot_api::Boot".into(),
+                "absolute".into(),
+                "absolute".into(),
+            ]
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn full_path_resolved_from_the_bundle_by_hash() {
+        let (calls, device) = start_compact_device("cross_version/srv97_by_hash");
+        let client = connect_traits_only(&device).await;
+        let id = global_boot_api::BOOT_COMPACT_GID.unwrap().gid.id.0;
+        let boot =
+            BootControl::new(client.global_attachment(global_boot_api::BOOT_FULL_GID, "Boot"));
+        assert_eq!(
+            boot.boot_state().call().await.unwrap(),
+            BootState::Confirmed
+        );
+        boot.reboot(BootTarget::Updater).call().await.unwrap();
+        // the device serves no GlobalFull path and sends no introspection data: the client finds the bundle by the
+        // API hash the device reported (seeded into the cache by `tests_common::api!`) and asks with the absolute path
         assert_eq!(
             paths(&calls),
             [

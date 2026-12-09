@@ -570,6 +570,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
     Missing: the keys stream driven by mounts. The local trait's view of a slot is CLT-87. Pointers:
     [Docs](docs/advanced/mounts.md), `tests/mounts`.
 
+- ✅ **SRV-97 Compact global ids without introspection** — `global_paths` left out is `"compact"` on a device without
+  introspection: the by-hash table of `GlobalFull` paths goes, and a client resolves such a path from the bundle it
+  finds by API hash (INT-22). Portwright (z, fat LTO): 648 B less than `"full"`. A host without the bundle reaches only
+  traits with a `ww_global` id (SRV-61 gives the others one). Test `cross_version`
+  (`full_path_resolved_from_the_bundle_by_hash`). [Docs](docs/nomicon/addressing_resolving.md).
+
 - 📋 **SRV-96 Slot handlers of a served trait** — `serve_trait` leaves `get_<slot>_presence` and `<slot>_request`
   to the program. Done looks like generated handlers that answer from the trait's `SlotView`: presence and its
   observing, and `MountRequest`s forwarded through `ByPath`.

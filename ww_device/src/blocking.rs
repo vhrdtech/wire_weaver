@@ -18,7 +18,7 @@
 //! }
 //! ```
 
-use wire_weaver::{BlockingMessageSink, EventQueue, EventWriter, Priority, WireWeaverApiBackend};
+use wire_weaver::{BlockingMessageSink, EventBuffer, EventWriter, Priority, WireWeaverApiBackend};
 
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
@@ -56,9 +56,8 @@ impl<'a, P: PacketSink> Server<'a, P> {
     ///   [RxBuffer::assembly_buf](crate::RxBuffer::assembly_buf)`(tx_frame_buf.len())` to get exactly
     ///   the desired maximum message length.
     /// * `scratch` is used to serialize replies.
-    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink]. Events sent while
-    ///   handling one request are queued in it together and sent after the backend returns
-    ///   (`wire_weaver::EventQueue`), so they must fit it together.
+    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink], each sent at once
+    ///   (`wire_weaver::EventBuffer::with_blocking_sink`).
     pub fn new(
         config: LinkConfig<'a>,
         sink: P,
@@ -80,7 +79,7 @@ impl<'a, P: PacketSink> Server<'a, P> {
     }
 }
 
-impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
+impl<'a, P: PacketSink + Send, M: Copy> Server<'a, P, M> {
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2> {
         Server {
@@ -269,7 +268,9 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
-    ) {
+    ) where
+        P: Send,
+    {
         let Scratch {
             reply: scratch,
             event: event_scratch,
@@ -279,12 +280,13 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                 let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
                     backend.global_into_mount(request, buf)
                 });
-                let mut out = EventQueue::new(event_scratch);
-                let reply = backend.process_bytes(&mut out, medium, request, scratch);
-                // the events the handlers sent go first, then the reply
-                let refused = out.drain_blocking(&mut Sink {
+                // the events the handlers send go out at once, then the reply
+                let mut sink = Sink {
                     ctx: self.reborrow(),
-                });
+                };
+                let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
+                let reply = backend.process_bytes(&mut events.queue(), medium, request, scratch);
+                let refused = events.refused();
                 if refused != 0 {
                     warn!("{} events of a handler not sent", refused);
                 }

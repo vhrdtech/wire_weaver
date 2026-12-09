@@ -147,6 +147,8 @@ serde-reflection = { version = "0.7", default-features = false }
 serde_json = { version = "1.0", default-features = false, features = ["std"] }
 sha2 = { version = "0.11", default-features = false }
 shlex = { version = "2", default-features = false, features = ["std"] }
+# the try-lock of wire_weaver's EventBuffer, Sync so that a server's future stays Send; atomics from portable-atomic
+spin = { version = "0.9", default-features = false, features = ["mutex", "spin_mutex", "portable_atomic"] }
 # a big stream state set up in place, as firmware does (the console example)
 static_cell = { version = "2.1", default-features = false }
 strum = { version = "0.28", default-features = false, features = ["std"] }

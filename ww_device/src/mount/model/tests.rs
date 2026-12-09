@@ -130,14 +130,14 @@ fn process(module: &mut ModelModule<Table>, request: &[u8]) -> (Vec<u8>, Vec<Vec
         .process(request, &mut outbox, &mut reply)
         .expect("answered")
         .to_vec();
-    let len = outbox.queue().queued_bytes();
+    let len = outbox.written;
     (answer, messages(&out[..len]))
 }
 
 /// The messages an outbox holds in its first `len` bytes.
 fn messages(mut rest: &[u8]) -> Vec<Vec<u8>> {
     let mut events = vec![];
-    while let Some((event, tail)) = wire_weaver::EventQueue::first_entry(rest) {
+    while let Some((event, tail)) = wire_weaver::EventBuffer::first_entry(rest) {
         events.push(event.bytes.to_vec());
         rest = tail;
     }
@@ -312,7 +312,7 @@ fn introspection_continues_at_the_next_polls() {
         .process(&request, &mut outbox, &mut reply)
         .expect("answered");
     assert!(answer.is_empty());
-    let len = outbox.queue().queued_bytes();
+    let len = outbox.written;
     let first = messages(&out[..len]);
     assert_eq!(first.len(), 1);
     let mut bytes = vec![];
@@ -322,8 +322,8 @@ fn introspection_continues_at_the_next_polls() {
         let mut out = [0u8; 200];
         let mut outbox = Outbox::new(&mut out);
         m.poll(&mut outbox).expect("a model module doesn't fail");
-        assert_eq!(outbox.queue().dropped(), 0);
-        let len = outbox.queue().queued_bytes();
+        assert_eq!(outbox.dropped, 0);
+        let len = outbox.written;
         closed = reassemble(&messages(&out[..len]), 8, &mut bytes);
         polls += 1;
         assert!(polls < 100, "the model goes out");
@@ -332,7 +332,7 @@ fn introspection_continues_at_the_next_polls() {
     let mut out = [0u8; 200];
     let mut outbox = Outbox::new(&mut out);
     m.poll(&mut outbox).expect("a model module doesn't fail");
-    assert_eq!(outbox.queue().queued_bytes(), 0, "nothing after the end");
+    assert_eq!(outbox.written, 0, "nothing after the end");
 }
 
 #[test]

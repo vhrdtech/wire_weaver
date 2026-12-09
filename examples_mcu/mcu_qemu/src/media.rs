@@ -1,7 +1,7 @@
 //! Shared body of the `qemu-media-*` bins: is an async generated server instantiated once per medium? One backend
 //! (the `flash_budget_api::Typed16` server of the flash budget, TEST-30) served by one `ww_device::Server`, or by two
 //! of different `Tx` types (a firmware serving USB and CAN). Each server passes the same `EventQueue` type to the
-//! dispatcher and drains it into its medium afterwards, so the dispatcher is compiled once (SRV-66). The media are
+//! dispatcher and drains it into its medium while the dispatcher runs, so the dispatcher is compiled once (SRV-66). The media are
 //! stand-ins with bodies of their own (`distinct!`), so their code is not merged; requests and readiness are opaque
 //! ([black_box]), so every arm of the dispatcher stays in the ELF.
 //!

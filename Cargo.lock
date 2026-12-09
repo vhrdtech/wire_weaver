@@ -4531,6 +4531,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 dependencies = [
  "lock_api",
+ "portable-atomic",
 ]
 
 [[package]]
@@ -5775,6 +5776,7 @@ dependencies = [
  "futures-lite",
  "serde_json",
  "shrink_wrap",
+ "spin",
  "ww_api",
  "ww_json",
  "ww_self",

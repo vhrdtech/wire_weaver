@@ -48,6 +48,8 @@ futures-channel = { workspace = true, optional = true, features = ["std"] }
 futures-core = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 shrink_wrap = { workspace = true, default-features = false }
+# EventBuffer's state behind a try-lock: Sync, so that a server's future holding a queue is Send
+spin = { workspace = true }
 ww_api = { workspace = true, default-features = false }
 # a request's payload as ww_json text in the authorization hook (json)
 ww_json = { workspace = true, optional = true }

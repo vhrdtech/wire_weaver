@@ -14,7 +14,7 @@
 
 use core::cell::UnsafeCell;
 
-use wire_weaver::{BlockingMessageSink, EventQueue, WireWeaverApiBackend};
+use wire_weaver::{BlockingMessageSink, EventBuffer, WireWeaverApiBackend};
 
 use crate::{EventStatus, Status};
 
@@ -40,7 +40,7 @@ fn send_event(event: &[u8]) -> i32 {
     }
 }
 
-/// Hands the events of one call to the host (`ww.event`), one by one, after the server returned: the host's
+/// Hands the events of one call to the host (`ww.event`) one by one, each as soon as it is serialized: the host's
 /// slot keeps no priority, so replies go as any other event.
 struct HostEvents;
 
@@ -114,10 +114,10 @@ impl<S: WireWeaverApiBackend<Medium = ()>, const LEN: usize> Guest<S, LEN> {
         let Some(request) = request.get(..len) else {
             return Status::RequestTooLong as i32;
         };
-        let mut out = EventQueue::new(events);
-        let written = server.process_bytes(&mut out, (), request, reply);
-        // the host counts the events it had no room for; ones past the queue's room are dropped without a count (SRV-66)
-        _ = out.drain_blocking(&mut HostEvents);
+        // the host counts the events it had no room for
+        let mut host = HostEvents;
+        let buffer = EventBuffer::with_blocking_sink(events, &mut host);
+        let written = server.process_bytes(&mut buffer.queue(), (), request, reply);
         let Ok(written) = written else {
             return Status::ReplyTooLong as i32;
         };

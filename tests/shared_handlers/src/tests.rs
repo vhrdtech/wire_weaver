@@ -265,8 +265,8 @@ async fn serve<B: WireWeaverSharedApiBackend<Medium = ()>>(srv: &mut B, request:
             .await
     } else {
         let mut queue_buf = [0u8; 512];
-        let mut queue = wire_weaver::EventQueue::new(&mut queue_buf);
-        srv.process_bytes(&mut queue, (), request, &mut scratch)
+        let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+        srv.process_bytes(&mut buffer.queue(), (), request, &mut scratch)
             .await
     };
     reply.unwrap().to_vec()

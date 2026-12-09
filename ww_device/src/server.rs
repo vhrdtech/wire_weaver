@@ -4,7 +4,7 @@
 use core::future::{Future, pending};
 
 use embassy_futures::select::{Either, select};
-use wire_weaver::{EventQueue, EventWriter, MessageSink, Priority, WireWeaverAsyncApiBackend};
+use wire_weaver::{EventBuffer, EventWriter, MessageSink, Priority, WireWeaverAsyncApiBackend};
 
 use crate::fmt::{error, info, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Phase, Received, SendError, Transmit};
@@ -100,9 +100,8 @@ pub struct Server<'a, Tx, Rx, C, M = ()> {
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
     /// `scratch` is used to serialize replies, `event_scratch` to serialize events sent from handlers or through
     /// [sink](Self::sink) (stream updates, deferred replies), so they limit their size, together with the link's
-    /// message limit; a `no_alloc = false` server sends longer replies from a growable buffer. Events sent while
-    /// handling one request are queued in `event_scratch` together and sent after the backend returns
-    /// (`wire_weaver::EventQueue`), so they must fit it together.
+    /// message limit; a `no_alloc = false` server sends longer replies from a growable buffer. While a request is
+    /// served, a handler's event waits until the one before it went to the sink (`wire_weaver::EventBuffer::serve`).
     pub fn new(
         config: LinkConfig<'a>,
         tx: Tx,
@@ -252,9 +251,9 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                                 tx: &mut self.tx,
                                 clock: &self.clock,
                             };
-                            let mut out = EventQueue::new(&mut *self.event_scratch);
+                            let events = EventBuffer::new(&mut *self.event_scratch);
                             process_request(
-                                &mut out,
+                                &events,
                                 &mut sink,
                                 backend,
                                 self.medium,
@@ -450,10 +449,9 @@ impl<F: Future> Future for PollOutOfLine<F> {
     }
 }
 
-/// Serve one request: the backend queues the events its handlers send in `out`, they go to `sink` after it returns,
-/// then the reply.
-async fn process_request<B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
-    out: &mut EventQueue<'_>,
+/// Serve one request: the events the backend's handlers send go through `events` to `sink`, then the reply.
+async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
+    events: &'e EventBuffer<'e>,
     sink: &mut Sink<'_, '_, Tx, C>,
     backend: &mut B,
     medium: B::Medium,
@@ -463,8 +461,10 @@ async fn process_request<B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
     let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
         backend.global_into_mount(request, buf)
     });
-    let reply = backend.process_bytes(out, medium, request, scratch).await;
-    let refused = out.drain(sink).await;
+    let mut out = events.queue();
+    let dispatch = backend.process_bytes(&mut out, medium, request, scratch);
+    let reply = events.serve(dispatch, &mut *sink).await;
+    let refused = events.refused();
     if refused != 0 {
         warn!("{} events of a handler not sent", refused);
     }

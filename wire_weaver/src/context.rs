@@ -1,7 +1,9 @@
 //! Request context passed to every server handler, and the means to send events (stream updates, property
 //! change notifications, deferred replies) from handlers and from the rest of the event loop.
 
-use core::future::Future;
+use core::future::{Future, poll_fn};
+use core::pin::pin;
+use core::task::Poll;
 
 use shrink_wrap::prelude::{BufWriter, SerializeShrinkWrap, ShrinkWrapError};
 
@@ -261,26 +263,64 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
     }
 }
 
-/// Bytes in front of each message of an [EventQueue]: its length (`u32`, little-endian) and its kind
-/// ([QUEUE_PLAIN_EVENT], or a reply's priority level).
+/// Bytes in front of each message of an [EventBuffer] kept in its buffer: its length (`u32`, little-endian) and its
+/// kind ([QUEUE_PLAIN_EVENT], or a reply's priority level).
 const QUEUE_HEADER_LEN: usize = 5;
 /// The kind byte of a message sent with [EventOut::send_with], not as a reply.
 const QUEUE_PLAIN_EVENT: u8 = 0xFF;
 
-/// Events serialized one after another into one buffer, sent later by [drain](Self::drain) in order.
+/// The buffer behind an [EventQueue], the one type a server's dispatcher sends its events to (SRV-66).
 ///
-/// `ww_device`'s servers pass one to the backend for each request ([crate::WireWeaverAsyncApiBackend::process_bytes])
-/// and drain it into the medium's sink after the dispatcher returns: the dispatcher sees this one type for every
-/// medium, so a firmware with several media compiles it once (SRV-66). A deferred reply keeps its request's
-/// priority, so an urgent one is still flushed at once (SRV-42). Sends never wait: one that doesn't fit what is left
-/// of the buffer fails with [SendError::Serialize].
-pub struct EventQueue<'b> {
-    buf: &'b mut [u8],
-    len: usize,
-    dropped: u32,
+/// A backend takes an [EventQueue] for every medium ([crate::WireWeaverAsyncApiBackend::process_bytes]), so a
+/// firmware with several media compiles its dispatcher once. Where the events go depends on how the buffer is used:
+///
+/// - [with_blocking_sink](Self::with_blocking_sink): each event is serialized into the buffer and handed to the sink
+///   at once, as [EventWriter] does (`ww_device::blocking::Server`).
+/// - [serve](Self::serve): an async server runs the dispatcher inside it. A handler's send waits while the buffer
+///   holds a message, `serve` drains the buffer into the sink, then the send goes on: each event may take the whole
+///   buffer, as with [EventWriter], and a slow sink holds the handler back.
+/// - Neither: messages accumulate until [drain](Self::drain). One that doesn't fit what is left fails with
+///   [SendError::Serialize] and is counted ([dropped](Self::dropped)).
+///
+/// A deferred reply keeps its request's priority, so an urgent one is still flushed at once (SRV-42). With `std`, a
+/// reply longer than the buffer ([EventOut::send_reply_bytes], CLT-55) goes to an owned overflow, sent in order after
+/// the messages before it.
+pub struct EventBuffer<'b> {
+    // a try-lock, never contended: a send runs while the dispatcher is polled, a drain while it is not; `Sync`, so
+    // that a server's future holding a queue stays `Send`
+    state: spin::Mutex<QueueState<'b>>,
 }
 
-/// One message of an [EventQueue].
+struct QueueState<'b> {
+    buf: &'b mut [u8],
+    /// Bytes of `buf` the queued messages take.
+    len: usize,
+    /// The first message's length and kind: its header is kept here, so that it may take the whole buffer.
+    first: Option<(usize, u8)>,
+    /// Every message behind its header in `buf` ([EventBuffer::in_band]), no overflow.
+    in_band: bool,
+    /// Inside [EventBuffer::serve]: a send waits for a drain instead of failing.
+    serving: bool,
+    /// A send waits for [EventBuffer::serve] to drain the buffer.
+    wants_drain: bool,
+    dropped: u32,
+    refused: u32,
+    sink: Option<&'b mut (dyn BlockingMessageSink + Send + 'b)>,
+    /// Messages after one longer than `buf`, each behind its header.
+    #[cfg(feature = "std")]
+    overflow: Vec<u8>,
+}
+
+/// What [EventBuffer::drain] sends: the buffer is taken out of the state while the sink awaits.
+struct Taken<'b> {
+    buf: &'b mut [u8],
+    len: usize,
+    first: Option<(usize, u8)>,
+    #[cfg(feature = "std")]
+    overflow: Vec<u8>,
+}
+
+/// One message of an [EventBuffer].
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct QueuedEvent<'q> {
     /// The serialized `ww_client_server::Event`.
@@ -290,127 +330,429 @@ pub struct QueuedEvent<'q> {
     pub reply: Option<Priority>,
 }
 
-impl<'b> EventQueue<'b> {
+impl<'b> EventBuffer<'b> {
+    /// Messages in `buf`, the first one without a header: it may take the whole buffer.
     pub fn new(buf: &'b mut [u8]) -> Self {
-        EventQueue {
-            buf,
-            len: 0,
-            dropped: 0,
+        Self::with(buf, false, None)
+    }
+
+    /// Every message behind its header in `buf`, the format [first_entry](Self::first_entry) reads from the first
+    /// [queued_bytes](Self::queued_bytes), and no overflow: for an outbox that keeps the bytes.
+    pub fn in_band(buf: &'b mut [u8]) -> Self {
+        Self::with(buf, true, None)
+    }
+
+    /// Each message goes to `sink` as soon as it is serialized into `buf`.
+    pub fn with_blocking_sink(
+        buf: &'b mut [u8],
+        sink: &'b mut (dyn BlockingMessageSink + Send + 'b),
+    ) -> Self {
+        Self::with(buf, false, Some(sink))
+    }
+
+    fn with(
+        buf: &'b mut [u8],
+        in_band: bool,
+        sink: Option<&'b mut (dyn BlockingMessageSink + Send + 'b)>,
+    ) -> Self {
+        EventBuffer {
+            state: spin::Mutex::new(QueueState {
+                buf,
+                len: 0,
+                first: None,
+                in_band,
+                serving: false,
+                wants_drain: false,
+                dropped: 0,
+                refused: 0,
+                sink,
+                #[cfg(feature = "std")]
+                overflow: Vec::new(),
+            }),
         }
     }
 
+    /// The handle a dispatcher sends through.
+    pub fn queue(&'b self) -> EventQueue<'b> {
+        EventQueue { buffer: self }
+    }
+
+    /// Nothing queued.
     pub fn is_empty(&self) -> bool {
-        self.len == 0
+        self.state.try_lock().is_some_and(|s| !s.has_queued())
     }
 
-    pub fn clear(&mut self) {
-        self.len = 0;
-    }
-
-    /// Bytes the queued events take at the start of the buffer, headers included: what
-    /// [first_entry](Self::first_entry) reads.
+    /// Bytes the queued messages take at the start of the buffer: what [first_entry](Self::first_entry) reads for an
+    /// [in_band](Self::in_band) one.
     pub fn queued_bytes(&self) -> usize {
-        self.len
+        self.state.try_lock().map_or(0, |s| s.len)
     }
 
-    /// The longest message that still fits.
+    /// The longest message that still fits the buffer.
     pub fn room(&self) -> usize {
+        self.state.try_lock().map_or(0, |s| s.room())
+    }
+
+    /// Messages refused because they didn't fit.
+    pub fn dropped(&self) -> u32 {
+        self.state.try_lock().map_or(0, |s| s.dropped)
+    }
+
+    /// Messages the sink refused, in drains and with a blocking sink.
+    pub fn refused(&self) -> u32 {
+        self.state.try_lock().map_or(0, |s| s.refused)
+    }
+
+    /// Drop the queued messages; the counters stay.
+    pub fn clear(&self) {
+        if let Some(mut s) = self.state.try_lock() {
+            s.len = 0;
+            s.first = None;
+            #[cfg(feature = "std")]
+            s.overflow.clear();
+        }
+    }
+
+    /// Call `f` with each queued message, in order.
+    pub fn for_each(&self, mut f: impl FnMut(QueuedEvent<'_>)) {
+        let Some(s) = self.state.try_lock() else {
+            return;
+        };
+        entries_of(s.buf.get(..s.len).unwrap_or_default(), s.first).for_each(&mut f);
+        #[cfg(feature = "std")]
+        entries_of(&s.overflow, None).for_each(&mut f);
+    }
+
+    /// The first message of `bytes`, the start of an [in_band](Self::in_band) buffer
+    /// ([queued_bytes](Self::queued_bytes) of it), and the rest after it; `None` at the end, or when `bytes` ends
+    /// inside a message.
+    pub fn first_entry(bytes: &[u8]) -> Option<(QueuedEvent<'_>, &[u8])> {
+        let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
+        let [l0, l1, l2, l3, kind] = *header;
+        let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
+        let (bytes, tail) = tail.split_at_checked(len)?;
+        Some((
+            QueuedEvent {
+                bytes,
+                reply: reply_of(kind),
+            },
+            tail,
+        ))
+    }
+
+    /// Run `dispatch`, the dispatcher's future sending to this buffer's [queue](Self::queue), and drain the buffer
+    /// into `sink` whenever a send waits for room, then once more after it returns. A send never waits outside of
+    /// `serve`.
+    pub async fn serve<F: Future>(&self, dispatch: F, sink: &mut impl MessageSink) -> F::Output {
+        let mut dispatch = pin!(dispatch);
+        self.set_serving(true);
+        let output = loop {
+            // a send waiting for a drain registers no waker: it is polled again here right after the drain
+            let step = poll_fn(|cx| match dispatch.as_mut().poll(cx) {
+                Poll::Ready(output) => Poll::Ready(Some(output)),
+                Poll::Pending if self.take_wants_drain() => Poll::Ready(None),
+                Poll::Pending => Poll::Pending,
+            })
+            .await;
+            match step {
+                Some(output) => break output,
+                None => _ = self.drain(sink).await,
+            }
+        };
+        self.set_serving(false);
+        _ = self.drain(sink).await;
+        output
+    }
+
+    /// Send the queued messages to `sink` in order, replies with [MessageSink::send_reply], and empty the buffer.
+    /// Goes on past a message the sink refuses (the sink logs why); returns how many it refused.
+    pub async fn drain(&self, sink: &mut impl MessageSink) -> u32 {
+        let Some(taken) = self.take() else {
+            return 0;
+        };
+        let mut refused = 0u32;
+        for e in entries_of(taken.buf.get(..taken.len).unwrap_or_default(), taken.first) {
+            refused = refused.saturating_add(u32::from(send_async(sink, e).await.is_err()));
+        }
+        #[cfg(feature = "std")]
+        for e in entries_of(&taken.overflow, None) {
+            refused = refused.saturating_add(u32::from(send_async(sink, e).await.is_err()));
+        }
+        self.put_back(taken, refused);
+        refused
+    }
+
+    /// Same as [drain](Self::drain), into a [BlockingMessageSink].
+    pub fn drain_blocking(&self, sink: &mut impl BlockingMessageSink) -> u32 {
+        let Some(taken) = self.take() else {
+            return 0;
+        };
+        let mut refused = 0u32;
+        for e in entries_of(taken.buf.get(..taken.len).unwrap_or_default(), taken.first) {
+            refused = refused.saturating_add(u32::from(send_blocking(sink, e).is_err()));
+        }
+        #[cfg(feature = "std")]
+        for e in entries_of(&taken.overflow, None) {
+            refused = refused.saturating_add(u32::from(send_blocking(sink, e).is_err()));
+        }
+        self.put_back(taken, refused);
+        refused
+    }
+
+    fn take(&self) -> Option<Taken<'b>> {
+        let mut s = self.state.try_lock()?;
+        let taken = Taken {
+            buf: core::mem::take(&mut s.buf),
+            len: core::mem::take(&mut s.len),
+            first: s.first.take(),
+            #[cfg(feature = "std")]
+            overflow: core::mem::take(&mut s.overflow),
+        };
+        Some(taken)
+    }
+
+    fn put_back(&self, taken: Taken<'b>, refused: u32) {
+        if let Some(mut s) = self.state.try_lock() {
+            s.buf = taken.buf;
+            s.refused = s.refused.saturating_add(refused);
+            #[cfg(feature = "std")]
+            {
+                let mut overflow = taken.overflow;
+                overflow.clear();
+                s.overflow = overflow;
+            }
+        }
+    }
+
+    fn set_serving(&self, serving: bool) {
+        if let Some(mut s) = self.state.try_lock() {
+            s.serving = serving;
+            s.wants_drain = false;
+        }
+    }
+
+    fn take_wants_drain(&self) -> bool {
+        self.state
+            .try_lock()
+            .is_some_and(|mut s| core::mem::take(&mut s.wants_drain))
+    }
+
+    /// Inside [serve](Self::serve), wait until a message of `len` bytes fits (any length when `None`: the buffer is
+    /// empty); ready at once elsewhere.
+    fn room_for(&self, len: Option<usize>) -> impl Future<Output = ()> + '_ {
+        poll_fn(move |_| {
+            let Some(mut s) = self.state.try_lock() else {
+                return Poll::Ready(());
+            };
+            let full = match len {
+                None => s.has_queued(),
+                Some(len) => s.has_queued() && !s.fits(len),
+            };
+            if s.serving && s.sink.is_none() && full {
+                s.wants_drain = true;
+                Poll::Pending
+            } else {
+                Poll::Ready(())
+            }
+        })
+    }
+
+    fn with_state(
+        &self,
+        f: impl FnOnce(&mut QueueState<'b>) -> Result<(), SendError>,
+    ) -> Result<(), SendError> {
+        // only `drain` holds the state across an await, and it takes the buffer out first
+        let mut s = self.state.try_lock().ok_or(SendError::Sink)?;
+        f(&mut s)
+    }
+}
+
+impl QueueState<'_> {
+    fn has_queued(&self) -> bool {
+        #[cfg(feature = "std")]
+        if !self.overflow.is_empty() {
+            return true;
+        }
+        self.len > 0
+    }
+
+    fn room(&self) -> usize {
+        if self.len == 0 && !self.in_band {
+            return self.buf.len();
+        }
         self.buf
             .len()
             .saturating_sub(self.len)
             .saturating_sub(QUEUE_HEADER_LEN)
     }
 
-    /// Messages refused since [new](Self::new) because they didn't fit.
-    pub fn dropped(&self) -> u32 {
-        self.dropped
-    }
-
-    /// The first event of `bytes`, the start of a buffer an [EventQueue] wrote ([queued_bytes](Self::queued_bytes)
-    /// of it), and the rest after it; `None` at the end, or when `bytes` ends inside an event.
-    pub fn first_entry(bytes: &[u8]) -> Option<(QueuedEvent<'_>, &[u8])> {
-        let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
-        let [l0, l1, l2, l3, kind] = *header;
-        let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
-        let (bytes, tail) = tail.split_at_checked(len)?;
-        let reply = (kind != QUEUE_PLAIN_EVENT).then(|| Priority::saturating(kind));
-        Some((QueuedEvent { bytes, reply }, tail))
-    }
-
-    /// Queued events with their kind, in order.
-    pub fn entries(&self) -> impl Iterator<Item = QueuedEvent<'_>> {
-        let mut rest = &self.buf[..self.len];
-        core::iter::from_fn(move || {
-            let (event, tail) = Self::first_entry(rest)?;
-            rest = tail;
-            Some(event)
-        })
-    }
-
-    /// Queued events, in order.
-    pub fn iter(&self) -> impl Iterator<Item = &[u8]> {
-        self.entries().map(|e| e.bytes)
-    }
-
-    /// Send the queued events to `sink` in order, replies with [MessageSink::send_reply], and empty the queue. Goes
-    /// on past a message the sink refuses (the sink logs why); returns how many it refused.
-    pub async fn drain(&mut self, sink: &mut impl MessageSink) -> u32 {
-        let mut refused = 0u32;
-        for e in self.entries() {
-            let sent = match e.reply {
-                None => sink.send(e.bytes).await,
-                Some(priority) => sink.send_reply(e.bytes, priority).await,
-            };
-            refused = refused.saturating_add(u32::from(sent.is_err()));
+    /// A message of `len` bytes goes into the buffer, behind what is queued.
+    fn fits(&self, len: usize) -> bool {
+        #[cfg(feature = "std")]
+        if !self.overflow.is_empty() {
+            return false;
         }
-        self.len = 0;
-        refused
+        len <= self.room()
     }
 
-    /// Same as [drain](Self::drain), into a [BlockingMessageSink].
-    pub fn drain_blocking(&mut self, sink: &mut impl BlockingMessageSink) -> u32 {
-        let mut refused = 0u32;
-        for e in self.entries() {
-            let sent = match e.reply {
-                None => sink.send(e.bytes),
-                Some(priority) => sink.send_reply(e.bytes, priority),
-            };
-            refused = refused.saturating_add(u32::from(sent.is_err()));
-        }
-        self.len = 0;
-        refused
-    }
-
-    /// Serialize a message with `ser` behind its header: `kind` is [QUEUE_PLAIN_EVENT] or a reply's priority level.
+    /// Serialize a message with `ser`: `kind` is [QUEUE_PLAIN_EVENT] or a reply's priority level.
     fn push<F>(&mut self, kind: u8, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
+        let pushed = self.push_inner(kind, ser);
+        if let Err(SendError::Serialize(_)) = pushed {
+            self.dropped = self.dropped.saturating_add(1);
+        }
+        pushed
+    }
+
+    fn push_inner<F>(&mut self, kind: u8, ser: F) -> Result<(), SendError>
+    where
+        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        if let Some(sink) = self.sink.as_deref_mut() {
+            let len = ser_checked(self.buf, ser)?;
+            let message = QueuedEvent {
+                bytes: self.buf.get(..len).unwrap_or_default(),
+                reply: reply_of(kind),
+            };
+            return send_blocking(sink, message).map_err(|()| SendError::Sink);
+        }
+        #[cfg(feature = "std")]
+        if !self.overflow.is_empty() {
+            return push_owned(&mut self.overflow, self.buf.len(), kind, ser);
+        }
+        if self.len == 0 && !self.in_band {
+            let len = ser_checked(self.buf, ser)?;
+            self.first = Some((len, kind));
+            self.len = len;
+            return Ok(());
+        }
         let free = self.buf.get_mut(self.len..).unwrap_or_default();
         let Some((header, free)) = free.split_first_chunk_mut::<QUEUE_HEADER_LEN>() else {
-            self.dropped = self.dropped.saturating_add(1);
-            return Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ));
+            return Err(too_long());
         };
-        let room = free.len();
-        let message_len = ser(free).inspect_err(|_| {
-            self.dropped = self.dropped.saturating_add(1);
-        })?;
-        // a length past the room the writer had is a broken writer: refused, never read past
-        let Some(len) = u32::try_from(message_len)
-            .ok()
-            .filter(|_| message_len <= room)
-        else {
-            self.dropped = self.dropped.saturating_add(1);
-            return Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ));
-        };
-        let [l0, l1, l2, l3] = len.to_le_bytes();
-        *header = [l0, l1, l2, l3, kind];
-        self.len += QUEUE_HEADER_LEN + message_len;
+        let len = ser_checked(free, ser)?;
+        *header = header_of(len, kind)?;
+        self.len += QUEUE_HEADER_LEN + len;
         Ok(())
+    }
+
+    /// A message serialized elsewhere: with `std` one longer than what is left goes to the overflow.
+    fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
+        #[cfg(feature = "std")]
+        if self.sink.is_none() && !self.in_band && !self.fits(message.len()) {
+            return push_owned(&mut self.overflow, message.len(), kind, |b| {
+                copy_into(message, b)
+            });
+        }
+        if let Some(sink) = self.sink.as_deref_mut() {
+            let message = QueuedEvent {
+                bytes: message,
+                reply: reply_of(kind),
+            };
+            return send_blocking(sink, message).map_err(|()| SendError::Sink);
+        }
+        self.push(kind, |b| copy_into(message, b))
+    }
+}
+
+fn too_long() -> SendError {
+    SendError::Serialize(ShrinkWrapError::OutOfBoundsWriteRawSlice)
+}
+
+fn reply_of(kind: u8) -> Option<Priority> {
+    (kind != QUEUE_PLAIN_EVENT).then(|| Priority::saturating(kind))
+}
+
+fn header_of(len: usize, kind: u8) -> Result<[u8; QUEUE_HEADER_LEN], SendError> {
+    let [l0, l1, l2, l3] = u32::try_from(len).map_err(|_| too_long())?.to_le_bytes();
+    Ok([l0, l1, l2, l3, kind])
+}
+
+/// `ser` into `buf`; a length past the room it had is a broken writer: refused, never read past.
+fn ser_checked<F>(buf: &mut [u8], ser: F) -> Result<usize, SendError>
+where
+    F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+{
+    let room = buf.len();
+    let len = ser(buf)?;
+    if len > room {
+        return Err(too_long());
+    }
+    Ok(len)
+}
+
+/// `ser` behind a header at the end of `overflow`, with up to `room` bytes.
+#[cfg(feature = "std")]
+fn push_owned<F>(overflow: &mut Vec<u8>, room: usize, kind: u8, ser: F) -> Result<(), SendError>
+where
+    F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+{
+    let start = overflow.len();
+    overflow.resize(start + QUEUE_HEADER_LEN + room, 0);
+    let pushed = ser_checked(&mut overflow[start + QUEUE_HEADER_LEN..], ser)
+        .and_then(|len| Ok((len, header_of(len, kind)?)));
+    match pushed {
+        Ok((len, header)) => {
+            overflow[start..start + QUEUE_HEADER_LEN].copy_from_slice(&header);
+            overflow.truncate(start + QUEUE_HEADER_LEN + len);
+            Ok(())
+        }
+        Err(e) => {
+            overflow.truncate(start);
+            Err(e)
+        }
+    }
+}
+
+/// Messages of `bytes`: the first one `first` long when its header is kept apart, the rest behind their headers.
+fn entries_of(bytes: &[u8], first: Option<(usize, u8)>) -> impl Iterator<Item = QueuedEvent<'_>> {
+    let (head, mut rest) = match first {
+        Some((len, kind)) => {
+            let (head, rest) = bytes.split_at(len.min(bytes.len()));
+            let head = QueuedEvent {
+                bytes: head,
+                reply: reply_of(kind),
+            };
+            (Some(head), rest)
+        }
+        None => (None, bytes),
+    };
+    head.into_iter().chain(core::iter::from_fn(move || {
+        let (event, tail) = EventBuffer::first_entry(rest)?;
+        rest = tail;
+        Some(event)
+    }))
+}
+
+async fn send_async(sink: &mut impl MessageSink, e: QueuedEvent<'_>) -> Result<(), ()> {
+    match e.reply {
+        None => sink.send(e.bytes).await,
+        Some(priority) => sink.send_reply(e.bytes, priority).await,
+    }
+}
+
+fn send_blocking(
+    sink: &mut (impl BlockingMessageSink + ?Sized),
+    e: QueuedEvent<'_>,
+) -> Result<(), ()> {
+    match e.reply {
+        None => sink.send(e.bytes),
+        Some(priority) => sink.send_reply(e.bytes, priority),
+    }
+}
+
+/// What a server's dispatcher sends its events to: a handle to an [EventBuffer] ([EventBuffer::queue]).
+pub struct EventQueue<'q> {
+    buffer: &'q EventBuffer<'q>,
+}
+
+impl<'q> EventQueue<'q> {
+    /// The buffer behind the handle.
+    pub fn buffer(&self) -> &'q EventBuffer<'q> {
+        self.buffer
     }
 }
 
@@ -419,14 +761,26 @@ impl EventOut for EventQueue<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.push(QUEUE_PLAIN_EVENT, ser)
+        self.buffer.room_for(None).await;
+        self.buffer.with_state(|s| s.push(QUEUE_PLAIN_EVENT, ser))
     }
 
     async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.push(priority.level(), ser)
+        self.buffer.room_for(None).await;
+        self.buffer.with_state(|s| s.push(priority.level(), ser))
+    }
+
+    async fn send_reply_bytes(
+        &mut self,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), SendError> {
+        self.buffer.room_for(Some(message.len())).await;
+        self.buffer
+            .with_state(|s| s.push_bytes(priority.level(), message))
     }
 }
 
@@ -435,14 +789,23 @@ impl BlockingEventOut for EventQueue<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.push(QUEUE_PLAIN_EVENT, ser)
+        self.buffer.with_state(|s| s.push(QUEUE_PLAIN_EVENT, ser))
     }
 
     fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.push(priority.level(), ser)
+        self.buffer.with_state(|s| s.push(priority.level(), ser))
+    }
+
+    fn send_reply_bytes_blocking(
+        &mut self,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), SendError> {
+        self.buffer
+            .with_state(|s| s.push_bytes(priority.level(), message))
     }
 }
 
@@ -577,6 +940,12 @@ pub struct ReplyTo<M = ()> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell as StdRefCell;
+    use std::rc::Rc;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::{Context as TaskContext, Wake, Waker};
+
     use super::*;
 
     #[derive(Default)]
@@ -604,20 +973,82 @@ mod tests {
         assert_eq!(out.sink.0, [(long.to_vec(), Priority::NORMAL)]);
     }
 
+    /// The same through a buffer with a blocking sink: the dispatcher's `EventQueue` of a blocking server (SRV-66).
     #[test]
-    fn reply_bytes_copied_through_scratch_by_default() {
+    fn reply_bytes_reach_a_blocking_sink_as_they_are() {
+        let mut buf = [0u8; 4];
+        let mut sink = Sent::default();
+        let buffer = EventBuffer::with_blocking_sink(&mut buf, &mut sink);
+        let long = [7u8; 100];
+        buffer
+            .queue()
+            .send_reply_bytes_blocking(Priority::NORMAL, &long)
+            .unwrap();
+        assert!(buffer.is_empty(), "sent at once");
+        assert_eq!(sink.0, [(long.to_vec(), Priority::NORMAL)]);
+    }
+
+    #[test]
+    fn in_band_reply_bytes_copied_through_the_buffer() {
         let mut buf = [0u8; 16];
-        let mut queue = EventQueue::new(&mut buf);
+        let buffer = EventBuffer::in_band(&mut buf);
+        let mut queue = buffer.queue();
         queue
             .send_reply_bytes_blocking(Priority::NORMAL, &[1, 2, 3])
             .unwrap();
         assert_eq!(
             queue.send_reply_bytes_blocking(Priority::NORMAL, &[0; 16]),
-            Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice
-            ))
+            Err(too_long())
         );
-        assert_eq!(queue.iter().collect::<Vec<_>>(), [&[1u8, 2, 3][..]]);
+        assert_eq!(
+            collect(&buffer),
+            [(vec![1u8, 2, 3], Some(Priority::NORMAL))]
+        );
+        assert_eq!(
+            buffer.queued_bytes(),
+            QUEUE_HEADER_LEN + 3,
+            "behind its header"
+        );
+    }
+
+    /// The first message may take the whole buffer, as an [EventWriter]'s scratch allows (SRV-66).
+    #[test]
+    fn first_message_takes_the_whole_buffer() {
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf);
+        let mut queue = buffer.queue();
+        queue.send_with_blocking(|b| copy_into(&[9; 8], b)).unwrap();
+        assert_eq!(
+            queue.send_with_blocking(|b| copy_into(&[1], b)),
+            Err(too_long()),
+            "nothing left"
+        );
+        assert_eq!(buffer.dropped(), 1);
+        assert_eq!(collect(&buffer), [(vec![9u8; 8], None)]);
+    }
+
+    /// A reply longer than the buffer goes to the overflow, in order with what follows it (CLT-55, SRV-66).
+    #[test]
+    fn long_reply_bytes_overflow_in_order() {
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf);
+        let mut queue = buffer.queue();
+        queue.send_event_blocking(&1u8).unwrap();
+        queue
+            .send_reply_bytes_blocking(Priority::URGENT, &[2; 100])
+            .unwrap();
+        queue.send_with_blocking(|b| copy_into(&[3], b)).unwrap();
+        let mut sink = Log::default();
+        assert_eq!(buffer.drain_blocking(&mut sink), 0);
+        assert_eq!(
+            sink.0,
+            [
+                (vec![1], None),
+                (vec![2; 100], Some(Priority::URGENT)),
+                (vec![3], None)
+            ]
+        );
+        assert!(buffer.is_empty());
     }
 
     /// What a sink was asked to send, `None` for a plain event.
@@ -649,6 +1080,12 @@ mod tests {
         }
     }
 
+    fn collect(buffer: &EventBuffer<'_>) -> Vec<(Vec<u8>, Option<Priority>)> {
+        let mut all = Vec::new();
+        buffer.for_each(|e| all.push((e.bytes.to_vec(), e.reply)));
+        all
+    }
+
     fn fill(queue: &mut EventQueue<'_>) {
         queue.send_event_blocking(&1u8).unwrap();
         queue
@@ -674,19 +1111,20 @@ mod tests {
     #[test]
     fn drain_blocking_keeps_order_and_reply_priority() {
         let mut buf = [0u8; 64];
-        let mut queue = EventQueue::new(&mut buf);
-        fill(&mut queue);
+        let buffer = EventBuffer::new(&mut buf);
+        fill(&mut buffer.queue());
         let mut sink = Log::default();
-        assert_eq!(queue.drain_blocking(&mut sink), 0);
+        assert_eq!(buffer.drain_blocking(&mut sink), 0);
         assert_eq!(sink.0, expected());
-        assert!(queue.is_empty(), "drain empties the queue");
+        assert!(buffer.is_empty(), "drain empties the queue");
     }
 
     /// The async drain is the same, for `ww_device::Server` (SRV-66).
     #[test]
     fn drain_keeps_order_and_reply_priority() {
         let mut buf = [0u8; 64];
-        let mut queue = EventQueue::new(&mut buf);
+        let buffer = EventBuffer::new(&mut buf);
+        let mut queue = buffer.queue();
         let mut sink = Log::default();
         let refused = futures_lite::future::block_on(async {
             queue.send_event(&1u8).await.unwrap();
@@ -699,7 +1137,7 @@ mod tests {
                 .await
                 .unwrap();
             queue.send_with(|b| copy_into(&[4], b)).await.unwrap();
-            queue.drain(&mut sink).await
+            buffer.drain(&mut sink).await
         });
         assert_eq!(refused, 0);
         assert_eq!(sink.0, expected());
@@ -709,10 +1147,11 @@ mod tests {
     #[test]
     fn drain_goes_on_past_a_refused_message() {
         let mut buf = [0u8; 64];
-        let mut queue = EventQueue::new(&mut buf);
-        fill(&mut queue);
+        let buffer = EventBuffer::new(&mut buf);
+        fill(&mut buffer.queue());
         let mut sink = Log(Vec::new(), vec![vec![1]]);
-        assert_eq!(queue.drain_blocking(&mut sink), 1);
+        assert_eq!(buffer.drain_blocking(&mut sink), 1);
+        assert_eq!(buffer.refused(), 1);
         assert_eq!(sink.0, expected()[1..]);
     }
 
@@ -720,14 +1159,157 @@ mod tests {
     #[test]
     fn length_past_the_room_is_refused() {
         let mut buf = [0u8; 8];
-        let mut queue = EventQueue::new(&mut buf);
+        let buffer = EventBuffer::new(&mut buf);
         assert_eq!(
-            queue.send_with_blocking(|_| Ok(4)),
-            Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice
-            ))
+            buffer.queue().send_with_blocking(|_| Ok(9)),
+            Err(too_long())
         );
-        assert!(queue.is_empty());
-        assert_eq!(queue.dropped(), 1, "counted");
+        assert!(buffer.is_empty());
+        assert_eq!(buffer.dropped(), 1, "counted");
+    }
+
+    /// A sink slower than the handler: each send is `Pending` until something outside wakes it, as a USB endpoint
+    /// that finishes a transfer later.
+    struct SlowSink {
+        log: Log,
+        /// Polls left before the message in flight is taken.
+        busy: u8,
+        parked: Rc<StdRefCell<Option<Waker>>>,
+    }
+
+    impl SlowSink {
+        fn poll_ready(&mut self, cx: &mut TaskContext<'_>) -> Poll<()> {
+            if self.busy == 0 {
+                self.busy = 2;
+                return Poll::Ready(());
+            }
+            self.busy -= 1;
+            *self.parked.borrow_mut() = Some(cx.waker().clone());
+            Poll::Pending
+        }
+    }
+
+    impl MessageSink for SlowSink {
+        async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+            poll_fn(|cx| self.poll_ready(cx)).await;
+            BlockingMessageSink::send(&mut self.log, message)
+        }
+
+        async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
+            poll_fn(|cx| self.poll_ready(cx)).await;
+            BlockingMessageSink::send_reply(&mut self.log, message, priority)
+        }
+    }
+
+    #[derive(Default)]
+    struct Flag(AtomicBool);
+
+    impl Wake for Flag {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Run `future` to the end. A `Pending` is only allowed when the future was woken already or left its waker
+    /// with `parked`, which is woken then (the transfer completes): a `Pending` nobody will wake fails at once.
+    fn run_checking_wakes<T>(
+        future: impl Future<Output = T>,
+        parked: &Rc<StdRefCell<Option<Waker>>>,
+    ) -> T {
+        let flag = Arc::new(Flag::default());
+        let waker = Waker::from(flag.clone());
+        let mut cx = TaskContext::from_waker(&waker);
+        let mut future = pin!(future);
+        for _ in 0..10_000 {
+            if let Poll::Ready(output) = future.as_mut().poll(&mut cx) {
+                return output;
+            }
+            if flag.0.swap(false, Ordering::SeqCst) {
+                continue;
+            }
+            let parked = parked.borrow_mut().take();
+            let parked =
+                parked.expect("Pending without a waker anyone will wake: the task would hang");
+            parked.wake();
+            assert!(
+                flag.0.swap(false, Ordering::SeqCst),
+                "the parked waker is this task's"
+            );
+        }
+        panic!("no progress after 10 000 polls");
+    }
+
+    /// A handler sends more events than the buffer holds to a sink slower than it, under [EventBuffer::serve]: every
+    /// send waits for a drain, nothing is dropped or reordered, and no `Pending` is left without a wake (SRV-66).
+    #[test]
+    fn serve_drains_into_a_slow_sink_without_losing_a_wake() {
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf);
+        let parked = Rc::new(StdRefCell::new(None));
+        let mut sink = SlowSink {
+            log: Log::default(),
+            busy: 2,
+            parked: parked.clone(),
+        };
+        let mut queue = buffer.queue();
+        let dispatch = async {
+            for i in 0..20u8 {
+                queue.send_with(|b| copy_into(&[i; 6], b)).await.unwrap();
+            }
+            queue
+                .send_reply_with(Priority::URGENT, |b| copy_into(&[20; 2], b))
+                .await
+                .unwrap();
+            // a sync handler of an async server: queued behind what is there, sent in order
+            queue.send_with_blocking(|b| copy_into(&[21], b)).unwrap();
+            queue
+                .send_reply_bytes(Priority::LOWEST, &[22; 50])
+                .await
+                .unwrap();
+            queue.send_with(|b| copy_into(&[23], b)).await.unwrap();
+            "reply"
+        };
+        let output = run_checking_wakes(buffer.serve(dispatch, &mut sink), &parked);
+        assert_eq!(output, "reply");
+        let mut expected: Vec<_> = (0..20u8).map(|i| (vec![i; 6], None)).collect();
+        expected.push((vec![20; 2], Some(Priority::URGENT)));
+        expected.push((vec![21], None));
+        expected.push((vec![22; 50], Some(Priority::LOWEST)));
+        expected.push((vec![23], None));
+        assert_eq!(sink.log.0, expected);
+        assert_eq!(buffer.dropped(), 0);
+        assert!(buffer.is_empty());
+    }
+
+    /// A server's future holding a queue stays `Send`: a device on a multi-threaded runtime, a task of an embassy
+    /// `SendSpawner`.
+    #[test]
+    fn serve_future_is_send() {
+        fn send<T: Send>(_: &T) {}
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf);
+        let mut queue = buffer.queue();
+        let mut sink = Log::default();
+        let dispatch = async { queue.send_with(|b| copy_into(&[1], b)).await };
+        let serve = buffer.serve(dispatch, &mut sink);
+        send(&serve);
+    }
+
+    /// Outside of `serve` a send never waits: one that doesn't fit fails at once.
+    #[test]
+    fn send_outside_serve_never_waits() {
+        let mut buf = [0u8; 8];
+        let buffer = EventBuffer::new(&mut buf);
+        let mut queue = buffer.queue();
+        let parked = Rc::new(StdRefCell::new(None));
+        let second = run_checking_wakes(
+            async {
+                queue.send_with(|b| copy_into(&[1; 6], b)).await.unwrap();
+                queue.send_with(|b| copy_into(&[2; 6], b)).await
+            },
+            &parked,
+        );
+        assert_eq!(second, Err(too_long()));
+        assert_eq!(collect(&buffer), [(vec![1u8; 6], None)]);
     }
 }

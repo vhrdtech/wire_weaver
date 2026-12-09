@@ -27,7 +27,7 @@ use shrink_wrap::{BufReader, RefVec};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
-    BlockingEventOut, Context, EventOut, EventQueue, Priority, WireWeaverApiBackend,
+    BlockingEventOut, Context, EventBuffer, EventOut, EventQueue, Priority, WireWeaverApiBackend,
 };
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
@@ -128,20 +128,29 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
         events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
-        self.server
-            .process_bytes(events.queue(), (), request, reply)
+        events
+            .with_queue(|queue| self.server.process_bytes(queue, (), request, reply))
             .map_err(|_| ModuleError::ReplyTooLong)
     }
 }
 
-/// Where a [Module] sends its events: a [wire_weaver::EventQueue] in the slot's buffer, the one type a linked
-/// server's dispatcher takes ([Outbox::queue]). A message that doesn't fit is dropped and counted
+/// Where a [Module] sends its events: messages behind their headers in the slot's buffer
+/// ([wire_weaver::EventBuffer::in_band]), sent through a [wire_weaver::EventQueue], the one type a linked server's
+/// dispatcher takes ([Outbox::with_queue]). A message that doesn't fit is dropped and counted
 /// ([ModuleCounters::dropped]).
-pub struct Outbox<'b>(EventQueue<'b>);
+pub struct Outbox<'b> {
+    buf: &'b mut [u8],
+    written: usize,
+    dropped: u32,
+}
 
 impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
-        Outbox(EventQueue::new(buf))
+        Outbox {
+            buf,
+            written: 0,
+            dropped: 0,
+        }
     }
 
     /// Queue `message`, an encoded `Event`: what a wasm interpreter's host call does with the bytes the module
@@ -151,26 +160,32 @@ impl<'b> Outbox<'b> {
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.0
-            .send_with_blocking(|free| {
+        self.with_queue(|queue| {
+            queue.send_with_blocking(|free| {
                 let to = free
                     .get_mut(..message.len())
                     .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
                 to.copy_from_slice(message);
                 Ok(message.len())
             })
-            .map_err(|_| OutboxFull)
+        })
+        .map_err(|_| OutboxFull)
     }
 
-    /// The queue underneath, for a server's dispatcher.
-    pub fn queue(&mut self) -> &mut EventQueue<'b> {
-        &mut self.0
+    /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
+    pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut EventQueue<'_>) -> R) -> R {
+        let free = self.buf.get_mut(self.written..).unwrap_or_default();
+        let buffer = EventBuffer::in_band(free);
+        let result = f(&mut buffer.queue());
+        self.written += buffer.queued_bytes();
+        self.dropped = self.dropped.saturating_add(buffer.dropped());
+        result
     }
 
     /// Bytes a message may have to fit what is left.
     #[cfg(feature = "model")]
-    fn room(&self) -> usize {
-        self.0.room()
+    fn room(&mut self) -> usize {
+        self.with_queue(|queue| queue.buffer().room())
     }
 }
 
@@ -184,7 +199,7 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.0.send_with_blocking(ser)
+        self.with_queue(|queue| queue.send_with_blocking(ser))
     }
 
     fn send_reply_with_blocking<F>(
@@ -195,7 +210,7 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.0.send_reply_with_blocking(priority, ser)
+        self.with_queue(|queue| queue.send_reply_with_blocking(priority, ser))
     }
 }
 
@@ -642,7 +657,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let mut outbox = Outbox::new(free);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
-        let (written, dropped) = (outbox.0.queued_bytes(), outbox.0.dropped());
+        let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         let reply = match result {
             // a reply outside of the buffer it was given is a broken module
@@ -673,7 +688,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
         let mut outbox = Outbox::new(free);
         let result = module.poll(&mut outbox);
-        let (written, dropped) = (outbox.0.queued_bytes(), outbox.0.dropped());
+        let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         match result {
             Ok(()) => self.out_len += written,
@@ -881,7 +896,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     /// The range of the next message in the outbox.
     fn next_message(&mut self) -> Option<(usize, usize)> {
         let rest = self.out_buf.get(self.out_read..self.out_len)?;
-        let Some((event, tail)) = EventQueue::first_entry(rest) else {
+        let Some((event, tail)) = EventBuffer::first_entry(rest) else {
             // an outbox wrote it, so it ends with a whole message: nothing past it is read
             self.out_read = self.out_len;
             return None;

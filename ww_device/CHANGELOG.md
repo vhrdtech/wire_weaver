@@ -8,7 +8,7 @@
 
 ### 🚀 Features
 
-- `mount::Outbox::queue`: the slot's `EventQueue`, handed to the module's `process_bytes` (SRV-66).
+- `mount::Outbox::with_queue`: runs a closure with the slot's `EventQueue`, for the module's `process_bytes` (SRV-66).
 - `mount::ModelModule`, `PropertyTable`, `PropertyRefusal`, `ModelError` (feature `model`): serve a mount slot from a `ww_self` model built at run time, its properties' values in a table (SRV-92).
 - `Server` and `blocking::Server` call the backend's `global_into_mount` before dispatch (SRV-82).
 - `mount::ModuleTraits`, `MODULE_TRAITS_MAX`, `LoadError::TooManyTraits`, `TraitsTooDeep`: global paths reach a loaded module's traits (SRV-82).
@@ -23,7 +23,8 @@
 
 ### ⚠️ Breaking
 
-- `Server` and `blocking::Server` queue a request's events in `event_scratch`, sent after the dispatcher returns: one dispatcher per firmware (SRV-66).
+- `Server` sends a request's events while the dispatcher waits; `blocking::Server` sends each at once; one dispatcher per firmware (SRV-66).
+- `blocking::Server` needs a `PacketSink` that is `Send`: the one `EventQueue` type carries the blocking sink (SRV-66).
 - `LinkConfig::request_context` (SRV-47): a host server that reads request contexts says so in `DeviceInfo`; `LinkConfig::new` sets `false`, struct literals add it. `PeerVersion::model_wire` keeps the host's `ww_client_server` wire version from `LinkSetup::host_model_wire`. Firmware (nucleo_g0b1re release): .text 1008 B smaller for usb_blinky and 892 B for ww_rtt, .bss 16 B and 8 B larger.
 - `udp::UdpPeers::accept` takes a datagram buffer (`&mut [u8; UDP_MAX_DATAGRAM_LEN]`) and returns the host's address with its slot; `Shared` and `Direct` carry the address type (`Shared<A, PEERS>`, `Direct<A>`). A fixed slot of a table of several is up without a host: its reads adopt the first one (SRV-69).
 - UDP serves several hosts on one port (SRV-68): `UdpSink::new(peers, slot)` / `UdpSource::new(peers, slot)` and `udp_server(config, peers, slot, ..)` take a slot of a `UdpPeers`; pass `&conn, 0` for a `UdpConnection`. `UdpTx` / `UdpRx` / `UdpServer` take the table reference type, `UdpConnection::peer(slot)`.

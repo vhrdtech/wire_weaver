@@ -4,7 +4,7 @@
 
 ### ⚠️ Breaking
 
-- A guest queues a call's events in its event buffer, handed to the host after `process` returns (SRV-66).
+- A guest hands each event of a call to the host as soon as it is written (SRV-66).
 
 ### 🚀 Features
 

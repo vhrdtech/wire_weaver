@@ -24,6 +24,7 @@ mod rpc;
 mod sid;
 #[cfg(feature = "std")]
 pub mod slot;
+pub mod stream;
 mod test;
 mod valid_indices;
 

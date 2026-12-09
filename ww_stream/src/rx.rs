@@ -32,18 +32,7 @@ pub enum AckMode {
     Explicit,
 }
 
-/// Whose loss a gap is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Cause {
-    /// The device dropped the units (producer overflow, store full, no host): `lost` in a head.
-    Device,
-    /// Lost on the link: a jump of the position that `lost` doesn't explain.
-    Link,
-    /// The device's store didn't keep them for a resume.
-    Store,
-    /// The host's own queue was full.
-    Host,
-}
+pub use wire_weaver::stream::Cause;
 
 /// Units missing in a run, reported once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

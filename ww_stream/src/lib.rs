@@ -50,14 +50,7 @@ pub use ww_client_server::stream::{
 /// Device time in the head (`t`), re-exported for generated code.
 pub use ww_si::Second;
 
-/// The two runs of positions of a resumed reliable stream, each delivered in order: the live run (the newest event
-/// the device had at the resume and everything after it) and the backfill run (the backlog up to where the live run
-/// starts). Streams that were not resumed only have a live run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Run {
-    Live,
-    Backfill,
-}
+pub use wire_weaver::stream::Run;
 
 /// How a stream was opened, the device side of [StreamOpened] (which adds the stream function's result).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

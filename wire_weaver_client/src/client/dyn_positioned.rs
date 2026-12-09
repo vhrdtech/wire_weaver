@@ -431,18 +431,9 @@ impl DynPositionedStream {
                     cause,
                 },
             ),
-            StreamEvent::Resumed {
-                cursor,
-                session,
-                ended,
-            } => push(
-                &mut self.pending,
-                StreamEvent::Resumed {
-                    cursor,
-                    session,
-                    ended,
-                },
-            ),
+            StreamEvent::Resumed { cursor, session } => {
+                push(&mut self.pending, StreamEvent::Resumed { cursor, session })
+            }
             StreamEvent::BackfillDone => push(&mut self.pending, StreamEvent::BackfillDone),
             StreamEvent::Disconnected => {
                 if let Some(batching) = &mut self.batched {

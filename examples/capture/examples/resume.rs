@@ -60,9 +60,11 @@ pub async fn run(device: &Analyzer, out: &mut impl Write) -> Result<()> {
     // until all 192 samples are in, and the backfill has caught up with the live run
     while received < 192 || !caught_up {
         match samples.recv_event().await? {
-            StreamEvent::Resumed {
-                cursor, session, ..
-            } => writeln!(out, "resumed at {} in session {session}", cursor.pos.0)?,
+            StreamEvent::Resumed { cursor, session } => writeln!(
+                out,
+                "resumed at {} in session {}",
+                cursor.pos.0, session.session
+            )?,
             StreamEvent::Item {
                 pos, units, run, ..
             } => {

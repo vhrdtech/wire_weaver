@@ -5,6 +5,7 @@
 ### 🚀 Features
 
 - `sink` module, `ServesSinks`, `Pumps::sink`, `start_sink`: a sink session run as a pump, read as an item source (CLT-76).
+- `Pumps::add_positioned`, `position` and `positioned`: counted and reliable streams served from a local trait (CLT-77).
 - `Pumps::watch`, `take_changed`, `changed`: streams that mark a pump changed, for observing through a local trait (CLT-58).
 - A refused request's answer carries the hook's reason, left out when too long for the client (SRV-94).
 - Handlers see the principal the hook named; mounts forward it, and only trusted forwarders' principals are read (SRV-95).

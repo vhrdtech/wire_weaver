@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
 - `dispatch::ObserveFailed`, `failure_error`, `err_seq::OBSERVE_WATCH`: an observe request refused by a local trait's error (CLT-58).
 - `RequestContext::principal`, `forwarded::ForwardedPrincipal`: a forwarder passes on whom its hook let a request run for (SRV-95).
 - `Request::peek_is_global`, `dispatch::version_compatible`: tell a global path without decoding the request (SRV-82).

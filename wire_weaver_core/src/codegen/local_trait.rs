@@ -30,7 +30,11 @@
 //! A mount slot has `<slot>(cx)`, a `wire_weaver::slot::SlotView` of the slot's backend (CLT-87), and a `keyed!` array
 //! of slots a provided `<slots>_by`.
 //!
-//! Left out, and listed in each trait's docs: counted, reliable or batched streams.
+//! A counted or reliable stream (CLT-77) gives `wire_weaver::stream::Positioned` items, opened by `<name>` in a new
+//! session and continued by `<name>_resume` from a `Cursor`; a plain timed batched stream gives `Timed` items.
+//!
+//! Left out, and listed in each trait's docs: streams whose open returns a value but not a `Result`, and observing
+//! an array of `+observe` properties.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common;
 use crate::codegen::by_path;
@@ -91,8 +95,10 @@ pub(crate) enum LocalFnKind {
     Read,
     /// Write of a property, `write_<name>`.
     Write,
-    /// Open of a plain stream.
+    /// Open of a stream: plain, counted, reliable or batched.
     Stream,
+    /// Resume of a counted or reliable stream from a cursor, `<name>_resume` (CLT-77).
+    StreamResume,
     /// The values of a `+observe` property as an item stream, `observe_<name>`.
     Observe,
     /// The valid indices of a resource array, `<array>_valid_indices`.
@@ -467,20 +473,35 @@ fn local_item<'b>(
         }
         ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
             let stream = item.kind.as_stream_fn().expect("a stream");
-            if stream.delivery != Delivery::Plain || stream.batched.is_some() {
-                let what = match (stream.delivery, stream.batched) {
-                    (_, Some(Batching::Timed | Batching::Untimed)) => "batched stream",
-                    (Delivery::Counted, _) => "counted stream",
-                    (Delivery::Reliable, _) => "reliable stream",
-                    _ => "stream",
-                };
-                out.skipped.push(format!("`{}` ({what})", item.ident));
-                return Ok(());
-            }
             let item_ty = if stream.ty.is_byte_slice(api_bundle).unwrap() {
                 quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned }
             } else {
                 ty_def(api_bundle, stream.ty, true, TyPos::Arg).unwrap()
+            };
+            // a timed batched stream's items come with the full point of its Tm, as on the client (CLT-70)
+            let time_ty = match (stream.batched, stream.batch_time_ty()) {
+                (Some(Batching::Timed), Some(tm)) => {
+                    let tm = ty_def(api_bundle, tm, true, TyPos::Arg).unwrap();
+                    Some(quote! { <#tm as wire_weaver::stream::TimePoint>::Full })
+                }
+                _ => None,
+            };
+            // counted and reliable streams give positions and a session, a plain timed one its items' times
+            let positioned = stream.delivery != Delivery::Plain;
+            let (item_ty, into) = match (positioned, &time_ty) {
+                (true, Some(tf)) => (
+                    quote! { wire_weaver::stream::Positioned<#item_ty, #tf> },
+                    quote! { into_item_stream },
+                ),
+                (true, None) => (
+                    quote! { wire_weaver::stream::Positioned<#item_ty> },
+                    quote! { into_item_stream },
+                ),
+                (false, Some(tf)) => (
+                    quote! { wire_weaver::stream::Timed<#item_ty, #tf> },
+                    quote! { into_timed_item_stream },
+                ),
+                (false, None) => (item_ty, quote! { into_item_stream }),
             };
             let args = arg_types(api_bundle, stream.args);
             let names = args.iter().map(|(n, _)| n);
@@ -490,7 +511,7 @@ fn local_item<'b>(
                 quote! { wire_weaver::call::LocalItemStream<#item_ty> }
             };
             // the client's item stream is `Send`; a `LocalItemStream` takes it by coercion
-            let into_handle = quote! { { let s: #handle = s.into_item_stream(); s } };
+            let into_handle = quote! { { let s: #handle = s.#into(); s } };
             let (output, adapt) = match stream.return_ty.map(|t| t.get_in_line(api_bundle)) {
                 Some(Ok(TypeOwned::Result { ok_ty, err_ty })) => {
                     let ok_ty = ty_def(api_bundle, ok_ty, true, TyPos::Arg).unwrap();
@@ -516,12 +537,34 @@ fn local_item<'b>(
                 client_body: quote! { Self::#ident(self, #(#client_index,)* #(#names),*).with_call_context(cx).call().await.map_err(wire_weaver::call::Error::from) #adapt },
                 ident,
                 docs: item.docs.clone(),
-                index,
+                index: index.clone(),
                 args,
                 output,
                 kind: LocalFnKind::Stream,
                 item: item_index,
             });
+            if positioned {
+                // a resume carries no arguments and gets no answer: the cursor names the session
+                let resume = Ident::new(&format!("{}_resume", item.ident), Span::call_site());
+                out.fns.push(LocalFn {
+                    client_body: quote! {
+                        Self::#resume(self, #(#client_index,)* cursor.into()).with_call_context(cx).call().await.map_err(wire_weaver::call::Error::from).map(|s| #into_handle)
+                    },
+                    ident: resume,
+                    docs: vec![format!(
+                        " Continues `{}` from `cursor` (CLT-77): the items the implementation still keeps from there on, then live ones, after a [wire_weaver::stream::Positioned::Session] saying where each run starts.",
+                        item.ident
+                    )],
+                    index,
+                    args: vec![(
+                        Ident::new("cursor", Span::call_site()),
+                        quote! { wire_weaver::stream::Cursor },
+                    )],
+                    output: quote! { Result<#handle, wire_weaver::call::Error> },
+                    kind: LocalFnKind::StreamResume,
+                    item: item_index,
+                });
+            }
         }
         ApiItemKindOwned::Stream { is_up: false, ty } | ApiItemKindOwned::FlowSink { ty, .. } => {
             out.fns
@@ -1231,8 +1274,8 @@ fn authorized_payload(
             _ => vec![],
         },
         LocalFnKind::IndexOf => f.args.iter().map(|(n, t)| quote! { #n: #t }).collect(),
-        // the open of a `keys` stream carries no arguments
-        LocalFnKind::Keys => vec![],
+        // the open of a `keys` stream carries no arguments, nor does a resume: its cursor goes beside them (CLT-77)
+        LocalFnKind::Keys | LocalFnKind::StreamResume => vec![],
         // a sink's open carries nothing, its items are asked one by one ([authorized_impl]); a slot's view gives
         // each request's payload to the hook itself
         LocalFnKind::Read
@@ -1338,7 +1381,9 @@ fn authorized_impl(
             LocalFnKind::Method => (quote! { Call }, vec![step(item, index)]),
             LocalFnKind::Read => (quote! { Read }, vec![step(item, index)]),
             LocalFnKind::Write => (quote! { Write }, vec![step(item, index)]),
-            LocalFnKind::Stream => (quote! { Stream }, vec![step(item, index)]),
+            LocalFnKind::Stream | LocalFnKind::StreamResume => {
+                (quote! { Stream }, vec![step(item, index)])
+            }
             // asked as the open a server sees, then each item as a write
             LocalFnKind::Sink => (quote! { Stream }, vec![step(item, index)]),
             // a server asks for observing at the level, whatever the request observes there

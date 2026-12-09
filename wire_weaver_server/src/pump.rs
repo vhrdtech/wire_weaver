@@ -17,11 +17,15 @@ use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 
 use futures_util::stream::Stream;
+use wire_weaver::call::Error as CallError;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
+use wire_weaver::stream::{Positioned, Session};
 use ww_client_server::StreamSideband;
+use ww_client_server::stream::StreamHead;
 use ww_stream::sink::SinkCredit;
 
 use crate::outbox::Outbox;
+use crate::positioned::{Heads, Position};
 use crate::sink::{SinkLimits, SinkPumpOf, SinkSession, SinkSource};
 use crate::sync::locked;
 
@@ -138,6 +142,8 @@ struct Inner<P: ?Sized, S: ?Sized> {
     /// The connection's sinks with a session or a credit, each a [SinkSession] of its item type; forgotten once
     /// idle.
     sinks: Vec<(PumpId, Box<S>)>,
+    /// Where each positioned pump is (CLT-77), kept after its items end until it is removed.
+    positions: Vec<(PumpId, Arc<Mutex<Position>>)>,
 }
 
 impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
@@ -149,6 +155,7 @@ impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
             changed: Vec::new(),
             watcher: None,
             sinks: Vec::new(),
+            positions: Vec::new(),
         }
     }
 }
@@ -212,6 +219,45 @@ impl Pumps {
             opened: false,
         });
         locked(&inner).add(id, pump);
+    }
+
+    /// Send the items of a counted or reliable stream from a local trait (CLT-77), opened or resumed in
+    /// `session`: each item with its head ([positioned](crate::positioned)), serialized by `ser` (the generated
+    /// `stream_data_ser().<name>(head, item, buf)`), `end`'s event when they end, as [add_ending](Self::add_ending).
+    /// [position](Self::position) follows them. A pump `id` already has is replaced.
+    pub fn add_positioned<T, S, F, E>(
+        &self,
+        id: PumpId,
+        session: &Session,
+        items: S,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        T: 'static,
+        S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + Send + 'static,
+        F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let position = Arc::new(Mutex::new(Position::of_session(session)));
+        let heads = Heads::new(items, position.clone());
+        let pump: Box<dyn Pump + Send> = Box::new(Items {
+            items: Some(Box::pin(heads) as Pin<Box<dyn Stream<Item = (StreamHead, T)> + Send>>),
+            ser: move |(head, item): &(StreamHead, T), buf: &mut [u8]| ser(head, item, buf),
+            end,
+        });
+        let mut inner = locked(&inner);
+        inner.add(id.clone(), pump);
+        inner.positions.push((id, position));
+    }
+
+    /// Where the positioned pump `id` is, None if there is none.
+    pub fn position(&self, id: &PumpId) -> Option<Position> {
+        self.0
+            .upgrade()
+            .and_then(|inner| locked(&inner).position(id))
     }
 
     /// The watches with an item since the last call, each once, in the order their first item came.
@@ -328,6 +374,43 @@ impl LocalPumps {
             opened: false,
         });
         inner.borrow_mut().add(id, pump);
+    }
+
+    /// Send the items of a positioned stream, as [Pumps::add_positioned] does, from a stream that need not be
+    /// `Send`.
+    pub fn add_positioned<T, S, F, E>(
+        &self,
+        id: PumpId,
+        session: &Session,
+        items: S,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        T: 'static,
+        S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + 'static,
+        F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let position = Arc::new(Mutex::new(Position::of_session(session)));
+        let heads = Heads::new(items, position.clone());
+        let pump: Box<dyn Pump> = Box::new(Items {
+            items: Some(Box::pin(heads) as Pin<Box<dyn Stream<Item = (StreamHead, T)>>>),
+            ser: move |(head, item): &(StreamHead, T), buf: &mut [u8]| ser(head, item, buf),
+            end,
+        });
+        let mut inner = inner.borrow_mut();
+        inner.add(id.clone(), pump);
+        inner.positions.push((id, position));
+    }
+
+    /// Where the positioned pump `id` is, as [Pumps::position] says.
+    pub fn position(&self, id: &PumpId) -> Option<Position> {
+        self.0
+            .upgrade()
+            .and_then(|inner| inner.borrow().position(id))
     }
 
     /// The watches with an item since the last call, as [Pumps::take_changed] gives them.
@@ -448,6 +531,14 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         self.added.retain(|(i, _)| i != id);
         self.running.retain(|(i, _)| i != id);
         self.changed.retain(|i| i != id);
+        self.positions.retain(|(i, _)| i != id);
+    }
+
+    fn position(&self, id: &PumpId) -> Option<Position> {
+        self.positions
+            .iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, p)| *locked(p))
     }
 
     fn poll_changed(&mut self, cx: &mut Context<'_>) -> Poll<()> {

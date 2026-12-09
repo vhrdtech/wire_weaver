@@ -13,7 +13,7 @@ documentation = "https://vhrdtech.github.io/wire_weaver"
 [features]
 default = ["std"]
 # build against std instead of no_std: boxed item streams (call::ItemStream) through futures-core, the
-# authorization hook (authorize) with the items' ww_self metadata
+# authorization hook (authorize) with the items' ww_self metadata, positioned stream items (stream::Positioned)
 std = [
     "dep:futures-channel",
     "dep:futures-core",
@@ -24,6 +24,7 @@ std = [
     "ww_trace_context/std",
     "dep:ww_self",
     "ww_self/std",
+    "dep:ww_si",
 ]
 # defmt formatting for the runtime's types
 defmt = [
@@ -52,6 +53,8 @@ ww_api = { workspace = true, default-features = false }
 ww_json = { workspace = true, optional = true }
 # the API model's metadata and effects of the items an authorization hook sees (authorize, std only)
 ww_self = { workspace = true, optional = true }
+# the device time of a positioned stream item (stream::Positioned, std only)
+ww_si = { workspace = true, optional = true, features = ["time"] }
 ww_trace_context = { workspace = true, default-features = false }
 ww_version = { workspace = true, default-features = false }
 

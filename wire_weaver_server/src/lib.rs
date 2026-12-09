@@ -47,6 +47,7 @@ pub mod local_socket;
 pub mod mount;
 pub mod opened;
 mod outbox;
+pub mod positioned;
 mod pump;
 mod server;
 mod serves;

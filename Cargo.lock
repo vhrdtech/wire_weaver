@@ -4114,6 +4114,7 @@ dependencies = [
  "futures-channel",
  "futures-lite",
  "serve_trait_api",
+ "serve_trait_feed_api",
  "serve_trait_gauge_api",
  "serve_trait_levels_api",
  "tests_common",
@@ -4130,6 +4131,14 @@ dependencies = [
 
 [[package]]
 name = "serve_trait_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
+ "ww_api",
+]
+
+[[package]]
+name = "serve_trait_feed_api"
 version = "0.1.0"
 dependencies = [
  "wire_weaver",
@@ -4592,6 +4601,7 @@ dependencies = [
 name = "streams_batched"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "streams_batched_api",
  "tests_common",
  "tokio",
@@ -4608,6 +4618,7 @@ dependencies = [
 name = "streams_batched_api"
 version = "0.1.0"
 dependencies = [
+ "wire_weaver",
  "ww_api",
  "ww_si",
 ]
@@ -5747,6 +5758,7 @@ dependencies = [
  "ww_api",
  "ww_json",
  "ww_self",
+ "ww_si",
  "ww_trace_context",
  "ww_version",
 ]

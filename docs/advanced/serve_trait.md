@@ -38,6 +38,7 @@ It gives the same report as the local lock.
 | property write | `set_x(&mut self, ..)`, calls `write_x` |
 | stream | the open calls the trait's function and adds the `ItemStream` as the connection's pump; the close removes it |
 | sink | the first write or the open calls the trait's function with an `ItemSource` fed by the host's writes; the close ends it ([Sinks](#sinks)) |
+| counted or reliable stream | the open and the resume call `<name>` and `<name>_resume`, answer with the session of the first item and add the rest as the connection's pump, each item with the head its position makes; a `Resend` calls `<name>_resume` again; the status says where the pump is |
 | observed property | `watch_x`, called when a host starts [[observing]]: adds `observe_x`'s stream as a watch of the connection's pumps ([Observing](#observing)) |
 | nested level | each of its handlers reaches the level through the accessors from the service, then calls the level's function |
 | array element | the element's index from the request, the array's index type through `TryFrom<u32>` |
@@ -114,8 +115,8 @@ to the service, and it implements `ServesSinks` besides `Serves`:
 `serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, [[owned]] arguments (`no_alloc = false`), calls and
 reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters and setters. Leave out those arguments.
 
-Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) are handlers written by
-hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
+Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) and batched streams
+(CLT-89) are handlers written by hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
 --receiver-model "_=shared"` prints their signatures. A [[mount]] slot's handlers, `get_<slot>_presence` and
 `<slot>_request`, are written by hand too ([Mount slots](in_process_levels.md#mount-slots)). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### ⚙️ Miscellaneous Tasks
+
+- `Run` and `rx::Cause` live in `wire_weaver::stream`; re-exported here, paths unchanged (CLT-77).
+
 ### 📚 Documentation
 
 - A README, crate-level docs, a comment on the `std` feature, and a fixed broken doc link in `RamRingError`'s docs.

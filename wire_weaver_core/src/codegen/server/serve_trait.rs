@@ -7,9 +7,11 @@
 //! by side, writes and stream opens take `&mut self` and run alone. A resource array's indices are checked through
 //! its `<array>_valid_indices`, an index the accessor refuses is answered `BadIndex`. A stream open registers the
 //! trait's item stream as a pump of the connection, named by the stream and the element's indices, whose end closes
-//! the client's stream; the client's close removes it. A sink's session is a call reading its items, run as a pump
-//! (CLT-76): its server implements `wire_weaver_server::ServesSinks` too. Items the traits leave out are handlers
-//! written by hand beside the generated ones.
+//! the client's stream; the client's close removes it. A counted or reliable stream's items come with positions
+//! (CLT-77): its open and resume answer with the session the trait's first item names, a `Resend` resumes it again,
+//! its status says where the pump is. A sink's session is a call reading its items, run as a pump (CLT-76): its
+//! server implements `wire_weaver_server::ServesSinks` too. Items the traits leave out, and batched streams, are
+//! handlers written by hand beside the generated ones.
 //!
 //! `level_forwards` is the per-level part: the path from the service to a level and the call of each of its
 //! functions, for any wrapper that forwards to a local implementation.
@@ -22,7 +24,7 @@ use crate::transform::CratePaths;
 use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::quote;
 use syn::Path;
-use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Multiplicity, TypeOwned};
+use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Delivery, Multiplicity, TypeOwned};
 
 /// What [gen_serve_trait] needs besides the API.
 pub struct ServeTraitConfig<'a> {
@@ -394,8 +396,24 @@ fn handler(
         }
         LocalFnKind::Stream => {
             let stream = item.kind.as_stream_fn().expect("a stream");
-            stream_handlers(api_bundle, level, f, cx_ty, stream.return_ty, None)
+            if stream.batched.is_some() {
+                // TODO(CLT-89): encode a trait's items into batches; until then written by hand
+                return quote! {};
+            }
+            if stream.delivery == Delivery::Plain {
+                stream_handlers(api_bundle, level, f, cx_ty, stream.return_ty, None)
+            } else {
+                let resume = level
+                    .local
+                    .fns
+                    .iter()
+                    .find(|g| g.kind == LocalFnKind::StreamResume && g.item == f.item)
+                    .expect("a counted or reliable stream has its resume");
+                positioned_handlers(api_bundle, level, f, resume, cx_ty, stream.return_ty)
+            }
         }
+        // with its stream's handlers
+        LocalFnKind::StreamResume => quote! {},
         LocalFnKind::IndexOf | LocalFnKind::Key | LocalFnKind::Keys => {
             keyed_handler(api_bundle, level, f, cx_ty)
         }
@@ -569,6 +587,158 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, b| {
         (hash ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
     })
+}
+
+/// The handlers of a counted or reliable stream (CLT-77) returning `return_ty` on its open: the open calls the trait's
+/// `<name>`, the resume its `<name>_resume`, each answering with the session the items start with and adding them as
+/// the connection's positioned pump; a `Resend` asks `<name>_resume` again from where the host wants; the close
+/// removes the pump, the status reads where it is.
+fn positioned_handlers(
+    api_bundle: &CodegenBundle,
+    level: &LevelForwards<'_>,
+    f: &LocalFn,
+    resume: &LocalFn,
+    cx_ty: &TokenStream,
+    return_ty: Option<&TypeOwned>,
+) -> TokenStream {
+    let item = &level.local.level.items[f.item];
+    let own = f.index.is_some();
+    let pump_id = pump_id(level, f, own);
+    let name = level.prefixed(&item.ident);
+    let ident = Ident::new(&name, Span::call_site());
+    let arg_defs = f.args.iter().map(|(n, t)| quote! { #n: #t });
+    let ser = level.serializer();
+    let item_ident = Ident::new(&item.ident, Span::call_site());
+    let end = Ident::new(&format!("{}_sideband", item.ident), Span::call_site());
+    let own_index = if own {
+        let position = level.depth;
+        quote! { index_chain[#position].get().0, }
+    } else {
+        quote! {}
+    };
+    let chain = level.chain_def(own);
+    let service = quote! { wire_weaver_server::Serves::service(self) };
+    let pumps = quote! { wire_weaver_server::Serves::pumps(self) };
+    // the items after their session, as the connection's pump; their end closes the client's stream
+    let add = quote! {
+        let ser = #ser;
+        #pumps.add_positioned(
+            #pump_id,
+            &session,
+            items,
+            move |head, item, buf| ser.#item_ident(#own_index head, item, buf).map(<[u8]>::len),
+            Some(move |buf: &mut [u8]| {
+                #ser
+                    .#end(#own_index ww_client_server::StreamSideband::Close, buf)
+                    .map(<[u8]>::len)
+            }),
+        );
+    };
+    let failed = quote! { wire_weaver::RpcResult::Failed(wire_weaver::Failure::from(e)) };
+    let reach = level.reach(service.clone(), &failed);
+    let call = level.call(f, quote! { cx.call() }, &failed);
+    let started = |answer: TokenStream| {
+        quote! {
+            match wire_weaver_server::positioned::first_session(items).await {
+                Ok((session, items)) => {
+                    #add
+                    wire_weaver::RpcResult::Ready(#answer)
+                }
+                Err(e) => #failed,
+            }
+        }
+    };
+    let (output, open) = match return_ty {
+        None => {
+            let start = started(quote! { (Some(session), ()) });
+            (
+                quote! { () },
+                quote! {
+                    let opened = { #reach #call };
+                    match opened {
+                        Ok(items) => #start,
+                        Err(e) => #failed,
+                    }
+                },
+            )
+        }
+        Some(return_ty) => {
+            let (output, _) = handler_output(api_bundle, Some(return_ty));
+            let start = started(quote! { (Some(session), Ok(value)) });
+            (
+                output,
+                quote! {
+                    let opened = { #reach #call };
+                    match opened {
+                        Ok(Ok((value, items))) => #start,
+                        Ok(Err(api)) => wire_weaver::RpcResult::Ready((None, Err(wire_weaver::Error::Api(api)))),
+                        Err(e) => #failed,
+                    }
+                },
+            )
+        }
+    };
+    let resume_call = level.call(resume, quote! { cx.call() }, &failed);
+    let resumed = started(quote! { session });
+    let resume_ident = Ident::new(&format!("resume_{name}"), Span::call_site());
+    let close = Ident::new(&format!("close_{name}"), Span::call_site());
+    let sideband = Ident::new(&format!("sideband_{name}"), Span::call_site());
+    let status = Ident::new(&format!("status_{name}"), Span::call_site());
+    // a Resend has no answer: a failure leaves the stream as it was
+    let no_answer = quote! { None };
+    let resend_reach = level.reach(service, &no_answer);
+    let resend_call = level.call(resume, quote! { cx.call() }, &no_answer);
+    quote! {
+        async fn #ident(
+            &mut self,
+            cx: #cx_ty,
+            #chain
+            #(#arg_defs),*
+        ) -> wire_weaver::RpcResult<(Option<wire_weaver::stream::Session>, #output)> {
+            #open
+        }
+
+        async fn #resume_ident(
+            &mut self,
+            cx: #cx_ty,
+            #chain
+            cursor: wire_weaver::stream::Cursor,
+        ) -> wire_weaver::RpcResult<wire_weaver::stream::Session> {
+            let resumed = { #reach #resume_call };
+            match resumed {
+                Ok(items) => #resumed,
+                Err(e) => #failed,
+            }
+        }
+
+        async fn #close(&mut self, _cx: #cx_ty, #chain) {
+            #pumps.remove(#pump_id);
+        }
+
+        async fn #sideband(
+            &mut self,
+            cx: #cx_ty,
+            #chain
+            sideband: ww_client_server::StreamSideband,
+        ) -> Option<ww_client_server::StreamSideband> {
+            // the host wants the items from `from` again: from the implementation, in the same session
+            let ww_client_server::StreamSideband::Resend { from, .. } = sideband else {
+                return None;
+            };
+            let cursor = #pumps.position(&#pump_id)?.resend_from(from.0);
+            let resumed = { #resend_reach #resend_call };
+            if let Ok(items) = resumed
+                && let Ok((session, items)) = wire_weaver_server::positioned::first_session(items).await
+            {
+                #add
+            }
+            None
+        }
+
+        async fn #status(&mut self, _cx: #cx_ty, #chain) -> ww_client_server::stream::StreamStatus {
+            wire_weaver_server::positioned::status(#pumps.position(&#pump_id))
+        }
+    }
 }
 
 /// The write and sideband handlers of the sink `f`, and `credit_<name>` of a credit sink (CLT-76): each session

@@ -190,6 +190,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`series_api`](tests/series_api) | runtime | Series<T> (SW-60) of numbers in every position of an API: arguments, returns, fields, properties, streams |
 | [`serve_trait`](tests/serve_trait) | runtime | Tests of a server generated with serve_trait (SRV-49): requests forwarded to the local trait |
 | [`serve_trait_api`](tests/serve_trait_api) | runtime | Test API of a server generated with serve_trait (SRV-49), exercised by tests/serve_trait |
+| [`serve_trait_feed_api`](tests/serve_trait_feed_api) | runtime | Test API of counted and reliable streams in a local trait (CLT-77), used by tests/serve_trait |
 | [`serve_trait_gauge_api`](tests/serve_trait_gauge_api) | runtime | Test API of a level defined in a crate of its own, with its local trait (CLT-58), used by tests/serve_trait |
 | [`serve_trait_levels_api`](tests/serve_trait_levels_api) | runtime | Test API of a server generated with serve_trait for nested levels and resource arrays (CLT-58), exercised by tests/serve_trait |
 | [`settings`](examples/settings) | runtime | Two settings kept across a reboot by ww_settings on a simulated flash |

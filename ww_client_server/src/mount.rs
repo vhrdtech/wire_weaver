@@ -33,7 +33,7 @@ pub enum MountAnswer<'r> {
     /// The request was sent on: the backend's reply, events and stream items reach the client later, under the
     /// request's seq.
     Forwarded,
-    /// The backend answered at once: its reply, a whole [Event](crate::Event) under the request's seq, is the
+    /// The backend answered at once: its reply, a whole [Event] under the request's seq, is the
     /// request's own reply. It needs no room among the server's events, so it can be as long as a reply can.
     Replied(&'r [u8]),
 }

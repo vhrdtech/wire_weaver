@@ -217,6 +217,11 @@ pub struct RequestContext {
     /// [forwarded](crate::forwarded).
     #[default = None]
     pub forwarded_for: Option<forwarded::ForwardedPeer>,
+    /// The application's principal a mount forwarder's authorization hook ran the request for (SRV-95): the person
+    /// who approved an agent's call there. A server takes it only from a connection it trusts to forward, as
+    /// [forwarded_for](Self::forwarded_for).
+    #[default = None]
+    pub principal: Option<forwarded::ForwardedPrincipal>,
 }
 
 /// Path to a resource.
@@ -628,7 +633,12 @@ pub enum ErrorKind<'i> {
     /// [ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Feature `std`, as
     /// a device never sends it.
     #[cfg(feature = "std")]
-    Denied = 19,
+    Denied {
+        /// Why, as the hook said it (SRV-94): at most `wire_weaver::authorize::DENY_REASON_BYTES_MAX` bytes, a line
+        /// for the person or agent that asked. A client of w2.1 skips it.
+        #[default = None]
+        reason: Option<&'i str>,
+    } = 19,
     /// The request's deadline ([RequestContext::deadline]) ran out before it was answered: a host server dropped
     /// it, queued or running (SRV-47).
     #[cfg(feature = "std")]
@@ -765,7 +775,7 @@ impl<'i> ErrorKind<'i> {
     /// every client of this line reads.
     const fn added(&self) -> Option<(&'static str, WireVersion)> {
         match self {
-            ErrorKind::Denied => Some(("denied", CONTEXT_SINCE)),
+            ErrorKind::Denied { .. } => Some(("denied", CONTEXT_SINCE)),
             ErrorKind::DeadlineExceeded => Some(("deadline exceeded", CONTEXT_SINCE)),
             ErrorKind::Cancelled => Some(("cancelled", CONTEXT_SINCE)),
             ErrorKind::Internal => Some(("internal error", CONTEXT_SINCE)),
@@ -848,7 +858,9 @@ impl Error<'_> {
             ErrorKind::StreamNoSession => ErrorKindOwned::StreamNoSession,
             ErrorKind::StreamStoreFailed => ErrorKindOwned::StreamStoreFailed,
             ErrorKind::Overloaded => ErrorKindOwned::Overloaded,
-            ErrorKind::Denied => ErrorKindOwned::Denied,
+            ErrorKind::Denied { reason } => ErrorKindOwned::Denied {
+                reason: reason.map(str::to_owned),
+            },
             ErrorKind::DeadlineExceeded => ErrorKindOwned::DeadlineExceeded,
             ErrorKind::Cancelled => ErrorKindOwned::Cancelled,
             ErrorKind::Internal => ErrorKindOwned::Internal,
@@ -1180,6 +1192,7 @@ mod tests {
             trace: None,
             deadline: Some(ww_si::Millis::new(UNib32(250))),
             forwarded_for: None,
+            principal: None,
         };
         for (i, path_kind) in kinds.into_iter().enumerate() {
             for context in [None, Some(RefBox::new(&context))] {
@@ -1257,6 +1270,7 @@ mod tests {
             }),
             deadline: Some(ww_si::Millis::new(UNib32(250))),
             forwarded_for: None,
+            principal: Some(forwarded::ForwardedPrincipal(0x5eed_0000_0000_0007)),
         };
         let request = Request {
             seq: UVlq32Backfill(0),

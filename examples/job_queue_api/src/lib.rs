@@ -6,6 +6,9 @@ use ww_si::prefix::One;
 use ww_si::units::Item;
 use ww_si::{Fixed, Range};
 
+// SOURCE_BUNDLE: this crate's model with exact_units' definitions in-line, which its introspection data leaves out
+source_bundle!();
+
 ww_si::unit! {
     /// A printed page, a counted base of this crate.
     pub struct Page = "page", base;

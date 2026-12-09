@@ -242,6 +242,7 @@ wire_line_api = { layer = "runtime", no_std = true }
 wire_line_fixture_api = { layer = "runtime", no_std = true }
 wire_line_old_api = { layer = "runtime", no_std = true }
 wire_weaver = { layer = "runtime", no_std = true }
+wire_weaver_benchmarks = { layer = "runtime" }
 wire_weaver_cli = { layer = "runtime" }
 wire_weaver_client = { layer = "runtime", unsafe = true }
 wire_weaver_client_benchmarks = { layer = "runtime" }

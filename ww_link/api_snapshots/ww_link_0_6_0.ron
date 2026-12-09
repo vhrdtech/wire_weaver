@@ -1,7 +1,7 @@
 // ww_link 0.6.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: b2c66d064d8fb87892b834889e3334a0d9b3788561755267857cde90c94938f8
-(magic: 2837124336, ww_self_version: (major: 0, minor: 8, patch: 0), root: (docs: [
+// shrink_wrap sha256: 0593cf6129cf914670ce4660f8e4a974a707a1e61d1a03134ce16fad82d303f4
+(magic: 2837124336, ww_self_version: (major: 0, minor: 9, patch: 0), root: (docs: [
     "WireWeaver link layer: message kinds and their payloads carried over [ww_framer] frames.",
     "",
     "This crate is sans-IO and `no_std`: it only knows how to encode a [Message] into framer",

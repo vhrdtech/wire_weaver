@@ -7,6 +7,7 @@
 ### 🚀 Features
 
 - `dispatch::ObserveFailed`, `failure_error`, `err_seq::OBSERVE_WATCH`: an observe request refused by a local trait's error (CLT-58).
+- `RequestContext::principal`, `forwarded::ForwardedPrincipal`: a forwarder passes on whom its hook let a request run for (SRV-95).
 - `Request::peek_is_global`, `dispatch::version_compatible`: tell a global path without decoding the request (SRV-82).
 - `MountPrefix::rewrite` returns the event's seq, path and whether it ends or closes; `forwarded::forwarded_context` (SRV-81).
 - `mount::PathStore`, `PathArray<N>`, `MountRequest::prefix_in`: mount prefix rewrite in `no_std` without a heap (SRV-80).
@@ -26,6 +27,9 @@
 
 ### ⚠️ Breaking
 
+- `ErrorKind::Denied` holds an optional `reason`; without one it encodes one byte more (EVO-96, SRV-94).
+- `forwarded::forwarded_context` takes the principal to pass on (SRV-95).
+- `target::Target` borrows the request and has `payload`: a call's arguments, a write's value, a sink item (SRV-93).
 - `mount::MountPrefix<S>` is generic over its `PathStore`: `MountPrefix::new(vec)` is `MountPrefix::from_vec(vec)`, `join` returns `Result<&[ResourceIndex], _>` (SRV-80).
 - `mount::RewriteError::PathTooLong`: a joined path past a `PathArray`'s capacity (SRV-80).
 - `target::Access`, `Place` and `TraitRef` are `wire_weaver::authorize`'s, re-exported at the same paths (SRV-72).

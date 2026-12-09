@@ -387,6 +387,18 @@ impl Error {
         }
     }
 
+    /// Why the server's authorization hook denied the request (SRV-94), when it said ([ErrorKindOwned::Denied]): the
+    /// server's text, to escape before a terminal shows it.
+    pub fn deny_reason(&self) -> Option<&str> {
+        match self {
+            Error::RemoteError(e) => match &e.kind {
+                ErrorKindOwned::Denied { reason } => reason.as_deref(),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// [wire_weaver::call::ErrorKind]: an error converts into a [wire_weaver::call::Error] of this kind, kept whole as
     /// its cause.
     pub fn call_kind(&self) -> CallErrorKind {
@@ -415,7 +427,7 @@ impl Error {
                 | Remote::StreamStoreFailed
                 | Remote::Unknown(_) => CallErrorKind::Internal,
                 Remote::Overloaded => CallErrorKind::Overloaded,
-                Remote::Denied => CallErrorKind::Denied,
+                Remote::Denied { .. } => CallErrorKind::Denied,
                 Remote::DeadlineExceeded => CallErrorKind::DeadlineExceeded,
                 Remote::Cancelled => CallErrorKind::Cancelled,
                 Remote::Internal => CallErrorKind::Internal,
@@ -465,11 +477,22 @@ impl Error {
 
 /// The client's error as the light error of local traits, kept whole as its cause (downcast it back with
 /// [wire_weaver::call::Error::cause]); a common error the device answered with is
-/// [call::Error::common](wire_weaver::call::Error::common), the common error its cause.
+/// [call::Error::common](wire_weaver::call::Error::common), the common error its cause, and a denial is a
+/// [Denied](wire_weaver::authorize::Denied) with the server's reason, as in the same process
+/// ([deny_reason](wire_weaver::call::Error::deny_reason)).
 impl From<Error> for wire_weaver::call::Error {
     fn from(e: Error) -> Self {
         if let Some(c) = e.common() {
             return wire_weaver::call::Error::common(c.clone());
+        }
+        if let Error::RemoteError(remote) = &e
+            && let ErrorKindOwned::Denied { reason } = &remote.kind
+        {
+            let denied = match reason {
+                Some(reason) => wire_weaver::authorize::Denied::because(reason.clone()),
+                None => wire_weaver::authorize::Denied::new(),
+            };
+            return wire_weaver::call::Error::from(denied);
         }
         wire_weaver::call::Error::new(e.call_kind(), e)
     }

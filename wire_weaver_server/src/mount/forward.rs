@@ -176,7 +176,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         let mut sent = request.request.clone();
         let context = front
             .reads_context
-            .then(|| forwarded_context(call.peer, request.request))
+            .then(|| forwarded_context(call.peer, call.principal, request.request))
             .flatten();
         // an older reader takes the context's flag for a reserved bit
         sent.context = context.as_ref().map(RefBox::new);
@@ -497,9 +497,9 @@ mod tests {
     use super::*;
     use std::net::SocketAddr;
     use wire_weaver::shrink_wrap::UNib32;
-    use wire_weaver::{Peer, PeerKey, TraceContext, TraceFlags, TraceId};
+    use wire_weaver::{Peer, PeerKey, Principal, TraceContext, TraceFlags, TraceId};
     use ww_client_server::RequestContext;
-    use ww_client_server::forwarded::ForwardedPeer;
+    use ww_client_server::forwarded::{ForwardedPeer, ForwardedPrincipal};
     use ww_client_server::ww_si::Millis;
 
     fn request<'a>(context: Option<&'a RequestContext>) -> Request<'a> {
@@ -513,7 +513,7 @@ mod tests {
     }
 
     fn sent_for(call: &CallContext, request: &Request<'_>) -> Option<RequestContext> {
-        forwarded_context(call.peer, request)
+        forwarded_context(call.peer, call.principal, request)
     }
 
     /// The backend hears who the client is from this server, never from the client: a name it put in its own
@@ -531,10 +531,18 @@ mod tests {
             trace: Some(trace),
             deadline: Some(Millis::new(UNib32(250))),
             forwarded_for: ForwardedPeer::from_peer(Peer::Key(PeerKey([9; 32]))),
+            principal: Some(ForwardedPrincipal(9)),
         };
         let sent = sent_for(&call, &request(Some(&forged))).expect("a context");
         assert_eq!(sent.forwarded_for.map(ForwardedPeer::to_peer), Some(phone));
         assert_eq!((sent.trace, sent.deadline), (forged.trace, forged.deadline));
+        // the principal is the one this server's hook named, never the client's (SRV-95)
+        assert_eq!(sent.principal, None);
+        let approved = sent_for(&call.with_principal(Principal(7)), &request(Some(&forged)));
+        assert_eq!(
+            approved.and_then(|sent| sent.principal),
+            Some(ForwardedPrincipal(7))
+        );
 
         // a client the front's transport knows nothing of is named so: never left to be the front's own
         let unknown = sent_for(&CallContext::new(3), &request(None)).expect("a context");

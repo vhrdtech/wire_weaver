@@ -637,6 +637,12 @@ short = "The scale in front of a unit: milli, kilo, kibi. A value may carry its 
 chapter = "../std_library/prefixes/"
 
 [[term]]
+name = "principal"
+forms = ["principals"]
+short = "Whom a request runs for, as an authorization hook named it with `Verdict::AllowFor`: an application's number, such as the person who approved the call; the peer stays who sent it."
+chapter = "../advanced/service_access/#why-and-for-whom"
+
+[[term]]
 name = "property"
 forms = ["properties"]
 short = "An item of an API trait holding a value that a host can read, write and observe."

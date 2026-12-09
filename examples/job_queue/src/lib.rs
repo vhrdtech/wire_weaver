@@ -13,7 +13,7 @@ pub mod serve;
 use job_queue_api::{JobId, Pages, Queued};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard};
-use wire_weaver::{ConnectionId, Uid};
+use wire_weaver::{ConnectionId, Principal, Uid};
 use wire_weaver_server::Fanout;
 use ww_si::Fixed;
 
@@ -36,6 +36,8 @@ struct State {
     paused: bool,
     /// The connections that hold the queue.
     holds: Vec<ConnectionId>,
+    /// Who the hook let clear the queue last.
+    cleared_by: Option<Principal>,
 }
 
 struct Job {
@@ -61,6 +63,7 @@ impl Queue {
                 next_id: 1,
                 jobs: VecDeque::new(),
                 paused: false,
+                cleared_by: None,
                 holds: vec![],
             }),
             paused_changed: Fanout::new(1),
@@ -99,9 +102,16 @@ impl Queue {
         Ok(())
     }
 
-    /// Removes every waiting job.
-    pub fn clear(&self) {
-        self.state().jobs.clear();
+    /// Removes every waiting job, for `by`: the principal the hook named, if any.
+    pub fn clear(&self, by: Option<Principal>) {
+        let mut state = self.state();
+        state.jobs.clear();
+        state.cleared_by = by;
+    }
+
+    /// Who the queue was cleared for last.
+    pub fn cleared_by(&self) -> Option<Principal> {
+        self.state().cleared_by
     }
 
     /// How many jobs and pages wait.

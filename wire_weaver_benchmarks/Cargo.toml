@@ -1,0 +1,24 @@
+[package]
+name = "wire_weaver_benchmarks"
+version = "0.1.0"
+description = "Benchmarks of wire_weaver: what the authorization hook costs a call in the same process"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "authorize_bench"
+path = "src/main.rs"
+
+[dependencies]
+door_lock.workspace = true
+door_lock_api.workspace = true
+futures-lite.workspace = true
+wire_weaver = { workspace = true, features = ["json"] }
+ww_self = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

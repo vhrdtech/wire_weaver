@@ -5,6 +5,9 @@
 ### 🚀 Features
 
 - `Pumps::watch`, `take_changed`, `changed`: streams that mark a pump changed, for observing through a local trait (CLT-58).
+- A refused request's answer carries the hook's reason, left out when too long for the client (SRV-94).
+- Handlers see the principal the hook named; mounts forward it, and only trusted forwarders' principals are read (SRV-95).
+- The authorization hook sees each request's payload, borrowed from the request, also below a mount slot (SRV-93).
 - `local_socket::peer_of` on Windows: a named pipe's client is `Peer::Windows` with its account, no longer `Peer::Unknown` (SRV-71).
 - `udp::TokioReadiness::new` watches a UDP socket for a program that serves it itself (DOC-17).
 - The authorization hook sees items and effects below a mount slot, from the backend's learned API (SRV-79).

@@ -557,7 +557,9 @@ pub fn failure_error(err_seq: u32, failure: &Failure) -> Error<'_> {
         }
         let kind = match failure.error().kind() {
             K::Unimplemented => ErrorKind::Unimplemented,
-            K::Denied => ErrorKind::Denied,
+            K::Denied => ErrorKind::Denied {
+                reason: failure.error().deny_reason(),
+            },
             K::DeadlineExceeded => ErrorKind::DeadlineExceeded,
             K::Cancelled => ErrorKind::Cancelled,
             K::Overloaded => ErrorKind::Overloaded,

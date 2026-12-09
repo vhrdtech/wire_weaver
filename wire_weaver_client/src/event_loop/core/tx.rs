@@ -266,6 +266,7 @@ fn with_context(
         trace,
         deadline: Some(ww_client_server::ww_si::Millis::new(UNib32(millis))),
         forwarded_for: None,
+        principal: None,
     }));
     if let Ok(bytes) = owned.to_ww_bytes_owned() {
         *request = bytes;

@@ -1,18 +1,22 @@
 //! The queue served to several clients at once: who asked, observing, streams, holds, the policy and the
 //! listeners.
 
-use crate::access::Question;
+use crate::access::{AT_THE_PC, Question};
 use crate::client::QueueClient;
 use crate::serve::{self, MESSAGE_LEN_MAX};
 use crate::*;
 use job_queue_api::{QueueError, UserId};
 use std::future::Future;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
+use wire_weaver::authorize::{Denied, PayloadText, Resource, Verdict, from_fn};
 use wire_weaver::call::ErrorKind;
-use wire_weaver::{Gid, Peer};
+use wire_weaver::{CallContext, Gid, Peer};
 use wire_weaver_client::CallError;
+use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
+use ww_self::Effects;
 
 /// Waits for `f`, failing the test after 10 s instead of hanging it.
 async fn soon<T>(what: &str, f: impl Future<Output = T>) -> T {
@@ -210,10 +214,12 @@ async fn the_network_only_reads() {
     assert_eq!(denied.call_kind(), ErrorKind::Denied);
     let denied = client.write_paused(true).write().await.unwrap_err();
     assert_eq!(denied.call_kind(), ErrorKind::Denied);
+    assert_eq!(denied.deny_reason(), Some("only reads over the network"));
 }
 
 // --8<-- [start:approval]
-/// Clearing the queue waits for the person at the PC: a no is `Denied`, a yes clears it.
+/// Clearing the queue waits for the person at the PC: a no is `Denied` with the hook's reason, a yes clears it for
+/// the person who approved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn book_output_clearing_waits_for_the_person() {
     let queue = Queue::new();
@@ -235,14 +241,69 @@ async fn book_output_clearing_waits_for_the_person() {
             question.answer.send(approve).unwrap();
         };
         let (cleared, ()) = tokio::join!(client.clear().call(), person);
-        match approve {
-            false => assert_eq!(cleared.unwrap_err().call_kind(), ErrorKind::Denied),
-            true => cleared.unwrap(),
+        match cleared {
+            Err(denied) => {
+                assert_eq!(denied.call_kind(), ErrorKind::Denied);
+                seen.push(format!("  {}", denied.deny_reason().unwrap_or("-")));
+            }
+            Ok(()) => seen.push(format!("  cleared for {:?}", queue.cleared_by())),
         }
     }
     assert_eq!(queue.queued().jobs.get(), 0);
+    assert_eq!(queue.cleared_by(), Some(AT_THE_PC));
     // --8<-- [end:approval]
     book_outputs::check("job_queue/approval.txt", &(seen.join("\n") + "\n"));
+}
+
+// --8<-- [start:arguments]
+/// A hook that writes down what each edit carries, read by the API's model: a call's arguments, a property's new
+/// value. A payload it can't read is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn book_output_the_hook_reads_the_arguments() {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let written = log.clone();
+    let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+        if !resource.effects().contains(Effects::EDIT) {
+            return Verdict::Allow;
+        }
+        let item = resource.item().map_or("?", |step| step.ident);
+        let carries = match resource.payload_text(48) {
+            Ok(Some(PayloadText { text, cut: false })) => text,
+            Ok(Some(PayloadText { text, cut: true })) => text + "...",
+            Ok(None) => String::new(),
+            Err(_) => return Verdict::Deny(Denied::new()),
+        };
+        written.lock().unwrap().push(format!("{item} {carries}"));
+        Verdict::Allow
+    });
+    // --8<-- [end:arguments]
+    tests_common::api!(crate::backend::api_impl).seed();
+    let (_stop, stopped) = stop();
+    let listener =
+        InProcessListener::new("job_queue/arguments", MESSAGE_LEN_MAX).with_peer(user(1000));
+    let queue = Queue::new();
+    tokio::spawn(async move {
+        wire_weaver_server::Server::new(TokioClock::new())
+            .authorize(hook, Some(crate::backend::api_model()))
+            .serve(
+                crate::backend::link(),
+                listener,
+                serve::make(queue),
+                stopped,
+            )
+            .await
+    });
+    let client = connect("job_queue/arguments").await;
+    client
+        .submit("report".into(), pages(12))
+        .call()
+        .await
+        .unwrap();
+    let long = "the quarterly report with every appendix".to_owned();
+    client.submit(long, pages(140)).call().await.unwrap();
+    client.write_paused(true).write().await.unwrap();
+    let log = log.lock().unwrap().join("\n") + "\n";
+    book_outputs::check("job_queue/arguments.txt", &log);
 }
 
 /// Connections as tasks serve as `serve` does.

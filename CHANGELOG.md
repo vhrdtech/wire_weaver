@@ -14,6 +14,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Local traits observe `+observe` properties as item streams, served by `serve_trait` (CLT-58); see `wire_weaver_core`.
 - `disconnect().asynch()` also waits for the connection's clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - `ww_json::Codec::scaled` writes quantities in the largest exact prefix, `"12.345 s"` (INT-19); see `ww_json`, `ww_quantity`.
+- Breaking: refusals carry the hook's reason; the hook names whom a request runs for (SRV-94, SRV-95, EVO-96); see `wire_weaver`.
+- An authorization hook sees and renders a request's arguments, in process and through mounts (SRV-93); see `wire_weaver`.
 - Book: a comparison page on packing messages into packets, with framing rows on each comparison page (DOC-22).
 - Book: each comparison page and the at-a-glance page compare sending several items in one request (DOC-22).
 - Book: comparisons of timeouts, cancel, flow control, metadata, languages and maturity; an at-a-glance page; Zenoh against Chorus (DOC-22).

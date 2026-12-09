@@ -7,12 +7,13 @@ use serve_trait_levels_api::{
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
 use wire_weaver::authorize::{
-    Access, Authorize, Authorized, Denied, Pending, Resource, Verdict, from_fn,
+    Access, Authorize, Authorized, Denied, PayloadKind, PayloadText, Pending, Resource, Verdict,
+    from_fn,
 };
 use wire_weaver::call::{CallError, Error, ErrorKind};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned as _;
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver::{CallContext, ValidIndicesOwned};
+use wire_weaver::{CallContext, Principal, ValidIndicesOwned};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::{Connection, Server};
@@ -273,9 +274,14 @@ async fn pumps_of_array_elements() {
     assert_eq!(second, [Level(10), Level(20)]);
 }
 
-/// What an authorization hook was asked: the access, the path and each step's name, index, effects and whether it
-/// has metadata.
-type Asked = (Access, Vec<u32>, Vec<(String, Option<u32>, u32, bool)>);
+/// What an authorization hook was asked: the access, the path, each step's name, index, effects and whether it has
+/// metadata, and the payload's bytes.
+type Asked = (
+    Access,
+    Vec<u32>,
+    Vec<(String, Option<u32>, u32, bool)>,
+    Option<(PayloadKind, Vec<u8>)>,
+);
 
 /// A hook that lets everything through and records what it was asked.
 #[derive(Default)]
@@ -297,7 +303,13 @@ impl Authorize for Recorder {
             })
             .collect();
         let path = resource.path.unwrap_or_default().to_vec();
-        self.0.lock().unwrap().push((resource.access, path, steps));
+        let payload = resource
+            .payload
+            .map(|p| (p.kind(), p.bytes().unwrap().into_owned()));
+        self.0
+            .lock()
+            .unwrap()
+            .push((resource.access, path, steps, payload));
         Verdict::Allow
     }
 }
@@ -309,7 +321,8 @@ fn api_model() -> Arc<ww_self::ApiBundleOwned> {
 }
 
 /// A call through `Authorized` asks the hook what the server asks it for the same call from a client: the same
-/// access, path (indices included) and steps, with the effects and metadata of the model (SRV-72).
+/// access, path (indices included) and steps, with the effects and metadata of the model (SRV-72), and the same
+/// payload bytes (SRV-93).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn authorized_calls_ask_what_a_server_asks() {
     let local = Arc::new(Recorder::default());
@@ -332,7 +345,7 @@ async fn authorized_calls_ask_what_a_server_asks() {
     let reached = |ident: &str| {
         local
             .iter()
-            .any(|(_, _, steps)| steps.iter().any(|s| s.0 == ident))
+            .any(|(_, _, steps, _)| steps.iter().any(|s| s.0 == ident))
     };
     for ident in [
         "desk", "unit", "channel", "index_of", "key", "keys", "gauge", "slot", "feed",
@@ -341,7 +354,7 @@ async fn authorized_calls_ask_what_a_server_asks() {
     }
     let gain = local
         .iter()
-        .find(|(_, _, steps)| steps.last().is_some_and(|s| s.0 == "gain"))
+        .find(|(_, _, steps, _)| steps.last().is_some_and(|s| s.0 == "gain"))
         .unwrap();
     assert_eq!(gain.0, Access::Call);
     assert_eq!(
@@ -349,23 +362,72 @@ async fn authorized_calls_ask_what_a_server_asks() {
         [Some(1), Some(1), None]
     );
     assert_eq!(gain.2[2].2, Effects::EDIT.bits());
+    // the payloads: a method's arguments, a property's value, a stream function's arguments, a key
+    for kind in [PayloadKind::Args, PayloadKind::Value] {
+        assert!(
+            local
+                .iter()
+                .any(|a| a.3.as_ref().is_some_and(|p| p.0 == kind && !p.1.is_empty())),
+            "no {kind:?} payload: {local:#?}"
+        );
+    }
+    let reads = local.iter().filter(|a| a.0 == Access::Read);
+    assert!(reads.clone().count() > 0, "a read was asked");
+    for read in reads {
+        assert_eq!(read.3, None, "a read carries nothing");
+    }
 }
 
-/// A hook that denies a call stops it before the implementation; a pending one holds it until its answer, and a
-/// dropped call withdraws the question.
+/// A hook of `Authorized` given the API's model renders a call's payload as ww_json text: a method's arguments
+/// and a property write's value, cut at the length it asks for (SRV-93).
+#[tokio::test]
+async fn authorized_calls_render_their_payload() {
+    let texts = Arc::new(Mutex::new(Vec::new()));
+    let seen = texts.clone();
+    let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+        if resource.access != Access::Read {
+            let whole = resource.payload_text(1024).unwrap();
+            let cut = resource.payload_text(4).unwrap();
+            seen.lock().unwrap().push((whole, cut));
+        }
+        Verdict::Allow
+    });
+    let plant = Authorized::new(LocalPlant::default(), hook).with_api(api_model());
+    let cx = &CallContext::local();
+    let desk = Plant::desk(&plant);
+    desk.ping(cx, Level(3)).await.unwrap();
+    desk.write_lamp(cx, Level(7)).await.unwrap();
+    let text = |text: &str, cut| {
+        Some(PayloadText {
+            text: text.to_owned(),
+            cut,
+        })
+    };
+    assert_eq!(
+        *texts.lock().unwrap(),
+        [
+            (text(r#"{"n":3}"#, false), text(r#"{"n""#, true)),
+            (text("7", false), text("7", false)),
+        ]
+    );
+}
+
+/// A hook that denies a call stops it before the implementation, with its reason; a pending one holds it until its
+/// answer, which names who the call runs for, and a dropped call withdraws the question.
 #[tokio::test]
 async fn authorized_calls_are_denied_or_wait_for_an_answer() {
+    const APPROVER: Principal = Principal(42);
     let (questions, mut asked) = futures_channel::mpsc::unbounded::<oneshot::Sender<bool>>();
     let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
         match (resource.access, resource.item().map(|s| s.ident)) {
-            (Access::Write, _) => Verdict::Deny,
+            (Access::Write, _) => Verdict::Deny(Denied::because("the lamp is read-only")),
             (Access::Call, Some("ping")) => {
                 let (answer, answered) = oneshot::channel();
                 questions.unbounded_send(answer).unwrap();
                 Verdict::Pending(Pending::new(async move {
                     match answered.await {
-                        Ok(true) => Ok(()),
-                        _ => Err(Denied),
+                        Ok(true) => Verdict::AllowFor(APPROVER),
+                        _ => Verdict::Deny(Denied::because("the person said no")),
                     }
                 }))
             }
@@ -377,6 +439,8 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
     let desk = Plant::desk(&plant);
     let denied = desk.write_lamp(cx, Level(7)).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::Denied);
+    // the hook's reason, as a remote client gets it (SRV-94)
+    assert_eq!(denied.deny_reason(), Some("the lamp is read-only"));
     assert_eq!(
         desk.read_lamp(cx).await.unwrap(),
         Level(0),
@@ -394,9 +458,18 @@ async fn authorized_calls_are_denied_or_wait_for_an_answer() {
         let (answered, ()) = tokio::join!(desk.ping(cx, Level(3)), person);
         match approve {
             true => assert_eq!(answered.unwrap(), Level(4)),
-            false => assert_eq!(answered.unwrap_err().kind(), ErrorKind::Denied),
+            false => {
+                let denied = answered.unwrap_err();
+                assert_eq!(denied.kind(), ErrorKind::Denied);
+                assert_eq!(denied.deny_reason(), Some("the person said no"));
+            }
         }
     }
+    // the approved ping ran for the approver the hook named (SRV-95), the denied one never ran
+    assert_eq!(
+        *plant.inner().desk.pinged_for.lock().unwrap(),
+        [Some(APPROVER)]
+    );
     // a call dropped while it waits withdraws its question
     {
         let mut call = std::pin::pin!(desk.ping(cx, Level(1)));

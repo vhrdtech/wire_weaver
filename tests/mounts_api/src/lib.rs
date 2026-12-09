@@ -21,7 +21,7 @@ mod local {
     wire_weaver::ww_codegen!(crate::Tv, local_trait = "Tv");
 }
 #[cfg(feature = "local")]
-pub use local::{Tv as LocalTv, TvDyn};
+pub use local::{Tv as LocalTv, TvByPath, TvDyn};
 
 /// `TvNotSend`, the same without `Send`.
 #[cfg(feature = "local")]

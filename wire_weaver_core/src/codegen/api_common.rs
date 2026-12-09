@@ -19,10 +19,13 @@ pub fn args_struct_ident(method: &str, no_alloc: bool) -> Ident {
     )
 }
 
+/// The structs a level's methods' and stream functions' arguments are serialized through, the structs and their
+/// fields `vis`.
 pub fn args_structs(
     api_bundle: &CodegenBundle,
     api_level: &ApiLevelOwned,
     no_alloc: bool,
+    vis: &TokenStream,
 ) -> TokenStream {
     let mut defs = TokenStream::new();
     for item in &api_level.items {
@@ -55,7 +58,7 @@ pub fn args_structs(
                 });
                 continue;
             }
-            let fields = args_struct_fields(api_bundle, args, no_alloc);
+            let fields = args_struct_fields(api_bundle, args, no_alloc, vis);
             // When none of the args end up needing a lifetime (e.g. all-plain scalar args, or
             // alloc-based args that were converted to their owned form), the generated struct is
             // otherwise ambiguous to derive_shrink_wrap - disambiguate it towards whichever
@@ -72,7 +75,7 @@ pub fn args_structs(
             );
             defs.append_all(quote! {
                 #[derive_shrink_wrap(#disambiguate)]
-                struct #ident #maybe_lifetime {
+                #vis struct #ident #maybe_lifetime {
                     #(#fields),*
                 }
             });
@@ -82,11 +85,12 @@ pub fn args_structs(
 }
 
 /// The fields of a method's or stream function's args struct: the arguments by name, with the default of one a
-/// client of an earlier version doesn't send (EVO-22).
+/// client of an earlier version doesn't send (EVO-22), each `vis`.
 pub(crate) fn args_struct_fields(
     api_bundle: &CodegenBundle,
     args: &[ArgumentOwned],
     no_alloc: bool,
+    vis: &TokenStream,
 ) -> Vec<TokenStream> {
     args.iter()
         .map(|f| {
@@ -97,7 +101,7 @@ pub(crate) fn args_struct_fields(
                     .unwrap_or_else(|e| panic!("argument `{}`: default `{default}`: {e}", f.ident));
                 quote! { #[default = #default] }
             });
-            quote! { #default #ident: #ty }
+            quote! { #default #vis #ident: #ty }
         })
         .collect()
 }

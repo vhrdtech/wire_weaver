@@ -323,7 +323,7 @@ fn client_structs_recursive(
     } else {
         quote! {}
     };
-    let args_structs = args_structs(api_bundle, api_level, model.no_alloc());
+    let args_structs = args_structs(api_bundle, api_level, model.no_alloc(), &quote! {});
 
     let mod_name = util::mod_name(api_level, api_bundle);
     let client_struct_name = client_struct_name(&mod_name.to_string());
@@ -768,7 +768,7 @@ fn handle_keys(
     let keys_fn = Ident::new(&format!("{array_ident}_keys"), Span::call_site());
     let keys_blocking = Ident::new(&format!("{array_ident}_keys_blocking"), Span::call_site());
     let args_fn = Ident::new(&format!("{array_ident}_index_of_args"), Span::call_site());
-    let args_structs = args_structs(api_bundle, &level_of_keys, false);
+    let args_structs = args_structs(api_bundle, &level_of_keys, false, &quote! {});
     let args_ident = crate::codegen::api_common::args_struct_ident("index_of", false);
 
     // the element's client, as the array's own accessor makes it

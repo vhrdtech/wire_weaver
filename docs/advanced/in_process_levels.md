@@ -137,6 +137,36 @@ A request by path opens only plain streams. Counted and reliable streams are ref
 because their items come with positions. A server that serves a trait ([Serving a trait](serve_trait.md)) leaves a
 slot's handlers, `get_<slot>_presence` and `<slot>_request`, to the program.
 
+## The whole API by path
+
+A program that has an API's arguments only as bytes can call a local implementation by path, as a slot's view does.
+An example is a tool that turns JSON into argument bytes with `ww_json`. For a root trait `Plant`, the API crate gets
+`PlantByPath<T>`, which wraps any implementor of `Plant` and implements `wire_weaver::by_path::ByPath`. No server
+and no client sit in between:
+
+```rust
+--8<-- "tests/serve_trait/src/by_path_tests.rs:by_path"
+```
+
+A path is the same one a client sends: item ids from the root, with an element's index right after its array's id.
+`PlantByPath` walks it through the levels' accessors, decodes the arguments or the written value, calls the trait,
+and encodes the answer as the wire carries it:
+
+| Request | Answer |
+|---------|--------|
+| a method, `PathOp::Call` | its return value, a declared `Result` included; empty for a method without one |
+| a property, `PathOp::Read` | its value |
+| a property, `PathOp::Write` | empty; `Result<(), E>` for a property with an error type `E` |
+| a plain stream, `PathOp::Open` | its items, and its stream function's result as `opened` (an `Err` as plain bytes) |
+| an array's id, `PathOp::Read` | its valid indices |
+| a `keyed!` companion | `index_of`, `key`, and `keys` by their ids under the companion |
+| a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]` goes to the slot's view |
+
+Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
+`with_api` gives the wrapper the API's model, which `ByPath::api` answers. Items that the local trait leaves out,
+such as sinks and counted streams, answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
+of a device answers a property's write error as an `ErrorKind::Internal` error, without the error's bytes.
+
 ## Where to go next
 
 - [A service on the PC](pc_service.md): serving an API from a program on the PC, the step before serving a

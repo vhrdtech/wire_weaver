@@ -6,14 +6,18 @@
 //! as the struct of its arguments, its answer as its return type (a `Result` included), a property's value as its
 //! type.
 
+use std::boxed::Box;
+use std::format;
 use std::sync::Arc;
 use std::vec::Vec;
+
+use shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 
 use ww_self::ApiBundleOwned;
 
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
-use crate::call::{BoxFuture, Error, ItemStream};
+use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemStream};
 
 /// What a request by path does, with its bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,7 +85,7 @@ impl PathAnswer {
     ///
     /// # Errors
     ///
-    /// [ErrorKind::Internal](crate::call::ErrorKind::Internal) when the answer is a stream.
+    /// [ErrorKind::Internal] when the answer is a stream.
     pub fn into_bytes(self) -> Result<Vec<u8>, Error> {
         match self {
             PathAnswer::Bytes(bytes) => Ok(bytes),
@@ -95,7 +99,7 @@ impl PathAnswer {
     ///
     /// # Errors
     ///
-    /// [ErrorKind::Internal](crate::call::ErrorKind::Internal) when the answer is a value.
+    /// [ErrorKind::Internal] when the answer is a value.
     pub fn into_stream(self) -> Result<ItemStream<Vec<u8>>, Error> {
         match self {
             PathAnswer::Stream { items, .. } => Ok(items),
@@ -133,5 +137,123 @@ impl<B: ByPath + ?Sized> ByPath for Arc<B> {
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         (**self).request(cx, path, op)
+    }
+}
+
+// The pieces of a dispatch by path the generated `<Root>ByPath` of a local trait is made of (CLT-90).
+
+/// The path's rest after an item that takes no more ids: an error naming `path` when ids follow.
+///
+/// # Errors
+///
+/// [ErrorKind::Unimplemented] when `rest` isn't empty: no item has the path.
+pub fn ends(path: &[u32], rest: &[u32]) -> Result<(), Error> {
+    if rest.is_empty() {
+        Ok(())
+    } else {
+        Err(no_item(path))
+    }
+}
+
+/// The error of a path that names no item.
+pub fn no_item(path: &[u32]) -> Error {
+    Error::unimplemented(format!("no item at the path {path:?}"))
+}
+
+/// The error of an item that doesn't take `op`: a read of a method, a call of a property.
+pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
+    let what = match op {
+        PathOp::Call(_) => "called",
+        PathOp::Read => "read",
+        PathOp::Write(_) => "written",
+        PathOp::Open(_) => "opened",
+    };
+    Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))
+}
+
+/// The element's index that follows an array's id in `rest`, and the ids after it.
+///
+/// # Errors
+///
+/// [ErrorKind::BadIndex] when the path ends at the array.
+pub fn split_index<'p>(path: &[u32], rest: &'p [u32]) -> Result<(u32, &'p [u32]), Error> {
+    match rest.split_first() {
+        Some((&index, rest)) => Ok((index, rest)),
+        None => Err(Error::new(
+            ErrorKind::BadIndex,
+            format!("the path {path:?} ends before the element's index"),
+        )),
+    }
+}
+
+/// An array's own index type from the path's `u32`.
+///
+/// # Errors
+///
+/// [ErrorKind::BadIndex] when `index` doesn't convert.
+pub fn own_index<I: TryFrom<u32>>(index: u32) -> Result<I, Error> {
+    I::try_from(index).map_err(|_| Error::from_kind(ErrorKind::BadIndex))
+}
+
+/// A value from its bytes: arguments, a written value.
+///
+/// # Errors
+///
+/// [ErrorKind::Internal] when the bytes aren't a `T`.
+pub fn decode<T: DeserializeShrinkWrapOwned>(bytes: &[u8]) -> Result<T, Error> {
+    T::from_ww_bytes_owned(bytes)
+        .map_err(|e| Error::internal(format!("the bytes don't decode: {e:?}")))
+}
+
+/// The bytes of a value: a return value, a read value, a stream's item.
+///
+/// # Errors
+///
+/// [ErrorKind::Internal] when it doesn't encode.
+pub fn encode<T: SerializeShrinkWrapOwned + ?Sized>(value: &T) -> Result<Vec<u8>, Error> {
+    value
+        .to_ww_bytes_owned()
+        .map_err(|e| Error::internal(format!("the value doesn't encode: {e:?}")))
+}
+
+/// The `Result<T, E>` a method declared `-> Result<T, E>` puts on the wire, from its call through a local trait:
+/// the API's error is a value, any other error stays one.
+///
+/// # Errors
+///
+/// The call's error other than the API's.
+pub fn api_result<T, E>(result: Result<T, CallError<E>>) -> Result<Result<T, E>, Error> {
+    match result {
+        Ok(value) => Ok(Ok(value)),
+        Err(e) => e.into_api().map(Err),
+    }
+}
+
+/// The items of `items` as their bytes, each first turned by `f` into what the wire carries.
+pub fn encode_items<T, U>(items: ItemStream<T>, f: fn(T) -> U) -> ItemStream<Vec<u8>>
+where
+    T: Send + 'static,
+    U: SerializeShrinkWrapOwned + 'static,
+{
+    Box::pin(EncodeItems { items, f })
+}
+
+struct EncodeItems<T, U> {
+    items: ItemStream<T>,
+    f: fn(T) -> U,
+}
+
+impl<T, U: SerializeShrinkWrapOwned> futures_core::Stream for EncodeItems<T, U> {
+    type Item = Result<Vec<u8>, Error>;
+
+    fn poll_next(
+        mut self: core::pin::Pin<&mut Self>,
+        cx: &mut core::task::Context<'_>,
+    ) -> core::task::Poll<Option<Self::Item>> {
+        let f = self.f;
+        self.items
+            .as_mut()
+            .poll_next(cx)
+            .map(|item| item.map(|item| item.and_then(|item| encode(&f(item)))))
     }
 }

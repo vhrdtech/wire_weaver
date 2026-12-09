@@ -28,7 +28,7 @@ async fn served(path: &str) -> (client::Client, oneshot::Sender<()>) {
 }
 
 /// [served], the server set up by `configure`.
-async fn served_with(
+pub(crate) async fn served_with(
     path: &str,
     configure: impl FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static,
 ) -> (client::Client, oneshot::Sender<()>) {
@@ -288,7 +288,7 @@ async fn pumps_of_array_elements() {
 
 /// What an authorization hook was asked: the access, the path, each step's name, index, effects and whether it has
 /// metadata, and the payload's bytes.
-type Asked = (
+pub(crate) type Asked = (
     Access,
     Vec<u32>,
     Vec<(String, Option<u32>, u32, bool)>,
@@ -297,7 +297,7 @@ type Asked = (
 
 /// A hook that lets everything through and records what it was asked.
 #[derive(Default)]
-struct Recorder(Mutex<Vec<Asked>>);
+pub(crate) struct Recorder(pub(crate) Mutex<Vec<Asked>>);
 
 impl Authorize for Recorder {
     fn check(&self, _call: &CallContext, resource: &Resource<'_>) -> Verdict {
@@ -327,7 +327,7 @@ impl Authorize for Recorder {
 }
 
 /// The model of the served API, as the server decodes its own `WW_SELF_BYTES`.
-fn api_model() -> Arc<ww_self::ApiBundleOwned> {
+pub(crate) fn api_model() -> Arc<ww_self::ApiBundleOwned> {
     let bytes = ww_self::compressed::bundle_bytes(&server::api_impl::WW_SELF_BYTES).unwrap();
     Arc::new(ww_self::ApiBundleOwned::from_ww_bytes_owned(&bytes).unwrap())
 }

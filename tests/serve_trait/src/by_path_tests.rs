@@ -1,0 +1,224 @@
+//! The plant by path with bytes (CLT-89): `PlantByPath` of an `Authorized` [LocalPlant] answers every request with
+//! the bytes a client gets by path from a served plant, and the values its typed calls give.
+
+use crate::levels::{LocalPlant, channel_key, unit_tag};
+use crate::levels_tests::{Recorder, api_model, served_with};
+use futures_lite::StreamExt;
+use serve_trait_gauge_api::Reading;
+use serve_trait_levels_api::{Desk, Level, Plant, PlantByPath, PlantError, Tag, Unit};
+use std::sync::Arc;
+use wire_weaver::authorize::{Access, Authorized, PayloadKind};
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
+use wire_weaver::call::ErrorKind;
+use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
+use wire_weaver::{CallContext, ValidIndicesOwned};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned};
+
+/// The arguments of a function of one argument, as a caller builds them.
+#[derive_shrink_wrap(owned)]
+struct OneArgOwned<T> {
+    arg: T,
+}
+
+#[track_caller]
+fn args<T: SerializeShrinkWrapOwned>(arg: T) -> Vec<u8> {
+    OneArgOwned { arg }.to_ww_bytes_owned().unwrap()
+}
+
+#[track_caller]
+fn bytes<T: SerializeShrinkWrapOwned>(value: T) -> Vec<u8> {
+    value.to_ww_bytes_owned().unwrap()
+}
+
+#[track_caller]
+fn value<T: DeserializeShrinkWrapOwned>(bytes: &[u8]) -> T {
+    T::from_ww_bytes_owned(bytes).unwrap()
+}
+
+/// The path of `at` in `api`: an item's name, `#n` the element `n` of the array before it, and the operations of a
+/// `keyed!` companion by their names.
+fn path(api: &ApiBundleOwned, at: &[&str]) -> Vec<u32> {
+    let mut level: &ApiLevelOwned = &api.root;
+    let mut out = vec![];
+    for step in at {
+        if let Some(index) = step.strip_prefix('#') {
+            out.push(index.parse().unwrap());
+            continue;
+        }
+        if let Some(id) = (0..3).find(|&id| ww_self::keys::item_name(id) == Some(*step))
+            && level.items.iter().all(|item| item.ident != *step)
+        {
+            out.push(id);
+            continue;
+        }
+        let item = level
+            .items
+            .iter()
+            .find(|item| item.ident == *step)
+            .unwrap_or_else(|| panic!("no item `{step}` in `{}`", level.trait_name));
+        out.push(item.id.0);
+        if let ApiItemKindOwned::Trait { .. } = item.kind {
+            level = item.get_as_level(api).unwrap();
+        }
+    }
+    out
+}
+
+/// A plain answer of both, or the items of their streams.
+#[derive(Debug, PartialEq)]
+enum Got {
+    Bytes(Vec<u8>),
+    Stream(Vec<u8>, Vec<Vec<u8>>),
+}
+
+async fn got(answer: PathAnswer) -> Got {
+    match answer {
+        PathAnswer::Bytes(bytes) => Got::Bytes(bytes),
+        PathAnswer::Stream { opened, items } => {
+            Got::Stream(opened, items.map(Result::unwrap).collect().await)
+        }
+    }
+}
+
+/// Every kind of item by path: the local plant and the served one answer the same bytes, and the values the typed
+/// calls give; the hook is asked as for the typed calls.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn by_path_answers_what_the_wire_answers() {
+    let recorder = Arc::new(Recorder::default());
+    let local = PlantByPath::new(Authorized::new(LocalPlant::default(), recorder.clone()))
+        .with_api(api_model());
+    let (client, _stop) = served_with("serve_trait/by_path", |server| server).await;
+    let remote = &client.cmd;
+    let api = api_model();
+    let cx = &CallContext::local();
+
+    // --8<-- [start:by_path]
+    let ping = path(&api, &["desk", "ping"]);
+    let answer = local.request(cx, &ping, PathOp::Call(args(Level(3)))).await;
+    let four: Level = value(&answer.unwrap().into_bytes().unwrap());
+    assert_eq!(four, Level(4));
+    // --8<-- [end:by_path]
+
+    let requests: Vec<(&[&str], PathOp)> = vec![
+        (&["desk", "ping"], PathOp::Call(args(Level(3)))),
+        (&["desk", "lamp"], PathOp::Write(bytes(Level(7)))),
+        (&["desk", "lamp"], PathOp::Read),
+        (&["unit"], PathOp::Read),
+        (&["unit", "#1", "id"], PathOp::Call(vec![])),
+        (&["unit", "#1", "level"], PathOp::Write(bytes(Level(5)))),
+        (&["unit", "#1", "level"], PathOp::Read),
+        (&["unit", "#1", "ticks"], PathOp::Open(args(Level(3)))),
+        (&["unit", "#1", "ticks"], PathOp::Open(args(Level(0)))),
+        (&["unit", "#1", "channel"], PathOp::Read),
+        (
+            &["unit", "#1", "channel", "#1", "gain"],
+            PathOp::Call(args(Level(3))),
+        ),
+        (
+            &["unit", "#0", "channel", "#0", "gain"],
+            PathOp::Call(args(Level(0))),
+        ),
+        (&["unit_keys", "index_of"], PathOp::Call(args(unit_tag(1)))),
+        (&["unit_keys", "index_of"], PathOp::Call(args(Tag(99)))),
+        (&["unit_keys", "key", "#0"], PathOp::Read),
+        (&["unit_keys", "keys"], PathOp::Open(vec![])),
+        (
+            &["unit", "#1", "channel_keys", "index_of"],
+            PathOp::Call(args(channel_key(1))),
+        ),
+        (&["unit", "#1", "channel_keys", "key", "#0"], PathOp::Read),
+        (
+            &["unit", "#1", "channel_keys", "keys"],
+            PathOp::Open(vec![]),
+        ),
+        (&["gauge", "zero"], PathOp::Write(bytes(Reading(40)))),
+        (&["gauge", "zero"], PathOp::Read),
+        (&["gauge", "reading"], PathOp::Call(vec![])),
+        (&["gauge", "readings"], PathOp::Open(vec![])),
+        (&["slot"], PathOp::Read),
+        (&["slot", "#2"], PathOp::Write(bytes(Level(21)))),
+        (&["slot", "#2"], PathOp::Read),
+        (&["feed"], PathOp::Read),
+        (&["feed", "#2"], PathOp::Open(vec![])),
+    ];
+    let mut answers = vec![];
+    for (at, op) in requests {
+        let at_path = path(&api, at);
+        let mine = local.request(cx, &at_path, op.clone()).await;
+        let theirs = remote.request(cx, &at_path, op.clone()).await;
+        let (mine, theirs) = match (mine, theirs) {
+            (Ok(mine), Ok(theirs)) => (got(mine).await, got(theirs).await),
+            (mine, theirs) => panic!("{at:?}: {:?} and {:?}", mine.err(), theirs.err()),
+        };
+        assert_eq!(
+            mine, theirs,
+            "{at:?}: the local and the served plant differ"
+        );
+        answers.push((at, op, mine));
+    }
+
+    // the values the typed calls give
+    let plant = local.inner().inner();
+    let answer = |at: &[&str], op: PathOp| {
+        let found = answers.iter().find(|(a, o, _)| *a == at && *o == op);
+        found.map(|(_, _, got)| got).unwrap()
+    };
+    let Got::Bytes(id) = answer(&["unit", "#1", "id"], PathOp::Call(vec![])) else {
+        panic!("a value")
+    };
+    assert_eq!(
+        value::<Level>(id),
+        plant.unit(1).unwrap().id(cx).await.unwrap()
+    );
+    let Got::Bytes(lamp) = answer(&["desk", "lamp"], PathOp::Read) else {
+        panic!("a value")
+    };
+    assert_eq!(
+        value::<Level>(lamp),
+        plant.desk().read_lamp(cx).await.unwrap()
+    );
+    let Got::Bytes(gain) = answer(
+        &["unit", "#0", "channel", "#0", "gain"],
+        PathOp::Call(args(Level(0))),
+    ) else {
+        panic!("a value")
+    };
+    assert_eq!(
+        value::<Result<Level, PlantError>>(gain),
+        Err(PlantError::Refused)
+    );
+    let Got::Stream(opened, ticks) = answer(&["unit", "#1", "ticks"], PathOp::Open(args(Level(3))))
+    else {
+        panic!("a stream")
+    };
+    assert_eq!(value::<Result<Level, PlantError>>(opened), Ok(Level(3)));
+    let ticks: Vec<Level> = ticks.iter().map(|t| value(t)).collect();
+    assert_eq!(ticks, [Level(1), Level(2), Level(3)]);
+    let Got::Bytes(units) = answer(&["unit"], PathOp::Read) else {
+        panic!("a value")
+    };
+    assert_eq!(
+        value::<ValidIndicesOwned>(units),
+        plant.unit_valid_indices(cx).await.unwrap()
+    );
+
+    // the hook was asked for each call, with its path and the arguments' bytes
+    let asked = recorder.0.lock().unwrap().clone();
+    let gain = path(&api, &["unit", "#1", "channel", "#1", "gain"]);
+    let gain_args = Some((PayloadKind::Args, args(Level(3))));
+    assert!(
+        asked.iter().any(|(access, at, _, payload)| {
+            *access == Access::Call && *at == gain && *payload == gain_args
+        }),
+        "the gain call was asked: {asked:#?}"
+    );
+
+    // what no item takes
+    let refused = local.request(cx, &ping, PathOp::Read).await.unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::Unimplemented);
+    let beyond = local
+        .request(cx, &path(&api, &["unit", "#9", "id"]), PathOp::Call(vec![]))
+        .await;
+    assert_eq!(beyond.unwrap_err().kind(), ErrorKind::BadIndex);
+}

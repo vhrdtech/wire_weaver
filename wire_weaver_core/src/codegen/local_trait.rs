@@ -33,6 +33,7 @@
 //! Left out, and listed in each trait's docs: counted, reliable or batched streams.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common;
+use crate::codegen::by_path;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::transform::CratePaths;
 use convert_case::{Case, Casing};
@@ -274,7 +275,10 @@ fn local_name<'b>(api_bundle: &'b CodegenBundle, level: &ApiLevelOwned) -> Resul
 }
 
 /// The index type of an item of `multiplicity`, as the client takes it: `u32`, or the array's own index type.
-fn index_ty(api_bundle: &CodegenBundle, multiplicity: &Multiplicity) -> Option<TokenStream> {
+pub(crate) fn index_ty(
+    api_bundle: &CodegenBundle,
+    multiplicity: &Multiplicity,
+) -> Option<TokenStream> {
     match multiplicity {
         Multiplicity::Flat => None,
         Multiplicity::Array {
@@ -858,6 +862,13 @@ pub fn gen_local_trait(
             Err(e) => ts.extend(quote! { compile_error!(#e); }),
         }
     }
+    // `ByPath` is `Send + Sync`: only the `Send` form is reached by path
+    if send {
+        match by_path::gen_by_path(api_bundle, &paths, root) {
+            Ok(t) => ts.extend(t),
+            Err(e) => ts.extend(quote! { compile_error!(#e); }),
+        }
+    }
     ts
 }
 
@@ -1214,7 +1225,7 @@ fn authorized_payload(
                     let value = quote! { ::core::option::Option::Some(#payload::local(#kind::Args, &#arg)) };
                     return (TokenStream::new(), value, TokenStream::new());
                 }
-                api_common::args_struct_fields(api_bundle, args, false)
+                api_common::args_struct_fields(api_bundle, args, false, &quote! {})
             }
             // a plain stream's open carries no arguments
             _ => vec![],

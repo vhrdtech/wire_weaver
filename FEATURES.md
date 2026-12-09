@@ -185,6 +185,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   such as `ww_json`'s TOML codec over settings files. It needs no server or client and works in the API crate itself.
   Code `wire_weaver_core::codegen::bundle`; `ww_json` test `compiled_bundle_reads_levels_as_the_loaded_one`;
   [docs](docs/api/json.md#the-model-in-a-program).
+- ✅ **API-75 Lengths from imported consts** — A `MaxLen<T, N>` bound, an `ArrayString<N>` or an array length takes a
+  const imported by name or through a glob, or named by its path (`limits::NAME_MAX`, `crate::NAME_MAX`), as types
+  are looked up; a missing one is named in the error. Test `wire_weaver_core` (`lengths_from_imported_consts`).
+- ✅ **API-76 Glob re-exports that lead back** — A module importing a sibling's type through the root's glob re-export
+  (`use crate::B` beside `pub use b::*`) resolves it: a glob whose module only leads back is passed over for the next.
+  Test `wire_weaver_core` (`glob_re_exports_that_lead_back_are_passed_over`).
 - 📋 **API-69 Streams ending with a common error** — A stream the device stops (`Busy`, `NoPower`, `Fault`) ends with its
   `Close` sideband or an error of the API's own item type; the common error (STD-16) has no place in a running stream.
   Done: a `Common` end of a stream in `ww_client_server::stream`, and the client's stream handle ending with

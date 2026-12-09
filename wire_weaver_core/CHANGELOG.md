@@ -29,6 +29,8 @@
 
 ### 🐛 Fixes
 
+- A `MaxLen`, `ArrayString` or array length takes a const imported by name, by glob or by path (API-75).
+- A type imported through the root's glob re-export from a sibling module resolves; it failed as leading back (API-76).
 - `load_crate_inlined` walks the crates a walked dependency names when a signature needs them: `source_bundle!()` on an API with `mount!` no longer fails on `ww_version::FullVersion` (EVO-93).
 - The crate walker reads `shrink_wrap::ArrayString<N>` as a string of at most `N` bytes; it failed on `usize` (EVO-87).
 - A local trait generated in its API crate (`crate :: Api`) names crates reached through a re-export, so `ww_si::Fixed` items compile (CLT-57).

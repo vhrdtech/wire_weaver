@@ -30,12 +30,9 @@ pub(crate) fn convert_ty(
 ) -> Result<TypeOwned> {
     match ty {
         Type::Array(type_array) => {
-            let len = convert_length(&type_array.len, current_crate, scratch).ok_or_else(|| {
-                anyhow!(
-                    "array length must be an integer literal, a const of one in lib.rs or a const parameter"
-                )
-                .context(current_crate.err_context())
-            })?;
+            let len = convert_length(&type_array.len, current_crate, scratch)
+                .context("array length")
+                .with_context(|| current_crate.err_context())?;
             let inner = convert_ty(&type_array.elem, current_crate, scratch)?;
             Ok(TypeOwned::Array {
                 len,
@@ -203,47 +200,80 @@ pub(super) fn find_user_item(
     current_crate: &CrateContext,
     scratch: &mut Scratch,
 ) -> Result<(CrateContext, Item)> {
-    find_user_item_in(user_ty, current_crate, scratch, &mut HashSet::new())
+    find_item_in(
+        user_ty,
+        Namespace::Type,
+        current_crate,
+        scratch,
+        &mut HashSet::new(),
+    )
 }
 
-fn find_user_item_in(
-    user_ty: &str,
+/// The namespace a lookup searches: types (structs, enums, aliases and traits share one) or consts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Namespace {
+    Type,
+    Const,
+}
+
+impl Namespace {
+    /// Whether `item` defines `name` in this namespace.
+    fn defines(self, item: &Item, name: &str) -> bool {
+        match (self, item) {
+            (Self::Type, Item::Enum(item_enum)) => item_enum.ident == name,
+            (Self::Type, Item::Struct(item_struct)) => item_struct.ident == name,
+            (Self::Type, Item::Type(item_type)) => item_type.ident == name,
+            // a projection looks a trait up the same way
+            (Self::Type, Item::Trait(item_trait)) => item_trait.ident == name,
+            (Self::Const, Item::Const(item_const)) => item_const.ident == name,
+            _ => false,
+        }
+    }
+
+    fn what(self) -> &'static str {
+        match self {
+            Self::Type => "Type",
+            Self::Const => "Const",
+        }
+    }
+}
+
+/// [find_user_item] in the namespace `ns`.
+fn find_item_in(
+    name: &str,
+    ns: Namespace,
     current_crate: &CrateContext,
     scratch: &mut Scratch,
     visited: &mut HashSet<LookupKey>,
 ) -> Result<(CrateContext, Item)> {
-    if !visited.insert(current_crate.lookup_key(user_ty)) {
+    let what = ns.what();
+    if !visited.insert(current_crate.lookup_key(name)) {
         return Err(
-            anyhow!("Type {user_ty} not found: its imports lead back here")
+            anyhow!("{what} {name} not found: its imports lead back here")
                 .context(current_crate.err_context()),
         );
     }
     for item in &current_crate.lib_rs_ast.items {
-        match item {
-            Item::Enum(item_enum) if item_enum.ident == user_ty => {
-                return Ok((current_crate.clone(), item.clone()));
-            }
-            Item::Struct(item_struct) if item_struct.ident == user_ty => {
-                return Ok((current_crate.clone(), item.clone()));
-            }
-            Item::Type(item_type) if item_type.ident == user_ty => {
-                return Ok((current_crate.clone(), item.clone()));
-            }
-            // types and traits share a namespace: a projection looks a trait up the same way
-            Item::Trait(item_trait) if item_trait.ident == user_ty => {
-                return Ok((current_crate.clone(), item.clone()));
-            }
-            Item::Use(item_use) => {
-                let Some((path, name)) = use_tree_path_to(&item_use.tree, user_ty) else {
-                    continue;
-                };
-                let dependent_crate = current_crate.resolve_path(path, scratch)?;
-                return find_user_item_in(&name.to_string(), &dependent_crate, scratch, visited);
-            }
-            _ => {}
+        if ns.defines(item, name) {
+            return Ok((current_crate.clone(), item.clone()));
+        }
+        if let Item::Use(item_use) = item
+            && let Some((path, imported)) = use_tree_path_to(&item_use.tree, name)
+        {
+            let dependent_crate = current_crate.resolve_path(path, scratch)?;
+            return find_item_in(
+                &imported.to_string(),
+                ns,
+                &dependent_crate,
+                scratch,
+                visited,
+            );
         }
     }
-    // `use ww_api::prelude::*` brings in `CommonError`: look into glob imports last, as Rust does
+    // `use ww_api::prelude::*` brings in `CommonError`: look into glob imports last, as Rust does. A module that
+    // names the type only through an import leading back here (`use crate::B` beside the root's `pub use b::*`)
+    // is passed over for the next glob; its error is kept for when no glob leads to the type.
+    let mut first_err = None;
     for item in &current_crate.lib_rs_ast.items {
         let Item::Use(item_use) = item else {
             continue;
@@ -253,15 +283,25 @@ fn find_user_item_in(
             let Ok(dependent_crate) = current_crate.resolve_path(path, scratch) else {
                 continue;
             };
-            if reaches(&dependent_crate, user_ty, scratch, &mut HashSet::new()) {
-                return find_user_item_in(user_ty, &dependent_crate, scratch, visited);
+            if !reaches(&dependent_crate, name, ns, scratch, &mut HashSet::new()) {
+                continue;
+            }
+            match find_item_in(name, ns, &dependent_crate, scratch, visited) {
+                Ok(found) => return Ok(found),
+                Err(e) => {
+                    first_err.get_or_insert(e);
+                }
             }
         }
     }
-    if let Some(item) = macro_shaped_item(current_crate, user_ty) {
+    if ns == Namespace::Type
+        && let Some(item) = macro_shaped_item(current_crate, name)
+    {
         return Ok((current_crate.clone(), item));
     }
-    Err(anyhow!("Type {user_ty} not found").context(current_crate.err_context()))
+    Err(first_err.unwrap_or_else(|| {
+        anyhow!("{what} {name} not found").context(current_crate.err_context())
+    }))
 }
 
 /// The user type `segment` names, defined as `item` in `def_cx`: an out-of-line reference, or an instance of a
@@ -758,7 +798,7 @@ fn const_param_or_value(
     )?))
 }
 
-/// Value of a const argument: an integer or bool literal (also `-1`, `{ 4 }`), a `const` of one in lib.rs, or
+/// Value of a const argument: an integer or bool literal (also `-1`, `{ 4 }`), a `const` of one ([find_const]), or
 /// `EXPR as INT` of these ([const_expr_value]).
 fn convert_const_arg(
     expr: &Expr,
@@ -769,7 +809,7 @@ fn convert_const_arg(
     let GenericParamKindOwned::Const { ty } = &param.kind else {
         return Err(anyhow!("{} is not a const parameter", param.ident));
     };
-    let value = const_expr_value(expr, current_crate)?;
+    let value = const_expr_value(expr, current_crate, scratch)?;
     let _ = scratch;
     match (ty, value) {
         (TypeOwned::Bool, ConstValue::Bool(b)) => Ok(ValueOwned::Bool(b)),
@@ -786,11 +826,15 @@ pub(super) enum ConstValue {
     Int(i128),
 }
 
-/// Value of a const expression: an integer or bool literal, `-EXPR`, `{ EXPR }`, `(EXPR)`, a `const` of lib.rs, or
+/// Value of a const expression: an integer or bool literal, `-EXPR`, `{ EXPR }`, `(EXPR)`, a `const` ([find_const]), or
 /// `EXPR as INT` (`{ MAX_WATCHES as i64 }` as a bound) with the value checked to fit `INT`: a cast that would wrap or
 /// cut in Rust is refused, never read as the number Rust makes of it. `usize` and `isize` are taken as 32 bits wide,
 /// the narrowest of the targets an API builds for.
-pub(super) fn const_expr_value(expr: &Expr, current_crate: &CrateContext) -> Result<ConstValue> {
+pub(super) fn const_expr_value(
+    expr: &Expr,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<ConstValue> {
     match expr {
         Expr::Lit(lit) => match &lit.lit {
             Lit::Int(lit_int) => Ok(ConstValue::Int(lit_int.base10_parse()?)),
@@ -801,7 +845,7 @@ pub(super) fn const_expr_value(expr: &Expr, current_crate: &CrateContext) -> Res
             op: syn::UnOp::Neg(_),
             expr,
             ..
-        }) => match const_expr_value(expr, current_crate)? {
+        }) => match const_expr_value(expr, current_crate, scratch)? {
             ConstValue::Int(v) => v
                 .checked_neg()
                 .map(ConstValue::Int)
@@ -809,11 +853,11 @@ pub(super) fn const_expr_value(expr: &Expr, current_crate: &CrateContext) -> Res
             ConstValue::Bool(_) => Err(anyhow!("a bool can't be negated")),
         },
         Expr::Block(block) => match block.block.stmts.as_slice() {
-            [syn::Stmt::Expr(expr, None)] => const_expr_value(expr, current_crate),
+            [syn::Stmt::Expr(expr, None)] => const_expr_value(expr, current_crate, scratch),
             _ => Err(anyhow!("expected a block of one expression")),
         },
-        Expr::Group(group) => const_expr_value(&group.expr, current_crate),
-        Expr::Paren(paren) => const_expr_value(&paren.expr, current_crate),
+        Expr::Group(group) => const_expr_value(&group.expr, current_crate, scratch),
+        Expr::Paren(paren) => const_expr_value(&paren.expr, current_crate, scratch),
         Expr::Cast(cast) => {
             let target = match &*cast.ty {
                 syn::Type::Path(path) => path.path.get_ident().map(ToString::to_string),
@@ -822,7 +866,7 @@ pub(super) fn const_expr_value(expr: &Expr, current_crate: &CrateContext) -> Res
             .ok_or_else(|| anyhow!("expected `as` an integer type"))?;
             let (min, max) = int_cast_range(&target)
                 .ok_or_else(|| anyhow!("`as {target}`: expected `as` an integer type"))?;
-            match const_expr_value(&cast.expr, current_crate)? {
+            match const_expr_value(&cast.expr, current_crate, scratch)? {
                 ConstValue::Int(v) if (min..=max).contains(&v) => Ok(ConstValue::Int(v)),
                 ConstValue::Int(v) => Err(anyhow!(
                     "{v} doesn't fit {target} ({min}..={max}): `as` would change it"
@@ -831,27 +875,43 @@ pub(super) fn const_expr_value(expr: &Expr, current_crate: &CrateContext) -> Res
             }
         }
         Expr::Path(path) => {
-            let name = path
-                .path
-                .get_ident()
-                .ok_or_else(|| anyhow!("expected a const of lib.rs, not a path"))?
-                .to_string();
-            current_crate
-                .lib_rs_ast
-                .items
-                .iter()
-                .find_map(|item| match item {
-                    Item::Const(item_const) if item_const.ident == name => Some(
-                        const_expr_value(&item_const.expr, current_crate)
-                            .with_context(|| format!("const {name}")),
-                    ),
-                    _ => None,
-                })
-                .unwrap_or_else(|| Err(anyhow!("no const {name} in lib.rs")))
+            let (def_cx, item_const) = find_const(&path.path, current_crate, scratch)?;
+            const_expr_value(&item_const.expr, &def_cx, scratch)
+                .with_context(|| format!("const {}", item_const.ident))
         }
         _ => Err(anyhow!(
-            "expected an integer or bool literal, a const of one in lib.rs or `EXPR as INT`"
+            "expected an integer or bool literal, a const of one or `EXPR as INT`"
         )),
+    }
+}
+
+/// The `const` `path` names and the module it is defined in: `N`, defined in `current_crate` or imported into it by
+/// name or through a glob (API-75), or `module::N`, `crate::N`, `dep::N`, looked up the same way in that module.
+fn find_const(
+    path: &syn::Path,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<(CrateContext, syn::ItemConst)> {
+    let segments: Vec<&syn::PathSegment> = path.segments.iter().collect();
+    let (last, leading) = segments
+        .split_last()
+        .ok_or_else(|| anyhow!("expected a const"))?;
+    let lookup_cx = if leading.is_empty() {
+        current_crate.clone()
+    } else {
+        (*current_crate.resolve_path(leading.iter().map(|s| &s.ident), scratch)?).clone()
+    };
+    let name = last.ident.to_string();
+    let (def_cx, item) = find_item_in(
+        &name,
+        Namespace::Const,
+        &lookup_cx,
+        scratch,
+        &mut HashSet::new(),
+    )?;
+    match item {
+        Item::Const(item_const) => Ok((def_cx, item_const)),
+        _ => Err(anyhow!("{name} is not a const").context(def_cx.err_context())),
     }
 }
 
@@ -913,9 +973,14 @@ pub(super) fn alias_arg<'s>(scratch: &'s Scratch, name: &str) -> Option<&'s Gene
         .map(|(_, arg)| arg)
 }
 
-/// Array length or `MaxLen` bound: an integer literal (also as `{ 64 }`), a `const` of one in lib.rs, or an integer
-/// const parameter of the definition (or type alias) being converted.
-fn convert_length(expr: &Expr, current_crate: &CrateContext, scratch: &Scratch) -> Option<Length> {
+/// Array length or `MaxLen` bound: an integer literal (also as `{ 64 }`), a `const` of one (defined, imported or
+/// named by its path, as [find_const] finds it), or an integer const parameter of the definition (or type alias)
+/// being converted.
+fn convert_length(
+    expr: &Expr,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<Length> {
     if let Expr::Path(path) = expr
         && let Some(name) = path.path.get_ident()
         && let Some(arg) = alias_arg(scratch, &name.to_string())
@@ -924,38 +989,42 @@ fn convert_length(expr: &Expr, current_crate: &CrateContext, scratch: &Scratch) 
             GenericArgOwned::Const(ValueOwned::Numeric(v)) => v
                 .to_i128()
                 .and_then(|v| u32::try_from(v).ok())
-                .map(|v| Length::Fixed(UNib32(v))),
-            GenericArgOwned::ConstParam(idx) => Some(Length::Param(*idx)),
-            _ => None,
+                .map(|v| Length::Fixed(UNib32(v)))
+                .ok_or_else(|| anyhow!("{name} = {v:?} is not a length")),
+            GenericArgOwned::ConstParam(idx) => Ok(Length::Param(*idx)),
+            _ => Err(anyhow!("{name} is not an integer")),
         };
     }
     if let Expr::Path(path) = expr
         && let Some(name) = path.path.get_ident()
         && let Some((idx, param)) = scope_param(scratch, &name.to_string())
     {
-        return matches!(param.kind, GenericParamKindOwned::Const { .. })
-            .then_some(Length::Param(UNib32(idx)));
+        return match param.kind {
+            GenericParamKindOwned::Const { .. } => Ok(Length::Param(UNib32(idx))),
+            _ => Err(anyhow!("type parameter {name} is used as a length")),
+        };
     }
     if let Expr::Block(block) = expr
         && let [syn::Stmt::Expr(expr, None)] = block.block.stmts.as_slice()
     {
         return convert_length(expr, current_crate, scratch);
     }
-    match const_expr_value(expr, current_crate).ok()? {
-        ConstValue::Int(v) => u32::try_from(v).ok().map(|v| Length::Fixed(UNib32(v))),
-        ConstValue::Bool(_) => None,
+    match const_expr_value(expr, current_crate, scratch).context(
+        "expected an integer literal, a const of one or a const parameter",
+    )? {
+        ConstValue::Int(v) => u32::try_from(v)
+            .map(|v| Length::Fixed(UNib32(v)))
+            .map_err(|e| anyhow!(e).context(format!("{v} is not a length"))),
+        ConstValue::Bool(_) => Err(anyhow!("a bool is not a length")),
     }
 }
 
-/// Whether `name` is defined in `cx` or imported into it by name (globs are not followed, to not walk in circles).
-fn declares_or_imports(cx: &CrateContext, name: &str) -> bool {
+/// Whether `name` is defined in `cx` in the namespace `ns` or imported into it by name (globs are not followed, to
+/// not walk in circles).
+fn declares_or_imports(cx: &CrateContext, name: &str, ns: Namespace) -> bool {
     cx.lib_rs_ast.items.iter().any(|item| match item {
-        Item::Enum(item_enum) => item_enum.ident == name,
-        Item::Struct(item_struct) => item_struct.ident == name,
-        Item::Type(item_type) => item_type.ident == name,
-        Item::Trait(item_trait) => item_trait.ident == name,
         Item::Use(item_use) => use_tree_path_to(&item_use.tree, name).is_some(),
-        _ => false,
+        item => ns.defines(item, name),
     })
 }
 
@@ -965,13 +1034,14 @@ fn declares_or_imports(cx: &CrateContext, name: &str) -> bool {
 fn reaches(
     cx: &CrateContext,
     name: &str,
+    ns: Namespace,
     scratch: &mut Scratch,
     visited: &mut HashSet<LookupKey>,
 ) -> bool {
     if !visited.insert(cx.lookup_key(name)) {
         return false;
     }
-    if declares_or_imports(cx, name) {
+    if declares_or_imports(cx, name, ns) {
         return true;
     }
     cx.lib_rs_ast.items.iter().any(|item| {
@@ -980,7 +1050,7 @@ fn reaches(
         };
         use_tree_globs(&item_use.tree).into_iter().any(|path| {
             cx.resolve_path(path, scratch)
-                .is_ok_and(|dependent| reaches(&dependent, name, scratch, visited))
+                .is_ok_and(|dependent| reaches(&dependent, name, ns, scratch, visited))
         })
     })
 }
@@ -1437,8 +1507,7 @@ fn convert_ty_vec(
     Ok(TypeOwned::Vec(Box::new(inner_ty)))
 }
 
-/// `MaxLen<T, N>`, `T` a list or a string, `N` an integer literal (also as `{ 64 }`) or a `const` of one in the
-/// same crate's lib.rs.
+/// `MaxLen<T, N>`, `T` a list or a string, `N` a length as [convert_length] takes it.
 fn convert_ty_max_len(
     segment: &PathSegment,
     current_crate: &CrateContext,
@@ -1454,9 +1523,8 @@ fn convert_ty_max_len(
     else {
         return Err(err("expected a type and a length"));
     };
-    let max_len = convert_length_arg(len, current_crate, scratch).ok_or_else(|| {
-        err("N must be an integer literal, a const of one in lib.rs or a const parameter")
-    })?;
+    let max_len = convert_length_arg(len, current_crate, scratch)
+        .map_err(|e| e.context(err("N")))?;
     let inner_ty = convert_ty(inner_ty, current_crate, scratch)?;
     if !matches!(inner_ty, TypeOwned::Vec(_) | TypeOwned::String) {
         return Err(err("T must be a Vec, RefVec, String or &str"));
@@ -1480,9 +1548,8 @@ fn convert_ty_array_string(
     let [len] = Vec::from_iter(&args.args)[..] else {
         return Err(err("expected a length"));
     };
-    let max_len = convert_length_arg(len, current_crate, scratch).ok_or_else(|| {
-        err("N must be an integer literal, a const of one in lib.rs or a const parameter")
-    })?;
+    let max_len = convert_length_arg(len, current_crate, scratch)
+        .map_err(|e| e.context(err("N")))?;
     Ok(TypeOwned::MaxLen {
         max_len,
         ty: Box::new(TypeOwned::String),
@@ -1493,12 +1560,19 @@ fn convert_ty_array_string(
 fn convert_length_arg(
     len: &GenericArgument,
     current_crate: &CrateContext,
-    scratch: &Scratch,
-) -> Option<Length> {
+    scratch: &mut Scratch,
+) -> Result<Length> {
     match len {
         GenericArgument::Const(expr) => convert_length(expr, current_crate, scratch),
-        // `N` alone parses as a type
-        GenericArgument::Type(Type::Path(type_path)) if type_path.path.get_ident().is_some() => {
+        // `N` and `consts::N` alone parse as a type
+        GenericArgument::Type(Type::Path(type_path))
+            if type_path.qself.is_none()
+                && type_path
+                    .path
+                    .segments
+                    .iter()
+                    .all(|s| s.arguments.is_none()) =>
+        {
             let expr = Expr::Path(syn::ExprPath {
                 attrs: vec![],
                 qself: None,
@@ -1506,7 +1580,7 @@ fn convert_length_arg(
             });
             convert_length(&expr, current_crate, scratch)
         }
-        _ => None,
+        _ => Err(anyhow!("expected a length")),
     }
 }
 
@@ -2145,6 +2219,92 @@ mod module_path_tests {
                 // the marker, not the alias at the root
                 "units::Volt",
             ]
+        );
+    }
+
+    /// API-76: a module importing a sibling's type through the root's glob re-export (`use crate::B`) resolves it:
+    /// a glob whose module only leads back is passed over for the next one.
+    #[test]
+    fn glob_re_exports_that_lead_back_are_passed_over() {
+        let bundle = load(
+            "glob_back",
+            "fn a(a: A, c: C);",
+            "
+            mod a {
+                use crate::B;
+                pub struct A { b: B }
+            }
+            mod b {
+                pub struct B { x: u8 }
+            }
+            mod c {
+                use super::*;
+                pub struct C { a: A, b: B }
+            }
+            pub use a::*;
+            pub use b::*;
+            pub use c::*;
+            ",
+        )
+        .unwrap();
+        assert_eq!(paths(&bundle), ["A", "B", "C"]);
+    }
+
+    /// API-75: a `MaxLen` bound or an array length is a const defined anywhere the type can see: imported by name
+    /// or through a glob, or named by its path.
+    #[test]
+    fn lengths_from_imported_consts() {
+        let bundle = load(
+            "imported_consts",
+            "fn a(r: Row<'i>);",
+            "
+            mod limits {
+                pub const NAME_MAX: usize = 16;
+                pub const IDS_MAX: usize = 4;
+            }
+            pub mod more {
+                pub const TAGS_MAX: usize = TAG_COUNT;
+                const TAG_COUNT: usize = 6;
+            }
+            mod row {
+                use crate::NAME_MAX;
+                use super::*;
+                pub struct Row<'i> {
+                    name: MaxLen<&'i str, NAME_MAX>,
+                    ids: MaxLen<RefVec<'i, u8>, IDS_MAX>,
+                    tags: MaxLen<RefVec<'i, u8>, crate::more::TAGS_MAX>,
+                    raw: [u8; super::limits::IDS_MAX],
+                }
+            }
+            pub use limits::NAME_MAX;
+            pub use limits::*;
+            pub use row::*;
+            ",
+        )
+        .unwrap();
+        let mut prepared = bundle.clone();
+        ww_self::generics::prepare(&mut prepared).unwrap();
+        let ww_self::ApiItemKindOwned::Method { args, .. } = &bundle.root.items[0].kind else {
+            panic!("method");
+        };
+        assert_eq!(
+            args[0].ty.human_definition(&prepared, true).unwrap(),
+            "struct test_api::Row {name: MaxLen<String, 16>, ids: MaxLen<Vec<u8>, 4>, \
+             tags: MaxLen<Vec<u8>, 6>, raw: [u8; 4]}"
+        );
+    }
+
+    #[test]
+    fn missing_consts_are_named() {
+        let e = load(
+            "missing_const",
+            "fn a(n: MaxLen<&'i str, NAME_MAX>);",
+            "",
+        )
+        .unwrap_err();
+        assert!(
+            format!("{e:#}").contains("Const NAME_MAX not found"),
+            "{e:#}"
         );
     }
 

@@ -176,7 +176,6 @@ pub struct StreamOpened<'i> {
 }
 
 impl StreamOpened<'_> {
-    /// With the `max_age` a batched stream granted (API-41).
     /// The answer of a stream without a session (a plain stream): every field zero or `None`.
     pub const fn closed() -> StreamOpened<'static> {
         StreamOpened {
@@ -191,6 +190,7 @@ impl StreamOpened<'_> {
         }
     }
 
+    /// With the `max_age` a batched stream granted (API-41).
     pub fn with_max_age(mut self, max_age: Option<Micros<UNib32>>) -> Self {
         self.max_age = max_age;
         self

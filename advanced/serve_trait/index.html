@@ -15171,7 +15171,8 @@ other modes.</p>
 reads shared (<code>receiver_model = "_=shared"</code>), immediate <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, and getters and setters. Leave out those arguments.</p>
 <p>Items the trait leaves out (<a href="../in_process/#what-the-trait-leaves-out">What the trait leaves out</a>) are handlers written by
 hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
---receiver-model "_=shared"</code> prints their signatures. Firmware keeps its hand-written handlers, since the trait's
+--receiver-model "_=shared"</code> prints their signatures. A <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> slot's handlers, <code>get_&lt;slot&gt;_presence</code> and
+<code>&lt;slot&gt;_request</code>, are written by hand too (<a href="../in_process_levels/#mount-slots">Mount slots</a>). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
@@ -15271,7 +15272,7 @@ owned types and boxed futures don't fit it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796812868">wire_weaver 0.6.0 · 46cefca · built 2026-12-09 10:41 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796814766">wire_weaver 0.6.0 · a3e59b0 · built 2026-12-09 11:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

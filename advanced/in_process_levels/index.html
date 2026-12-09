@@ -5969,6 +5969,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mount-slots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mount slots
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14767,6 +14778,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mount-slots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Mount slots
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15001,7 +15023,7 @@ client's level struct, which implements <code>Door</code> as the root's client i
 <p>A level defined in another crate keeps that crate's trait. The other crate generates it with its own <code>ww_codegen!</code>
 and re-exports it at its root, next to the <code>#[ww_trait]</code> it belongs to. The root's trait finds it there.</p>
 <p>A level whose API is known only at run time, such as another process's that may come and go, is not a nested level.
-It is a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> (<a href="../mounts/">Mounts</a>).</p>
+It is a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> (<a href="../mounts/">Mounts</a>), and the trait hands out a view of it (<a href="#mount-slots">Mount slots</a>).</p>
 <h2 id="resource-arrays">Resource arrays<a class="headerlink" href="#resource-arrays" title="Permanent link">&para;</a></h2>
 <p>An <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of levels gets an accessor that takes the element's index and can fail. Every array also has
 <code>&lt;array&gt;_valid_indices</code>, the indices that exist right now. A local implementation answers both from its own state, as
@@ -15086,6 +15108,76 @@ never implements <code>door_by</code>. The door lock's doors never change, so it
 <p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asks the device once per key and keeps the answer in the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s key cache, which follows the
 <code>keys</code> <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>. The call site's <code>lock.door_by(cx, DoorNameOwned("front".into()))</code> therefore costs one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> the first
 time and none after that.</p>
+<h2 id="mount-slots">Mount slots<a class="headerlink" href="#mount-slots" title="Permanent link">&para;</a></h2>
+<p>A <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> slot holds an API that is known only at run time. The parent's trait can't have a level trait for it, so
+it hands out a view instead: <code>hub(cx)</code> for <code>mount!(hub)</code>, and <code>ext(cx, index)</code> with <code>ext_valid_indices</code>, <code>ext_index_of</code>,
+<code>ext_key</code>, <code>ext_keys</code>, and <code>ext_by</code> for <code>mounts!(ext)</code>. A view, <code>wire_weaver::slot::SlotView</code>, answers four questions
+about the slot:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>presence(cx)</code></td>
+<td>whether a backend is mounted, and which API it serves</td>
+</tr>
+<tr>
+<td><code>presence_changes(cx)</code></td>
+<td>an <code>ItemStream</code> of the presence now and after each change</td>
+</tr>
+<tr>
+<td><code>api(cx)</code></td>
+<td>the mounted API's model, <code>None</code> while nothing is mounted or the model is unknown</td>
+</tr>
+<tr>
+<td><code>request(cx, path, op)</code></td>
+<td>a call, read, write, or stream open at <code>path</code> in the mounted API</td>
+</tr>
+</tbody>
+</table>
+<p>Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
+the parent is compiled. A path starts at the mounted API's root. The helpers <code>call</code>, <code>read</code>, <code>write</code>, and <code>open</code> wrap
+<code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
+the hub that the <abbr title="television">TV</abbr> process mounts:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalTv</span><span class="p">::</span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the slot&#39;s view&quot;</span><span class="p">);</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="nf">is_up</span><span class="p">(</span><span class="o">&amp;</span><span class="n">view</span><span class="p">.</span><span class="nf">presence</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">api</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the hub&#39;s model&quot;</span><span class="p">);</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">root</span><span class="p">.</span><span class="n">items</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">any</span><span class="p">(</span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">item</span><span class="p">.</span><span class="n">ident</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;add&quot;</span><span class="p">));</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">call</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="no">ADD</span><span class="p">],</span><span class="w"> </span><span class="nf">add_args</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="kt">u32</span><span class="p">::</span><span class="nf">from_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sum</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span></code></pre></div>
+<p>A local implementation fills its slot with a backend, any type that implements <code>wire_weaver::slot::MountBackend</code>. A
+connection to a device (a <code>Commander</code>) and a client's mount view are backends, and <code>MountCell</code> is a slot that the
+program fills and empties at run time. An empty cell is <code>Absent</code>, and requests to it fail with
+<code>ErrorKind::Unavailable</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// A TV whose hub slot is a cell the program fills; it has no extensions.</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">MountCell</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">LocalTv</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">SlotView</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">call</span><span class="p">::</span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="nc">SlotView</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">hub</span><span class="p">.</span><span class="nf">clone</span><span class="p">()))</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="p">}</span>
+</span></code></pre></div>
+<p>Behind <code>Authorized</code>, getting the view asks nothing. Each function of the view then asks the hook first, with the
+items a server's hook sees for the same request: the slot, its <code>api</code>, and the mounted API's items with the effects
+that the mounted API declares. <code>Resource::mount</code> names the mounted API's path and model, and <code>Resource::payload</code> has
+the request's bytes. A request runs for the principal that a hook names. Here the hook refuses
+every item with the <code>edit</code> effect, so the hub's <code>add</code> is denied before it reaches the hub:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">MountCell</span><span class="p">::</span><span class="nf">new</span><span class="p">());</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Authorized</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">hook</span><span class="p">);</span>
+</span></code></pre></div>
+<p>The program mounts a backend whenever it has one, and the view follows:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">cell</span><span class="p">.</span><span class="nf">mount</span><span class="p">(</span><span class="n">mounted</span><span class="p">.</span><span class="nf">clone</span><span class="p">());</span>
+</span></code></pre></div>
+<p>A request by path opens only plain streams. Counted and reliable streams are refused with <code>ErrorKind::Unimplemented</code>,
+because their items come with positions. A server that serves a trait (<a href="../serve_trait/">Serving a trait</a>) leaves a
+slot's handlers, <code>get_&lt;slot&gt;_presence</code> and <code>&lt;slot&gt;_request</code>, to the program.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../pc_service/">A service on the PC</a>: serving an API from a program on the PC, the step before serving a
@@ -15185,7 +15277,7 @@ time and none after that.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796812868">wire_weaver 0.6.0 · 46cefca · built 2026-12-09 10:41 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796814766">wire_weaver 0.6.0 · a3e59b0 · built 2026-12-09 11:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

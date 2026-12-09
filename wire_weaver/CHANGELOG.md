@@ -14,6 +14,7 @@
 - `Resource::payload_text` (feature `json`): the payload as ww_json text, cut at a given length (SRV-93).
 - `authorize::Resource::payload`, `Payload`, `PayloadKind`, `item_model`: the hook sees a request's arguments, value or sink item (SRV-93).
 - `stream`: `Run`, `Cause`, `Cursor`, `Session` and, with `std`, `Positioned`, the items of a local trait's counted and reliable streams (CLT-77).
+- `EventQueue` implements `EventOut` and keeps each reply's priority; `drain`, `drain_blocking`, `entries`, `dropped`, `QueuedEvent` (SRV-66).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).
@@ -33,6 +34,8 @@
 
 - `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
 - `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
+- `EventWriter::queued` is removed: pass an `EventQueue` to the dispatcher, then `drain` it into the sink (SRV-66).
+- `process_bytes` of both backend traits takes `&mut EventQueue<'_>`: impls drop their `impl MessageSink` writer (SRV-66).
 - `RpcResult`, `GetResult` and `SetResult` have a `Failed(Failure)` variant (SRV-49); an exhaustive match on them needs one more arm.
 - `WireWeaverSharedApiBackend::process_exclusive_bytes(&mut self, origin, ..)` (SRV-12): the exclusive entry with the connection's origin, required; implementors forward it to the generated `process_request_from`.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

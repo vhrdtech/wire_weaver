@@ -58,5 +58,9 @@ ww_si = { workspace = true, optional = true, features = ["time"] }
 ww_trace_context = { workspace = true, default-features = false }
 ww_version = { workspace = true, default-features = false }
 
+[dev-dependencies]
+# block_on for the async drain of EventQueue in unit tests
+futures-lite = { workspace = true }
+
 [lints]
 workspace = true

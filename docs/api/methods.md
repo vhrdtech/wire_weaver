@@ -111,9 +111,16 @@ mod server_impl {
 ### sync
 
 With `use_async = false`, `ww_codegen!` generates a blocking implementation. Its [[handlers]] are plain `fn`s and take
-`cx: &mut Context<'_, impl BlockingEventOut>`. A sync [[server]] also runs on the async `ww_device::Server`. The
-[[events]] its handlers send wait in a queue and go out after the handler returns (`EventWriter::queued()`). The
-event scratch buffer limits how many fit.
+`cx: &mut Context<'_, impl BlockingEventOut>`. A sync [[server]] also runs on the async `ww_device::Server`.
+
+### Events sent while a request is served
+
+On both `ww_device` servers, async and blocking, the [[events]] a handler sends through `cx` wait in a queue
+(`EventQueue`, in the event scratch buffer) and go out after the dispatcher returns, before the reply. A deferred
+reply keeps its [[request]]'s priority there: an urgent one is flushed at once. The dispatcher sees this one queue type
+whatever the medium, so a firmware serving several media compiles it once. The event scratch buffer limits what one
+request may send: an event past its room fails with `SendError::Serialize`. Updates sent outside of a request, through
+`Server::sink()`, don't go through the queue.
 
 ### Handler context
 

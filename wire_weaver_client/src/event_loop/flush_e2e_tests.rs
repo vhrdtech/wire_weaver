@@ -13,7 +13,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     BufReader, Error as ShrinkWrapError, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
-use wire_weaver::{EventOut, EventWriter, MessageSink, Priority, WireWeaverAsyncApiBackend};
+use wire_weaver::{BlockingEventOut, EventOut, Priority, WireWeaverAsyncApiBackend};
 use ww_client_server::{Event, EventKind};
 use ww_device::LinkConfig;
 use ww_version::{ApiHashPair, CompactVersion, FullVersion, GlobalTypeId, Version};
@@ -29,6 +29,11 @@ const WINDOW: Duration = Duration::from_millis(50);
 
 /// Requests with this byte after the priority's byte are answered later, from outside of `Server::handle`.
 const DEFERRED: u8 = 0xDE;
+/// Requests with this byte are answered by a deferred reply sent from the handler, as a sync handler does
+/// (`<method>_send_return_blocking(cx, ..)`): it goes through the server's event queue (SRV-66).
+const DEFERRED_IN_SYNC_HANDLER: u8 = 0xDF;
+/// Same as [DEFERRED_IN_SYNC_HANDLER], as an async handler does (`<method>_send_return(cx, ..).await`).
+const DEFERRED_IN_ASYNC_HANDLER: u8 = 0xDD;
 
 /// Answers with the request's bytes after its priority byte and the kind byte, at once, or deferred: seq and
 /// priority go to the device loop.
@@ -41,7 +46,7 @@ impl WireWeaverAsyncApiBackend for Backend {
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
@@ -51,11 +56,22 @@ impl WireWeaverAsyncApiBackend for Backend {
         let priority = Priority::from_wire(rd.read()?);
         let _reserved = rd.read_bool()?;
         let data = &data[data.len() - rd.bytes_left()..];
-        if data.first() == Some(&DEFERRED) {
-            _ = self.deferred.send((seq, priority));
-            return Ok(&[]);
+        let later = |scratch: &mut [u8]| Ok(reply(seq, b"later").to_ww_bytes(scratch)?.len());
+        match data.first() {
+            Some(&DEFERRED) => {
+                _ = self.deferred.send((seq, priority));
+                Ok(&[])
+            }
+            Some(&DEFERRED_IN_SYNC_HANDLER) => {
+                BlockingEventOut::send_reply_with_blocking(out, priority, later).unwrap();
+                Ok(&[])
+            }
+            Some(&DEFERRED_IN_ASYNC_HANDLER) => {
+                out.send_reply_with(priority, later).await.unwrap();
+                Ok(&[])
+            }
+            _ => reply(seq, &data[1..]).to_ww_bytes(scratch),
         }
-        reply(seq, &data[1..]).to_ww_bytes(scratch)
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -170,15 +186,14 @@ async fn start() -> (mpsc::Sender<Command>, Arc<AtomicU32>) {
     (cmd_tx, packets)
 }
 
-/// Sends a request at `priority`, `deferred` or answered at once, with `data` to echo back.
+/// Sends a request at `priority` of `kind` (0: answered at once, [DEFERRED], ...), with `data` to echo back.
 async fn send(
     cmd_tx: &mpsc::Sender<Command>,
     priority: Priority,
-    deferred: bool,
+    kind: u8,
     data: &[u8],
 ) -> oneshot::Receiver<Result<Vec<u8>, crate::Error>> {
     let (done_tx, done_rx) = oneshot::channel();
-    let kind = if deferred { DEFERRED } else { 0 };
     // the 3-bit priority and the reserved bit, then (nibble aligned) the kind byte
     let bytes = [0u8; UVlq32Backfill::LEN]
         .into_iter()
@@ -196,22 +211,22 @@ async fn send(
     done_rx
 }
 
-/// How long a request and its answer took, checking the answer.
+/// How long a request of `kind` (see [send]) and its answer took, checking the answer.
 async fn round_trip(
     cmd_tx: &mpsc::Sender<Command>,
     priority: Priority,
-    deferred: bool,
+    kind: u8,
     i: u8,
 ) -> Duration {
     let t = Instant::now();
-    let bytes = send(cmd_tx, priority, deferred, &[i])
+    let bytes = send(cmd_tx, priority, kind, &[i])
         .await
         .await
         .unwrap()
         .unwrap();
-    match deferred {
-        true => assert_eq!(bytes, b"later"),
-        false => assert_eq!(bytes, [i]),
+    match kind {
+        0 => assert_eq!(bytes, [i]),
+        _ => assert_eq!(bytes, b"later"),
     }
     t.elapsed()
 }
@@ -225,7 +240,7 @@ const TICKS: Duration = Duration::from_millis(2);
 async fn default_request_waits_the_window_on_both_sides() {
     let (cmd_tx, _) = start().await;
     for i in 0..3u8 {
-        let rtt = round_trip(&cmd_tx, Priority::NORMAL, false, i).await;
+        let rtt = round_trip(&cmd_tx, Priority::NORMAL, 0, i).await;
         assert!(rtt >= 2 * WINDOW, "{rtt:?}");
         assert!(rtt <= 2 * WINDOW + TICKS, "{rtt:?}");
     }
@@ -235,7 +250,7 @@ async fn default_request_waits_the_window_on_both_sides() {
 #[tokio::test(start_paused = true)]
 async fn default_deferred_reply_waits_the_window() {
     let (cmd_tx, _) = start().await;
-    let rtt = round_trip(&cmd_tx, Priority::NORMAL, true, 0).await;
+    let rtt = round_trip(&cmd_tx, Priority::NORMAL, DEFERRED, 0).await;
     assert!(rtt >= 2 * WINDOW, "{rtt:?}");
     assert!(rtt <= 2 * WINDOW + TICKS, "{rtt:?}");
 }
@@ -248,7 +263,7 @@ async fn urgent_request_and_reply_go_at_once() {
         .into_iter()
         .enumerate()
     {
-        let rtt = round_trip(&cmd_tx, p, false, i as u8).await;
+        let rtt = round_trip(&cmd_tx, p, 0, i as u8).await;
         assert!(rtt < TICKS, "{p:?}: {rtt:?}");
     }
 }
@@ -258,8 +273,22 @@ async fn urgent_request_and_reply_go_at_once() {
 async fn urgent_deferred_reply_goes_at_once() {
     let (cmd_tx, _) = start().await;
     for i in 0..3u8 {
-        let rtt = round_trip(&cmd_tx, Priority::URGENT, true, i).await;
+        let rtt = round_trip(&cmd_tx, Priority::URGENT, DEFERRED, i).await;
         assert!(rtt < TICKS, "{rtt:?}");
+    }
+}
+
+/// A deferred reply sent from a handler, sync or async, goes through the server's event queue and keeps its
+/// request's priority: urgent goes out at once, default waits the window (SRV-42, SRV-66).
+#[tokio::test(start_paused = true)]
+async fn deferred_reply_from_a_handler_keeps_its_priority() {
+    let (cmd_tx, _) = start().await;
+    for kind in [DEFERRED_IN_SYNC_HANDLER, DEFERRED_IN_ASYNC_HANDLER] {
+        let rtt = round_trip(&cmd_tx, Priority::URGENT, kind, 0).await;
+        assert!(rtt < TICKS, "{kind:#x}, urgent: {rtt:?}");
+        let rtt = round_trip(&cmd_tx, Priority::NORMAL, kind, 0).await;
+        assert!(rtt >= 2 * WINDOW, "{kind:#x}, default: {rtt:?}");
+        assert!(rtt <= 2 * WINDOW + TICKS, "{kind:#x}, default: {rtt:?}");
     }
 }
 
@@ -271,7 +300,7 @@ async fn requests_sent_together_share_frames() {
     let before = packets.load(Ordering::Relaxed);
     let mut done = vec![];
     for i in 0..N {
-        done.push(send(&cmd_tx, Priority::NORMAL, false, &[i]).await);
+        done.push(send(&cmd_tx, Priority::NORMAL, 0, &[i]).await);
     }
     for (i, rx) in done.into_iter().enumerate() {
         assert_eq!(rx.await.unwrap().unwrap(), [i as u8]);

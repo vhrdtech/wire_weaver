@@ -484,7 +484,7 @@ trait Process {
 
     fn process<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -511,14 +511,13 @@ impl<S: TestProcessEvents> Process for SyncServer<S> {
 
     async fn process<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        // sync server: events sent by handlers are queued and sent out after it returns
-        out.queued(|queue| self.0.process_request_bytes(data, scratch, queue, medium))
-            .await
+        // sync server: the same queue, its dispatcher isn't awaited
+        self.0.process_request_bytes(data, scratch, out, medium)
     }
 
     async fn poll(&mut self, _out: &mut EventWriter<'_, impl MessageSink>, _now_ms: u64) {}
@@ -535,7 +534,7 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     async fn process<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -1027,7 +1026,7 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

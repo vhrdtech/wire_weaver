@@ -3,6 +3,7 @@
 //! `mark_start`/`mark_end` for `qemu_icount`, Cortex-M3 (`lm3s6965evb`). The first pair is calibration, then each
 //! request twice (`run=0` cold, `run=1` warm), in the order of the `bracket=..` lines; then the reply of each, its
 //! length and FNV hash, so a change to the dispatcher that changes a reply shows here too (TEST-31 is the proof).
+//! The dispatcher writes into an `EventQueue` drained after it returns, as `ww_device`'s servers do (SRV-66).
 //! `examples_mcu/fw_budget --requests` (`just dispatch-budget`) builds and runs it at `fw-z` and `fw-3`, sync and
 //! `use_async` (feature `flash-async`, which also prints the size of the request's future).
 #![no_main]
@@ -44,17 +45,21 @@ fn mark_end() {
 fn serve_reply<'a>(request: &[u8], scratch: &'a mut [u8]) -> Option<&'a [u8]> {
     let mut event_scratch = [0u8; 256];
     let mut server = ServerState {};
-    let mut out = EventWriter::new(DummyTx, &mut event_scratch);
+    // as `ww_device`'s servers do: the dispatcher writes into a queue, drained into the medium after (SRV-66)
+    let mut out = wire_weaver::EventQueue::new(&mut event_scratch);
     #[cfg(not(feature = "flash-async"))]
-    let r = server.process_request_bytes(request, scratch, &mut out, ());
+    let r = {
+        let r = server.process_request_bytes(request, scratch, &mut out, ());
+        black_box(out.drain_blocking(&mut DummyTx));
+        r
+    };
     #[cfg(feature = "flash-async")]
     let r = {
-        let fut = server.process_request_bytes(request, scratch, &mut out, ());
-        FUTURE_BYTES.store(
-            core::mem::size_of_val(&fut),
-            core::sync::atomic::Ordering::Relaxed,
-        );
-        let mut fut = core::pin::pin!(fut);
+        let mut fut = core::pin::pin!(async {
+            let r = server.process_request_bytes(request, scratch, &mut out, ()).await;
+            black_box(out.drain(&mut DummyTx).await);
+            r
+        });
         let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
         match fut.as_mut().poll(&mut cx) {
             core::task::Poll::Ready(r) => r,
@@ -62,6 +67,21 @@ fn serve_reply<'a>(request: &[u8], scratch: &'a mut [u8]) -> Option<&'a [u8]> {
         }
     };
     r.ok()
+}
+
+/// Stores the size of `process_request_bytes`' future in [FUTURE_BYTES], outside of the brackets: naming the future
+/// inside [serve_reply] would move it into the future around it, a copy no server makes.
+#[cfg(feature = "flash-async")]
+#[inline(never)]
+fn record_future_bytes() {
+    let (mut event_scratch, mut scratch) = ([0u8; 4], [0u8; 4]);
+    let mut server = ServerState {};
+    let mut out = wire_weaver::EventQueue::new(&mut event_scratch);
+    let fut = server.process_request_bytes(&[], &mut scratch, &mut out, ());
+    FUTURE_BYTES.store(
+        core::mem::size_of_val(&fut),
+        core::sync::atomic::Ordering::Relaxed,
+    );
 }
 
 /// The size of `process_request_bytes`' future (`use_async`): the state machine of every level it may await in.
@@ -79,6 +99,8 @@ fn main() -> ! {
     let mut stdout = hio::hstdout().unwrap();
     // serve() is linked too, as in the flash bins, so this ELF's dispatcher is theirs
     black_box(serve(black_box(&[])));
+    #[cfg(feature = "flash-async")]
+    record_future_bytes();
     mark_start();
     mark_end();
     let mut n = 0;

@@ -641,7 +641,7 @@ impl WireWeaverApiBackend for EchoBackend {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -1113,7 +1113,7 @@ mod async_server {
     use core::task::Poll;
     use std::collections::VecDeque;
     use std::rc::Rc;
-    use wire_weaver::{EventOut, EventWriter, MessageSink, WireWeaverAsyncApiBackend};
+    use wire_weaver::{EventOut, WireWeaverAsyncApiBackend};
 
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     enum Out {
@@ -1206,7 +1206,7 @@ mod async_server {
 
         async fn process_bytes<'a>(
             &mut self,
-            _out: &mut EventWriter<'_, impl MessageSink>,
+            _out: &mut wire_weaver::EventQueue<'_>,
             _medium: (),
             data: &[u8],
             scratch: &'a mut [u8],
@@ -1566,7 +1566,7 @@ impl WireWeaverApiBackend for Rerouting {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],

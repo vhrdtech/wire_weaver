@@ -5772,6 +5772,7 @@ dependencies = [
  "exact_units",
  "futures-channel",
  "futures-core",
+ "futures-lite",
  "serde_json",
  "shrink_wrap",
  "ww_api",

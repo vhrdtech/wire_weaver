@@ -19,8 +19,8 @@ use core::pin::pin;
 
 use blinky_api::Blinks;
 use embassy_futures::select::{Either, select};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use ww_device::{Clock, LinkConfig, MessageRx, MessageTx, Server};
 
 // --8<-- [start:led]
@@ -121,7 +121,7 @@ impl WireWeaverAsyncApiBackend for Blinky {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

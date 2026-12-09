@@ -34,7 +34,7 @@ pub use call_context::{
 };
 pub use context::{
     BlockingEventOut, BlockingMessageSink, Context, EventOut, EventQueue, EventWriter, MessageSink,
-    ReplyTo, SendError,
+    QueuedEvent, ReplyTo, SendError,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use priority::Priority;
@@ -69,7 +69,7 @@ pub mod prelude {
     pub use crate::ww_unimplemented;
     pub use crate::{
         BlockingEventOut, BlockingMessageSink, CallContext, Context, EventOut, EventQueue,
-        EventWriter, MessageSink, Priority, ReplyTo, SendError, WireWeaverApiBackend,
+        EventWriter, MessageSink, Priority, QueuedEvent, ReplyTo, SendError, WireWeaverApiBackend,
         WireWeaverAsyncApiBackend, WireWeaverSharedApiBackend,
     };
     pub use ww_api::prelude::*;
@@ -77,17 +77,19 @@ pub mod prelude {
 
 /// Async server backend, glue between a device event loop (e.g., `ww_device::Server`) and a generated server.
 ///
-/// Usually forwards to the generated `process_request_bytes`, directly if it was generated with
-/// `use_async = true`, or through [EventWriter::queued] otherwise.
+/// Forwards to the generated `process_request_bytes`: `.await`ed for a server generated with `use_async = true`,
+/// called as it is otherwise.
 pub trait WireWeaverAsyncApiBackend {
     /// Medium type passed to handlers in [Context], must match `ww_codegen!(.., medium = "..")`, `()` by default.
     type Medium: Copy;
 
-    /// Deserialize request and process it. Events sent by handlers go to `out`, the reply is serialized into
-    /// `scratch` and returned (empty if there is nothing to send back).
+    /// Deserialize request and process it. Events sent by handlers are queued in `out`, the reply is serialized
+    /// into `scratch` and returned (empty if there is nothing to send back). The caller sends the queued events
+    /// before the reply ([EventQueue::drain]). `out` is the same type for every medium, so the dispatcher is
+    /// compiled once however many media a firmware serves (SRV-66).
     fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut EventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -150,11 +152,12 @@ pub trait WireWeaverApiBackend {
     /// Medium type passed to handlers in [Context], must match `ww_codegen!(.., medium = "..")`, `()` by default.
     type Medium: Copy;
 
-    /// Deserialize request and process it. Events sent by handlers go to `out`, the reply is serialized into
-    /// `scratch` and returned (empty if there is nothing to send back).
+    /// Deserialize request and process it. Events sent by handlers are queued in `out`, the reply is serialized
+    /// into `scratch` and returned (empty if there is nothing to send back). The caller sends the queued events
+    /// before the reply ([EventQueue::drain_blocking]); see [WireWeaverAsyncApiBackend::process_bytes].
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut EventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

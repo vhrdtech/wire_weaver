@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_version::FullVersion;
-use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 pub use ww_settings::Debounce;
@@ -138,7 +138,7 @@ impl WireWeaverAsyncApiBackend for Backend {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

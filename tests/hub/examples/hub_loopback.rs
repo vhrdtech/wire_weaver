@@ -26,7 +26,7 @@ impl WireWeaverAsyncApiBackend for NoApi {
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut EventWriter<'_, impl MessageSink>,
+        _out: &mut wire_weaver::EventQueue<'_>,
         _medium: (),
         _data: &[u8],
         _scratch: &'a mut [u8],

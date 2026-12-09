@@ -14,8 +14,8 @@ use dissector_api::{DetectorName, Endpoint, FlowKey, Port, Proto};
 use embassy_futures::select::{Either, select};
 use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{Commander, WwClient};
@@ -251,7 +251,7 @@ impl WireWeaverAsyncApiBackend for Server {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

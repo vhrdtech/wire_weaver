@@ -18,7 +18,7 @@
 //! }
 //! ```
 
-use wire_weaver::{BlockingMessageSink, EventWriter, Priority, WireWeaverApiBackend};
+use wire_weaver::{BlockingMessageSink, EventQueue, EventWriter, Priority, WireWeaverApiBackend};
 
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
@@ -56,7 +56,9 @@ impl<'a, P: PacketSink> Server<'a, P> {
     ///   [RxBuffer::assembly_buf](crate::RxBuffer::assembly_buf)`(tx_frame_buf.len())` to get exactly
     ///   the desired maximum message length.
     /// * `scratch` is used to serialize replies.
-    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink].
+    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink]. Events sent while
+    ///   handling one request are queued in it together and sent after the backend returns
+    ///   (`wire_weaver::EventQueue`), so they must fit it together.
     pub fn new(
         config: LinkConfig<'a>,
         sink: P,
@@ -277,11 +279,16 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                 let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
                     backend.global_into_mount(request, buf)
                 });
-                let sink = Sink {
+                let mut out = EventQueue::new(event_scratch);
+                let reply = backend.process_bytes(&mut out, medium, request, scratch);
+                // the events the handlers sent go first, then the reply
+                let refused = out.drain_blocking(&mut Sink {
                     ctx: self.reborrow(),
-                };
-                let mut out = EventWriter::new(sink, event_scratch);
-                let reply = match backend.process_bytes(&mut out, medium, request, scratch) {
+                });
+                if refused != 0 {
+                    warn!("{} events of a handler not sent", refused);
+                }
+                let reply = match reply {
                     Ok(reply) => reply,
                     Err(e) => {
                         error!("process_bytes failed: {:?}", e);
@@ -412,7 +419,8 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
     }
 }
 
-/// Writes data messages into the framer, obtained with [Server::sink] or passed to the backend inside an [EventWriter].
+/// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
+/// request are drained into it.
 pub struct Sink<'s, 'a, P: PacketSink> {
     ctx: Ctx<'s, 'a, P>,
 }

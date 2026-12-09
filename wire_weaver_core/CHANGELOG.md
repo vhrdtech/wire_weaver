@@ -61,6 +61,7 @@
 
 - `global_paths` left out is `"compact"` without introspection: traits without `ww_global` ids need the host's bundle; `"full"` keeps the table (SRV-97).
 - Local implementations of APIs with mount slots implement `<slot>(cx)` and the `mounts!` keyed functions (CLT-87).
+- The `WireWeaverAsyncApiBackend` impl `serve_trait` generates takes `&mut EventQueue<'_>` (SRV-66).
 - In a build script the crate walker reads only the script's own package: `load_dep`, `dependency_dir` and a walk reaching a dependency fail with `ww_snapshots::rustc::LeavesBuildScript`, naming `source_bundle!` or `ww_codegen!` (API-14).
 - A local trait whose API has a nested level needs `#[ww_trait(local = "Name")]` on that level's definition (CLT-58).
 - `#[effect(..)]` is required on every method, writable property and sink, on the item or its trait (API-58); the codegen refuses an API without it.

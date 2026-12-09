@@ -930,19 +930,22 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the same bytes as master 6ff8717b). Pointers: `tests/shared_handlers` (blocking `no_alloc` and async allocating
   servers, every request through both entries, side-by-side calls, origins; a trybuild case for a `&mut self` handler of
   a shared item), [docs](docs/api/shared_handlers.md).
+- ✅ **SRV-66 One dispatcher for every medium** — `process_bytes` of `WireWeaverAsyncApiBackend` and
+  `WireWeaverApiBackend` takes `&mut wire_weaver::EventQueue`, which implements `EventOut` and `BlockingEventOut` and
+  keeps each deferred reply's priority. `ww_device::Server` and `blocking::Server` drain it into their medium after the
+  dispatcher returns, so a firmware compiles the dispatcher once whatever its media, and a sync handler's urgent reply
+  is flushed at once (SRV-42). A request's events must fit `event_scratch` together. Flash (`qemu-media-*`, thumbv7m):
+  a second medium costs 2692 B instead of 4108 B at `fw-z` and 4664 B instead of 6084 B at `fw-3`; one medium grows
+  360 B at `fw-z` (632 B on thumbv6m) and 1144 B at `fw-3`. A large server (Portwright, thumbv6m `fw-z`): a second
+  medium 3364 B instead of 24408 B, one medium +416 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +30
+  instructions at `fw-z` and +12 at `fw-3` sync, +42 and +18 `use_async`; the dispatcher's future 504 → 488 B, the
+  server's frame 24 B smaller. Pointers: [docs](docs/api/methods.md#events-sent-while-a-request-is-served),
+  `wire_weaver_client` `flush_e2e_tests` `deferred_reply_from_a_handler_keeps_its_priority`.
 - 📋 **SRV-59 Marking an element's change from another task** — `ObserveSignal` (SRV-25) has a bit per observable
   property of the flat levels. A property of a level under resource arrays (API-63) is marked on the server with
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Done looks
   like a lock-free mark that names the element: a small queue of chains, or a bit per element table the server hands
   out.
-- 📋 **SRV-66 One dispatcher for every medium** — An async server is compiled once per medium `Tx` type, so two media
-  (USB and CAN) carry two copies of `process_request_bytes` and the levels under it. A second medium adds 4360 B at
-  `fw-z` and 6000 B at `fw-3` on thumbv7m, 1704 B of it the dispatcher copy (`examples_mcu/mcu_qemu` `qemu-media-*`,
-  feature `media`). Done looks like: `wire_weaver::EventQueue` implements `EventOut` and keeps each reply's priority,
-  `process_bytes` takes `&mut EventQueue`, and the server drains it into the medium's sink after the dispatcher
-  returns, as the sync path does. A stand-in queue measured two media 1340 B smaller at `z` and one medium 500 B
-  larger; events sent while handling one request must fit `event_scratch` together. The blocking server has the same
-  shape. It also fixes the sync queue dropping a deferred reply's priority (SRV-42).
 - 💡 **SRV-58 A server at an earlier revision of its root** — `ww_codegen!(.., server = true, revision = "w1.0")` would
   build firmware of an earlier revision from the current root. The resources added after it (`#[since]`) would be left
   out of dispatch and of the bundle, and the bundle's and the hello's wire would be that revision's. It is mostly for

@@ -219,7 +219,7 @@ impl WireWeaverAsyncApiBackend for AsyncServer {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

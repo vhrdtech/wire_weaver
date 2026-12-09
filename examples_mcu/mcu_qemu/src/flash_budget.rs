@@ -241,12 +241,21 @@ macro_rules! flash_budget_server_impl {
             let mut scratch = [0u8; 256];
             let mut event_scratch = [0u8; 256];
             let mut server = ServerState {};
-            let mut out = EventWriter::new(DummyTx, &mut event_scratch);
+            // as `ww_device`'s servers do: the dispatcher writes into a queue, drained into the medium after (SRV-66)
+            let mut out = wire_weaver::EventQueue::new(&mut event_scratch);
             #[cfg(not(feature = "flash-async"))]
-            let r = server.process_request_bytes(request, &mut scratch, &mut out, ());
+            let r = {
+                let r = server.process_request_bytes(request, &mut scratch, &mut out, ());
+                $crate::flash_budget::black_box(out.drain_blocking(&mut DummyTx));
+                r
+            };
             #[cfg(feature = "flash-async")]
             let r = {
-                let mut fut = core::pin::pin!(server.process_request_bytes(request, &mut scratch, &mut out, ()));
+                let mut fut = core::pin::pin!(async {
+                    let r = server.process_request_bytes(request, &mut scratch, &mut out, ()).await;
+                    $crate::flash_budget::black_box(out.drain(&mut DummyTx).await);
+                    r
+                });
                 let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
                 match fut.as_mut().poll(&mut cx) {
                     core::task::Poll::Ready(r) => r,
@@ -344,13 +353,16 @@ macro_rules! flash_budget_observe_server {
             let mut event_scratch = [0u8; 256];
             let mut buf = [0u8; 256];
             let mut server = ServerState { observe: $init };
-            let mut out = EventWriter::new(DummyTx, &mut event_scratch);
+            // requests as `ww_device`'s servers serve them (SRV-66); updates through the medium, as `Server::sink()`
+            let mut queue = wire_weaver::EventQueue::new(&mut event_scratch);
             #[cfg(not(feature = "flash-async"))]
             let len = {
                 let len = server
-                    .process_request_bytes(request, &mut scratch, &mut out, ())
+                    .process_request_bytes(request, &mut scratch, &mut queue, ())
                     .map(|b| b.len())
                     .ok();
+                $crate::flash_budget::black_box(queue.drain_blocking(&mut DummyTx));
+                let mut out = EventWriter::new(DummyTx, &mut event_scratch);
                 _ = server.poll_properties(&mut out, (), now_us, &mut buf $(, $scratch)?);
                 len
             };
@@ -358,12 +370,17 @@ macro_rules! flash_budget_observe_server {
             let len = {
                 let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
                 let len = {
-                    let mut fut = core::pin::pin!(server.process_request_bytes(request, &mut scratch, &mut out, ()));
+                    let mut fut = core::pin::pin!(async {
+                        let r = server.process_request_bytes(request, &mut scratch, &mut queue, ()).await;
+                        $crate::flash_budget::black_box(queue.drain(&mut DummyTx).await);
+                        r
+                    });
                     match fut.as_mut().poll(&mut cx) {
                         core::task::Poll::Ready(r) => r.map(|b| b.len()).ok(),
                         core::task::Poll::Pending => None,
                     }
                 };
+                let mut out = EventWriter::new(DummyTx, &mut event_scratch);
                 let mut fut = core::pin::pin!(server.poll_properties(&mut out, (), now_us, &mut buf $(, $scratch)?));
                 _ = fut.as_mut().poll(&mut cx);
                 len

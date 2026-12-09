@@ -10,7 +10,7 @@ use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap, UVlq32, UVlq64,
 };
-use wire_weaver::{EventOut, EventWriter, MessageSink, WireWeaverAsyncApiBackend};
+use wire_weaver::{EventOut, WireWeaverAsyncApiBackend};
 use ww_client_server::{
     Event, EventKind, PathKind, PathKindOwned, Request, RequestKind, StreamSideband,
 };
@@ -58,7 +58,7 @@ impl Dev {
     }
 }
 
-async fn send_sideband(out: &mut EventWriter<'_, impl MessageSink>, sideband: StreamSideband) {
+async fn send_sideband(out: &mut impl EventOut, sideband: StreamSideband) {
     let path = ww_client_server::resource_path([SINK]);
     // a lost Ack is recovered by the host's next Query
     let _ = out
@@ -78,7 +78,7 @@ impl WireWeaverAsyncApiBackend for Dev {
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

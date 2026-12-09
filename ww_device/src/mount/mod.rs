@@ -26,7 +26,9 @@ use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
 use shrink_wrap::{BufReader, RefVec};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
-use wire_weaver::{BlockingEventOut, Context, EventOut, Priority, WireWeaverApiBackend};
+use wire_weaver::{
+    BlockingEventOut, Context, EventOut, EventQueue, Priority, WireWeaverApiBackend,
+};
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
@@ -53,8 +55,6 @@ pub const IN_FLIGHT_MAX: usize = 8;
 pub const CLOSABLE_MAX: usize = 8;
 /// Answers of the slot's own (refusals, requests a gone module left) waiting to be sent.
 const ANSWERS_MAX: usize = 2 * IN_FLIGHT_MAX + 2;
-/// Bytes of the length in front of each message of an [Outbox].
-const OUTBOX_LEN_BYTES: usize = 2;
 /// Bytes of a module's crate name, pre-release and build metadata together, kept by the slot for its `presence`.
 pub const IDENTITY_TEXT_MAX: usize = 64;
 const _: () = assert!(
@@ -129,26 +129,19 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         self.server
-            .process_bytes(events, (), request, reply)
+            .process_bytes(events.queue(), (), request, reply)
             .map_err(|_| ModuleError::ReplyTooLong)
     }
 }
 
-/// Where a [Module] sends its events: messages one after another in the slot's buffer, each behind its length.
-/// A message that doesn't fit is dropped and counted ([ModuleCounters::dropped]).
-pub struct Outbox<'b> {
-    buf: &'b mut [u8],
-    len: usize,
-    dropped: u32,
-}
+/// Where a [Module] sends its events: a [wire_weaver::EventQueue] in the slot's buffer, the one type a linked
+/// server's dispatcher takes ([Outbox::queue]). A message that doesn't fit is dropped and counted
+/// ([ModuleCounters::dropped]).
+pub struct Outbox<'b>(EventQueue<'b>);
 
 impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
-        Outbox {
-            buf,
-            len: 0,
-            dropped: 0,
-        }
+        Outbox(EventQueue::new(buf))
     }
 
     /// Queue `message`, an encoded `Event`: what a wasm interpreter's host call does with the bytes the module
@@ -158,24 +151,26 @@ impl<'b> Outbox<'b> {
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.send_with_blocking(|free| {
-            let to = free
-                .get_mut(..message.len())
-                .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
-            to.copy_from_slice(message);
-            Ok(message.len())
-        })
-        .map_err(|_| OutboxFull)
+        self.0
+            .send_with_blocking(|free| {
+                let to = free
+                    .get_mut(..message.len())
+                    .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
+                to.copy_from_slice(message);
+                Ok(message.len())
+            })
+            .map_err(|_| OutboxFull)
+    }
+
+    /// The queue underneath, for a server's dispatcher.
+    pub fn queue(&mut self) -> &mut EventQueue<'b> {
+        &mut self.0
     }
 
     /// Bytes a message may have to fit what is left.
     #[cfg(feature = "model")]
     fn room(&self) -> usize {
-        self.buf
-            .len()
-            .saturating_sub(self.len)
-            .saturating_sub(OUTBOX_LEN_BYTES)
-            .min(usize::from(u16::MAX))
+        self.0.room()
     }
 }
 
@@ -189,29 +184,18 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let free = self.buf.get_mut(self.len..).unwrap_or_default();
-        let Some((len, free)) = free.split_first_chunk_mut::<OUTBOX_LEN_BYTES>() else {
-            self.dropped = self.dropped.saturating_add(1);
-            return Err(wire_weaver::SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ));
-        };
-        let room = free.len().min(usize::from(u16::MAX));
-        let message_len = match ser(free) {
-            // a length past the room the writer had is a broken writer: the message is dropped, never read past
-            Ok(message_len) if message_len <= room => message_len,
-            Ok(_) | Err(_) => {
-                self.dropped = self.dropped.saturating_add(1);
-                return Err(wire_weaver::SendError::Serialize(
-                    ShrinkWrapError::OutOfBoundsWriteRawSlice,
-                ));
-            }
-        };
-        *len = u16::try_from(message_len)
-            .expect("bounded by room above")
-            .to_le_bytes();
-        self.len += OUTBOX_LEN_BYTES + message_len;
-        Ok(())
+        self.0.send_with_blocking(ser)
+    }
+
+    fn send_reply_with_blocking<F>(
+        &mut self,
+        priority: Priority,
+        ser: F,
+    ) -> Result<(), wire_weaver::SendError>
+    where
+        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        self.0.send_reply_with_blocking(priority, ser)
     }
 }
 
@@ -658,7 +642,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let mut outbox = Outbox::new(free);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
-        let (written, dropped) = (outbox.len, outbox.dropped);
+        let (written, dropped) = (outbox.0.queued_bytes(), outbox.0.dropped());
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         let reply = match result {
             // a reply outside of the buffer it was given is a broken module
@@ -689,7 +673,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
         let mut outbox = Outbox::new(free);
         let result = module.poll(&mut outbox);
-        let (written, dropped) = (outbox.len, outbox.dropped);
+        let (written, dropped) = (outbox.0.queued_bytes(), outbox.0.dropped());
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         match result {
             Ok(()) => self.out_len += written,
@@ -897,16 +881,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     /// The range of the next message in the outbox.
     fn next_message(&mut self) -> Option<(usize, usize)> {
         let rest = self.out_buf.get(self.out_read..self.out_len)?;
-        let (len, rest) = rest.split_first_chunk::<OUTBOX_LEN_BYTES>()?;
-        let len = usize::from(u16::from_le_bytes(*len));
-        if len > rest.len() {
-            // the outbox wrote it: can't happen, and nothing past it is read
+        let Some((event, tail)) = EventQueue::first_entry(rest) else {
+            // an outbox wrote it, so it ends with a whole message: nothing past it is read
             self.out_read = self.out_len;
             return None;
-        }
-        let start = self.out_read + OUTBOX_LEN_BYTES;
-        self.out_read = start + len;
-        Some((start, len))
+        };
+        let len = event.bytes.len();
+        let end = self.out_len - tail.len();
+        self.out_read = end;
+        Some((end - len, len))
     }
 
     /// Check the module's message at `current` (of `reply_buf` when `from_reply`, else of `out_buf`) and rewrite it

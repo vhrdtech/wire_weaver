@@ -298,6 +298,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6d5a32815ae3f33302d95fdcb2ce17862f8c65363dcfd29360480ba1001fc9c"
 
 [[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1103,6 +1112,7 @@ name = "wire_weaver"
 version = "0.6.0"
 dependencies = [
  "exact_units",
+ "futures-channel",
  "futures-core",
  "shrink_wrap",
  "ww_api",
@@ -1119,7 +1129,6 @@ dependencies = [
  "cargo_toml",
  "convert_case",
  "exact_units",
- "hex",
  "proc-macro2",
  "quote",
  "regex",
@@ -1229,6 +1238,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "elsa",
+ "hex",
  "ron",
  "rustc-stable-hash",
  "semver",

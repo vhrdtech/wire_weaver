@@ -1183,7 +1183,6 @@ dependencies = [
  "cargo_toml",
  "convert_case",
  "exact_units",
- "hex",
  "proc-macro2",
  "quote",
  "regex",
@@ -1376,6 +1375,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "elsa",
+ "hex",
  "ron",
  "rustc-stable-hash",
  "semver 1.0.28",

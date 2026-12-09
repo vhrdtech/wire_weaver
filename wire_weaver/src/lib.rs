@@ -37,7 +37,8 @@ pub use call_context::{
 };
 pub use context::{
     BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
-    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, QueuedEvent, ReplyTo, SendError,
+    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, QueuedEvent, ReplyTo,
+    SendError,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use priority::Priority;

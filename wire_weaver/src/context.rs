@@ -70,6 +70,22 @@ impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
     }
 }
 
+/// The sink of an async server's [EventBuffer], which has none: an async server drains its buffer into a
+/// [MessageSink] in [EventBuffer::serve]. No value of it exists, so the code of a blocking sink is left out of the
+/// dispatcher (SRV-66).
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum NoSink {}
+
+impl BlockingMessageSink for NoSink {
+    fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
+        match *self {}
+    }
+
+    fn send_reply(&mut self, _message: &[u8], _priority: Priority) -> Result<(), ()> {
+        match *self {}
+    }
+}
+
 /// Why an event was not sent.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -286,10 +302,10 @@ const QUEUE_PLAIN_EVENT: u8 = 0xFF;
 /// reply longer than the buffer ([EventOut::send_reply_bytes], CLT-55) goes to an owned overflow, sent in order after
 /// the messages before it.
 ///
-/// `S` is the type of a [with_blocking_sink](Self::with_blocking_sink) sink. The default, `Send`, keeps a server's
-/// future holding a queue `Send`; a sync server ([crate::WireWeaverApiBackend]) takes a [BlockingEventBuffer], whose
-/// sink need not be `Send`.
-pub struct EventBuffer<'b, S: ?Sized = dyn BlockingMessageSink + Send + 'b> {
+/// `S` is the type of a [with_blocking_sink](Self::with_blocking_sink) sink. An async server's buffer has none, the
+/// default [NoSink], so its dispatcher carries no code for one; a sync server ([crate::WireWeaverApiBackend]) takes a
+/// [BlockingEventBuffer], whose sink need not be `Send`.
+pub struct EventBuffer<'b, S: ?Sized = NoSink> {
     // a try-lock, never contended: a send runs while the dispatcher is polled, a drain while it is not; `Sync`, so
     // that a server's future holding a queue stays `Send`, also on a target without compare-and-swap (thumbv6m), where
     // portable-atomic takes the lock in a critical section
@@ -839,7 +855,7 @@ fn send_blocking(
 }
 
 /// What a server's dispatcher sends its events to: a handle to an [EventBuffer] ([EventBuffer::queue]).
-pub struct EventQueue<'q, S: ?Sized = dyn BlockingMessageSink + Send + 'q> {
+pub struct EventQueue<'q, S: ?Sized = NoSink> {
     buffer: &'q EventBuffer<'q, S>,
 }
 

@@ -57,6 +57,8 @@ test-all:
     just test-derive-ui
     # no f32, f64 or 128-bit code from ww_si's device operations where a firmware didn't opt into floats (TEST-33)
     just no-float-guard
+    # an async server's event queue carries no part it doesn't use (SRV-66)
+    just queue-guard
     # docs/generated/compare_wire_formats/ not stale (EX-20); excluded workspace, so not covered by the nextest run above
     just test-wire-sizes
     # the book's frame and figures (book_checks.toml), by the kit's vz check over the assembled pages
@@ -440,6 +442,11 @@ flash-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 no-float-guard *args:
     cargo run -q --release -- --guard {{ args }}
+
+# Fails when an async server on one medium (`qemu-media-one`) links a part of the event queue it doesn't use (SRV-66)
+[working-directory('examples_mcu/fw_budget')]
+queue-guard:
+    cargo run -q --release -- --queue-guard
 
 # Flash by inlined frame of a firmware ELF with debug info (TEST-32): crates, dispatcher functions, serdes impls; `--gen FILE` counts resources
 [working-directory('examples_mcu/fw_budget')]

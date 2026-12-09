@@ -820,6 +820,11 @@ mod tests {
     }
 
     fn device_info(token: u64) -> Message<'static> {
+        device_info_with(token, false)
+    }
+
+    /// [device_info] of a device that reads request contexts (SRV-47) when `request_context`.
+    fn device_info_with(token: u64, request_context: bool) -> Message<'static> {
         Message::DeviceInfo(DeviceInfo {
             dev_link_version: ww_link::LINK_VERSION,
             api_model_version: CompactVersion::new(GlobalTypeId::new(513), 0, 2, 0),
@@ -830,7 +835,7 @@ mod tests {
             token,
             image_facts: Default::default(),
             user_api_wire: Some(WireVersion::new(1, 0)),
-            request_context: false,
+            request_context,
         })
     }
 
@@ -853,6 +858,15 @@ mod tests {
     }
 
     fn connect(p: &mut Pair, now: Instant) -> oneshot::Receiver<ConnectionInfo> {
+        connect_with(p, now, false)
+    }
+
+    /// [connect] to a device that reads request contexts when `request_context`.
+    fn connect_with(
+        p: &mut Pair,
+        now: Instant,
+        request_context: bool,
+    ) -> oneshot::Receiver<ConnectionInfo> {
         let (connected_tx, connected_rx) = oneshot::channel();
         p.cmd(now, connect_cmd(connected_tx));
         assert_eq!(p.connects, 1);
@@ -867,7 +881,7 @@ mod tests {
         assert_eq!(p.tx.poll_timeout(), Some(now + RETRY));
 
         p.feed_from_device(now, &device_hello(p.tx.token()));
-        p.feed_from_device(now, &device_info(p.tx.token()));
+        p.feed_from_device(now, &device_info_with(p.tx.token(), request_context));
         let sent = p.take_sent();
         assert_eq!(kinds(&sent), [Kind::LinkSetup]);
         let Message::LinkSetup(setup) =
@@ -1448,6 +1462,43 @@ mod tests {
         p.feed_from_device(now + Duration::from_secs(6), &Message::Ping);
         p.timers(now + Duration::from_secs(2) + LATE_REPLY_WINDOW);
         assert_eq!(p.tx.in_flight(), 0);
+    }
+
+    /// A request nobody waits for (a stream's `Close`) is not cancelled like one whose caller went away: queued on
+    /// the device behind a long call, it still runs there.
+    #[test]
+    fn a_detached_request_is_not_cancelled() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        connect_with(&mut p, now, true);
+        let (done_tx, done_rx) = oneshot::channel();
+        p.cmd(
+            now,
+            Command::SendMessage {
+                bytes: request(&[0xAA]),
+                done_tx: Some((done_tx, Duration::from_secs(1))),
+                trace: None,
+            },
+        );
+        assert_eq!(p.take_sent().len(), 1);
+        drop(done_rx);
+        p.cmd(now, Command::CallerGone);
+        assert_eq!(p.take_sent().len(), 1, "the Cancel of seq 1");
+
+        p.cmd(
+            now,
+            Command::SendDetached {
+                bytes: request(&[0xBB]),
+                timeout: Duration::from_secs(1),
+                trace: None,
+            },
+        );
+        assert_eq!(p.take_sent().len(), 1);
+        p.cmd(now, Command::CallerGone);
+        assert!(p.take_sent().is_empty(), "no Cancel of seq 2");
+        assert_eq!(p.tx.in_flight(), 2);
+        reply(&mut p, now, 2, &[]);
+        assert_eq!(p.tx.in_flight(), 1, "its answer frees the seq");
     }
 
     fn reply(p: &mut Pair, now: Instant, seq: u32, data: &[u8]) {

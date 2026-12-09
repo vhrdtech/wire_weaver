@@ -14,9 +14,6 @@ pub mod by_path;
 pub mod call;
 mod call_context;
 mod context;
-// only its `critical-section` feature: spin's atomics on a target without compare-and-swap
-#[cfg(not(target_has_atomic = "8"))]
-use portable_atomic as _;
 mod disconnect_reason;
 #[cfg(feature = "std")]
 pub mod forward;
@@ -41,6 +38,7 @@ pub use context::{
     SendError,
 };
 pub use disconnect_reason::DisconnectReason;
+pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 pub use priority::Priority;
 pub use rpc::{Failure, GetResult, IntoOutput, RpcResult, SetResult, Unimplemented};
 pub use shrink_wrap;
@@ -87,6 +85,10 @@ pub mod prelude {
 pub trait WireWeaverAsyncApiBackend {
     /// Medium type passed to handlers in [Context], must match `ww_codegen!(.., medium = "..")`, `()` by default.
     type Medium: Copy;
+    /// The lock of the [EventQueue] the server's handlers send to, held for a few instructions per event:
+    /// [NoopRawMutex] for a server run in thread mode, [CriticalSectionRawMutex] when its future must be `Send` (an
+    /// interrupt executor's `SendSpawner`, a host runtime).
+    type Lock: RawMutex;
 
     /// Deserialize request and process it. Events sent by handlers go through `out`, the reply is serialized
     /// into `scratch` and returned (empty if there is nothing to send back). The caller runs the returned future in
@@ -95,7 +97,7 @@ pub trait WireWeaverAsyncApiBackend {
     /// serves (SRV-66).
     fn process_bytes<'a>(
         &mut self,
-        out: &mut EventQueue<'_>,
+        out: &mut EventQueue<'_, Self::Lock>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

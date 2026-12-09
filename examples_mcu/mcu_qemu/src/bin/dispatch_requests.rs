@@ -55,7 +55,7 @@ fn serve_reply<'a>(request: &[u8], scratch: &'a mut [u8]) -> Option<&'a [u8]> {
     };
     #[cfg(feature = "flash-async")]
     let r = {
-        let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
         let mut fut = core::pin::pin!(async {
             let mut out = buffer.queue();
             let dispatch =
@@ -79,7 +79,7 @@ fn serve_reply<'a>(request: &[u8], scratch: &'a mut [u8]) -> Option<&'a [u8]> {
 fn record_future_bytes() {
     let (mut event_scratch, mut scratch) = ([0u8; 4], [0u8; 4]);
     let mut server = ServerState {};
-    let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
+    let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
     let mut out = buffer.queue();
     let fut = core::pin::pin!(server.process_request_bytes(&[], &mut scratch, &mut out, ()));
     let future_bytes = core::mem::size_of_val(&*fut);

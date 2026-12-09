@@ -846,7 +846,7 @@ mod tests {
         let req = observe_request(&[entry(CURRENT, samples(0, 1_000))]);
         let mut scratch = [0u8; 256];
         let mut queue_buf = vec![0u8; 64 * 1024];
-        let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
         let mut queue = buffer.queue();
         server
             .process_request_bytes(&req, &mut scratch, &mut queue, ())
@@ -885,7 +885,9 @@ mod tests {
             { scratch_for(split_server::api_impl::OBSERVE_BATCH) },
         >::new());
         let mut now = 0;
-        let collect = |buffer: &wire_weaver::EventBuffer, got: &mut Vec<i32>, missed: &mut u32| {
+        let collect = |buffer: &wire_weaver::EventBuffer<wire_weaver::NoopRawMutex>,
+                       got: &mut Vec<i32>,
+                       missed: &mut u32| {
             buffer.for_each(|e| {
                 let Ok(EventKind::PropertyUpdate {
                     data,

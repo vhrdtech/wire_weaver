@@ -1023,10 +1023,11 @@ struct TestBackend<S> {
 
 impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
     type Medium = S::Medium;
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut wire_weaver::EventQueue<'_>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

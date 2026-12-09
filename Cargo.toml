@@ -87,6 +87,7 @@ cnt = { version = "0.4", default-features = false }
 cnt_core = { version = "0.5.3", git = "https://github.com/romixlab/cnt", default-features = false }
 console = { version = "0.16", default-features = false, features = ["ansi-parsing", "std", "unicode-width"] }
 convert_case = { version = "0.11", default-features = false }
+critical-section = { version = "1.2", default-features = false }
 crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
 darling = { version = "0.24", default-features = false, features = ["suggestions"] }
 defmt = { version = "1.1", default-features = false }
@@ -147,8 +148,6 @@ serde-reflection = { version = "0.7", default-features = false }
 serde_json = { version = "1.0", default-features = false, features = ["std"] }
 sha2 = { version = "0.11", default-features = false }
 shlex = { version = "2", default-features = false, features = ["std"] }
-# the try-lock of wire_weaver's EventBuffer, Sync so that a server's future stays Send; atomics from portable-atomic
-spin = { version = "0.9", default-features = false, features = ["mutex", "spin_mutex", "portable_atomic"] }
 # a big stream state set up in place, as firmware does (the console example)
 static_cell = { version = "2.1", default-features = false }
 strum = { version = "0.28", default-features = false, features = ["std"] }

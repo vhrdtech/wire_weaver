@@ -164,10 +164,11 @@ macro_rules! media_server {
 
         impl WireWeaverAsyncApiBackend for ServerState {
             type Medium = Medium;
+            type Lock = wire_weaver::NoopRawMutex;
 
             async fn process_bytes<'a>(
                 &mut self,
-                out: &mut wire_weaver::EventQueue<'_>,
+                out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
                 medium: Medium,
                 data: &[u8],
                 scratch: &'a mut [u8],

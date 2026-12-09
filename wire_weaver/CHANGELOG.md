@@ -18,6 +18,7 @@
 - `BlockingEventBuffer`, `BlockingEventQueue`: a sync server's buffer, whose blocking sink need not be `Send` (SRV-66).
 - `EventBuffer::max_message_len`: a message over the link's limit is refused when sent, so the call gets an error (SRV-66).
 - `NoSink`, the sink of an async server's `EventBuffer`: its dispatcher carries no blocking sink's code (SRV-66).
+- `EventBuffer<'b, M, S>`: the lock `M` is held only around bookkeeping, never while a message is serialized (SRV-66).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).
@@ -39,6 +40,7 @@
 - `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
 - `EventWriter::queued` is removed: pass `EventBuffer::queue()` to the dispatcher and run it in `EventBuffer::serve` (SRV-66).
 - `process_bytes` takes `&mut EventQueue<'_>`, the sync trait's `&mut BlockingEventQueue<'_>`: impls drop their writer (SRV-66).
+- `WireWeaverAsyncApiBackend::Lock`, the queue's `RawMutex`: `NoopRawMutex` in thread mode, else `CriticalSectionRawMutex` (SRV-66).
 - `RpcResult`, `GetResult` and `SetResult` have a `Failed(Failure)` variant (SRV-49); an exhaustive match on them needs one more arm.
 - `WireWeaverSharedApiBackend::process_exclusive_bytes(&mut self, origin, ..)` (SRV-12): the exclusive entry with the connection's origin, required; implementors forward it to the generated `process_request_from`.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

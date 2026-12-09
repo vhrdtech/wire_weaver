@@ -1434,15 +1434,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "spin"
-version = "0.9.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
-dependencies = [
- "portable-atomic",
-]
-
-[[package]]
 name = "ssmarshal"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1876,11 +1867,11 @@ dependencies = [
 name = "wire_weaver"
 version = "0.6.0"
 dependencies = [
+ "critical-section",
  "defmt 1.1.1",
+ "embassy-sync",
  "exact_units",
- "portable-atomic",
  "shrink_wrap",
- "spin",
  "ww_api",
  "ww_trace_context",
  "ww_version",

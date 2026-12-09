@@ -150,10 +150,11 @@ struct Echo;
 
 impl WireWeaverAsyncApiBackend for Echo {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut wire_weaver::EventQueue<'_>,
+        _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

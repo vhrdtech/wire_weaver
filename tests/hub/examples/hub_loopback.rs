@@ -23,10 +23,11 @@ struct NoApi;
 
 impl WireWeaverAsyncApiBackend for NoApi {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut wire_weaver::EventQueue<'_>,
+        _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         _data: &[u8],
         _scratch: &'a mut [u8],

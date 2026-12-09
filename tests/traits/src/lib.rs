@@ -437,7 +437,8 @@ mod tests {
         let request = request.to_ww_bytes(&mut request_buf).unwrap();
         let mut scratch = [0u8; 256];
         let mut queue_buf = [0u8; 256];
-        let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+        let buffer =
+            wire_weaver::EventBuffer::<wire_weaver::CriticalSectionRawMutex>::new(&mut queue_buf);
         let mut out = buffer.queue();
         let event = process(request, &mut scratch, &mut out);
         let event = Event::from_ww_bytes(&event).unwrap();

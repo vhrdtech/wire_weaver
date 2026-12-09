@@ -1,8 +1,9 @@
 //! The event queue guard (SRV-66): builds `qemu-media-one` (`examples_mcu/mcu_qemu/src/bin/media_one.rs`), an async
-//! server on one medium, and fails when its disassembly holds a part of the event queue it doesn't use. An async
-//! server's queue has no blocking sink (`wire_weaver::NoSink`): no code names `BlockingMessageSink`, and no function
-//! of `wire_weaver::context` calls through a register, as a `dyn` sink's call does. `just queue-guard`, part of
-//! `just test`.
+//! server on one medium in thread mode, and fails when its disassembly holds a part of the event queue it doesn't
+//! use. An async server's queue has no blocking sink (`wire_weaver::NoSink`): no code names `BlockingMessageSink`,
+//! and no function of `wire_weaver::context` calls through a register, as a `dyn` sink's call does. Its lock is
+//! `wire_weaver::NoopRawMutex`: no exclusive load or store, no critical section, nothing masks interrupts but the
+//! panic handler. `just queue-guard`, part of `just test`.
 
 use crate::{Res, cargo};
 use std::path::Path;
@@ -25,10 +26,16 @@ struct Check {
     find: fn(&[Function]) -> Vec<String>,
 }
 
-const CHECKS: [Check; 1] = [Check {
-    what: "blocking sink",
-    find: blocking_sink,
-}];
+const CHECKS: [Check; 2] = [
+    Check {
+        what: "blocking sink",
+        find: blocking_sink,
+    },
+    Check {
+        what: "lock",
+        find: lock,
+    },
+];
 
 /// Functions named after the blocking sink, and calls through a register in `wire_weaver::context`.
 fn blocking_sink(functions: &[Function]) -> Vec<String> {
@@ -46,6 +53,32 @@ fn blocking_sink(functions: &[Function]) -> Vec<String> {
         }
     }
     found
+}
+
+/// Exclusive loads and stores, interrupts masked, and the critical section's functions, outside the panic handler.
+fn lock(functions: &[Function]) -> Vec<String> {
+    let mut found = Vec::new();
+    for f in functions {
+        if f.name.contains("critical_section") {
+            found.push(f.name.clone());
+        } else if !f.name.ends_with("rust_begin_unwind") {
+            found.extend(
+                f.instructions
+                    .iter()
+                    .filter(|i| is_lock_instruction(i))
+                    .map(|i| format!("{}: {i}", f.name)),
+            );
+        }
+    }
+    found
+}
+
+/// `ldrex*` and `strex*`, an atomic's compare-and-swap, or `cpsid`, a critical section's start.
+fn is_lock_instruction(instruction: &str) -> bool {
+    instruction
+        .split_whitespace()
+        .next()
+        .is_some_and(|m| m.starts_with("ldrex") || m.starts_with("strex") || m.starts_with("cpsid"))
 }
 
 /// `blx rN` or `bx rN`: a call or jump to an address in a register (`bx lr` returns).
@@ -156,6 +189,26 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         let clean: Vec<_> = functions.into_iter().skip(1).collect();
         assert!(blocking_sink(&clean).is_empty());
+    }
+
+    #[test]
+    fn finds_a_lock() {
+        let functions = functions(
+            "\
+00000100 <<spin::mutex::spin::SpinMutex<u8>>::try_lock>:
+     100:      \tldrexb\tr2, [r0]
+     104:      \tstrexb\tr3, r1, [r0]
+00000200 <_critical_section_1_0_acquire>:
+     200:      \tmrs\tr0, primask
+00000300 <__rustc::rust_begin_unwind>:
+     300:      \tcpsid\ti
+00000400 <<wire_weaver::context::EventBuffer>::drain>:
+     400:      \tbl\t0x300
+",
+        );
+        let found = lock(&functions);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(lock(&functions[2..]).is_empty());
     }
 
     #[test]

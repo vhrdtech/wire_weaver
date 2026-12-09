@@ -251,7 +251,7 @@ macro_rules! flash_budget_server_impl {
             };
             #[cfg(feature = "flash-async")]
             let r = {
-                let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
+                let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
                 let mut fut = core::pin::pin!(async {
                     let mut out = buffer.queue();
                     let dispatch =
@@ -372,7 +372,7 @@ macro_rules! flash_budget_observe_server {
             let len = {
                 let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
                 let len = {
-                    let buffer = wire_weaver::EventBuffer::new(&mut event_scratch);
+                    let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
                     let mut fut = core::pin::pin!(async {
                         let mut queue = buffer.queue();
                         let dispatch =

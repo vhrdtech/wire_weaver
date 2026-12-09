@@ -508,7 +508,7 @@ async fn a_slot_reply_needs_no_event_room() {
     .unwrap();
     let mut events = [0u8; 2];
     // every header in the buffer and no overflow, as on `no_std`
-    let buffer = wire_weaver::EventBuffer::in_band(&mut events);
+    let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::in_band(&mut events);
     let mut scratch = [0u8; 64];
     let reply = tv
         .process_request_bytes(&request, &mut scratch, &mut buffer.queue(), ())

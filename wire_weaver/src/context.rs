@@ -1,10 +1,13 @@
 //! Request context passed to every server handler, and the means to send events (stream updates, property
 //! change notifications, deferred replies) from handlers and from the rest of the event loop.
 
+use core::cell::RefCell;
 use core::future::{Future, poll_fn};
 use core::pin::Pin;
 use core::task::Poll;
 
+use embassy_sync::blocking_mutex::Mutex;
+use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use shrink_wrap::prelude::{BufWriter, SerializeShrinkWrap, ShrinkWrapError};
 
 use crate::{CallContext, Priority};
@@ -302,18 +305,20 @@ const QUEUE_PLAIN_EVENT: u8 = 0xFF;
 /// reply longer than the buffer ([EventOut::send_reply_bytes], CLT-55) goes to an owned overflow, sent in order after
 /// the messages before it.
 ///
-/// `S` is the type of a [with_blocking_sink](Self::with_blocking_sink) sink. An async server's buffer has none, the
-/// default [NoSink], so its dispatcher carries no code for one; a sync server ([crate::WireWeaverApiBackend]) takes a
+/// `M` locks the state for a few instructions at a time, never while a message is serialized: [NoopRawMutex] where
+/// the server runs in thread mode, [CriticalSectionRawMutex] (the default) where its future must be `Send`, for an
+/// interrupt executor or a host runtime ([crate::WireWeaverAsyncApiBackend::Lock]). `S` is the type of a
+/// [with_blocking_sink](Self::with_blocking_sink) sink. An async server's buffer has none, the default [NoSink], so
+/// its dispatcher carries no code for one; a sync server ([crate::WireWeaverApiBackend]) takes a
 /// [BlockingEventBuffer], whose sink need not be `Send`.
-pub struct EventBuffer<'b, S: ?Sized = NoSink> {
-    // a try-lock, never contended: a send runs while the dispatcher is polled, a drain while it is not; `Sync`, so
-    // that a server's future holding a queue stays `Send`, also on a target without compare-and-swap (thumbv6m), where
-    // portable-atomic takes the lock in a critical section
-    state: spin::Mutex<QueueState<'b, S>>,
+pub struct EventBuffer<'b, M = CriticalSectionRawMutex, S: ?Sized = NoSink> {
+    // never contended: a send runs while the dispatcher is polled, a drain while it is not; a borrow that fails is
+    // a send from inside another one, refused
+    state: Mutex<M, RefCell<QueueState<'b, S>>>,
 }
 
 /// The [EventBuffer] of a sync server: its blocking sink need not be `Send`.
-pub type BlockingEventBuffer<'b> = EventBuffer<'b, dyn BlockingMessageSink + 'b>;
+pub type BlockingEventBuffer<'b> = EventBuffer<'b, NoopRawMutex, dyn BlockingMessageSink + 'b>;
 
 struct QueueState<'b, S: ?Sized> {
     buf: &'b mut [u8],
@@ -337,6 +342,19 @@ struct QueueState<'b, S: ?Sized> {
     overflow: Vec<u8>,
 }
 
+/// Where [EventBuffer::push] serializes a message, taken out of the state while `ser` runs, outside the lock.
+enum Reserved<'b> {
+    /// `buf` from `start`.
+    Buf { buf: &'b mut [u8], start: usize },
+    /// Behind the overflow, with up to `room` bytes, `max` the link's limit.
+    #[cfg(feature = "std")]
+    Overflow {
+        overflow: Vec<u8>,
+        room: usize,
+        max: usize,
+    },
+}
+
 /// What [EventBuffer::drain] sends: the buffer is taken out of the state while the sink awaits.
 struct Taken<'b> {
     buf: &'b mut [u8],
@@ -356,7 +374,7 @@ pub struct QueuedEvent<'q> {
     pub reply: Option<Priority>,
 }
 
-impl<'b> EventBuffer<'b> {
+impl<'b, M: RawMutex> EventBuffer<'b, M> {
     /// Messages in `buf`, the first one without a header: it may take the whole buffer.
     pub fn new(buf: &'b mut [u8]) -> Self {
         Self::with(buf, false, None)
@@ -367,7 +385,9 @@ impl<'b> EventBuffer<'b> {
     pub fn in_band(buf: &'b mut [u8]) -> Self {
         Self::with(buf, true, None)
     }
+}
 
+impl EventBuffer<'_> {
     /// The first message of `bytes`, the start of an [in_band](Self::in_band) buffer
     /// ([queued_bytes](Self::queued_bytes) of it), and the rest after it; `None` at the end, or when `bytes` ends
     /// inside a message.
@@ -406,10 +426,10 @@ impl<'b> BlockingEventBuffer<'b> {
     }
 }
 
-impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
+impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     fn with(buf: &'b mut [u8], in_band: bool, sink: Option<&'b mut S>) -> Self {
         EventBuffer {
-            state: spin::Mutex::new(QueueState {
+            state: Mutex::new(RefCell::new(QueueState {
                 buf,
                 len: 0,
                 first: None,
@@ -422,67 +442,69 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
                 sink,
                 #[cfg(feature = "std")]
                 overflow: Vec::new(),
-            }),
+            })),
         }
     }
 
     /// Refuse a message longer than `len`, the link's limit, when it is sent ([SendError::Sink], counted in
     /// [refused](Self::refused)), not later in a drain: a handler then still answers its call with an error (CLT-55).
     pub fn max_message_len(mut self, len: usize) -> Self {
-        self.state.get_mut().max_message_len = len;
+        self.state.get_mut().get_mut().max_message_len = len;
         self
     }
 
     /// The handle a dispatcher sends through.
-    pub fn queue(&'b self) -> EventQueue<'b, S> {
+    pub fn queue(&'b self) -> EventQueue<'b, M, S> {
         EventQueue { buffer: self }
     }
 
     /// Nothing queued.
     pub fn is_empty(&self) -> bool {
-        self.state.try_lock().is_some_and(|s| !s.has_queued())
+        self.with_state(|s| !s.has_queued()).unwrap_or(false)
     }
 
     /// Bytes the queued messages take at the start of the buffer: what [first_entry](Self::first_entry) reads for an
     /// [in_band](Self::in_band) one.
     pub fn queued_bytes(&self) -> usize {
-        self.state.try_lock().map_or(0, |s| s.len)
+        self.with_state(|s| s.len).unwrap_or(0)
     }
 
     /// The longest message that still fits the buffer.
     pub fn room(&self) -> usize {
-        self.state.try_lock().map_or(0, |s| s.room())
+        self.with_state(|s| s.room()).unwrap_or(0)
     }
 
     /// Messages refused because they didn't fit.
     pub fn dropped(&self) -> u32 {
-        self.state.try_lock().map_or(0, |s| s.dropped)
+        self.with_state(|s| s.dropped).unwrap_or(0)
     }
 
     /// Messages the sink refused, in drains and with a blocking sink, and those over the
     /// [max_message_len](Self::max_message_len).
     pub fn refused(&self) -> u32 {
-        self.state.try_lock().map_or(0, |s| s.refused)
+        self.with_state(|s| s.refused).unwrap_or(0)
     }
 
     /// Drop the queued messages; the counters stay.
     pub fn clear(&self) {
-        if let Some(mut s) = self.state.try_lock() {
+        self.with_state(|s| {
             s.len = 0;
             s.first = None;
             #[cfg(feature = "std")]
             s.overflow.clear();
-        }
+        });
     }
 
     /// Call `f` with each queued message, in order.
     pub fn for_each(&self, mut f: impl FnMut(QueuedEvent<'_>)) {
-        let Some(s) = self.state.try_lock() else {
+        // `f` may be slow: it reads the messages with the buffer taken out of the state, outside the lock
+        let Some(taken) = self.take() else {
             return;
         };
-        entries_of(s.buf.get(..s.len).unwrap_or_default(), s.first).for_each(&mut f);
+        entries_of(taken.buf.get(..taken.len).unwrap_or_default(), taken.first).for_each(&mut f);
         #[cfg(feature = "std")]
-        entries_of(&s.overflow, None).for_each(&mut f);
+        entries_of(&taken.overflow, None).for_each(&mut f);
+        self.restore(taken);
     }
 
     /// Run `dispatch`, the dispatcher's future sending to this buffer's [queue](Self::queue), and drain the buffer
@@ -549,19 +571,18 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
     }
 
     fn take(&self) -> Option<Taken<'b>> {
-        let mut s = self.state.try_lock()?;
-        let taken = Taken {
+        self.with_state(|s| Taken {
             buf: core::mem::take(&mut s.buf),
             len: core::mem::take(&mut s.len),
             first: s.first.take(),
             #[cfg(feature = "std")]
             overflow: core::mem::take(&mut s.overflow),
-        };
-        Some(taken)
+        })
     }
 
+    /// The buffer back after a drain: empty, `refused` more messages refused.
     fn put_back(&self, taken: Taken<'b>, refused: u32) {
-        if let Some(mut s) = self.state.try_lock() {
+        self.with_state(|s| {
             s.buf = taken.buf;
             s.refused = s.refused.saturating_add(refused);
             #[cfg(feature = "std")]
@@ -570,35 +591,48 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
                 overflow.clear();
                 s.overflow = overflow;
             }
-        }
+        });
+    }
+
+    /// The buffer back as it was taken, its messages still queued.
+    fn restore(&self, taken: Taken<'b>) {
+        self.with_state(|s| {
+            s.buf = taken.buf;
+            s.len = taken.len;
+            s.first = taken.first;
+            #[cfg(feature = "std")]
+            {
+                s.overflow = taken.overflow;
+            }
+        });
     }
 
     fn set_serving(&self, serving: bool) {
-        if let Some(mut s) = self.state.try_lock() {
+        self.with_state(|s| {
             s.serving = serving;
             s.wants_drain = false;
-        }
+        });
     }
 
     fn take_wants_drain(&self) -> bool {
-        self.state
-            .try_lock()
-            .is_some_and(|mut s| core::mem::take(&mut s.wants_drain))
+        self.with_state(|s| core::mem::take(&mut s.wants_drain))
+            .unwrap_or(false)
     }
 
     /// Inside [serve](Self::serve), wait until a message of `len` bytes fits (any length when `None`: the buffer is
     /// empty); ready at once elsewhere.
     fn room_for(&self, len: Option<usize>) -> impl Future<Output = ()> + '_ {
         poll_fn(move |_| {
-            let Some(mut s) = self.state.try_lock() else {
-                return Poll::Ready(());
-            };
-            let full = match len {
-                None => s.has_queued(),
-                Some(len) => s.has_queued() && !s.fits(len),
-            };
-            if s.serving && s.sink.is_none() && full {
-                s.wants_drain = true;
+            let wait = self.with_state(|s| {
+                let full = match len {
+                    None => s.has_queued(),
+                    Some(len) => s.has_queued() && !s.fits(len),
+                };
+                let wait = s.serving && s.sink.is_none() && full;
+                s.wants_drain |= wait;
+                wait
+            });
+            if wait == Some(true) {
                 Poll::Pending
             } else {
                 Poll::Ready(())
@@ -606,17 +640,85 @@ impl<'b, S: BlockingMessageSink + ?Sized> EventBuffer<'b, S> {
         })
     }
 
-    fn with_state(
+    /// `f` with the state, in a short lock; `None` from inside another one.
+    #[inline(always)]
+    fn with_state<R>(&self, f: impl FnOnce(&mut QueueState<'b, S>) -> R) -> Option<R> {
+        self.state
+            .lock(|c| c.try_borrow_mut().ok().map(|mut s| f(&mut s)))
+    }
+
+    /// Serialize a message with `ser` outside the lock: `kind` is [QUEUE_PLAIN_EVENT] or a reply's priority level.
+    /// Only the call of `ser` is generic, so that a dispatcher's many serializers share the rest.
+    fn push<F>(&self, kind: u8, ser: F) -> Result<(), SendError>
+    where
+        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        match self.reserve()? {
+            Reserved::Buf { buf, start } => {
+                let (room, len) = match buf.get_mut(start..) {
+                    Some(free) => (free.len(), ser(free)),
+                    None => (0, Err(ShrinkWrapError::OutOfBoundsWriteRawSlice)),
+                };
+                self.commit(kind, buf, start, room, len)
+            }
+            #[cfg(feature = "std")]
+            Reserved::Overflow {
+                mut overflow,
+                room,
+                max,
+            } => {
+                let pushed = push_owned(&mut overflow, room, max, kind, ser);
+                self.commit_overflow(overflow, pushed)
+            }
+        }
+    }
+
+    /// Where the next message goes, taken out of the state.
+    fn reserve(&self) -> Result<Reserved<'b>, SendError> {
+        self.with_state(QueueState::reserve).ok_or(SendError::Sink)
+    }
+
+    /// The buffer back after `ser` wrote `len` bytes from `start`, which had `room`.
+    fn commit(
         &self,
-        f: impl FnOnce(&mut QueueState<'b, S>) -> Result<(), SendError>,
+        kind: u8,
+        buf: &'b mut [u8],
+        start: usize,
+        room: usize,
+        len: Result<usize, ShrinkWrapError>,
     ) -> Result<(), SendError> {
-        // only `drain` holds the state across an await, and it takes the buffer out first
-        let mut s = self.state.try_lock().ok_or(SendError::Sink)?;
-        f(&mut s)
+        self.with_state(|s| {
+            s.buf = buf;
+            s.finish(kind, start, room, len)
+        })
+        .unwrap_or(Err(SendError::Sink))
+    }
+
+    /// The overflow back after a message went behind it.
+    #[cfg(feature = "std")]
+    fn commit_overflow(
+        &self,
+        overflow: Vec<u8>,
+        pushed: Result<(), SendError>,
+    ) -> Result<(), SendError> {
+        self.with_state(|s| {
+            s.overflow = overflow;
+            s.count(pushed)
+        })
+        .unwrap_or(Err(SendError::Sink))
+    }
+
+    /// A message serialized elsewhere.
+    fn push_bytes(&self, kind: u8, message: &[u8]) -> Result<(), SendError> {
+        match self.with_state(|s| s.push_bytes(kind, message)) {
+            Some(Some(pushed)) => pushed,
+            Some(None) => self.push(kind, |b| copy_into(message, b)),
+            None => Err(SendError::Sink),
+        }
     }
 }
 
-impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
+impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
     fn has_queued(&self) -> bool {
         #[cfg(feature = "std")]
         if !self.overflow.is_empty() {
@@ -644,33 +746,29 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
         len <= self.room()
     }
 
-    /// Serialize a message with `ser`: `kind` is [QUEUE_PLAIN_EVENT] or a reply's priority level.
-    fn push<F>(&mut self, kind: u8, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
+    /// Where the next message goes ([EventBuffer::push]): a message to the sink, or the first one, may take the whole
+    /// buffer (its header is kept aside), the others go behind theirs.
+    fn reserve(&mut self) -> Reserved<'b> {
         #[cfg(feature = "std")]
         if self.sink.is_none() && !self.overflow.is_empty() {
-            let max = self.max_message_len;
-            let pushed = push_owned(&mut self.overflow, self.buf.len(), max, kind, ser);
-            return self.count(pushed);
+            return Reserved::Overflow {
+                overflow: core::mem::take(&mut self.overflow),
+                room: self.buf.len(),
+                max: self.max_message_len,
+            };
         }
-        // only the call of `ser` is generic, so that a dispatcher's many serializers share the rest: a message to the
-        // sink, or the first one, may take the whole buffer (its header is kept aside), the others go behind theirs
         let start = if self.sink.is_none() && (self.len > 0 || self.in_band) {
             self.len + QUEUE_HEADER_LEN
         } else {
             0
         };
-        let Some(free) = self.buf.get_mut(start..) else {
-            return self.count(Err(too_long()));
-        };
-        let room = free.len();
-        let len = ser(free);
-        self.finish(kind, start, room, len)
+        Reserved::Buf {
+            buf: core::mem::take(&mut self.buf),
+            start,
+        }
     }
 
-    /// The rest of a [push](Self::push), after `ser` wrote `len` bytes from `start` of `buf`, which had `room`.
+    /// The rest of a [EventBuffer::push], after `ser` wrote `len` bytes from `start` of `buf`, which had `room`.
     fn finish(
         &mut self,
         kind: u8,
@@ -732,18 +830,19 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
         Ok(())
     }
 
-    /// A message serialized elsewhere: with `std` one longer than what is left goes to the overflow.
-    fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
+    /// A message serialized elsewhere, to the sink, refused, or with `std` one longer than what is left to the
+    /// overflow; `None`: it goes into the buffer ([EventBuffer::push]).
+    fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Option<Result<(), SendError>> {
         if let Some(sink) = self.sink.as_deref_mut() {
             let message = QueuedEvent {
                 bytes: message,
                 reply: reply_of(kind),
             };
             let sent = send_blocking(sink, message).map_err(|()| SendError::Sink);
-            return self.count(sent);
+            return Some(self.count(sent));
         }
         if let Err(e) = self.over_limit(message.len()) {
-            return self.count(Err(e));
+            return Some(self.count(Err(e)));
         }
         #[cfg(feature = "std")]
         if !self.in_band && !self.fits(message.len()) {
@@ -751,9 +850,9 @@ impl<S: BlockingMessageSink + ?Sized> QueueState<'_, S> {
             let pushed = push_owned(&mut self.overflow, message.len(), max, kind, |b| {
                 copy_into(message, b)
             });
-            return self.count(pushed);
+            return Some(self.count(pushed));
         }
-        self.push(kind, |b| copy_into(message, b))
+        None
     }
 }
 
@@ -855,27 +954,27 @@ fn send_blocking(
 }
 
 /// What a server's dispatcher sends its events to: a handle to an [EventBuffer] ([EventBuffer::queue]).
-pub struct EventQueue<'q, S: ?Sized = NoSink> {
-    buffer: &'q EventBuffer<'q, S>,
+pub struct EventQueue<'q, M = CriticalSectionRawMutex, S: ?Sized = NoSink> {
+    buffer: &'q EventBuffer<'q, M, S>,
 }
 
 /// The [EventQueue] of a sync server ([crate::WireWeaverApiBackend]): its blocking sink need not be `Send`.
-pub type BlockingEventQueue<'q> = EventQueue<'q, dyn BlockingMessageSink + 'q>;
+pub type BlockingEventQueue<'q> = EventQueue<'q, NoopRawMutex, dyn BlockingMessageSink + 'q>;
 
-impl<'q, S: ?Sized> EventQueue<'q, S> {
+impl<'q, M, S: ?Sized> EventQueue<'q, M, S> {
     /// The buffer behind the handle.
-    pub fn buffer(&self) -> &'q EventBuffer<'q, S> {
+    pub fn buffer(&self) -> &'q EventBuffer<'q, M, S> {
         self.buffer
     }
 }
 
-impl<S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, S> {
+impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M, S> {
     async fn send_with<F>(&mut self, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.with_state(|s| s.push(QUEUE_PLAIN_EVENT, ser))
+        self.buffer.push(QUEUE_PLAIN_EVENT, ser)
     }
 
     async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
@@ -883,7 +982,7 @@ impl<S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, S> {
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.with_state(|s| s.push(priority.level(), ser))
+        self.buffer.push(priority.level(), ser)
     }
 
     async fn send_reply_bytes(
@@ -892,24 +991,23 @@ impl<S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, S> {
         message: &[u8],
     ) -> Result<(), SendError> {
         self.buffer.room_for(Some(message.len())).await;
-        self.buffer
-            .with_state(|s| s.push_bytes(priority.level(), message))
+        self.buffer.push_bytes(priority.level(), message)
     }
 }
 
-impl<S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, S> {
+impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, M, S> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.with_state(|s| s.push(QUEUE_PLAIN_EVENT, ser))
+        self.buffer.push(QUEUE_PLAIN_EVENT, ser)
     }
 
     fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.with_state(|s| s.push(priority.level(), ser))
+        self.buffer.push(priority.level(), ser)
     }
 
     fn send_reply_bytes_blocking(
@@ -917,8 +1015,7 @@ impl<S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, S> {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), SendError> {
-        self.buffer
-            .with_state(|s| s.push_bytes(priority.level(), message))
+        self.buffer.push_bytes(priority.level(), message)
     }
 }
 
@@ -1105,7 +1202,7 @@ mod tests {
     #[test]
     fn in_band_reply_bytes_copied_through_the_buffer() {
         let mut buf = [0u8; 16];
-        let buffer = EventBuffer::in_band(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::in_band(&mut buf);
         let mut queue = buffer.queue();
         queue
             .send_reply_bytes_blocking(Priority::NORMAL, &[1, 2, 3])
@@ -1129,7 +1226,7 @@ mod tests {
     #[test]
     fn first_message_takes_the_whole_buffer() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let mut queue = buffer.queue();
         queue.send_with_blocking(|b| copy_into(&[9; 8], b)).unwrap();
         assert_eq!(
@@ -1145,7 +1242,7 @@ mod tests {
     #[test]
     fn long_reply_bytes_overflow_in_order() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let mut queue = buffer.queue();
         queue.send_event_blocking(&1u8).unwrap();
         queue
@@ -1170,7 +1267,7 @@ mod tests {
     #[test]
     fn message_over_the_limit_refused_when_sent() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf).max_message_len(6);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf).max_message_len(6);
         let mut queue = buffer.queue();
         assert_eq!(
             queue.send_reply_bytes_blocking(Priority::NORMAL, &[2; 100]),
@@ -1216,13 +1313,13 @@ mod tests {
         }
     }
 
-    fn collect(buffer: &EventBuffer<'_>) -> Vec<(Vec<u8>, Option<Priority>)> {
+    fn collect<M: RawMutex>(buffer: &EventBuffer<'_, M>) -> Vec<(Vec<u8>, Option<Priority>)> {
         let mut all = Vec::new();
         buffer.for_each(|e| all.push((e.bytes.to_vec(), e.reply)));
         all
     }
 
-    fn fill(queue: &mut EventQueue<'_>) {
+    fn fill<M: RawMutex>(queue: &mut EventQueue<'_, M>) {
         queue.send_event_blocking(&1u8).unwrap();
         queue
             .send_reply_bytes_blocking(Priority::URGENT, &[2])
@@ -1247,7 +1344,7 @@ mod tests {
     #[test]
     fn drain_blocking_keeps_order_and_reply_priority() {
         let mut buf = [0u8; 64];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         fill(&mut buffer.queue());
         let mut sink = Log::default();
         assert_eq!(buffer.drain_blocking(&mut sink), 0);
@@ -1259,7 +1356,7 @@ mod tests {
     #[test]
     fn drain_keeps_order_and_reply_priority() {
         let mut buf = [0u8; 64];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let mut queue = buffer.queue();
         let mut sink = Log::default();
         let refused = futures_lite::future::block_on(async {
@@ -1283,7 +1380,7 @@ mod tests {
     #[test]
     fn drain_goes_on_past_a_refused_message() {
         let mut buf = [0u8; 64];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         fill(&mut buffer.queue());
         let mut sink = Log(Vec::new(), vec![vec![1]]);
         assert_eq!(buffer.drain_blocking(&mut sink), 1);
@@ -1295,7 +1392,7 @@ mod tests {
     #[test]
     fn length_past_the_room_is_refused() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         assert_eq!(
             buffer.queue().send_with_blocking(|_| Ok(9)),
             Err(too_long())
@@ -1380,7 +1477,7 @@ mod tests {
     #[test]
     fn serve_drains_into_a_slow_sink_without_losing_a_wake() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let parked = Rc::new(StdRefCell::new(None));
         let mut sink = SlowSink {
             log: Log::default(),
@@ -1417,25 +1514,28 @@ mod tests {
         assert!(buffer.is_empty());
     }
 
-    /// A server's future holding a queue stays `Send`: a device on a multi-threaded runtime, a task of an embassy
-    /// `SendSpawner`.
+    /// A server's future holding a queue with a [CriticalSectionRawMutex] stays `Send`: a device on a multi-threaded
+    /// runtime, a task of an embassy `SendSpawner`. It sends through the critical section of `critical-section/std`.
     #[test]
     fn serve_future_is_send() {
         fn send<T: Send>(_: &T) {}
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<CriticalSectionRawMutex>::new(&mut buf);
         let mut queue = buffer.queue();
         let mut sink = Log::default();
         let dispatch = pin!(async { queue.send_with(|b| copy_into(&[1], b)).await });
         let serve = buffer.serve(dispatch, &mut sink);
         send(&serve);
+        let sent = futures_lite::future::block_on(serve);
+        assert!(sent.is_ok(), "the event went to the sink");
+        assert_eq!(sink.0, [(vec![1], None)]);
     }
 
     /// Outside of `serve` a send never waits: one that doesn't fit fails at once.
     #[test]
     fn send_outside_serve_never_waits() {
         let mut buf = [0u8; 8];
-        let buffer = EventBuffer::new(&mut buf);
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let mut queue = buffer.queue();
         let parked = Rc::new(StdRefCell::new(None));
         let second = run_checking_wakes(

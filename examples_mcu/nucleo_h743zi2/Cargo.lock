@@ -1126,9 +1126,6 @@ name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
-dependencies = [
- "critical-section",
-]
 
 [[package]]
 name = "proc-macro-crate"
@@ -1398,15 +1395,6 @@ dependencies = [
  "defmt 0.3.100",
  "heapless 0.9.3",
  "managed",
-]
-
-[[package]]
-name = "spin"
-version = "0.9.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
-dependencies = [
- "portable-atomic",
 ]
 
 [[package]]
@@ -1822,11 +1810,11 @@ dependencies = [
 name = "wire_weaver"
 version = "0.6.0"
 dependencies = [
+ "critical-section",
  "defmt 1.1.1",
+ "embassy-sync",
  "exact_units",
- "portable-atomic",
  "shrink_wrap",
- "spin",
  "ww_api",
  "ww_trace_context",
  "ww_version",

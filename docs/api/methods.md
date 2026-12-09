@@ -119,8 +119,9 @@ On both `ww_device` servers the [[events]] a handler sends through `cx` go throu
 the event scratch buffer), whatever the medium, so a firmware serving several media compiles the dispatcher once. They
 all go out before the reply. The async server runs the dispatcher in `EventBuffer::serve`: when an event doesn't fit
 what the buffer has left, the handler waits while the buffer is sent into the medium, so a slow medium holds the
-handler back and each event may take the whole buffer. Its queue is `Send`, also on a target without compare-and-swap
-(thumbv6m, through `portable-atomic`'s critical section), so the server may run from an interrupt executor. The
+handler back and each event may take the whole buffer. The backend's `Lock` (`WireWeaverAsyncApiBackend::Lock`) guards
+the queue's bookkeeping, never a serialization: `NoopRawMutex` costs nothing where the server runs in thread mode,
+`CriticalSectionRawMutex` keeps the server's future `Send` for an interrupt executor or a host runtime. The
 blocking server sends each event as it is written (`BlockingEventQueue`, `EventBuffer::with_blocking_sink`), into a
 medium that need not be `Send`. A deferred reply keeps its [[request]]'s priority: an urgent one is flushed at
 once. An event longer than the event scratch buffer fails with `SendError::Serialize`; under `std` a deferred reply

@@ -311,7 +311,7 @@ mod tests {
 
             let mut scratch = [0u8; 256];
             let mut queue_buf = [0u8; 256];
-            let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+            let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
             let mut out = buffer.queue();
             let event = server
                 .process_request_bytes(request, &mut scratch, &mut out, ())

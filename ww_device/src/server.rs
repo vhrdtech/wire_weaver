@@ -454,7 +454,7 @@ impl<F: Future> Future for PollOutOfLine<F> {
 
 /// Serve one request: the events the backend's handlers send go through `events` to `sink`, then the reply.
 async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
-    events: &'e EventBuffer<'e>,
+    events: &'e EventBuffer<'e, B::Lock>,
     sink: &mut Sink<'_, '_, Tx, C>,
     backend: &mut B,
     medium: B::Medium,

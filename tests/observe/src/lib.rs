@@ -1076,7 +1076,7 @@ mod tests {
         let req = req.to_ww_bytes(&mut buf).unwrap().to_vec();
         let mut scratch = [0u8; 256];
         let mut queue_buf = [0u8; 256];
-        let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
         let mut queue = buffer.queue();
         let reply = server
             .process_request_bytes(&req, &mut scratch, &mut queue, ())
@@ -1141,7 +1141,7 @@ mod tests {
             server.observe.reset();
             let mut scratch = vec![0u8; len];
             let mut queue_buf = [0u8; 256];
-            let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+            let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
             let ok = match server.process_request_bytes(&req, &mut scratch, &mut buffer.queue(), ())
             {
                 Ok(reply) => matches!(

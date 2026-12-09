@@ -258,10 +258,11 @@ pub fn gen_serve_trait(
         /// What a host runtime calls (SRV-12), generated with `serve_trait` (SRV-49).
         impl wire_weaver::WireWeaverAsyncApiBackend for #server {
             type Medium = #medium;
+            type Lock = wire_weaver::CriticalSectionRawMutex;
 
             async fn process_bytes<'a>(
                 &mut self,
-                out: &mut wire_weaver::EventQueue<'_>,
+                out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
                 medium: #medium,
                 data: &[u8],
                 scratch: &'a mut [u8],

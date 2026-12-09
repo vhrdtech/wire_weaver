@@ -4,7 +4,7 @@
 //! A path is the resource indices from the API's root, an array's element index right after the array's id, as
 //! [Place::Absolute](crate::authorize::Place::Absolute) has them. The bytes are shrink_wrap's: a method's arguments
 //! as the struct of its arguments, its answer as its return type (a `Result` included), a property's value as its
-//! type.
+//! type, a sink's item as its type (a byte slice's item as the bytes themselves).
 
 use std::boxed::Box;
 use std::format;
@@ -13,14 +13,13 @@ use std::vec::Vec;
 
 use shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 
-use ww_self::ApiBundleOwned;
+use ww_self::{ApiBundleOwned, ApiItemOwned};
 
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
-use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemStream};
+use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemSource, ItemStream};
 
 /// What a request by path does, with its bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PathOp {
     /// Calls the method at the path with the bytes of its arguments.
     Call(Vec<u8>),
@@ -31,16 +30,37 @@ pub enum PathOp {
     /// Opens the plain stream at the path, with the bytes of its stream function's arguments (none for a bare
     /// `stream!`).
     Open(Vec<u8>),
+    /// Writes items, each as its bytes, to the sink at the path: opens it, sends them in order and closes it once
+    /// they end. Answers empty bytes when the sink closed.
+    Sink(ItemSource<Vec<u8>>),
+}
+
+impl core::fmt::Debug for PathOp {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            PathOp::Call(args) => f.debug_tuple("Call").field(args).finish(),
+            PathOp::Read => f.write_str("Read"),
+            PathOp::Write(value) => f.debug_tuple("Write").field(value).finish(),
+            PathOp::Open(args) => f.debug_tuple("Open").field(args).finish(),
+            PathOp::Sink(_) => f.debug_tuple("Sink").finish_non_exhaustive(),
+        }
+    }
 }
 
 impl PathOp {
-    /// The bytes it carries and what they are, as an authorization hook sees them: none for a read.
+    /// The bytes it carries and what they are, as an authorization hook sees them: none for a read, and none for a
+    /// sink's open, whose items are asked one by one.
     pub fn payload(&self) -> Option<(PayloadKind, &[u8])> {
         match self {
             PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
             PathOp::Write(value) => Some((PayloadKind::Value, value)),
-            PathOp::Read => None,
+            PathOp::Read | PathOp::Sink(_) => None,
         }
+    }
+
+    /// Whether it reads the property at the path, or an array's valid indices.
+    pub fn is_read(&self) -> bool {
+        matches!(self, PathOp::Read)
     }
 
     /// What it does as an authorization hook sees it.
@@ -49,7 +69,8 @@ impl PathOp {
             PathOp::Call(_) => Access::Call,
             PathOp::Read => Access::Read,
             PathOp::Write(_) => Access::Write,
-            PathOp::Open(_) => Access::Stream,
+            // a sink's open, as a server asks it; each item is then asked as a write
+            PathOp::Open(_) | PathOp::Sink(_) => Access::Stream,
         }
     }
 }
@@ -167,6 +188,7 @@ pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
         PathOp::Read => "read",
         PathOp::Write(_) => "written",
         PathOp::Open(_) => "opened",
+        PathOp::Sink(_) => "written as a sink",
     };
     Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))
 }
@@ -255,5 +277,102 @@ impl<T, U: SerializeShrinkWrapOwned> futures_core::Stream for EncodeItems<T, U> 
             .as_mut()
             .poll_next(cx)
             .map(|item| item.map(|item| item.and_then(|item| encode(&f(item)))))
+    }
+}
+
+/// The item at `path` in `api`, an array's element index skipped; `None` past a mount slot.
+pub fn item_at<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a ApiItemOwned> {
+    let mut level = &api.root;
+    let mut rest = path;
+    loop {
+        let (id, after) = rest.split_first()?;
+        let item = level.items.iter().find(|item| item.id.0 == *id)?;
+        rest = match item.is_array() {
+            true => after.split_first().map_or(after, |(_, after)| after),
+            false => after,
+        };
+        if rest.is_empty() {
+            return Some(item);
+        }
+        level = item.get_as_level(api).ok()?;
+    }
+}
+
+/// How a sink's item is asked of an authorization hook: a credit sink's as an item, a plain sink's as the value it
+/// writes, as a server sees them; a plain sink's when the model isn't known.
+pub fn sink_payload_kind(api: Option<&ApiBundleOwned>, path: &[u32]) -> PayloadKind {
+    match api
+        .and_then(|api| item_at(api, path))
+        .map(|item| &item.kind)
+    {
+        Some(ww_self::ApiItemKindOwned::FlowSink { .. }) => PayloadKind::Item,
+        _ => PayloadKind::Value,
+    }
+}
+
+/// Runs `call` on the items of a sink by path, each decoded by `decode`. An item that doesn't decode ends the items,
+/// and is the result once `call` returned `Ok`.
+///
+/// # Errors
+///
+/// The call's error, or the first item that didn't decode.
+pub async fn sink<T, F>(
+    items: ItemSource<Vec<u8>>,
+    decode: fn(Vec<u8>) -> Result<T, Error>,
+    call: impl FnOnce(ItemSource<T>) -> F,
+) -> Result<(), Error>
+where
+    T: Send + 'static,
+    F: core::future::Future<Output = Result<(), Error>>,
+{
+    let failed = Arc::new(std::sync::Mutex::new(None));
+    let decoded = DecodeItems {
+        items,
+        decode,
+        failed: failed.clone(),
+    };
+    call(Box::pin(decoded)).await?;
+    let failed = failed
+        .lock()
+        .expect("no code panics while holding it")
+        .take();
+    match failed {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}
+
+struct DecodeItems<T> {
+    items: ItemSource<Vec<u8>>,
+    decode: fn(Vec<u8>) -> Result<T, Error>,
+    /// The first item that didn't decode: the items end there.
+    failed: Arc<std::sync::Mutex<Option<Error>>>,
+}
+
+impl<T> futures_core::Stream for DecodeItems<T> {
+    type Item = T;
+
+    fn poll_next(
+        mut self: core::pin::Pin<&mut Self>,
+        cx: &mut core::task::Context<'_>,
+    ) -> core::task::Poll<Option<T>> {
+        let this = &mut *self;
+        let mut failed = this.failed.lock().expect("no code panics while holding it");
+        if failed.is_some() {
+            return core::task::Poll::Ready(None);
+        }
+        let core::task::Poll::Ready(bytes) = this.items.as_mut().poll_next(cx) else {
+            return core::task::Poll::Pending;
+        };
+        let Some(bytes) = bytes else {
+            return core::task::Poll::Ready(None);
+        };
+        match (this.decode)(bytes) {
+            Ok(item) => core::task::Poll::Ready(Some(item)),
+            Err(e) => {
+                *failed = Some(e);
+                core::task::Poll::Ready(None)
+            }
+        }
     }
 }

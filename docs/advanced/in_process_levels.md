@@ -97,11 +97,11 @@ about the slot:
 | `presence(cx)` | whether a backend is mounted, and which API it serves |
 | `presence_changes(cx)` | an `ItemStream` of the presence now and after each change |
 | `api(cx)` | the mounted API's model, `None` while nothing is mounted or the model is unknown |
-| `request(cx, path, op)` | a call, read, write, or stream open at `path` in the mounted API |
+| `request(cx, path, op)` | a call, read, write, stream open, or sink at `path` in the mounted API |
 
 Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
-the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, and `open` wrap
-`request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
+the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, `open`, and
+`sink` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the TV process mounts:
 
 ```rust
@@ -120,7 +120,9 @@ program fills and empties at run time. An empty cell is `Absent`, and requests t
 Behind `Authorized`, getting the view asks nothing. Each function of the view then asks the hook first, with the
 items a server's hook sees for the same request: the slot, its `api`, and the mounted API's items with the effects
 that the mounted API declares. `Resource::mount` names the mounted API's path and model, and `Resource::payload` has
-the request's bytes. A request runs for the principal that a hook names. Here the hook refuses
+the request's bytes. A request runs for the principal that a hook names. A sink is asked as a stream's open, then
+each of its items as a write that carries the item, as a server asks them. A denied item is dropped, and the sink
+answers `Denied` once it closed. Here the hook refuses
 every item with the `edit` effect, so the hub's `add` is denied before it reaches the hub:
 
 ```rust
@@ -158,13 +160,15 @@ and encodes the answer as the wire carries it:
 | a property, `PathOp::Read` | its value |
 | a property, `PathOp::Write` | empty; `Result<(), E>` for a property with an error type `E` |
 | a plain stream, `PathOp::Open` | its items, and its stream function's result as `opened` (an `Err` as plain bytes) |
+| a sink, `PathOp::Sink` | empty, once the sink closed; each item is its bytes, a byte slice's item the bytes themselves |
 | an array's id, `PathOp::Read` | its valid indices |
 | a `keyed!` companion | `index_of`, `key`, and `keys` by their ids under the companion |
 | a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]` goes to the slot's view |
 
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
-`with_api` gives the wrapper the API's model, which `ByPath::api` answers. Items that the local trait leaves out,
-such as sinks and counted streams, answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
+`with_api` gives the wrapper the API's model, which `ByPath::api` answers. A sink's item that doesn't decode ends the
+sink with an `ErrorKind::Internal` error, after the items before it. Items that the local trait leaves out, such as
+counted streams, answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
 of a device answers a property's write error as an `ErrorKind::Internal` error, without the error's bytes.
 
 ## Where to go next

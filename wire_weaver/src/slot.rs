@@ -20,10 +20,11 @@ use ww_self::{ApiBundleOwned, Effects, mount};
 
 use crate::CallContext;
 use crate::authorize::{
-    Access, Authorize, Mounted, Payload, PayloadKind, Place, Resource, Step, Verdict, walk,
+    Access, Authorize, Denied, Mounted, Payload, PayloadKind, Place, Resource, Step, Verdict,
+    check_items, walk,
 };
-use crate::by_path::{ByPath, PathAnswer, PathOp};
-use crate::call::{BoxFuture, Error, ItemStream};
+use crate::by_path::{ByPath, PathAnswer, PathOp, sink_payload_kind};
+use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
 
 /// What fills a mount slot: an API reached by path ([ByPath]) that says whether it is there.
 pub trait MountBackend: ByPath {
@@ -204,9 +205,19 @@ impl<'a> SlotView<'a> {
         access: Access,
         below: Below<'_>,
     ) -> Result<CallContext, Error> {
+        Ok(self.ask_hooks(cx, access, &below).await?)
+    }
+
+    /// [Self::ask], refused with the hook's [Denied].
+    async fn ask_hooks(
+        &self,
+        cx: &CallContext,
+        access: Access,
+        below: &Below<'_>,
+    ) -> Result<CallContext, Denied> {
         let mut cx = *cx;
         for gate in self.gates.iter().rev() {
-            if let Some(principal) = gate.check(&cx, access, &below).resolve().await? {
+            if let Some(principal) = gate.check(&cx, access, below).resolve().await? {
                 cx = cx.with_principal(principal);
             }
         }
@@ -248,7 +259,8 @@ impl<'a> SlotView<'a> {
     }
 
     /// Does `op` at `path` in the mounted API. A hook sees the mounted API's items with their effects when its
-    /// model is known, and no items otherwise.
+    /// model is known, and no items otherwise. A sink's items are asked one by one, each as the write a server
+    /// sees, after its open: a denied one is dropped, and the first denial is the answer once the sink closed.
     ///
     /// # Errors
     ///
@@ -265,7 +277,22 @@ impl<'a> SlotView<'a> {
         let api = self.backend.api();
         let below = Below::Request(path, api.as_deref(), op.payload());
         let cx = self.ask(cx, op.access(), below).await?;
-        self.backend.request(&cx, path, op).await
+        let PathOp::Sink(items) = op else {
+            return self.backend.request(&cx, path, op).await;
+        };
+        let api = api.as_deref();
+        let kind = sink_payload_kind(api, path);
+        let cx = &cx;
+        let ask = |item: Vec<u8>| async move {
+            let below = Below::Request(path, api, Some((kind, &item)));
+            let allowed = self.ask_hooks(cx, Access::Write, &below).await.map(drop);
+            (item, allowed)
+        };
+        check_items(ask, items, |checked| {
+            self.backend
+                .request(cx, path, PathOp::Sink(Box::pin(checked)))
+        })
+        .await
     }
 
     /// Calls the method at `path` with the bytes of its arguments, answers the bytes of its return value.
@@ -318,6 +345,23 @@ impl<'a> SlotView<'a> {
         args: Vec<u8>,
     ) -> Result<PathAnswer, Error> {
         self.request(cx, path, PathOp::Open(args)).await
+    }
+
+    /// Writes `items`, each as its bytes, to the sink at `path`, and returns once the sink closed.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::request]; `Denied` when a hook denied one of the items, which was dropped.
+    pub async fn sink(
+        &self,
+        cx: &CallContext,
+        path: &[u32],
+        items: ItemSource<Vec<u8>>,
+    ) -> Result<(), Error> {
+        self.request(cx, path, PathOp::Sink(items))
+            .await?
+            .into_bytes()?;
+        Ok(())
     }
 }
 
@@ -470,5 +514,106 @@ impl futures_core::Stream for CellChanges {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::boxed::Box;
+    use std::vec;
+
+    use super::*;
+    use crate::authorize::from_fn;
+    use crate::call::{ErrorKind, next_item};
+
+    /// A backend whose sinks keep the items they read.
+    #[derive(Default)]
+    struct Keeps(Mutex<Vec<Vec<u8>>>);
+
+    impl ByPath for Keeps {
+        fn api(&self) -> Option<Arc<ApiBundleOwned>> {
+            None
+        }
+
+        fn request<'a>(
+            &'a self,
+            _cx: &'a CallContext,
+            _path: &'a [u32],
+            op: PathOp,
+        ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+            Box::pin(async move {
+                let PathOp::Sink(mut items) = op else {
+                    return Err(Error::unimplemented("only sinks"));
+                };
+                while let Some(item) = next_item(&mut items).await {
+                    self.0.lock().expect("not poisoned").push(item);
+                }
+                Ok(PathAnswer::Bytes(Vec::new()))
+            })
+        }
+    }
+
+    impl MountBackend for Keeps {
+        fn presence(&self) -> MountPresenceOwned {
+            MountPresenceOwned::Absent
+        }
+
+        fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
+            Box::pin(Items(vec![Ok(MountPresenceOwned::Absent)].into_iter()))
+        }
+    }
+
+    /// The items of an iterator as a stream.
+    struct Items<I>(I);
+
+    impl<I: Iterator + Unpin> futures_core::Stream for Items<I> {
+        type Item = I::Item;
+
+        fn poll_next(mut self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<I::Item>> {
+            Poll::Ready(self.0.next())
+        }
+    }
+
+    /// `future`'s output: nothing here waits on anything outside it.
+    fn run<F: Future>(future: F) -> F::Output {
+        let mut future = core::pin::pin!(future);
+        let mut cx = Context::from_waker(core::task::Waker::noop());
+        for _ in 0..1000 {
+            if let Poll::Ready(output) = future.as_mut().poll(&mut cx) {
+                return output;
+            }
+        }
+        panic!("the request never finished");
+    }
+
+    #[test]
+    fn a_gated_sink_asks_its_open_then_each_item() {
+        let asked = Mutex::new(Vec::new());
+        let hook = from_fn(|_: &CallContext, resource: &Resource<'_>| {
+            let payload = resource
+                .payload
+                .map(|p| (p.kind(), p.bytes().expect("wire bytes").into_owned()));
+            asked
+                .lock()
+                .expect("not poisoned")
+                .push((resource.access, payload.clone()));
+            match payload {
+                Some((_, item)) if item == [2] => Err(Denied::because("not 2")),
+                _ => Ok(()),
+            }
+        });
+        let backend = Arc::new(Keeps::default());
+        let view = SlotView::new(backend.clone()).__gated(&hook, Vec::new());
+        let items = Box::pin(Items(vec![vec![1], vec![2], vec![3]].into_iter()));
+        let cx = CallContext::local();
+        let denied = run(view.sink(&cx, &[7], items)).expect_err("an item was denied");
+        assert_eq!(denied.kind(), ErrorKind::Denied);
+        assert_eq!(denied.deny_reason(), Some("not 2"));
+        assert_eq!(*backend.0.lock().expect("not poisoned"), [vec![1], vec![3]]);
+        let item = |b: u8| (Access::Write, Some((PayloadKind::Value, vec![b])));
+        assert_eq!(
+            *asked.lock().expect("not poisoned"),
+            [(Access::Stream, None), item(1), item(2), item(3)]
+        );
     }
 }

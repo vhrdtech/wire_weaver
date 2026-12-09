@@ -1,15 +1,15 @@
-//! The plant by path with bytes (CLT-89): `PlantByPath` of an `Authorized` [LocalPlant] answers every request with
+//! The plant by path with bytes (CLT-90): `PlantByPath` of an `Authorized` [LocalPlant] answers every request with
 //! the bytes a client gets by path from a served plant, and the values its typed calls give.
 
 use crate::levels::{LocalPlant, channel_key, unit_tag};
-use crate::levels_tests::{Recorder, api_model, served_with};
+use crate::levels_tests::{Recorder, api_model, served_plant};
 use futures_lite::StreamExt;
 use serve_trait_gauge_api::Reading;
 use serve_trait_levels_api::{Desk, Level, Plant, PlantByPath, PlantError, Tag, Unit};
 use std::sync::Arc;
 use wire_weaver::authorize::{Access, Authorized, PayloadKind};
 use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
-use wire_weaver::call::ErrorKind;
+use wire_weaver::call::{ErrorKind, item_source};
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use wire_weaver::{CallContext, ValidIndicesOwned};
@@ -65,6 +65,28 @@ fn path(api: &ApiBundleOwned, at: &[&str]) -> Vec<u32> {
     out
 }
 
+/// A request by path, as the test describes it: [PathOp] with a sink's items as a list.
+#[derive(Clone, Debug, PartialEq)]
+enum Req {
+    Call(Vec<u8>),
+    Read,
+    Write(Vec<u8>),
+    Open(Vec<u8>),
+    Sink(Vec<Vec<u8>>),
+}
+
+impl Req {
+    fn op(&self) -> PathOp {
+        match self.clone() {
+            Req::Call(args) => PathOp::Call(args),
+            Req::Read => PathOp::Read,
+            Req::Write(value) => PathOp::Write(value),
+            Req::Open(args) => PathOp::Open(args),
+            Req::Sink(items) => PathOp::Sink(item_source(futures_lite::stream::iter(items))),
+        }
+    }
+}
+
 /// A plain answer of both, or the items of their streams.
 #[derive(Debug, PartialEq)]
 enum Got {
@@ -88,7 +110,7 @@ async fn by_path_answers_what_the_wire_answers() {
     let recorder = Arc::new(Recorder::default());
     let local = PlantByPath::new(Authorized::new(LocalPlant::default(), recorder.clone()))
         .with_api(api_model());
-    let (client, _stop) = served_with("serve_trait/by_path", |server| server).await;
+    let (client, served, _stop) = served_plant("serve_trait/by_path", |server| server).await;
     let remote = &client.cmd;
     let api = api_model();
     let cx = &CallContext::local();
@@ -100,53 +122,58 @@ async fn by_path_answers_what_the_wire_answers() {
     assert_eq!(four, Level(4));
     // --8<-- [end:by_path]
 
-    let requests: Vec<(&[&str], PathOp)> = vec![
-        (&["desk", "ping"], PathOp::Call(args(Level(3)))),
-        (&["desk", "lamp"], PathOp::Write(bytes(Level(7)))),
-        (&["desk", "lamp"], PathOp::Read),
-        (&["unit"], PathOp::Read),
-        (&["unit", "#1", "id"], PathOp::Call(vec![])),
-        (&["unit", "#1", "level"], PathOp::Write(bytes(Level(5)))),
-        (&["unit", "#1", "level"], PathOp::Read),
-        (&["unit", "#1", "ticks"], PathOp::Open(args(Level(3)))),
-        (&["unit", "#1", "ticks"], PathOp::Open(args(Level(0)))),
-        (&["unit", "#1", "channel"], PathOp::Read),
+    let requests: Vec<(&[&str], Req)> = vec![
+        (&["desk", "ping"], Req::Call(args(Level(3)))),
+        (&["desk", "lamp"], Req::Write(bytes(Level(7)))),
+        (&["desk", "lamp"], Req::Read),
+        (&["unit"], Req::Read),
+        (&["unit", "#1", "id"], Req::Call(vec![])),
+        (&["unit", "#1", "level"], Req::Write(bytes(Level(5)))),
+        (&["unit", "#1", "level"], Req::Read),
+        (&["unit", "#1", "ticks"], Req::Open(args(Level(3)))),
+        (&["unit", "#1", "ticks"], Req::Open(args(Level(0)))),
+        (&["unit", "#1", "channel"], Req::Read),
         (
             &["unit", "#1", "channel", "#1", "gain"],
-            PathOp::Call(args(Level(3))),
+            Req::Call(args(Level(3))),
         ),
         (
             &["unit", "#0", "channel", "#0", "gain"],
-            PathOp::Call(args(Level(0))),
+            Req::Call(args(Level(0))),
         ),
-        (&["unit_keys", "index_of"], PathOp::Call(args(unit_tag(1)))),
-        (&["unit_keys", "index_of"], PathOp::Call(args(Tag(99)))),
-        (&["unit_keys", "key", "#0"], PathOp::Read),
-        (&["unit_keys", "keys"], PathOp::Open(vec![])),
+        (&["unit_keys", "index_of"], Req::Call(args(unit_tag(1)))),
+        (&["unit_keys", "index_of"], Req::Call(args(Tag(99)))),
+        (&["unit_keys", "key", "#0"], Req::Read),
+        (&["unit_keys", "keys"], Req::Open(vec![])),
         (
             &["unit", "#1", "channel_keys", "index_of"],
-            PathOp::Call(args(channel_key(1))),
+            Req::Call(args(channel_key(1))),
         ),
-        (&["unit", "#1", "channel_keys", "key", "#0"], PathOp::Read),
+        (&["unit", "#1", "channel_keys", "key", "#0"], Req::Read),
+        (&["unit", "#1", "channel_keys", "keys"], Req::Open(vec![])),
+        (&["gauge", "zero"], Req::Write(bytes(Reading(40)))),
+        (&["gauge", "zero"], Req::Read),
+        (&["gauge", "reading"], Req::Call(vec![])),
+        (&["gauge", "readings"], Req::Open(vec![])),
+        (&["slot"], Req::Read),
+        (&["slot", "#2"], Req::Write(bytes(Level(21)))),
+        (&["slot", "#2"], Req::Read),
+        (&["feed"], Req::Read),
+        (&["feed", "#2"], Req::Open(vec![])),
         (
-            &["unit", "#1", "channel_keys", "keys"],
-            PathOp::Open(vec![]),
+            &["intake", "#1"],
+            Req::Sink(vec![bytes(Level(2)), bytes(Level(3))]),
         ),
-        (&["gauge", "zero"], PathOp::Write(bytes(Reading(40)))),
-        (&["gauge", "zero"], PathOp::Read),
-        (&["gauge", "reading"], PathOp::Call(vec![])),
-        (&["gauge", "readings"], PathOp::Open(vec![])),
-        (&["slot"], PathOp::Read),
-        (&["slot", "#2"], PathOp::Write(bytes(Level(21)))),
-        (&["slot", "#2"], PathOp::Read),
-        (&["feed"], PathOp::Read),
-        (&["feed", "#2"], PathOp::Open(vec![])),
+        (
+            &["unit", "#1", "log"],
+            Req::Sink(vec![b"ab".to_vec(), b"c".to_vec()]),
+        ),
     ];
     let mut answers = vec![];
     for (at, op) in requests {
         let at_path = path(&api, at);
-        let mine = local.request(cx, &at_path, op.clone()).await;
-        let theirs = remote.request(cx, &at_path, op.clone()).await;
+        let mine = local.request(cx, &at_path, op.op()).await;
+        let theirs = remote.request(cx, &at_path, op.op()).await;
         let (mine, theirs) = match (mine, theirs) {
             (Ok(mine), Ok(theirs)) => (got(mine).await, got(theirs).await),
             (mine, theirs) => panic!("{at:?}: {:?} and {:?}", mine.err(), theirs.err()),
@@ -160,18 +187,18 @@ async fn by_path_answers_what_the_wire_answers() {
 
     // the values the typed calls give
     let plant = local.inner().inner();
-    let answer = |at: &[&str], op: PathOp| {
+    let answer = |at: &[&str], op: Req| {
         let found = answers.iter().find(|(a, o, _)| *a == at && *o == op);
         found.map(|(_, _, got)| got).unwrap()
     };
-    let Got::Bytes(id) = answer(&["unit", "#1", "id"], PathOp::Call(vec![])) else {
+    let Got::Bytes(id) = answer(&["unit", "#1", "id"], Req::Call(vec![])) else {
         panic!("a value")
     };
     assert_eq!(
         value::<Level>(id),
         plant.unit(1).unwrap().id(cx).await.unwrap()
     );
-    let Got::Bytes(lamp) = answer(&["desk", "lamp"], PathOp::Read) else {
+    let Got::Bytes(lamp) = answer(&["desk", "lamp"], Req::Read) else {
         panic!("a value")
     };
     assert_eq!(
@@ -180,7 +207,7 @@ async fn by_path_answers_what_the_wire_answers() {
     );
     let Got::Bytes(gain) = answer(
         &["unit", "#0", "channel", "#0", "gain"],
-        PathOp::Call(args(Level(0))),
+        Req::Call(args(Level(0))),
     ) else {
         panic!("a value")
     };
@@ -188,20 +215,26 @@ async fn by_path_answers_what_the_wire_answers() {
         value::<Result<Level, PlantError>>(gain),
         Err(PlantError::Refused)
     );
-    let Got::Stream(opened, ticks) = answer(&["unit", "#1", "ticks"], PathOp::Open(args(Level(3))))
+    let Got::Stream(opened, ticks) = answer(&["unit", "#1", "ticks"], Req::Open(args(Level(3))))
     else {
         panic!("a stream")
     };
     assert_eq!(value::<Result<Level, PlantError>>(opened), Ok(Level(3)));
     let ticks: Vec<Level> = ticks.iter().map(|t| value(t)).collect();
     assert_eq!(ticks, [Level(1), Level(2), Level(3)]);
-    let Got::Bytes(units) = answer(&["unit"], PathOp::Read) else {
+    let Got::Bytes(units) = answer(&["unit"], Req::Read) else {
         panic!("a value")
     };
     assert_eq!(
         value::<ValidIndicesOwned>(units),
         plant.unit_valid_indices(cx).await.unwrap()
     );
+    // the sinks' items reached both plants: a plain sink's call returns once its items are sent
+    assert_eq!(plant.read_slot(cx, 1).await.unwrap(), Level(5));
+    assert_eq!(plant.logged(1), b"abc|");
+    while served.logged(1) != b"abc|" || served.read_slot(cx, 1).await.unwrap() != Level(5) {
+        tokio::task::yield_now().await;
+    }
 
     // the hook was asked for each call, with its path and the arguments' bytes
     let asked = recorder.0.lock().unwrap().clone();
@@ -213,6 +246,21 @@ async fn by_path_answers_what_the_wire_answers() {
         }),
         "the gain call was asked: {asked:#?}"
     );
+    // a sink's open as a stream's, then each item as a write carrying it: a credit sink's as an item, a plain
+    // sink's as a value
+    let intake = path(&api, &["intake", "#1"]);
+    let log = path(&api, &["unit", "#1", "log"]);
+    let asked_at = |access: Access, sink: &[u32]| {
+        let at = asked
+            .iter()
+            .filter(|(a, at, ..)| *a == access && *at == sink);
+        at.map(|(.., payload)| payload.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(asked_at(Access::Stream, &intake), [None]);
+    let items = [Level(2), Level(3)].map(|l| Some((PayloadKind::Item, bytes(l))));
+    assert_eq!(asked_at(Access::Write, &intake), items);
+    let items = [&b"ab"[..], b"c"].map(|b| Some((PayloadKind::Value, b.to_vec())));
+    assert_eq!(asked_at(Access::Write, &log), items);
 
     // what no item takes
     let refused = local.request(cx, &ping, PathOp::Read).await.unwrap_err();
@@ -221,4 +269,9 @@ async fn by_path_answers_what_the_wire_answers() {
         .request(cx, &path(&api, &["unit", "#9", "id"]), PathOp::Call(vec![]))
         .await;
     assert_eq!(beyond.unwrap_err().kind(), ErrorKind::BadIndex);
+    // an item that doesn't decode ends the sink with the error, after the items before it
+    let bad = Req::Sink(vec![bytes(Level(1)), vec![]]);
+    let failed = local.request(cx, &intake, bad.op()).await.unwrap_err();
+    assert_eq!(failed.kind(), ErrorKind::Internal);
+    assert_eq!(plant.read_slot(cx, 1).await.unwrap(), Level(6));
 }

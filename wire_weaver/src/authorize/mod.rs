@@ -28,6 +28,7 @@ mod text;
 pub use payload::{Payload, PayloadKind};
 #[doc(hidden)]
 pub use sink::Checked;
+pub(crate) use sink::check_items;
 #[cfg(feature = "json")]
 pub use text::{PayloadText, PayloadTextError};
 

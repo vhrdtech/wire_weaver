@@ -72,51 +72,70 @@ impl<T, A: Authorize> Authorized<T, A> {
         S: Stream<Item = I> + Unpin,
         F: Future<Output = Result<(), Error>>,
     {
-        let handoff = Arc::new(Mutex::new(Handoff {
-            item: None,
-            ended: false,
-            reader: None,
-            writer: None,
-            denied: None,
-        }));
-        let checks = {
-            let handoff = handoff.clone();
-            async move {
-                let mut items = items;
-                while let Some(item) = next_item(&mut items).await {
-                    let verdict =
-                        self.__check(cx, Access::Write, steps, Some(Payload::local(kind, &item)));
-                    match verdict.resolve().await {
-                        Ok(_) => hand_over(&handoff, item).await,
-                        Err(refused) => _ = locked(&handoff).denied.get_or_insert(refused),
-                    }
-                }
-                let mut handoff = locked(&handoff);
-                handoff.ended = true;
-                if let Some(reader) = handoff.reader.take() {
-                    reader.wake();
-                }
-            }
+        let ask = |item: I| async move {
+            let verdict = self.__check(cx, Access::Write, steps, Some(Payload::local(kind, &item)));
+            let allowed = verdict.resolve().await.map(drop);
+            (item, allowed)
         };
-        let call = call(Checked(handoff.clone()));
-        let (mut checks, mut call) = (pin!(checks), pin!(call));
-        let mut checked = false;
-        // the call ends the sink: an item still on its way then reaches nobody
-        let result = std::future::poll_fn(|task| {
-            if let Poll::Ready(result) = call.as_mut().poll(task) {
-                return Poll::Ready(result);
+        check_items(ask, items, call).await
+    }
+}
+
+/// Run `call` on the items of `items` that `ask` allows: `ask` takes each item and gives it back with its answer. A
+/// denied item is dropped; the first denial is the result once `call` returned `Ok`. The call ending ends the
+/// checks: an item still on its way then reaches nobody.
+pub(crate) async fn check_items<I, S, R, F, Q, QF>(
+    ask: Q,
+    items: S,
+    call: impl FnOnce(Checked<I>) -> F,
+) -> Result<R, Error>
+where
+    S: Stream<Item = I> + Unpin,
+    F: Future<Output = Result<R, Error>>,
+    Q: Fn(I) -> QF,
+    QF: Future<Output = (I, Result<(), Denied>)>,
+{
+    let handoff = Arc::new(Mutex::new(Handoff {
+        item: None,
+        ended: false,
+        reader: None,
+        writer: None,
+        denied: None,
+    }));
+    let checks = {
+        let handoff = handoff.clone();
+        async move {
+            let mut items = items;
+            while let Some(item) = next_item(&mut items).await {
+                match ask(item).await {
+                    (item, Ok(())) => hand_over(&handoff, item).await,
+                    (_, Err(refused)) => _ = locked(&handoff).denied.get_or_insert(refused),
+                }
             }
-            if !checked {
-                checked = checks.as_mut().poll(task).is_ready();
+            let mut handoff = locked(&handoff);
+            handoff.ended = true;
+            if let Some(reader) = handoff.reader.take() {
+                reader.wake();
             }
-            Poll::Pending
-        })
-        .await;
-        let denied = locked(&handoff).denied.take();
-        match (result, denied) {
-            (Ok(()), Some(refused)) => Err(Error::from(refused)),
-            (result, _) => result,
         }
+    };
+    let call = call(Checked(handoff.clone()));
+    let (mut checks, mut call) = (pin!(checks), pin!(call));
+    let mut checked = false;
+    let result = std::future::poll_fn(|task| {
+        if let Poll::Ready(result) = call.as_mut().poll(task) {
+            return Poll::Ready(result);
+        }
+        if !checked {
+            checked = checks.as_mut().poll(task).is_ready();
+        }
+        Poll::Pending
+    })
+    .await;
+    let denied = locked(&handoff).denied.take();
+    match (result, denied) {
+        (Ok(_), Some(refused)) => Err(Error::from(refused)),
+        (result, _) => result,
     }
 }
 

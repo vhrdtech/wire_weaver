@@ -5,9 +5,10 @@
 //! `ww_json`, a mount forwarder) needs no server and no client in between.
 //!
 //! Every level reached gets a function `__<root>_by_path_<n>`, generic over its trait's implementor, and a module
-//! with the structs of its methods' arguments, the same ones a server decodes. A path below a mount slot goes to the
-//! slot's view; the items the local trait leaves out (sinks, counted, reliable or batched streams) answer
-//! `Unimplemented`, as do observing and the presence changes of a slot, which have no path operation.
+//! with the structs of its methods' arguments, the same ones a server decodes. A sink takes its items as their
+//! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view;
+//! the items the local trait leaves out (counted, reliable or batched streams) answer `Unimplemented`, as do
+//! observing and the presence changes of a slot, which have no path operation.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::{args_struct_ident, args_structs};
 use crate::codegen::local_trait::{
@@ -81,7 +82,7 @@ pub(crate) fn gen_by_path(
     let root_fn = fn_name(0);
     let doc = format!(
         " Any implementor of [{root}] reached by path with the bytes of arguments and values (CLT-90): methods, \
-         property reads and writes, plain streams, valid indices, `keyed!` companions and requests into mount slots, \
+         property reads and writes, plain streams, sinks, valid indices, `keyed!` companions and requests into mount slots, \
          as `wire_weaver::by_path::ByPath`. Wrap an `Authorized` implementor to have the hook asked."
     );
     ts.extend(quote! {
@@ -225,7 +226,7 @@ impl Gen<'_> {
         let trait_path = &self.r.trait_path;
         let ident = &f.ident;
         quote! {
-            if rest.is_empty() && op == PathOp::Read {
+            if rest.is_empty() && op.is_read() {
                 return Ok(PathAnswer::Bytes(bp::encode(&#trait_path::#ident(ww_level, cx).await?)?));
             }
         }
@@ -497,8 +498,31 @@ impl Gen<'_> {
                     }
                 }
             }
-            ApiItemKindOwned::Stream { is_up: false, .. } | ApiItemKindOwned::FlowSink { .. } => {
-                return Ok(None);
+            ApiItemKindOwned::Stream { is_up: false, ty }
+            | ApiItemKindOwned::FlowSink { ty, .. } => {
+                let Some(f) = self.fn_of(item, LocalFnKind::Sink) else {
+                    return Ok(None);
+                };
+                let ident = &f.ident;
+                // a byte slice's item is the bytes themselves, as the client sends them
+                let decode = if ty.is_byte_slice(api_bundle).map_err(|e| format!("{e:?}"))? {
+                    quote! { |bytes| Ok(wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(bytes)) }
+                } else {
+                    let ty = ty_def(api_bundle, ty, true, TyPos::Arg).expect("the trait has it");
+                    quote! { |bytes| bp::decode::<#ty>(&bytes) }
+                };
+                quote! {
+                    #valid
+                    #split
+                    match op {
+                        PathOp::Sink(items) => {
+                            bp::ends(path, rest)?;
+                            bp::sink(items, #decode, |items| #trait_path::#ident(ww_level, cx, #(#index,)* items)).await?;
+                            Ok(PathAnswer::Bytes(::std::vec::Vec::new()))
+                        }
+                        op => Err(bp::not_done(&op, path)),
+                    }
+                }
             }
         }))
     }

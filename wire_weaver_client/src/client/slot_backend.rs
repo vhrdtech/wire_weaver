@@ -1,23 +1,24 @@
 //! Backends of a local trait's mount slots (CLT-87): a connection ([Commander]) and a view of a device's own slot
 //! ([MountView]) are [MountBackend]s, so a local implementation fills its slot with a device or with what a device
-//! mounts. Requests by path go out as raw calls, reads, writes and stream opens of the Commander.
+//! mounts. Requests by path go out as raw calls, reads, writes, stream opens and sinks of the Commander.
 
 use crate::client::keyed::as_ref;
 use crate::client::prepared_stream_open::RawOpenResult;
+use crate::client::sink::byte_units;
 use crate::{Commander, ConnectionState, Error, MountView, Stream};
 use futures_lite::StreamExt;
 use std::sync::Arc;
 use tokio::sync::watch;
 use wire_weaver::CallContext;
-use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
-use wire_weaver::call::{self, BoxFuture, ItemStream};
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp, item_at};
+use wire_weaver::call::{self, BoxFuture, ItemSource, ItemStream, next_item};
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::slot::MountBackend;
 use wire_weaver::ww_api::mount::MountPresenceOwned;
-use ww_client_server::{PathKindOwned, ResourceIndex};
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, Delivery, TypeOwned};
+use ww_client_server::{PathKind, PathKindOwned, ResourceIndex};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, Delivery, TypeOwned};
 
 /// A connection as a slot's backend: its device's API, `Up` while connected. A connection made without keeping
 /// it up (no [Commander::connection_state]) counts as connected for as long as it lives.
@@ -192,7 +193,52 @@ async fn request(
                 ),
             }
         }
+        PathOp::Sink(items) => {
+            sink(cmd, at, path, items).await?;
+            PathAnswer::Bytes(Vec::new())
+        }
     })
+}
+
+/// Writes `items` to the device's sink at `path` as the generated client does: opens it, sends each item's bytes,
+/// closes it once they end. A credit sink counts an item of bytes as its bytes, any other item as one; without the
+/// API's model the sink is taken as plain.
+async fn sink(
+    cmd: &Commander,
+    at: PathKind<'_>,
+    path: &[u32],
+    mut items: ItemSource<Vec<u8>>,
+) -> Result<(), call::Error> {
+    let api = cmd.api();
+    let item = api.as_deref().and_then(|api| item_at(api, path));
+    let (credit, bytes) = match item.map(|item| &item.kind) {
+        Some(ApiItemKindOwned::FlowSink { ty, .. }) => (true, is_bytes(api.as_deref(), ty)),
+        Some(ApiItemKindOwned::Stream { is_up: false, ty }) => {
+            (false, is_bytes(api.as_deref(), ty))
+        }
+        Some(_) => {
+            return Err(call::Error::unimplemented(format!(
+                "the item at the path {path:?} isn't a sink"
+            )));
+        }
+        None => (false, false),
+    };
+    let mut sink = match credit {
+        true => cmd.prepare_credit_sink::<TailBytesOwned>(at).await?,
+        false => cmd.prepare_sink::<TailBytesOwned>(at).await?,
+    };
+    sink.open().await?;
+    while let Some(item) = next_item(&mut items).await {
+        let units = if bytes { byte_units(&item) } else { 1 };
+        sink.send_raw(item, units).await?;
+    }
+    sink.close().await?;
+    Ok(())
+}
+
+/// Whether a sink's item type is a byte slice, sent as its bytes.
+fn is_bytes(api: Option<&ApiBundleOwned>, ty: &TypeOwned) -> bool {
+    api.is_some_and(|api| ty.is_byte_slice(api).unwrap_or(false))
 }
 
 /// Whether the plain stream at `path` has a stream function returning a `Result`, whose `Err` leaves it closed;
@@ -219,22 +265,4 @@ fn plain_stream_fallible(cmd: &Commander, path: &[u32]) -> Result<bool, call::Er
         return Ok(false);
     };
     Ok(matches!(ty.get_in_line(&api), Ok(TypeOwned::Result { .. })))
-}
-
-/// The item at `path` in `api`, an array's element index skipped; `None` past a mount slot.
-fn item_at<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a ApiItemOwned> {
-    let mut level = &api.root;
-    let mut rest = path;
-    loop {
-        let (id, after) = rest.split_first()?;
-        let item = level.items.iter().find(|item| item.id.0 == *id)?;
-        rest = match item.is_array() {
-            true => after.split_first().map_or(after, |(_, after)| after),
-            false => after,
-        };
-        if rest.is_empty() {
-            return Some(item);
-        }
-        level = item.get_as_level(api).ok()?;
-    }
 }

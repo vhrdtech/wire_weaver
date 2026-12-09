@@ -37,7 +37,7 @@ pub(crate) async fn served_with(
 }
 
 /// [served_with], and the plant served.
-async fn served_plant(
+pub(crate) async fn served_plant(
     path: &str,
     configure: impl FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static,
 ) -> (client::Client, Arc<LocalPlant>, oneshot::Sender<()>) {

@@ -2280,6 +2280,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "introspect_by_hash"
+version = "0.1.0"
+dependencies = [
+ "introspect_compressed_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_self",
+]
+
+[[package]]
 name = "introspect_compressed"
 version = "0.1.0"
 dependencies = [
@@ -5802,7 +5815,6 @@ dependencies = [
  "libc",
  "nusb",
  "probe-rs",
- "ron",
  "semver",
  "sha2",
  "strum",
@@ -5866,7 +5878,6 @@ dependencies = [
  "cargo_toml",
  "convert_case",
  "exact_units",
- "hex",
  "proc-macro2",
  "quote",
  "regex",

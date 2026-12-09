@@ -118,6 +118,7 @@ hub_pytest_device_api = { layer = "runtime" }
 hub_reconnect = { layer = "runtime" }
 hub_reconnect_api = { layer = "runtime" }
 hub_routing = { layer = "runtime" }
+introspect_by_hash = { layer = "runtime" }
 introspect_compressed = { layer = "runtime" }
 introspect_compressed_api = { layer = "runtime", no_std = true }
 io_timebase = { layer = "runtime" }

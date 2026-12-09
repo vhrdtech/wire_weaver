@@ -129,6 +129,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`hub_reconnect`](tests/hub_reconnect) | runtime | Tests of clients reconnecting when their ww hub goes (CLT-40) and hub handover (SRV-30) |
 | [`hub_reconnect_api`](tests/hub_reconnect_api) | runtime | API of the hub reconnect tests (CLT-40, SRV-30): calls to count, and a counted stream to resume |
 | [`hub_routing`](tests/hub_routing) | runtime | Tests of starting and finding the ww hub from client processes (CLT-39) |
+| [`introspect_by_hash`](tests/introspect_by_hash) | runtime | Devices with introspection off (INT-22): hosts find the bundle by API hash in an embedded set, a crate's api_snapshots/bundles/ or the cache |
 | [`introspect_compressed`](tests/introspect_compressed) | runtime | Compressed introspection data (INT-16): checks a server using introspect_compression = "lz4" against a plain one |
 | [`introspect_compressed_api`](tests/introspect_compressed_api) | runtime | Test API for compressed introspection data (INT-16), used by tests/introspect_compressed |
 | [`io_timebase`](tests/io_timebase) | runtime | ww_timebase end to end: a mock server through tests_common::start_device, the generated client through the real host event loop |

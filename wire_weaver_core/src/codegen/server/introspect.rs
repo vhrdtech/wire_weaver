@@ -180,9 +180,9 @@ pub(crate) fn introspect_prepare(
     };
 
     let sent_no_docs = no_docs(&sent);
-    let (sent_no_docs_bytes, no_docs_hash) = ser_hash_and_cache(&sent_no_docs, false);
+    let (sent_no_docs_bytes, no_docs_hash) = ser_hash_and_cache(&sent_no_docs);
     let (sent_with_docs_bytes, with_docs_hash) = if contains_docs.contains {
-        ser_hash_and_cache(&sent, true)
+        ser_hash_and_cache(&sent)
     } else {
         (sent_no_docs_bytes.clone(), bytes_to_ts(&[]))
     };
@@ -204,12 +204,12 @@ pub(crate) fn introspect_prepare(
     }
 }
 
-fn ser_hash_and_cache(api_bundle: &ApiBundleOwned, contains_docs: bool) -> (Vec<u8>, TokenStream) {
+fn ser_hash_and_cache(api_bundle: &ApiBundleOwned) -> (Vec<u8>, TokenStream) {
     let api_bytes = api_bundle.to_ww_bytes_owned().unwrap();
     // wire_weaver_client/src/local_registry.rs hashes downloaded bundles with the same function
     let hash = ww_self::signature::api_hash(&api_bytes);
     let hash = &hash[..];
-    crate::local_registry::cache_api_bundle(api_bundle, contains_docs, hash);
+    crate::local_registry::cache_api_bundle(api_bundle, &api_bytes);
     (api_bytes, bytes_to_ts(hash))
 }
 

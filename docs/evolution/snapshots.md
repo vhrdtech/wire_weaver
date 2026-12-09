@@ -197,6 +197,14 @@ and every source of the chain carries that directory along. The resolver looks t
 [definition cache](../nomicon/model_cache.md) of the host, then in the same version's snapshot in the other sources. See
 [superseded definitions](../nomicon/checker_dependency_changes.md#superseded-definitions-evo-68).
 
+## Device bundles
+
+The same chain finds the introspection data of a device that does not send it, by API hash. Each source keeps these
+bundles in a `bundles/` directory beside its snapshots: a crate in `api_snapshots/bundles/`, the cache in
+`~/.wire_weaver/snapshots/bundles/`. A bundle file holds the bytes a device would send, uncompressed, and its name
+carries the hash: `<crate>_<x>_<y>_<z>.<hash>.swb`. Every reader checks the bytes against the name, and the device's
+report decides which hash a host asks for. See [introspection data](../api/introspection.md#api-hashes-and-the-cache).
+
 ## Model format
 
 A [[snapshot]] file is the RON of a bundle of the [[API model]] (`ww_self`). Its `ww_self_version` names the format of that

@@ -1598,6 +1598,17 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `Ratio` in full, so an `AnyQuantity` defaults to 0, not to an unnamed unit no reader takes. A ratio written as
   text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. Tests `ww_json` (`default_any_quantity_writes`),
   `ww_quantity` (`parse_quantity` tests).
+- ✅ **INT-22 Hosts resolve a device's bundle by hash** — A device built with introspection off sends only its API
+  hashes; hosts find the bundle by hash (`Resolver::device_bundle`) in `bundles/` files named
+  `<crate>_<x>_<y>_<z>.<hash>.swb`: embedded sets (`snapshot_set!`), named directories, the cache (codegen and
+  downloads write it), a crate's `api_snapshots/bundles/` in Cargo's sources or a fetched archive. Every read checks
+  the bytes against the hash. Replaces the RON registry files. Tests `introspect_by_hash`, `ww_snapshots`
+  (`bundles`, `a_device_bundle_is_found_by_hash_through_the_chain`, `the_crates_checked_bundles_are_kept`).
+  [Introspection data](docs/api/introspection.md#api-hashes-and-the-cache).
+- 📋 **INT-23 Bundles from the firmware ELF** — The build keeps the bundle in a non-allocated `.ww_self` section of the
+  ELF; `ww api bundle add ELF` and `ww api bundle keep` put it into the cache or a crate's `api_snapshots/bundles/`.
+- 📋 **INT-24 Bundle mirror** — An online mirror of bundles by hash, the last source of the chain. Publishing to it and
+  fetching from it is a trust boundary: design and security pass first.
 
 ## Evolution, versioning and compatibility (`EVO`)
 

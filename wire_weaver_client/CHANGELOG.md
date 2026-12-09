@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- Device bundles are `.swb` files found through the resolver (INT-22); `load_by_hash` takes a `&Resolver`, old `.ron` cache files are ignored.
 - The snapshot fetch is the `snapshot_fetch` feature, off by default: enable it to fetch from crates.io or a repository (EVO-80).
 - `follow::rp2_update`, `stm32_dfu_update`, their `_with` forms, `Timeouts`, `open_retrying`, `rp2350_serial`, `stm32_serial`, `back_in_bootsel` and `back_in_stm32_dfu` moved to ww_stdlib's `ww_boot_rom`; the `ww_picoboot` and `ww_stm32_dfu` re-exports and the `picoboot` and `stm32_dfu` features are gone (CLT-21).
 - `follow::Follow::back` and `left` take a matcher on `DeviceInfo` (`follow::usb_id(vid, pids)`, `follow::is_wire_weaver`), and `back` returns the `DeviceInfo`; `follow::Found` is gone (CLT-21).
@@ -29,6 +30,7 @@
 
 ### 🚀 Features
 
+- A device with introspection off is understood from a bundle found by hash in embedded sets, crates or the cache (INT-22).
 - `Commander` and `MountView` implement `MountBackend`: they fill a local trait's mount slot (CLT-87).
 - `Commander` by path writes sinks, plain or credit, from the items' bytes (CLT-90).
 - `Observer::into_item_stream`; the generated client implements a local trait's `observe_<name>` (CLT-58).

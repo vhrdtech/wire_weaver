@@ -1,0 +1,22 @@
+[package]
+name = "introspect_by_hash"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Devices with introspection off (INT-22): hosts find the bundle by API hash in an embedded set, a crate's api_snapshots/bundles/ or the cache"
+
+[dev-dependencies]
+introspect_compressed_api.workspace = true
+tests_common.workspace = true
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["in_process"] }
+ww_client_server.workspace = true
+ww_self = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

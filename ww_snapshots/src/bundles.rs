@@ -228,6 +228,23 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A lookup with the device's crate version opens the file by name: it never lists the directory, which holds
+    /// thousands of files on a busy host (CLT-79). A directory that can't be listed shows it.
+    #[cfg(unix)]
+    #[test]
+    fn a_lookup_by_version_does_not_list_the_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("by_name");
+        let bytes = b"bytes found by name".to_vec();
+        let (name, _) = store(&dir, &version(), &bytes).unwrap();
+        // write and search, no read: the file opens by name, the directory doesn't list
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o300)).unwrap();
+        let found = find(&dir, Some(&version()), &hash_of(&bytes));
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found.unwrap(), Some((name, bytes)));
+    }
+
     /// A file whose bytes do not hash to its name is refused, whatever else it holds.
     #[test]
     fn a_file_with_other_bytes_than_its_name_is_refused() {

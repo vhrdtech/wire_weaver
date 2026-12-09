@@ -30,9 +30,10 @@ A device with [[introspection]] off answers with `Close` alone, and the [[client
 client joins the data events in order, so the size of each piece is not part of the format.
 
 A device built with introspection off still has `WW_SELF_BYTES` in its `api_impl`. Its code doesn't use them, so they
-take no flash. A host that knows the device's build puts them into a client's cache with
-`wire_weaver_client::cache_introspection`. The client then finds the API without asking the device, as the test
-harness (`tests_common::api!`) does.
+take no flash. The device reports only its API hashes, and the host finds the bytes by hash (below). The build that
+compiles the device keeps them in the host's cache on that machine. On another machine, the bytes come from the
+`api_snapshots/bundles/` directory of a crate, or from a program that knows the device's build and calls
+`wire_weaver_client::cache_introspection`, as the test harness (`tests_common::api!`) does.
 
 A device leaves out the traits and types that the API [[snapshots]] of `ww_stdlib` and the framework know. The client
 puts them back (`ww_snapshots`, [finding snapshots](../evolution/snapshots.md)). What is left is mostly the
@@ -41,9 +42,26 @@ device's own API and its doc comments: on a real board the docs are the larger p
 ## API hashes and the cache
 
 `API_HASH_NO_DOCS` and `API_HASH_WITH_DOCS` (`api_hash()`, `API_ID`) are the hashes of the bundle without and with
-docs, as a device would send it uncompressed. A device reports them at link setup. A [[client]] looks the bundle up in
-its cache (`~/.wire_weaver/`) by them before it downloads anything. `Introspect::get` uses the cache, while
-`download` and `download_promise` always ask the device and store what they got.
+docs, as a device would send it uncompressed. A device reports them at link setup. Before it downloads anything, a
+[[client]] looks the bundle up by these hashes, the one with docs first. `Introspect::get` and the connection's own
+lookup do this, while `download` and `download_promise` always ask the device and store what they got.
+
+A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
+`blinky_api_0_1_2.44f8762679cf4380.swb`. The resolver of `ww_snapshots` (`Resolver::device_bundle`) looks for the
+file in the `bundles/` directory of every source of its [chain](../evolution/snapshots.md#the-chain), in the same
+order as for [[snapshots]]:
+
+1. The sets embedded in `ww` and the Python wheel, which carry the `api_snapshots/bundles/` of every crate in their
+   build.
+2. The directories the caller names.
+3. The cache, `~/.wire_weaver/snapshots/bundles/`. Codegen writes every bundle it builds there, and a client writes
+   every bundle it downloads.
+4. The `api_snapshots/bundles/` of the crate the device names, in Cargo's sources on this machine or in a fetched
+   archive. The resolver copies such a hit into the cache.
+
+The resolver opens the file named after the version the device reports first. When that crate is not the bundle's
+root crate, it lists the directory for the hash. Every read checks that the bytes hash to the name, so a file changed
+in place or under another name is refused, and the next source answers.
 
 ## Compressed introspection data
 

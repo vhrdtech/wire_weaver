@@ -4,9 +4,9 @@ use crate::Promise;
 use crate::Stream;
 use crate::event_loop::commander::TransportCommander;
 use crate::local_registry;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use tracing::{debug, warn};
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
+use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_client_server::PathKindOwned;
 use ww_self::ApiBundleOwned;
 use ww_snapshots::Resolver;
@@ -18,7 +18,7 @@ pub struct Introspect {
     version: FullVersionOwned,
     hash: ApiHashPairOwned,
     timeout: Duration,
-    /// The connection's resolver: puts back what the device left out, and its cache root holds the cached data.
+    /// The connection's resolver: finds the device's bundle by hash, puts back what the device left out.
     resolver: &'static Resolver,
 }
 
@@ -120,9 +120,7 @@ impl Introspect {
             self.transport_cmd_tx,
             self.timeout,
             Box::new(move |bundle, ww_self_bytes| {
-                if let Some(root) = resolver.cache_root() {
-                    local_registry::store(root, bundle, ww_self_bytes, &hash);
-                }
+                local_registry::store(resolver, bundle, ww_self_bytes, &hash);
                 inline_known(bundle, resolver).map_err(|e| crate::Error::Other(format!("{e:#}")))
             }),
             "introspect",
@@ -207,8 +205,8 @@ pub fn decode_introspection(
     .map(Some)
 }
 
-/// Put a device's introspection data into the cache under `resolver`'s cache root ([Resolver::cache_root]), as a
-/// download from the device would: the bytes of its `api_impl::WW_SELF_BYTES` (compressed or not) and the hashes of
+/// Put a device's introspection data into `resolver`'s cache (`snapshots/bundles/` under [Resolver::cache_root]), as
+/// a download from the device would: the bytes of its `api_impl::WW_SELF_BYTES` (compressed or not) and the hashes of
 /// its `api_impl::api_hash()`. For a host that knows the device's build, also when the device doesn't send them
 /// (introspection off); a connection through `resolver` then finds the API without asking the device. An error when
 /// the bytes are malformed, match neither hash, or the resolver has no cache.
@@ -217,12 +215,12 @@ pub fn cache_introspection(
     ww_self_bytes: &[u8],
     hash: &ApiHashPairOwned,
 ) -> Result<()> {
-    let root = resolver
-        .cache_root()
-        .context("the resolver has no cache to keep introspection data in")?;
     let ww_self_bytes = &*ww_self::compressed::bundle_bytes(ww_self_bytes)?;
     let api_bundle = ApiBundleOwned::from_ww_bytes_owned(ww_self_bytes)?;
-    local_registry::store_checked(root, &api_bundle, ww_self_bytes, hash)
+    if !local_registry::store_checked(resolver, &api_bundle, ww_self_bytes, hash)? {
+        bail!("the resolver has no cache to keep introspection data in");
+    }
+    Ok(())
 }
 
 /// The bundle a device sent and its size, uncompressed (INT-16): the API hashes and the cache are over these bytes.
@@ -237,21 +235,18 @@ fn decode_and_cache(
     let ww_self_bytes = &*ww_self::compressed::bundle_bytes(ww_self_bytes)?;
     let api_bundle = ApiBundleOwned::from_ww_bytes_owned(ww_self_bytes)?;
     // cached as received, so that it matches the device reported hash
-    if let Some(root) = resolver.cache_root() {
-        local_registry::store(root, &api_bundle, ww_self_bytes, hash);
-    }
+    local_registry::store(resolver, &api_bundle, ww_self_bytes, hash);
     Ok(Some((api_bundle, ww_self_bytes.len())))
 }
 
-/// Cached bundle (as it was received) and its size, from the root of `resolver`'s cache.
+/// The device's bundle (as the device would send it, uncompressed) and its size, found by its hash wherever
+/// `resolver` looks ([Resolver::device_bundle]).
 fn load_cached(
     resolver: &Resolver,
     version: &FullVersionOwned,
     hash: &ApiHashPairOwned,
 ) -> Option<(ApiBundleOwned, usize)> {
-    let bundle = local_registry::load(resolver.cache_root()?, version, hash)?;
-    let sent_size = bundle.to_ww_bytes_owned().ok()?.len();
-    Some((bundle, sent_size))
+    local_registry::load(resolver, Some(version), hash)
 }
 
 fn inlined(mut bundle: ApiBundleOwned, resolver: &Resolver) -> Result<ApiBundleOwned> {

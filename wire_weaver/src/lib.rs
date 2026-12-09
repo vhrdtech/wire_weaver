@@ -9,6 +9,8 @@ pub mod api_id;
 #[cfg(feature = "std")]
 pub mod authorize;
 #[cfg(feature = "std")]
+pub mod by_path;
+#[cfg(feature = "std")]
 pub mod call;
 mod call_context;
 mod context;
@@ -20,6 +22,8 @@ pub mod handler;
 mod priority;
 mod rpc;
 mod sid;
+#[cfg(feature = "std")]
+pub mod slot;
 mod test;
 mod valid_indices;
 

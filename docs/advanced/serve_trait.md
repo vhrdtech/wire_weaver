@@ -91,7 +91,8 @@ reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters
 
 Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) are handlers written by
 hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
---receiver-model "_=shared"` prints their signatures. Firmware keeps its hand-written handlers, since the trait's
+--receiver-model "_=shared"` prints their signatures. A [[mount]] slot's handlers, `get_<slot>_presence` and
+`<slot>_request`, are written by hand too ([Mount slots](in_process_levels.md#mount-slots)). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.
 
 ## Where to go next

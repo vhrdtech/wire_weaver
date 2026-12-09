@@ -614,7 +614,7 @@ mod tests {
         assert!(api.contains("run time"), "{api}");
     }
 
-    mod std_client {
+    pub(crate) mod std_client {
         use wire_weaver_client::{ClientConfig, Commander, WwClient};
 
         pub struct Client {
@@ -635,6 +635,7 @@ mod tests {
             wire_weaver::ww_codegen!(
                 mounts_api :: Tv for super::Client,
                 client = "std_client",
+                impl_local_trait = "mounts_api::LocalTv",
                 debug_to_file = "../../target/tests_mounts_client.rs"
             );
         }

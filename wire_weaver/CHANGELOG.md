@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- `authorize::walk` and `Walk` moved here from `wire_weaver_server`: the items and mount of a path (CLT-87).
+- `slot::SlotView`, `MountBackend`, `MountCell`, `by_path::ByPath`: mount slots in process, gated by `Authorized` with payloads (CLT-87).
 - `Denied::because`, `call::Error::deny_reason`: a refusal carries a reason; `Display` escapes its control characters (SRV-94).
 - `Verdict::AllowFor`, `Principal`, `CallContext::principal`: the hook names whom a request runs for (SRV-95).
 - `Authorized::with_api`: the hook reads in-process calls' payloads by the API's model (SRV-93).

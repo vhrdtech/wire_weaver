@@ -16,8 +16,11 @@ wire = "w1.0"
 default = ["std"]
 # turns no_std off, switches the derived types from borrowed to owned, and forwards std to ww_api and ww_keyed
 std = ["ww_api/std", "ww_keyed/std"]
+# The API as a local trait, `Tv`, with its slots as views (CLT-87)
+local = ["std", "dep:wire_weaver"]
 
 [dependencies]
+wire_weaver = { workspace = true, features = ["std"], optional = true }
 ww_api.workspace = true
 ww_keyed.workspace = true
 

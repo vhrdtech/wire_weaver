@@ -309,6 +309,12 @@ fn handler(
     cx_ty: &TokenStream,
 ) -> TokenStream {
     let item = &level.local.level.items[f.item];
+    // a mount slot's handlers (its presence, requests below it, its names and indices) are the program's own
+    if f.kind == LocalFnKind::Mount
+        || matches!(level.indexed_item(f).kind, ApiItemKindOwned::Mount { .. })
+    {
+        return quote! {};
+    }
     let service = quote! { wire_weaver_server::Serves::service(self) };
     let arg_defs = f
         .args
@@ -419,6 +425,7 @@ fn handler(
                 }
             }
         }
+        LocalFnKind::Mount => unreachable!("left to the program above"),
         LocalFnKind::ValidIndices => {
             // the dispatcher asks it before every request under the array, and answers the indices read with it
             let fail = quote! { Err(wire_weaver::Failure::from(e)) };

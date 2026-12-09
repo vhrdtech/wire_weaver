@@ -19,4 +19,5 @@ pub mod prepared_stream_open;
 pub mod prepared_write;
 pub mod promise;
 pub mod sink;
+pub mod slot_backend;
 pub mod stream;

@@ -165,7 +165,6 @@ lists the items it leaves out of each level. Use the [[client]] for them:
 | [[sinks]] and credit sinks | the writer's side waits for room and resumes at a position, which needs a sink handle in the trait (CLT-76) |
 | counted, reliable and batched streams | their items come with positions, resume points and batches that an `ItemStream` of values drops (CLT-77) |
 | an [[array]] of `+observe` properties | the client observes the property of every element in one table, not one element's |
-| [[mount]] slots | the slot's level is known only at run time ([Mounts](mounts.md)) |
 
 ## Picking at run time: trait objects
 

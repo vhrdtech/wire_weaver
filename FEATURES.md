@@ -566,7 +566,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
       `presence` in the dynamic client, and the evolution and authorization steps;
     - the rewrite (SRV-77), the forwarder (SRV-78) and the client view of the mounted API (CLT-84).
 
-    Missing: the keys stream driven by mounts. Pointers: [Docs](docs/advanced/mounts.md), `tests/mounts`.
+    Missing: the keys stream driven by mounts. The local trait's view of a slot is CLT-87. Pointers:
+    [Docs](docs/advanced/mounts.md), `tests/mounts`.
+
+- 📋 **SRV-96 Slot handlers of a served trait** — `serve_trait` leaves `get_<slot>_presence` and `<slot>_request`
+  to the program. Done looks like generated handlers that answer from the trait's `SlotView`: presence and its
+  observing, and `MountRequest`s forwarded through `ByPath`.
 
 - 📋 **SRV-87 No allocation inside a module's call** — A heap exhausted while a loaded module runs panics the firmware.
   wasefire-interpreter 0.5 allocates on every call (167 times for the example's `add`), and wasmi 2.0 grows its frame
@@ -1015,14 +1020,24 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
+- ✅ **CLT-87 Local trait for mount slots** — A slot is `<slot>(cx)` in its parent's local trait, a
+  `wire_weaver::slot::SlotView`: presence, its changes, the mounted API's model, and requests by path with bytes
+  (`by_path::ByPath`). `mounts!` arrays get `<array>_valid_indices`, the keyed functions and `<array>_by`. Backends:
+  a `Commander`, the client's `MountView`, and `MountCell`, which a program fills and empties. Behind `Authorized` the
+  view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
+  path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
+  [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
+- 📋 **CLT-88 Counted and reliable streams by path** — `ByPath` opens plain streams only; a counted or reliable one
+  is refused `Unimplemented`. Done looks like `PathOp::Open` answering positions and a resume cursor, as
+  `PositionedStream` has them, for mount slot views and the dispatch by path.
 - ✅ **CLT-58 Local trait for nested levels and arrays** — One trait per nested level, resource and keyed arrays by
   index, and `+observe` properties as `observe_<name>`, an `ItemStream` of the value now and each change; the client,
   plain implementations, `Authorized` and SRV-49's server all take them. A level names its trait with
   `#[ww_trait(local = "Name")]` and is reached by an accessor of its parent; arrays take the index first and have
   `<array>_valid_indices`, keyed arrays `<array>_index_of`, `<array>_key`, `<array>_keys` and `<array>_by`. A served
   trait opens a watch on `observe_<name>` when a host starts observing and sends the value read at each change.
-  Sinks (CLT-76), counted, reliable and batched streams (CLT-77), arrays of `+observe` properties and mount slots stay
-  client-only, with the reason in the docs; `impl_local_trait` on a shared sub-level client is CLT-86. Pointers:
+  Sinks (CLT-76), counted, reliable and batched streams (CLT-77) and arrays of `+observe` properties stay
+  client-only, with the reason in the docs; mount slots are CLT-87; `impl_local_trait` on a shared sub-level client is CLT-86. Pointers:
   [docs](docs/advanced/in_process.md#observing-a-property), [levels](docs/advanced/in_process_levels.md),
   `tests/serve_trait` (`levels`), `examples/door_lock`.
 - ✅ **CLT-72 Client of a keyed array** · `v0.5` — `device.flow_by(&key)` gives a keyed array element's client by

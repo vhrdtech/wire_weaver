@@ -14841,33 +14841,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>413 of 413</td>
+<td>416 of 416</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>409 of 413</td>
+<td>412 of 416</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>347 of 413</td>
-<td>66</td>
+<td>347 of 416</td>
+<td>69</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>347 of 413</td>
-<td>66</td>
+<td>347 of 416</td>
+<td>69</td>
 </tr>
 <tr>
 <td>python</td>
-<td>345 of 413</td>
-<td>68</td>
+<td>345 of 416</td>
+<td>71</td>
 </tr>
 <tr>
 <td>c</td>
-<td>34 of 413</td>
-<td>379</td>
+<td>34 of 416</td>
+<td>382</td>
 </tr>
 </tbody>
 </table>
@@ -16627,6 +16627,28 @@
 <tr>
 <td><code>client_server.error.denied</code></td>
 <td><code>Error</code></td>
+<td>decode</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.error.denied_no_reason</code></td>
+<td><code>Error</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.error.denied_reason</code></td>
+<td><code>Error</code></td>
 <td>both</td>
 <td>✅</td>
 <td>✅</td>
@@ -16846,6 +16868,17 @@
 </tr>
 <tr>
 <td><code>client_server.request.context_forwarded_unknown</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.request.context_principal</code></td>
 <td><code>Request</code></td>
 <td>both</td>
 <td>✅</td>
@@ -20444,7 +20477,7 @@
 <tr>
 <td>c</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -20459,7 +20492,7 @@
 <tr>
 <td>c</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -20539,7 +20572,7 @@
 <tr>
 <td>dynamic</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -20554,7 +20587,7 @@
 <tr>
 <td>dynamic</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -20634,7 +20667,7 @@
 <tr>
 <td>explain</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -20649,7 +20682,7 @@
 <tr>
 <td>explain</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -20729,7 +20762,7 @@
 <tr>
 <td>python</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -20744,7 +20777,7 @@
 <tr>
 <td>python</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -20799,6 +20832,10 @@
 <tr>
 <td><code>link_setup.wire_version</code></td>
 <td>EVO-84 / the bytes of a host from before the appended host_model_wire, read as None; encoding None now writes its flag</td>
+</tr>
+<tr>
+<td><code>client_server.error.denied</code></td>
+<td>EVO-96 / the bytes of a server from before the appended reason, read as None; encoding None now writes its flag</td>
 </tr>
 <tr>
 <td><code>client_server.request.multi_read</code></td>
@@ -21075,7 +21112,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796808581">wire_weaver 0.6.0 · 1a9d94b · built 2026-12-09 09:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796812868">wire_weaver 0.6.0 · 46cefca · built 2026-12-09 10:41 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

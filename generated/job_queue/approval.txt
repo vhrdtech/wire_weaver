@@ -1,2 +1,4 @@
 user 1000 asks to clear -> false
+  the person at the PC said no
 user 1000 asks to clear -> true
+  cleared for Some(Principal(1))

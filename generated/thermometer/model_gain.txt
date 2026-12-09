@@ -1,5 +1,5 @@
 magic           0xa91b14f0
-ww_self_version 0.8.0
+ww_self_version 0.9.0
 root            Thermo, 8 items
 types           29
 traits          2

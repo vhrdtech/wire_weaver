@@ -6461,6 +6461,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-approver-goes-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The approver goes on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-each-side-relies-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14756,6 +14767,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-approver-goes-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The approver goes on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-each-side-relies-on" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14971,13 +14993,13 @@
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">policy</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Authorize</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Send</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Sync</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">&#39;</span><span class="nb">static</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="nf">from_fn</span><span class="p">(</span><span class="o">|</span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">,</span><span class="w"> </span><span class="n">resource</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Resource</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;|</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">resource</span><span class="p">.</span><span class="nf">effects</span><span class="p">().</span><span class="nf">contains</span><span class="p">(</span><span class="nc">Effects</span><span class="p">::</span><span class="no">DESTRUCTIVE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">Denied</span><span class="p">);</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">Denied</span><span class="p">::</span><span class="nf">new</span><span class="p">());</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">        </span><span class="p">}</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p">})</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>Resource::mount</code> says that a request goes into a slot. Its <code>api_path</code> is the path of the slot's <code>api</code>, and its <code>api</code> the learned API. The front may fail to learn an API, because the backend turned <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off or its data is longer than 4 MiB. <code>api</code> is then <code>None</code>, and so are the items. The front knows nothing of what such a request does, so <code>effects()</code> is empty.</p>
+<p><code>Resource::mount</code> says that a request goes into a slot. Its <code>api_path</code> is the path of the slot's <code>api</code>, and its <code>api</code> the learned API. <code>Resource::payload_text</code> reads a mounted call's arguments by that API (<a href="../service_access/#what-a-request-carries">What a request carries</a>). The front may fail to learn an API, because the backend turned <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off or its data is longer than 4 MiB. <code>api</code> is then <code>None</code>, and so are the items. The front knows nothing of what such a request does, so <code>effects()</code> is empty.</p>
 <p>A stricter policy refuses such a request with one more check, <code>resource.mount.is_some_and(|m| m.api.is_none())</code>. That check also refuses every request into an empty slot, with <code>Denied</code> instead of <code>Unavailable</code>.</p>
 <p>The front trusts the backend's word on its effects. A hostile backend can misstate them, and the front's hook then judges its calls by the wrong effects. It still reaches nothing of the front's own tree, since every path it sends gets the slot's path in front.</p>
 <h2 id="the-backend-learns-who-called">The backend learns who called<a class="headerlink" href="#the-backend-learns-who-called" title="Permanent link">&para;</a></h2>
@@ -14989,6 +15011,8 @@
 </span></code></pre></div>
 <p>Then the hub's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a> and its own hook see the front's client as <code>cx.call().peer</code>, with <code>cx.call().forwarded</code> set. The connection's peer, <code>Connection::peer</code>, stays the forwarder. Without <code>trust_forwarders</code>, or from any other peer, the backend ignores the name, and the request is the forwarder's own. A trusted forwarder's request whose context doesn't decode belongs to <code>Unknown</code>, never to the forwarder.</p>
 <p>A trusted peer may name any client for any request, so trust only the forwarder.</p>
+<h2 id="the-approver-goes-on">The approver goes on<a class="headerlink" href="#the-approver-goes-on" title="Permanent link">&para;</a></h2>
+<p>When the front's hook answers <code>Verdict::AllowFor</code> a <a aria-describedby="vz-card-term-principal-3bdd5c" class="vz-ref vz-term" data-vz-card="vz-card-term-principal-3bdd5c" href="/glossary/#term-principal">principal</a>, the forwarder puts it in the request's context too, in <code>RequestContext::principal</code>. A backend that trusts the forwarder hands it to its own hook and handlers as <code>cx.call().principal</code>; any other backend ignores it, like the client's name. The principal is the one the front's hook named, never one the client sent. <code>tests/mounts</code> checks both sides in <code>the_fronts_principal_reaches_the_backends_hook</code>.</p>
 <h2 id="what-each-side-relies-on">What each side relies on<a class="headerlink" href="#what-each-side-relies-on" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -15007,7 +15031,7 @@
 <tr>
 <td>Backend</td>
 <td>the forwarders that <code>trust_forwarders</code> admits</td>
-<td>(trusted forwarder) name any client for any request; (any other peer) nothing: its names are ignored</td>
+<td>(trusted forwarder) name any client and any principal for any request; (any other peer) nothing: its names are ignored</td>
 </tr>
 </tbody>
 </table>
@@ -15016,7 +15040,7 @@
 <ul>
 <li><a href="../mount_clients/">Clients of a slot</a>: views of a <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mounted</a> API, generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> on a view, and walking into mounts with <code>ww</code>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-principal-3bdd5c" role="tooltip"><strong>principal</strong>: Whom a request runs for, as an authorization hook named it with <code>Verdict::AllowFor</code>: an application's number, such as the person who approved the call; the peer stays who sent it.</div></div>
 
 
 
@@ -15109,7 +15133,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796808581">wire_weaver 0.6.0 · 1a9d94b · built 2026-12-09 09:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796812868">wire_weaver 0.6.0 · 46cefca · built 2026-12-09 10:41 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

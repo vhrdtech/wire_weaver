@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A default `AnyQuantity` or `Quantity<U>` reads back from its JSON to the same bytes (INT-21); see `ww_self`.
 - Local traits take sinks as item sources, served by `serve_trait` (CLT-76); see `wire_weaver_core`, `wire_weaver_server`.
 - A local trait is reached by path with bytes, `<Root>ByPath`, sinks included (CLT-90); see `wire_weaver_core`.
 - Devices without introspection serve compact global ids only by default (SRV-97); see `wire_weaver_core`.

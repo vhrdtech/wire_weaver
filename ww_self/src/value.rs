@@ -488,11 +488,18 @@ fn default_inner(
             TypeOwned::Struct(item_struct) => Ok(ValueOwned::Struct {
                 fields: default_fields_in(&item_struct.fields, api_bundle, b)?,
             }),
-            // the first variant that doesn't contain the type itself (`Lit` of `enum Expr { Add(Box<Expr>, ..),
-            // Lit(u32) }`)
-            TypeOwned::Enum(item_enum) if is_unit_expr(item_enum, api_bundle) => {
+            TypeOwned::Enum(item_enum)
+                if is_enum_of(item_enum, "exact_units", "SIExpr", api_bundle) =>
+            {
                 default_unit_expr(ty, api_bundle)
             }
+            TypeOwned::Enum(item_enum)
+                if is_enum_of(item_enum, "ww_numeric", "NumericValue", api_bundle) =>
+            {
+                default_number(ty, api_bundle)
+            }
+            // the first variant that doesn't contain the type itself (`Lit` of `enum Expr { Add(Box<Expr>, ..),
+            // Lit(u32) }`)
             TypeOwned::Enum(item_enum) => {
                 let mut refers_back = None;
                 for variant in &item_enum.variants {
@@ -524,23 +531,40 @@ fn default_inner(
     }
 }
 
-/// Whether `item_enum` is exact_units' `SIExpr`, the unit an `ww_si::AnyQuantity` carries.
-fn is_unit_expr(item_enum: &ItemEnumOwned, api_bundle: &ApiBundleOwned) -> bool {
-    item_enum.ident == "SIExpr"
+/// Whether `item_enum` is `ident` of crate `crate_id`: exact_units' `SIExpr`, the unit an `ww_si::AnyQuantity`
+/// carries, or ww_numeric's `NumericValue`, the number of a `ww_si::Quantity<U>` or an `AnyQuantity`.
+fn is_enum_of(
+    item_enum: &ItemEnumOwned,
+    crate_id: &str,
+    ident: &str,
+    api_bundle: &ApiBundleOwned,
+) -> bool {
+    item_enum.ident == ident
         && api_bundle
             .crate_version(item_enum.crate_idx.0)
-            .is_ok_and(|v| v.crate_id == "exact_units")
+            .is_ok_and(|v| v.crate_id == crate_id)
 }
 
-/// The default of exact_units' `SIExpr` (INT-21): the dimensionless `Ratio`, described in full. The first variant's
-/// own defaults are an unnamed unit no reader takes.
+/// The default of ww_numeric's `NumericValue` (INT-21): 0 as an `i32`, the number type a host reads a whole number
+/// in (`ww_quantity::parse_quantity`, so ww_json and Python), so a default quantity reads back from its text to the
+/// same bytes. The first variant would be a nibble, which no host writes.
+fn default_number(ty: &TypeOwned, api_bundle: &ApiBundleOwned) -> Result<ValueOwned> {
+    use shrink_wrap::SerializeShrinkWrapOwned;
+    let bytes = NumericValue::I32(0).to_ww_bytes_owned()?;
+    ValueOwned::des_shrink_wrap_dyn(&bytes, ty, api_bundle)
+}
+
+/// The default of exact_units' `SIExpr` (INT-21): the dimensionless `Ratio`, by reference when the bundle lists it,
+/// else in full. A host writes a unit in this form (compacted against the bundle), so the default reads back from
+/// its text to the same bytes. The first variant's own defaults are an unnamed unit no reader takes.
 fn default_unit_expr(ty: &TypeOwned, api_bundle: &ApiBundleOwned) -> Result<ValueOwned> {
-    use shrink_wrap::SerializeShrinkWrap;
-    // `Ratio`'s names and dimension, a few dozen bytes
-    const RATIO_BYTES_MAX: usize = 256;
-    let mut buf = [0u8; RATIO_BYTES_MAX];
-    let bytes = exact_units::SIExpr::of::<exact_units::units::Ratio>().to_ww_bytes(&mut buf)?;
-    ValueOwned::des_shrink_wrap_dyn(bytes, ty, api_bundle)
+    use exact_units::Unit;
+    use shrink_wrap::SerializeShrinkWrapOwned;
+    let ratio = exact_units::SIExprOwned::from(exact_units::units::Ratio::EXPR)
+        .compact(api_bundle)
+        .map_err(|e| anyhow!("Ratio can't be compacted against the bundle: {e}"))?;
+    let bytes = ratio.to_ww_bytes_owned()?;
+    ValueOwned::des_shrink_wrap_dyn(&bytes, ty, api_bundle)
 }
 
 fn default_fields_in(

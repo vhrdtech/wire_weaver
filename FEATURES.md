@@ -1612,8 +1612,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   (`value::tests::default_of_a_result_is_ok`).
 - ✅ **INT-21 Default value of an `AnyQuantity`** — `ValueOwned::default` of exact_units' `SIExpr` is the dimensionless
   `Ratio` in full, so an `AnyQuantity` defaults to 0, not to an unnamed unit no reader takes. A ratio written as
-  text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. Tests `ww_json` (`default_any_quantity_writes`),
-  `ww_quantity` (`parse_quantity` tests).
+  text (`0`, `5 %`, `3 ppm`) reads back as an `AnyQuantity`. The default is in the form a host writes: the unit by
+  reference when the bundle lists `Ratio`, the number of any `ww_si` quantity an `i32`, so its JSON reads back to the
+  same bytes. Tests `ww_json` (`default_any_quantity_writes`), `ww_quantity` (`parse_quantity` tests).
 - ✅ **INT-22 Hosts resolve a device's bundle by hash** — A device built with introspection off sends only its API
   hashes; hosts find the bundle by hash (`Resolver::device_bundle`) in `bundles/` files named
   `<crate>_<x>_<y>_<z>.<hash>.swb`: embedded sets (`snapshot_set!`), named directories, the cache (codegen and

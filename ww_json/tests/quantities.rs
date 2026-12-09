@@ -203,15 +203,24 @@ fn any_quantity_carries_its_unit() {
     assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
 }
 
-/// INT-21: the default of an `AnyQuantity` is a value the codec writes and reads back.
+/// INT-21: the default of an `AnyQuantity` or a `Quantity<U>` is a value the codec writes and reads back, to the
+/// same bytes: 0 as an `i32`, the unit of an `AnyQuantity` by reference to the bundle's `Ratio`, as the codec reads
+/// text.
 #[test]
 fn default_any_quantity_writes() {
     let bundle = quantities();
-    let ty = property(bundle, "sensor");
-    let value = ValueOwned::default(ty, bundle).unwrap();
-    let json = to_json(&value, ty, bundle).unwrap();
-    let back = from_json(&json, ty, bundle).unwrap();
-    assert_eq!(to_json(&back, ty, bundle).unwrap(), json);
+    for (name, text) in [("sensor", "0"), ("voltage", "0 V"), ("speed", "0 rpm")] {
+        let ty = property(bundle, name);
+        let value = ValueOwned::default(ty, bundle).unwrap();
+        let json = to_json(&value, ty, bundle).unwrap();
+        assert_eq!(json, json!(text), "{name}");
+        let back = from_json(&json, ty, bundle).unwrap();
+        assert_eq!(
+            back.ser_shrink_wrap_dyn(ty, bundle).unwrap(),
+            value.ser_shrink_wrap_dyn(ty, bundle).unwrap(),
+            "{name}: {json}"
+        );
+    }
 }
 
 #[test]

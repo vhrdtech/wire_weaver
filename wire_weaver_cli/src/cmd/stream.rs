@@ -142,14 +142,12 @@ fn print_event(event: StreamEvent<ValueOwned>, ty: &TypeOwned, bundle: &ApiBundl
         StreamEvent::Gap {
             at, units, cause, ..
         } => println!("{} at {at}, {units} units ({cause:?})", style("gap").red()),
-        StreamEvent::Resumed {
-            cursor,
-            session,
-            ended,
-        } => println!(
-            "{} {cursor:?}, session {session}{}",
+        StreamEvent::Resumed { cursor, session } => println!(
+            "{} {cursor:?}, session {}{}",
             style("resumed").dim(),
-            ended
+            session.session,
+            session
+                .ended
                 .map(|s| format!(" (session {s} ended)"))
                 .unwrap_or_default()
         ),

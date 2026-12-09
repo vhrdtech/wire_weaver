@@ -13,6 +13,7 @@
 - `Authorized::with_api`: the hook reads in-process calls' payloads by the API's model (SRV-93).
 - `Resource::payload_text` (feature `json`): the payload as ww_json text, cut at a given length (SRV-93).
 - `authorize::Resource::payload`, `Payload`, `PayloadKind`, `item_model`: the hook sees a request's arguments, value or sink item (SRV-93).
+- `stream`: `Run`, `Cause`, `Cursor`, `Session` and, with `std`, `Positioned`, the items of a local trait's counted and reliable streams (CLT-77).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
 - `global_into_mount` on both backend traits: rewrite a global path into an in-process module before dispatch (SRV-82).
 - `authorize::Resource::mount`, `Mounted`: the mount slot a request goes into, with the backend's learned API (SRV-79).

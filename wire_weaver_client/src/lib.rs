@@ -58,7 +58,7 @@ pub use client::mount::{MountSlot, MountView};
 pub use client::multi::{self, MultiCall, MultiRead, MultiWrite};
 pub use client::positioned::{
     AckMode, Cause, DEFAULT_STREAM_QUEUE_BYTES, DEFAULT_WINDOW, PositionedStream, Run, Second,
-    StreamEvent, StreamStats,
+    Session, StreamEvent, StreamStats,
 };
 pub use client::prepared_call::{PendingCall, PreparedCall};
 pub use client::prepared_connection::{PreparedConnection, spans as connect_spans};

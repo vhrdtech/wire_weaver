@@ -22,6 +22,7 @@ use crate::client::batch::{Batch, BatchItem, ItemTime, Unpacker};
 use crate::event_loop::commander::TransportCommander;
 use crate::{Error, StreamError};
 
+pub use wire_weaver::stream::Session;
 pub use ww_si::Second;
 pub use ww_stream::Run;
 pub use ww_stream::rx::{AckMode, Cause, DEFAULT_WINDOW};
@@ -64,12 +65,11 @@ pub enum StreamEvent<T, Tf = Second> {
         cause: Cause,
     },
     /// The stream was opened again from `cursor` (a resume after a reconnect, or [PositionedStream] opened with a
-    /// cursor): positions go on from there. `ended`: the cursor's session, when the device is in another one now
-    /// (positions start over in `session`).
+    /// cursor): positions go on from there, in `session` as the device answered (where its runs start;
+    /// `session.ended`: the cursor's session, when the device is in another one now and positions start over).
     Resumed {
         cursor: StreamCursor,
-        session: u32,
-        ended: Option<u32>,
+        session: Session,
     },
     /// The backfill run caught up with the live run: one run from here on.
     BackfillDone,
@@ -127,8 +127,7 @@ enum Entry {
     Gap(ww_stream::rx::Gap),
     Resumed {
         cursor: StreamCursor,
-        session: u32,
-        ended: Option<u32>,
+        session: Session,
     },
     BackfillDone,
     Disconnected,
@@ -211,6 +210,8 @@ pub(crate) struct Inner {
     device_closed: bool,
     /// User handles (two after a split): the last one dropped closes the stream
     handles: usize,
+    /// The device's answer to the last open or resume, and whether it was a resume (it queued `Resumed`)
+    last_open: Option<(Session, bool)>,
 }
 
 impl Shared {
@@ -243,6 +244,7 @@ impl Shared {
                 closed: false,
                 device_closed: false,
                 handles: 1,
+                last_open: None,
             }),
             notify: tokio::sync::Notify::new(),
             cond: Condvar::new(),
@@ -298,12 +300,16 @@ impl Inner {
         self.in_step = false;
         let (gaps, ended) = self.rx.opened(cursor, opened);
         self.attached = true;
+        let session = Session {
+            session: opened.session,
+            oldest: opened.oldest,
+            live_from: opened.live_from,
+            resume_from: opened.resume_from,
+            ended,
+        };
+        self.last_open = Some((session, cursor.is_some()));
         if let Some(cursor) = cursor {
-            self.push(Entry::Resumed {
-                cursor,
-                session: opened.session,
-                ended,
-            });
+            self.push(Entry::Resumed { cursor, session });
         }
         self.push_gaps(&gaps);
     }
@@ -515,14 +521,9 @@ impl Inner {
             Some(run) => self.queues[run_index(run)].push_back((seq, entry)),
             None if self.split => {
                 let copy = match &entry {
-                    Entry::Resumed {
-                        cursor,
-                        session,
-                        ended,
-                    } => Entry::Resumed {
+                    Entry::Resumed { cursor, session } => Entry::Resumed {
                         cursor: *cursor,
                         session: *session,
-                        ended: *ended,
                     },
                     Entry::Disconnected => Entry::Disconnected,
                     Entry::Closed => Entry::Closed,
@@ -858,6 +859,21 @@ impl<T, Tf> PositionedStream<T, Tf> {
         self.shared.lock().rx.session()
     }
 
+    /// How the device answered the last open or resume: its session and where the runs start. None before the
+    /// stream was opened.
+    pub fn opened(&self) -> Option<Session> {
+        self.shared.lock().last_open.map(|(session, _)| session)
+    }
+
+    /// The device's answer to an open without a cursor, while it is the last one: the first item of
+    /// `into_item_stream` (an open from a cursor queues [StreamEvent::Resumed] instead).
+    pub(crate) fn fresh_open(&self) -> Option<Session> {
+        match self.shared.lock().last_open {
+            Some((session, false)) => Some(session),
+            _ => None,
+        }
+    }
+
     /// A backfill run is going on.
     pub fn is_backfilling(&self) -> bool {
         self.shared.lock().rx.is_backfilling()
@@ -948,15 +964,7 @@ fn to_event<T: DeserializeShrinkWrapOwned, Tf>(
             units: gap.units,
             cause: gap.cause,
         },
-        Entry::Resumed {
-            cursor,
-            session,
-            ended,
-        } => StreamEvent::Resumed {
-            cursor,
-            session,
-            ended,
-        },
+        Entry::Resumed { cursor, session } => StreamEvent::Resumed { cursor, session },
         Entry::BackfillDone => StreamEvent::BackfillDone,
         Entry::Disconnected => StreamEvent::Disconnected,
         Entry::Closed => StreamEvent::Closed,

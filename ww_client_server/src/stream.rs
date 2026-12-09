@@ -143,6 +143,24 @@ pub struct StreamCursor {
     pub pos: UVlq64,
 }
 
+impl From<wire_weaver::stream::Cursor> for StreamCursor {
+    fn from(c: wire_weaver::stream::Cursor) -> Self {
+        StreamCursor {
+            session: UVlq32(c.session),
+            pos: UVlq64(c.pos),
+        }
+    }
+}
+
+impl From<StreamCursor> for wire_weaver::stream::Cursor {
+    fn from(c: StreamCursor) -> Self {
+        wire_weaver::stream::Cursor {
+            session: c.session.0,
+            pos: c.pos.0,
+        }
+    }
+}
+
 /// Answer to [RequestKind::StreamOpen](crate::RequestKind::StreamOpen), in an
 /// [EventKind::Value](crate::EventKind::Value).
 ///
@@ -183,6 +201,23 @@ impl StreamOpened<'_> {
             oldest: UVlq64(0),
             live_from: UVlq64(0),
             resume_from: None,
+            capacity: None,
+            max_age: None,
+            codec: None,
+            result: TailBytes(&[]),
+        }
+    }
+
+    /// The answer of a stream opened or resumed into `session` (a local trait's, CLT-77), without a result.
+    pub const fn of_session(session: &wire_weaver::stream::Session) -> StreamOpened<'static> {
+        StreamOpened {
+            session: UVlq32(session.session),
+            oldest: UVlq64(session.oldest),
+            live_from: UVlq64(session.live_from),
+            resume_from: match session.resume_from {
+                Some(p) => Some(UVlq64(p)),
+                None => None,
+            },
             capacity: None,
             max_age: None,
             codec: None,

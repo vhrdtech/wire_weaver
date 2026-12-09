@@ -674,9 +674,9 @@ async fn s6_resume_after_host_restart_from_saved_cursor() {
         .await
         .unwrap();
     match next(&mut s).await {
-        StreamEvent::Resumed {
-            cursor: c, ended, ..
-        } => assert_eq!((c, ended), (cursor, None)),
+        StreamEvent::Resumed { cursor: c, session } => {
+            assert_eq!((c, session.ended), (cursor, None))
+        }
         ev => panic!("{ev:?}"),
     }
     let mut seen = [false; 150];
@@ -849,8 +849,8 @@ async fn reconnect_with_keep_streams_resumes_streams() {
     let (_device, _residual) = start_event_loop(dev, produce_rx, &cmd_tx, residual.cmd_rx).await;
     assert_eq!(cmd.resume_streams().await.unwrap(), 1);
     match next(&mut s).await {
-        StreamEvent::Resumed { cursor, ended, .. } => {
-            assert_eq!((cursor.pos.0, ended), (50, None));
+        StreamEvent::Resumed { cursor, session } => {
+            assert_eq!((cursor.pos.0, session.ended), (50, None));
         }
         ev => panic!("{ev:?}"),
     }

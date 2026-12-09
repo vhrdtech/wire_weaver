@@ -168,15 +168,11 @@ impl PositionedStream {
                 )?;
                 d.set_item("run", run_name(run))?;
             }
-            StreamEvent::Resumed {
-                cursor,
-                session,
-                ended,
-            } => {
+            StreamEvent::Resumed { cursor, session } => {
                 d.set_item("kind", "resumed")?;
                 d.set_item("cursor", (cursor.session.0, cursor.pos.0))?;
-                d.set_item("session", session)?;
-                d.set_item("ended", ended)?;
+                d.set_item("session", session.session)?;
+                d.set_item("ended", session.ended)?;
             }
             StreamEvent::BackfillDone => d.set_item("kind", "backfill_done")?,
             StreamEvent::Disconnected => d.set_item("kind", "disconnected")?,

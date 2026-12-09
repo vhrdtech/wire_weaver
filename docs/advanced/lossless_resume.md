@@ -38,9 +38,10 @@ cargo run -p capture --example capture_resume
 --8<-- "docs/generated/capture/resume.txt"
 ```
 
-`StreamEvent::Resumed` comes first and says where the stream goes on. Its `ended` field is `None` here. The device
-may have started another session since, because the stream was opened again or the store was lost. Then `ended` names
-the [[cursor]]'s old session, and positions start over in the new one.
+`StreamEvent::Resumed` comes first and says where the stream goes on: its `session` holds the device's session and
+where the live and backfill runs start. Its `session.ended` field is `None` here. The device may have started another
+session since, because the stream was opened again or the store was lost. Then `ended` names the [[cursor]]'s old
+session, and positions start over in the new one.
 
 ## The newest data first
 

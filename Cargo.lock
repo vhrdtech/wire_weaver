@@ -5936,6 +5936,7 @@ dependencies = [
  "ww_link",
  "ww_local_socket",
  "ww_self",
+ "ww_stream",
 ]
 
 [[package]]

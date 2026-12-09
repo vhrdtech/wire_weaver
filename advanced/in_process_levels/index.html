@@ -5980,6 +5980,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-whole-api-by-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The whole API by path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14789,6 +14800,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-whole-api-by-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The whole API by path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15179,6 +15201,61 @@ every item with the <code>edit</code> effect, so the hub's <code>add</code> is d
 <p>A request by path opens only plain streams. Counted and reliable streams are refused with <code>ErrorKind::Unimplemented</code>,
 because their items come with positions. A server that serves a trait (<a href="../serve_trait/">Serving a trait</a>) leaves a
 slot's handlers, <code>get_&lt;slot&gt;_presence</code> and <code>&lt;slot&gt;_request</code>, to the program.</p>
+<h2 id="the-whole-api-by-path">The whole API by path<a class="headerlink" href="#the-whole-api-by-path" title="Permanent link">&para;</a></h2>
+<p>A program that has an API's arguments only as bytes can call a local implementation by path, as a slot's view does.
+An example is a tool that turns JSON into argument bytes with <code>ww_json</code>. For a root trait <code>Plant</code>, the API crate gets
+<code>PlantByPath&lt;T&gt;</code>, which wraps any implementor of <code>Plant</code> and implements <code>wire_weaver::by_path::ByPath</code>. No server
+and no client sit in between:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">ping</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">path</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="s">&quot;desk&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ping&quot;</span><span class="p">]);</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ping</span><span class="p">,</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Call</span><span class="p">(</span><span class="nf">args</span><span class="p">(</span><span class="nc">Level</span><span class="p">(</span><span class="mi">3</span><span class="p">)))).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">four</span><span class="p">:</span><span class="w"> </span><span class="nc">Level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="o">&amp;</span><span class="n">answer</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">into_bytes</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">());</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">four</span><span class="p">,</span><span class="w"> </span><span class="nc">Level</span><span class="p">(</span><span class="mi">4</span><span class="p">));</span>
+</span></code></pre></div>
+<p>A path is the same one a client sends: item ids from the root, with an element's index right after its array's id.
+<code>PlantByPath</code> walks it through the levels' accessors, decodes the arguments or the written value, calls the trait,
+and encodes the answer as the wire carries it:</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a method, <code>PathOp::Call</code></td>
+<td>its return value, a declared <code>Result</code> included; empty for a method without one</td>
+</tr>
+<tr>
+<td>a property, <code>PathOp::Read</code></td>
+<td>its value</td>
+</tr>
+<tr>
+<td>a property, <code>PathOp::Write</code></td>
+<td>empty; <code>Result&lt;(), E&gt;</code> for a property with an error type <code>E</code></td>
+</tr>
+<tr>
+<td>a plain stream, <code>PathOp::Open</code></td>
+<td>its items, and its stream function's result as <code>opened</code> (an <code>Err</code> as plain bytes)</td>
+</tr>
+<tr>
+<td>an array's id, <code>PathOp::Read</code></td>
+<td>its valid indices</td>
+</tr>
+<tr>
+<td>a <code>keyed!</code> companion</td>
+<td><code>index_of</code>, <code>key</code>, and <code>keys</code> by their ids under the companion</td>
+</tr>
+<tr>
+<td>a mount slot</td>
+<td>its presence at <code>[slot, 0]</code>; a request at <code>[slot, 1, ..]</code> goes to the slot's view</td>
+</tr>
+</tbody>
+</table>
+<p>Wrap an <code>Authorized</code> implementor to have its hook asked, with the same paths and items as for the typed calls.
+<code>with_api</code> gives the wrapper the API's model, which <code>ByPath::api</code> answers. Items that the local trait leaves out,
+such as sinks and counted streams, answer <code>ErrorKind::Unimplemented</code>, and so does a path that names no item. A client
+of a device answers a property's write error as an <code>ErrorKind::Internal</code> error, without the error's bytes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../pc_service/">A service on the PC</a>: serving an API from a program on the PC, the step before serving a
@@ -15278,7 +15355,7 @@ slot's handlers, <code>get_&lt;slot&gt;_presence</code> and <code>&lt;slot&gt;_r
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796816033">wire_weaver 0.6.0 · bc8ceda · built 2026-12-09 11:33 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796817139">wire_weaver 0.6.0 · c215bee · built 2026-12-09 11:52 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

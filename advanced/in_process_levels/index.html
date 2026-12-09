@@ -15158,13 +15158,13 @@ about the slot:</p>
 </tr>
 <tr>
 <td><code>request(cx, path, op)</code></td>
-<td>a call, read, write, or stream open at <code>path</code> in the mounted API</td>
+<td>a call, read, write, stream open, or sink at <code>path</code> in the mounted API</td>
 </tr>
 </tbody>
 </table>
 <p>Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
-the parent is compiled. A path starts at the mounted API's root. The helpers <code>call</code>, <code>read</code>, <code>write</code>, and <code>open</code> wrap
-<code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
+the parent is compiled. A path starts at the mounted API's root. The helpers <code>call</code>, <code>read</code>, <code>write</code>, <code>open</code>, and
+<code>sink</code> wrap <code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the <abbr title="television">TV</abbr> process mounts:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalTv</span><span class="p">::</span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the slot&#39;s view&quot;</span><span class="p">);</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="nf">is_up</span><span class="p">(</span><span class="o">&amp;</span><span class="n">view</span><span class="p">.</span><span class="nf">presence</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
@@ -15190,7 +15190,9 @@ program fills and empties at run time. An empty cell is <code>Absent</code>, and
 <p>Behind <code>Authorized</code>, getting the view asks nothing. Each function of the view then asks the hook first, with the
 items a server's hook sees for the same request: the slot, its <code>api</code>, and the mounted API's items with the effects
 that the mounted API declares. <code>Resource::mount</code> names the mounted API's path and model, and <code>Resource::payload</code> has
-the request's bytes. A request runs for the principal that a hook names. Here the hook refuses
+the request's bytes. A request runs for the principal that a hook names. A sink is asked as a stream's open, then
+each of its items as a write that carries the item, as a server asks them. A denied item is dropped, and the sink
+answers <code>Denied</code> once it closed. Here the hook refuses
 every item with the <code>edit</code> effect, so the hub's <code>add</code> is denied before it reaches the hub:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">MountCell</span><span class="p">::</span><span class="nf">new</span><span class="p">());</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Authorized</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">hook</span><span class="p">);</span>
@@ -15239,6 +15241,10 @@ and encodes the answer as the wire carries it:</p>
 <td>its items, and its stream function's result as <code>opened</code> (an <code>Err</code> as plain bytes)</td>
 </tr>
 <tr>
+<td>a sink, <code>PathOp::Sink</code></td>
+<td>empty, once the sink closed; each item is its bytes, a byte slice's item the bytes themselves</td>
+</tr>
+<tr>
 <td>an array's id, <code>PathOp::Read</code></td>
 <td>its valid indices</td>
 </tr>
@@ -15253,8 +15259,9 @@ and encodes the answer as the wire carries it:</p>
 </tbody>
 </table>
 <p>Wrap an <code>Authorized</code> implementor to have its hook asked, with the same paths and items as for the typed calls.
-<code>with_api</code> gives the wrapper the API's model, which <code>ByPath::api</code> answers. Items that the local trait leaves out,
-such as sinks and counted streams, answer <code>ErrorKind::Unimplemented</code>, and so does a path that names no item. A client
+<code>with_api</code> gives the wrapper the API's model, which <code>ByPath::api</code> answers. A sink's item that doesn't decode ends the
+sink with an <code>ErrorKind::Internal</code> error, after the items before it. Items that the local trait leaves out, such as
+counted streams, answer <code>ErrorKind::Unimplemented</code>, and so does a path that names no item. A client
 of a device answers a property's write error as an <code>ErrorKind::Internal</code> error, without the error's bytes.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
@@ -15355,7 +15362,7 @@ of a device answers a property's write error as an <code>ErrorKind::Internal</co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796817139">wire_weaver 0.6.0 · c215bee · built 2026-12-09 11:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796820766">wire_weaver 0.6.0 · 8e838c5 · built 2026-12-09 12:52 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

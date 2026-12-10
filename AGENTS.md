@@ -26,9 +26,11 @@ Almost every number in an API type (property, method argument or return, stream 
 `#[derive_shrink_wrap]` type) is typed, not a bare `u32`/`u64`/`f32` with its meaning in the name (`timeout_ms`,
 `item_count`, `scale_id`) or in a comment (`/// percent`): a physical quantity is an `exact_units` / `ww_si` type, a
 count is a counted unit, an identifier is a newtype, a position or sequence number is `Index`/`IndexFrom1`/`Seq`.
-`Fixed` and a single-field newtype are exactly their `T` on the wire, so this costs no byte and no cycle (DER-20),
-and clients, `ww`, Python and the evolution checker then know what the number means. A bare integer or float stays
-only with a reason: a raw protocol field (a register, a wire-format byte) or a truly dimensionless scale.
+`Fixed` and a single-field newtype with the `transparent` directive (DER-18) are exactly their `T` on the wire, so
+this costs no byte and no cycle (DER-20), and clients, `ww`, Python and the evolution checker then know what the number means. A bare integer or float stays
+only with a reason: a raw protocol field (a register, a wire-format byte) or a truly dimensionless scale. A
+single-field newtype without `transparent` is evolvable and stores an extra length byte in its parent: a silent wire
+break when it replaces its `T`. Some existing newtypes lack it, so check a new one with `to_ww_bytes()` against its `T`.
 
 | What                              | Type                                                                         |
 |-----------------------------------|------------------------------------------------------------------------------|
@@ -133,6 +135,10 @@ the grouped `[workspace.dependencies]`, always pass `-g`; project words go into 
 features only (`defmt` breaks host linking). Crates under `examples/` and `tests/` are `publish = false`. `mcu/`,
 `examples_mcu/*` and `wire_weaver_tool` are separate workspaces (embedded targets, egui): build them from their
 directory or through `just`.
+
+A piece that only edits doc comments, crate docs or `description` lines still changes API snapshots (they compare doc
+comments) and fixtures that tests copy. Run `cargo nextest run -p stdlib_evolution -p blinky_api -p wire_weaver_cli`
+for it, and `just save-snapshots` when a snapshot differs.
 
 ### Test time limits
 
@@ -360,7 +366,9 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   saying what and why, a bullet per crate or area. Work happens on a session branch, one commit
   per finished step with its changelogs. It lands on main when the user agrees; publishes, OTA and prod
   wait for the user.
-- Session commits don't bump versions. At landing, a changed crate gets its **minor** bumped (pre-1.0 the breaking
+- Session commits and landings don't bump versions. A release (`perch release`, through `next`) is cut only when
+  Roman asks: users take wire_weaver by git, pinned in `Cargo.lock`, so a version only marks a point; no crates.io
+  publish without his ask. In a release, a changed crate gets its **minor** bumped (pre-1.0 the breaking
   position), except wire-compatible additions to API crates (`*_api`), which bump patch; once per release cycle (skip it when the version is already above
   `cargo info --registry crates-io <crate>`); never-published crates and docs/CI-only changes stay. Crates with
   `version.workspace = true` share the root `[workspace.package]` version; path dependencies carry the version in the

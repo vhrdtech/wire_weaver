@@ -9,7 +9,9 @@
 //! No reader of snapshots or bundles looks at the file: they take `*.ron`, `*.removed`, `superseded/*.ww` and
 //! `bundles/*.swb` only.
 
-use crate::limits::{INDEX_DEPTH_MAX, INDEX_FILE_BYTES_MAX, INDEX_FILES_MAX, SNAPSHOT_FILE_BYTES_MAX};
+use crate::limits::{
+    INDEX_DEPTH_MAX, INDEX_FILE_BYTES_MAX, INDEX_FILES_MAX, SNAPSHOT_FILE_BYTES_MAX,
+};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -86,7 +88,10 @@ impl Index {
                 continue;
             }
             if self.files.len() >= INDEX_FILES_MAX {
-                bail!("{}: more than {INDEX_FILES_MAX} files, refused", dir.display());
+                bail!(
+                    "{}: more than {INDEX_FILES_MAX} files, refused",
+                    dir.display()
+                );
             }
             if meta.len() > SNAPSHOT_FILE_BYTES_MAX {
                 bail!(
@@ -117,8 +122,7 @@ impl Index {
             );
         }
         let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
-        let file: IndexFile =
-            toml::from_str(&text).with_context(|| path.display().to_string())?;
+        let file: IndexFile = toml::from_str(&text).with_context(|| path.display().to_string())?;
         if file.index_format != INDEX_FORMAT {
             bail!(
                 "{}: index format {}, this tool reads {INDEX_FORMAT}: run `ww api save` again",
@@ -256,7 +260,10 @@ mod tests {
     fn a_written_index_reads_back_and_matches() {
         let dir = scratch("round_trip");
         assert!(write(&dir).unwrap());
-        assert!(!write(&dir).unwrap(), "an index that is current is not written again");
+        assert!(
+            !write(&dir).unwrap(),
+            "an index that is current is not written again"
+        );
         let read = Index::read(&dir).unwrap().unwrap();
         assert_eq!(read, Index::of_dir(&dir).unwrap());
         assert_eq!(
@@ -312,7 +319,10 @@ mod tests {
         assert_eq!(files.len(), 1, "{files:?}");
         assert!(files[0].1.ends_with("a_0_1_0.ron"));
         assert_eq!(snapshots.superseded_files().unwrap().len(), 1);
-        assert_eq!(crate::bundles::files(&snapshots.bundles_dir()).unwrap(), Vec::<PathBuf>::new());
+        assert_eq!(
+            crate::bundles::files(&snapshots.bundles_dir()).unwrap(),
+            Vec::<PathBuf>::new()
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 }

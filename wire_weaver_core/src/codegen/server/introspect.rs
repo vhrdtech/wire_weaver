@@ -332,7 +332,10 @@ mod tests {
             .clone();
         let resolver = ww_snapshots::Resolver::new().with_crate_dirs(paths.crate_dirs());
         assert!(resolver.snapshot(&version).is_some(), "ww_si's snapshot");
-        let file = resolver.files_read().pop().expect("the file of ww_si's snapshot");
+        let file = resolver
+            .files_read()
+            .pop()
+            .expect("the file of ww_si's snapshot");
         (full, file)
     }
 
@@ -372,7 +375,11 @@ mod tests {
         let before = std::fs::read(&index).unwrap();
         std::fs::copy(&real, &file).unwrap();
         ww_snapshots::index::write(&snapshots).unwrap();
-        assert_ne!(std::fs::read(&index).unwrap(), before, "the index names the new file");
+        assert_ne!(
+            std::fs::read(&index).unwrap(),
+            before,
+            "the index names the new file"
+        );
 
         // changed: the snapshot read is tracked itself
         assert_eq!(
@@ -435,7 +442,11 @@ mod tests {
                 .output()
                 .unwrap();
             let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-            (stderr.contains("Compiling tracked_probe"), output.status.success(), stderr)
+            (
+                stderr.contains("Compiling tracked_probe"),
+                output.status.success(),
+                stderr,
+            )
         };
         let (compiled, ok, stderr) = build();
         assert!(compiled && ok, "{stderr}");

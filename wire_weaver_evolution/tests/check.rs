@@ -400,13 +400,13 @@ fn a_hand_copied_snapshot_fails_the_check_until_saved() {
 
     std::fs::write(c.snapshot("NOTES.md"), "copied in by hand").unwrap();
     let err = Check::new(c.path()).run().unwrap_err();
-    has_all(
-        &err,
-        &["index.toml", "not listed: NOTES.md", "ww api save"],
-    );
+    has_all(&err, &["index.toml", "not listed: NOTES.md", "ww api save"]);
 
     assert_eq!(save_one(c.path(), false).status, SaveStatus::UpToDate);
-    assert!(Check::new(c.path()).run().is_ok(), "saving writes the index again");
+    assert!(
+        Check::new(c.path()).run().is_ok(),
+        "saving writes the index again"
+    );
 }
 
 #[test]

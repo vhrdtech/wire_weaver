@@ -675,7 +675,7 @@ mod tests {
     /// The hub's common error, panics on any other.
     fn common_error<E: std::fmt::Debug>(e: CallError<E>) -> ww_error::RawCommonErrorOwned {
         match e {
-            CallError::Common(c) => c,
+            CallError::Common(c) => c.into_common(),
             other => panic!("expected a common error, got {other:?}"),
         }
     }

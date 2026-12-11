@@ -103,6 +103,8 @@ pub(crate) enum ToRx {
         hook: Option<Box<StreamOpenHook>>,
         /// The request has a `GlobalCompact` path: what to send instead on `TraitNotFound`
         retry: Option<Box<FullRetry>>,
+        /// Renders a typed detail of a common error the request is answered with (API-80)
+        detail: Option<crate::DetailRenderer>,
     },
     OnStreamEvent {
         path_kind: Box<PathKindOwned>,

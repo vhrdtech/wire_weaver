@@ -196,6 +196,7 @@ impl RxCore {
                 timeout,
                 hook,
                 retry,
+                detail,
             } => {
                 self.dispatcher.handle_cmd(
                     now,
@@ -205,6 +206,7 @@ impl RxCore {
                         timeout,
                         hook,
                         retry,
+                        detail,
                     },
                 );
             }

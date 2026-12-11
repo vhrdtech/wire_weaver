@@ -378,7 +378,8 @@ fn device_key(
 pub(crate) struct Channel {
     /// The channel, while no event loop has it
     cmd_rx: Option<mpsc::Receiver<Command>>,
-    /// For the event loop started on the channel, not queued yet: its [Command::GlobalPaths] and [Command::Connect]
+    /// For the event loop started on the channel, not queued yet: its [Command::GlobalPaths],
+    /// [Command::DetailRenderers] and [Command::Connect]
     unsent: VecDeque<Command>,
     /// The residual of the event loop started on the channel, with the channel, once it exits
     residual: Option<oneshot::Receiver<EventLoopResidual>>,
@@ -1461,6 +1462,9 @@ async fn try_connect(
     channel
         .unsent
         .push_back(Command::GlobalPaths(config.global_paths.clone()));
+    channel
+        .unsent
+        .push_back(Command::DetailRenderers(config.detail_renderers.clone()));
     channel.unsent.push_back(Command::Connect {
         handle,
         client_version: config.client_version.clone(),
@@ -1487,6 +1491,9 @@ fn try_connect_blocking(
     let (connected_tx, connected_rx) = oneshot::channel();
     cmd_tx
         .blocking_send(Command::GlobalPaths(config.global_paths.clone()))
+        .map_err(|_| crate::Error::EventLoopNotRunning)?;
+    cmd_tx
+        .blocking_send(Command::DetailRenderers(config.detail_renderers.clone()))
         .map_err(|_| crate::Error::EventLoopNotRunning)?;
     cmd_tx
         .blocking_send(Command::Connect {
@@ -1517,6 +1524,7 @@ fn create_commander_inner(
     commander.set_default_priority(config.default_priority);
     commander.traits_only = config.traits_only;
     commander.global_paths = config.global_paths.clone();
+    commander.detail_renderers = config.detail_renderers.clone();
     commander.resolver = config.resolver;
     commander.set_stream_queue_bytes(config.stream_queue_bytes);
     commander.set_stream_compression(config.stream_compression);

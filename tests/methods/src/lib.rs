@@ -769,7 +769,7 @@ mod tests {
         client.listed_errors(0).call().await.unwrap();
         let e = client.listed_errors(1).call().await.unwrap_err();
         assert!(
-            matches!(e, CallError::Common(CommonErrorOwned::Busy)),
+            matches!(&e, CallError::Common(c) if *c.common() == CommonErrorOwned::Busy),
             "{e:?}"
         );
         let e = client.listed_errors(2).call().await.unwrap_err();

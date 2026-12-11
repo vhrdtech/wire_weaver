@@ -226,7 +226,8 @@ async fn steer(weak: WeakCommander, start: Start, senders: Senders, paused: watc
             Ok(t) => t,
             Err(e) => {
                 let unsupported = bundle.is_none()
-                    && (e.is_unimplemented() || matches!(e, crate::Error::RemoteError(_)));
+                    && (e.is_unimplemented()
+                        || matches!(e, crate::Error::RemoteError(_) | crate::Error::Common(_)));
                 let phase = match unsupported {
                     true => Phase::Unsupported,
                     false => Phase::Failed(format!("{e:#}")),

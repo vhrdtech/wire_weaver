@@ -9,9 +9,9 @@ pub enum Error {
     Client(wire_weaver_client::Error),
     #[error(transparent)]
     Stream(#[from] StreamError),
-    /// The device answered with a common error (STD-16).
+    /// The device answered with a common error (STD-16), its typed detail rendered (API-80).
     #[error(transparent)]
-    Common(wire_weaver_client::ww_error::RawCommonErrorOwned),
+    Common(wire_weaver_client::CommonReply),
     /// `RateError::Busy` of any line.
     #[error("the device is busy with a triggered sample")]
     Busy,

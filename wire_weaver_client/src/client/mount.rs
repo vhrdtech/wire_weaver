@@ -129,6 +129,7 @@ impl MountSlot<'_> {
             let bundle = IntrospectBundle::from_client(
                 line.ww_self_bytes,
                 line.api_hash.clone(),
+                line.detail.clone(),
                 view.resolver,
             )
             .map_err(|e| Error::Other(format!("{e:#}")))?;

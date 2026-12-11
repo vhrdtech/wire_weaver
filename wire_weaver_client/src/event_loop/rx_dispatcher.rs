@@ -2,6 +2,7 @@ use crate::client::observe::{LevelRoute, ObserveRouteHook};
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::decode_opened;
 use crate::client::sink::SinkLink;
+use crate::detail::{CommonReply, DetailRenderer};
 use crate::event_loop::command::{ForwardSink, Forwarded, StreamOpenHook};
 use crate::event_loop::core::FullRetry;
 use crate::event_loop::event_queue::{EventReceiver, EventSender};
@@ -50,6 +51,8 @@ pub(crate) enum DispatcherCommand {
         hook: Option<Box<StreamOpenHook>>,
         /// The request has a `GlobalCompact` path: sent again with this one on `TraitNotFound` (API-20)
         retry: Option<Box<FullRetry>>,
+        /// Renders a typed detail of a common error the request is answered with (API-80)
+        detail: Option<DetailRenderer>,
     },
     OnStreamEvent {
         path_kind: PathKindOwned,
@@ -76,6 +79,8 @@ pub(crate) struct RxDispatcher {
     stream_opens: HashMap<SeqTy, Box<StreamOpenHook>>,
     /// Requests with a `GlobalCompact` path, by seq: the same request with a `GlobalFull` path and the timeout
     full_retries: HashMap<SeqTy, (Box<FullRetry>, Duration)>,
+    /// Renderers of the typed common-error details of requests, by seq (API-80): the API's they were sent to.
+    details: HashMap<SeqTy, DetailRenderer>,
     /// Requests the device answered `TraitNotFound` to with a compact path, to be sent again by tx with
     /// [Self::take_retries]
     retries: Vec<Retry>,
@@ -144,6 +149,7 @@ impl RxDispatcher {
                 timeout,
                 hook,
                 retry,
+                detail,
             } => {
                 if self.respond_later(now, seq, done_tx, timeout) {
                     if let Some(hook) = hook {
@@ -151,6 +157,9 @@ impl RxDispatcher {
                     }
                     if let Some(retry) = retry {
                         self.full_retries.insert(seq, (retry, timeout));
+                    }
+                    if let Some(detail) = detail {
+                        self.details.insert(seq, detail);
                     }
                 }
             }
@@ -307,6 +316,7 @@ impl RxDispatcher {
         }
         self.stream_opens.remove(&seq);
         self.full_retries.remove(&seq);
+        self.details.remove(&seq);
         true
     }
 
@@ -323,6 +333,7 @@ impl RxDispatcher {
         for seq in due {
             self.stream_opens.remove(&seq);
             self.full_retries.remove(&seq);
+            self.details.remove(&seq);
             if let Some((mut done_tx, _, release_at)) = self.response_map.remove(&seq) {
                 _ = done_tx.send(Err(Error::Timeout));
                 trace!("pruned {seq:?}");
@@ -376,6 +387,7 @@ impl RxDispatcher {
         for seq in dropped {
             self.stream_opens.remove(&seq);
             self.full_retries.remove(&seq);
+            self.details.remove(&seq);
             if self.response_map.remove(&seq).is_some() {
                 trace!("caller of {seq:?} went away");
                 self.timed_out.insert(seq, now + LATE_REPLY_WINDOW);
@@ -610,8 +622,8 @@ impl RxDispatcher {
                             error: owned,
                         });
                     }
-                } else if let Some(mut done_tx) = self.take_response(seq) {
-                    _ = done_tx.send(Err(self.remote_error(owned)));
+                } else if let Some((mut done_tx, detail)) = self.take_answer(seq) {
+                    _ = done_tx.send(Err(self.remote_error(owned, detail)));
                 } else {
                     self.unexpected_reply(event.seq.0);
                     debug!("remote err: {e:?}");
@@ -622,7 +634,13 @@ impl RxDispatcher {
 
     /// The error a request is answered with: a reply the device refused for being longer than the link's limit
     /// ([REPLY_OVER_LIMIT](ww_client_server::err_seq::REPLY_OVER_LIMIT)) as [Error::MessageTooBig], others as they are.
-    fn remote_error(&self, e: ww_client_server::ErrorOwned) -> Error {
+    ///
+    /// A common error is [Error::Common], its typed detail rendered with `detail` (API-80).
+    fn remote_error(
+        &self,
+        e: ww_client_server::ErrorOwned,
+        detail: Option<DetailRenderer>,
+    ) -> Error {
         match self.message_limit {
             Some(limit)
                 if e.err_seq.0 == ww_client_server::err_seq::REPLY_OVER_LIMIT
@@ -634,7 +652,10 @@ impl RxDispatcher {
                     limit,
                 }
             }
-            _ => Error::RemoteError(e),
+            _ => match CommonReply::new(e, detail) {
+                Ok(common) => Error::Common(common),
+                Err(e) => Error::RemoteError(e),
+            },
         }
     }
 
@@ -738,10 +759,19 @@ impl RxDispatcher {
     }
 
     fn take_response(&mut self, seq: SeqTy) -> Option<ResponseSenderWrapper> {
+        self.take_answer(seq).map(|(done_tx, _)| done_tx)
+    }
+
+    /// [Self::take_response] with the renderer of the request's typed common-error details (API-80).
+    fn take_answer(
+        &mut self,
+        seq: SeqTy,
+    ) -> Option<(ResponseSenderWrapper, Option<DetailRenderer>)> {
         self.full_retries.remove(&seq);
+        let detail = self.details.remove(&seq);
         let (done_tx, _, _) = self.response_map.remove(&seq)?;
         self.freed.push(seq);
-        Some(done_tx)
+        Some((done_tx, detail))
     }
 
     /// Reply to a request that is not waited for: either a late reply to a timed out one, whose seq can be reused
@@ -759,6 +789,7 @@ impl RxDispatcher {
         trace!("canceling all requests");
         self.stream_opens.clear();
         self.full_retries.clear();
+        self.details.clear();
         for (seq, (mut done_tx, _, _)) in self.response_map.drain() {
             _ = done_tx.send(Err(Error::Disconnected));
             self.freed.push(seq);

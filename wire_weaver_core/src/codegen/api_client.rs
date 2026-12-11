@@ -1556,6 +1556,14 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
             quote! { compile_error!(#msg) }
         }
     };
+    // the client renders the device's typed common-error details with its API's detail type (API-80)
+    let (detail_renderer, detail) = match api_bundle.detail_ty(true) {
+        Some(ty) => (
+            quote! { .detail_renderer(wire_weaver_client::DetailRenderer::of::<#ty>()) },
+            quote! { Some(wire_weaver_client::DetailRenderer::of::<#ty>()) },
+        ),
+        None => (quote! {}, quote! { None }),
+    };
     quote! {
         pub fn new() -> wire_weaver_client::PreparedConnection<Self> {
             wire_weaver_client::PreparedConnection::new(Self::generated_config())
@@ -1570,6 +1578,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
             <Self as wire_weaver_client::WwClient>::default_config()
                 .introspect_client(Self::introspect_bytes(), Self::api_hash().make_owned())
                 .client_version(#crate_name::#full_gid.make_owned(), #wire)
+                #detail_renderer
         }
 
         /// The wire line this client speaks, for a host bundling clients of several lines of this API
@@ -1580,6 +1589,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
                 wire: #wire,
                 ww_self_bytes: Self::introspect_bytes(),
                 api_hash: Self::api_hash().make_owned(),
+                detail: #detail,
             }
         }
 

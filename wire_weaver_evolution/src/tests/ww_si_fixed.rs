@@ -374,10 +374,7 @@ fn a_missing_generic_definition_is_an_error_naming_it() {
     );
     for (old, new) in [(&stale, &snapshot), (&snapshot, &stale)] {
         let err = compare(old, new).unwrap_err();
-        assert!(
-            err.contains(&named) && err.contains("a5a5a5a5"),
-            "{err}"
-        );
+        assert!(err.contains(&named) && err.contains("a5a5a5a5"), "{err}");
         assert!(!err.contains("Unbounded"), "{err}");
     }
 }

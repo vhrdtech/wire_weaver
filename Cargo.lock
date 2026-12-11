@@ -2199,6 +2199,7 @@ dependencies = [
 name = "hub_pytest_device"
 version = "0.1.0"
 dependencies = [
+ "common_detail",
  "common_error",
  "hub_pytest_device_api",
  "keyed",

@@ -1,7 +1,8 @@
-//! Hosts the ww hub and two in-process test devices in the same process, for `wire_weaver_py`'s pytest tests: no
+//! Hosts the ww hub and three in-process test devices in the same process, for `wire_weaver_py`'s pytest tests: no
 //! real hardware needed. `PytestDevice` (a single `counter` property) is `inproc:pytest-device`, reached by two or
 //! more Python processes through the hub's tunnel (TOOL-18, SRV-29); `tests/common_error`'s server is
-//! `inproc:errors-device`, whose calls fail with common errors (STD-16).
+//! `inproc:errors-device`, whose calls fail with common errors (STD-16); `tests/common_detail`'s server is
+//! `inproc:detail-device`, whose calls fail with a typed common-error detail (API-80).
 //!
 //! Run directly by a pytest fixture (`WW_RUNTIME_DIR` set to a private temp dir, killed at teardown), not through
 //! CLT-39's self-hosting: every client connects with `connect(hub_device=DEVICE_KEY)`, never starting a hub of
@@ -19,6 +20,9 @@ const DEVICE_PATH: &str = "pytest-device";
 /// Device key of `tests/common_error`'s server.
 pub const ERRORS_DEVICE_KEY: &str = "inproc:errors-device";
 const ERRORS_DEVICE_PATH: &str = "errors-device";
+/// Device key of `tests/common_detail`'s server.
+pub const DETAIL_DEVICE_KEY: &str = "inproc:detail-device";
+const DETAIL_DEVICE_PATH: &str = "detail-device";
 
 struct Server {
     counter: Arc<AtomicU32>,
@@ -76,10 +80,11 @@ fn main() {
         tests_common::api!(api_impl),
     );
     let _errors_device = common_error::server::start(ERRORS_DEVICE_PATH);
+    let _detail_device = common_detail::server::start(DETAIL_DEVICE_PATH);
 
     let config = ww_hub::HubConfig::from_env().expect("hub config from the environment");
     eprintln!(
-        "hub_pytest_device: runtime dir {}, devices {DEVICE_KEY} and {ERRORS_DEVICE_KEY}",
+        "hub_pytest_device: runtime dir {}, devices {DEVICE_KEY}, {ERRORS_DEVICE_KEY} and {DETAIL_DEVICE_KEY}",
         config.runtime_dir.display()
     );
     match ww_hub::run_blocking_with(config) {

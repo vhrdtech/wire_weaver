@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(q.to_string(), "2000 m(lbf·s)");
         assert_eq!(format!("{q:#}"), "2 lbf·s");
         let si = q.convert(&n_s()).unwrap();
-        assert_eq!(si.to_string(), "8896443230521 p(N·s)");
+        assert_eq!(si.to_string(), "8896443230521 pN·s");
         // a value in N·s written into the lbf·s field converts exactly, or is refused
         let n_s_value = DynQuantity::new(Prefix::Unit, NumericValue::I32(4), n_s());
         let err = n_s_value.to_value(&ty, root.bundle()).unwrap_err();
@@ -279,7 +279,7 @@ mod tests {
                 (Prefix::Pico, NumericValue::I64(8_896_443_230_521)),
                 "{name}"
             );
-            assert_eq!(si.to_string(), "8896443230521 p(N·s)");
+            assert_eq!(si.to_string(), "8896443230521 pN·s");
             assert!((si.to_si_f64().unwrap() - 8.896443230521).abs() < 1e-12);
             // a pound of mass times a second is not an impulse
             let lb_s = DynUnit::from_name("Times<PoundAvdp, Second>").unwrap();

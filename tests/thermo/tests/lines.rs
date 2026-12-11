@@ -321,7 +321,7 @@ fn the_driver_speaks_three_lines() {
 /// `#[moved_from]` (EVO-40), within a line by position.
 #[test]
 fn checker_agrees_on_both_bumps() {
-    use wire_weaver_evolution::{Change, Move, WireBump, compare, compare_moved};
+    use wire_weaver_evolution::{Change, Difference, Move, WireBump, compare, compare_moved};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../thermo_api");
     let cache = wire_weaver_core::CrateCache::default();
     let load = |root: &str| cache.load_root(&dir, root).unwrap();
@@ -450,7 +450,21 @@ fn checker_agrees_on_both_bumps() {
         record.contains("its last snapshot thermo_api_3_0_0.wire_v1.Thermo@w1.2.ron"),
         "{record}"
     );
-    let report = compare(&snapshot("3_0_0.wire_v1.Thermo@w1.2"), &w1).unwrap();
-    assert!(report.change <= Change::DocsOnly, "{report:?}");
+    let last = snapshot("3_0_0.wire_v1.Thermo@w1.2");
+    let report = compare(&last, &w1).unwrap();
+    assert!(report.breaking.is_empty(), "{report:?}");
     assert_eq!(report.wire_bump, WireBump::None);
+    // docs may differ, and the versions of dependencies that moved on since (a newer exact_units), nothing else
+    let differences: Vec<_> = wire_weaver_evolution::diff(&last, &w1)
+        .unwrap()
+        .into_iter()
+        .filter(|d| match d {
+            Difference::Docs { .. } => false,
+            Difference::Changed { path, what, .. } => {
+                !(path.starts_with("dependency ") && *what == "version")
+            }
+            _ => true,
+        })
+        .collect();
+    assert!(differences.is_empty(), "{differences:#?}");
 }

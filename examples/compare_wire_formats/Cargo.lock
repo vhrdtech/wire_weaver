@@ -307,7 +307,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "exact_units"
 version = "0.1.1"
-source = "git+https://github.com/romixlab/exact_units#32516e812459769f946db15020dc2e75a3103751"
+source = "git+https://github.com/romixlab/exact_units#cf60c926ebec7c6c5358a04e8da05a19546667f5"
 dependencies = [
  "libm",
  "serde",
@@ -1232,7 +1232,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#8d6e8180cdc455a73620e9106436e5882c454b6b"
+source = "git+https://github.com/vhrdtech/ww_base#4270be99c60087a1b452f8bf7e4055354a42c404"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -1241,7 +1241,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#8d6e8180cdc455a73620e9106436e5882c454b6b"
+source = "git+https://github.com/vhrdtech/ww_base#4270be99c60087a1b452f8bf7e4055354a42c404"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -1258,7 +1258,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#8d6e8180cdc455a73620e9106436e5882c454b6b"
+source = "git+https://github.com/vhrdtech/ww_base#4270be99c60087a1b452f8bf7e4055354a42c404"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -1282,7 +1282,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#8d6e8180cdc455a73620e9106436e5882c454b6b"
+source = "git+https://github.com/vhrdtech/ww_base#4270be99c60087a1b452f8bf7e4055354a42c404"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1316,7 +1316,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#8d6e8180cdc455a73620e9106436e5882c454b6b"
+source = "git+https://github.com/vhrdtech/ww_base#4270be99c60087a1b452f8bf7e4055354a42c404"
 dependencies = [
  "hex",
  "semver",

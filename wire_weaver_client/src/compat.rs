@@ -627,7 +627,7 @@ pub(crate) mod tests {
                 panic!("expected incompatible");
             };
             for part in [
-                "exact_units::units::Volt 0.1.0",
+                "exact_units::units::Volt 0.1.1",
                 &hex::encode(&host_signature[..SIGNATURE_LEN]),
                 &hex::encode(&older_signature[..SIGNATURE_LEN]),
                 "different revisions of exact_units",

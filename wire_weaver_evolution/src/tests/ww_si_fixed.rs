@@ -362,11 +362,20 @@ fn a_missing_generic_definition_is_an_error_naming_it() {
         }
     }
     assert!(found, "IndexFrom1 is not left out of the snapshot");
+    // named with the version of exact_units the lock file pins
+    let exact_units = snapshot
+        .ext_crates
+        .iter()
+        .find(|c| c.crate_id == "exact_units")
+        .expect("exact_units is a dependency");
+    let named = format!(
+        "no definition of the generic type exact_units::IndexFrom1 {}",
+        crate::display(&exact_units.version)
+    );
     for (old, new) in [(&stale, &snapshot), (&snapshot, &stale)] {
         let err = compare(old, new).unwrap_err();
         assert!(
-            err.contains("no definition of the generic type exact_units::IndexFrom1 0.1.0")
-                && err.contains("a5a5a5a5"),
+            err.contains(&named) && err.contains("a5a5a5a5"),
             "{err}"
         );
         assert!(!err.contains("Unbounded"), "{err}");

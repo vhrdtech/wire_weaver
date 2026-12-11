@@ -1,7 +1,7 @@
 // global_fixture_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 65de76d07ded89819e0472c8bc9e393405de4920c2c85abed9e3bcb5b8a8e2f6
-(magic: 2837124336, ww_self_version: (major: 0, minor: 9, patch: 0), root: (docs: [
+// shrink_wrap sha256: befbfdf39d0a92133c82d8891850547bf577260e0f85436cec116d8f623eb95e
+(magic: 2837124336, ww_self_version: (major: 0, minor: 10, patch: 0), root: (docs: [
     "A global trait for `tests/dispatch_golden` (TEST-31, API-20): a const next to a writable property, reached by",
     "`GlobalFull` and `GlobalCompact`. Standing in for a real `ww_stdlib` crate (R7): only the global-path shape",
     "matters here, not any real API\'s behavior.",
@@ -18,4 +18,4 @@
     ], compact_id: Some(516), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None))), crate_idx: 0),
 ], ext_crates: [
     (crate_id: "global_fixture_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
-], root_omitted: None, wire: None, ext_wire: None, settings: None)
+], root_omitted: None, wire: None, ext_wire: None, settings: None, moved_types: None)

@@ -176,7 +176,11 @@ mod tests {
         };
         assert_eq!(reply.to_string(), "In use by the LEDs");
         let e = toggle.unwrap_err();
-        assert!(e.to_string().starts_with("Remote device returned In use by the LEDs"), "{e}");
+        assert!(
+            e.to_string()
+                .starts_with("Remote device returned In use by the LEDs"),
+            "{e}"
+        );
 
         let light: wire_weaver::call::Error = e.into();
         assert_eq!(light.to_string(), "In use by the LEDs");
@@ -188,8 +192,8 @@ mod tests {
     /// text, for a method with an error type of its own, one without, and a multi request's items.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn dynamic_client_renders_the_detail() {
-        use wire_weaver_client::{DynClient, DynResource};
         use wire_weaver_client::ww_self::ValueOwned;
+        use wire_weaver_client::{DynClient, DynResource};
         let device = start("common_detail/dynamic");
         let client = DynClient::from_config(
             ClientConfig::new()
@@ -200,8 +204,14 @@ mod tests {
         .connect()
         .await
         .expect("connect");
-        let bundle = client.device_introspect().expect("introspection").api_bundle;
-        assert!(bundle.detail.is_some(), "the device declares its detail type");
+        let bundle = client
+            .device_introspect()
+            .expect("introspection")
+            .api_bundle;
+        assert!(
+            bundle.detail.is_some(),
+            "the device declares its detail type"
+        );
         let led = DynResource::root(bundle).child("led").expect("led");
 
         let toggle = led.child("toggle").expect("toggle");

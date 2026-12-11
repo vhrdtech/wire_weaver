@@ -14,7 +14,27 @@ use ww_error::{CommonErrorOwned, RawCommonErrorOwned, RawDetailOwned};
 /// the variant's doc line instead of the detail's bytes. `None` from the function means the bytes are not a `D`
 /// this host reads: the bytes are shown then.
 #[derive(Clone)]
-pub struct DetailRenderer(Arc<RenderFn>);
+pub struct DetailRenderer {
+    render: Arc<RenderFn>,
+    /// The detail type as introspection data has it, for a renderer made from a bundle.
+    dynamic: Option<Arc<DetailType>>,
+}
+
+/// A device's detail type as introspection data describes it: what a dynamic client decodes a detail's bytes with.
+#[derive(Debug)]
+struct DetailType {
+    ty: ww_self::TypeOwned,
+    bundle: Arc<ww_self::ApiBundleOwned>,
+}
+
+/// A typed detail decoded by the type from introspection data (CLT-93): the value, and what shows it to a program,
+/// e.g. Python converts it with `ty` and `bundle`.
+#[derive(Clone, Debug)]
+pub struct DetailValue {
+    pub value: ww_self::ValueOwned,
+    pub ty: ww_self::TypeOwned,
+    pub bundle: Arc<ww_self::ApiBundleOwned>,
+}
 
 /// The function of a [DetailRenderer]: the detail's text, `None` when its bytes are not of the renderer's type.
 type RenderFn = dyn Fn(&RawDetailOwned) -> Option<String> + Send + Sync;
@@ -27,7 +47,10 @@ impl DetailRenderer {
 
     /// A renderer of any other kind, e.g. one that reads the detail with the type from introspection data.
     pub fn new(f: impl Fn(&RawDetailOwned) -> Option<String> + Send + Sync + 'static) -> Self {
-        DetailRenderer(Arc::new(f))
+        DetailRenderer {
+            render: Arc::new(f),
+            dynamic: None,
+        }
     }
 
     /// The renderer of the detail type `bundle` declares (`ApiBundle::detail`), read through introspection data: the
@@ -35,20 +58,40 @@ impl DetailRenderer {
     /// `None` when the bundle declares none.
     pub fn from_bundle(bundle: &Arc<ww_self::ApiBundleOwned>) -> Option<Self> {
         let ty = bundle.detail.clone()?;
-        let bundle = bundle.clone();
-        Some(Self::new(move |raw| {
-            let value = ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, &ty, &bundle).ok()?;
+        let detail = Arc::new(DetailType {
+            ty,
+            bundle: bundle.clone(),
+        });
+        let read = detail.clone();
+        let mut renderer = Self::new(move |raw| {
+            let DetailType { ty, bundle } = &*read;
+            let value = ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, ty, bundle).ok()?;
             // a device sending its introspection data without docs has no doc lines: the variant's name then
-            value.doc_message(&ty, &bundle).or(match value {
+            value.doc_message(ty, bundle).or(match value {
                 ww_self::ValueOwned::Enum { variant, .. } => Some(variant),
                 _ => None,
             })
-        }))
+        });
+        renderer.dynamic = Some(detail);
+        Some(renderer)
+    }
+
+    /// The value of `raw` read with the detail type from introspection data: `None` for a renderer made from a
+    /// Rust type, and for bytes that are not of the type.
+    pub fn decode(&self, raw: &RawDetailOwned) -> Option<DetailValue> {
+        let detail = self.dynamic.as_ref()?;
+        let value =
+            ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, &detail.ty, &detail.bundle).ok()?;
+        Some(DetailValue {
+            value,
+            ty: detail.ty.clone(),
+            bundle: detail.bundle.clone(),
+        })
     }
 
     /// The text of `raw`, `None` when the bytes are not a detail this renderer reads.
     pub fn render(&self, raw: &RawDetailOwned) -> Option<String> {
-        (self.0)(raw)
+        (self.render)(raw)
     }
 }
 
@@ -199,6 +242,12 @@ impl CommonReply {
     /// The protocol's error the common error came in.
     pub fn to_remote(&self) -> ErrorOwned {
         ErrorOwned::new(self.err_seq, ErrorKindOwned::Common(self.common.clone()))
+    }
+
+    /// A typed detail of this error as a value of the device's detail type, when the client read the type from
+    /// introspection data (CLT-93).
+    pub fn decode_detail(&self, raw: &RawDetailOwned) -> Option<DetailValue> {
+        self.renderer.as_ref()?.decode(raw)
     }
 
     /// The common error for a local trait's light error, with the text of its detail (CLT-93).

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🚀 Features
+
+- `ValueOwned::doc_message` renders a nested enum field by its own doc line (CLT-93).
+
 ### 🐛 Fixes
 
 - `ValueOwned::default` of a `Result` is `Ok` with its ok type's default, not an `Err` holding it (INT-20).

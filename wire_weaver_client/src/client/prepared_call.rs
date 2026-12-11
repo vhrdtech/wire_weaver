@@ -6,8 +6,8 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
-use ww_client_server::ResourceIndex;
 use ww_client_server::PathKindOwned;
+use ww_client_server::ResourceIndex;
 
 /// Self-contained struct containing all necessary information needed to perform a call:
 /// * TX ends towards transport and dispatcher event loops

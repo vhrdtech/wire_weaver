@@ -343,7 +343,10 @@ where
         None,
     )
     .await?;
-    Ok(call_outputs(&first, render_items(decode_items(&response, count)?, renderer)))
+    Ok(call_outputs(
+        &first,
+        render_items(decode_items(&response, count)?, renderer),
+    ))
 }
 
 /// Blocking variant of [call_array].
@@ -375,7 +378,10 @@ where
         },
         None,
     )?;
-    Ok(call_outputs(&first, render_items(decode_items(&response, count)?, renderer)))
+    Ok(call_outputs(
+        &first,
+        render_items(decode_items(&response, count)?, renderer),
+    ))
 }
 
 /// Write the same property/resource across an array (CLT-15): see [read_array]. Answers `()` per index.

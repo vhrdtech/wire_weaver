@@ -731,6 +731,29 @@ trait Dissector keyed_api@0.1.0
         assert_eq!(tree, expected);
     }
 
+    /// A root with a detail type shows it after the tree, with its variants (CLT-93).
+    #[test]
+    fn renders_the_common_error_detail() {
+        console::set_colors_enabled(false);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/common_detail_api");
+        let bundle = wire_weaver_core::load(&path, Some("Board".into()), false).unwrap();
+        let tree = render(&bundle, false);
+        let detail = tree
+            .split_once("common error detail ")
+            .unwrap_or_else(|| panic!("{tree}"))
+            .1;
+        assert!(
+            detail.starts_with("enum common_detail_api::Holder"),
+            "{tree}"
+        );
+        assert!(
+            detail.contains("Leds") && detail.contains("Console"),
+            "{tree}"
+        );
+        // a root without one has no section
+        assert!(!render(&traits_api(), false).contains("common error detail"));
+    }
+
     #[test]
     fn renders_const_values() {
         console::set_colors_enabled(false);

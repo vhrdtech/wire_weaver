@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `ww api tree` shows the root's common-error detail type with its variants (CLT-93).
 - Values of `RawUnsized` print as hex (SRV-98).
 - `ww api save` writes `api_snapshots/index.toml`; `ww api check` fails on an index not matching its directory (EVO-98).
 - `complete::SerialSource` re-exported from `ww_plugin`: more `-s` candidates registered by command crates (CLT-21).

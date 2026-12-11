@@ -1312,9 +1312,7 @@ mod tests {
     }
 
     /// Unwraps every item of a multi-request answer, panicking with the error on the first one that failed.
-    fn unwrap_all<T: std::fmt::Debug>(
-        items: Vec<Result<T, wire_weaver_client::Error>>,
-    ) -> Vec<T> {
+    fn unwrap_all<T: std::fmt::Debug>(items: Vec<Result<T, wire_weaver_client::Error>>) -> Vec<T> {
         items
             .into_iter()
             .map(|r| r.unwrap_or_else(|e| panic!("{e:?}")))

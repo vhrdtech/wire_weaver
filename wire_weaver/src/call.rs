@@ -204,7 +204,7 @@ impl Display for ErrorKind {
 ///
 /// `Display` is the text a generated or dynamic client prints, `In use by the LEDs`; without the text the detail is
 /// shown as its bytes. [Self::common] is the error as it came, and `typed::<D>()` on it reads the detail.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct CommonCall {
     common: RawCommonErrorOwned,
     text: Option<String>,
@@ -226,6 +226,13 @@ impl CommonCall {
 
     pub fn into_common(self) -> RawCommonErrorOwned {
         self.common
+    }
+}
+
+/// The common error alone: the text is only how a client showed it.
+impl core::fmt::Debug for CommonCall {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Debug::fmt(&self.common, f)
     }
 }
 

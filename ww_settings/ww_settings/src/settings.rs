@@ -1,6 +1,6 @@
 //! [Settings]: one group's value in RAM, what is stored of it, and when to write it.
 
-use crate::group::{SettingsGroup, Version, WireLineError};
+use crate::group::{SettingsGroup, Version};
 use crate::record::{self, DecodeStats, EncodeStats, Record, RecordError};
 use crate::store::{Key, Store, StoreError};
 use embedded_storage_async::nor_flash::NorFlash;
@@ -62,8 +62,6 @@ pub enum Error<E> {
     ReadOnly,
     /// The record doesn't fit `N` bytes (or a field doesn't fit the store's buffer).
     TooBig(shrink_wrap::Error),
-    /// The group's crate is on the design line `w0` or declares no wire version: nothing is stored or loaded.
-    WireLine(WireLineError),
 }
 
 impl<E> From<StoreError<E>> for Error<E> {
@@ -115,14 +113,12 @@ impl<G: SettingsGroup, const N: usize> Settings<G, N> {
         }
     }
 
-    /// Read the group's record from `store`. Every field not in it is at its default. Fails when the flash fails,
-    /// and with [Error::WireLine] before any read when the group's crate is not on `w1.0` or later; a record this
-    /// firmware can't read is reported in [LoadReport::unreadable].
+    /// Read the group's record from `store`. Every field not in it is at its default. Fails only when the flash
+    /// fails; a record this firmware can't read is reported in [LoadReport::unreadable].
     pub async fn load<S: NorFlash, const B: usize, const K: usize>(
         &mut self,
         store: &mut Store<S, B, K>,
     ) -> Result<LoadReport, Error<S::Error>> {
-        WireLineError::check::<G>().map_err(Error::WireLine)?;
         self.value = G::defaults();
         self.read_only = false;
         self.force = false;
@@ -226,12 +222,11 @@ impl<G: SettingsGroup, const N: usize> Settings<G, N> {
 
     /// Write the record now if it differs from the stored one. Once this returns `Ok`, the value survives a power
     /// cut. On an error the value stays dirty and the stored record is the previous one (or, after a power cut,
-    /// either one). A group whose crate is not on `w1.0` or later is never written ([Error::WireLine]).
+    /// either one).
     pub async fn persist<S: NorFlash, const B: usize, const K: usize>(
         &mut self,
         store: &mut Store<S, B, K>,
     ) -> Result<Persisted, Error<S::Error>> {
-        WireLineError::check::<G>().map_err(Error::WireLine)?;
         if self.read_only {
             return Err(Error::ReadOnly);
         }

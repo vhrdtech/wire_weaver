@@ -8,14 +8,11 @@
 
 ### ⚠️ Breaking
 
-- `Settings::load` and `persist` refuse a group whose crate is on w0 or declares no wire version: `Error::WireLine` (EVO-99).
-- `SettingsGroup` has new consts `CRATE` and `WIRE`: a hand-written impl adds them (EVO-99).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `Store` takes its CRC-32C from `ww_crc`: bitwise without `std` unless the firmware turns on `ww_crc/table-256` (the 1 KiB table it had) or `table-slice16`; same bytes (TR-31).
 
 ### 🚀 Features
 
-- `WireLineError` names a refused group's crate, version and wire version; `WireVersion` is re-exported (EVO-99).
 - First version (STD-32): a power-cut safe settings store for devices (`docs/api/settings.md`).
     - `#[derive(Settings)]` (from `ww_settings_derive`) on a plain struct, `#[setting(slot = N, default = <expr>)]`
       per field, `#[settings(retired(..))]` for removed fields: implements `Default` and `SettingsGroup` (slot table

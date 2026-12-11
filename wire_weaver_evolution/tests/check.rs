@@ -1331,7 +1331,7 @@ fn settings_groups_on_the_design_line_are_refused() {
     );
     let expected = [
         "test_api has settings groups (User) on w0.3, the design line, which is for calls only",
-        "ww_settings refuses to store or load it",
+        "#[derive(Settings)] refuses to compile it",
         "Declare `wire = \"w1.0\"`",
         "docs/evolution/versions.md#calls-and-stored-values",
     ];

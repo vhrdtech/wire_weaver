@@ -8,7 +8,7 @@
 
 ### ⚠️ Breaking
 
-- `#[derive(Settings)]` reads the crate's `[package.metadata.wire_weaver] wire` into `SettingsGroup::WIRE`; an unreadable line fails to compile (EVO-99).
+- `#[derive(Settings)]` fails to compile a group whose crate is on wire `w0` or declares no wire version (EVO-99).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 
 ### 🚀 Features

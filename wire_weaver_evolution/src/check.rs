@@ -1163,7 +1163,7 @@ fn design_line_warnings(crate_path: &Path, bundle: &ApiBundleOwned) -> Result<Ve
         let names: Vec<String> = groups.iter().map(|g| g.def.qualified_name()).collect();
         return Err(format!(
             "{} has settings groups ({}) on {wire}, the design line, which is for calls only: a record one build \
-             stored would be misread by the next, and ww_settings refuses to store or load it. Declare \
+             stored would be misread by the next, and #[derive(Settings)] refuses to compile it. Declare \
              `wire = \"w1.0\"` in its Cargo.toml (docs/evolution/versions.md#calls-and-stored-values)",
             own.crate_id,
             names.join(", ")

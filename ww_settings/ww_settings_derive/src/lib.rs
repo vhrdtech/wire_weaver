@@ -4,6 +4,7 @@
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
+use std::path::Path;
 use syn::{Data, DeriveInput, Expr, Fields, Ident, LitInt, Type, parse_macro_input};
 
 /// Highest slot id, `ww_settings::group::MAX_SLOT`.
@@ -25,9 +26,9 @@ const MAX_SLOT: u32 = 255;
 /// Each field type must implement `SerializeShrinkWrap`, `DeserializeShrinkWrap` (an owned type, no lifetime)
 /// and `PartialEq`. Slots are `0..=255`, unique, and not retired; the field order doesn't matter.
 ///
-/// `SettingsGroup::WIRE` is the wire version the crate's `Cargo.toml` declares in `[package.metadata.wire_weaver]
-/// wire`, read when the crate compiles: a group is stored and loaded only on `w1.0` or later. A line that does not
-/// read is a compile error.
+/// A settings record outlives the build that wrote it, so the crate defining the group declares wire version `w1.0`
+/// or later in its `Cargo.toml` (`[package.metadata.wire_weaver] wire = "w1.0"`): a crate on `w0`, the design line
+/// for calls only, or one that declares no wire version is a compile error (EVO-99).
 #[proc_macro_derive(Settings, attributes(setting, settings))]
 pub fn derive_settings(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -44,32 +45,46 @@ struct Field {
     default: Expr,
 }
 
-/// The `Option<ww_settings::WireVersion>` expression of the line the crate being compiled declares. rustc runs the
-/// macro with that crate's environment, so `CARGO_MANIFEST_DIR` is the crate's own directory.
-fn declared_wire(span: Span) -> syn::Result<TokenStream2> {
-    let dir = std::env::var("CARGO_MANIFEST_DIR")
-        .map_err(|e| syn::Error::new(span, format!("Settings: CARGO_MANIFEST_DIR: {e}")))?;
-    let wire = wire_weaver_core::declared_wire(std::path::Path::new(&dir), None)
-        .map_err(|e| syn::Error::new(span, format!("Settings: {e:#}")))?;
-    let wire = match wire {
-        Some(w) => {
-            let (line, revision) = (w.line.0, w.revision.0);
-            quote! { ::core::option::Option::Some(::ww_settings::WireVersion::new(#line, #revision)) }
-        }
-        None => quote! { ::core::option::Option::None },
+/// Refuses a group whose crate is not on wire `w1.0` or later (EVO-99). rustc runs the macro with the environment of
+/// the crate being compiled, so `CARGO_MANIFEST_DIR` is the crate's own directory.
+fn check_wire_line(group: &Ident) -> syn::Result<()> {
+    let env = |name| {
+        std::env::var(name)
+            .map_err(|e| syn::Error::new(group.span(), format!("Settings: {name}: {e}")))
     };
-    Ok(quote! {
-        {
-            // the wire version is in the manifest, which no module includes
-            const _: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
-            #wire
-        }
-    })
+    let (dir, name, version) = (
+        env("CARGO_MANIFEST_DIR")?,
+        env("CARGO_PKG_NAME")?,
+        env("CARGO_PKG_VERSION")?,
+    );
+    stable_line(
+        Path::new(&dir),
+        &format!("{name} {version}"),
+        &group.to_string(),
+    )
+    .map_err(|msg| syn::Error::new(group.span(), msg))
+}
+
+/// `Ok` when the crate at `manifest_dir` declares a wire line other than `w0`, else the message to show. It names the
+/// crate, not the directory, so it reads the same on every machine.
+fn stable_line(manifest_dir: &Path, crate_id: &str, group: &str) -> Result<(), String> {
+    let wire = wire_weaver_core::declared_wire(manifest_dir, None)
+        .map_err(|e| format!("Settings: {e:#}"))?;
+    let on = match wire {
+        Some(w) if !w.is_design_line() => return Ok(()),
+        Some(w) => format!("is on wire {w}, the design line, which is for calls only"),
+        None => "declares no wire version".to_owned(),
+    };
+    Err(format!(
+        "settings group `{group}`: crate {crate_id} {on}. A stored record outlives the build that wrote it, so the \
+         crate of a stored type declares `wire = \"w1.0\"` or later under `[package.metadata.wire_weaver]` in its \
+         Cargo.toml (docs/evolution/versions.md#calls-and-stored-values)"
+    ))
 }
 
 fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
     let name = &input.ident;
-    let wire = declared_wire(name.span())?;
+    check_wire_line(name)?;
     if !input.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             &input.generics,
@@ -227,6 +242,9 @@ fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
     });
 
     Ok(quote! {
+        // the wire version is in the manifest, which no module includes: a change to it compiles the crate again
+        const _: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+
         impl ::core::default::Default for #name {
             fn default() -> Self {
                 #name { #(#default_fields),* }
@@ -234,9 +252,7 @@ fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
         }
 
         impl ::ww_settings::SettingsGroup for #name {
-            const CRATE: &'static str = env!("CARGO_PKG_NAME");
             const VERSION: ::ww_settings::Version = ::ww_settings::Version::parse(env!("CARGO_PKG_VERSION"));
-            const WIRE: ::core::option::Option<::ww_settings::WireVersion> = #wire;
             const SLOTS: &'static [::ww_settings::Slot] = &[#(#slots),*];
             const RETIRED: &'static [u32] = &[#(#retired_ids),*];
 
@@ -295,4 +311,68 @@ fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A crate in a scratch directory with `metadata` after its `[package]` table.
+    fn crate_with(name: &str, metadata: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("settings_derive_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+        let manifest = format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.3.0\"\nedition = \"2024\"\n\n{metadata}"
+        );
+        std::fs::write(dir.join("Cargo.toml"), manifest).expect("writes");
+        dir
+    }
+
+    const FIX: &str = "A stored record outlives the build that wrote it, so the crate of a stored type declares \
+                       `wire = \"w1.0\"` or later under `[package.metadata.wire_weaver]` in its Cargo.toml \
+                       (docs/evolution/versions.md#calls-and-stored-values)";
+
+    #[test]
+    fn a_group_on_the_design_line_is_refused() {
+        let dir = crate_with(
+            "design",
+            "[package.metadata.wire_weaver]\nwire = \"w0.3\"\n",
+        );
+        assert_eq!(
+            stable_line(&dir, "design_api 0.3.0", "User").unwrap_err(),
+            format!(
+                "settings group `User`: crate design_api 0.3.0 is on wire w0.3, the design line, which is for calls \
+                 only. {FIX}"
+            )
+        );
+    }
+
+    #[test]
+    fn a_group_without_a_wire_version_is_refused() {
+        let dir = crate_with("undeclared", "");
+        assert_eq!(
+            stable_line(&dir, "undeclared_api 0.3.0", "User").unwrap_err(),
+            format!(
+                "settings group `User`: crate undeclared_api 0.3.0 declares no wire version. {FIX}"
+            )
+        );
+    }
+
+    #[test]
+    fn a_group_on_a_stable_line_compiles() {
+        for wire in ["w1.0", "w3.2"] {
+            let dir = crate_with(
+                "stable",
+                &format!("[package.metadata.wire_weaver]\nwire = \"{wire}\"\n"),
+            );
+            assert_eq!(
+                stable_line(&dir, "stable_api 0.3.0", "User"),
+                Ok(()),
+                "{wire}"
+            );
+        }
+    }
 }

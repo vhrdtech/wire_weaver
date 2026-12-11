@@ -1786,12 +1786,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   snapshots directory](docs/evolution/snapshots.md#the-index-of-a-snapshots-directory), tests `wire_weaver_core`
   `introspect`, `wire_weaver_evolution` `a_hand_copied_snapshot_fails_the_check_until_saved`,
   `every_snapshot_directory_has_a_current_index`.
-- ✅ **EVO-99 Settings records stored only on a stable wire line** — `ww_settings` neither stores nor loads a record
-  of a settings group whose crate is on the design line `w0` or declares no wire version: `Settings::load` and
-  `Settings::persist` fail with `Error::WireLine`, which names the crate, its version and its wire version.
-  `#[derive(Settings)]` reads the line from the crate's `Cargo.toml` into `SettingsGroup::WIRE`. [Calls and stored
-  values](docs/evolution/versions.md#calls-and-stored-values), tests `ww_settings` `settings`
-  `a_group_on_the_design_line_is_never_stored`, `a_group_on_the_design_line_is_never_loaded`.
+- ✅ **EVO-99 Settings records stored only on a stable wire line** — `#[derive(Settings)]` reads the wire version
+  from the `Cargo.toml` of the crate it compiles in and refuses at compile time a group whose crate is on the design
+  line `w0` or declares no wire version; the error names the crate, its version and its wire version, and points at
+  [Calls and stored values](docs/evolution/versions.md#calls-and-stored-values). Tests `ww_settings_derive`
+  `a_group_on_the_design_line_is_refused`, `a_group_without_a_wire_version_is_refused`,
+  `a_group_on_a_stable_line_compiles`, `tests/derive_compile_fail` `settings_undeclared`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the
@@ -1802,7 +1802,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `#[derive(Settings)]` group (slots, retired slots, defaults as text), and `ww api check`, `ww api diff` and a crate's
   evolution test compare them slot by slot: a removed slot not retired, a retired slot reused or un-retired, or a type
   change the type can't take fails on `w1`; a changed default is a note. A crate on `w0` with settings groups is
-  refused by `ww api check` and `ww api save`, and `ww_settings` refuses its records at store time (EVO-99).
+  refused by `ww api check` and `ww api save`, and `#[derive(Settings)]` does not compile its groups (EVO-99).
   `docs/evolution/rules_settings.md`, `tests/settings_evolution`, `wire_weaver_evolution`
   `settings_groups_on_the_design_line_are_refused`.
 - ✅ **EVO-85 `RequestContext::forwarded_for`** · `v0.5` — A wire addition to `ww_client_server`, not a break: the

@@ -1,0 +1,5 @@
+error: settings group `User`: crate derive_compile_fail-tests 0.0.0 declares no wire version. A stored record outlives the build that wrote it, so the crate of a stored type declares `wire = "w1.0"` or later under `[package.metadata.wire_weaver]` in its Cargo.toml (docs/evolution/versions.md#calls-and-stored-values)
+ --> tests/ui/settings_undeclared.rs:3:12
+  |
+3 | pub struct User {
+  |            ^^^^

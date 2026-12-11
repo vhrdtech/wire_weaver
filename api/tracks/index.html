@@ -14908,8 +14908,8 @@
 <li><code>flags</code>: every item carries a <code>u32</code> flags word beside it, with a severity in its low bits that summaries OR
   together. Only points and spans take it; the macro refuses <code>#[track(series, flags)]</code> and <code>#[track(state, flags)]</code>.</li>
 <li>A <code>series</code> item is a number, a fixed-size <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> of numbers or a struct of numbers, nested. Each number is a
-  channel, and a <code>Fixed&lt;..&gt;</code> counts as its number. The macro refuses anything else: a bool, a string, a vector, an
-  enum, an option.</li>
+  channel, a <code>Fixed&lt;..&gt;</code> counts as its number, and a bool is a number of one bit. The macro refuses anything else: a
+  string, a vector, an enum, an option.</li>
 <li>A <code>state</code> item is any type. An item equal to the state in force changes nothing, so a writer writes only changes.
   A set of things present, such as the faces on screen, is one state item: each change of the set is one item, and
   how long one member stays is the stretch from the item that adds it to the one that drops it.</li>
@@ -15019,7 +15019,7 @@ the wire. Adding a name is compatible (<a href="../../evolution/rules_api/#attri
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796984024">wire_weaver 0.7.0 · fe2b99b · built 2026-12-11 10:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796984874">wire_weaver 0.7.0 · 9bc8b79 · built 2026-12-11 10:27 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

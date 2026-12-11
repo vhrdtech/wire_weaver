@@ -15093,10 +15093,12 @@ its slot:</p>
 </span></code></pre></div>
 <p><code>ww api save</code> refuses to save the snapshot until the error is fixed; <code>--force</code> saves it anyway. A group that is
 removed as a whole gets a warning, since its records stay in flash unread.</p>
-<p>On <code>w0</code>, the <a href="../versions/#w0-the-design-line">design line</a>, the checker shows the same differences as information.
-It warns that the crate has settings groups there, since a record one build stored may be misread by the next. Move
-the crate to <code>w1.0</code> before devices store its groups, as <a href="../versions/#calls-and-stored-values">Calls and stored values</a>
-explains.</p>
+<p>A crate on <code>w0</code>, the <a href="../versions/#w0-the-design-line">design line</a>, can't have settings groups. On <code>w0</code> a break
+needs no new line, so a record one build stored may be misread by the next. <code>ww api check</code> and <code>ww api save</code> refuse
+such a crate, and <code>#[derive(Settings)]</code> does not compile its groups. Declare <code>wire = "w1.0"</code> in the crate's
+<code>Cargo.toml</code> before its first record is written, as <a href="../versions/#calls-and-stored-values">Calls and stored values</a>
+explains. The same holds for a settings group defined in a firmware crate: the derive reads the wire version of the
+crate it is in.</p>
 <h2 id="the-stores-own-format">The store's own format<a class="headerlink" href="#the-stores-own-format" title="Permanent link">&para;</a></h2>
 <p>The record format and the layout of the store's pages are defined by <code>ww_settings</code> itself, not by your settings. A
 change to either is a breaking change of <code>ww_settings</code>. A firmware that finds a record in an unknown format leaves it
@@ -15200,7 +15202,7 @@ alone instead of overwriting it. The store then reports itself as read-only.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796984874">wire_weaver 0.7.0 · 9bc8b79 · built 2026-12-11 10:27 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797002213">wire_weaver 0.7.0 · 26300d3 · built 2026-12-11 15:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

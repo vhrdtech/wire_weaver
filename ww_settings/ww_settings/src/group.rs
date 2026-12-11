@@ -132,7 +132,7 @@ impl core::fmt::Display for Version {
 /// A settings group whose crate is on the design line `w0` or declares no wire version: its records are neither
 /// stored nor loaded (EVO-99). A record outlives the build that wrote it, and a later build of a `w0` crate may read
 /// it as another shape (docs/evolution/versions.md, "Calls and stored values").
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct WireLineError {
     /// Crate of the group, [SettingsGroup::CRATE].
@@ -153,6 +153,17 @@ impl WireLineError {
                 version: G::VERSION,
                 wire,
             }),
+        }
+    }
+}
+
+/// `WireLineError(design_api 0.3.0 w0.3)`, `None` for no wire version. A derived `Debug` escapes the crate name,
+/// which links core's Unicode tables (6 KB of flash on a Cortex-M0 firmware that `expect`s a load).
+impl core::fmt::Debug for WireLineError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self.wire {
+            Some(wire) => write!(f, "WireLineError({} {} {wire})", self.krate, self.version),
+            None => write!(f, "WireLineError({} {} None)", self.krate, self.version),
         }
     }
 }

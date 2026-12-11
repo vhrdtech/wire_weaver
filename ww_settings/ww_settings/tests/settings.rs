@@ -258,6 +258,11 @@ fn a_group_on_the_design_line_is_never_stored() {
             let (expected, text) = refused(wire);
             assert_eq!(error, expected);
             assert_eq!(error.to_string(), text);
+            let wire = wire.map_or("None".to_owned(), |w| w.to_string());
+            assert_eq!(
+                format!("{error:?}"),
+                format!("WireLineError(design_api 0.3.0 {wire})")
+            );
             assert_eq!(writes, 0, "nothing is written");
         }
     });

@@ -1154,21 +1154,22 @@ fn design_line_verdict(wire: Option<WireVersion>, what: &str) -> String {
 }
 
 /// The warnings for a crate at `crate_path` with a root on w0, the design line (EVO-41): one when it can be
-/// published, since others then build on an API that may still break without a new line.
+/// published, since others then build on an API that may still break without a new line. A crate with settings
+/// groups is refused (EVO-87): w0 is for calls only, and a stored record outlives the build that wrote it.
 fn design_line_warnings(crate_path: &Path, bundle: &ApiBundleOwned) -> Result<Vec<String>, String> {
     let own = bundle.crate_version(0).map_err(|e| e.to_string())?;
     let wire = bundle.wire.map_or("w0".to_string(), |w| w.to_string());
-    let mut warnings = vec![];
     if let Some(groups) = bundle.settings.as_ref().filter(|g| !g.is_empty()) {
         let names: Vec<String> = groups.iter().map(|g| g.def.qualified_name()).collect();
-        warnings.push(format!(
-            "{} has settings groups ({}) on {wire}, the design line: their slots are not checked there, and a record \
-             one build stored may be misread by the next; move to w1.0 before devices store them \
-             (docs/evolution/versions.md#calls-and-stored-values)",
+        return Err(format!(
+            "{} has settings groups ({}) on {wire}, the design line, which is for calls only: a record one build \
+             stored would be misread by the next, and ww_settings refuses to store or load it. Declare \
+             `wire = \"w1.0\"` in its Cargo.toml (docs/evolution/versions.md#calls-and-stored-values)",
             own.crate_id,
             names.join(", ")
         ));
     }
+    let mut warnings = vec![];
     if !wire_weaver_core::publishable(crate_path).map_err(|e| format!("{e:#}"))? {
         return Ok(warnings);
     }

@@ -7,6 +7,7 @@
 
 ### ⚠️ Breaking
 
+- `ww api check` and `ww api save` refuse a crate on w0 with settings groups instead of warning; declare w1.0 (EVO-87).
 - w0 (EVO-41): a source that differs from its own version's snapshot fails, and `require_current` needs that snapshot; other differences stay information.
 - w0 (EVO-41): `Check::save` keeps a preliminary snapshot, refreshed without a bump; `SaveStatus::DesignLine` is gone, `Comparison::stale` is new.
 - New `Rule::Track` (API-71): another `#[track]` layout or flags word, or a dimension dropped, breaks; a dimension added is compatible.

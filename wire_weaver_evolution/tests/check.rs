@@ -1320,32 +1320,27 @@ fn settings_slot_breaks_refuse_a_save() {
     assert_eq!(save_one(c.path(), true).status, SaveStatus::Saved);
 }
 
-/// Settings groups on w0 (EVO-87): a warning says their slots are not checked there, and a broken slot is
-/// information.
+/// Settings groups on w0 (EVO-87): `check` and `save` both refuse the crate, naming the groups, the rule and the fix.
 #[test]
-fn settings_groups_on_the_design_line_warn() {
+fn settings_groups_on_the_design_line_are_refused() {
     let design = API.replace("wire = \"w1.0\"", "wire = \"w0.3\"");
     let c = TestCrate::new("settings_design_line");
     c.write(
         "0.1.0",
         &with_settings(&design, "#[settings(retired(3))]", LED),
     );
-    let saved = save_one(c.path(), false);
-    assert_eq!(saved.status, SaveStatus::Saved);
-    let [warning] = saved.warnings.as_slice() else {
-        panic!("{:?}", saved.warnings)
-    };
-    has_all(
-        warning,
-        &[
-            "test_api has settings groups (User) on w0.3, the design line",
-            "move to w1.0 before devices store them",
-        ],
-    );
-    c.write("0.2.0", &with_settings(&design, "", LED));
-    let (outcome, verdict) = check(c.path(), false);
-    assert!(verdict.is_ok(), "{verdict:?}");
-    assert_eq!(outcome.warnings().len(), 1, "{:?}", outcome.warnings());
+    let expected = [
+        "test_api has settings groups (User) on w0.3, the design line, which is for calls only",
+        "ww_settings refuses to store or load it",
+        "Declare `wire = \"w1.0\"`",
+        "docs/evolution/versions.md#calls-and-stored-values",
+    ];
+    has_all(&Check::new(c.path()).save(false).unwrap_err(), &expected);
+    has_all(&Check::new(c.path()).save(true).unwrap_err(), &expected);
+    has_all(&Check::new(c.path()).run().unwrap_err(), &expected);
+    // the same crate on w1.0 saves
+    c.write("0.1.0", &with_settings(API, "#[settings(retired(3))]", LED));
+    assert_eq!(save_one(c.path(), false).status, SaveStatus::Saved);
 }
 
 /// A w0 root next to a released one in one crate (EVO-41): both get a snapshot, and breaks on the w0 root are

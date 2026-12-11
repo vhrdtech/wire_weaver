@@ -14977,7 +14977,7 @@
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>device:  2000 m(lbf·s)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>         2 lbf·s
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>in N·s:  8896443230521 p(N·s)
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>in N·s:  8896443230521 pN·s
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>in lb·s: 2000 m(lbf·s) can&#39;t be converted to lb avdp·s: dimension kg·m·s⁻¹ is not kg·s
 </span></code></pre></div>
 <p>An integer gets the largest <abbr title="International System of Units">SI</abbr> <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> that keeps it whole, and a float stays a float. A unit of another <a aria-describedby="vz-card-term-dimension-36ab23" class="vz-ref vz-term" data-vz-card="vz-card-term-dimension-36ab23" href="/glossary/#term-dimension">dimension</a> is an error. Python does the same:</p>
@@ -14989,7 +14989,7 @@
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;refused:&quot;</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>$ python quantities.py
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>8896443230521 p(N·s)
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>8896443230521 pN·s
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>refused: 2 lbf·s can&#39;t be converted to lb avdp·s: dimension kg·m·s⁻¹ is not kg·s
 </span></code></pre></div>
 <p>The device in [<code>tests/customary</code>] serves a <code>Fixed</code>, a <code>Quantity</code> and an <code>AnyQuantity</code> in lbf·s. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> shows the <code>Fixed</code> as <code>2000 m(lbf·s)</code> and converts it exactly. It refuses 4 N·s written into it, since that isn't a whole number of m(lbf·s).</p>
@@ -15088,7 +15088,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796967437">wire_weaver 0.7.0 · 0fa1b41 · built 2026-12-11 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796974262">wire_weaver 0.7.0 · 0f5267e · built 2026-12-11 07:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,7 +1,12 @@
 ## Unreleased
 
+### ⚠️ Breaking
+
+- `call::CallError::Common` holds a `CommonCall`; `call::Error::common` takes `impl Into<CommonCall>` (CLT-93).
+
 ### 🚀 Features
 
+- `call::CommonCall`: a common error with the text a client rendered from its detail (CLT-93).
 - `call::ItemSource`, `item_source`, `LocalItemSource`, `local_item_source`, `next_item`: the items a local trait's sink reads (CLT-76).
 - `Authorized` asks the hook about each item a local trait's sink reads, with the item as its payload, and drops a denied one (CLT-76).
 - `by_path` helpers that a generated `<Root>ByPath` decodes, calls and encodes with (CLT-90).

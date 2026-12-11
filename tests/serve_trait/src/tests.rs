@@ -152,7 +152,7 @@ async fn the_traits_errors_reach_the_client() {
     );
     assert!(matches!(
         fail(How::Busy).await,
-        CallError::Common(CommonErrorOwned::Busy)
+        CallError::Common(c) if *c.common() == CommonErrorOwned::Busy
     ));
 }
 

@@ -14,7 +14,27 @@ use ww_error::{CommonErrorOwned, RawCommonErrorOwned, RawDetailOwned};
 /// the variant's doc line instead of the detail's bytes. `None` from the function means the bytes are not a `D`
 /// this host reads: the bytes are shown then.
 #[derive(Clone)]
-pub struct DetailRenderer(Arc<RenderFn>);
+pub struct DetailRenderer {
+    render: Arc<RenderFn>,
+    /// The detail type as introspection data has it, for a renderer made from a bundle.
+    dynamic: Option<Arc<DetailType>>,
+}
+
+/// A device's detail type as introspection data describes it: what a dynamic client decodes a detail's bytes with.
+#[derive(Debug)]
+struct DetailType {
+    ty: ww_self::TypeOwned,
+    bundle: Arc<ww_self::ApiBundleOwned>,
+}
+
+/// A typed detail decoded by the type from introspection data (CLT-93): the value, and what shows it to a program,
+/// e.g. Python converts it with `ty` and `bundle`.
+#[derive(Clone, Debug)]
+pub struct DetailValue {
+    pub value: ww_self::ValueOwned,
+    pub ty: ww_self::TypeOwned,
+    pub bundle: Arc<ww_self::ApiBundleOwned>,
+}
 
 /// The function of a [DetailRenderer]: the detail's text, `None` when its bytes are not of the renderer's type.
 type RenderFn = dyn Fn(&RawDetailOwned) -> Option<String> + Send + Sync;
@@ -27,12 +47,51 @@ impl DetailRenderer {
 
     /// A renderer of any other kind, e.g. one that reads the detail with the type from introspection data.
     pub fn new(f: impl Fn(&RawDetailOwned) -> Option<String> + Send + Sync + 'static) -> Self {
-        DetailRenderer(Arc::new(f))
+        DetailRenderer {
+            render: Arc::new(f),
+            dynamic: None,
+        }
+    }
+
+    /// The renderer of the detail type `bundle` declares (`ApiBundle::detail`), read through introspection data: the
+    /// variant's doc line, with a nested enum field by its own (the variant's name where the bundle has no docs).
+    /// `None` when the bundle declares none.
+    pub fn from_bundle(bundle: &Arc<ww_self::ApiBundleOwned>) -> Option<Self> {
+        let ty = bundle.detail.clone()?;
+        let detail = Arc::new(DetailType {
+            ty,
+            bundle: bundle.clone(),
+        });
+        let read = detail.clone();
+        let mut renderer = Self::new(move |raw| {
+            let DetailType { ty, bundle } = &*read;
+            let value = ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, ty, bundle).ok()?;
+            // a device sending its introspection data without docs has no doc lines: the variant's name then
+            value.doc_message(ty, bundle).or(match value {
+                ww_self::ValueOwned::Enum { variant, .. } => Some(variant),
+                _ => None,
+            })
+        });
+        renderer.dynamic = Some(detail);
+        Some(renderer)
+    }
+
+    /// The value of `raw` read with the detail type from introspection data: `None` for a renderer made from a
+    /// Rust type, and for bytes that are not of the type.
+    pub fn decode(&self, raw: &RawDetailOwned) -> Option<DetailValue> {
+        let detail = self.dynamic.as_ref()?;
+        let value =
+            ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, &detail.ty, &detail.bundle).ok()?;
+        Some(DetailValue {
+            value,
+            ty: detail.ty.clone(),
+            bundle: detail.bundle.clone(),
+        })
     }
 
     /// The text of `raw`, `None` when the bytes are not a detail this renderer reads.
     pub fn render(&self, raw: &RawDetailOwned) -> Option<String> {
-        (self.0)(raw)
+        (self.render)(raw)
     }
 }
 
@@ -46,19 +105,49 @@ impl Debug for DetailRenderer {
 /// a mounted API's at its slot (CLT-84). Shared by a Commander, its clones and views, and the event loop.
 #[derive(Debug, Default)]
 pub struct DetailRenderers {
-    /// `None`: the API at that prefix has no renderer, and doesn't take a shorter prefix's either.
-    by_prefix: RwLock<Vec<(Vec<ResourceIndex>, Option<DetailRenderer>)>>,
+    /// An API at a prefix with no renderer doesn't take a shorter prefix's either.
+    by_prefix: RwLock<Vec<(Vec<ResourceIndex>, Renderers)>>,
+}
+
+/// The renderers of one API: the client's, made at build time, wins over the one read from the device's introspection
+/// data (CLT-93).
+#[derive(Debug, Default)]
+struct Renderers {
+    client: Option<DetailRenderer>,
+    device: Option<DetailRenderer>,
+}
+
+impl Renderers {
+    fn get(&self) -> Option<DetailRenderer> {
+        self.client.clone().or_else(|| self.device.clone())
+    }
 }
 
 impl DetailRenderers {
     /// Renders the details of requests under `prefix` with `renderer`, or shows their bytes when `None`.
     pub(crate) fn set(&self, prefix: &[ResourceIndex], renderer: Option<DetailRenderer>) {
+        self.update(prefix, |r| r.client = renderer);
+    }
+
+    /// Renders the details of requests under `prefix` with `renderer`, read from the introspection data of the API
+    /// there, unless the client has its own ([Self::set]).
+    pub(crate) fn set_device(&self, prefix: &[ResourceIndex], renderer: Option<DetailRenderer>) {
+        self.update(prefix, |r| r.device = renderer);
+    }
+
+    fn update(&self, prefix: &[ResourceIndex], change: impl FnOnce(&mut Renderers)) {
         let mut by_prefix = self
             .by_prefix
             .write()
             .expect("a renderer lookup does not panic");
-        by_prefix.retain(|(p, _)| p != prefix);
-        by_prefix.push((prefix.to_vec(), renderer));
+        match by_prefix.iter_mut().find(|(p, _)| p == prefix) {
+            Some((_, r)) => change(r),
+            None => {
+                let mut r = Renderers::default();
+                change(&mut r);
+                by_prefix.push((prefix.to_vec(), r));
+            }
+        }
     }
 
     /// Whether any API of the connection has a renderer: without one, requests are not looked up.
@@ -67,7 +156,7 @@ impl DetailRenderers {
             .read()
             .expect("a renderer registration does not panic")
             .iter()
-            .any(|(_, r)| r.is_some())
+            .any(|(_, r)| r.get().is_some())
     }
 
     /// The renderer of a request on `path`: the longest prefix's. A trait path (API-20) is the connected device's.
@@ -81,7 +170,7 @@ impl DetailRenderers {
                 .iter()
                 .filter(|(p, _)| under(p))
                 .max_by_key(|(p, _)| p.len())
-                .and_then(|(_, r)| r.clone())
+                .and_then(|(_, r)| r.get())
         };
         match path {
             PathKind::Absolute { path } => longest(&|prefix| {
@@ -153,6 +242,17 @@ impl CommonReply {
     /// The protocol's error the common error came in.
     pub fn to_remote(&self) -> ErrorOwned {
         ErrorOwned::new(self.err_seq, ErrorKindOwned::Common(self.common.clone()))
+    }
+
+    /// A typed detail of this error as a value of the device's detail type, when the client read the type from
+    /// introspection data (CLT-93).
+    pub fn decode_detail(&self, raw: &RawDetailOwned) -> Option<DetailValue> {
+        self.renderer.as_ref()?.decode(raw)
+    }
+
+    /// The common error for a local trait's light error, with the text of its detail (CLT-93).
+    pub fn to_call(&self) -> wire_weaver::call::CommonCall {
+        wire_weaver::call::CommonCall::rendered(self.common.clone(), self.to_string())
     }
 
     /// The common error alone.

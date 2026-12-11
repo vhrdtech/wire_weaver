@@ -838,8 +838,13 @@ fn field_names(defs: &[FieldOwned]) -> String {
 
 /// A common error (STD-16) as `RemoteError.common` shows it: a unit variant as its name, one with fields as
 /// `{"Name": {"field": value}}`, the shape every enum value has in Python. A text detail is a `str`, a typed one
-/// the `bytes` of its value.
-pub(crate) fn common_to_py(py: Python<'_>, c: &ww_error::RawCommonErrorOwned) -> Py<PyAny> {
+/// its value of the device's detail type, as every enum value (`"Leds"`, `{"Held": {"by": ..}}`), or the `bytes` of
+/// it when the device declares no detail type or its bytes are not of it (CLT-93).
+pub(crate) fn common_to_py(
+    py: Python<'_>,
+    c: &ww_error::RawCommonErrorOwned,
+    reply: Option<&wire_weaver_client::CommonReply>,
+) -> Py<PyAny> {
     use pyo3::IntoPyObjectExt;
     use ww_error::CommonErrorOwned as C;
     let unit = |name: &str| PyString::new(py, name).into_any().unbind();
@@ -855,7 +860,11 @@ pub(crate) fn common_to_py(py: Python<'_>, c: &ww_error::RawCommonErrorOwned) ->
     };
     let s = |d: &ww_error::DetailOwned<ww_error::RawDetailOwned>| match d {
         ww_error::DetailOwned::Text(text) => PyString::new(py, text).into_any().unbind(),
-        ww_error::DetailOwned::Typed(raw) => PyBytes::new(py, &raw.0).into_any().unbind(),
+        ww_error::DetailOwned::Typed(raw) => reply
+            .and_then(|r| r.decode_detail(raw))
+            .and_then(|d| to_py(py, &d.value, &d.ty, &d.bundle).ok())
+            .map(Bound::unbind)
+            .unwrap_or_else(|| PyBytes::new(py, &raw.0).into_any().unbind()),
     };
     match c {
         C::Unsupported => unit("Unsupported"),

@@ -38,6 +38,7 @@ pub(crate) fn render_with_values(
     };
     printer.header();
     printer.visit_api_level(&bundle.root);
+    printer.detail();
     printer.out
 }
 
@@ -193,6 +194,24 @@ impl TreePrinter<'_> {
             });
         }
         self.doc_lines(&lines);
+    }
+
+    /// The type of the device's common-error details with its variants, after the tree (CLT-93): what `InUse { by }`
+    /// and the like can say. Nothing for a device without one.
+    fn detail(&mut self) {
+        let Some(detail) = &self.bundle.detail else {
+            return;
+        };
+        _ = write!(
+            self.out,
+            "{} ",
+            style("common error detail").true_color(0xCF, 0x8E, 0x6D)
+        );
+        match detail.get_in_line(self.bundle) {
+            Ok(TypeOwned::Enum(item_enum)) => self.item_enum(item_enum),
+            Ok(TypeOwned::Struct(item_struct)) => self.item_struct(item_struct),
+            _ => _ = writeln!(self.out, "{}", self.ty(detail)),
+        }
     }
 
     fn header(&mut self) {
@@ -710,6 +729,29 @@ trait Dissector keyed_api@0.1.0
 └─ 4 keyed detector_keys: detector by DetectorName
 ";
         assert_eq!(tree, expected);
+    }
+
+    /// A root with a detail type shows it after the tree, with its variants (CLT-93).
+    #[test]
+    fn renders_the_common_error_detail() {
+        console::set_colors_enabled(false);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/common_detail_api");
+        let bundle = wire_weaver_core::load(&path, Some("Board".into()), false).unwrap();
+        let tree = render(&bundle, false);
+        let detail = tree
+            .split_once("common error detail ")
+            .unwrap_or_else(|| panic!("{tree}"))
+            .1;
+        assert!(
+            detail.starts_with("enum common_detail_api::Holder"),
+            "{tree}"
+        );
+        assert!(
+            detail.contains("Leds") && detail.contains("Console"),
+            "{tree}"
+        );
+        // a root without one has no section
+        assert!(!render(&traits_api(), false).contains("common error detail"));
     }
 
     #[test]

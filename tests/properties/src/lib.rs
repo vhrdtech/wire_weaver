@@ -550,8 +550,8 @@ mod tests {
             .unwrap();
         assert_eq!(x.unwrap(), 0xAA);
         assert!(matches!(
-            absent.unwrap_err().kind,
-            ErrorKindOwned::Unimplemented
+            absent.unwrap_err(),
+            Error::RemoteError(e) if matches!(e.kind, ErrorKindOwned::Unimplemented)
         ));
 
         // N > 2 (CLT-15): any number of resources, not just a 2-tuple
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(r[0].as_ref().unwrap(), &99);
         assert_eq!(r[1].as_ref().unwrap(), &40);
         assert!(
-            matches!(&r[2], Err(e) if matches!(e.kind, ErrorKindOwned::BadIndex)),
+            matches!(&r[2], Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::BadIndex)),
             "{r:?}"
         );
     }

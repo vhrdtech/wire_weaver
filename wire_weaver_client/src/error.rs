@@ -394,6 +394,18 @@ impl Error {
         }
     }
 
+    /// The error of one item of a multi request (CLT-15) the device answered with `error`: [Error::Common] with its
+    /// typed detail rendered by `renderer` (CLT-93), any other kind as [Error::RemoteError].
+    pub(crate) fn from_item(
+        error: ww_client_server::ErrorOwned,
+        renderer: Option<crate::DetailRenderer>,
+    ) -> Error {
+        match CommonReply::new(error, renderer) {
+            Ok(common) => Error::Common(common),
+            Err(error) => Error::RemoteError(error),
+        }
+    }
+
     /// Why the server's authorization hook denied the request (SRV-94), when it said ([ErrorKindOwned::Denied]): the
     /// server's text, to escape before a terminal shows it.
     pub fn deny_reason(&self) -> Option<&str> {
@@ -490,6 +502,9 @@ impl Error {
 /// ([deny_reason](wire_weaver::call::Error::deny_reason)).
 impl From<Error> for wire_weaver::call::Error {
     fn from(e: Error) -> Self {
+        if let Error::Common(c) = &e {
+            return wire_weaver::call::Error::common(c.to_call());
+        }
         if let Some(c) = e.common() {
             return wire_weaver::call::Error::common(c.clone());
         }
@@ -513,7 +528,7 @@ impl<E> From<CallError<E>> for wire_weaver::call::CallError<E> {
     fn from(e: CallError<E>) -> Self {
         match e {
             CallError::Device(e) => wire_weaver::call::CallError::Api(e),
-            CallError::Common(c) => wire_weaver::call::CallError::Common(c.into_common()),
+            CallError::Common(c) => wire_weaver::call::CallError::Common(c.to_call()),
             CallError::Unimplemented { resource } => wire_weaver::call::CallError::Unimplemented(
                 Some(format!("'{resource}' is not implemented by the device").into()),
             ),

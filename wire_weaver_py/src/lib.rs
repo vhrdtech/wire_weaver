@@ -58,8 +58,9 @@ create_exception!(
 pub(crate) fn client_err(e: Error) -> PyErr {
     match e {
         Error::Timeout => PyTimeoutError::new_err("no response from device"),
+        Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
-            Some(c) => Python::attach(|py| common_error(py, c)),
+            Some(c) => Python::attach(|py| common_error(py, &c.clone().into())),
             None => WireWeaverError::new_err(err_msg(e)),
         },
     }
@@ -67,12 +68,13 @@ pub(crate) fn client_err(e: Error) -> PyErr {
 
 /// `RemoteError` for a common error (STD-16) of an item without an error type of its own: the error in `common`
 /// (`"Busy"`, `{"InUse": {"by": "USART2"}}`), `value` is `None`, the message its text.
-pub(crate) fn common_error(py: Python<'_>, c: &ww_error::RawCommonErrorOwned) -> PyErr {
-    let err = RemoteError::new_err(c.to_string());
+pub(crate) fn common_error(py: Python<'_>, reply: &wire_weaver_client::CommonReply) -> PyErr {
+    let c = reply.common();
+    let err = RemoteError::new_err(reply.to_string());
     let value = err.value(py);
     // `setattr` on a freshly made exception can't fail
     _ = value.setattr("value", py.None());
-    _ = value.setattr("common", convert::common_to_py(py, c));
+    _ = value.setattr("common", convert::common_to_py(py, c, Some(reply)));
     err
 }
 

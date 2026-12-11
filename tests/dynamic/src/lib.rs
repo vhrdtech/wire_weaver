@@ -1306,15 +1306,13 @@ mod tests {
             .unwrap();
         assert_eq!(r[0].as_ref().unwrap(), &num(N::F32(0.5)));
         assert!(
-            matches!(&r[1], Err(e) if matches!(e.kind, ErrorKindOwned::BadIndex)),
+            matches!(&r[1], Err(wire_weaver_client::Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::BadIndex)),
             "{r:?}"
         );
     }
 
     /// Unwraps every item of a multi-request answer, panicking with the error on the first one that failed.
-    fn unwrap_all<T: std::fmt::Debug>(
-        items: Vec<Result<T, ww_client_server::ErrorOwned>>,
-    ) -> Vec<T> {
+    fn unwrap_all<T: std::fmt::Debug>(items: Vec<Result<T, wire_weaver_client::Error>>) -> Vec<T> {
         items
             .into_iter()
             .map(|r| r.unwrap_or_else(|e| panic!("{e:?}")))

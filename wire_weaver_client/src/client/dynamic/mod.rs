@@ -975,11 +975,12 @@ impl DynResource {
         cmd: &Commander,
         multi_idx: MultiIndexOwned,
         child: Option<&str>,
-    ) -> Result<Vec<Result<ValueOwned, ErrorOwned>>, Error> {
+    ) -> Result<Vec<Result<ValueOwned, Error>>, Error> {
         let path = self.array_path()?;
         let (in_each_array_id, ty) = self.array_property(child)?;
         let ty = ty.clone();
         let count = multi_idx.len();
+        let renderer = cmd.transport().detail_renderer_at(&path);
         let bytes = crate::client::multi::send_multi(
             cmd.transport(),
             path,
@@ -990,7 +991,8 @@ impl DynResource {
             None,
         )
         .await?;
-        self.decode_dyn_items(&bytes, count, &ty)
+        let items = self.decode_dyn_items(&bytes, count, &ty)?;
+        Ok(crate::client::multi::render_items(items, renderer))
     }
 
     /// Write the same property (or flat array element) across an array (CLT-15): see [Self::multi_read].
@@ -1001,12 +1003,13 @@ impl DynResource {
         multi_idx: MultiIndexOwned,
         child: Option<&str>,
         values: DynMultiValue<'_>,
-    ) -> Result<Vec<Result<(), ErrorOwned>>, Error> {
+    ) -> Result<Vec<Result<(), Error>>, Error> {
         let path = self.array_path()?;
         let (in_each_array_id, ty) = self.array_property(child)?;
         let count = multi_idx.len();
         let multi_data =
             crate::client::multi::merge_args(values.encode(ty, &self.bundle, count)?)?;
+        let renderer = cmd.transport().detail_renderer_at(&path);
         let bytes = crate::client::multi::send_multi(
             cmd.transport(),
             path,
@@ -1018,7 +1021,8 @@ impl DynResource {
             None,
         )
         .await?;
-        crate::client::multi::decode_items(&bytes, count)
+        let items = crate::client::multi::decode_items(&bytes, count)?;
+        Ok(crate::client::multi::render_items(items, renderer))
     }
 
     /// Call the same method across an array (CLT-15): see [Self::multi_read]. `args` gives one argument list for
@@ -1030,7 +1034,7 @@ impl DynResource {
         multi_idx: MultiIndexOwned,
         child: Option<&str>,
         args: DynMultiArgs<'_>,
-    ) -> Result<Vec<Result<Option<ValueOwned>, ErrorOwned>>, Error> {
+    ) -> Result<Vec<Result<Option<ValueOwned>, Error>>, Error> {
         let path = self.array_path()?;
         let (in_each_array_id, defs, return_ty) = self.array_method(child)?;
         let defs = defs.to_vec();
@@ -1038,6 +1042,7 @@ impl DynResource {
         let count = multi_idx.len();
         let multi_args =
             crate::client::multi::merge_args(args.encode(&defs, &self.bundle, count)?)?;
+        let renderer = cmd.transport().detail_renderer_at(&path);
         let bytes = crate::client::multi::send_multi(
             cmd.transport(),
             path,
@@ -1052,11 +1057,15 @@ impl DynResource {
         match &return_ty {
             Some(ty) => {
                 let values = self.decode_dyn_items(&bytes, count, ty)?;
+                let values = crate::client::multi::render_items(values, renderer);
                 Ok(values.into_iter().map(|r| r.map(Some)).collect())
             }
             // no return type: every item is just an error flag with nothing on the Ok side
-            None => crate::client::multi::decode_items::<()>(&bytes, count)
-                .map(|v| v.into_iter().map(|r| r.map(|()| None)).collect()),
+            None => {
+                let items = crate::client::multi::decode_items::<()>(&bytes, count)?;
+                let items = crate::client::multi::render_items(items, renderer);
+                Ok(items.into_iter().map(|r| r.map(|()| None)).collect())
+            }
         }
     }
 

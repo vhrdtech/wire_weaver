@@ -2,7 +2,7 @@
 
 ### 🚀 Features
 
-- A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98).
+- A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98); `RemoteError.common` has a typed detail as its enum value when the device declares its type (CLT-93).
 - A `RawUnsized` value is also accepted as a hex `str`, as `ww_json` writes it, or a list of ints (SRV-98).
 - `connect(websocket_url="ws://...")` connects to a device over WebSocket, such as a simulated one (CLT-85).
 - The API tree shows mount slots (SRV-76).

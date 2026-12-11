@@ -6,8 +6,8 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
+use ww_client_server::PathKindOwned;
 use ww_client_server::ResourceIndex;
-use ww_client_server::{ErrorOwned, PathKindOwned};
 
 /// Self-contained struct containing all necessary information needed to perform a call:
 /// * TX ends towards transport and dispatcher event loops
@@ -241,10 +241,10 @@ impl<T, E> PreparedCall<T, E> {
     }
 }
 
-/// A method without `Result`: each index of a multi call answers `Result<T, ErrorOwned>`.
+/// A method without `Result`: each index of a multi call answers `Result<T, Error>`, as its single call does.
 impl<T: DeserializeShrinkWrapOwned> CallPath for PreparedCall<T, Error> {
     type Item = T;
-    type Output = Result<T, ErrorOwned>;
+    type Output = Result<T, Error>;
 
     fn absolute_path(&self) -> Option<Vec<ResourceIndex>> {
         self.multi_absolute_path()
@@ -258,7 +258,7 @@ impl<T: DeserializeShrinkWrapOwned> CallPath for PreparedCall<T, Error> {
         self.transport_cmd_tx.clone()
     }
 
-    fn output(&self, item: Result<T, ErrorOwned>) -> Self::Output {
+    fn output(&self, item: Result<T, Error>) -> Self::Output {
         item
     }
 }
@@ -286,11 +286,11 @@ where
         self.transport_cmd_tx.clone()
     }
 
-    fn output(&self, item: Result<Result<T, D>, ErrorOwned>) -> Self::Output {
+    fn output(&self, item: Result<Result<T, D>, Error>) -> Self::Output {
         let result = match item {
             Ok(Ok(value)) => Ok(value),
             Ok(Err(e)) => Err(CallError::Device(e)),
-            Err(e) => Err(CallError::from_client(Error::RemoteError(e), self.resource)),
+            Err(e) => Err(CallError::from_client(e, self.resource)),
         };
         check_error_list(result, self.error_list.as_ref(), self.resource)
     }

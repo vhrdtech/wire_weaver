@@ -205,7 +205,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   can say which part holds a resource. Handlers, `serve_trait` servers and the scaffold return common errors of
   `Holder`, the generated client prints a detail's doc line ("In use by the LEDs") and decodes it with
   `typed::<Holder>()`, and the checker treats declaring, changing and removing the type by its own rules. The
-  dynamic client, `ww` and Python are CLT-93. Test pair `tests/common_detail_api`, `tests/common_detail`;
+  dynamic client, `ww` and Python do too (CLT-93). Test pair `tests/common_detail_api`, `tests/common_detail`;
   [rules](docs/evolution/rules_api.md#the-common-error-detail-type).
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
@@ -1065,11 +1065,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
   path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
   [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
-- 📋 **CLT-93 Typed common-error details in every client** · `v0.5` — Only the generated client prints a typed
-  detail's doc line (API-80). The dynamic client, `ww` and Python show its bytes, and so do a multi-request's items
-  and a local trait's `call::CallError`, though `typed::<D>()` decodes them. Done looks like each of them decoding the
-  detail with the bundle's (or a mounted bundle's) detail type: `ww api tree` names the type, `ww call` prints the
-  text, Python's `RemoteError.common` adds the value.
+- ✅ **CLT-93 Typed common-error details in every client** · `v0.5` — The dynamic client, `ww call`, Python and a
+  multi-request's items print a typed detail's doc line, decoded with the device bundle's (or a mounted bundle's)
+  detail type; `wire_weaver::call::CallError` carries the rendered text (`CommonCall`). `ww api tree` names the
+  type, Python's `RemoteError.common` holds the value. Pointers: `tests/common_detail`.
 - 📋 **CLT-88 Counted and reliable streams by path** — `ByPath` opens plain streams only; a counted or reliable one
   is refused `Unimplemented`. Done looks like `PathOp::Open` answering positions and a resume cursor, as
   `PositionedStream` has them, for mount slot views and the dispatch by path.

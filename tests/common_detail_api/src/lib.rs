@@ -8,6 +8,13 @@ use ww_api::prelude::*;
 #[ww_api_root(detail = Holder)]
 trait Board {
     ww_impl!(led: Led);
+
+    #[effect(actuate)]
+    /// Takes the LEDs for a session; refused while another holds them.
+    fn claim() -> Result<(), LedError>;
+    #[effect(actuate)]
+    /// Takes every LED; refused while another holds them.
+    fn claim_all();
 }
 // --8<-- [end:root]
 

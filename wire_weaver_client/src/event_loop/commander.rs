@@ -125,6 +125,8 @@ pub struct TransportCommander {
     /// Path of the API root: a mount view's prefix (CLT-84), empty for the device's own API. Introspection data is
     /// asked for there.
     pub(crate) root: Arc<[ResourceIndex]>,
+    /// The Commander's [DetailRenderers], for the items of multi requests (CLT-93).
+    detail_renderers: Arc<DetailRenderers>,
 }
 
 /// A [TransportCommander] that doesn't keep the event loop's command channel open: the connection's
@@ -139,6 +141,7 @@ pub(crate) struct WeakTransport {
     keys: KeyCaches,
     observes: ObserveRegistry,
     root: Arc<[ResourceIndex]>,
+    detail_renderers: Arc<DetailRenderers>,
 }
 
 impl WeakTransport {
@@ -153,6 +156,7 @@ impl WeakTransport {
             observes: self.observes.clone(),
             trace: None,
             root: self.root.clone(),
+            detail_renderers: self.detail_renderers.clone(),
         })
     }
 }
@@ -490,6 +494,7 @@ impl Commander {
             observes: self.observes.clone(),
             trace: None,
             root: self.prefix.clone(),
+            detail_renderers: self.detail_renderers.clone(),
         }
     }
 
@@ -1383,6 +1388,14 @@ impl Commander {
 
     /// Replaces the device facts for this Commander and every clone of it.
     pub(crate) fn publish(&self, facts: DeviceFacts) {
+        // the device's own detail type, for a client that doesn't know it at build time (CLT-93)
+        self.detail_renderers.set_device(
+            &self.prefix,
+            facts
+                .device_introspect
+                .as_ref()
+                .and_then(|b| crate::DetailRenderer::from_bundle(&b.api_bundle)),
+        );
         *self.facts.write_locked() = Arc::new(facts);
     }
 
@@ -1741,6 +1754,16 @@ impl Drop for Answer {
 }
 
 impl TransportCommander {
+    /// The renderer of the typed common-error details of the API at `path` (API-80, CLT-93), for the items of a
+    /// multi request: it is answered as one, so its items carry no path of their own.
+    pub(crate) fn detail_renderer_at(
+        &self,
+        path: &[ResourceIndex],
+    ) -> Option<crate::DetailRenderer> {
+        self.detail_renderers
+            .for_path(&ww_client_server::PathKind::absolute(path))
+    }
+
     /// Wait for the answer `rx` brings, see [Answer].
     pub(crate) fn answer(&self, rx: ResponseReceiver) -> Answer {
         Answer {
@@ -1782,6 +1805,7 @@ impl TransportCommander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             root: self.root.clone(),
+            detail_renderers: self.detail_renderers.clone(),
         }
     }
 

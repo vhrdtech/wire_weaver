@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).
 - A common error arrives as `Error::Common` and `CallError::Common(CommonReply)`, not `RemoteError`; `ClientLine` has a `detail` field (API-80).
 - `common()` gives `RawCommonErrorOwned`; `typed::<D>()` decodes a typed detail (SRV-98).
 - Device bundles are `.swb` files found through the resolver (INT-22); `load_by_hash` takes a `&Resolver`, old `.ron` cache files are ignored.
@@ -33,6 +34,7 @@
 
 ### 🚀 Features
 
+- The dynamic client decodes a common error's detail with the device bundle's `detail` type: `DetailRenderer::from_bundle`, `CommonReply::decode_detail`, `DetailValue` (CLT-93).
 - `DetailRenderer`, `ClientConfig::detail_renderer`: `Display` of a common error prints its typed detail's doc line (API-80).
 - A device with introspection off is understood from a bundle found by hash in embedded sets, crates or the cache (INT-22).
 - `Commander` and `MountView` implement `MountBackend`: they fill a local trait's mount slot (CLT-87).

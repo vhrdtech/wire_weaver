@@ -2748,7 +2748,7 @@ fn handle_method(
                 let output: Result<#ok_ty, #err_ty> = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
-                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es, &c.as_raw()),
+                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es, &c),
                 };
             },
         ),
@@ -2757,7 +2757,7 @@ fn handle_method(
             quote! {
                 let output: #output_ty = match output {
                     Ok(value) => value,
-                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es, &c.as_raw()),
+                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es, &c),
                 };
             },
         ),
@@ -2832,13 +2832,13 @@ fn handle_property(
                         __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
                         WrAction::WrittenErr
                     }
-                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c.as_raw()),
+                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),
                 }
             }
         })
         .unwrap_or(quote! {
             let common: wire_weaver::CommonError<'_ #detail> = user_err;
-            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common.as_raw())
+            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common)
         });
     let property_model_pick = cx
         .property_model
@@ -3395,7 +3395,7 @@ fn handle_stream_fn(
                 let output: #enforce_ty = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
-                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
+                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
                 };
             },
         ),
@@ -3404,7 +3404,7 @@ fn handle_stream_fn(
             quote! {
                 let output: #enforce_ty = match output {
                     Ok(value) => value,
-                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
+                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
                 };
             },
         ),
@@ -3694,7 +3694,7 @@ fn trait_positioned_dispatch(
             let output: #enforce_ty = match output {
                 Ok(value) => Ok(value),
                 Err(wire_weaver::Error::Api(e)) => Err(e),
-                Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
+                Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
             };
         },
         None => quote! { let output: () = output; },

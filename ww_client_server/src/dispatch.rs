@@ -139,16 +139,16 @@ impl<D: WriteDetail + SerializeShrinkWrap> DetailType for D {}
 /// A handler's common error as the reply, written where the reply starts: one copy for every item of a firmware,
 /// whatever its types.
 #[inline(never)]
-pub fn common_error<const MULTI: bool>(
+pub fn common_error<const MULTI: bool, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
     err_seq: u32,
-    error: &RawCommonError<'_>,
+    error: &CommonError<'_, D>,
 ) -> WrAction {
     write_error_at(
         wr,
         &d.before,
-        &Error::new(err_seq, ErrorKind::Common(error.clone())),
+        &Error::new(err_seq, ErrorKind::Common(error.as_raw())),
     )
 }
 
@@ -368,7 +368,7 @@ pub fn reply_call<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType>(
         RpcResult::Ready(Ok(output)) => {
             reply_output(wr, d, ErasedValue::new(&output), is_unsized::<T>())
         }
-        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::method::HANDLER, &e.as_raw()),
+        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::method::HANDLER, &e),
         RpcResult::Deferred => WrAction::Deferred,
         RpcResult::Unimplemented => unimplemented_call(wr, d),
         RpcResult::Failed(f) => failed(wr, d, err_seq::method::HANDLER, &f),
@@ -395,7 +395,7 @@ pub fn reply_call_result<
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::method::HANDLER, &c.as_raw());
+                    return common_error(wr, d, err_seq::method::HANDLER, &c);
                 }
             };
             reply_output(
@@ -471,7 +471,7 @@ pub fn reply_get<
             write_user_error(wr, d, ErasedValue::new(&user_err), is_unsized::<E>())
         }
         GetResult::GetError(HandlerError::Common(c)) => {
-            common_error(wr, d, err_seq::property::HANDLER, &c.as_raw())
+            common_error(wr, d, err_seq::property::HANDLER, &c)
         }
         GetResult::Unimplemented => unimplemented_property(wr, d),
         GetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
@@ -487,7 +487,7 @@ pub fn reply_get_common<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType
 ) -> WrAction {
     match result {
         GetResult::Value(value) => reply_value(wr, d, &value, err_seq::property::VALUE),
-        GetResult::GetError(c) => common_error(wr, d, err_seq::property::HANDLER, &c.as_raw()),
+        GetResult::GetError(c) => common_error(wr, d, err_seq::property::HANDLER, &c),
         GetResult::Unimplemented => unimplemented_property(wr, d),
         GetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
     }
@@ -508,7 +508,7 @@ pub fn reply_set<const MULTI: bool, E: SerializeShrinkWrap, D: DetailType>(
             write_user_error(wr, d, ErasedValue::new(&user_err), is_unsized::<E>())
         }
         SetResult::SetError(HandlerError::Common(c)) => {
-            common_error(wr, d, err_seq::property::HANDLER, &c.as_raw())
+            common_error(wr, d, err_seq::property::HANDLER, &c)
         }
         SetResult::Unimplemented => unimplemented_property(wr, d),
         SetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
@@ -745,7 +745,7 @@ pub fn reply_open_plain<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType
 ) -> WrAction {
     match result {
         RpcResult::Ready(Ok(output)) => reply_opened_plain(wr, d, ErasedValue::new(&output)),
-        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::stream::OPEN, &e.as_raw()),
+        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::stream::OPEN, &e),
         RpcResult::Deferred => refuse_open(wr, d, ErrorKindDiscriminants::OperationNotSupported),
         RpcResult::Unimplemented => refuse_open(wr, d, ErrorKindDiscriminants::Unimplemented),
         RpcResult::Failed(f) => failed(wr, d, err_seq::stream::OPEN, &f),
@@ -771,7 +771,7 @@ pub fn reply_open_plain_result<
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::stream::OPEN, &c.as_raw());
+                    return common_error(wr, d, err_seq::stream::OPEN, &c);
                 }
             };
             reply_opened_plain(wr, d, ErasedValue::new(&output))

@@ -38,10 +38,12 @@ uper = "uper"
 # a short git commit hash after the word "commit" (docs/generated/measured/commit.txt): "commit 15ba3c20" tokenizes
 # as "ba", a false positive for "by"/"be"
 # frames printed as hex bytes in the book's generated outputs (docs/generated/link_tour/): "00 ba 02 03"
+# an API hash in `ww introspect` outputs (docs/generated/*/introspect.txt): "api hash: d75d6bd0daa8ede1"
 extend-ignore-re = [
     "\"(bytes|shape|with_docs)\": \"[0-9a-f ]*\"",
     "`[0-9a-f]{16}`",
     "commit [0-9a-f]{6,40}\\b",
+    "api hash: [0-9a-f]{16}\\b",
     "\\b(?:[0-9a-f]{2} ){3,}[0-9a-f]{2}\\b",
 ]
 extend-ignore-identifiers-re = []

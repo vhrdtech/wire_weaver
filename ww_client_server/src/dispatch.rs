@@ -395,7 +395,7 @@ pub fn reply_call_result<
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::method::HANDLER, &c);
+                    return common_error(wr, d, err_seq::method::HANDLER, c);
                 }
             };
             reply_output(
@@ -771,7 +771,7 @@ pub fn reply_open_plain_result<
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::stream::OPEN, &c);
+                    return common_error(wr, d, err_seq::stream::OPEN, c);
                 }
             };
             reply_opened_plain(wr, d, ErasedValue::new(&output))

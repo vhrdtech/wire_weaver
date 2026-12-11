@@ -169,6 +169,9 @@ pub trait Health {
 Within a line a resource can't move, as its position is its id. [Moving a resource to another
 place](../evolution/rules_api.md#moving-a-resource-across-a-line-break) has the rules.
 
+Structs, enums and unit markers take `#[moved_from(old_crate::path::Name)]` too, naming the crate and path a type had
+before it moved or was renamed ([Moving or renaming a type](../evolution/rules_api.md#moving-or-renaming-a-type)).
+
 ## In rustdoc
 
 `#[ww_trait]` and `#[ww_api_root]` turn the trait into a Rust trait of the same name and visibility. It holds every

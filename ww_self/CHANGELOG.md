@@ -27,6 +27,7 @@
 
 ### ⚠️ Breaking
 
+- Model format 0.10.0: `ApiBundle::moved_types` keeps the moves of types and markers (`MovedType`, `MovedFrom`); literals add `moved_types: None` (EVO-97).
 - `TrackLayout::State` (API-74): a stream's state from each item on; model format 0.9.0. Tools matching layouts exhaustively, such as a recorder's mapping to tape tracks, add an arm.
 - Model format 0.8.0: `ApiBundle::settings` holds a crate's settings groups (`SettingsGroup`), and trailing defaults are elided (EVO-87).
 - `ApiItemKind::Mount` (SRV-76): a mount slot's declaration; model format 0.7.0, tools matching item kinds exhaustively add an arm.

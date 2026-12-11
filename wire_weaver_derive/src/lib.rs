@@ -147,6 +147,33 @@ pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
     ww_trait::ww_api_root(attr.into(), item.into()).into()
 }
 
+/// `#[moved_from(old_crate::path::Name)]` on a struct or enum (EVO-97): the type was declared there before, in another
+/// crate or under another name (`#[moved_from(crate::OldName)]` for a rename in this crate), one attribute per
+/// earlier place. The item is left as it is; the walker reads the attribute into the crate's snapshot, and the
+/// evolution checker (`ww api check`, `ww api diff`) then takes a definition with the old identity for this one, still
+/// comparing their shapes: a changed byte stays a break. A marker line of `exact_units::unit!` and its siblings takes
+/// it the same way, inside the macro.
+///
+/// On a resource of a `#[ww_trait]`, `#[moved_from(w2.1, Thermo::self_test)]` is EVO-40's, read by `ww_trait`.
+#[proc_macro_attribute]
+pub fn moved_from(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr = proc_macro2::TokenStream::from(attr);
+    let item = proc_macro2::TokenStream::from(item);
+    match syn::parse2::<syn::Path>(attr.clone()) {
+        Ok(_) => item.into(),
+        Err(_) => syn::Error::new_spanned(
+            &attr,
+            "expected #[moved_from(old_crate::path::Name)], or #[moved_from(crate::OldName)] for a rename in this \
+             crate",
+        )
+        .to_compile_error()
+        .into_iter()
+        .chain(item)
+        .collect::<proc_macro2::TokenStream>()
+        .into(),
+    }
+}
+
 /// Create FullVersion with the crate name and major.minor.patch numbers during compile time.
 #[proc_macro]
 pub fn full_version(item: TokenStream) -> TokenStream {

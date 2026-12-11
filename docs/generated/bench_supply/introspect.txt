@@ -13,4 +13,4 @@ trait BenchSupply bench_supply_api@1.0.0
 
 10 resources, 1 traits, 12 types, 8124 bytes full, 301 bytes sent
 crates: bench_supply_api@1.0.0, exact_units@0.1.0
-api hash: 24a891bffe3fbdaa
+api hash: 7fd2dbb5da2d2208

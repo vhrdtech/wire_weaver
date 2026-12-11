@@ -125,8 +125,11 @@ resolves a [[global trait path]] itself. It still matches the crate version that
 
 `exact_units` is the bottom of this layer. It holds the [[unit markers]], `Dim`, `Magnitude`, `SIExpr` and `Fixed`,
 which `ww_si` re-exports. A unit's identity on the wire includes its crate: a distinguished base such as `Sample` is
-`exact_units` plus the name of its unit marker. Moving a unit marker to another crate is therefore a wire change. A
-break in `exact_units` is a break in `ww_si` and everything built on it.
+`exact_units` plus the name of its unit marker. Moving a unit marker to another crate therefore changes its identity:
+data that names the base by its crate names the new one. `#[moved_from(old_crate::path::Name)]` on the new `unit!`
+line lets the [[evolution checker]] take the old marker for the moved one, still comparing what the two mean
+([Moving or renaming a type](rules_api.md#moving-or-renaming-a-type)). A break in `exact_units` is a break in `ww_si`
+and everything built on it.
 
 Other `ww_stdlib` crates use the base type crates (`exact_units`, `ww_numeric`, `ww_si`, ...) too. Their breaking
 changes therefore cascade like `shrink_wrap` ones, over fewer crates. Check the reverse

@@ -133,6 +133,7 @@ fn a_trait_that_holds_itself_twice_ends() {
         wire: None,
         ext_wire: None,
         settings: None,
+        moved_types: None,
     };
     assert_eq!(
         looped.trait_path(|level, _| level.trait_name == "Missing"),

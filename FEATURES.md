@@ -1757,6 +1757,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   reason (SRV-94), appended with a default. A server's old bytes read as no reason, and an old client reads the new
   ones as `Denied`; encoding no reason now writes its flag, one byte more. Conformance cases
   `client_server.error.denied*`.
+- ✅ **EVO-97 `#[moved_from]` on a type or a marker** — `#[moved_from(old_crate::path::Name)]` on a struct, an enum
+  or a unit marker's line (exact_units UNIT-23) names where it was before it moved to another crate or was renamed:
+  `ww api check` and `ww api diff` compare the two as one type by their shapes, so changed bytes stay a break, and a
+  renamed own type is reported as a rename. The moves are kept in the snapshot (`ApiBundle::moved_types`, model
+  0.10.0). [Moving or renaming a type](docs/evolution/rules_api.md#moving-or-renaming-a-type), tests
+  `wire_weaver_evolution` `tests::moved_type`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

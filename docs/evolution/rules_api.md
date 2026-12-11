@@ -62,6 +62,40 @@ The attribute has a few more rules:
 * A renamed resource keeps its **[[identity name]]**, the name on the oldest line of its chain, in the [[API model]].
   [[Recorders|recorder]] use it, so a renamed resource's recorded [[tracks]] keep their ids.
 
+## Moving or renaming a type
+
+A struct, an enum or a [[unit marker]] is known by its crate and its name. One that moved to another crate, or was
+renamed, is another type to the [[evolution checker]]: an argument of `zyablik_records::ChangeId` that became
+`zyablik_passes::ChangeId` reads as a changed type, and a count of `trace_api::Line` that became `exact_units::Line`
+as another quantity. `#[moved_from(old_crate::path::Name)]` on the type at its new place names the old one:
+
+```rust
+--8<-- "ww_api/tests/moved_from.rs:renamed"
+```
+
+The checker then takes the two for one type and compares their shapes, as it would compare two versions of one type.
+The same bytes are compatible, and the report lists the move. Changed bytes stay a break: a field added to a
+`final_structure` struct on the way is still found. A unit marker takes it on its `unit!`, `scale!`, `quantity!` or
+`origin!` line ([exact_units](https://exact.vhrd.tech/units/declare/#moving-a-marker-to-another-crate)), and the
+checker compares what the two markers mean, so a moved unit with another scale stays a break.
+
+The rules:
+
+* The path is the one the old crate declared the type at, its modules included, `crate::` for a rename within the
+  crate. A rename of the crate's own type is reported as a rename: wire-compatible, but Rust code using the old name
+  breaks.
+* A type that moved more than once names every earlier place, one attribute each, as a host that knows the oldest
+  place may never have seen the ones between:
+
+```rust
+--8<-- "ww_api/tests/moved_from.rs:moved_twice"
+```
+
+* A type that changed on the way stays compared by its shape. The attribute never makes a break compatible, it only
+  tells the checker which two types to compare.
+* The move is kept in the crate's [[snapshot]], beside its definitions, so a dependent's check finds it there. It is
+  not part of the API hash or of the [[introspection]] data.
+
 ## Arguments
 
 The arguments of a [[method]] or [[stream]] function travel as the fields of an unsized struct, so they follow the rules for

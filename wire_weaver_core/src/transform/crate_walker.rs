@@ -538,6 +538,7 @@ fn load_inner(
         wire,
         ext_wire: scratch.root_bundle.ext_wire(wire),
         settings: None,
+        moved_types: None,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -703,6 +704,9 @@ pub(crate) struct Scratch {
     pub(crate) unreasoned: Vec<super::UnreasonedSilence>,
     /// `#[moved_from]` of the resources converted so far (EVO-40), not part of the bundle either.
     pub(crate) moved_from: Vec<super::MovedFrom>,
+    /// `#[moved_from]` of the types and markers converted so far (EVO-97), each once: a snapshot keeps its own
+    /// crate's in [ApiBundleOwned::moved_types], [SourceNotes::definitions](super::SourceNotes::definitions) all.
+    pub(crate) moved_types: Vec<ww_self::MovedTypeOwned>,
     /// The crate of the API root being loaded and the root's wire version: `#[since = "w1.5, w2.2"]` on an item of
     /// that crate takes the revision of the root's line (EVO-37).
     pub(crate) root: Option<(FullVersionOwned, Option<WireVersion>)>,
@@ -1063,6 +1067,7 @@ impl ApiBundleScratch {
             wire: None,
             ext_wire: None,
             settings: None,
+            moved_types: None,
         }
     }
 
@@ -1826,6 +1831,7 @@ impl Scratch {
             // TOOL-22: a discarded run (features grew) walked the same source and found the same hints again
             self.unit_hints.clear();
             self.unreasoned.clear();
+            self.moved_types.clear();
         }
     }
 

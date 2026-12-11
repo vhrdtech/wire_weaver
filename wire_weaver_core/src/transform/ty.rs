@@ -1,6 +1,7 @@
 use super::{
     crate_walker::{AliasUse, CrateContext, LookupKey, Scratch, TypeInProgress},
     markers::{CrateRefs, generic_codec_error, is_built_in, is_generic_codec, marker_def},
+    moved_from::get_type_moved_from_attrs,
     projection::{Projection, param_bounds},
     unit_hint::{is_silenced, suggest, unreasoned_silence},
     util::{
@@ -1179,6 +1180,13 @@ fn convert_item_enum(
         &repr,
         &variants,
     );
+    note_moved_type(
+        current_crate,
+        scratch,
+        path.as_deref(),
+        &ty_name,
+        &item_enum.attrs,
+    )?;
     let ty = TypeOwned::Enum(ItemEnumOwned {
         instance_of: None,
         future_version: Some(future_version),
@@ -1247,6 +1255,13 @@ fn convert_item_struct(
     if let Some(MarkerDefOwned::Quantity(q)) = &marker {
         one_open_root(q, scratch).context(current_crate.err_context())?;
     }
+    note_moved_type(
+        current_crate,
+        scratch,
+        path.as_deref(),
+        &ty_name,
+        &item_struct.attrs,
+    )?;
     let ty = TypeOwned::Struct(ItemStructOwned {
         instance_of: None,
         size,
@@ -1260,6 +1275,31 @@ fn convert_item_struct(
         extra: ItemStructOwned::extra_of(args.transparent, marker),
     });
     Ok(ty)
+}
+
+/// Records the `#[moved_from(..)]` of a type or marker line (EVO-97) in [Scratch::moved_types], once per definition.
+fn note_moved_type(
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+    path: Option<&[String]>,
+    ty_name: &str,
+    attrs: &[syn::Attribute],
+) -> Result<()> {
+    let name = ww_self::qualified_name(path, ty_name);
+    let from = get_type_moved_from_attrs(attrs, current_crate.crate_name(), &name)
+        .context(current_crate.err_context())?;
+    if from.is_empty() {
+        return Ok(());
+    }
+    let moved = ww_self::MovedTypeOwned {
+        crate_version: current_crate.version().clone(),
+        name,
+        from,
+    };
+    if !scratch.moved_types.contains(&moved) {
+        scratch.moved_types.push(moved);
+    }
+    Ok(())
 }
 
 /// Refuses a second open root of one dimension (a root quantity that is not a kind of its own, UNIT-8): each would

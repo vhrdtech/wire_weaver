@@ -25,4 +25,4 @@ The checks live in `wire_weaver_evolution`. They are the same for `ww api check`
 | `superseded` | The kept definitions. |
 | `pins` | `refresh-pins`. |
 
-Its tests are grouped by topic: `tests::in_place` (EVO-67), `tests::superseded` (EVO-68), `tests::by_meaning` (EVO-17), `tests::moved_from` and `tests::root_cause` (EVO-21).
+Its tests are grouped by topic: `tests::in_place` (EVO-67), `tests::superseded` (EVO-68), `tests::by_meaning` (EVO-17), `tests::moved_from`, `tests::moved_type` (EVO-97) and `tests::root_cause` (EVO-21).

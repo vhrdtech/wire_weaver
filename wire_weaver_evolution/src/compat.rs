@@ -32,6 +32,7 @@ use ww_version::{FullVersionOwned, WireVersion};
 
 use crate::Rule;
 use crate::layout;
+use crate::moved::Moves;
 pub type Side<'a> = (&'a ApiBundleOwned, &'a ApiItemOwned, &'static str);
 
 /// Checks that the resource on the client side can be used with the one on the device side.
@@ -1050,6 +1051,11 @@ pub struct TypeCheck<'a> {
     definitions: &'a [&'a ApiBundleOwned],
     /// See [Self::resolver].
     resolver: &'a Resolver,
+    /// The writer's and the reader's bundle as given, which [Self::with_bundle] doesn't swap: where [Self::moves]
+    /// starts.
+    tops: [&'a ApiBundleOwned; 2],
+    /// Types and markers that moved (`#[moved_from]`, EVO-97), collected the first time two places differ.
+    moves: OnceCell<Moves>,
 }
 
 /// Type with out-of-line references resolved.
@@ -1087,7 +1093,48 @@ impl<'a> TypeCheck<'a> {
             missing: vec![],
             resolver: Resolver::global(),
             definitions: &[],
+            tops: [writer, reader],
+            moves: OnceCell::new(),
         }
+    }
+
+    /// The types and markers that moved (EVO-97), as both sides, [Self::definitions] and the snapshots of every crate
+    /// the two sides refer to list them.
+    fn moves(&self) -> &Moves {
+        self.moves.get_or_init(|| {
+            let resolver = self.resolver;
+            let snapshots = self
+                .tops
+                .iter()
+                .flat_map(|b| b.ext_crates.iter())
+                .filter_map(|version| known(resolver, version));
+            Moves::collect(
+                self.tops
+                    .into_iter()
+                    .chain(self.definitions.iter().copied())
+                    .chain(snapshots),
+            )
+        })
+    }
+
+    /// Whether two types of other places, `a` and `b`, are one type that moved (`#[moved_from]`, EVO-97).
+    fn moved(&self, a: &Identity, b: &Identity) -> bool {
+        (a.0.crate_id != b.0.crate_id || a.1 != b.1)
+            && self
+                .moves()
+                .same((&a.0.crate_id, &a.1), (&b.0.crate_id, &b.1))
+    }
+
+    /// Notes a type of the writer at `w` read as the one at `r` it moved to (or from): the same type, compared by its
+    /// shape (EVO-97).
+    fn note_moved(&mut self, w: &Identity, r: &Identity) {
+        self.note_compatible(Unwrapped {
+            path: self.path.clone(),
+            writer_name: self.writer_name,
+            written: format!("{}::{}", w.0.crate_id, w.1),
+            read: format!("{}::{}", r.0.crate_id, r.1),
+            same: "moved (#[moved_from])",
+        });
     }
 
     /// A struct or enum of the crate itself (the first crate of both bundles) is only the same type as one of the
@@ -1111,6 +1158,13 @@ impl<'a> TypeCheck<'a> {
             return None;
         }
         let (w_name, r_name) = (own(w)?, own(r)?);
+        if let (Some(w_id), Some(r_id)) = (
+            user_type_identity(self.writer, w),
+            user_type_identity(self.reader, r),
+        ) && self.moved(&w_id, &r_id)
+        {
+            return None;
+        }
         (w_name != r_name).then(|| {
             format!(
                 "{w_name} on the {}, {r_name} on the {}: another type, not compared field by field",
@@ -1223,6 +1277,16 @@ impl<'a> TypeCheck<'a> {
         let (w, r) = match (resolve(self.writer, w)?, resolve(self.reader, r)?) {
             (ResolvedTy::Ty(w), ResolvedTy::Ty(r)) => (w, r),
             (w, r) => {
+                let (w_in_line, r_in_line) = (
+                    match &w {
+                        ResolvedTy::Ty(ty) => Some(*ty),
+                        ResolvedTy::Skipped(_) => None,
+                    },
+                    match &r {
+                        ResolvedTy::Ty(ty) => Some(*ty),
+                        ResolvedTy::Skipped(_) => None,
+                    },
+                );
                 let identity = |bundle, resolved| match resolved {
                     ResolvedTy::Skipped(identity) => Some(identity),
                     ResolvedTy::Ty(ty) => user_type_identity(bundle, ty),
@@ -1235,6 +1299,11 @@ impl<'a> TypeCheck<'a> {
                     }
                     return Err("type definition is not available on one side".into());
                 };
+                if self.moved(&w, &r) {
+                    return self
+                        .check_moved((w_ty, w_in_line, &w), (r_ty, r_in_line, &r))
+                        .inspect_err(|_| self.note_root("type", &w));
+                }
                 let origin = check_same_origin("type", (&w, self.writer), (&r, self.reader))
                     .inspect_err(|_| self.note_root("type", &w))?;
                 let signature = |bundle, ty: &TypeOwned| match ty {
@@ -1377,6 +1446,44 @@ impl<'a> TypeCheck<'a> {
                 self.reader_name
             )),
         }
+    }
+
+    /// A type of the writer at `w` read as the one at `r` it moved to or from (`#[moved_from]`, EVO-97): compared by
+    /// its two definitions, which both sides must know. Each side gives the type as written, its definition when
+    /// in-line, and its place.
+    fn check_moved<'t>(
+        &mut self,
+        (w_ty, w_in_line, w): (&TypeOwned, Option<&'t TypeOwned>, &Identity),
+        (r_ty, r_in_line, r): (&TypeOwned, Option<&'t TypeOwned>, &Identity),
+    ) -> Result<(), String>
+    where
+        'a: 't,
+    {
+        let find = |c: &Self, bundle: &'a ApiBundleOwned, ty: &TypeOwned, identity: &Identity| {
+            let TypeOwned::OutOfLine { type_idx } = ty else {
+                return None;
+            };
+            let signature = type_signature(c.resolver, bundle, type_idx.0)?;
+            c.definition(bundle, ty, identity, &signature)
+        };
+        let w_def = match w_in_line {
+            Some(ty) => Some((self.writer, ty)),
+            None => find(self, self.writer, w_ty, w),
+        };
+        let r_def = match r_in_line {
+            Some(ty) => Some((self.reader, ty)),
+            None => find(self, self.reader, r_ty, r),
+        };
+        let (Some((wb, wd)), Some((rb, rd))) = (w_def, r_def) else {
+            return Err(format!(
+                "type {}::{} on the {}, {}::{} on the {}: one type that moved (#[moved_from]), but its definition \
+                 is not known on both sides to compare them",
+                w.0.crate_id, w.1, self.writer_name, r.0.crate_id, r.1, self.reader_name
+            ));
+        };
+        self.with_bundle(0, wb, |c| c.with_bundle(1, rb, |c| c.check(wd, rd)))?;
+        self.note_moved(w, r);
+        Ok(())
     }
 
     /// Whether `type_idx`'s definition (an `Instance`'s generic template) is found, in-line or skipped: the
@@ -1633,6 +1740,7 @@ impl<'a> TypeCheck<'a> {
                 step(&r_unit.dim, r_unit.scale),
             );
             (w_step.kind, r_step.kind) = (kind_of(w_unit), kind_of(r_unit));
+            (w_step, r_step) = (self.moved_step(&w_step), self.moved_step(&r_step));
             // a quantity of its own given to (or taken from) the unit under its name: the same values (STD-68, UNIT-8)
             if w_step.same_but_kind_added(&r_step) {
                 self.note_kind_added(&w_step.kind, &r_step.kind);
@@ -1837,9 +1945,21 @@ impl<'a> TypeCheck<'a> {
         Ok(())
     }
 
+    /// `step` with its distinguished bases and quantity named by their newest places: a counted unit that moved to
+    /// another crate (`#[moved_from]` on its `unit!` line, EVO-97) is the same dimension.
+    fn moved_step(&self, step: &Step) -> Step {
+        let moves = self.moves();
+        Step {
+            dim: moves.dim(&step.dim),
+            magnitude: step.magnitude,
+            kind: moves.kind(&step.kind),
+        }
+    }
+
     /// A step of the number as the writer and as the reader have it: the same dimension and the same exact factor,
     /// or breaking. A different factor is the Mars Climate Orbiter's mistake: lbf·s read as N·s.
     fn check_steps(&mut self, changed: &str, w: &Step, r: &Step) -> Result<(), String> {
+        let (w, r) = (&self.moved_step(w), &self.moved_step(r));
         let (wd, rd) = (w.dim.as_dim(), r.dim.as_dim());
         // exact_units UNIT-9: a value crosses between systems only by a named step, never by reading its bytes
         if wd.has_true_exps() && rd.has_true_exps() && wd.system() != rd.system() {
@@ -1901,11 +2021,12 @@ impl<'a> TypeCheck<'a> {
             )
         };
         let si = |m: Option<Magnitude>, unit: &Magnitude| m.map(|m| m.checked_mul(*unit).ok());
-        let reason = if !w.unit.dim.as_dim().same(r.unit.dim.as_dim()) {
+        let (w_dim, r_dim) = (self.moves().dim(&w.unit.dim), self.moves().dim(&r.unit.dim));
+        let reason = if !w_dim.as_dim().same(r_dim.as_dim()) {
             Some(format!(
                 "another dimension ({} vs {})",
-                w.unit.dim.as_dim(),
-                r.unit.dim.as_dim()
+                w_dim.as_dim(),
+                r_dim.as_dim()
             ))
         } else if w.reference != r.reference {
             let name = |o: &OriginDefOwned| match o.reference == units::unit_zero() {
@@ -2122,7 +2243,9 @@ impl<'a> TypeCheck<'a> {
             ResolvedTy::Ty(ty) => user_type_identity(bundle, ty),
         };
         let same = match (identity(self.writer, w), identity(self.reader, r)) {
-            (Some(w_id), Some(r_id)) => w_id.0.crate_id == r_id.0.crate_id && w_id.1 == r_id.1,
+            (Some(w_id), Some(r_id)) => {
+                w_id.0.crate_id == r_id.0.crate_id && w_id.1 == r_id.1 || self.moved(&w_id, &r_id)
+            }
             _ => marker_name(self.writer, w, true) == marker_name(self.reader, r, true),
         };
         if same {
@@ -2182,7 +2305,12 @@ impl<'a> TypeCheck<'a> {
         let (written, read) = match (w_wrapper, r_wrapper) {
             (None, None) => return None,
             (Some(w_wrapper), Some(r_wrapper)) => {
-                if w_wrapper.def == r_wrapper.def {
+                // one wrapper that moved (EVO-97) is compared as any type that moved
+                let moved = match (&w_wrapper.def, &r_wrapper.def) {
+                    (Some((wc, wn)), Some((rc, rn))) => self.moves().same((wc, wn), (rc, rn)),
+                    _ => false,
+                };
+                if w_wrapper.def == r_wrapper.def || moved {
                     return None;
                 }
                 self.rule = Some(Rule::Meaning);

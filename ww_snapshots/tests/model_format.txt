@@ -1,4 +1,4 @@
-ww_self model format 0.9.0
+ww_self model format 0.10.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -75,6 +75,16 @@ ApiBundleOwned: Struct(
                 Seq(
                     TypeName(
                         "SettingsGroupOwned",
+                    ),
+                ),
+            ),
+        },
+        Named {
+            name: "moved_types",
+            value: Option(
+                Seq(
+                    TypeName(
+                        "MovedTypeOwned",
                     ),
                 ),
             ),
@@ -1870,6 +1880,40 @@ MetaOwned: Struct(
             value: Option(
                 TypeName(
                     "TrackOwned",
+                ),
+            ),
+        },
+    ],
+)
+MovedFromOwned: Struct(
+    [
+        Named {
+            name: "crate_id",
+            value: Str,
+        },
+        Named {
+            name: "name",
+            value: Str,
+        },
+    ],
+)
+MovedTypeOwned: Struct(
+    [
+        Named {
+            name: "crate_version",
+            value: TypeName(
+                "FullVersionOwned",
+            ),
+        },
+        Named {
+            name: "name",
+            value: Str,
+        },
+        Named {
+            name: "from",
+            value: Seq(
+                TypeName(
+                    "MovedFromOwned",
                 ),
             ),
         },

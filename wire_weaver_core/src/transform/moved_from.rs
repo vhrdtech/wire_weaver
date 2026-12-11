@@ -1,5 +1,8 @@
 //! `#[moved_from(w2.1, Thermo::self_test)]` on a resource (EVO-40): where it was on an earlier wire line. Read from
 //! the source for the evolution checker, not part of the API model.
+//!
+//! `#[moved_from(old_crate::path::Name)]` on a type or on a marker line (EVO-97): where it was declared before, in
+//! another crate or under another name. Kept in a snapshot's [moved_types](ww_self::ApiBundleOwned::moved_types).
 
 use anyhow::{Result, anyhow};
 use proc_macro2::{TokenStream, TokenTree};
@@ -131,6 +134,84 @@ fn parse_args(tokens: TokenStream) -> Result<(WireVersion, (String, String))> {
     Ok((wire, (from_trait, from_ident)))
 }
 
+const EXPECTED_TYPE: &str = "expected #[moved_from(old_crate::path::Name)], or #[moved_from(crate::OldName)] for a \
+                             rename in this crate";
+
+/// Every `#[moved_from(..)]` among `attrs` of the type or marker `name` (qualified, `units::Line`) of `crate_id`: one
+/// per earlier place, in the order written. `crate::` names `crate_id` itself, so a type renamed in its crate says
+/// `#[moved_from(crate::OldName)]`.
+pub(crate) fn get_type_moved_from_attrs(
+    attrs: &[Attribute],
+    crate_id: &str,
+    name: &str,
+) -> Result<Vec<ww_self::MovedFromOwned>> {
+    let context = |e: anyhow::Error| e.context(format!("#[moved_from] on {crate_id}::{name}"));
+    let mut found: Vec<ww_self::MovedFromOwned> = vec![];
+    for attr in attrs.iter().filter(|a| a.path().is_ident("moved_from")) {
+        let Meta::List(list) = &attr.meta else {
+            return Err(context(anyhow!(EXPECTED_TYPE)));
+        };
+        let from = parse_type_path(list.tokens.clone(), crate_id).map_err(context)?;
+        if same_crate(&from.crate_id, crate_id) && from.name == name {
+            return Err(context(anyhow!(
+                "`{}` is where it is now: name an earlier place",
+                from
+            )));
+        }
+        if found.contains(&from) {
+            return Err(context(anyhow!("`{from}` twice")));
+        }
+        found.push(from);
+    }
+    Ok(found)
+}
+
+/// Whether two crate names are one crate: a package name may have `-` where code names the crate with `_`.
+pub fn same_crate(a: &str, b: &str) -> bool {
+    a.replace('-', "_") == b.replace('-', "_")
+}
+
+/// `old_crate::path::Name` or `crate::path::Name` (the type's own crate).
+fn parse_type_path(tokens: TokenStream, crate_id: &str) -> Result<ww_self::MovedFromOwned> {
+    let path: syn::Path = syn::parse2(tokens.clone()).map_err(|_| match tokens.is_empty() {
+        true => anyhow!(EXPECTED_TYPE),
+        false => anyhow!("`{tokens}` is not a path; {EXPECTED_TYPE}"),
+    })?;
+    let mut segments = vec![];
+    for s in &path.segments {
+        if !s.arguments.is_none() {
+            return Err(anyhow!(
+                "`{}` has generic arguments: name the definition, `{}`; {EXPECTED_TYPE}",
+                s.ident,
+                s.ident
+            ));
+        }
+        segments.push(s.ident.to_string());
+    }
+    let Some((first, rest)) = segments.split_first() else {
+        return Err(anyhow!(EXPECTED_TYPE));
+    };
+    if rest.is_empty() {
+        return Err(anyhow!(
+            "`{first}` names no crate: write `crate::{first}` for a rename in this crate, `old_crate::{first}` for \
+             a type of another crate"
+        ));
+    }
+    if first == "self" || first == "super" {
+        return Err(anyhow!(
+            "`{first}::` is relative: name the earlier place from its crate root, `crate::..` or `old_crate::..`"
+        ));
+    }
+    let from_crate = match first.as_str() {
+        "crate" => crate_id.to_string(),
+        other => other.to_string(),
+    };
+    Ok(ww_self::MovedFromOwned {
+        crate_id: from_crate,
+        name: rest.join("::"),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +250,63 @@ mod tests {
         assert_eq!(chain.len(), 2);
         assert_eq!(chain[1].from_path(), "Sensor::check");
         assert_eq!(chain[1].wire, WireVersion::new(1, 3));
+    }
+
+    fn parse_type(attr: TokenStream) -> Result<Vec<ww_self::MovedFromOwned>> {
+        let attrs = syn::parse::Parser::parse2(Attribute::parse_outer, attr).unwrap();
+        get_type_moved_from_attrs(&attrs, "zyablik_passes", "ids::ChangeId")
+    }
+
+    #[test]
+    fn type_moved_from_parses() {
+        let moved = parse_type(quote!(#[moved_from(zyablik_records::ChangeId)])).unwrap();
+        assert_eq!(moved.len(), 1);
+        assert_eq!(moved[0].crate_id, "zyablik_records");
+        assert_eq!(moved[0].name, "ChangeId");
+        assert_eq!(moved[0].to_string(), "zyablik_records::ChangeId");
+        // a rename in its own crate, and a chain: one per earlier place
+        let chain = parse_type(quote!(
+            #[moved_from(crate::ids::RecordId)]
+            #[moved_from(::zyablik_records::ids::Id)]
+        ))
+        .unwrap();
+        assert_eq!(chain[0].to_string(), "zyablik_passes::ids::RecordId");
+        assert_eq!(chain[1].to_string(), "zyablik_records::ids::Id");
+        assert!(parse_type(quote!(#[doc = "x"])).unwrap().is_empty());
+        assert!(same_crate("zyablik-records", "zyablik_records"));
+    }
+
+    #[test]
+    fn type_moved_from_refuses_what_it_cant_read() {
+        for (attr, error) in [
+            (
+                quote!(#[moved_from]),
+                "expected #[moved_from(old_crate::path::Name)]",
+            ),
+            (quote!(#[moved_from()]), "expected #[moved_from(old_crate"),
+            (quote!(#[moved_from(ChangeId)]), "`ChangeId` names no crate"),
+            (
+                quote!(#[moved_from(w2.1, Thermo::self_test)]),
+                "is not a path",
+            ),
+            (quote!(#[moved_from(super::ChangeId)]), "is relative"),
+            (
+                quote!(#[moved_from(old::Wrap<u8>)]),
+                "has generic arguments",
+            ),
+            (
+                quote!(#[moved_from(crate::ids::ChangeId)]),
+                "is where it is now",
+            ),
+            (
+                quote!(#[moved_from(old::A)] #[moved_from(old::A)]),
+                "`old::A` twice",
+            ),
+        ] {
+            let e = format!("{:#}", parse_type(attr.clone()).unwrap_err());
+            assert!(e.contains(error), "{attr}: {e}");
+            assert!(e.contains("on zyablik_passes::ids::ChangeId"), "{e}");
+        }
     }
 
     #[test]

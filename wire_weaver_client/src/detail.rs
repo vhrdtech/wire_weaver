@@ -14,7 +14,10 @@ use ww_error::{CommonErrorOwned, RawCommonErrorOwned, RawDetailOwned};
 /// the variant's doc line instead of the detail's bytes. `None` from the function means the bytes are not a `D`
 /// this host reads: the bytes are shown then.
 #[derive(Clone)]
-pub struct DetailRenderer(Arc<dyn Fn(&RawDetailOwned) -> Option<String> + Send + Sync>);
+pub struct DetailRenderer(Arc<RenderFn>);
+
+/// The function of a [DetailRenderer]: the detail's text, `None` when its bytes are not of the renderer's type.
+type RenderFn = dyn Fn(&RawDetailOwned) -> Option<String> + Send + Sync;
 
 impl DetailRenderer {
     /// The renderer of a detail type known at build time: decodes the bytes as a `D` and prints its `Display`.

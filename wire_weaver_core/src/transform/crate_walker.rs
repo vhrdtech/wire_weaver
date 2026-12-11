@@ -226,7 +226,8 @@ pub struct CratePaths {
     local_traits: BTreeMap<(String, String), String>,
     /// The directory of every crate the walk read, sorted: where their `api_snapshots/` are.
     crate_dirs: Vec<PathBuf>,
-    /// Every crate generated code can name: the generating crate's dependencies and the crates they re-export.
+    /// Every crate generated code can name in every build of the generating crate: its normal dependencies and
+    /// the crates they re-export, and the API's own crate.
     nameable: BTreeSet<String>,
     /// The uses of type aliases the walk converted, in the order it converted them.
     aliases: Vec<AliasUse>,
@@ -308,8 +309,10 @@ impl CratePaths {
         self.paths.insert(crate_name, path);
     }
 
-    /// Whether generated code can name `crate_name`: the generating crate depends on it, or on a crate re-exporting
-    /// it. Always false for paths built without a generating crate (`CratePaths::default()`).
+    /// Whether generated code can name `crate_name` in every build of the generating crate: a normal dependency
+    /// of it leads there, the crate itself or through a re-export, or it is the API's own crate. A crate only its
+    /// dev-dependencies lead to is not, as their tests alone link it. Always false for paths built without a
+    /// generating crate (`CratePaths::default()`).
     pub fn nameable(&self, crate_name: &str) -> bool {
         self.nameable.contains(crate_name)
     }
@@ -323,27 +326,73 @@ impl CratePaths {
     /// re-exports of the crates it does depend on, transitively, among the crates walked for `bundle`. `api_key` is
     /// the dependency `bundle` was loaded from: when `current` depends on several versions of one crate under other
     /// names (`thermo_w1 = { package = "thermo_api", .. }`, EVO-28), the API's own crate is named by that one.
+    ///
+    /// A macro can't tell a library's normal build from its unit tests (`#[cfg(test)]`), and only the normal
+    /// dependencies are linked into both; tests, examples and benches link them too. So the normal dependencies
+    /// name every crate they lead to, and only those crates (and the API's own) are [nameable](Self::nameable): a
+    /// type of any other crate is named by an alias of a nameable one where the walk converted one. A crate only
+    /// the dev-dependencies lead to is named through them, which compiles in tests, examples and benches alone.
     fn find(
         current: &ManifestContext,
         api_key: &str,
         bundle: &ApiBundleOwned,
         scratch: &Scratch,
     ) -> Self {
-        let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let mut queue = VecDeque::new();
-        let direct = current
-            .manifest
-            .dependencies
-            .iter()
-            .chain(&current.manifest.dev_dependencies);
-        for (key, dep) in direct {
-            let package = dep_package(current, key, dep, scratch);
-            found.insert(package.clone(), vec![key.clone()]);
-            queue.push_back(package);
-        }
         // the root crate is always first in `ext_crates`
-        if let Some(root) = bundle.ext_crates.first() {
-            found.insert(root.crate_id.clone(), vec![api_key.to_string()]);
+        let root = bundle.ext_crates.first().map(|c| c.crate_id.as_str());
+        let mut found: BTreeMap<String, Vec<String>> = root
+            .map(|root| (root.to_string(), vec![api_key.to_string()]))
+            .into_iter()
+            .collect();
+        Self::reach(
+            current,
+            &current.manifest.dependencies,
+            root,
+            &mut found,
+            scratch,
+        );
+        let nameable = found.keys().cloned().collect();
+        Self::reach(
+            current,
+            &current.manifest.dev_dependencies,
+            root,
+            &mut found,
+            scratch,
+        );
+        let paths = bundle
+            .ext_crates
+            .iter()
+            .filter_map(|c| {
+                let path = found.get(&c.crate_id)?;
+                (path.len() > 1 || path[0] != c.crate_id)
+                    .then(|| (c.crate_id.clone(), path.clone()))
+            })
+            .collect();
+        CratePaths {
+            paths,
+            nameable,
+            ..Default::default()
+        }
+    }
+
+    /// Adds to `found` the path of each crate of `deps`, dependencies of `current`, and of each crate they re-export
+    /// at their root, transitively, that `found` has no path for yet. The API's own crate `root` keeps its path.
+    fn reach(
+        current: &ManifestContext,
+        deps: &DepsSet,
+        root: Option<&str>,
+        found: &mut BTreeMap<String, Vec<String>>,
+        scratch: &Scratch,
+    ) {
+        let mut queue = VecDeque::new();
+        for (key, dep) in deps {
+            let package = dep_package(current, key, dep, scratch);
+            if root == Some(package.as_str()) {
+                queue.push_back(package);
+            } else if !found.contains_key(&package) {
+                found.insert(package.clone(), vec![key.clone()]);
+                queue.push_back(package);
+            }
         }
         while let Some(name) = queue.pop_front() {
             let Some(crate_cx) = scratch.crates.values().find(|c| c.crate_name() == name) else {
@@ -362,20 +411,6 @@ impl CratePaths {
                 found.insert(package.clone(), path);
                 queue.push_back(package);
             }
-        }
-        let paths = bundle
-            .ext_crates
-            .iter()
-            .filter_map(|c| {
-                let path = found.get(&c.crate_id)?;
-                (path.len() > 1 || path[0] != c.crate_id)
-                    .then(|| (c.crate_id.clone(), path.clone()))
-            })
-            .collect();
-        CratePaths {
-            paths,
-            nameable: found.into_keys().collect(),
-            ..Default::default()
         }
     }
 
@@ -2876,6 +2911,73 @@ pub(crate) mod tests {
             Some(&["si".to_string(), "units".to_string()][..])
         );
         assert_eq!(paths.get("api"), Some(&["crate".to_string()][..]));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Code generated in a library names only crates its normal dependencies lead to, as only they are linked into
+    /// its normal build: a normal dependency's re-export wins over a dev-dependency's own name, and a crate only a
+    /// dev-dependency leads to is not nameable, so codegen takes an alias. It keeps a path through the
+    /// dev-dependencies for tests, where nothing else names it.
+    #[test]
+    fn dev_dependencies_name_only_what_normal_ones_dont() {
+        let dir = scratch_dir("dev_deps");
+        write_crate(
+            &dir,
+            "units",
+            "",
+            "#[derive_shrink_wrap(sized)]\npub struct Milli { pub raw: i32 }\n",
+        );
+        write_crate(
+            &dir,
+            "si",
+            "[dependencies]\nunits = { path = \"../units\" }\n",
+            "pub use units;\n",
+        );
+        write_crate(
+            &dir,
+            "types",
+            "[dependencies]\nsi = { path = \"../si\" }\n",
+            "pub use si;\npub type Volts = si::units::Milli;\n",
+        );
+        let lib_rs =
+            "#[ww_api_root] #[effect(edit)]\npub trait Api {\n    fn get() -> types::Volts;\n}\n";
+        // `types` re-exports `si`: the library names `units` through it, never through the dev-dependency `si`
+        write_crate(
+            &dir,
+            "api",
+            "[workspace]\n\n[dependencies]\ntypes = { path = \"../types\" }\n\n\
+             [dev-dependencies]\nsi = { path = \"../si\" }\n",
+            lib_rs,
+        );
+        let (_, paths) = load_own_with_paths_walked(&dir.join("api"), None).unwrap();
+        assert_eq!(
+            paths.get("units").map(|p| p.join("::")).as_deref(),
+            Some("types::si::units")
+        );
+        assert!(paths.nameable("si") && paths.nameable("units"));
+
+        // `types` re-exports nothing: only the dev-dependency `si` leads to `units`
+        write_crate(
+            &dir,
+            "types",
+            "[dependencies]\nsi = { path = \"../si\" }\n",
+            "pub type Volts = si::units::Milli;\n",
+        );
+        let (_, paths) = load_own_with_paths_walked(&dir.join("api"), None).unwrap();
+        assert!(paths.nameable("types") && paths.nameable("api"));
+        assert!(!paths.nameable("si") && !paths.nameable("units"));
+        assert_eq!(
+            paths.get("units").map(|p| p.join("::")).as_deref(),
+            Some("si::units")
+        );
+        assert_eq!(
+            paths
+                .aliases()
+                .iter()
+                .map(|alias| format!("{}::{}", alias.crate_name, alias.path.join("::")))
+                .collect::<Vec<_>>(),
+            ["types::Volts"]
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

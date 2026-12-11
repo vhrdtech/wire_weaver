@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Library code names no crate only a dev-dependency reaches, so its normal build compiles (API-79); see `wire_weaver_core`.
 - A default `AnyQuantity` or `Quantity<U>` reads back from its JSON to the same bytes (INT-21); see `ww_self`.
 - Generated code names aliased types by their aliases where it can't reach the expansion's crates (API-45); see `wire_weaver_core`.
 - Local traits take sinks as item sources, served by `serve_trait` (CLT-76); see `wire_weaver_core`, `wire_weaver_server`.

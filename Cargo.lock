@@ -1281,6 +1281,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dev_dep_alias_api"
+version = "0.1.0"
+dependencies = [
+ "alias_paths_types",
+ "futures-lite",
+ "wire_weaver",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "dev_dep_paths_api"
 version = "0.1.0"
 dependencies = [

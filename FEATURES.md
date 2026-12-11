@@ -196,6 +196,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-77 Code generated in an API crate's own tests** — `ww_codegen!(my_api::Trait, ..)` in the API crate's
   `tests/it`, examples or benches names the package's own library, which no package lists as a dependency: the walker
   takes the package itself. Test `tests/own_tests_api`.
+- ✅ **API-79 Library code names only crates its normal dependencies reach** — Code generated into a library
+  (`ww_codegen!(crate :: Trait, local_trait = ..)`) names a crate through the normal dependencies, which every build
+  links, and takes an alias for a type whose crate only a dev-dependency reaches. Test `tests/dev_dep_alias_api`,
+  `wire_weaver_core` (`dev_dependencies_name_only_what_normal_ones_dont`).
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
   names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the

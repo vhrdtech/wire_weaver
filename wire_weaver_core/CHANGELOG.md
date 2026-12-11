@@ -44,6 +44,7 @@
 
 ### 🐛 Fixes
 
+- Code generated into a library names no crate only a dev-dependency reaches: an alias instead, or a normal re-export (API-79).
 - Generated code names a type by its alias where the expansion's crates are out of reach: no `exact_units` dependency needed (API-45).
 - `global_paths = "compact"` compiles in a `serve_trait` server, whose not-found answer is an expression (SRV-53).
 - A `MaxLen`, `ArrayString` or array length takes a const imported by name, by glob or by path (API-75).

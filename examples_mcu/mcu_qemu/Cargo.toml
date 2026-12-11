@@ -436,3 +436,18 @@ bench = false
 # (`unsafe = true` in layers.toml).
 [lints.rust]
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+
+[[bin]]
+name = "qemu-detail-text"
+path = "src/bin/detail_text.rs"
+test = false
+doctest = false
+bench = false
+
+# a refusal with a text detail and with a typed one (API-80): `fw_budget --detail` (`just detail-budget`)
+[[bin]]
+name = "qemu-detail-typed"
+path = "src/bin/detail_typed.rs"
+test = false
+doctest = false
+bench = false

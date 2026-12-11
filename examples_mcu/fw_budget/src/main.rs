@@ -6,6 +6,7 @@
 //! cargo run --release -- --elf [--targets T1,T2]     # plain against Fixed code per function, see elf_diff.rs
 //! cargo run --release -- --flash [--targets T1,T2]   # flash of a server: floor and bytes per resource (TEST-30)
 //! cargo run --release -- --attribute ELF [--gen GENERATED.rs] [--top N] [--sites PATTERN]   # bytes by inlined frame, see attribute.rs
+//! cargo run --release -- --detail [--qemu-host HOST]   # a refusal with a text detail against a typed one (API-80)
 //! cargo run --release -- --guard                     # the no-float guard (TEST-33) alone: fails on a forbidden symbol
 //! cargo run --release -- --flash [--guard-report]    # the flash budget, then the guard (`--guard-report`: never fails)
 //! cargo run --release -- --queue-guard               # the event queue guard (SRV-66): fails on a part an async server doesn't use
@@ -26,6 +27,7 @@
 //! firmware; `--no-qemu` skips the QEMU run on a PC without it.
 
 mod attribute;
+mod detail;
 mod elf_diff;
 mod flash;
 mod no_f64_guard;
@@ -70,6 +72,8 @@ struct Args {
     flash: bool,
     /// Instructions per request of a server (TEST-30, `requests.rs`) instead of the units budget.
     requests: bool,
+    /// A refusal with a text detail against a typed one (API-80, `detail.rs`).
+    detail: bool,
     /// The no-float guard (TEST-33) alone, without the flash budget.
     guard: bool,
     /// `--flash` / `--guard`: the guard only reports, instead of failing the run when a build links what its group
@@ -112,6 +116,7 @@ fn parse_args() -> Res<Args> {
         elf: false,
         flash: false,
         requests: false,
+        detail: false,
         guard: false,
         guard_report: false,
         queue_guard: false,
@@ -149,6 +154,7 @@ fn parse_args() -> Res<Args> {
             "--sites" => args.sites = Some(value("--sites")?),
             "--top" => args.top = value("--top")?.parse()?,
             "--requests" => args.requests = true,
+            "--detail" => args.detail = true,
             "--guard" => args.guard = true,
             "--guard-report" => args.guard_report = true,
             "--queue-guard" => args.queue_guard = true,
@@ -337,6 +343,15 @@ fn run(args: &Args) -> Res<()> {
     if args.flash {
         flash::run(&args.targets, &args.filter(), &qemu_dir)?;
         return no_f64_guard::run(&qemu_dir, !args.guard_report);
+    }
+    if args.detail {
+        return detail::run(
+            &root,
+            &args.filter(),
+            &qemu_dir,
+            args.qemu_host.as_deref(),
+            !args.no_qemu,
+        );
     }
     if args.requests {
         let probe = args.cycles.then(|| requests::Probe {
@@ -767,7 +782,7 @@ fn functions(elf: &Path) -> Res<BTreeMap<String, [Option<Func>; 2]>> {
 }
 
 /// The value and the length of the LEB128 number at the start of `bytes`.
-fn uleb128(bytes: &[u8]) -> Option<(u64, usize)> {
+pub(crate) fn uleb128(bytes: &[u8]) -> Option<(u64, usize)> {
     let mut value = 0u64;
     for (i, b) in bytes.iter().enumerate() {
         value |= ((b & 0x7f) as u64) << (7 * i);

@@ -704,3 +704,32 @@ pub trait Keyed {
     property!(ro item[]: Code);
     keyed!(item by Code);
 }
+
+/// Who holds the resource in [RefuseTyped]: the typed detail of its refusal (API-80).
+#[derive_shrink_wrap(
+    borrowed,
+    derive(Debug, PartialEq, Eq, Clone, Copy),
+    ww_repr = unib32
+)]
+pub enum Holder {
+    /// the LEDs
+    Leds,
+    /// the console
+    Console,
+}
+
+// --8<-- [start:detail_roots]
+/// A call that is always refused with `InUse` and a text detail: the root without a detail type.
+#[ww_api_root]
+#[effect(edit)]
+pub trait RefuseText {
+    fn locked();
+}
+
+/// The same call, refused with `InUse` and a `Holder` as the typed detail (API-80).
+#[ww_api_root(detail = Holder)]
+#[effect(edit)]
+pub trait RefuseTyped {
+    fn locked();
+}
+// --8<-- [end:detail_roots]

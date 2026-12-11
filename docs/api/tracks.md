@@ -22,8 +22,8 @@ What the tape holds for one stream is a [[track]]. The layout of a stream is one
 - `flags`: every item carries a `u32` flags word beside it, with a severity in its low bits that summaries OR
   together. Only points and spans take it; the macro refuses `#[track(series, flags)]` and `#[track(state, flags)]`.
 - A `series` item is a number, a fixed-size [[array]] of numbers or a struct of numbers, nested. Each number is a
-  channel, and a `Fixed<..>` counts as its number. The macro refuses anything else: a bool, a string, a vector, an
-  enum, an option.
+  channel, a `Fixed<..>` counts as its number, and a bool is a number of one bit. The macro refuses anything else: a
+  string, a vector, an enum, an option.
 - A `state` item is any type. An item equal to the state in force changes nothing, so a writer writes only changes.
   A set of things present, such as the faces on screen, is one state item: each change of the set is one item, and
   how long one member stays is the stretch from the item that adds it to the one that drops it.

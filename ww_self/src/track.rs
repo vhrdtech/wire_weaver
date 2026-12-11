@@ -99,8 +99,8 @@ mod series {
 
     impl ApiBundleOwned {
         /// The shape of a series sample of type `ty` (API-71): a number, a fixed-size array of numbers or a struct of
-        /// numbers, nested; a struct with one field (`Fixed<..>`) is its field. Fails for anything else (a bool, a
-        /// string, a vector, an enum, an option) with what it is.
+        /// numbers, nested; a struct with one field (`Fixed<..>`) is its field, and a bool is a number of one bit.
+        /// Fails for anything else (a string, a vector, an enum, an option) with what it is.
         pub fn series_shape(&self, ty: &TypeOwned) -> Result<SeriesShape> {
             let mut channels = 0u32;
             if !self.series_leaves(ty, 0, &mut channels)? {
@@ -123,7 +123,7 @@ mod series {
                 ))
             };
             match ty {
-                TypeOwned::NumericAny(_) => {
+                TypeOwned::NumericAny(_) | TypeOwned::Bool => {
                     *channels = channels
                         .checked_add(1)
                         .ok_or_else(|| anyhow!("too many numbers"))?;
@@ -173,7 +173,7 @@ mod series {
                     let ty = crate::generics::substitute(self, type_idx.0, args)?;
                     self.series_leaves(&ty, depth + 1, channels)
                 }
-                TypeOwned::Bool | TypeOwned::Flag => not("a bool"),
+                TypeOwned::Flag => not("a flag"),
                 TypeOwned::String => not("a string"),
                 TypeOwned::Vec(_) | TypeOwned::MaxLen { .. } | TypeOwned::Series(_) => {
                     not("a list of varying length")

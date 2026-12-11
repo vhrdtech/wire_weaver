@@ -12,6 +12,7 @@
 
 ### 🚀 Features
 
+- `series_shape` counts a bool as a number of one bit, so a series of bits has a channel per bool (API-71).
 - `snapshot::encode_in_format` encodes a bundle as an older model format wrote it, to check a saved hash (EVO-87).
 - `expr::parse_call` keeps a bracket that holds a key, not a number, as a key step of the path (CLT-72).
 - `ApiBundle::visit_traits`, `TraitAt`, `TraitWalk`: find the traits of a borrowed model without `std` (SRV-82).

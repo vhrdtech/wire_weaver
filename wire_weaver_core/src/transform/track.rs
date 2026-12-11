@@ -235,7 +235,7 @@ mod tests {
 #[cfg(test)]
 mod load_tests {
     use crate::transform::api::tests::load_src_with;
-    use ww_self::{ApiBundleOwned, TrackLayout, TrackOwned};
+    use ww_self::{ApiBundleOwned, ApiItemKindOwned, SeriesShape, TrackLayout, TrackOwned};
 
     fn load(name: &str, src: &str) -> anyhow::Result<ApiBundleOwned> {
         load_src_with(name, "publish = false\n", src)
@@ -294,6 +294,40 @@ mod load_tests {
         assert_eq!(level.dims, ["input", "producer"]);
     }
 
+    /// A bool is a number of one bit: a series of bits, one channel each, alone or in a struct beside numbers.
+    #[test]
+    fn bool_series_have_a_channel_each() {
+        let bundle = load(
+            "track_bits",
+            r#"
+            #[derive_shrink_wrap]
+            pub struct Gate { pub level: u8, pub open: bool }
+            #[ww_api_root]
+            #[effect(edit)]
+            pub trait Api {
+                #[track(series)]
+                stream!(bit: bool);
+                #[track(series)]
+                stream!(bits: [bool; 3]);
+                #[track(series)]
+                stream!(gate: Gate);
+            }
+            "#,
+        )
+        .unwrap();
+        for (name, channels) in [("bit", 1), ("bits", 3), ("gate", 2)] {
+            let item = bundle.root.items.iter().find(|i| i.ident == name).unwrap();
+            let ApiItemKindOwned::Stream { ty, .. } = &item.kind else {
+                panic!("{name} is a stream");
+            };
+            assert_eq!(
+                bundle.series_shape(ty).unwrap(),
+                SeriesShape::Channels(channels),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn misplaced_or_wrong_series_refused() {
         let impls = "#[ww_trait] #[track(points)] pub trait P { stream!(s: u8); }";
@@ -313,7 +347,6 @@ mod load_tests {
                 "#[track(points)] #[track(spans)] stream!(s: u8);",
                 "more than one #[track]",
             ),
-            ("#[track(series)] stream!(s: bool);", "it holds a bool"),
             (
                 "#[track(series)] stream!(s: Vec<u8>);",
                 "a list of varying length",
@@ -323,11 +356,11 @@ mod load_tests {
                 "it holds an option",
             ),
             ("#[track(series)] stream!(s: Mode);", "it holds an enum"),
-            ("#[track(series)] stream!(s: Mixed);", "it holds a bool"),
+            ("#[track(series)] stream!(s: Mixed);", "it holds a string"),
         ] {
             let src = format!(
                 "#[derive_shrink_wrap(ww_repr = u4)] pub enum Mode {{ A, B }}\n\
-                 #[derive_shrink_wrap] pub struct Mixed {{ pub a: u8, pub on: bool }}\n\
+                 #[derive_shrink_wrap] pub struct Mixed {{ pub a: u8, pub name: String }}\n\
                  #[ww_api_root] #[effect(edit)] pub trait Api {{ {src} }}\n{impls}"
             );
             let e = format!("{:?}", load("track_bad", &src).unwrap_err());

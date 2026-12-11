@@ -2069,6 +2069,7 @@ dependencies = [
  "shrink_wrap",
  "ww_crc",
  "ww_settings_derive",
+ "ww_version",
 ]
 
 [[package]]
@@ -2078,6 +2079,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
+ "wire_weaver_core",
 ]
 
 [[package]]

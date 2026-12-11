@@ -1,6 +1,7 @@
 //! [SettingsGroup]: what `#[derive(Settings)]` implements on a settings struct.
 
 use shrink_wrap::Error;
+use ww_version::WireVersion;
 
 /// Highest slot id a field can have: slot sets are kept in a 256-bit set.
 pub const MAX_SLOT: u32 = 255;
@@ -12,8 +13,13 @@ pub const MAX_SLOT: u32 = 255;
 /// default, as a byte blob per slot, so a reader can step over any slot it doesn't know and keep it (see the
 /// [record format](crate::record)).
 pub trait SettingsGroup: Clone + PartialEq {
+    /// Name of the crate that defines the struct (`CARGO_PKG_NAME`), for [WireLineError].
+    const CRATE: &'static str;
     /// Version of the crate that defines the struct, written into every record (`CARGO_PKG_VERSION`).
     const VERSION: Version;
+    /// Wire version the crate's `Cargo.toml` declares (`[package.metadata.wire_weaver] wire`), `None` without one.
+    /// A record is stored and loaded only on `w1.0` or later: the design line `w0` is for calls only.
+    const WIRE: Option<WireVersion>;
     /// The fields, in increasing slot order.
     const SLOTS: &'static [Slot];
     /// Slots of removed fields: never used again. A record that still holds one drops it on the next write.
@@ -120,6 +126,48 @@ impl Version {
 impl core::fmt::Display for Version {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+/// A settings group whose crate is on the design line `w0` or declares no wire version: its records are neither
+/// stored nor loaded (EVO-99). A record outlives the build that wrote it, and a later build of a `w0` crate may read
+/// it as another shape (docs/evolution/versions.md, "Calls and stored values").
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct WireLineError {
+    /// Crate of the group, [SettingsGroup::CRATE].
+    pub krate: &'static str,
+    /// Its version, [SettingsGroup::VERSION].
+    pub version: Version,
+    /// The wire version it declares, `None` without one.
+    pub wire: Option<WireVersion>,
+}
+
+impl WireLineError {
+    /// `Err` for a group `G` whose crate is not on `w1.0` or later.
+    pub fn check<G: SettingsGroup>() -> Result<(), Self> {
+        match G::WIRE {
+            Some(wire) if !wire.is_design_line() => Ok(()),
+            wire => Err(WireLineError {
+                krate: G::CRATE,
+                version: G::VERSION,
+                wire,
+            }),
+        }
+    }
+}
+
+impl core::fmt::Display for WireLineError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "settings of crate {} {} ", self.krate, self.version)?;
+        match self.wire {
+            Some(wire) => write!(f, "on wire {wire}")?,
+            None => write!(f, "with no wire version stated")?,
+        }
+        write!(
+            f,
+            ": a stored type comes from a crate on wire w1.0 or later (WireWeaver's rule for stored types)"
+        )
     }
 }
 

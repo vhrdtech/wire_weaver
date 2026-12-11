@@ -24,6 +24,10 @@ const MAX_SLOT: u32 = 255;
 ///
 /// Each field type must implement `SerializeShrinkWrap`, `DeserializeShrinkWrap` (an owned type, no lifetime)
 /// and `PartialEq`. Slots are `0..=255`, unique, and not retired; the field order doesn't matter.
+///
+/// `SettingsGroup::WIRE` is the wire version the crate's `Cargo.toml` declares in `[package.metadata.wire_weaver]
+/// wire`, read when the crate compiles: a group is stored and loaded only on `w1.0` or later. A line that does not
+/// read is a compile error.
 #[proc_macro_derive(Settings, attributes(setting, settings))]
 pub fn derive_settings(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -40,8 +44,32 @@ struct Field {
     default: Expr,
 }
 
+/// The `Option<ww_settings::WireVersion>` expression of the line the crate being compiled declares. rustc runs the
+/// macro with that crate's environment, so `CARGO_MANIFEST_DIR` is the crate's own directory.
+fn declared_wire(span: Span) -> syn::Result<TokenStream2> {
+    let dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map_err(|e| syn::Error::new(span, format!("Settings: CARGO_MANIFEST_DIR: {e}")))?;
+    let wire = wire_weaver_core::declared_wire(std::path::Path::new(&dir), None)
+        .map_err(|e| syn::Error::new(span, format!("Settings: {e:#}")))?;
+    let wire = match wire {
+        Some(w) => {
+            let (line, revision) = (w.line.0, w.revision.0);
+            quote! { ::core::option::Option::Some(::ww_settings::WireVersion::new(#line, #revision)) }
+        }
+        None => quote! { ::core::option::Option::None },
+    };
+    Ok(quote! {
+        {
+            // the wire version is in the manifest, which no module includes
+            const _: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+            #wire
+        }
+    })
+}
+
 fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
     let name = &input.ident;
+    let wire = declared_wire(name.span())?;
     if !input.generics.params.is_empty() {
         return Err(syn::Error::new_spanned(
             &input.generics,
@@ -206,7 +234,9 @@ fn derive(input: DeriveInput) -> syn::Result<TokenStream2> {
         }
 
         impl ::ww_settings::SettingsGroup for #name {
+            const CRATE: &'static str = env!("CARGO_PKG_NAME");
             const VERSION: ::ww_settings::Version = ::ww_settings::Version::parse(env!("CARGO_PKG_VERSION"));
+            const WIRE: ::core::option::Option<::ww_settings::WireVersion> = #wire;
             const SLOTS: &'static [::ww_settings::Slot] = &[#(#slots),*];
             const RETIRED: &'static [u32] = &[#(#retired_ids),*];
 

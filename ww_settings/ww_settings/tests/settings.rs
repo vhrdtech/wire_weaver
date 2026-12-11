@@ -5,7 +5,10 @@ use embassy_futures::block_on;
 use shrink_wrap::prelude::*;
 use ww_settings::fake_flash::FakeFlash;
 use ww_settings::record::Record;
-use ww_settings::{Debounce, Key, Persisted, Settings, SettingsGroup, Store};
+use ww_settings::{
+    Debounce, Error, Key, Persisted, Settings, SettingsGroup, Slot, Store, Version, WireLineError,
+    WireVersion,
+};
 
 type G0 = FakeFlash<8, 2048>;
 const BASE: u32 = 0x0807_8000;
@@ -155,6 +158,136 @@ fn keys_are_independent_and_reset_keeps_factory() {
         fac.load(&mut st).await.unwrap();
         assert_eq!(*user.get(), User::default());
         assert_eq!(fac.get().offset_uv, -1234);
+    });
+}
+
+/// The derive states the crate's name, version and the wire version its `Cargo.toml` declares (EVO-99).
+#[test]
+fn the_derive_states_the_declared_wire_version() {
+    assert_eq!(User::CRATE, "ww_settings");
+    assert_eq!(User::VERSION, Version::parse(env!("CARGO_PKG_VERSION")));
+    assert_eq!(User::WIRE, Some(WireVersion::new(1, 0)));
+}
+
+/// [User] as the derive makes it in a crate `design_api` 0.3.0 on `$wire`.
+macro_rules! user_on {
+    ($name:ident, $wire:expr) => {
+        #[derive(Clone, Debug, PartialEq)]
+        struct $name(User);
+
+        impl SettingsGroup for $name {
+            const CRATE: &'static str = "design_api";
+            const VERSION: Version = Version::new(0, 3, 0);
+            const WIRE: Option<WireVersion> = $wire;
+            const SLOTS: &'static [Slot] = User::SLOTS;
+            const RETIRED: &'static [u32] = User::RETIRED;
+
+            fn defaults() -> Self {
+                $name(User::defaults())
+            }
+            fn is_set(&self, slot: u32) -> bool {
+                self.0.is_set(slot)
+            }
+            fn write_slot<'b>(
+                &self,
+                slot: u32,
+                buf: &'b mut [u8],
+            ) -> Result<&'b [u8], shrink_wrap::Error> {
+                self.0.write_slot(slot, buf)
+            }
+            fn read_slot(&mut self, slot: u32, bytes: &[u8]) -> Result<(), shrink_wrap::Error> {
+                self.0.read_slot(slot, bytes)
+            }
+            fn slot_eq(&self, slot: u32, bytes: &[u8]) -> bool {
+                self.0.slot_eq(slot, bytes)
+            }
+            fn slot_decodes(slot: u32, bytes: &[u8]) -> bool {
+                User::slot_decodes(slot, bytes)
+            }
+            fn reset_slot(&mut self, slot: u32) {
+                self.0.reset_slot(slot)
+            }
+        }
+    };
+}
+
+user_on!(DesignLine, Some(WireVersion::new(0, 3)));
+user_on!(NoWire, None);
+
+/// The error for `design_api` 0.3.0 on `wire`, and its text.
+fn refused(wire: Option<WireVersion>) -> (WireLineError, String) {
+    let stated = wire.map_or("with no wire version stated".to_owned(), |w| {
+        format!("on wire {w}")
+    });
+    let error = WireLineError {
+        krate: "design_api",
+        version: Version::new(0, 3, 0),
+        wire,
+    };
+    let text = format!(
+        "settings of crate design_api 0.3.0 {stated}: a stored type comes from a crate on wire w1.0 or later \
+         (WireWeaver's rule for stored types)"
+    );
+    (error, text)
+}
+
+/// `persist` of a group whose crate is on `w0` or declares no wire version fails with the crate and its wire
+/// version, and writes nothing (EVO-99).
+#[test]
+fn a_group_on_the_design_line_is_never_stored() {
+    /// The error of a `persist` after a change, and the words written.
+    async fn persist<G: SettingsGroup>(set: impl FnOnce(&mut G)) -> (WireLineError, u64) {
+        let mut st = store(G0::new(BASE, 4));
+        let mut s: Settings<G, 64> = Settings::new(Key::USER, Debounce::default());
+        assert!(s.set(0, set));
+        let Err(Error::WireLine(error)) = s.persist(&mut st).await else {
+            panic!("a group not on w1.0 or later is not stored");
+        };
+        assert!(s.is_dirty(), "the change is kept in RAM");
+        (error, st.flash().stats().word_writes)
+    }
+    block_on(async {
+        let cases = [
+            (
+                persist::<DesignLine>(|u| u.0.vbus_at_boot = true).await,
+                Some(WireVersion::new(0, 3)),
+            ),
+            (persist::<NoWire>(|u| u.0.vbus_at_boot = true).await, None),
+        ];
+        for ((error, writes), wire) in cases {
+            let (expected, text) = refused(wire);
+            assert_eq!(error, expected);
+            assert_eq!(error.to_string(), text);
+            assert_eq!(writes, 0, "nothing is written");
+        }
+    });
+}
+
+/// `load` of a group whose crate is on `w0` or declares no wire version fails before it reads the record a build
+/// on `w1.0` stored under the same key, and leaves every field at its default (EVO-99).
+#[test]
+fn a_group_on_the_design_line_is_never_loaded() {
+    block_on(async {
+        let mut st = store(G0::new(BASE, 4));
+        let mut user: Settings<User, 64> = Settings::new(Key::USER, Debounce::default());
+        user.load(&mut st).await.unwrap();
+        user.set(0, |u| u.window_ms = 250);
+        user.persist(&mut st).await.unwrap();
+
+        let mut design: Settings<DesignLine, 64> = Settings::new(Key::USER, Debounce::default());
+        let Err(Error::WireLine(error)) = design.load(&mut st).await else {
+            panic!("a group on w0 is not loaded");
+        };
+        assert_eq!(error, refused(Some(WireVersion::new(0, 3))).0);
+        assert_eq!(design.get().0, User::default());
+        assert!(design.stored_record().is_empty(), "the record is not read");
+
+        let mut none: Settings<NoWire, 64> = Settings::new(Key::USER, Debounce::default());
+        let Err(Error::WireLine(error)) = none.load(&mut st).await else {
+            panic!("a group without a wire version is not loaded");
+        };
+        assert_eq!(error, refused(None).0);
+        assert_eq!(none.get().0, User::default());
     });
 }
 

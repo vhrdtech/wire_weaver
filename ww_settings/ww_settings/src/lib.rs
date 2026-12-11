@@ -9,6 +9,9 @@
 //!   per group, a small log that survives a power cut at any point.
 //! - [record]: the stored format.
 //!
+//! A group's crate declares `wire = "w1.0"` or later in `[package.metadata.wire_weaver]` of its `Cargo.toml`: a
+//! group on the design line `w0`, or of a crate that declares none, is neither stored nor loaded ([WireLineError]).
+//!
 //! See `docs/advanced/settings_store.md` and the chapters after it for how many pages to give it, what an erase
 //! stalls on STM32G0 / F4 / H7, and `docs/evolution/rules_settings.md` for how fields may change between firmware
 //! versions.
@@ -47,8 +50,9 @@ pub mod dump;
 #[cfg(feature = "fake-flash")]
 pub mod fake_flash;
 
-pub use group::{SettingsGroup, Slot, Version};
+pub use group::{SettingsGroup, Slot, Version, WireLineError};
 pub use settings::{Debounce, Error, LoadReport, Persisted, Settings};
 pub use shrink_wrap;
 pub use store::{ConfigError, Key, Store, StoreError};
 pub use ww_settings_derive::Settings;
+pub use ww_version::WireVersion;

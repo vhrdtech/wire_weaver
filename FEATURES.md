@@ -1786,6 +1786,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   snapshots directory](docs/evolution/snapshots.md#the-index-of-a-snapshots-directory), tests `wire_weaver_core`
   `introspect`, `wire_weaver_evolution` `a_hand_copied_snapshot_fails_the_check_until_saved`,
   `every_snapshot_directory_has_a_current_index`.
+- ✅ **EVO-99 Settings records stored only on a stable wire line** — `ww_settings` neither stores nor loads a record
+  of a settings group whose crate is on the design line `w0` or declares no wire version: `Settings::load` and
+  `Settings::persist` fail with `Error::WireLine`, which names the crate, its version and its wire version.
+  `#[derive(Settings)]` reads the line from the crate's `Cargo.toml` into `SettingsGroup::WIRE`. [Calls and stored
+  values](docs/evolution/versions.md#calls-and-stored-values), tests `ww_settings` `settings`
+  `a_group_on_the_design_line_is_never_stored`, `a_group_on_the_design_line_is_never_loaded`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the
@@ -1795,8 +1801,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EVO-87 Settings groups checked against their snapshot** · `v0.5` — Snapshots keep each
   `#[derive(Settings)]` group (slots, retired slots, defaults as text), and `ww api check`, `ww api diff` and a crate's
   evolution test compare them slot by slot: a removed slot not retired, a retired slot reused or un-retired, or a type
-  change the type can't take fails on `w1`; a changed default is a note; `w0` warns. Nothing changes on the device.
-  `docs/evolution/rules_settings.md`, `tests/settings_evolution`.
+  change the type can't take fails on `w1`; a changed default is a note. A crate on `w0` with settings groups is
+  refused by `ww api check` and `ww api save`, and `ww_settings` refuses its records at store time (EVO-99).
+  `docs/evolution/rules_settings.md`, `tests/settings_evolution`, `wire_weaver_evolution`
+  `settings_groups_on_the_design_line_are_refused`.
 - ✅ **EVO-85 `RequestContext::forwarded_for`** · `v0.5` — A wire addition to `ww_client_server`, not a break: the
   request context ends with an optional `ForwardedPeer` (unix uid, gid and pid, a key, an address, or `Unknown`), which
   a mount forwarder fills in (SRV-79). An older reader skips it, and a context without it keeps its bytes
@@ -1927,7 +1935,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   with `require_current`), and fails only when the source no longer matches its own version's snapshot, naming `ww api
   save`. A client whose device's API hash differs compares the device's introspection data, and without it refuses
   every call with `Error::DesignLineUnchecked`; `#[since]` on w0 is a compile error, and both commands warn when such a
-  crate can be published. `ww api scaffold` suggests `w0.0`. Docs `docs/evolution/versions.md#w0-the-design-line`;
+  crate can be published and refuse it when it has settings groups (EVO-87), since w0 is for calls only.
+  `ww api scaffold` suggests `w0.0`. Docs `docs/evolution/versions.md#w0-the-design-line`;
   tests `wire_weaver_evolution` `design_line_*`, `shared_type_reached_by_a_design_line_root`, `wire_weaver_core`
   `since_refused_on_the_design_line`, `design_line_root_shares_with_a_released_one`, `wire_version_note`,
   `wire_weaver_client` `design_line_checks_the_device_or_refuses`, `any_revision_of_the_line_is_taken`.

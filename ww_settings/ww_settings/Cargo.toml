@@ -9,12 +9,16 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+# The wire version of the settings groups of this crate's own tests and docs: a group is stored only on w1.0 or later
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
 [features]
 default = []
 # build against std instead of no_std: a bigger CRC-32 table
 std = ["shrink_wrap/std", "ww_crc/table-slice16"]
 # defmt formatting for the store's types
-defmt = ["dep:defmt", "shrink_wrap/defmt"]
+defmt = ["dep:defmt", "shrink_wrap/defmt", "ww_version/defmt"]
 # fake_flash::FakeFlash: a NorFlash in RAM with power cuts, ECC and a write-once check, for tests
 fake-flash = ["std"]
 # dump: a host decoder of a Store flash dump (TOOL-12), on top of fake-flash's RAM NorFlash
@@ -27,6 +31,7 @@ embedded-storage-async.workspace = true
 shrink_wrap.workspace = true
 ww_crc.workspace = true
 ww_settings_derive.workspace = true
+ww_version.workspace = true
 
 [dev-dependencies]
 embassy-futures.workspace = true

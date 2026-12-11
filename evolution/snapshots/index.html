@@ -15191,6 +15191,9 @@ source's order. That order is the API. A snapshot saved in another order still c
 its slot and type, the retired slots and each default as written in the source. A crate with settings groups and no
 API root is saved like a crate of types. Groups are in the snapshot only, never in a device's <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data,
 and the checker compares them by the <a href="../rules_settings/#what-the-checker-enforces">rules for stored settings</a>.</p>
+<p>It keeps the crate's moved types too: each struct, enum or unit marker with a <code>#[moved_from]</code>, and the places it
+names. They are in the snapshot only, so a dependent's check finds them there (<a href="../rules_api/#moving-or-renaming-a-type">Moving or renaming a
+type</a>).</p>
 <h2 id="file-names">File names<a class="headerlink" href="#file-names" title="Permanent link">&para;</a></h2>
 <p>A crate with one API root keeps one file per version, named after the crate and its version:
 <code>blinky_api_0_1_0.ron</code>. A crate with several roots, one per <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire line</a>, keeps a file per root instead. Its name adds
@@ -15492,7 +15495,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796965110">wire_weaver 0.7.0 · 2cca776 · built 2026-12-11 04:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796967437">wire_weaver 0.7.0 · 0fa1b41 · built 2026-12-11 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

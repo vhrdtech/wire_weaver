@@ -15153,6 +15153,8 @@ dependency's source (<code>wire_weaver_core::load_dep</code>, <code>dependency_d
 </span></code></pre></div>
 <p>Within a line a resource can't move, as its position is its id. <a href="../../evolution/rules_api/#moving-a-resource-across-a-line-break">Moving a resource to another
 place</a> has the rules.</p>
+<p>Structs, enums and unit markers take <code>#[moved_from(old_crate::path::Name)]</code> too, naming the crate and path a type had
+before it moved or was renamed (<a href="../../evolution/rules_api/#moving-or-renaming-a-type">Moving or renaming a type</a>).</p>
 <h2 id="in-rustdoc">In rustdoc<a class="headerlink" href="#in-rustdoc" title="Permanent link">&para;</a></h2>
 <p><code>#[ww_trait]</code> and <code>#[ww_api_root]</code> turn the trait into a Rust trait of the same name and visibility. It holds every
 resource and its doc comment, so an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s documentation on docs.rs or from <code>cargo doc</code> shows the whole API.
@@ -15274,7 +15276,7 @@ be <code>pub</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796965110">wire_weaver 0.7.0 · 2cca776 · built 2026-12-11 04:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796967437">wire_weaver 0.7.0 · 0fa1b41 · built 2026-12-11 05:37 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

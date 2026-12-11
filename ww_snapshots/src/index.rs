@@ -233,7 +233,7 @@ pub fn write(dir: &Path) -> Result<bool> {
 }
 
 /// Writes the index of `dir` again when it keeps one, after a tool changed a file there; `Ok(true)` when it wrote
-/// one. A directory without an index stays without: [write] makes one.
+/// one. A directory without an index stays without: [write()] makes one.
 pub fn refresh(dir: &Path) -> Result<bool> {
     if !dir.join(INDEX_FILE).is_file() {
         return Ok(false);

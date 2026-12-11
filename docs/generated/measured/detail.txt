@@ -2,7 +2,7 @@
 fw-z, sync: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        17194    17678     +484
+  flash of the image (B)                        17194    17334     +140
   flash of `process_request_bytes` (B)           2848     2848       +0
   stack frame of `process_request_bytes` (B)      600      600       +0
   flash of `common_error` (B)                     140      172      +32
@@ -20,7 +20,7 @@ fw-z, sync: a refusal with a text detail against a typed one
 fw-z, use_async: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        19218    19706     +488
+  flash of the image (B)                        19218    19362     +144
   flash of `process_request_bytes` (B)           3908     3908       +0
   stack frame of `process_request_bytes` (B)      400      400       +0
   flash of `common_error` (B)                     140      172      +32
@@ -39,7 +39,7 @@ fw-z, use_async: a refusal with a text detail against a typed one
 fw-3, sync: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        23054    23658     +604
+  flash of the image (B)                        23046    23142      +96
   flash of `process_request_bytes` (B)           2956     2956       +0
   stack frame of `process_request_bytes` (B)      544      544       +0
   flash of `common_error` (B)                     152      172      +20
@@ -57,7 +57,7 @@ fw-3, sync: a refusal with a text detail against a typed one
 fw-3, use_async: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        25366    25978     +612
+  flash of the image (B)                        25358    25462     +104
   flash of `process_request_bytes` (B)           5816     5816       +0
   stack frame of `process_request_bytes` (B)      416      416       +0
   flash of `common_error` (B)                     152      172      +20

@@ -2597,8 +2597,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **DOC-24 Typed common-error details in the book** — [Errors in depth](docs/api/errors.md#typed-details) shows a
   device's detail type (API-80) from compiled includes of `tests/common_detail{,_api}`, its glossary term "detail
   type", and the cost against a text detail from `just detail-budget` (flash and stack on Cortex-M0+, instructions on
-  M3 under QEMU, `docs/generated/measured/detail.txt`). A typed detail takes 480 to 610 B more flash, mostly the
-  detail type's `Debug` that `WriteDetail` requires, and the same stack.
+  M3 under QEMU, `docs/generated/measured/detail.txt`). A typed detail takes 96 to 144 B more flash than a text
+  one, and the same stack.
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`

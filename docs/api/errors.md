@@ -168,10 +168,9 @@ firmware, not of the refusal alone.
     ```
 
 The typed refusal needs the same stack and 40 to 130 more instructions, and the dispatcher's own code does not grow. Its
-image is larger by 480 to 610 bytes. Most of that is `Debug`: the bridge to the dispatcher, `WriteDetail`, requires the
-detail type to implement it, so `Holder`'s `Debug::fmt` and the number formatting it calls land in flash with the first
-typed detail, 320 bytes at `fw-z`, beside the 58 of the bridge's own writer. A device that wants the smallest image and
-needs no typed detail leaves `detail = ..` out.
+image is larger by 96 to 144 bytes: the `WriteDetail` writer of the detail type, 58 bytes at `fw-z`, and the
+dispatcher's `common_error` for a second detail type, 32 bytes. On the wire the typed reply is 8 bytes against 15 for
+the text. A device that wants the smallest image and needs no typed detail leaves `detail = ..` out.
 
 ```console
 just detail-budget

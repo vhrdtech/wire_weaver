@@ -8,6 +8,7 @@
 //! | `String`, `&str`                  | `str`                                                               |
 //! | `Vec<u8>`, `[u8; N]`              | `bytes` (`bytearray` or a list of ints accepted)                    |
 //! | `Vec<T>`, `[T; N]`                | `list` (any iterable accepted)                                      |
+//! | `RawUnsized` (undecoded bytes)    | `bytes` (`bytearray`, a hex `str` or a list of ints accepted)        |
 //! | tuple                             | `tuple`                                                             |
 //! | struct with named fields          | `dict` (dataclass, namedtuple or any object with attributes accepted)|
 //! | tuple struct                      | `tuple`, a single field one is its value                            |
@@ -185,11 +186,13 @@ fn to_value_at(
             value
         }
         // the bytes of a value the model doesn't name (a typed detail on the protocol, STD-138)
-        TypeOwned::RawUnsized => match (obj.cast::<PyBytes>(), obj.cast::<PyByteArray>()) {
-            (Ok(b), _) => ValueOwned::Raw(b.as_bytes().to_vec()),
-            (_, Ok(b)) => ValueOwned::Raw(b.to_vec()),
-            _ => return Err(expected()),
-        },
+        TypeOwned::RawUnsized => ValueOwned::Raw(raw_bytes(obj).map_err(|e| {
+            if e.is_instance_of::<PyTypeError>(obj.py()) {
+                expected()
+            } else {
+                e
+            }
+        })?),
         TypeOwned::Vec(inner) => {
             ValueOwned::Vec(to_items(obj, inner, bundle, depth).map_err(|e| {
                 if e.is_instance_of::<PyTypeError>(obj.py()) && !is_iterable(obj) {
@@ -339,6 +342,25 @@ fn to_items(
     obj.try_iter()?
         .map(|item| to_value_at(&item?, inner, bundle, depth + 1))
         .collect()
+}
+
+/// The bytes of a `RawUnsized` value: `bytes`, `bytearray`, a hex `str` as `ww_json` writes it (parsed by
+/// `bytes.fromhex`) or a list of ints.
+fn raw_bytes(obj: &Bound<'_, PyAny>) -> PyResult<Vec<u8>> {
+    if let Ok(b) = obj.cast::<PyBytes>() {
+        return Ok(b.as_bytes().to_vec());
+    }
+    if let Ok(b) = obj.cast::<PyByteArray>() {
+        return Ok(b.to_vec());
+    }
+    if let Ok(s) = obj.cast::<PyString>() {
+        let parsed = obj
+            .py()
+            .get_type::<PyBytes>()
+            .call_method1("fromhex", (s,))?;
+        return Ok(parsed.cast::<PyBytes>()?.as_bytes().to_vec());
+    }
+    obj.try_iter()?.map(|item| item?.extract::<u8>()).collect()
 }
 
 fn bytes_value(bytes: &[u8]) -> Vec<ValueOwned> {

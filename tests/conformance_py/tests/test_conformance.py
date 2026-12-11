@@ -45,7 +45,7 @@ def expected(case):
 
 
 def plain(value):
-    """A decoded value in the corpus form: bytes and tuples as lists, a `ww.Quantity` as the struct it is on the wire
+    """A decoded value in the corpus form: tuples as lists, bytes kept for `same`, a `ww.Quantity` as the struct it is on the wire
     (prefix and the stored number; a `Fixed` only the stored number; a `Coded` its code; a `Point` (CLT-65) its one
     field, `coord`, the `Fixed` it wraps)."""
     if isinstance(value, ww.Quantity):
@@ -62,7 +62,9 @@ def plain(value):
         else:
             prefix = {value.prefix: value.prefix_param}
         return {"prefix": prefix, "value": {value.storage: value.value}}
-    if isinstance(value, (bytes, bytearray, tuple, list)):
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    if isinstance(value, (tuple, list)):
         return [plain(v) for v in value]
     if isinstance(value, dict):
         return {k: plain(v) for k, v in value.items()}
@@ -70,7 +72,10 @@ def plain(value):
 
 
 def same(a, b):
-    """Equal and of the same kind: True is not 1, 1.0 is not 1."""
+    """Equal and of the same kind: True is not 1, 1.0 is not 1. Decoded bytes `a` match either corpus form of bytes:
+    a list of ints (a `Vec<u8>`) or a lowercase hex string (a `RawUnsized`), as `ww_json` writes them."""
+    if isinstance(a, bytes):
+        return a.hex() == b if isinstance(b, str) else same(list(a), b)
     if type(a) is not type(b):
         return False
     if isinstance(a, list):
@@ -144,6 +149,26 @@ def test_case(api, case):
         assert result is not None, "can't be run: give it a gap mark with the reason"
         ok, message = result
         assert ok, message
+
+
+RAW = {"InUse": {"by": {"Typed": bytes([0x10, 0x03])}}}
+
+
+@pytest.mark.parametrize("by", [b"\x10\x03", bytearray(b"\x10\x03"), "1003", "10 03", [0x10, 0x03]])
+def test_raw_unsized_input(api, by):
+    """A `RawUnsized` value (a typed common-error detail) is written from `bytes`, a `bytearray`, a hex `str` as
+    the corpus has it and a list of ints, and read back as `bytes`."""
+    node = api["common_raw"]
+    data = node.encode({"InUse": {"by": {"Typed": by}}})
+    assert data == golden(next(c for c in CASES if c["name"] == "common.detail.raw"))
+    assert node.decode(data) == RAW
+
+
+@pytest.mark.parametrize("by, error", [("10x3", ValueError), ([256], OverflowError), (3, TypeError)])
+def test_raw_unsized_refused(api, by, error):
+    """Not bytes: odd or non-hex text, an int beyond a byte, a lone number."""
+    with pytest.raises(error):
+        api["common_raw"].encode({"InUse": {"by": {"Typed": by}}})
 
 
 REQUANTIZE = CORPUS.get("requantize", [])

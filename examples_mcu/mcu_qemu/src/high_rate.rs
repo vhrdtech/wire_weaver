@@ -183,7 +183,8 @@ pub fn ram() -> [usize; 2] {
 struct Wire<'a>(&'a mut Report);
 
 impl wire_weaver::BlockingMessageSink for Wire<'_> {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+    fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        let message = event.bytes();
         for b in message {
             self.0.hash = (self.0.hash ^ *b as u32).wrapping_mul(0x0100_0193);
         }
@@ -197,7 +198,7 @@ impl wire_weaver::BlockingMessageSink for Wire<'_> {
 struct Drop;
 
 impl wire_weaver::BlockingMessageSink for Drop {
-    fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
+    fn send(&mut self, _event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
         Ok(())
     }
 }

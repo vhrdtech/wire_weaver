@@ -1092,7 +1092,7 @@ mod tests {
             .poll_properties(&mut queue, (), 0, &mut data)
             .unwrap();
         let mut events = vec![];
-        buffer.for_each(|e| events.push(e.bytes.to_vec()));
+        buffer.for_each(|e| events.push(e.bytes().to_vec()));
         assert_eq!(events.len(), 1);
         let Ok(EventKind::PropertyUpdate { data, .. }) =
             Event::from_ww_bytes(&events[0]).unwrap().result

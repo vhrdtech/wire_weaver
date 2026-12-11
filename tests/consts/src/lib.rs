@@ -411,7 +411,7 @@ mod tests {
 
         struct NoSink;
         impl wire_weaver::BlockingMessageSink for NoSink {
-            fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
+            fn send(&mut self, _event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
                 Ok(())
             }
         }

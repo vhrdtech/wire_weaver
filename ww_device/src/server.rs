@@ -4,7 +4,9 @@
 use core::future::{Future, pending};
 
 use embassy_futures::select::{Either, select};
-use wire_weaver::{EventBuffer, EventWriter, MessageSink, Priority, WireWeaverAsyncApiBackend};
+use wire_weaver::{
+    EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
+};
 
 use crate::fmt::{error, info, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Phase, Received, SendError, Transmit};
@@ -414,19 +416,18 @@ impl<Tx: MessageTx, C: Clock> Sink<'_, '_, Tx, C> {
 }
 
 impl<Tx: MessageTx, C: Clock> MessageSink for Sink<'_, '_, Tx, C> {
-    async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.send_message(message).await.map_err(|e| {
+    /// An urgent message goes out at once instead of at the end of the accumulation window, as an
+    /// immediate one does (SRV-42).
+    async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.send_message(event.bytes()).await.map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
-        })
-    }
-
-    /// A deferred reply to an urgent request goes out at once instead of at the end of the accumulation window,
-    /// as an immediate one does (SRV-42).
-    async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        self.send(message).await?;
-        if priority.is_urgent() {
+        })?;
+        if event.priority().is_urgent() {
             self.flush().await.map_err(|e| {
-                warn!("MessageSink::send_reply flush failed: {:?}", e);
+                warn!(
+                    "MessageSink::send flush of an urgent message failed: {:?}",
+                    e
+                );
             })?;
         }
         Ok(())

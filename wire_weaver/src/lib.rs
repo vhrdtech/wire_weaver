@@ -34,8 +34,8 @@ pub use call_context::{
 };
 pub use context::{
     BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
-    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, QueuedEvent, ReplyTo,
-    SendError,
+    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, SendError,
+    SerializedEvent,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
@@ -72,8 +72,8 @@ pub mod prelude {
     pub use crate::{
         BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink,
         CallContext, Context, EventBuffer, EventOut, EventQueue, EventWriter, MessageSink,
-        Priority, QueuedEvent, ReplyTo, SendError, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
-        WireWeaverSharedApiBackend,
+        Priority, ReplyTo, SendError, SerializedEvent, WireWeaverApiBackend,
+        WireWeaverAsyncApiBackend, WireWeaverSharedApiBackend,
     };
     pub use ww_api::prelude::*;
 }

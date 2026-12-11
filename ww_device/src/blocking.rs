@@ -18,7 +18,9 @@
 //! }
 //! ```
 
-use wire_weaver::{BlockingMessageSink, EventBuffer, EventWriter, Priority, WireWeaverApiBackend};
+use wire_weaver::{
+    BlockingMessageSink, EventBuffer, EventWriter, SerializedEvent, WireWeaverApiBackend,
+};
 
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
@@ -445,19 +447,18 @@ impl<P: PacketSink> Sink<'_, '_, P> {
 }
 
 impl<P: PacketSink> BlockingMessageSink for Sink<'_, '_, P> {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.send_message(message).map_err(|e| {
+    /// An urgent message goes out at once instead of on a [Server::poll] after the accumulation
+    /// window, as an immediate one does (SRV-42).
+    fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.send_message(event.bytes()).map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
-        })
-    }
-
-    /// A deferred reply to an urgent request goes out at once instead of on a [Server::poll] after the
-    /// accumulation window, as an immediate one does (SRV-42).
-    fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        self.send(message)?;
-        if priority.is_urgent() {
+        })?;
+        if event.priority().is_urgent() {
             self.flush().map_err(|e| {
-                warn!("MessageSink::send_reply flush failed: {:?}", e);
+                warn!(
+                    "MessageSink::send flush of an urgent message failed: {:?}",
+                    e
+                );
             })?;
         }
         Ok(())

@@ -17,6 +17,7 @@
 - `EventBuffer` holds a request's events; its `EventQueue` implements `EventOut`, keeps reply priority; `serve`, `with_blocking_sink` (SRV-66).
 - `BlockingEventBuffer`, `BlockingEventQueue`: a sync server's buffer, whose blocking sink need not be `Send` (SRV-66).
 - `EventBuffer::max_message_len`: a message over the link's limit is refused when sent, so the call gets an error (SRV-66).
+- `SerializedEvent`: a serialized event and its priority, what sinks send and `EventBuffer` keeps (SRV-66).
 - `NoSink`, the sink of an async server's `EventBuffer`: its dispatcher carries no blocking sink's code (SRV-66).
 - `EventBuffer<'b, M, S>`: the lock `M` is held only around bookkeeping, never while a message is serialized (SRV-66).
 - `Sid`, `SidError`: a Windows account's SID by value, binary and text forms; `Peer::Windows { sid, pid }` (feature `std`), a named pipe's client (SRV-71).
@@ -38,6 +39,7 @@
 
 - `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
 - `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
+- `MessageSink` and `BlockingMessageSink` have one method, `send(SerializedEvent)`, no `send_reply`: flush when `priority().is_urgent()` (SRV-66).
 - `EventWriter::queued` is removed: pass `EventBuffer::queue()` to the dispatcher and run it in `EventBuffer::serve` (SRV-66).
 - `process_bytes` takes `&mut EventQueue<'_>`, the sync trait's `&mut BlockingEventQueue<'_>`: impls drop their writer (SRV-66).
 - `WireWeaverAsyncApiBackend::Lock`, the queue's `RawMutex`: `NoopRawMutex` in thread mode, else `CriticalSectionRawMutex` (SRV-66).

@@ -25,6 +25,7 @@
 
 ### ⚠️ Breaking
 
+- `Sink` (async and blocking) sends a `SerializedEvent`, flushed at once when urgent; `send_reply` is gone (SRV-42, SRV-66).
 - `Server` sends a request's events while the dispatcher waits; `blocking::Server` sends each at once; one dispatcher per firmware (SRV-66).
 - `LinkConfig::request_context` (SRV-47): a host server that reads request contexts says so in `DeviceInfo`; `LinkConfig::new` sets `false`, struct literals add it. `PeerVersion::model_wire` keeps the host's `ww_client_server` wire version from `LinkSetup::host_model_wire`. Firmware (nucleo_g0b1re release): .text 1008 B smaller for usb_blinky and 892 B for ww_rtt, .bss 16 B and 8 B larger.
 - `udp::UdpPeers::accept` takes a datagram buffer (`&mut [u8; UDP_MAX_DATAGRAM_LEN]`) and returns the host's address with its slot; `Shared` and `Direct` carry the address type (`Shared<A, PEERS>`, `Direct<A>`). A fixed slot of a table of several is up without a host: its reads adopt the first one (SRV-69).

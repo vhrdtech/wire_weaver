@@ -45,8 +45,8 @@ fn send_event(event: &[u8]) -> i32 {
 struct HostEvents;
 
 impl BlockingMessageSink for HostEvents {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        if send_event(message) == EventStatus::Queued as i32 {
+    fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        if send_event(event.bytes()) == EventStatus::Queued as i32 {
             Ok(())
         } else {
             Err(())

@@ -138,7 +138,7 @@ fn process(module: &mut ModelModule<Table>, request: &[u8]) -> (Vec<u8>, Vec<Vec
 fn messages(mut rest: &[u8]) -> Vec<Vec<u8>> {
     let mut events = vec![];
     while let Some((event, tail)) = wire_weaver::EventBuffer::first_entry(rest) {
-        events.push(event.bytes.to_vec());
+        events.push(event.bytes().to_vec());
         rest = tail;
     }
     events

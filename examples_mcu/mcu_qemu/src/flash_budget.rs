@@ -220,17 +220,17 @@ macro_rules! flash_budget_server_impl {
         struct DummyTx;
         #[cfg(not(feature = "flash-async"))]
         impl wire_weaver::BlockingMessageSink for DummyTx {
-            fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+            fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
                 $crate::flash_budget::distinct!();
-                $crate::flash_budget::black_box(message);
+                $crate::flash_budget::black_box(event.bytes());
                 Ok(())
             }
         }
         #[cfg(feature = "flash-async")]
         impl wire_weaver::MessageSink for DummyTx {
-            async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+            async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
                 $crate::flash_budget::distinct!();
-                $crate::flash_budget::black_box(message);
+                $crate::flash_budget::black_box(event.bytes());
                 Ok(())
             }
         }
@@ -334,17 +334,17 @@ macro_rules! flash_budget_observe_server {
         struct DummyTx;
         #[cfg(not(feature = "flash-async"))]
         impl wire_weaver::BlockingMessageSink for DummyTx {
-            fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+            fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
                 $crate::flash_budget::distinct!();
-                $crate::flash_budget::black_box(message);
+                $crate::flash_budget::black_box(event.bytes());
                 Ok(())
             }
         }
         #[cfg(feature = "flash-async")]
         impl wire_weaver::MessageSink for DummyTx {
-            async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+            async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
                 $crate::flash_budget::distinct!();
-                $crate::flash_budget::black_box(message);
+                $crate::flash_budget::black_box(event.bytes());
                 Ok(())
             }
         }

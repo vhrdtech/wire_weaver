@@ -894,7 +894,7 @@ mod tests {
                     missed: m,
                     sample_times,
                     ..
-                }) = Event::from_ww_bytes(e.bytes).unwrap().result
+                }) = Event::from_ww_bytes(e.bytes()).unwrap().result
                 else {
                     return;
                 };
@@ -1418,8 +1418,8 @@ mod tests {
     struct Collect(Vec<Vec<u8>>);
 
     impl wire_weaver::MessageSink for Collect {
-        async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-            self.0.push(message.to_vec());
+        async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+            self.0.push(event.bytes().to_vec());
             Ok(())
         }
     }

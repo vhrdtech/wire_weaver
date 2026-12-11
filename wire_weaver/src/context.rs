@@ -12,64 +12,61 @@ use shrink_wrap::prelude::{BufWriter, SerializeShrinkWrap, ShrinkWrapError};
 
 use crate::{CallContext, Priority};
 
-/// Sends serialized messages (`ww_client_server::Event`s) out, e.g., into a framer of a link.
-pub trait MessageSink {
-    fn send(&mut self, message: &[u8]) -> impl Future<Output = Result<(), ()>>;
+/// A serialized `ww_client_server::Event` and the priority it goes out with: what a [MessageSink] sends and an
+/// [EventBuffer] keeps. Whether it answers a request, and which one, is in the event itself.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct SerializedEvent<'a> {
+    bytes: &'a [u8],
+    priority: Priority,
+}
 
-    /// Send a deferred reply (generated `<method>_send_return`) to a request of `priority`: a sink that accumulates
-    /// messages into frames flushes an urgent one ([Priority::is_urgent]) at once (SRV-42). Same as
-    /// [send](Self::send) by default.
-    fn send_reply(
-        &mut self,
-        message: &[u8],
-        priority: Priority,
-    ) -> impl Future<Output = Result<(), ()>> {
-        _ = priority;
-        self.send(message)
+impl<'a> SerializedEvent<'a> {
+    /// `bytes` must be a serialized `ww_client_server::Event`. `priority` is a reply's request's, [Priority::NORMAL]
+    /// for any other event.
+    #[inline(always)]
+    pub const fn new(bytes: &'a [u8], priority: Priority) -> Self {
+        SerializedEvent { bytes, priority }
     }
+
+    /// The serialized `ww_client_server::Event`.
+    #[inline(always)]
+    pub const fn bytes(&self) -> &'a [u8] {
+        self.bytes
+    }
+
+    /// A sink that accumulates messages into frames flushes an urgent one ([Priority::is_urgent]) at once (SRV-42).
+    #[inline(always)]
+    pub const fn priority(&self) -> Priority {
+        self.priority
+    }
+}
+
+/// Sends serialized events out, e.g., into a framer of a link.
+pub trait MessageSink {
+    /// Send `event`; a sink that accumulates messages into frames flushes an urgent one at once
+    /// ([SerializedEvent::priority], SRV-42). An error means it was not sent; the sink logs why.
+    fn send(&mut self, event: SerializedEvent<'_>) -> impl Future<Output = Result<(), ()>>;
 }
 
 /// Same as [MessageSink], for code without async (`use_async = false` servers, blocking event loops).
 pub trait BlockingMessageSink {
-    // same as MessageSink: the sink logs why it failed, callers only need to know that it did
-    #[allow(
+    /// Same as [MessageSink::send].
+    #[expect(
         clippy::result_unit_err,
         reason = "the only failure is that the message does not fit, there is nothing to add"
     )]
-    fn send(&mut self, message: &[u8]) -> Result<(), ()>;
-
-    /// Same as [MessageSink::send_reply]: send a deferred reply, an urgent one flushed at once.
-    #[allow(
-        clippy::result_unit_err,
-        reason = "the only failure is that the message does not fit, there is nothing to add"
-    )]
-    fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        _ = priority;
-        self.send(message)
-    }
+    fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()>;
 }
 
 impl<S: MessageSink + ?Sized> MessageSink for &mut S {
-    fn send(&mut self, message: &[u8]) -> impl Future<Output = Result<(), ()>> {
-        (**self).send(message)
-    }
-
-    fn send_reply(
-        &mut self,
-        message: &[u8],
-        priority: Priority,
-    ) -> impl Future<Output = Result<(), ()>> {
-        (**self).send_reply(message, priority)
+    fn send(&mut self, event: SerializedEvent<'_>) -> impl Future<Output = Result<(), ()>> {
+        (**self).send(event)
     }
 }
 
 impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        (**self).send(message)
-    }
-
-    fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        (**self).send_reply(message, priority)
+    fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        (**self).send(event)
     }
 }
 
@@ -80,11 +77,7 @@ impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
 pub enum NoSink {}
 
 impl BlockingMessageSink for NoSink {
-    fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
-        match *self {}
-    }
-
-    fn send_reply(&mut self, _message: &[u8], _priority: Priority) -> Result<(), ()> {
+    fn send(&mut self, _event: SerializedEvent<'_>) -> Result<(), ()> {
         match *self {}
     }
 }
@@ -125,7 +118,8 @@ pub trait EventOut {
     }
 
     /// [send_with](Self::send_with) for a deferred reply (generated `<method>_send_return`) to a request of
-    /// `priority`, see [MessageSink::send_reply]. Same as [send_with](Self::send_with) by default.
+    /// `priority`, sent with that priority ([SerializedEvent::priority]). Same as [send_with](Self::send_with) by
+    /// default.
     fn send_reply_with<F>(
         &mut self,
         priority: Priority,
@@ -166,7 +160,7 @@ pub trait BlockingEventOut {
     }
 
     /// [send_with_blocking](Self::send_with_blocking) for a deferred reply (generated
-    /// `<method>_send_return_blocking`) to a request of `priority`, see [BlockingMessageSink::send_reply]. Same as
+    /// `<method>_send_return_blocking`) to a request of `priority`, sent with that priority. Same as
     /// [send_with_blocking](Self::send_with_blocking) by default.
     fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
     where
@@ -222,7 +216,7 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(&self.scratch[..len])
+            .send(SerializedEvent::new(&self.scratch[..len], Priority::NORMAL))
             .await
             .map_err(|_| SendError::Sink)
     }
@@ -233,7 +227,7 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send_reply(&self.scratch[..len], priority)
+            .send(SerializedEvent::new(&self.scratch[..len], priority))
             .await
             .map_err(|_| SendError::Sink)
     }
@@ -244,7 +238,7 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
         message: &[u8],
     ) -> Result<(), SendError> {
         self.sink
-            .send_reply(message, priority)
+            .send(SerializedEvent::new(message, priority))
             .await
             .map_err(|_| SendError::Sink)
     }
@@ -257,7 +251,7 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(&self.scratch[..len])
+            .send(SerializedEvent::new(&self.scratch[..len], Priority::NORMAL))
             .map_err(|_| SendError::Sink)
     }
 
@@ -267,7 +261,7 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send_reply(&self.scratch[..len], priority)
+            .send(SerializedEvent::new(&self.scratch[..len], priority))
             .map_err(|_| SendError::Sink)
     }
 
@@ -277,16 +271,14 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
         message: &[u8],
     ) -> Result<(), SendError> {
         self.sink
-            .send_reply(message, priority)
+            .send(SerializedEvent::new(message, priority))
             .map_err(|_| SendError::Sink)
     }
 }
 
 /// Bytes in front of each message of an [EventBuffer] kept in its buffer: its length (`u32`, little-endian) and its
-/// kind ([QUEUE_PLAIN_EVENT], or a reply's priority level).
+/// priority level.
 const QUEUE_HEADER_LEN: usize = 5;
-/// The kind byte of a message sent with [EventOut::send_with], not as a reply.
-const QUEUE_PLAIN_EVENT: u8 = 0xFF;
 
 /// The buffer behind an [EventQueue], the one type a server's dispatcher sends its events to (SRV-66).
 ///
@@ -324,8 +316,8 @@ struct QueueState<'b, S: ?Sized> {
     buf: &'b mut [u8],
     /// Bytes of `buf` the queued messages take.
     len: usize,
-    /// The first message's length and kind: its header is kept here, so that it may take the whole buffer.
-    first: Option<(usize, u8)>,
+    /// The first message's length and priority: its header is kept here, so that it may take the whole buffer.
+    first: Option<(usize, Priority)>,
     /// Every message behind its header in `buf` ([EventBuffer::in_band]), no overflow.
     in_band: bool,
     /// Inside [EventBuffer::serve]: a send waits for a drain instead of failing.
@@ -359,19 +351,9 @@ enum Reserved<'b> {
 struct Taken<'b> {
     buf: &'b mut [u8],
     len: usize,
-    first: Option<(usize, u8)>,
+    first: Option<(usize, Priority)>,
     #[cfg(feature = "std")]
     overflow: Vec<u8>,
-}
-
-/// One message of an [EventBuffer].
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub struct QueuedEvent<'q> {
-    /// The serialized `ww_client_server::Event`.
-    pub bytes: &'q [u8],
-    /// The priority of the request it answers, for a reply sent with [EventOut::send_reply_with] and the like;
-    /// `None` for a plain event.
-    pub reply: Option<Priority>,
 }
 
 impl<'b, M: RawMutex> EventBuffer<'b, M> {
@@ -391,16 +373,13 @@ impl EventBuffer<'_> {
     /// The first message of `bytes`, the start of an [in_band](Self::in_band) buffer
     /// ([queued_bytes](Self::queued_bytes) of it), and the rest after it; `None` at the end, or when `bytes` ends
     /// inside a message.
-    pub fn first_entry(bytes: &[u8]) -> Option<(QueuedEvent<'_>, &[u8])> {
+    pub fn first_entry(bytes: &[u8]) -> Option<(SerializedEvent<'_>, &[u8])> {
         let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
-        let [l0, l1, l2, l3, kind] = *header;
+        let [l0, l1, l2, l3, level] = *header;
         let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
         let (bytes, tail) = tail.split_at_checked(len)?;
         Some((
-            QueuedEvent {
-                bytes,
-                reply: reply_of(kind),
-            },
+            SerializedEvent::new(bytes, Priority::saturating(level)),
             tail,
         ))
     }
@@ -496,7 +475,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     }
 
     /// Call `f` with each queued message, in order.
-    pub fn for_each(&self, mut f: impl FnMut(QueuedEvent<'_>)) {
+    pub fn for_each(&self, mut f: impl FnMut(SerializedEvent<'_>)) {
         // `f` may be slow: it reads the messages with the buffer taken out of the state, outside the lock
         let Some(taken) = self.take() else {
             return;
@@ -535,7 +514,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
         output
     }
 
-    /// Send the queued messages to `sink` in order, replies with [MessageSink::send_reply], and empty the buffer.
+    /// Send the queued messages to `sink` in order, each with its priority, and empty the buffer.
     /// Goes on past a message the sink refuses (the sink logs why); returns how many it refused.
     pub async fn drain(&self, sink: &mut impl MessageSink) -> u32 {
         let Some(taken) = self.take() else {
@@ -647,9 +626,9 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
             .lock(|c| c.try_borrow_mut().ok().map(|mut s| f(&mut s)))
     }
 
-    /// Serialize a message with `ser` outside the lock: `kind` is [QUEUE_PLAIN_EVENT] or a reply's priority level.
+    /// Serialize a message with `ser` outside the lock: `priority` is a reply's, [Priority::NORMAL] for an event.
     /// Only the call of `ser` is generic, so that a dispatcher's many serializers share the rest.
-    fn push<F>(&self, kind: u8, ser: F) -> Result<(), SendError>
+    fn push<F>(&self, priority: Priority, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
@@ -659,7 +638,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
                     Some(free) => (free.len(), ser(free)),
                     None => (0, Err(ShrinkWrapError::OutOfBoundsWriteRawSlice)),
                 };
-                self.commit(kind, buf, start, room, len)
+                self.commit(priority, buf, start, room, len)
             }
             #[cfg(feature = "std")]
             Reserved::Overflow {
@@ -667,7 +646,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
                 room,
                 max,
             } => {
-                let pushed = push_owned(&mut overflow, room, max, kind, ser);
+                let pushed = push_owned(&mut overflow, room, max, priority, ser);
                 self.commit_overflow(overflow, pushed)
             }
         }
@@ -681,7 +660,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     /// The buffer back after `ser` wrote `len` bytes from `start`, which had `room`.
     fn commit(
         &self,
-        kind: u8,
+        priority: Priority,
         buf: &'b mut [u8],
         start: usize,
         room: usize,
@@ -689,7 +668,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     ) -> Result<(), SendError> {
         self.with_state(|s| {
             s.buf = buf;
-            s.finish(kind, start, room, len)
+            s.finish(priority, start, room, len)
         })
         .unwrap_or(Err(SendError::Sink))
     }
@@ -709,10 +688,10 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     }
 
     /// A message serialized elsewhere.
-    fn push_bytes(&self, kind: u8, message: &[u8]) -> Result<(), SendError> {
-        match self.with_state(|s| s.push_bytes(kind, message)) {
+    fn push_bytes(&self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
+        match self.with_state(|s| s.push_bytes(priority, message)) {
             Some(Some(pushed)) => pushed,
-            Some(None) => self.push(kind, |b| copy_into(message, b)),
+            Some(None) => self.push(priority, |b| copy_into(message, b)),
             None => Err(SendError::Sink),
         }
     }
@@ -771,18 +750,18 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
     /// The rest of a [EventBuffer::push], after `ser` wrote `len` bytes from `start` of `buf`, which had `room`.
     fn finish(
         &mut self,
-        kind: u8,
+        priority: Priority,
         start: usize,
         room: usize,
         len: Result<usize, ShrinkWrapError>,
     ) -> Result<(), SendError> {
-        let pushed = self.finish_inner(kind, start, room, len);
+        let pushed = self.finish_inner(priority, start, room, len);
         self.count(pushed)
     }
 
     fn finish_inner(
         &mut self,
-        kind: u8,
+        priority: Priority,
         start: usize,
         room: usize,
         len: Result<usize, ShrinkWrapError>,
@@ -793,21 +772,18 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
             return Err(too_long());
         }
         if let Some(sink) = self.sink.as_deref_mut() {
-            let message = QueuedEvent {
-                bytes: self.buf.get(..len).unwrap_or_default(),
-                reply: reply_of(kind),
-            };
+            let message = SerializedEvent::new(self.buf.get(..len).unwrap_or_default(), priority);
             return send_blocking(sink, message).map_err(|()| SendError::Sink);
         }
         self.over_limit(len)?;
         if start != 0 {
-            let header = header_of(len, kind)?;
+            let header = header_of(len, priority)?;
             if let Some(h) = self.buf.get_mut(self.len..start) {
                 h.copy_from_slice(&header);
             }
             self.len = start + len;
         } else {
-            self.first = Some((len, kind));
+            self.first = Some((len, priority));
             self.len = len;
         }
         Ok(())
@@ -832,12 +808,9 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
 
     /// A message serialized elsewhere, to the sink, refused, or with `std` one longer than what is left to the
     /// overflow; `None`: it goes into the buffer ([EventBuffer::push]).
-    fn push_bytes(&mut self, kind: u8, message: &[u8]) -> Option<Result<(), SendError>> {
+    fn push_bytes(&mut self, priority: Priority, message: &[u8]) -> Option<Result<(), SendError>> {
         if let Some(sink) = self.sink.as_deref_mut() {
-            let message = QueuedEvent {
-                bytes: message,
-                reply: reply_of(kind),
-            };
+            let message = SerializedEvent::new(message, priority);
             let sent = send_blocking(sink, message).map_err(|()| SendError::Sink);
             return Some(self.count(sent));
         }
@@ -847,7 +820,7 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
         #[cfg(feature = "std")]
         if !self.in_band && !self.fits(message.len()) {
             let max = self.max_message_len;
-            let pushed = push_owned(&mut self.overflow, message.len(), max, kind, |b| {
+            let pushed = push_owned(&mut self.overflow, message.len(), max, priority, |b| {
                 copy_into(message, b)
             });
             return Some(self.count(pushed));
@@ -860,13 +833,9 @@ fn too_long() -> SendError {
     SendError::Serialize(ShrinkWrapError::OutOfBoundsWriteRawSlice)
 }
 
-fn reply_of(kind: u8) -> Option<Priority> {
-    (kind != QUEUE_PLAIN_EVENT).then(|| Priority::saturating(kind))
-}
-
-fn header_of(len: usize, kind: u8) -> Result<[u8; QUEUE_HEADER_LEN], SendError> {
+fn header_of(len: usize, priority: Priority) -> Result<[u8; QUEUE_HEADER_LEN], SendError> {
     let [l0, l1, l2, l3] = u32::try_from(len).map_err(|_| too_long())?.to_le_bytes();
-    Ok([l0, l1, l2, l3, kind])
+    Ok([l0, l1, l2, l3, priority.level()])
 }
 
 /// `ser` into `buf`; a length past the room it had is a broken writer: refused, never read past.
@@ -889,7 +858,7 @@ fn push_owned<F>(
     overflow: &mut Vec<u8>,
     room: usize,
     max: usize,
-    kind: u8,
+    priority: Priority,
     ser: F,
 ) -> Result<(), SendError>
 where
@@ -901,7 +870,7 @@ where
         if len > max {
             return Err(SendError::Sink);
         }
-        Ok((len, header_of(len, kind)?))
+        Ok((len, header_of(len, priority)?))
     });
     match pushed {
         Ok((len, header)) => {
@@ -917,14 +886,14 @@ where
 }
 
 /// Messages of `bytes`: the first one `first` long when its header is kept apart, the rest behind their headers.
-fn entries_of(bytes: &[u8], first: Option<(usize, u8)>) -> impl Iterator<Item = QueuedEvent<'_>> {
+fn entries_of(
+    bytes: &[u8],
+    first: Option<(usize, Priority)>,
+) -> impl Iterator<Item = SerializedEvent<'_>> {
     let (head, mut rest) = match first {
-        Some((len, kind)) => {
+        Some((len, priority)) => {
             let (head, rest) = bytes.split_at(len.min(bytes.len()));
-            let head = QueuedEvent {
-                bytes: head,
-                reply: reply_of(kind),
-            };
+            let head = SerializedEvent::new(head, priority);
             (Some(head), rest)
         }
         None => (None, bytes),
@@ -936,21 +905,15 @@ fn entries_of(bytes: &[u8], first: Option<(usize, u8)>) -> impl Iterator<Item = 
     }))
 }
 
-async fn send_async(sink: &mut impl MessageSink, e: QueuedEvent<'_>) -> Result<(), ()> {
-    match e.reply {
-        None => sink.send(e.bytes).await,
-        Some(priority) => sink.send_reply(e.bytes, priority).await,
-    }
+async fn send_async(sink: &mut impl MessageSink, e: SerializedEvent<'_>) -> Result<(), ()> {
+    sink.send(e).await
 }
 
 fn send_blocking(
     sink: &mut (impl BlockingMessageSink + ?Sized),
-    e: QueuedEvent<'_>,
+    e: SerializedEvent<'_>,
 ) -> Result<(), ()> {
-    match e.reply {
-        None => sink.send(e.bytes),
-        Some(priority) => sink.send_reply(e.bytes, priority),
-    }
+    sink.send(e)
 }
 
 /// What a server's dispatcher sends its events to: a handle to an [EventBuffer] ([EventBuffer::queue]).
@@ -974,7 +937,7 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.push(QUEUE_PLAIN_EVENT, ser)
+        self.buffer.push(Priority::NORMAL, ser)
     }
 
     async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
@@ -982,7 +945,7 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.push(priority.level(), ser)
+        self.buffer.push(priority, ser)
     }
 
     async fn send_reply_bytes(
@@ -991,7 +954,7 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
         message: &[u8],
     ) -> Result<(), SendError> {
         self.buffer.room_for(Some(message.len())).await;
-        self.buffer.push_bytes(priority.level(), message)
+        self.buffer.push_bytes(priority, message)
     }
 }
 
@@ -1000,14 +963,14 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQue
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.push(QUEUE_PLAIN_EVENT, ser)
+        self.buffer.push(Priority::NORMAL, ser)
     }
 
     fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.push(priority.level(), ser)
+        self.buffer.push(priority, ser)
     }
 
     fn send_reply_bytes_blocking(
@@ -1015,7 +978,7 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQue
         priority: Priority,
         message: &[u8],
     ) -> Result<(), SendError> {
-        self.buffer.push_bytes(priority.level(), message)
+        self.buffer.push_bytes(priority, message)
     }
 }
 
@@ -1163,11 +1126,8 @@ mod tests {
     struct Sent(Vec<(Vec<u8>, Priority)>);
 
     impl BlockingMessageSink for Sent {
-        fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
-            unreachable!("replies go through send_reply")
-        }
-
-        fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
+        fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+            let (message, priority) = (event.bytes(), event.priority());
             self.0.push((message.to_vec(), priority));
             Ok(())
         }
@@ -1211,10 +1171,7 @@ mod tests {
             queue.send_reply_bytes_blocking(Priority::NORMAL, &[0; 16]),
             Err(too_long())
         );
-        assert_eq!(
-            collect(&buffer),
-            [(vec![1u8, 2, 3], Some(Priority::NORMAL))]
-        );
+        assert_eq!(collect(&buffer), [(vec![1u8, 2, 3], Priority::NORMAL)]);
         assert_eq!(
             buffer.queued_bytes(),
             QUEUE_HEADER_LEN + 3,
@@ -1235,7 +1192,7 @@ mod tests {
             "nothing left"
         );
         assert_eq!(buffer.dropped(), 1);
-        assert_eq!(collect(&buffer), [(vec![9u8; 8], None)]);
+        assert_eq!(collect(&buffer), [(vec![9u8; 8], Priority::NORMAL)]);
     }
 
     /// A reply longer than the buffer goes to the overflow, in order with what follows it (CLT-55, SRV-66).
@@ -1254,9 +1211,9 @@ mod tests {
         assert_eq!(
             sink.0,
             [
-                (vec![1], None),
-                (vec![2; 100], Some(Priority::URGENT)),
-                (vec![3], None)
+                (vec![1], Priority::NORMAL),
+                (vec![2; 100], Priority::URGENT),
+                (vec![3], Priority::NORMAL)
             ]
         );
         assert!(buffer.is_empty());
@@ -1281,41 +1238,33 @@ mod tests {
         );
         queue.send_with_blocking(|b| copy_into(&[4; 6], b)).unwrap();
         assert_eq!((buffer.refused(), buffer.dropped()), (2, 0));
-        assert_eq!(collect(&buffer), [(vec![4u8; 6], None)]);
+        assert_eq!(collect(&buffer), [(vec![4u8; 6], Priority::NORMAL)]);
     }
 
-    /// What a sink was asked to send, `None` for a plain event.
+    /// What a sink was asked to send, with its priority.
     #[derive(Default)]
-    struct Log(Vec<(Vec<u8>, Option<Priority>)>, Vec<Vec<u8>>);
+    struct Log(Vec<(Vec<u8>, Priority)>, Vec<Vec<u8>>);
 
     impl BlockingMessageSink for Log {
-        fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+        fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+            let (message, priority) = (event.bytes(), event.priority());
             if self.1.iter().any(|r| r == message) {
                 return Err(());
             }
-            self.0.push((message.to_vec(), None));
-            Ok(())
-        }
-
-        fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-            self.0.push((message.to_vec(), Some(priority)));
+            self.0.push((message.to_vec(), priority));
             Ok(())
         }
     }
 
     impl MessageSink for Log {
-        async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-            BlockingMessageSink::send(self, message)
-        }
-
-        async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-            BlockingMessageSink::send_reply(self, message, priority)
+        async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+            BlockingMessageSink::send(self, event)
         }
     }
 
-    fn collect<M: RawMutex>(buffer: &EventBuffer<'_, M>) -> Vec<(Vec<u8>, Option<Priority>)> {
+    fn collect<M: RawMutex>(buffer: &EventBuffer<'_, M>) -> Vec<(Vec<u8>, Priority)> {
         let mut all = Vec::new();
-        buffer.for_each(|e| all.push((e.bytes.to_vec(), e.reply)));
+        buffer.for_each(|e| all.push((e.bytes().to_vec(), e.priority())));
         all
     }
 
@@ -1330,12 +1279,12 @@ mod tests {
         queue.send_with_blocking(|b| copy_into(&[4], b)).unwrap();
     }
 
-    fn expected() -> Vec<(Vec<u8>, Option<Priority>)> {
+    fn expected() -> Vec<(Vec<u8>, Priority)> {
         vec![
-            (vec![1], None),
-            (vec![2], Some(Priority::URGENT)),
-            (vec![3], Some(Priority::LOWEST)),
-            (vec![4], None),
+            (vec![1], Priority::NORMAL),
+            (vec![2], Priority::URGENT),
+            (vec![3], Priority::LOWEST),
+            (vec![4], Priority::NORMAL),
         ]
     }
 
@@ -1423,14 +1372,9 @@ mod tests {
     }
 
     impl MessageSink for SlowSink {
-        async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
+        async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
             poll_fn(|cx| self.poll_ready(cx)).await;
-            BlockingMessageSink::send(&mut self.log, message)
-        }
-
-        async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-            poll_fn(|cx| self.poll_ready(cx)).await;
-            BlockingMessageSink::send_reply(&mut self.log, message, priority)
+            BlockingMessageSink::send(&mut self.log, event)
         }
     }
 
@@ -1504,11 +1448,11 @@ mod tests {
         };
         let output = run_checking_wakes(buffer.serve(pin!(dispatch), &mut sink), &parked);
         assert_eq!(output, "reply");
-        let mut expected: Vec<_> = (0..20u8).map(|i| (vec![i; 6], None)).collect();
-        expected.push((vec![20; 2], Some(Priority::URGENT)));
-        expected.push((vec![21], None));
-        expected.push((vec![22; 50], Some(Priority::LOWEST)));
-        expected.push((vec![23], None));
+        let mut expected: Vec<_> = (0..20u8).map(|i| (vec![i; 6], Priority::NORMAL)).collect();
+        expected.push((vec![20; 2], Priority::URGENT));
+        expected.push((vec![21], Priority::NORMAL));
+        expected.push((vec![22; 50], Priority::LOWEST));
+        expected.push((vec![23], Priority::NORMAL));
         assert_eq!(sink.log.0, expected);
         assert_eq!(buffer.dropped(), 0);
         assert!(buffer.is_empty());
@@ -1528,7 +1472,7 @@ mod tests {
         send(&serve);
         let sent = futures_lite::future::block_on(serve);
         assert!(sent.is_ok(), "the event went to the sink");
-        assert_eq!(sink.0, [(vec![1], None)]);
+        assert_eq!(sink.0, [(vec![1], Priority::NORMAL)]);
     }
 
     /// Outside of `serve` a send never waits: one that doesn't fit fails at once.
@@ -1546,6 +1490,6 @@ mod tests {
             &parked,
         );
         assert_eq!(second, Err(too_long()));
-        assert_eq!(collect(&buffer), [(vec![1u8; 6], None)]);
+        assert_eq!(collect(&buffer), [(vec![1u8; 6], Priority::NORMAL)]);
     }
 }

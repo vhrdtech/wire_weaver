@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use wire_weaver::{MessageSink, Priority};
+use wire_weaver::{MessageSink, SerializedEvent};
 
 /// A bounded queue of serialized events. A handler that fills it waits until the connection wrote some out, so a
 /// client that reads slowly slows its own handlers down and takes no memory beyond the bound.
@@ -118,11 +118,7 @@ impl OutboxSink<'_> {
 }
 
 impl MessageSink for OutboxSink<'_> {
-    async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.push(message, false).await
-    }
-
-    async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        self.push(message, priority.is_urgent()).await
+    async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.push(event.bytes(), event.priority().is_urgent()).await
     }
 }

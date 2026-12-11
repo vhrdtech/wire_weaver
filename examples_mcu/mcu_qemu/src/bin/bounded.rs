@@ -44,7 +44,7 @@ fn main() -> ! {
 
 struct DummyTx;
 impl wire_weaver::BlockingMessageSink for DummyTx {
-    fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
+    fn send(&mut self, _event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
         Ok(())
     }
 }

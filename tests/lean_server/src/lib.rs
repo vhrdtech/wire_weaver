@@ -112,7 +112,7 @@ mod api_impl {
 struct NoTx;
 
 impl wire_weaver::BlockingMessageSink for NoTx {
-    fn send(&mut self, _message: &[u8]) -> Result<(), ()> {
+    fn send(&mut self, _event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
         Ok(())
     }
 }

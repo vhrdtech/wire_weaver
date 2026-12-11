@@ -1015,7 +1015,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.out_read = self.out_len;
             return None;
         };
-        let len = event.bytes.len();
+        let len = event.bytes().len();
         let end = self.out_len - tail.len();
         self.out_read = end;
         Some((end - len, len))

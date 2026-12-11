@@ -700,10 +700,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🧪 **SRV-42 Device flushes by priority, also deferred replies** · `v0.5.x` — The device answers by the request's
   priority (CLT-50); `Context::priority()` and `ReplyTo::priority` carry it to handlers. A reply to an urgent request is
   flushed at once from `Server::handle`. A deferred one (generated `<method>_send_return(out, reply_to, ..)`, sent
-  through `Server::sink()` from outside `handle`) is flushed through `MessageSink::send_reply`. Default-priority
-  replies, immediate or deferred, wait for the accumulation window like everything else. `Sink::flush` (async and
-  blocking) lets firmware send what waits now. Tests: `ww_device` `async_server::replies_flushed_by_priority`,
-  `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of CLT-50's re-measure.
+  through `Server::sink()` from outside `handle`) is flushed by the sink, which reads its priority
+  (`SerializedEvent::priority`). Default-priority replies, immediate or deferred, wait for the accumulation window like
+  everything else. `Sink::flush` (async and blocking) lets firmware send what waits now. Tests: `ww_device`
+  `async_server::replies_flushed_by_priority`, `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of
+  CLT-50's re-measure.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600
@@ -940,12 +941,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`NoopRawMutex` in thread mode, `CriticalSectionRawMutex` for a `Send` future, also on thumbv6m) guards only the
   queue's bookkeeping; `just queue-guard` fails when a thread-mode async firmware links a lock or a blocking sink. A
   message over the link's limit (`max_message_len`) is refused when sent, a module slot's reply is answered as
-  `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second medium costs 3060 B instead of 4112 B at `fw-z` and
-  5240 B instead of 6092 B at `fw-3`; one medium grows 1412 B at `fw-z` (1576 B on thumbv6m) and 2280 B at `fw-3`,
-  mostly `serve`'s send path per medium. A large server (Portwright, thumbv6m `fw-z`): a second medium 4112 B instead of
-  24424 B, one medium +1480 B; `calc.wasm` +932 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU): +15
-  instructions at `fw-z` and +14 at `fw-3` sync, +130 and +112 `use_async`; the futures 504 → 660 B (dispatcher 520 B
-  and `serve` around it), the serving task's frame 896 → 1120 B. Pointers:
+  `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second medium costs 3024 B instead of 4112 B at `fw-z` and
+  5032 B instead of 6092 B at `fw-3`; one medium grows 1176 B at `fw-z` and 2056 B at `fw-3`, mostly `serve`'s send path
+  per medium (thumbv6m `fw-z`: 3308 B instead of 5352 B, one medium +1492 B). Sinks have one method,
+  `send(SerializedEvent)`, which reads the priority. A large server (Portwright, thumbv6m `fw-z`): a second medium 3808
+  B instead of 24424 B, one medium +1400 B; `calc.wasm` +928 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU):
+  +15 instructions at `fw-z` and +14 at `fw-3` sync, +125 and +105 `use_async`; the futures 504 → 668 B (dispatcher 520
+  B and `serve` around it), the serving task's frame 896 → 1128 B. Pointers:
   [docs](docs/api/methods.md#events-sent-while-a-request-is-served), `wire_weaver_client` `flush_e2e_tests`
   `deferred_reply_from_a_handler_keeps_its_priority`, `wire_weaver` `context` tests.
 - 📋 **SRV-59 Marking an element's change from another task** — `ObserveSignal` (SRV-25) has a bit per observable

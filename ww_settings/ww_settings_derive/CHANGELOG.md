@@ -8,6 +8,7 @@
 
 ### ⚠️ Breaking
 
+- `#[derive(Settings)]` fails to compile a group whose crate is on wire `w0` or declares no wire version (EVO-99).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 
 ### 🚀 Features

@@ -2010,6 +2010,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
+ "wire_weaver_core",
 ]
 
 [[package]]

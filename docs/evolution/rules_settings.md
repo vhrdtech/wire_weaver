@@ -93,10 +93,12 @@ its slot:
 `ww api save` refuses to save the snapshot until the error is fixed; `--force` saves it anyway. A group that is
 removed as a whole gets a warning, since its records stay in flash unread.
 
-On `w0`, the [design line](versions.md#w0-the-design-line), the checker shows the same differences as information.
-It warns that the crate has settings groups there, since a record one build stored may be misread by the next. Move
-the crate to `w1.0` before devices store its groups, as [Calls and stored values](versions.md#calls-and-stored-values)
-explains.
+A crate on `w0`, the [design line](versions.md#w0-the-design-line), can't have settings groups. On `w0` a break
+needs no new line, so a record one build stored may be misread by the next. `ww api check` and `ww api save` refuse
+such a crate, and `#[derive(Settings)]` does not compile its groups. Declare `wire = "w1.0"` in the crate's
+`Cargo.toml` before its first record is written, as [Calls and stored values](versions.md#calls-and-stored-values)
+explains. The same holds for a settings group defined in a firmware crate: the derive reads the wire version of the
+crate it is in.
 
 ## The store's own format
 

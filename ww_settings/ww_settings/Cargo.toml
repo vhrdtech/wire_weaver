@@ -9,6 +9,11 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+# The wire version of the settings groups of this crate's own tests and docs: #[derive(Settings)] refuses a crate on
+# w0 or without one (EVO-99)
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
 [features]
 default = []
 # build against std instead of no_std: a bigger CRC-32 table

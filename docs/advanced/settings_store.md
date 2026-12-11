@@ -58,8 +58,20 @@ apply to them:
 - Defaults are expressions of the field's type: a literal, an enum variant, a [[constant]] or a constructor call.
 
 The derive writes two things. `Default` puts every field at its default. `SettingsGroup` describes the group to
-the store. It holds the slot table with the field names and the version of the crate that defines the group. For
-each field, it holds the code that compares the field with its default, writes it and reads it.
+the store. It holds the slot table with the field names and the name and version of the crate that defines the
+group. For each field, it holds the code that compares the field with its default, writes it and
+reads it.
+
+A record outlives the firmware that wrote it, so the crate that defines a group declares `w1.0` or later in its
+`Cargo.toml`, as `settings_api` does:
+
+```toml
+--8<-- "examples/settings_api/Cargo.toml:wire"
+```
+
+The derive reads this [[wire version]] when the crate compiles. A group of a crate on the design line `w0`, or of
+a crate that declares no wire version, is a compile error that names the crate and its wire version. [Calls and
+stored values](../evolution/versions.md#calls-and-stored-values) explains why.
 
 The example has a second group, for data that a production line writes once per board:
 
@@ -118,7 +130,8 @@ load does.
 ## What a load reports
 
 `Settings::load` reads the group's current record from the store. Every field the record doesn't hold is at its
-default, so a group never written before loads as all defaults. A load fails only when the flash itself fails. It
+default, so a group never written before loads as all defaults. A load fails only when the flash itself fails, or
+when the group's crate is not on `w1.0` or later. It
 returns a [`ww_settings::LoadReport`], which the board's firmware logs at boot. The test prints the same report for an empty flash
 and after one write:
 

@@ -289,6 +289,10 @@ fn snapshot_bundle(
     let hints = dedup(std::mem::take(&mut scratch.unit_hints));
     let unreasoned = dedup(std::mem::take(&mut scratch.unreasoned));
     let moved_from = std::mem::take(&mut scratch.moved_from);
+    let mut moved_types = std::mem::take(&mut scratch.moved_types);
+    moved_types.sort_by(|a, b| {
+        (&a.crate_version.crate_id, &a.name).cmp(&(&b.crate_version.crate_id, &b.name))
+    });
     let trait_modules = scratch.trait_modules.clone();
     let crate_dirs = scratch.crate_dirs();
     let scratch = std::mem::take(&mut scratch.root_bundle);
@@ -311,6 +315,7 @@ fn snapshot_bundle(
         wire,
         ext_wire,
         settings: (!settings.is_empty()).then_some(settings),
+        moved_types: (!moved_types.is_empty()).then_some(moved_types),
     };
     let notes = SourceNotes {
         hints,
@@ -320,6 +325,14 @@ fn snapshot_bundle(
         definitions: bundle.clone(),
         crate_dirs,
     };
+    // a snapshot has its own crate's moves: another crate's are in that crate's snapshot (EVO-97)
+    let own = bundle.ext_crates[0].clone();
+    if let Some(moved) = &mut bundle.moved_types {
+        moved.retain(|m| m.crate_version == own);
+        if moved.is_empty() {
+            bundle.moved_types = None;
+        }
+    }
     skip_foreign(&mut bundle)?;
     drop_unused(&mut bundle, keep_own_types);
     ww_self::order::canonical_order(&mut bundle);

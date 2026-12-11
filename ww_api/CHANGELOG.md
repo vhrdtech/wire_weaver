@@ -15,6 +15,7 @@
 
 ### 🚀 Features
 
+- The prelude exports `moved_from`, the attribute naming where a struct or enum was before it moved (EVO-97).
 - `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).
 - The prelude has `wire_version!`: the crate's declared wire version, in place of a hand-written `VERSION` (EVO-91).
 - The prelude's `source_bundle!` also gives `SOURCE_WIRE`, the crate's declared wire version, for a tape's `TypeRef::wire` (EVO-91).

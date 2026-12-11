@@ -247,6 +247,7 @@ mod tests {
             wire: None,
             ext_wire: None,
             settings: None,
+            moved_types: None,
         })
     }
 

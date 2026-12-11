@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- The walker reads `#[moved_from(old_crate::path::Name)]` on structs, enums and marker lines into `ApiBundle::moved_types` (EVO-97).
 - Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
 - A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor, sinks included (CLT-90).

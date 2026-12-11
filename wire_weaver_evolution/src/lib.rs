@@ -61,6 +61,7 @@ mod check;
 pub mod compat;
 mod diff;
 mod layout;
+mod moved;
 #[cfg(feature = "source")]
 pub mod pins;
 pub mod recorded;
@@ -1434,10 +1435,30 @@ impl<'a> Checker<'a> {
     fn compare_types(&mut self) {
         let old_types = own_types(self.old);
         let new_types = own_types(self.new);
+        let renamed = renamed_types(self.old, self.new);
         for (name, old_ty) in &old_types {
-            let Some(new_ty) = new_types.get(name) else {
-                self.breaks(Rule::Removed, format!("type {name} removed"));
-                continue;
+            let new_ty = match new_types.get(name) {
+                Some(new_ty) => new_ty,
+                None => match renamed
+                    .get(name)
+                    .and_then(|new| Some((new, new_types.get(new)?)))
+                {
+                    // the same type under its new name (EVO-97): compared by its shape
+                    Some((new_name, new_ty)) => {
+                        self.breaks(
+                            Rule::Renamed,
+                            format!(
+                                "type {name} renamed to {new_name} (#[moved_from], wire-compatible, but breaks \
+                                 Rust code)"
+                            ),
+                        );
+                        new_ty
+                    }
+                    None => {
+                        self.breaks(Rule::Removed, format!("type {name} removed"));
+                        continue;
+                    }
+                },
             };
             let missing = self.missing.len();
             let path = format!("type {name}");
@@ -1450,7 +1471,8 @@ impl<'a> Checker<'a> {
             self.compare_idents(name, old_ty, new_ty);
         }
         for name in new_types.keys() {
-            if !old_types.contains_key(name) {
+            let renamed_to = |old: &String| !new_types.contains_key(old) && renamed[old] == *name;
+            if !old_types.contains_key(name) && !renamed.keys().any(renamed_to) {
                 self.adds(format!("type {name} added"));
             }
         }
@@ -1792,6 +1814,41 @@ fn own_types(bundle: &ApiBundleOwned) -> BTreeMap<String, &TypeOwned> {
         .collect()
 }
 
+/// The own types of `old` that `new` has under another name, by their [own_types] names: a struct or enum of `new`
+/// whose `#[moved_from(crate::Old)]` (EVO-97, [ApiBundleOwned::moved_types]) names one of `old`'s by its path in the
+/// crate.
+fn renamed_types(old: &ApiBundleOwned, new: &ApiBundleOwned) -> BTreeMap<String, String> {
+    let (Some(moved), Some(own_crate)) = (&new.moved_types, new.ext_crates.first()) else {
+        return BTreeMap::new();
+    };
+    let old_paths = own_type_paths(old);
+    let new_paths = own_type_paths(new);
+    let mut renamed = BTreeMap::new();
+    for moved in moved.iter().filter(|m| {
+        moved::rust_crate(&m.crate_version.crate_id) == moved::rust_crate(&own_crate.crate_id)
+    }) {
+        let Some(new_key) = new_paths
+            .iter()
+            .find_map(|(key, (path, _))| (*path == moved.name).then_some(key))
+        else {
+            continue;
+        };
+        for from in moved
+            .from
+            .iter()
+            .filter(|f| moved::rust_crate(&f.crate_id) == moved::rust_crate(&own_crate.crate_id))
+        {
+            if let Some(old_key) = old_paths
+                .iter()
+                .find_map(|(key, (path, _))| (*path == from.name).then_some(key))
+            {
+                renamed.insert(old_key.clone(), new_key.clone());
+            }
+        }
+    }
+    renamed
+}
+
 /// [own_types], each with its path in the crate (`common::Sample`, [ww_self::qualified_name]) also where its name
 /// alone is unique.
 fn own_type_paths(bundle: &ApiBundleOwned) -> BTreeMap<String, (String, &TypeOwned)> {
@@ -1918,6 +1975,7 @@ mod tests {
     mod keyed;
     mod mount;
     mod moved_from;
+    mod moved_type;
     mod older_format;
     mod root_cause;
     mod settings;

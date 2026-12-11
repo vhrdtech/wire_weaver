@@ -98,6 +98,7 @@ fn bundle() -> ApiBundleOwned {
         wire: None,
         ext_wire: None,
         settings: None,
+        moved_types: None,
     }
 }
 

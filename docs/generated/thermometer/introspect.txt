@@ -14,4 +14,4 @@ trait Thermo thermometer_api@1.0.0
 
 11 resources, 2 traits, 29 types, 21824 bytes full, 1111 bytes sent
 crates: thermometer_api@1.0.0, exact_units@0.1.0
-api hash: 33993abb22bbdd7a
+api hash: b500a926c6645115

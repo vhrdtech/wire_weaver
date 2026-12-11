@@ -983,6 +983,13 @@ pub fn qualified_name(path: Option<&[String]>, ident: &str) -> String {
     name
 }
 
+impl std::fmt::Display for crate::MovedFromOwned {
+    /// `cs_trace_api::units::Line`, as `#[moved_from]` names it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}::{}", self.crate_id, self.name)
+    }
+}
+
 impl MarkerDefOwned {
     /// The definition of a [Unit](MarkerDefOwned::Unit) or a [Base](MarkerDefOwned::Base), `None` for any other
     /// marker.

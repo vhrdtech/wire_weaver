@@ -29,6 +29,10 @@ its slot and type, the retired slots and each default as written in the source. 
 API root is saved like a crate of types. Groups are in the snapshot only, never in a device's [[introspection]] data,
 and the checker compares them by the [rules for stored settings](rules_settings.md#what-the-checker-enforces).
 
+It keeps the crate's moved types too: each struct, enum or unit marker with a `#[moved_from]`, and the places it
+names. They are in the snapshot only, so a dependent's check finds them there ([Moving or renaming a
+type](rules_api.md#moving-or-renaming-a-type)).
+
 ## File names
 
 A crate with one API root keeps one file per version, named after the crate and its version:

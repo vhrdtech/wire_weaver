@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `#[moved_from(old_crate::path::Name)]` attribute for structs and enums, read by the walker, a no-op in Rust (EVO-97).
 - `snapshot_set!()` also embeds every crate's `api_snapshots/bundles/`, so a host resolves those devices offline (INT-22).
 - `serve_trait` servers observe `+observe` properties through the local trait's `observe_<name>` (CLT-58).
 - `wire_version!()`: the `WireVersion` the crate's `Cargo.toml` declares, a compile error without one (EVO-91).

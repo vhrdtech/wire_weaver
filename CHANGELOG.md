@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Types and unit markers that moved crates or were renamed are checked as one type with `#[moved_from]` (EVO-97); see `wire_weaver_evolution`, `ww_self`.
+
 ## [0.7.0] - 2026-12-11
 
 - Library code names no crate only a dev-dependency reaches, so its normal build compiles (API-79); see `wire_weaver_core`.

@@ -92,7 +92,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 9, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 10, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -135,10 +135,47 @@ pub struct ApiBundle<'i> {
     /// them out of introspection data. `None` and an empty list both mean none; `None` in a bundle made before.
     #[default = None]
     pub settings: Option<RefVec<'i, SettingsGroup<'i>>>,
+    /// Types and markers declared somewhere else before (`#[moved_from(old_crate::path::Name)]`, EVO-97), for the
+    /// evolution checker. Only a [snapshot](crate::snapshot) has them, like `settings`. Kept beside the definitions,
+    /// not in them, so that neither the bytes nor the [signature](crate::signature) of a definition change: a moved
+    /// type keeps the signature of an unmoved one of its shape. `None` and an empty list both mean none.
+    #[default = None]
+    pub moved_types: Option<RefVec<'i, MovedType<'i>>>,
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.
     // pub toggle_doc_hash: ApiHash<'i>,
 }
 // --8<-- [end:api_bundle]
+
+/// A type or marker of [ApiBundle::moved_types]: the definition named `name` of the crate `crate_version`, declared
+/// at each of `from` before (EVO-97). The evolution checker takes a definition with one of these identities for this
+/// one, and still compares their shapes. Evolvable.
+#[derive_shrink_wrap(
+    owned(feature = "std"),
+    cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
+    derive(Clone, Debug, PartialEq)
+)]
+pub struct MovedType<'i> {
+    /// The crate that declares it now.
+    pub crate_version: FullVersion<'i>,
+    /// Its qualified name in that crate, `units::Line` ([ItemStructOwned::qualified_name]).
+    pub name: &'i str,
+    /// Its earlier places, one per `#[moved_from]`, in the order written.
+    pub from: RefVec<'i, MovedFrom<'i>>,
+}
+
+/// An earlier place of a type or marker (`#[moved_from(old_crate::path::Name)]`, EVO-97): the crate that declared it
+/// there and its qualified name in it.
+#[derive_shrink_wrap(
+    owned(feature = "std"),
+    cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
+    derive(Clone, Debug, PartialEq)
+)]
+pub struct MovedFrom<'i> {
+    /// As [FullVersion::crate_id] names it, `cs_trace_api`; any version of it.
+    pub crate_id: &'i str,
+    /// `units::Line` for `cs_trace_api::units::Line`.
+    pub name: &'i str,
+}
 
 /// A settings group of `ww_settings` (`#[derive(Settings)]`, EVO-87): a struct whose fields are stored in flash as
 /// a record, one byte blob per field tagged with the field's slot (docs/evolution/rules_settings.md). Such a record

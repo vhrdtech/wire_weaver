@@ -365,6 +365,7 @@ book-budgets:
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/commit.txt
     just flash-budget > docs/generated/measured/flash.txt
     just dispatch-budget > docs/generated/measured/dispatch.txt
+    just detail-budget > docs/generated/measured/detail.txt
     just units-budget > docs/generated/measured/units_fw_z.txt
     just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
     just units-elf > docs/generated/measured/units_elf.txt
@@ -459,6 +460,12 @@ flash-attribute elf *args:
 [working-directory('examples_mcu/fw_budget')]
 dispatch-budget *args:
     cargo run -q --release -- --requests {{ args }}
+
+# A refusal with a text detail against a typed one (API-80): flash and stack frame on Cortex-M0+, instructions and stack used
+# on a Cortex-M3 under QEMU, at `fw-z` and `fw-3`, sync and `use_async`; `--qemu-host HOST` runs QEMU there
+[working-directory('examples_mcu/fw_budget')]
+detail-budget *args:
+    cargo run -q --release -- --detail {{ args }}
 
 # Zero-cost check (TEST-34): API bundle digests and firmware section hashes (every examples_mcu board, `fw-z` and
 # `fw-3`) of BASE_DIR, a checkout the caller made, and of this tree, compared; `--boards B1,B2` or `none` builds fewer

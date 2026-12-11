@@ -10,6 +10,7 @@ pub mod server {
 
     pub struct Server;
 
+    // --8<-- [start:handlers]
     /// The common error of a resource the LEDs hold: a helper shared by handlers of both forms.
     fn held() -> CommonError<'static, Holder> {
         CommonError::InUse {
@@ -36,6 +37,7 @@ pub mod server {
             Ready(Err(held()))
         }
     }
+    // --8<-- [end:handlers]
 
     pub mod api_impl {
         wire_weaver::ww_codegen!(
@@ -118,6 +120,7 @@ mod tests {
         .expect("connect");
 
         client.led().set(false).call().await.unwrap();
+        // --8<-- [start:client]
         // a method with an error type of its own: `CallError::Common`
         let e = client.led().set(true).call().await.unwrap_err();
         let CallError::Common(reply) = &e else {
@@ -125,6 +128,7 @@ mod tests {
         };
         assert_eq!(reply.typed::<Holder>().unwrap(), held());
         assert_eq!(e.to_string(), "In use by the LEDs");
+        // --8<-- [end:client]
 
         // a method without one: `Error::Common`, the call's error
         let e = client.led().toggle().call().await.unwrap_err();
@@ -138,6 +142,25 @@ mod tests {
                 .starts_with("Remote device returned In use by the LEDs (common error at "),
             "{e}"
         );
+    }
+
+    /// What a host prints for the refusal of `led.set(true)` and `led.toggle()`.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn book_output_refusal() {
+        let device = start("common_detail/book");
+        let client = Client::config(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let set = client.led().set(true).call().await.unwrap_err();
+        let toggle = client.led().toggle().call().await.unwrap_err();
+        let text = format!(
+            "led().set(true):  {set}\nled().toggle():   {toggle}\n"
+        );
+        book_outputs::check("common_detail/refusal.txt", &text);
     }
 
     /// The scaffold types a handler's error with the root's detail type: the trait's own error type, with common

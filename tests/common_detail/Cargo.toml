@@ -22,6 +22,7 @@ wire_weaver_client.workspace = true
 ww_client_server.workspace = true
 
 [dev-dependencies]
+book_outputs.workspace = true
 wire_weaver_core.workspace = true
 
 [lints]

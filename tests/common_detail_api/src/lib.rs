@@ -4,10 +4,12 @@
 
 use ww_api::prelude::*;
 
+// --8<-- [start:root]
 #[ww_api_root(detail = Holder)]
 trait Board {
     ww_impl!(led: Led);
 }
+// --8<-- [end:root]
 
 /// A stand-in for a standard library trait: an error type of its own, and a method without one.
 #[ww_trait]
@@ -33,6 +35,7 @@ pub enum LedError {
 
 ww_api::api_error!(LedError);
 
+// --8<-- [start:holder]
 /// Who holds a resource of the board: the detail of its `InUse` and `Refused` common errors. Its owned form and
 /// `Display` (the variant's doc line) are what a client decodes and prints.
 #[derive_shrink_wrap(
@@ -48,3 +51,4 @@ pub enum Holder {
     /// the console
     Console,
 }
+// --8<-- [end:holder]

@@ -10,8 +10,8 @@ use std::rc::Rc;
 
 use blinky_api_evolved::Blinks;
 
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use wire_weaver_client::in_process::{TokioClock, WsPort};
 use ww_device::LinkConfig;
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
@@ -90,10 +90,11 @@ mod w1_1 {
 
     impl WireWeaverAsyncApiBackend for Firmware {
         type Medium = ();
+        type Lock = wire_weaver::CriticalSectionRawMutex;
 
         async fn process_bytes<'a>(
             &mut self,
-            out: &mut EventWriter<'_, impl MessageSink>,
+            out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
             medium: (),
             data: &[u8],
             scratch: &'a mut [u8],

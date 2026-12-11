@@ -7,6 +7,7 @@
 ### 🚀 Features
 
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
+- `dispatch::whole_event`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).
 - `dispatch::ObserveFailed`, `failure_error`, `err_seq::OBSERVE_WATCH`: an observe request refused by a local trait's error (CLT-58).
 - `RequestContext::principal`, `forwarded::ForwardedPrincipal`: a forwarder passes on whom its hook let a request run for (SRV-95).
 - `Request::peek_is_global`, `dispatch::version_compatible`: tell a global path without decoding the request (SRV-82).
@@ -28,6 +29,7 @@
 
 ### ⚠️ Breaking
 
+- `MountAnswer<'r>` gains `Replied(&'r [u8])`: slot handlers return `MountAnswer<'_>`, matches add the arm (SRV-66).
 - `ErrorKind::Denied` holds an optional `reason`; without one it encodes one byte more (EVO-96, SRV-94).
 - `forwarded::forwarded_context` takes the principal to pass on (SRV-95).
 - `target::Target` borrows the request and has `payload`: a call's arguments, a write's value, a sink item (SRV-93).

@@ -18,7 +18,9 @@
 //! }
 //! ```
 
-use wire_weaver::{BlockingMessageSink, EventWriter, Priority, WireWeaverApiBackend};
+use wire_weaver::{
+    BlockingMessageSink, EventBuffer, EventWriter, SerializedEvent, WireWeaverApiBackend,
+};
 
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
@@ -56,7 +58,8 @@ impl<'a, P: PacketSink> Server<'a, P> {
     ///   [RxBuffer::assembly_buf](crate::RxBuffer::assembly_buf)`(tx_frame_buf.len())` to get exactly
     ///   the desired maximum message length.
     /// * `scratch` is used to serialize replies.
-    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink].
+    /// * `event_scratch` is used to serialize events sent from handlers or through [Self::sink], each sent at once
+    ///   (`wire_weaver::EventBuffer::with_blocking_sink`).
     pub fn new(
         config: LinkConfig<'a>,
         sink: P,
@@ -277,11 +280,17 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                 let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
                     backend.global_into_mount(request, buf)
                 });
-                let sink = Sink {
+                // the events the handlers send go out at once, then the reply
+                let mut sink = Sink {
                     ctx: self.reborrow(),
                 };
-                let mut out = EventWriter::new(sink, event_scratch);
-                let reply = match backend.process_bytes(&mut out, medium, request, scratch) {
+                let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
+                let reply = backend.process_bytes(&mut events.queue(), medium, request, scratch);
+                let refused = events.refused();
+                if refused != 0 {
+                    warn!("{} events of a handler not sent", refused);
+                }
+                let reply = match reply {
                     Ok(reply) => reply,
                     Err(e) => {
                         error!("process_bytes failed: {:?}", e);
@@ -412,7 +421,8 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
     }
 }
 
-/// Writes data messages into the framer, obtained with [Server::sink] or passed to the backend inside an [EventWriter].
+/// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
+/// request are drained into it.
 pub struct Sink<'s, 'a, P: PacketSink> {
     ctx: Ctx<'s, 'a, P>,
 }
@@ -437,19 +447,18 @@ impl<P: PacketSink> Sink<'_, '_, P> {
 }
 
 impl<P: PacketSink> BlockingMessageSink for Sink<'_, '_, P> {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.send_message(message).map_err(|e| {
+    /// An urgent message goes out at once instead of on a [Server::poll] after the accumulation
+    /// window, as an immediate one does (SRV-42).
+    fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.send_message(event.bytes()).map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
-        })
-    }
-
-    /// A deferred reply to an urgent request goes out at once instead of on a [Server::poll] after the
-    /// accumulation window, as an immediate one does (SRV-42).
-    fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        self.send(message)?;
-        if priority.is_urgent() {
+        })?;
+        if event.priority().is_urgent() {
             self.flush().map_err(|e| {
-                warn!("MessageSink::send_reply flush failed: {:?}", e);
+                warn!(
+                    "MessageSink::send flush of an urgent message failed: {:?}",
+                    e
+                );
             })?;
         }
         Ok(())

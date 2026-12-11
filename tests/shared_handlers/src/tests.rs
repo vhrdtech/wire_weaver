@@ -13,15 +13,15 @@ use crate::requests::{self, Case};
 struct Recorder(Vec<Vec<u8>>);
 
 impl MessageSink for Recorder {
-    async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.0.push(message.to_vec());
+    async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        self.0.push(event.bytes().to_vec());
         Ok(())
     }
 }
 
 impl BlockingMessageSink for Recorder {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.0.push(message.to_vec());
+    fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        self.0.push(event.bytes().to_vec());
         Ok(())
     }
 }
@@ -264,7 +264,10 @@ async fn serve<B: WireWeaverSharedApiBackend<Medium = ()>>(srv: &mut B, request:
         srv.process_shared_bytes(&CallContext::local(), &mut out, (), request, &mut scratch)
             .await
     } else {
-        srv.process_bytes(&mut out, (), request, &mut scratch).await
+        let mut queue_buf = [0u8; 512];
+        let buffer = wire_weaver::EventBuffer::new(&mut queue_buf);
+        srv.process_bytes(&mut buffer.queue(), (), request, &mut scratch)
+            .await
     };
     reply.unwrap().to_vec()
 }

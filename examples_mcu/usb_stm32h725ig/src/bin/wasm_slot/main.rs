@@ -29,7 +29,7 @@ use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver_usb_embassy::{LinkConfig, UsbBuffers, UsbDevice, UsbServer, UsbTimings, usb_init};
 use ww_client_server::mount::{MountAnswer, MountRequest};
-use ww_device::mount::{Module, ModuleSlot, ModuleTraits};
+use ww_device::mount::{Forwarding, Module, ModuleSlot, ModuleTraits};
 use ww_si::Fixed;
 
 use crate::slot::{
@@ -98,10 +98,11 @@ async fn ww_server_task(
 
 impl WireWeaverAsyncApiBackend for ServerState {
     type Medium = ();
+    type Lock = wire_weaver::NoopRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
@@ -199,10 +200,10 @@ impl ServerState {
         &mut self,
         cx: &mut Context<'_, impl EventOut>,
         request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = forward(&mut self.wasefire, cx, &request).await;
+    ) -> MountAnswer<'_> {
+        let forwarding = forward(&mut self.wasefire, cx, &request).await;
         self.presence_changed();
-        answer
+        self.wasefire.slot.answer(forwarding)
     }
     // --8<-- [end:handlers]
 
@@ -217,10 +218,10 @@ impl ServerState {
         &mut self,
         cx: &mut Context<'_, impl EventOut>,
         request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = forward(&mut self.wasmi, cx, &request).await;
+    ) -> MountAnswer<'_> {
+        let forwarding = forward(&mut self.wasmi, cx, &request).await;
         self.presence_changed();
-        answer
+        self.wasmi.slot.answer(forwarding)
     }
 
     async fn load(
@@ -323,20 +324,20 @@ async fn forward<M: Module + TimedProcess>(
     slot: &mut Slot<M>,
     cx: &mut Context<'_, impl EventOut>,
     request: &MountRequest<'_, '_>,
-) -> MountAnswer {
+) -> Forwarding {
     let top = paint_stack();
     let start = DWT::cycle_count();
-    let answer = slot.slot.forward(cx, request).await;
+    let forwarding = slot.slot.start_forward(cx, request).await;
     let forward = DWT::cycle_count().wrapping_sub(start);
     let forward_stack = stack_used(top);
-    if answer == MountAnswer::Forwarded {
+    if !matches!(slot.slot.answer(forwarding), MountAnswer::Unavailable) {
         slot.measured.forward = forward;
         slot.measured.forward_stack = forward_stack;
         if let Some(process) = slot.slot.module().map(|m| m.process_cycles()) {
             slot.measured.process = process;
         }
     }
-    answer
+    forwarding
 }
 
 /// The cycles of a module's last `process`.

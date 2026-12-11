@@ -641,7 +641,7 @@ impl WireWeaverApiBackend for EchoBackend {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -851,6 +851,69 @@ fn blocking_server() {
     assert!(matches!(&events[4].result, Ok(EventKind::Value { data }) if data.0 == [0x4E]));
     assert_eq!(events[5].seq, UVlq32(0), "event from the main loop");
     let _ = ErrorKind::ResponseSerFailed;
+}
+
+/// A packet sink that is not `Send`, as one sharing its packets through an `Rc`.
+struct SharedPackets(std::rc::Rc<core::cell::RefCell<Packets>>);
+
+impl blocking::PacketSink for SharedPackets {
+    type Error = ();
+    type Framing = UsbFraming;
+
+    fn write_packet(&mut self, packet: &[u8]) -> Result<(), ()> {
+        self.0.borrow_mut().0.push(packet.to_vec());
+        Ok(())
+    }
+}
+
+/// A sync server's events go to a sink that need not be `Send` (SRV-66): compiling is the check, the rest shows the
+/// event and the reply arrive.
+#[test]
+fn blocking_server_takes_a_sink_that_is_not_send() {
+    const PACKET: usize = 16;
+    let mut tx_frame = [0u8; PACKET];
+    let mut rx = crate::RxBuffer::<PACKET, 128>::new();
+    let mut scratch = [0u8; 128];
+    let mut event_scratch = [0u8; 128];
+    let sent = std::rc::Rc::new(core::cell::RefCell::new(Packets::default()));
+    let mut host = Host {
+        tx_buf: [0; 16],
+        rx_buf: [0; 512],
+    };
+    let mut backend = EchoBackend;
+    let mut now = Instant::from_millis(10);
+    let mut server = blocking::Server::new(
+        config(),
+        SharedPackets(sent.clone()),
+        &mut tx_frame,
+        rx.assembly_buf(PACKET),
+        &mut scratch,
+        &mut event_scratch,
+    )
+    .with_medium(7u8);
+    server.on_transport_up(now);
+    let host_version = FullVersion::new("test_api", Version::new(0, 3, 0));
+    for p in host.packets(&[Message::Nop, get_device_info(), link_setup(host_version)]) {
+        server.on_packet(now, &p, &mut backend);
+    }
+    assert!(server.is_up());
+    for p in host.packets(&[Message::Data {
+        channel: 0,
+        bytes: &[4, 0x4E],
+    }]) {
+        server.on_packet(now, &p, &mut backend);
+    }
+    now = now + ACC;
+    server.poll(now);
+    let received = host.messages(&sent.borrow().0);
+    let events: Vec<Event<'_>> = received
+        .iter()
+        .filter(|(kind, _)| *kind == Kind::Data0)
+        .map(|(_, bytes)| Event::from_ww_bytes(bytes).unwrap())
+        .collect();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].seq, UVlq32(0), "the handler's event first");
+    assert_eq!(events[1].seq, UVlq32(4), "then the reply");
 }
 
 #[test]
@@ -1113,7 +1176,7 @@ mod async_server {
     use core::task::Poll;
     use std::collections::VecDeque;
     use std::rc::Rc;
-    use wire_weaver::{EventOut, EventWriter, MessageSink, WireWeaverAsyncApiBackend};
+    use wire_weaver::{EventOut, WireWeaverAsyncApiBackend};
 
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
     enum Out {
@@ -1203,10 +1266,11 @@ mod async_server {
 
     impl WireWeaverAsyncApiBackend for Echo {
         type Medium = ();
+        type Lock = wire_weaver::CriticalSectionRawMutex;
 
         async fn process_bytes<'a>(
             &mut self,
-            _out: &mut EventWriter<'_, impl MessageSink>,
+            _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
             _medium: (),
             data: &[u8],
             scratch: &'a mut [u8],
@@ -1566,7 +1630,7 @@ impl WireWeaverApiBackend for Rerouting {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],

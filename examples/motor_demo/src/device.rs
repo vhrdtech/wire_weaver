@@ -24,8 +24,8 @@ use motor_demo_api::{ControlMode, InjectFault, Load, Preset, Profile, Sector, Se
 use tokio::net::UdpSocket;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use wire_weaver_client::in_process::{self, TokioClock};
 use ww_device::udp::{DatagramSocket, UdpBuffers, UdpConnection, udp_server};
 use ww_device::{LinkConfig, MessageRx, MessageTx};
@@ -712,10 +712,11 @@ pub mod api_impl {
 
 impl WireWeaverAsyncApiBackend for Device {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

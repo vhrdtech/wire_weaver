@@ -846,11 +846,12 @@ mod tests {
         let req = observe_request(&[entry(CURRENT, samples(0, 1_000))]);
         let mut scratch = [0u8; 256];
         let mut queue_buf = vec![0u8; 64 * 1024];
-        let mut queue = wire_weaver::EventQueue::new(&mut queue_buf);
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
+        let mut queue = buffer.queue();
         server
             .process_request_bytes(&req, &mut scratch, &mut queue, ())
             .unwrap();
-        queue.clear();
+        buffer.clear();
 
         const COUNT: i32 = 2_000;
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -884,28 +885,29 @@ mod tests {
             { scratch_for(split_server::api_impl::OBSERVE_BATCH) },
         >::new());
         let mut now = 0;
-        let collect =
-            |queue: &mut wire_weaver::EventQueue, got: &mut Vec<i32>, missed: &mut u32| {
-                for e in queue.iter() {
-                    let Ok(EventKind::PropertyUpdate {
-                        data,
-                        missed: m,
-                        sample_times,
-                        ..
-                    }) = Event::from_ww_bytes(e).unwrap().result
-                    else {
-                        continue;
-                    };
-                    *missed += m.map_or(0, |m| m.get().0);
-                    let u = ObserveBatchedUpdate::from_ww_bytes(data.0).unwrap();
-                    if let Some(Batched::Samples(s)) = u.current {
-                        let times = sample_times.expect("sample_times");
-                        assert_eq!(times.iter().count(), s.iter().count());
-                        got.extend(s.iter());
-                    }
+        let collect = |buffer: &wire_weaver::EventBuffer<wire_weaver::NoopRawMutex>,
+                       got: &mut Vec<i32>,
+                       missed: &mut u32| {
+            buffer.for_each(|e| {
+                let Ok(EventKind::PropertyUpdate {
+                    data,
+                    missed: m,
+                    sample_times,
+                    ..
+                }) = Event::from_ww_bytes(e.bytes()).unwrap().result
+                else {
+                    return;
+                };
+                *missed += m.map_or(0, |m| m.get().0);
+                let u = ObserveBatchedUpdate::from_ww_bytes(data.0).unwrap();
+                if let Some(Batched::Samples(s)) = u.current {
+                    let times = sample_times.expect("sample_times");
+                    assert_eq!(times.iter().count(), s.iter().count());
+                    got.extend(s.iter());
                 }
-                queue.clear();
-            };
+            });
+            buffer.clear();
+        };
         // the event loop keeps polling for a second of device time after the producer is done, so what it
         // sealed or lost last gets out (the fake clock may be far ahead of the producer on a busy PC)
         let mut finished_at = None;
@@ -917,7 +919,7 @@ mod tests {
             server
                 .poll_properties(&mut queue, (), now, &mut buf, &mut sb)
                 .unwrap();
-            collect(&mut queue, &mut got, &mut missed);
+            collect(&buffer, &mut got, &mut missed);
             match finished_at {
                 Some(at) if now > at + 1_000_000 => break,
                 Some(_) => now += 100_000,
@@ -1416,8 +1418,8 @@ mod tests {
     struct Collect(Vec<Vec<u8>>);
 
     impl wire_weaver::MessageSink for Collect {
-        async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-            self.0.push(message.to_vec());
+        async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+            self.0.push(event.bytes().to_vec());
             Ok(())
         }
     }

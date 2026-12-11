@@ -2019,7 +2019,9 @@ dependencies = [
 name = "wire_weaver"
 version = "0.6.0"
 dependencies = [
+ "critical-section",
  "defmt 1.1.1",
+ "embassy-sync",
  "exact_units",
  "shrink_wrap",
  "ww_api 0.6.0",

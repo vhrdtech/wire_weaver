@@ -4,7 +4,9 @@
 use core::future::{Future, pending};
 
 use embassy_futures::select::{Either, select};
-use wire_weaver::{EventWriter, MessageSink, Priority, WireWeaverAsyncApiBackend};
+use wire_weaver::{
+    EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
+};
 
 use crate::fmt::{error, info, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Phase, Received, SendError, Transmit};
@@ -100,8 +102,8 @@ pub struct Server<'a, Tx, Rx, C, M = ()> {
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
     /// `scratch` is used to serialize replies, `event_scratch` to serialize events sent from handlers or through
     /// [sink](Self::sink) (stream updates, deferred replies), so they limit their size, together with the link's
-    /// message limit; a `no_alloc = false` server sends longer replies from a growable buffer. Sync backends (`use_async = false`) also queue all events sent while handling one
-    /// request in `event_scratch`, see [EventWriter::queued].
+    /// message limit; a `no_alloc = false` server sends longer replies from a growable buffer. While a request is
+    /// served, a handler's event waits until the one before it went to the sink (`wire_weaver::EventBuffer::serve`).
     pub fn new(
         config: LinkConfig<'a>,
         tx: Tx,
@@ -246,14 +248,24 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                 if let Some((kind, message)) = self.rx.message() {
                     match self.link.handle_message(now, kind, message) {
                         Some(Received::Data(request)) => {
-                            let sink = Sink {
+                            // a reply over the link's limit is refused when sent: the call is answered with an error
+                            let max_message_len = self.link.agreed_max_message_len();
+                            let mut sink = Sink {
                                 link: &mut self.link,
                                 tx: &mut self.tx,
                                 clock: &self.clock,
                             };
-                            let mut out = EventWriter::new(sink, &mut *self.event_scratch);
-                            process_request(&mut out, backend, self.medium, request, self.scratch)
-                                .await;
+                            let events = EventBuffer::new(&mut *self.event_scratch)
+                                .max_message_len(max_message_len);
+                            process_request(
+                                &events,
+                                &mut sink,
+                                backend,
+                                self.medium,
+                                request,
+                                self.scratch,
+                            )
+                            .await;
                             // TODO(SRV-44): serve waiting requests by priority, the highest first
                             // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
                             if crate::request_priority(request).is_urgent() {
@@ -340,7 +352,8 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
     }
 }
 
-/// Writes data messages into the framer, obtained with [Server::sink] or passed to the backend inside an [EventWriter].
+/// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
+/// request are drained into it.
 pub struct Sink<'s, 'a, Tx, C> {
     link: &'s mut DeviceLink<'a>,
     tx: &'s mut Tx,
@@ -403,19 +416,18 @@ impl<Tx: MessageTx, C: Clock> Sink<'_, '_, Tx, C> {
 }
 
 impl<Tx: MessageTx, C: Clock> MessageSink for Sink<'_, '_, Tx, C> {
-    async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.send_message(message).await.map_err(|e| {
+    /// An urgent message goes out at once instead of at the end of the accumulation window, as an
+    /// immediate one does (SRV-42).
+    async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.send_message(event.bytes()).await.map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
-        })
-    }
-
-    /// A deferred reply to an urgent request goes out at once instead of at the end of the accumulation window,
-    /// as an immediate one does (SRV-42).
-    async fn send_reply(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
-        self.send(message).await?;
-        if priority.is_urgent() {
+        })?;
+        if event.priority().is_urgent() {
             self.flush().await.map_err(|e| {
-                warn!("MessageSink::send_reply flush failed: {:?}", e);
+                warn!(
+                    "MessageSink::send flush of an urgent message failed: {:?}",
+                    e
+                );
             })?;
         }
         Ok(())
@@ -441,8 +453,10 @@ impl<F: Future> Future for PollOutOfLine<F> {
     }
 }
 
-async fn process_request<B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
-    out: &mut EventWriter<'_, Sink<'_, '_, Tx, C>>,
+/// Serve one request: the events the backend's handlers send go through `events` to `sink`, then the reply.
+async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
+    events: &'e EventBuffer<'e, B::Lock>,
+    sink: &mut Sink<'_, '_, Tx, C>,
     backend: &mut B,
     medium: B::Medium,
     request: &[u8],
@@ -451,7 +465,17 @@ async fn process_request<B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
     let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
         backend.global_into_mount(request, buf)
     });
-    let reply = match backend.process_bytes(out, medium, request, scratch).await {
+    let mut out = events.queue();
+    // pinned where it is built: `serve` would copy a future taken by value
+    let reply = {
+        let dispatch = core::pin::pin!(backend.process_bytes(&mut out, medium, request, scratch));
+        events.serve(dispatch, &mut *sink).await
+    };
+    let refused = events.refused();
+    if refused != 0 {
+        warn!("{} events of a handler not sent", refused);
+    }
+    let reply = match reply {
         Ok(reply) => reply,
         Err(e) => {
             error!("process_bytes failed: {:?}", e);
@@ -465,14 +489,14 @@ async fn process_request<B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
         return;
     }
     let len = reply.len();
-    if let Err(SendError::TooBig) = out.sink.send_message(reply).await {
+    if let Err(SendError::TooBig) = sink.send_message(reply).await {
         warn!(
             "reply of {} bytes is over the link's limit of {}, answering with an error",
             len,
-            out.sink.link.agreed_max_message_len()
+            sink.link.agreed_max_message_len()
         );
         if let Some(error) = crate::over_limit_reply(request, scratch) {
-            _ = out.sink.send_message(error).await;
+            _ = sink.send_message(error).await;
         }
     }
 }

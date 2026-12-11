@@ -40,6 +40,8 @@ pub enum WrAction {
     Acknowledged,
     /// Nothing to send now: the handler answers later, or the reply was sent as a whole event.
     Deferred,
+    /// The writer holds the whole reply event from its start ([whole_event]): the root sends it as it is.
+    Whole,
     /// Not even the error fits into the writer: the server returns this error and sends nothing.
     Failed(ShrinkWrapError),
 }
@@ -175,6 +177,25 @@ pub fn ser_common_error_event(
 ) -> Result<usize, ShrinkWrapError> {
     let error = Error::new(err_seq::method::HANDLER, ErrorKind::Common(error.clone()));
     Ok(crate::util::ser_err_event(scratch, seq, error)?.len())
+}
+
+/// `event`, a whole reply event (a mount slot's [Replied](crate::mount::MountAnswer::Replied)), in place of the
+/// reply the root started: [WrAction::Whole]. When it doesn't fit, the error `seq` at [Dispatch::before].
+#[inline(never)]
+pub fn whole_event<const MULTI: bool>(
+    wr: &mut BufWriter<'_>,
+    d: &Dispatch<'_, MULTI>,
+    event: &[u8],
+    seq: u32,
+) -> WrAction {
+    let started = wr.save_state();
+    wr.reset();
+    // nothing is copied when it doesn't fit, so the started reply is still there
+    if wr.write_raw_slice(event).is_ok() {
+        return WrAction::Whole;
+    }
+    wr.restore_state(started);
+    err(wr, d, seq, ErrorKindDiscriminants::ResponseSerFailed)
 }
 
 /// `error` written at `before`, the start of the reply.

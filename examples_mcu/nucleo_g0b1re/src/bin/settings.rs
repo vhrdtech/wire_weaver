@@ -25,7 +25,7 @@ use rtt_target::{ChannelMode::NoBlockSkip, rtt_init};
 use settings_api::UserSettings;
 use static_cell::StaticCell;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use ww_device::rtt::{RttBuffers, RttConfig, rtt_server};
 use ww_device::{EmbassyClock, LinkConfig};
 use ww_ecc_flash::EccSafeFlash;
@@ -50,10 +50,11 @@ struct ServerState {
 
 impl WireWeaverAsyncApiBackend for ServerState {
     type Medium = ();
+    type Lock = wire_weaver::NoopRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

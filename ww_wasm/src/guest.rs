@@ -14,8 +14,7 @@
 
 use core::cell::UnsafeCell;
 
-use wire_weaver::shrink_wrap::prelude::ShrinkWrapError;
-use wire_weaver::{BlockingEventOut, SendError, WireWeaverApiBackend};
+use wire_weaver::{BlockingMessageSink, EventBuffer, WireWeaverApiBackend};
 
 use crate::{EventStatus, Status};
 
@@ -41,26 +40,16 @@ fn send_event(event: &[u8]) -> i32 {
     }
 }
 
-/// The events of one call, serialized into a buffer of the guest's and handed to the host one by one.
-struct HostEvents<'b> {
-    buf: &'b mut [u8],
-}
+/// Hands the events of one call to the host (`ww.event`) one by one, each as soon as it is serialized: the host's
+/// slot keeps no priority, so replies go as any other event.
+struct HostEvents;
 
-impl BlockingEventOut for HostEvents<'_> {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
-        let len = ser(self.buf).map_err(SendError::Serialize)?;
-        let event = self.buf.get(..len).ok_or(SendError::Serialize(
-            ShrinkWrapError::OutOfBoundsWriteRawSlice,
-        ))?;
-        if send_event(event) == EventStatus::Queued as i32 {
+impl BlockingMessageSink for HostEvents {
+    fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        if send_event(event.bytes()) == EventStatus::Queued as i32 {
             Ok(())
         } else {
-            Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ))
+            Err(())
         }
     }
 }
@@ -73,7 +62,7 @@ struct Inner<S, const LEN: usize> {
 }
 
 /// A server and its buffers in the guest's memory: what [guest_module!](crate::guest_module) exports. `LEN` is the
-/// longest request, reply and event.
+/// longest request and reply, and the room for the events of one request together (5 bytes of header each).
 pub struct Guest<S, const LEN: usize> {
     inner: UnsafeCell<Inner<S, LEN>>,
 }
@@ -125,8 +114,11 @@ impl<S: WireWeaverApiBackend<Medium = ()>, const LEN: usize> Guest<S, LEN> {
         let Some(request) = request.get(..len) else {
             return Status::RequestTooLong as i32;
         };
-        let mut out = HostEvents { buf: events };
-        let Ok(written) = server.process_bytes(&mut out, (), request, reply) else {
+        // the host counts the events it had no room for
+        let mut host = HostEvents;
+        let buffer = EventBuffer::with_blocking_sink(events, &mut host);
+        let written = server.process_bytes(&mut buffer.queue(), (), request, reply);
+        let Ok(written) = written else {
             return Status::ReplyTooLong as i32;
         };
         let (written_at, written_len) = (written.as_ptr() as usize, written.len());

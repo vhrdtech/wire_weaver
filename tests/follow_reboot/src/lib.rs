@@ -20,8 +20,8 @@ use std::time::Duration;
 pub use follow_reboot_api::BootTarget;
 use follow_reboot_api::{Error, ImageInfo, ImageVersion, NodeInfo};
 use tokio::sync::mpsc;
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use wire_weaver_client::follow::Bus;
 use wire_weaver_client::in_process::{self, TokioClock};
 use wire_weaver_client::{ApiInfo, ClientConfig, Commander, DeviceInfo, UsbLocation, WwClient};
@@ -261,16 +261,16 @@ struct Backend(App);
 
 impl WireWeaverAsyncApiBackend for Backend {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        out.queued(|queue| self.0.process_request_bytes(data, scratch, queue, ()))
-            .await
+        self.0.process_request_bytes(data, scratch, out, ())
     }
 
     fn version(&self) -> ww_device::ww_link::FullVersion<'_> {

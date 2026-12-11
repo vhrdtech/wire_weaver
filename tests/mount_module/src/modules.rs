@@ -165,7 +165,7 @@ impl TvModule {
         &mut self,
         _cx: &mut Context<'_, impl BlockingEventOut>,
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 
@@ -186,7 +186,7 @@ impl TvModule {
         _cx: &mut Context<'_, impl BlockingEventOut>,
         _index_chain: [ResourceIndex; 1],
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 
@@ -230,7 +230,7 @@ impl wire_weaver::WireWeaverApiBackend for TvModule {
 
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

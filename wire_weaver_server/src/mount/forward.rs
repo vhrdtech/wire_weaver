@@ -39,7 +39,7 @@ const CLOSABLE_MAX: usize = 256;
 /// [next_wake](Self::next_wake), [poll](Self::poll), [cancel](Self::cancel), [end](Self::end)).
 ///
 /// ```ignore
-/// fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer {
+/// fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer<'_> {
 ///     self.mounts.forward(cx.call(), &request)
 /// }
 ///
@@ -124,7 +124,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// (SRV-79): whatever the client put there is replaced. A backend that trusts this server's connections
     /// (`Server::trust_forwarders`) serves it as that client's; one that doesn't, or doesn't read contexts, as this
     /// server's.
-    pub fn forward(&mut self, call: &CallContext, request: &MountRequest<'_, '_>) -> MountAnswer {
+    pub fn forward(
+        &mut self,
+        call: &CallContext,
+        request: &MountRequest<'_, '_>,
+    ) -> MountAnswer<'static> {
         let Some(prefix) = request.prefix() else {
             return MountAnswer::Unavailable;
         };

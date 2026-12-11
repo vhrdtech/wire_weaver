@@ -193,7 +193,7 @@ macro_rules! handlers {
             &mut self,
             cx: &mut Context<'_, impl $out>,
             request: MountRequest<'_, '_>,
-        ) -> MountAnswer {
+        ) -> MountAnswer<'_> {
             let forwarded = {
                 let mut slots = self.slots.lock().unwrap();
                 if !slots.route(None, &request) {
@@ -234,7 +234,7 @@ macro_rules! handlers {
             cx: &mut Context<'_, impl $out>,
             index_chain: [ResourceIndex; 1],
             request: MountRequest<'_, '_>,
-        ) -> MountAnswer {
+        ) -> MountAnswer<'_> {
             if !self.slots.lock().unwrap().route(Some(index_chain[0].get().0), &request) {
                 return MountAnswer::Unavailable;
             }

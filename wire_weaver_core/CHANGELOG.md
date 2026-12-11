@@ -10,6 +10,7 @@
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).
 - A root's local trait gets `<Root>ByPath<T>`: the API by path with bytes, any implementor, sinks included (CLT-90).
 - Codegen keeps each device bundle in `~/.wire_weaver/snapshots/bundles/` as a `.swb` file named by API hash (INT-22).
+- A mount slot handler may answer `MountAnswer::Replied`, sent as the request's reply; the scaffold returns `MountAnswer<'_>` (SRV-66).
 - Local traits have `<slot>(cx)`, a `SlotView`, for mount slots, and keyed functions for `mounts!` (CLT-87).
 - `GenServerConfigRaw::positioned_stream_handlers`: handlers open, resume and read counted and reliable streams (CLT-77).
 - A reliable stream's serializer has `<name>(head, value, buf)`, as a counted one does (CLT-77).
@@ -33,6 +34,10 @@
 - A type's `elide_defaults` directive (SW-85) is accepted; the API model's writers still write every field (INT-10).
 - `#[track(points | spans | series, dims(..), flags)]` on streams and traits, into `Meta::track` (API-71); refused on other items, a series must hold numbers.
 - Every level's local trait is implemented for `wire_weaver::authorize::Authorized<T, A>`: each function asks the hook with its access, path and steps (effects and metadata of the model, as constants), accessors wrap the levels they hand out (SRV-72).
+
+### ⚡ Performance
+
+- A server without mount slots carries no code for a slot's whole reply (SRV-66).
 
 ### 📚 Documentation
 
@@ -62,6 +67,8 @@
 
 - `global_paths` left out is `"compact"` without introspection: traits without `ww_global` ids need the host's bundle; `"full"` keeps the table (SRV-97).
 - Local implementations of APIs with mount slots implement `<slot>(cx)` and the `mounts!` keyed functions (CLT-87).
+- The `WireWeaverAsyncApiBackend` impl `serve_trait` generates takes `&mut EventQueue<'_>` (SRV-66).
+- That impl's `Lock` is `CriticalSectionRawMutex`, so its future stays `Send` on a host runtime (SRV-66).
 - In a build script the crate walker reads only the script's own package: `load_dep`, `dependency_dir` and a walk reaching a dependency fail with `ww_snapshots::rustc::LeavesBuildScript`, naming `source_bundle!` or `ww_codegen!` (API-14).
 - A local trait whose API has a nested level needs `#[ww_trait(local = "Name")]` on that level's definition (CLT-58).
 - `#[effect(..)]` is required on every method, writable property and sink, on the item or its trait (API-58); the codegen refuses an API without it.

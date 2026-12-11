@@ -47,10 +47,11 @@ async fn ww_server_task(
 
 impl WireWeaverAsyncApiBackend for ServerState {
     type Medium = ();
+    type Lock = wire_weaver::NoopRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

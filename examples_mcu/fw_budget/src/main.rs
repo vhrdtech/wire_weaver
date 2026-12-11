@@ -8,6 +8,7 @@
 //! cargo run --release -- --attribute ELF [--gen GENERATED.rs] [--top N] [--sites PATTERN]   # bytes by inlined frame, see attribute.rs
 //! cargo run --release -- --guard                     # the no-float guard (TEST-33) alone: fails on a forbidden symbol
 //! cargo run --release -- --flash [--guard-report]    # the flash budget, then the guard (`--guard-report`: never fails)
+//! cargo run --release -- --queue-guard               # the event queue guard (SRV-66): fails on a part an async server doesn't use
 //! cargo run --release -- --requests [--qemu-host HOST] [--cycles [--probe-host HOST]] # per request of a server (TEST-30)
 //!     --profiles fw-z,fw-3 and --modes sync,use_async limit --flash and --requests to some of their builds;
 //!     `--profiles fw-s` builds at opt-level "s" instead, which neither runs by default
@@ -28,6 +29,7 @@ mod attribute;
 mod elf_diff;
 mod flash;
 mod no_f64_guard;
+mod queue_guard;
 mod requests;
 mod zero_cost;
 
@@ -73,6 +75,8 @@ struct Args {
     /// `--flash` / `--guard`: the guard only reports, instead of failing the run when a build links what its group
     /// forbids.
     guard_report: bool,
+    /// The event queue guard (SRV-66, `queue_guard.rs`) alone.
+    queue_guard: bool,
     targets: Vec<String>,
     /// Attribute the bytes of this ELF to inlined frames (TEST-32) instead of running anything.
     attribute: Option<PathBuf>,
@@ -110,6 +114,7 @@ fn parse_args() -> Res<Args> {
         requests: false,
         guard: false,
         guard_report: false,
+        queue_guard: false,
         targets: ELF_TARGETS.iter().map(|t| t.to_string()).collect(),
         attribute: None,
         generated: None,
@@ -146,6 +151,7 @@ fn parse_args() -> Res<Args> {
             "--requests" => args.requests = true,
             "--guard" => args.guard = true,
             "--guard-report" => args.guard_report = true,
+            "--queue-guard" => args.queue_guard = true,
             "--profiles" => {
                 args.profiles = value("--profiles")?
                     .split(',')
@@ -324,6 +330,9 @@ fn run(args: &Args) -> Res<()> {
     }
     if args.guard {
         return no_f64_guard::run(&qemu_dir, !args.guard_report);
+    }
+    if args.queue_guard {
+        return queue_guard::run(&qemu_dir);
     }
     if args.flash {
         flash::run(&args.targets, &args.filter(), &qemu_dir)?;

@@ -10,15 +10,15 @@ use dispatch_golden::{async_server, frozen, requests, server};
 struct Recorder(Vec<Vec<u8>>);
 
 impl wire_weaver::MessageSink for Recorder {
-    async fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.0.push(message.to_vec());
+    async fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        self.0.push(event.bytes().to_vec());
         Ok(())
     }
 }
 
 impl wire_weaver::BlockingMessageSink for Recorder {
-    fn send(&mut self, message: &[u8]) -> Result<(), ()> {
-        self.0.push(message.to_vec());
+    fn send(&mut self, event: wire_weaver::SerializedEvent<'_>) -> Result<(), ()> {
+        self.0.push(event.bytes().to_vec());
         Ok(())
     }
 }

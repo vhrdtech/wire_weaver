@@ -704,10 +704,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🧪 **SRV-42 Device flushes by priority, also deferred replies** · `v0.5.x` — The device answers by the request's
   priority (CLT-50); `Context::priority()` and `ReplyTo::priority` carry it to handlers. A reply to an urgent request is
   flushed at once from `Server::handle`. A deferred one (generated `<method>_send_return(out, reply_to, ..)`, sent
-  through `Server::sink()` from outside `handle`) is flushed through `MessageSink::send_reply`. Default-priority
-  replies, immediate or deferred, wait for the accumulation window like everything else. `Sink::flush` (async and
-  blocking) lets firmware send what waits now. Tests: `ww_device` `async_server::replies_flushed_by_priority`,
-  `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of CLT-50's re-measure.
+  through `Server::sink()` from outside `handle`) is flushed by the sink, which reads its priority
+  (`SerializedEvent::priority`). Default-priority replies, immediate or deferred, wait for the accumulation window like
+  everything else. `Sink::flush` (async and blocking) lets firmware send what waits now. Tests: `ww_device`
+  `async_server::replies_flushed_by_priority`, `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of
+  CLT-50's re-measure.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600
@@ -934,19 +935,30 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the same bytes as master 6ff8717b). Pointers: `tests/shared_handlers` (blocking `no_alloc` and async allocating
   servers, every request through both entries, side-by-side calls, origins; a trybuild case for a `&mut self` handler of
   a shared item), [docs](docs/api/shared_handlers.md).
+- ✅ **SRV-66 One dispatcher for every medium** — `process_bytes` of `WireWeaverAsyncApiBackend` and
+  `WireWeaverApiBackend` takes a `wire_weaver::EventQueue` (`BlockingEventQueue` for the sync trait) over an
+  `EventBuffer`, which keeps each deferred reply's priority, so a firmware compiles the dispatcher once whatever its
+  media and a sync handler's urgent reply is flushed at once (SRV-42). The async server runs the dispatcher, pinned in
+  place, in `EventBuffer::serve`: an event that doesn't fit what is left waits while the buffer goes to the medium, so a
+  handler is held back by a slow medium and each event may take the whole buffer. The blocking server sends each event
+  as it is written (`EventBuffer::with_blocking_sink`), into a sink that need not be `Send`. The backend's `Lock`
+  (`NoopRawMutex` in thread mode, `CriticalSectionRawMutex` for a `Send` future, also on thumbv6m) guards only the
+  queue's bookkeeping; `just queue-guard` fails when a thread-mode async firmware links a lock or a blocking sink. A
+  message over the link's limit (`max_message_len`) is refused when sent, a module slot's reply is answered as
+  `MountAnswer::Replied`. Flash (`qemu-media-*`, thumbv7m): a second medium costs 3024 B instead of 4112 B at `fw-z` and
+  5032 B instead of 6092 B at `fw-3`; one medium grows 1176 B at `fw-z` and 2056 B at `fw-3`, mostly `serve`'s send path
+  per medium (thumbv6m `fw-z`: 3308 B instead of 5352 B, one medium +1492 B). Sinks have one method,
+  `send(SerializedEvent)`, which reads the priority. A large server (Portwright, thumbv6m `fw-z`): a second medium 3808
+  B instead of 24424 B, one medium +1400 B; `calc.wasm` +928 B. Per request (`just dispatch-budget`, Cortex-M3 in QEMU):
+  +15 instructions at `fw-z` and +14 at `fw-3` sync, +125 and +105 `use_async`; the futures 504 → 668 B (dispatcher 520
+  B and `serve` around it), the serving task's frame 896 → 1128 B. Pointers:
+  [docs](docs/api/methods.md#events-sent-while-a-request-is-served), `wire_weaver_client` `flush_e2e_tests`
+  `deferred_reply_from_a_handler_keeps_its_priority`, `wire_weaver` `context` tests.
 - 📋 **SRV-59 Marking an element's change from another task** — `ObserveSignal` (SRV-25) has a bit per observable
   property of the flat levels. A property of a level under resource arrays (API-63) is marked on the server with
   `mark_changed_<name>(index_chain)`, so an interrupt or another task can't mark it without the server state. Done looks
   like a lock-free mark that names the element: a small queue of chains, or a bit per element table the server hands
   out.
-- 📋 **SRV-66 One dispatcher for every medium** — An async server is compiled once per medium `Tx` type, so two media
-  (USB and CAN) carry two copies of `process_request_bytes` and the levels under it. A second medium adds 4360 B at
-  `fw-z` and 6000 B at `fw-3` on thumbv7m, 1704 B of it the dispatcher copy (`examples_mcu/mcu_qemu` `qemu-media-*`,
-  feature `media`). Done looks like: `wire_weaver::EventQueue` implements `EventOut` and keeps each reply's priority,
-  `process_bytes` takes `&mut EventQueue`, and the server drains it into the medium's sink after the dispatcher
-  returns, as the sync path does. A stand-in queue measured two media 1340 B smaller at `z` and one medium 500 B
-  larger; events sent while handling one request must fit `event_scratch` together. The blocking server has the same
-  shape. It also fixes the sync queue dropping a deferred reply's priority (SRV-42).
 - 💡 **SRV-58 A server at an earlier revision of its root** — `ww_codegen!(.., server = true, revision = "w1.0")` would
   build firmware of an earlier revision from the current root. The resources added after it (`#[since]`) would be left
   out of dispatch and of the bundle, and the bundle's and the hello's wire would be that revision's. It is mostly for

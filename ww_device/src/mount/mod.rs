@@ -26,7 +26,10 @@ use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
 use shrink_wrap::{BufReader, RefVec};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
-use wire_weaver::{BlockingEventOut, Context, EventOut, Priority, WireWeaverApiBackend};
+use wire_weaver::{
+    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, Context, EventBuffer, EventOut,
+    Priority, WireWeaverApiBackend,
+};
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
@@ -53,8 +56,6 @@ pub const IN_FLIGHT_MAX: usize = 8;
 pub const CLOSABLE_MAX: usize = 8;
 /// Answers of the slot's own (refusals, requests a gone module left) waiting to be sent.
 const ANSWERS_MAX: usize = 2 * IN_FLIGHT_MAX + 2;
-/// Bytes of the length in front of each message of an [Outbox].
-const OUTBOX_LEN_BYTES: usize = 2;
 /// Bytes of a module's crate name, pre-release and build metadata together, kept by the slot for its `presence`.
 pub const IDENTITY_TEXT_MAX: usize = 64;
 const _: () = assert!(
@@ -128,17 +129,19 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
         events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
-        self.server
-            .process_bytes(events, (), request, reply)
+        events
+            .with_queue(|queue| self.server.process_bytes(queue, (), request, reply))
             .map_err(|_| ModuleError::ReplyTooLong)
     }
 }
 
-/// Where a [Module] sends its events: messages one after another in the slot's buffer, each behind its length.
-/// A message that doesn't fit is dropped and counted ([ModuleCounters::dropped]).
+/// Where a [Module] sends its events: messages behind their headers in the slot's buffer
+/// ([wire_weaver::EventBuffer::in_band]), sent through a [wire_weaver::EventQueue], the one type a linked server's
+/// dispatcher takes ([Outbox::with_queue]). A message that doesn't fit is dropped and counted
+/// ([ModuleCounters::dropped]).
 pub struct Outbox<'b> {
     buf: &'b mut [u8],
-    len: usize,
+    written: usize,
     dropped: u32,
 }
 
@@ -146,7 +149,7 @@ impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
         Outbox {
             buf,
-            len: 0,
+            written: 0,
             dropped: 0,
         }
     }
@@ -158,24 +161,32 @@ impl<'b> Outbox<'b> {
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.send_with_blocking(|free| {
-            let to = free
-                .get_mut(..message.len())
-                .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
-            to.copy_from_slice(message);
-            Ok(message.len())
+        self.with_queue(|queue| {
+            queue.send_with_blocking(|free| {
+                let to = free
+                    .get_mut(..message.len())
+                    .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
+                to.copy_from_slice(message);
+                Ok(message.len())
+            })
         })
         .map_err(|_| OutboxFull)
     }
 
+    /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
+    pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R) -> R {
+        let free = self.buf.get_mut(self.written..).unwrap_or_default();
+        let buffer = BlockingEventBuffer::in_band_blocking(free);
+        let result = f(&mut buffer.queue());
+        self.written += buffer.queued_bytes();
+        self.dropped = self.dropped.saturating_add(buffer.dropped());
+        result
+    }
+
     /// Bytes a message may have to fit what is left.
     #[cfg(feature = "model")]
-    fn room(&self) -> usize {
-        self.buf
-            .len()
-            .saturating_sub(self.len)
-            .saturating_sub(OUTBOX_LEN_BYTES)
-            .min(usize::from(u16::MAX))
+    fn room(&mut self) -> usize {
+        self.with_queue(|queue| queue.buffer().room())
     }
 }
 
@@ -189,29 +200,18 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let free = self.buf.get_mut(self.len..).unwrap_or_default();
-        let Some((len, free)) = free.split_first_chunk_mut::<OUTBOX_LEN_BYTES>() else {
-            self.dropped = self.dropped.saturating_add(1);
-            return Err(wire_weaver::SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ));
-        };
-        let room = free.len().min(usize::from(u16::MAX));
-        let message_len = match ser(free) {
-            // a length past the room the writer had is a broken writer: the message is dropped, never read past
-            Ok(message_len) if message_len <= room => message_len,
-            Ok(_) | Err(_) => {
-                self.dropped = self.dropped.saturating_add(1);
-                return Err(wire_weaver::SendError::Serialize(
-                    ShrinkWrapError::OutOfBoundsWriteRawSlice,
-                ));
-            }
-        };
-        *len = u16::try_from(message_len)
-            .expect("bounded by room above")
-            .to_le_bytes();
-        self.len += OUTBOX_LEN_BYTES + message_len;
-        Ok(())
+        self.with_queue(|queue| queue.send_with_blocking(ser))
+    }
+
+    fn send_reply_with_blocking<F>(
+        &mut self,
+        priority: Priority,
+        ser: F,
+    ) -> Result<(), wire_weaver::SendError>
+    where
+        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        self.with_queue(|queue| queue.send_reply_with_blocking(priority, ser))
     }
 }
 
@@ -288,12 +288,35 @@ struct Answering {
     ends: bool,
 }
 
+/// A request [ModuleSlot::start_forward] handed over: [ModuleSlot::answer] turns it into the handler's answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the handler returns `slot.answer(forwarding)`"]
+pub struct Forwarding(ForwardingKind);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ForwardingKind {
+    Unavailable,
+    Forwarded,
+    /// The reply is in `rewrite_buf`, `reply_len` long.
+    Replied,
+}
+
+impl From<MountAnswer<'static>> for Forwarding {
+    fn from(answer: MountAnswer<'static>) -> Self {
+        Forwarding(match answer {
+            MountAnswer::Unavailable => ForwardingKind::Unavailable,
+            // `start` hands back nothing but these two
+            MountAnswer::Forwarded | MountAnswer::Replied(_) => ForwardingKind::Forwarded,
+        })
+    }
+}
+
 /// A [Module] at one mount slot, for one front connection, with every buffer it needs: set it up in place in a
 /// `static` with [ModuleSlot::init]. `MSG` is the longest message in and out (the front link's message limit), `OUT`
 /// the bytes of the module's events per turn.
 ///
 /// ```ignore
-/// async fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer {
+/// async fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer<'_> {
 ///     self.hub.forward(cx, &request).await
 /// }
 /// // the backend's poll
@@ -328,6 +351,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     reply_seq: u32,
     /// The module's message being checked.
     current: (usize, usize),
+    /// The length of the request's reply in `rewrite_buf`, handed back `Replied`.
+    reply_len: usize,
     rewrite_buf: [u8; MSG],
     out_buf: [u8; OUT],
     out_len: usize,
@@ -368,6 +393,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 reply: _,
                 reply_seq: _,
                 current: _,
+                reply_len: _,
                 rewrite_buf: _,
                 out_buf: _,
                 out_len: _,
@@ -414,6 +440,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).reply).write((0, 0));
             addr_of_mut!((*at).reply_seq).write(0);
             addr_of_mut!((*at).current).write((0, 0));
+            addr_of_mut!((*at).reply_len).write(0);
             addr_of_mut!((*at).rewrite_buf)
                 .cast::<u8>()
                 .write_bytes(0, MSG);
@@ -447,6 +474,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             reply: (0, 0),
             reply_seq: 0,
             current: (0, 0),
+            reply_len: 0,
             rewrite_buf: [0; MSG],
             out_buf: [0; OUT],
             out_len: 0,
@@ -499,7 +527,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.changed = true;
         for i in 0..self.in_flight_len {
             let (seq, priority) = self.in_flight[i];
-            self.answer(seq, priority, Refusal::Gone);
+            self.answer_refused(seq, priority, Refusal::Gone);
         }
         self.in_flight_len = 0;
         for i in 0..self.closable_len {
@@ -568,16 +596,18 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.counters
     }
 
-    /// Send `request` to the module and the module's answer to the client through `cx`, for the slot's
-    /// `<slot>_request` handler of an async server. `Unavailable` with nothing loaded.
+    /// Send `request` to the module and the module's events to the client through `cx`, for the slot's
+    /// `<slot>_request` handler of an async server. The module's reply comes back `Replied`, the request's own
+    /// reply, so it needs no room among the server's events; `Unavailable` with nothing loaded. The answer borrows
+    /// the slot: a handler that uses the slot after the module's turn calls [start_forward](Self::start_forward)
+    /// and [answer](Self::answer) instead.
     pub async fn forward<O: EventOut, Med: Copy>(
         &mut self,
         cx: &mut Context<'_, O, Med>,
         request: &MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = self.start(request);
-        self.flush(cx).await;
-        answer
+    ) -> MountAnswer<'_> {
+        let forwarding = self.start_forward(cx, request).await;
+        self.answer(forwarding)
     }
 
     /// [forward](Self::forward) for a server generated with `use_async = false`.
@@ -585,25 +615,103 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         &mut self,
         cx: &mut Context<'_, O, Med>,
         request: &MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = self.start(request);
-        self.flush_blocking(cx);
-        answer
+    ) -> MountAnswer<'_> {
+        let forwarding = self.start_forward_blocking(cx, request);
+        self.answer(forwarding)
+    }
+
+    /// [forward](Self::forward) up to the answer, which [answer](Self::answer) gives: the slot is free in between.
+    pub async fn start_forward<O: EventOut, Med: Copy>(
+        &mut self,
+        cx: &mut Context<'_, O, Med>,
+        request: &MountRequest<'_, '_>,
+    ) -> Forwarding {
+        let started = self.start(request);
+        self.flush(cx, true).await;
+        if let Some(stray) = self.take_reply() {
+            let bytes = self.rewrite_buf.get(..stray).unwrap_or_default();
+            if cx
+                .send_with(|scratch| copy_into(bytes, scratch))
+                .await
+                .is_err()
+            {
+                self.unsent(None);
+            }
+        } else if self.reply_len > 0 {
+            return Forwarding(ForwardingKind::Replied);
+        }
+        self.flush(cx, false).await;
+        Forwarding::from(started)
+    }
+
+    /// [start_forward](Self::start_forward) for a server generated with `use_async = false`.
+    pub fn start_forward_blocking<O: BlockingEventOut, Med: Copy>(
+        &mut self,
+        cx: &mut Context<'_, O, Med>,
+        request: &MountRequest<'_, '_>,
+    ) -> Forwarding {
+        let started = self.start(request);
+        self.flush_blocking(cx, true);
+        if let Some(stray) = self.take_reply() {
+            let bytes = self.rewrite_buf.get(..stray).unwrap_or_default();
+            if cx
+                .send_with_blocking(|scratch| copy_into(bytes, scratch))
+                .is_err()
+            {
+                self.unsent(None);
+            }
+        } else if self.reply_len > 0 {
+            return Forwarding(ForwardingKind::Replied);
+        }
+        self.flush_blocking(cx, false);
+        Forwarding::from(started)
+    }
+
+    /// The answer to the request [start_forward](Self::start_forward) handed over, for the handler to return. A
+    /// `Replied` reply stays in the slot until its next request or poll, so the answer is taken before that;
+    /// later it is `Unavailable`.
+    pub fn answer(&self, forwarding: Forwarding) -> MountAnswer<'_> {
+        match forwarding.0 {
+            ForwardingKind::Unavailable => MountAnswer::Unavailable,
+            ForwardingKind::Forwarded => MountAnswer::Forwarded,
+            ForwardingKind::Replied => match self.rewrite_buf.get(..self.reply_len) {
+                Some(reply) if !reply.is_empty() => MountAnswer::Replied(reply),
+                _ => MountAnswer::Unavailable,
+            },
+        }
+    }
+
+    /// Check and rewrite the module's reply to the request just called into `rewrite_buf`. A reply to the request
+    /// sets `reply_len`; a message the module returned that answers nothing (an event under seq 0) is returned, its
+    /// length, to be sent as an event.
+    fn take_reply(&mut self) -> Option<usize> {
+        self.reply_len = 0;
+        if self.reply.1 == 0 {
+            return None;
+        }
+        self.current = core::mem::take(&mut self.reply);
+        match self.check(true)? {
+            (len, Some(_)) => {
+                self.reply_len = len;
+                None
+            }
+            (len, None) => Some(len),
+        }
     }
 
     /// The module's turn outside of a request, and the slot's own answers: for the backend's poll.
     pub async fn poll(&mut self, out: &mut impl EventOut) {
         self.poll_module();
-        self.flush(out).await;
+        self.flush(out, false).await;
     }
 
     /// [poll](Self::poll) for a blocking event loop.
     pub fn poll_blocking(&mut self, out: &mut impl BlockingEventOut) {
         self.poll_module();
-        self.flush_blocking(out);
+        self.flush_blocking(out, false);
     }
 
-    fn start(&mut self, request: &MountRequest<'_, '_>) -> MountAnswer {
+    fn start(&mut self, request: &MountRequest<'_, '_>) -> MountAnswer<'static> {
         if self.module.is_none() {
             return MountAnswer::Unavailable;
         }
@@ -658,7 +766,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let mut outbox = Outbox::new(free);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
-        let (written, dropped) = (outbox.len, outbox.dropped);
+        let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         let reply = match result {
             // a reply outside of the buffer it was given is a broken module
@@ -689,7 +797,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
         let mut outbox = Outbox::new(free);
         let result = module.poll(&mut outbox);
-        let (written, dropped) = (outbox.len, outbox.dropped);
+        let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
         match result {
             Ok(()) => self.out_len += written,
@@ -775,10 +883,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
 
     fn refuse(&mut self, seq: u32, priority: Priority, refusal: Refusal) {
         self.counters.refused = self.counters.refused.saturating_add(1);
-        self.answer(seq, priority, refusal);
+        self.answer_refused(seq, priority, refusal);
     }
 
-    fn answer(&mut self, seq: u32, priority: Priority, refusal: Refusal) {
+    fn answer_refused(&mut self, seq: u32, priority: Priority, refusal: Refusal) {
         if seq == 0 {
             return;
         }
@@ -791,8 +899,11 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         }
     }
 
-    async fn flush(&mut self, out: &mut impl EventOut) {
-        while let Some(next) = self.next_out() {
+    /// Send what [next_out](Self::next_out) gives, the module's reply too unless `keep_reply`.
+    async fn flush(&mut self, out: &mut impl EventOut, keep_reply: bool) {
+        // `rewrite_buf` is written again: a reply kept for `answer` is gone
+        self.reply_len = 0;
+        while let Some(next) = self.next_out(keep_reply) {
             let reply = next.reply;
             let bytes = next.bytes;
             let sent = match reply {
@@ -805,8 +916,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         }
     }
 
-    fn flush_blocking(&mut self, out: &mut impl BlockingEventOut) {
-        while let Some(next) = self.next_out() {
+    fn flush_blocking(&mut self, out: &mut impl BlockingEventOut, keep_reply: bool) {
+        self.reply_len = 0;
+        while let Some(next) = self.next_out(keep_reply) {
             let reply = next.reply;
             let sent = match reply {
                 Some(answering) => out.send_reply_bytes_blocking(answering.priority, next.bytes),
@@ -823,13 +935,14 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     fn unsent(&mut self, reply: Option<Answering>) {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
         if let Some(answering) = reply.filter(|a| a.ends) {
-            self.answer(answering.seq, answering.priority, Refusal::TooLong);
+            self.answer_refused(answering.seq, answering.priority, Refusal::TooLong);
         }
     }
 
     /// The next message to send: the `Close` sidebands a gone module left, the slot's own answers, then the module's
-    /// events and reply, each checked and rewritten into `rewrite_buf`.
-    fn next_out(&mut self) -> Option<Outgoing<'_>> {
+    /// events and reply (left for [take_reply](Self::take_reply) when `keep_reply`), each checked and rewritten into
+    /// `rewrite_buf`.
+    fn next_out(&mut self, keep_reply: bool) -> Option<Outgoing<'_>> {
         while self.closing_len > 0 {
             self.closing_len -= 1;
             let path = PathStore::as_slice(&self.closing[self.closing_len]);
@@ -875,7 +988,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                     self.current = range;
                     false
                 }
-                None if self.reply.1 > 0 => {
+                None if self.reply.1 > 0 && !keep_reply => {
                     self.current = core::mem::take(&mut self.reply);
                     true
                 }
@@ -897,16 +1010,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     /// The range of the next message in the outbox.
     fn next_message(&mut self) -> Option<(usize, usize)> {
         let rest = self.out_buf.get(self.out_read..self.out_len)?;
-        let (len, rest) = rest.split_first_chunk::<OUTBOX_LEN_BYTES>()?;
-        let len = usize::from(u16::from_le_bytes(*len));
-        if len > rest.len() {
-            // the outbox wrote it: can't happen, and nothing past it is read
+        let Some((event, tail)) = EventBuffer::first_entry(rest) else {
+            // an outbox wrote it, so it ends with a whole message: nothing past it is read
             self.out_read = self.out_len;
             return None;
-        }
-        let start = self.out_read + OUTBOX_LEN_BYTES;
-        self.out_read = start + len;
-        Some((start, len))
+        };
+        let len = event.bytes().len();
+        let end = self.out_len - tail.len();
+        self.out_read = end;
+        Some((end - len, len))
     }
 
     /// Check the module's message at `current` (of `reply_buf` when `from_reply`, else of `out_buf`) and rewrite it
@@ -936,7 +1048,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             if let Some(seq) = peeked.filter(|seq| *seq != 0)
                 && let Some(priority) = self.take_in_flight(seq)
             {
-                self.answer(seq, priority, Refusal::TooLong);
+                self.answer_refused(seq, priority, Refusal::TooLong);
             }
             return None;
         };

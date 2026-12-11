@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use capture_api::{CaptureError, Edge, StreamActual, StreamConfig};
 use embassy_futures::select::{Either, select};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
 use ww_si::prefix::{Milli, One};
 use ww_si::units::{Hertz, Sample, Volt};
@@ -313,10 +313,11 @@ mod api_impl {
 
 impl WireWeaverAsyncApiBackend for SimAnalyzer {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

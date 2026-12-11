@@ -111,9 +111,24 @@ mod server_impl {
 ### sync
 
 With `use_async = false`, `ww_codegen!` generates a blocking implementation. Its [[handlers]] are plain `fn`s and take
-`cx: &mut Context<'_, impl BlockingEventOut>`. A sync [[server]] also runs on the async `ww_device::Server`. The
-[[events]] its handlers send wait in a queue and go out after the handler returns (`EventWriter::queued()`). The
-event scratch buffer limits how many fit.
+`cx: &mut Context<'_, impl BlockingEventOut>`. A sync [[server]] also runs on the async `ww_device::Server`.
+
+### Events sent while a request is served
+
+On both `ww_device` servers the [[events]] a handler sends through `cx` go through one queue type (`EventQueue`, in
+the event scratch buffer), whatever the medium, so a firmware serving several media compiles the dispatcher once. They
+all go out before the reply. The async server runs the dispatcher in `EventBuffer::serve`: when an event doesn't fit
+what the buffer has left, the handler waits while the buffer is sent into the medium, so a slow medium holds the
+handler back and each event may take the whole buffer. The backend's `Lock` (`WireWeaverAsyncApiBackend::Lock`) guards
+the queue's bookkeeping, never a serialization: `NoopRawMutex` costs nothing where the server runs in thread mode,
+`CriticalSectionRawMutex` keeps the server's future `Send` for an interrupt executor or a host runtime. The
+blocking server sends each event as it is written (`BlockingEventQueue`, `EventBuffer::with_blocking_sink`), into a
+medium that need not be `Send`. A deferred reply keeps its [[request]]'s priority: an urgent one is flushed at
+once. An event longer than the event scratch buffer fails with `SendError::Serialize`; under `std` a deferred reply
+that long is kept on the heap until it is sent. A message over the link's message limit (`EventBuffer::max_message_len`,
+the agreed limit on `ww_device`) is refused when sent, with `SendError::Sink`, so a reply that long gets the [error of
+its own](large_messages.md#over-the-limit). Updates sent outside of a request, through `Server::sink()`, don't go
+through the queue.
 
 ### Handler context
 

@@ -112,6 +112,8 @@ pub mod mount {
     pub const HANDLER: u32 = super::HANDLER;
     /// A request under the slot inside a multi request, never sent on.
     pub const IN_MULTI: u32 = super::DEFERRED_IN_MULTI;
+    /// The backend's reply, handed back whole, didn't fit into the answer.
+    pub const REPLY: u32 = super::ENCODE;
 }
 
 /// `<method>_ser_return_event`: the return value didn't fit into the scratch buffer.

@@ -6,11 +6,11 @@
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap, UVlq32,
 };
-use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use ww_client_server::stream::{StreamCodec, StreamOpened};
 use ww_client_server::{Event, EventKind, PathKind, Request, RequestKind, StreamSideband};
 use ww_device::{LinkConfig, LinkEvent};
@@ -75,10 +75,11 @@ fn index(value: &TailBytesOwned) -> u32 {
 
 impl WireWeaverAsyncApiBackend for Dev {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut EventWriter<'_, impl MessageSink>,
+        _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

@@ -1123,13 +1123,16 @@ dependencies = [
 name = "wire_weaver"
 version = "0.6.0"
 dependencies = [
+ "critical-section",
  "defmt 1.2.0",
+ "embassy-sync",
  "exact_units",
  "futures-channel",
  "futures-core",
  "shrink_wrap",
  "ww_api",
  "ww_self",
+ "ww_si",
  "ww_trace_context",
  "ww_version",
 ]

@@ -14929,7 +14929,7 @@ the user group of the example fully set, which fits 84 items per page. That is 4
 writes. With the <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a> of <a href="../settings_writes/">When settings are written</a>, that is plenty.</p>
 <p>On the STM32G0B1, 4 pages of 2 KiB at the end of the second bank are a good choice. 2 pages would work, but 4 halve
 the wear and leave room for records to grow. The Nucleo firmware keeps them out of the code's reach in its linker
-script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/8b68a56fe837f67e8de7560e4ae63f1989f8ce5a/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
+script, <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/examples_mcu/nucleo_g0b1re/memory.x"><code>examples_mcu/nucleo_g0b1re/memory.x</code></a>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>MEMORY
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>{
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  /* FLASH and RAM are mandatory memory regions */
@@ -15045,7 +15045,7 @@ spare, external <abbr title="NOR flash memory">NOR</abbr> flash is the better pl
 <ul>
 <li><a href="../settings_power_cuts/">Power cuts</a>: what the store guarantees when the power fails during a write or an erase.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/8b68a56fe837f67e8de7560e4ae63f1989f8ce5a/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-memory-x-27ffd3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/examples_mcu/nucleo_g0b1re/memory.x">examples_mcu/nucleo_g0b1re/memory.x</a></div><div class="vz-card-src"><div class="language-text highlight"><pre><span></span><code>/* --8&lt;-- [start:settings] */
 MEMORY
 {
   /* FLASH and RAM are mandatory memory regions */
@@ -15061,7 +15061,7 @@ MEMORY
 
 __settings_start = ORIGIN(FLASH) + LENGTH(FLASH);
 __settings_end = __settings_start + 8K;
-</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/8b68a56fe837f67e8de7560e4ae63f1989f8ce5a/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div></div>
+</code></pre></div></div><div class="vz-card-more">6 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/memory.x:1-22</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/examples_mcu/nucleo_g0b1re/memory.x">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-compaction-f8a9e2" role="tooltip"><strong>compaction</strong>: What a settings store does when it moves to its next page: it copies the current records off the page after that one, so that page can be erased.</div></div>
 
 
 
@@ -15154,7 +15154,7 @@ __settings_end = __settings_start + 8K;
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797014569">wire_weaver 0.7.0 · 8b68a56 · built 2026-12-11 18:42 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797018773">wire_weaver 0.7.0 · c897068 · built 2026-12-11 19:52 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

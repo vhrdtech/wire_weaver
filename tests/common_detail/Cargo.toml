@@ -1,0 +1,28 @@
+[package]
+name = "common_detail"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests typed common-error details (API-80) through a generated server and the generated client"
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_client_server
+ignored = ["ww_client_server"]
+
+[dependencies]
+common_detail_api.workspace = true
+tests_common.workspace = true
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros"] }
+wire_weaver.workspace = true
+wire_weaver_client.workspace = true
+ww_client_server.workspace = true
+
+[dev-dependencies]
+wire_weaver_core.workspace = true
+
+[lints]
+workspace = true

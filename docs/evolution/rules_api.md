@@ -151,6 +151,20 @@ does change what the [[hub]] lets a program do, so say so in the changelog.
 `dims(..)` is compatible. Another layout, adding or removing `flags`, or dropping an entry of `dims(..)` breaks the
 [[API crate]]: [[recorders]] of the two versions would write different tracks.
 
+## The common-error detail type
+
+An API root may name the type of its [[common error]] details: `#[ww_api_root(detail = Holder)]`. A device then
+refuses a request with `InUse { by: Detail::Typed(Holder::Leds) }`, and a [[client]] built from the same API prints
+"In use by the LEDs". The detail travels as bytes, which only a reader that knows the type can decode. A reader
+without it shows the bytes, so the type never decides whether a request works. [Errors](../api/errors.md) shows the
+handlers and the client's side. The checker treats the type in three ways:
+
+* Declaring a detail type where there was none is compatible. Older clients show the new details as bytes.
+* Changing the type follows the [rules for data types](rules.md), in both directions. A new variant at the end of
+  an evolvable enum is compatible; an old client shows it as bytes.
+* Removing the type breaks the [[API crate]], but keeps the wire. The handlers' error types change, and client
+  code that decodes the detail no longer compiles.
+
 ## Choices of one firmware image
 
 Some choices belong to a [[firmware image]] and not to its API, such as building without [[observed]] samples. Two

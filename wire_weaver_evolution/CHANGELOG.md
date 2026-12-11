@@ -7,6 +7,7 @@
 
 ### ⚠️ Breaking
 
+- New `Rule::Detail` (API-80): removing a root's common-error detail type breaks; declaring one is compatible, a change is type-checked.
 - w0 (EVO-41): a source that differs from its own version's snapshot fails, and `require_current` needs that snapshot; other differences stay information.
 - w0 (EVO-41): `Check::save` keeps a preliminary snapshot, refreshed without a bump; `SaveStatus::DesignLine` is gone, `Comparison::stale` is new.
 - New `Rule::Track` (API-71): another `#[track]` layout or flags word, or a dimension dropped, breaks; a dimension added is compatible.

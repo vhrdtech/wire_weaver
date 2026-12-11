@@ -6,6 +6,9 @@
 use crate::call::{CallError, Error};
 use crate::{Failure, GetResult, RpcResult, SetResult};
 
+/// The answer of a handler of a method declared `-> Result<T, E>`, with the device's common-error detail type `D`.
+pub type ResultAnswer<'i, T, E, D> = RpcResult<Result<T, crate::Error<'i, E, D>>>;
+
 /// A method's answer from the call of a method declared without a `Result`.
 pub fn call<T>(result: Result<T, Error>) -> RpcResult<T> {
     match result {
@@ -16,9 +19,7 @@ pub fn call<T>(result: Result<T, Error>) -> RpcResult<T> {
 
 /// A method's answer from the call of a method declared `-> Result<T, E>`: `E` is the API's error, `D` the device's
 /// common-error detail type; a common error the call answered with passes as it came.
-pub fn call_result<'i, T, E, D>(
-    result: Result<T, CallError<E>>,
-) -> RpcResult<Result<T, crate::Error<'i, E, D>>> {
+pub fn call_result<'i, T, E, D>(result: Result<T, CallError<E>>) -> ResultAnswer<'i, T, E, D> {
     match result {
         Ok(value) => RpcResult::Ready(Ok(value)),
         Err(e) => match e.into_api() {
@@ -32,7 +33,7 @@ pub fn call_result<'i, T, E, D>(
 /// items of the stream, or the API's error `E` refusing the open.
 pub fn open_result<'i, T, E, D, S>(
     result: Result<Result<(T, S), E>, Error>,
-) -> (RpcResult<Result<T, crate::Error<'i, E, D>>>, Option<S>) {
+) -> (ResultAnswer<'i, T, E, D>, Option<S>) {
     match result {
         Ok(Ok((value, items))) => (RpcResult::Ready(Ok(value)), Some(items)),
         Ok(Err(api)) => (RpcResult::Ready(Err(crate::Error::Api(api))), None),

@@ -37,7 +37,7 @@
 
 ### ⚠️ Breaking
 
-- `IntoOutput`, `RpcResult::output` and the `forward` helpers take the detail type `D` of common errors (API-80).
+- `IntoOutput`, `RpcResult::output` and the `forward` helpers take the detail type `D` of common errors; new `forward::ResultAnswer` (API-80).
 - `RpcResult`, `GetResult`, `SetResult` helpers take `CommonError<'_, D>`; details are `Detail::text(..)` (SRV-98).
 - `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
 - `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).

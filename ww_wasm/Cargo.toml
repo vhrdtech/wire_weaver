@@ -23,17 +23,17 @@ defmt = ["dep:defmt", "ww_device?/defmt"]
 defmt = { version = "1.1", optional = true }
 wasefire-interpreter = { version = "0.5", default-features = false, optional = true }
 wasmi = { version = "2.0", default-features = false, features = ["auto-dispatch", "validate"], optional = true }
-wire_weaver = { version = "0.6.0", path = "../wire_weaver", default-features = false, optional = true }
-ww_device = { version = "0.6.0", path = "../ww_device", optional = true }
+wire_weaver = { version = "0.7.0", path = "../wire_weaver", default-features = false, optional = true }
+ww_device = { version = "0.7.0", path = "../ww_device", optional = true }
 
 # The guest's exports are unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.
 [lints.rust]
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
 
 [dev-dependencies]
-wire_weaver = { version = "0.6.0", path = "../wire_weaver", features = ["std"] }
+wire_weaver = { version = "0.7.0", path = "../wire_weaver", features = ["std"] }
 ww_client_server = { version = "0.2.0", path = "../ww_client_server" }
-ww_device = { version = "0.6.0", path = "../ww_device" }
+ww_device = { version = "0.7.0", path = "../ww_device" }
 wat = "1"
 
 [[test]]

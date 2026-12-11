@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "critical-section",
  "embassy-sync",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "elsa",

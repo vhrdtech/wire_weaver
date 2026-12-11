@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "critical-section",
  "defmt",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "elsa",
@@ -1091,7 +1091,7 @@ dependencies = [
 
 [[package]]
 name = "ww_stream"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "atomic-waker",
  "portable-atomic",

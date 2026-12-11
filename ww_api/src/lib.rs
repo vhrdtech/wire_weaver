@@ -33,9 +33,9 @@ pub mod prelude {
         ww_api_root, ww_codegen, ww_impl, ww_trait,
     };
     pub use ww_error;
-    pub use ww_error::CommonError;
+    pub use ww_error::{CommonError, Detail};
     #[cfg(feature = "std")]
-    pub use ww_error::CommonErrorOwned;
+    pub use ww_error::{CommonErrorOwned, DetailOwned};
     pub use ww_version;
     pub use ww_version::FullVersion;
 }

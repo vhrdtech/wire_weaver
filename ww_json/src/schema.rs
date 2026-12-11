@@ -435,6 +435,13 @@ impl<'a> Builder<'a> {
             TypeOwned::Bool => json!({"type": "boolean"}),
             TypeOwned::NumericAny(any) => numeric_schema(any),
             TypeOwned::String => json!({"type": "string"}),
+            // undecoded bytes, written as a `Vec<u8>` is
+            TypeOwned::RawUnsized => self.list(
+                &TypeOwned::NumericAny(NumericAnyTypeOwned::Base(B::U8)),
+                None,
+                false,
+                depth,
+            )?,
             TypeOwned::MaxLen { max_len, ty: inner } => {
                 let max = max_len.fixed().map_err(|e| self.model(e))?;
                 let mut schema = self.ty(inner, depth)?;
@@ -498,7 +505,11 @@ impl<'a> Builder<'a> {
                         "description": "A variant from a newer version of the API, as a device sends it.",
                     }));
                 }
-                let mut schema = json!({"oneOf": branches});
+                // an enum without variants (`Infallible`) has no value: a schema nothing is valid against
+                let mut schema = match branches.is_empty() {
+                    true => json!({"not": {}}),
+                    false => json!({"oneOf": branches}),
+                };
                 describe(&mut schema, docs(&e.docs));
                 schema
             }

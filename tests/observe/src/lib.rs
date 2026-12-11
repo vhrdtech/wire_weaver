@@ -108,7 +108,7 @@ mod tests {
             ) -> SetResult<CommonError<'_>> {
                 if value == 0 {
                     return SetResult::SetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     });
                 }
                 self.gain = value;

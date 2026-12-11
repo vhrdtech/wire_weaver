@@ -190,7 +190,7 @@ impl SimAnalyzer {
     ) -> RpcResult<Result<(), CommonError<'_>>> {
         if self.samples_stream.session().is_none() {
             return Ready(Err(CommonError::WrongState {
-                reason: MaxLen::new_unchecked("the recording was never opened"),
+                reason: Detail::text("the recording was never opened"),
             }));
         }
         let first = self.recorded;

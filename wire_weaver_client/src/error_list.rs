@@ -4,7 +4,7 @@
 use crate::error::OutcomeError;
 use std::fmt::Debug;
 use std::sync::atomic::{AtomicBool, Ordering};
-use ww_error::CommonErrorOwned;
+use ww_error::RawCommonErrorOwned;
 
 static STRICT: AtomicBool = AtomicBool::new(false);
 
@@ -20,7 +20,7 @@ pub struct ErrorList<E> {
     pub listed: fn(&E) -> bool,
     /// False for a common error outside the list's `CommonError(..)` entry (STD-16); true for every common error
     /// when the list has no such entry.
-    pub common: fn(&CommonErrorOwned) -> bool,
+    pub common: fn(&RawCommonErrorOwned) -> bool,
     /// The list as written in the trait, `CommonError(InUse, Refused), Nack`.
     pub names: &'static str,
 }
@@ -60,7 +60,7 @@ pub(crate) fn check_api<E: Debug>(error: &E, list: Option<&ErrorList<E>>, resour
 
 /// [check] of a common error.
 pub(crate) fn check_common<E>(
-    error: &CommonErrorOwned,
+    error: &RawCommonErrorOwned,
     list: Option<&ErrorList<E>>,
     resource: &str,
 ) {
@@ -86,6 +86,7 @@ pub(crate) fn unlisted(resource: &str, error: &str, names: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ww_error::CommonErrorOwned;
 
     const LIST: ErrorList<u8> = ErrorList {
         listed: |e| *e < 2,

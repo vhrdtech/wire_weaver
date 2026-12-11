@@ -1,4 +1,4 @@
-ww_self model format 0.10.0
+ww_self model format 0.11.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -86,6 +86,14 @@ ApiBundleOwned: Struct(
                     TypeName(
                         "MovedTypeOwned",
                     ),
+                ),
+            ),
+        },
+        Named {
+            name: "detail",
+            value: Option(
+                TypeName(
+                    "TypeOwned",
                 ),
             ),
         },
@@ -3167,6 +3175,10 @@ TypeOwned: Enum(
                 ),
             ),
         },
+        19: Named {
+            name: "RawUnsized",
+            value: Unit,
+        },
     },
 )
 UN: Enum(
@@ -3434,6 +3446,14 @@ ValueOwned: Enum(
             value: NewType(
                 TypeName(
                     "OpaqueOwned",
+                ),
+            ),
+        },
+        13: Named {
+            name: "Raw",
+            value: NewType(
+                Seq(
+                    U8,
                 ),
             ),
         },

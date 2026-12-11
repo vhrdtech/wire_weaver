@@ -67,7 +67,7 @@ pub(crate) fn client_err(e: Error) -> PyErr {
 
 /// `RemoteError` for a common error (STD-16) of an item without an error type of its own: the error in `common`
 /// (`"Busy"`, `{"InUse": {"by": "USART2"}}`), `value` is `None`, the message its text.
-pub(crate) fn common_error(py: Python<'_>, c: &ww_error::CommonErrorOwned) -> PyErr {
+pub(crate) fn common_error(py: Python<'_>, c: &ww_error::RawCommonErrorOwned) -> PyErr {
     let err = RemoteError::new_err(c.to_string());
     let value = err.value(py);
     // `setattr` on a freshly made exception can't fail

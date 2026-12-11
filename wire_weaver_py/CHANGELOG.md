@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98).
 - `connect(websocket_url="ws://...")` connects to a device over WebSocket, such as a simulated one (CLT-85).
 - The API tree shows mount slots (SRV-76).
 - `set_hub_host(ww_hub::HubHost)` (SRV-64): the wheel crate gives the hub `run_hub` serves its capture host, so `python -m wire_weaver.hub` records.

@@ -8,6 +8,7 @@
 //! | `f32`, `f64`                     | number; `"NaN"`, `"inf"`, `"-inf"` as strings                                |
 //! | `String`                         | string                                                                       |
 //! | `Vec<u8>`, `[u8; N]`             | lowercase hex string (a list of numbers accepted as input)                   |
+//! | `RawUnsized` (undecoded bytes)   | lowercase hex string (a list of numbers accepted as input)                   |
 //! | `Vec<T>`, `[T; N]`, `Series<T>`  | list                                                                         |
 //! | tuple                            | list                                                                         |
 //! | struct with named fields         | object, fields in the order of the definition                                |
@@ -349,6 +350,7 @@ impl Ser<'_> {
             (ValueOwned::Numeric(n), TypeOwned::NumericAny(_)) => numeric_doc(n)
                 .ok_or_else(|| self.err(ErrorKind::Unsupported(format!("number {n:?}")))),
             (ValueOwned::String(s), TypeOwned::String) => Ok(Doc::String(s.clone())),
+            (ValueOwned::Raw(bytes), TypeOwned::RawUnsized) => Ok(Doc::String(hex(bytes))),
             (ValueOwned::Vec(items), TypeOwned::Vec(inner) | TypeOwned::Series(inner))
             | (ValueOwned::Array(items), TypeOwned::Array { ty: inner, .. }) => {
                 if !self.raw
@@ -573,6 +575,19 @@ impl De<'_> {
                 Doc::String(s) => ValueOwned::String(s.clone()),
                 j => return Err(self.wrong(j, "a string")),
             },
+            TypeOwned::RawUnsized => {
+                let u8_ty = TypeOwned::NumericAny(NumericAnyTypeOwned::Base(B::U8));
+                let list_ty = TypeOwned::Vec(Box::new(u8_ty.clone()));
+                let bytes = self
+                    .items(j, &u8_ty, &list_ty, None, depth)?
+                    .into_iter()
+                    .filter_map(|item| match item {
+                        ValueOwned::Numeric(N::U8(byte)) => Some(byte),
+                        _ => None,
+                    })
+                    .collect();
+                ValueOwned::Raw(bytes)
+            }
             TypeOwned::MaxLen { max_len, ty: inner } => {
                 let value = self.value(j, inner, depth + 1)?;
                 let len = match &value {

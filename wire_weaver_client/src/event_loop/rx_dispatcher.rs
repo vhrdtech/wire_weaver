@@ -575,6 +575,16 @@ impl RxDispatcher {
             },
             Err(e) => {
                 let seq = event.seq.0;
+                // a received error holds a typed detail as bytes, so this fails only on a broken invariant
+                let owned = match e.make_owned() {
+                    Ok(owned) => owned,
+                    Err(err) => {
+                        if let Some(mut done_tx) = self.take_response(seq) {
+                            _ = done_tx.send(Err(Error::ShrinkWrap(err)));
+                        }
+                        return;
+                    }
+                };
                 if matches!(e.kind(), ErrorKind::TraitNotFound)
                     && let Some((retry, timeout)) = self.full_retries.remove(&seq)
                     && let Some(mut done_tx) = self.take_response(seq)
@@ -597,11 +607,11 @@ impl RxDispatcher {
                             done_tx,
                             timeout,
                             hook,
-                            error: e.make_owned(),
+                            error: owned,
                         });
                     }
                 } else if let Some(mut done_tx) = self.take_response(seq) {
-                    _ = done_tx.send(Err(self.remote_error(e.make_owned())));
+                    _ = done_tx.send(Err(self.remote_error(owned)));
                 } else {
                     self.unexpected_reply(event.seq.0);
                     debug!("remote err: {e:?}");

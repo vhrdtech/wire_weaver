@@ -93,7 +93,7 @@ mod tests {
                 match self.data.lock().unwrap().hidden {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -114,7 +114,7 @@ mod tests {
                 match self.data.lock().unwrap().renamed {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }

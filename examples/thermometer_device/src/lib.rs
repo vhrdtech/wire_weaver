@@ -43,7 +43,7 @@ const RATE_AT_RESET: Rate = Rate::bounded(10);
 const GAIN_AT_RESET: Gain = Gain::bounded(4);
 /// The answer to a `channel[]` index past [INPUTS_MAX].
 const NO_SUCH_INPUT: CommonError<'static> = CommonError::Refused {
-    reason: MaxLen::new_unchecked("no such input"),
+    reason: Detail::text("no such input"),
 };
 /// Room for one observed value's event, for `poll_properties`.
 const POLL_BUF_LEN: usize = 64;

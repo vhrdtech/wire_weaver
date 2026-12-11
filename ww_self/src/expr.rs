@@ -183,6 +183,22 @@ impl Conv<'_> {
             },
             TypeOwned::MaxLen { ty, .. } => return self.value(expr, ty),
             TypeOwned::Box(ty) => return self.value(box_new(expr), ty),
+            // the bytes, as a list of `u8` is written (`0x2103`, `[0x21, 0x03]`)
+            TypeOwned::RawUnsized => {
+                let u8_ty = TypeOwned::NumericAny(ww_numeric::NumericAnyTypeOwned::Base(
+                    NumericBaseType::U8,
+                ));
+                let items = self.items(expr, &u8_ty).ok_or_else(mismatch)??;
+                ValueOwned::Raw(
+                    items
+                        .into_iter()
+                        .map(|item| match item {
+                            ValueOwned::Numeric(NumericValue::U8(byte)) => Ok(byte),
+                            _ => Err(mismatch()),
+                        })
+                        .collect::<Result<_>>()?,
+                )
+            }
             TypeOwned::Vec(item) | TypeOwned::Series(item) => {
                 ValueOwned::Vec(self.items(expr, item).ok_or_else(mismatch)??)
             }
@@ -683,6 +699,13 @@ impl Print<'_> {
             (TypeOwned::Bool, ValueOwned::Bool(b)) => b.to_string(),
             (TypeOwned::NumericAny(_), ValueOwned::Numeric(n)) => number(n)?,
             (TypeOwned::String, ValueOwned::String(s)) => format!("{s:?}"),
+            (TypeOwned::RawUnsized, ValueOwned::Raw(bytes)) => match bytes.is_empty() {
+                true => "[]".to_string(),
+                false => bytes.iter().fold("0x".to_string(), |mut hex, byte| {
+                    hex.push_str(&format!("{byte:02x}"));
+                    hex
+                }),
+            },
             (
                 TypeOwned::Vec(item) | TypeOwned::Series(item) | TypeOwned::Array { ty: item, .. },
                 ValueOwned::Vec(items) | ValueOwned::Array(items),

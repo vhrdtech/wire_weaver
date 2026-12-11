@@ -91,14 +91,14 @@ mod tests {
             ) -> GetResult<Tree<'_>, CommonError<'_>> {
                 let Some(tree) = self.data.lock().unwrap().tree.clone() else {
                     return GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     });
                 };
                 self.tree = tree;
                 match Tree::from_ww_bytes(&self.tree) {
                     Ok(tree) => GetResult::Value(tree),
                     Err(_) => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }

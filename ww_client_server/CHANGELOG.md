@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- `dispatch::DetailType`; `reply_*` take any detail type, written through one `common_error` (SRV-98).
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
 - `dispatch::whole_event`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).
 - `dispatch::ObserveFailed`, `failure_error`, `err_seq::OBSERVE_WATCH`: an observe request refused by a local trait's error (CLT-58).
@@ -29,6 +30,7 @@
 
 ### ⚠️ Breaking
 
+- Wire `w3.0` (`GENERATION` 3, EVO-101): `ErrorKind::Common` holds `RawCommonError`, a text or typed detail (SRV-98).
 - `MountAnswer<'r>` gains `Replied(&'r [u8])`: slot handlers return `MountAnswer<'_>`, matches add the arm (SRV-66).
 - `ErrorKind::Denied` holds an optional `reason`; without one it encodes one byte more (EVO-96, SRV-94).
 - `forwarded::forwarded_context` takes the principal to pass on (SRV-95).

@@ -378,6 +378,7 @@ impl<'a> Validator<'a> {
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
+            | TypeOwned::RawUnsized
             | TypeOwned::Range(_)
             | TypeOwned::RangeInclusive(_) => 1,
             TypeOwned::OutOfLine { type_idx } => {
@@ -600,6 +601,7 @@ impl Direct<'_> {
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
+            | TypeOwned::RawUnsized
             | TypeOwned::Range(_)
             | TypeOwned::RangeInclusive(_) => {}
         }
@@ -966,6 +968,7 @@ impl Instantiator {
             | TypeOwned::Param(_)
             | TypeOwned::Flag
             | TypeOwned::String
+            | TypeOwned::RawUnsized
             | TypeOwned::Range(_)
             | TypeOwned::RangeInclusive(_) => Ok(()),
         }
@@ -1357,6 +1360,7 @@ mod tests {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         }
     }
 

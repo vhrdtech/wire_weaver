@@ -85,28 +85,9 @@ impl Failure {
         &self.0
     }
 
-    /// The common error the call answered with, borrowed for writing it.
-    pub fn common(&self) -> Option<CommonError<'_>> {
-        use shrink_wrap::MaxLen;
-        use ww_api::ww_error::CommonErrorOwned as O;
-        fn s<const N: usize>(s: &MaxLen<std::string::String, N>) -> MaxLen<&str, N> {
-            MaxLen::new_unchecked(s.as_str())
-        }
-        Some(match self.0.common_error()? {
-            O::Unsupported => CommonError::Unsupported,
-            O::InvalidArgument { arg, reason } => CommonError::InvalidArgument {
-                arg: *arg,
-                reason: s(reason),
-            },
-            O::InUse { by } => CommonError::InUse { by: s(by) },
-            O::Busy => CommonError::Busy,
-            O::WrongState { reason } => CommonError::WrongState { reason: s(reason) },
-            O::NoPower { rail } => CommonError::NoPower { rail: s(rail) },
-            O::Refused { reason } => CommonError::Refused { reason: s(reason) },
-            O::Timeout => CommonError::Timeout,
-            O::Fault { code } => CommonError::Fault { code: *code },
-            O::Unknown(n) => CommonError::Unknown(*n),
-        })
+    /// The common error the call answered with, borrowed for writing it; a typed detail as its bytes.
+    pub fn common(&self) -> Option<ww_api::ww_error::RawCommonError<'_>> {
+        Some(self.0.common_error()?.as_raw())
     }
 }
 

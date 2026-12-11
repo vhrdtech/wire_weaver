@@ -318,7 +318,7 @@ mod tests {
                 let mut m = self.m.lock().unwrap();
                 if !matches!(m.sync_config, SyncConfig::Master { .. }) {
                     return Ready(Err(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked("not a sync master"),
+                        reason: Detail::text("not a sync master"),
                     }));
                 }
                 m.times_of_day.push(t);
@@ -335,7 +335,7 @@ mod tests {
                 {
                     return Ready(Err(CommonError::InvalidArgument {
                         arg: Index::new(0),
-                        reason: MaxLen::new_unchecked("local not in U32 µs"),
+                        reason: Detail::text("local not in U32 µs"),
                     }));
                 }
                 let mut m = self.m.lock().unwrap();
@@ -417,7 +417,7 @@ mod tests {
                     if list.contains(&s) {
                         return Ready(Err(CommonError::InvalidArgument {
                             arg: Index::new(0),
-                            reason: MaxLen::new_unchecked("a source named twice"),
+                            reason: Detail::text("a source named twice"),
                         }));
                     }
                     list.push(s);

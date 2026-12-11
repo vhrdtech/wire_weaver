@@ -92,7 +92,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 10, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 11, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -141,6 +141,11 @@ pub struct ApiBundle<'i> {
     /// type keeps the signature of an unmoved one of its shape. `None` and an empty list both mean none.
     #[default = None]
     pub moved_types: Option<RefVec<'i, MovedType<'i>>>,
+    /// The detail type of the device's common errors (`#[ww_api_root(detail = D)]`, STD-138): what the bytes of a
+    /// typed `ww_error::Detail` are, decoded by the dynamic client, `ww` and Python. `None` when the device
+    /// declares none (only text details) and in a bundle made before.
+    #[default = None]
+    pub detail: Option<Type<'i>>,
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.
     // pub toggle_doc_hash: ApiHash<'i>,
 }
@@ -677,6 +682,11 @@ pub enum Type<'i> {
     /// `T` is a struct, enum, tuple, array, `Option` or primitive of Series v1, fields marked `#[series(opaque)]`
     /// carry [Field::series_opaque].
     Series(RefBox<'i, Type<'i>>),
+    /// The bytes of one `Unsized` value whose type the model doesn't name, `shrink_wrap::RawUnsized` (SW-89):
+    /// same place in its parent as any `Unsized` type, read as the bytes its parent's size gives, written back
+    /// unchanged. The typed detail of a common error as the protocol carries it, `ww_error::RawDetail`
+    /// (STD-138), is one; [ApiBundle::detail] names the type a device's are.
+    RawUnsized,
 }
 
 /// Length of an [array](Type::Array) or the bound of a [MaxLen](Type::MaxLen): a number, or a const parameter of the
@@ -784,6 +794,8 @@ pub enum Value<'i> {
     /// dynamic decoder makes one ([ValueOwned::des_shrink_wrap_dyn]); a device never sends one and the dynamic
     /// serializer refuses to send one.
     Opaque(RefBox<'i, Opaque<'i>>),
+    /// A value of [Type::RawUnsized]: its bytes, undecoded.
+    Raw(RefVec<'i, u8>),
 }
 
 /// What a [Value::Opaque] carries: the type the host has no definition of, and the payload.

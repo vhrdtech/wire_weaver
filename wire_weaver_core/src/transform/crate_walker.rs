@@ -574,6 +574,7 @@ fn load_inner(
         ext_wire: scratch.root_bundle.ext_wire(wire),
         settings: None,
         moved_types: None,
+        detail: None,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -1103,6 +1104,7 @@ impl ApiBundleScratch {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         }
     }
 

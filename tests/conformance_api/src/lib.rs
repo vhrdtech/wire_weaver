@@ -85,6 +85,10 @@ trait Conformance {
     property!(rw error: Error);
     property!(rw nib_enum: Level);
     property!(rw cfg_subset: CfgSubset);
+    // common errors and their details (STD-138)
+    property!(rw common_text: CommonError<'i>);
+    property!(rw common_typed: CommonError<'i, Holder>);
+    property!(rw common_raw: ww_api::ww_error::RawCommonError<'i>);
     // evolution
     property!(rw config_v1: ConfigV1<'i>);
     property!(rw config_v2: ConfigV2<'i>);
@@ -248,6 +252,15 @@ trait Conformance {
 // method arguments (EVO-22)
 
 /// The arguments of `args_flatten`, the same fields as `args_plain`'s.
+/// A device's detail type of its common errors (STD-138): who holds a resource.
+#[derive_shrink_wrap(borrowed, owned, derive(Debug, PartialEq, Clone, Copy), ww_repr = unib32)]
+pub enum Holder {
+    /// The USB port.
+    Usb,
+    /// LED {index}.
+    Led { index: u8 },
+}
+
 #[derive_shrink_wrap(borrowed, owned, derive(Debug, PartialEq, Clone, Copy))]
 pub struct ArgsPair {
     pub a: u8,

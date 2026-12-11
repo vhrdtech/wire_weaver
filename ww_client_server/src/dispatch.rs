@@ -25,7 +25,7 @@ use wire_weaver::shrink_wrap::{
     buf_writer::{BufWriterState, UnsizedBuilder},
 };
 use wire_weaver::{Error as HandlerError, Failure, GetResult, RpcResult, SetResult};
-use ww_error::CommonError;
+use ww_error::{CommonError, RawCommonError, WriteDetail};
 
 /// What a level of the generated dispatcher did with a request. The reply, value or error, is in the writer the
 /// level got; the root fills in the event kind and the result flag.
@@ -130,6 +130,12 @@ fn write_err(
     write_error_at(wr, before, &Error::new(err_seq, kind))
 }
 
+/// What a device's detail type of its common errors is (`ww_error::Detail::Typed`): `Infallible` for one that only
+/// names things by text. Its value reaches [common_error] through [WriteDetail], so one copy of that function
+/// serves every item whatever `D`.
+pub trait DetailType: WriteDetail + SerializeShrinkWrap {}
+impl<D: WriteDetail + SerializeShrinkWrap> DetailType for D {}
+
 /// A handler's common error as the reply, written where the reply starts: one copy for every item of a firmware,
 /// whatever its types.
 #[inline(never)]
@@ -137,7 +143,7 @@ pub fn common_error<const MULTI: bool>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
     err_seq: u32,
-    error: &CommonError<'_>,
+    error: &RawCommonError<'_>,
 ) -> WrAction {
     write_error_at(
         wr,
@@ -150,7 +156,7 @@ pub fn common_error<const MULTI: bool>(
 pub async fn send_common_error<M>(
     out: &mut impl wire_weaver::EventOut,
     reply_to: wire_weaver::ReplyTo<M>,
-    error: &CommonError<'_>,
+    error: &RawCommonError<'_>,
 ) -> Result<(), wire_weaver::SendError> {
     out.send_reply_with(reply_to.priority, |scratch| {
         ser_common_error_event(scratch, reply_to.seq, error)
@@ -162,7 +168,7 @@ pub async fn send_common_error<M>(
 pub fn send_common_error_blocking<M>(
     out: &mut impl wire_weaver::BlockingEventOut,
     reply_to: wire_weaver::ReplyTo<M>,
-    error: &CommonError<'_>,
+    error: &RawCommonError<'_>,
 ) -> Result<(), wire_weaver::SendError> {
     out.send_reply_with_blocking(reply_to.priority, |scratch| {
         ser_common_error_event(scratch, reply_to.seq, error)
@@ -173,7 +179,7 @@ pub fn send_common_error_blocking<M>(
 pub fn ser_common_error_event(
     scratch: &mut [u8],
     seq: u32,
-    error: &CommonError<'_>,
+    error: &RawCommonError<'_>,
 ) -> Result<usize, ShrinkWrapError> {
     let error = Error::new(err_seq::method::HANDLER, ErrorKind::Common(error.clone()));
     Ok(crate::util::ser_err_event(scratch, seq, error)?.len())
@@ -353,16 +359,16 @@ fn reply_erased<const MULTI: bool>(
 ///
 /// A handler that returns the value itself folds to the output path: the `Err` arm costs nothing then.
 #[inline(always)]
-pub fn reply_call<const MULTI: bool, T: SerializeShrinkWrap>(
+pub fn reply_call<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: RpcResult<Result<T, CommonError<'_>>>,
+    result: RpcResult<Result<T, CommonError<'_, D>>>,
 ) -> WrAction {
     match result {
         RpcResult::Ready(Ok(output)) => {
             reply_output(wr, d, ErasedValue::new(&output), is_unsized::<T>())
         }
-        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::method::HANDLER, &e),
+        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::method::HANDLER, &e.as_raw()),
         RpcResult::Deferred => WrAction::Deferred,
         RpcResult::Unimplemented => unimplemented_call(wr, d),
         RpcResult::Failed(f) => failed(wr, d, err_seq::method::HANDLER, &f),
@@ -373,10 +379,15 @@ pub fn reply_call<const MULTI: bool, T: SerializeShrinkWrap>(
 /// the value, a common error is an error event instead. The `Result` is written through the same thunk whichever
 /// way it went, by reference, so the `Ok` path moves nothing.
 #[inline(always)]
-pub fn reply_call_result<const MULTI: bool, T: SerializeShrinkWrap, E: SerializeShrinkWrap>(
+pub fn reply_call_result<
+    const MULTI: bool,
+    T: SerializeShrinkWrap,
+    E: SerializeShrinkWrap,
+    D: DetailType,
+>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: RpcResult<Result<T, HandlerError<'_, E>>>,
+    result: RpcResult<Result<T, HandlerError<'_, E, D>>>,
 ) -> WrAction {
     match result {
         RpcResult::Ready(output) => {
@@ -384,7 +395,7 @@ pub fn reply_call_result<const MULTI: bool, T: SerializeShrinkWrap, E: Serialize
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::method::HANDLER, c);
+                    return common_error(wr, d, err_seq::method::HANDLER, &c.as_raw());
                 }
             };
             reply_output(
@@ -444,10 +455,15 @@ fn unimplemented_call<const MULTI: bool>(
 /// A property read's answer from its getter's result: the value, the API's own error `E` written in place, a
 /// common error, or `Unimplemented` written in place.
 #[inline(always)]
-pub fn reply_get<const MULTI: bool, T: SerializeShrinkWrap, E: SerializeShrinkWrap>(
+pub fn reply_get<
+    const MULTI: bool,
+    T: SerializeShrinkWrap,
+    E: SerializeShrinkWrap,
+    D: DetailType,
+>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: GetResult<T, HandlerError<'_, E>>,
+    result: GetResult<T, HandlerError<'_, E, D>>,
 ) -> WrAction {
     match result {
         GetResult::Value(value) => reply_value(wr, d, &value, err_seq::property::VALUE),
@@ -455,7 +471,7 @@ pub fn reply_get<const MULTI: bool, T: SerializeShrinkWrap, E: SerializeShrinkWr
             write_user_error(wr, d, ErasedValue::new(&user_err), is_unsized::<E>())
         }
         GetResult::GetError(HandlerError::Common(c)) => {
-            common_error(wr, d, err_seq::property::HANDLER, &c)
+            common_error(wr, d, err_seq::property::HANDLER, &c.as_raw())
         }
         GetResult::Unimplemented => unimplemented_property(wr, d),
         GetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
@@ -464,14 +480,14 @@ pub fn reply_get<const MULTI: bool, T: SerializeShrinkWrap, E: SerializeShrinkWr
 
 /// [reply_get] of a property without an error type of its own: its getter fails with a common error.
 #[inline(always)]
-pub fn reply_get_common<const MULTI: bool, T: SerializeShrinkWrap>(
+pub fn reply_get_common<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: GetResult<T, CommonError<'_>>,
+    result: GetResult<T, CommonError<'_, D>>,
 ) -> WrAction {
     match result {
         GetResult::Value(value) => reply_value(wr, d, &value, err_seq::property::VALUE),
-        GetResult::GetError(c) => common_error(wr, d, err_seq::property::HANDLER, &c),
+        GetResult::GetError(c) => common_error(wr, d, err_seq::property::HANDLER, &c.as_raw()),
         GetResult::Unimplemented => unimplemented_property(wr, d),
         GetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
     }
@@ -481,10 +497,10 @@ pub fn reply_get_common<const MULTI: bool, T: SerializeShrinkWrap>(
 /// place, a common error, or `Unimplemented`. Errors are always sent back, even when seq is 0: they won't reach a
 /// call site, but they show up in logs.
 #[inline(always)]
-pub fn reply_set<const MULTI: bool, E: SerializeShrinkWrap>(
+pub fn reply_set<const MULTI: bool, E: SerializeShrinkWrap, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: SetResult<HandlerError<'_, E>>,
+    result: SetResult<HandlerError<'_, E, D>>,
 ) -> WrAction {
     match result {
         SetResult::Set => reply_ok(wr, d),
@@ -492,7 +508,7 @@ pub fn reply_set<const MULTI: bool, E: SerializeShrinkWrap>(
             write_user_error(wr, d, ErasedValue::new(&user_err), is_unsized::<E>())
         }
         SetResult::SetError(HandlerError::Common(c)) => {
-            common_error(wr, d, err_seq::property::HANDLER, &c)
+            common_error(wr, d, err_seq::property::HANDLER, &c.as_raw())
         }
         SetResult::Unimplemented => unimplemented_property(wr, d),
         SetResult::Failed(f) => failed(wr, d, err_seq::property::HANDLER, &f),
@@ -500,11 +516,26 @@ pub fn reply_set<const MULTI: bool, E: SerializeShrinkWrap>(
 }
 
 /// [reply_set] of a property without an error type of its own: its setter fails with a common error.
-#[inline(never)]
-pub fn reply_set_common<const MULTI: bool>(
+#[inline(always)]
+pub fn reply_set_common<const MULTI: bool, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: SetResult<CommonError<'_>>,
+    result: SetResult<CommonError<'_, D>>,
+) -> WrAction {
+    match result {
+        SetResult::SetError(c) => reply_set_raw(wr, d, SetResult::SetError(c.as_raw())),
+        SetResult::Set => reply_set_raw(wr, d, SetResult::Set),
+        SetResult::Unimplemented => reply_set_raw(wr, d, SetResult::Unimplemented),
+        SetResult::Failed(f) => reply_set_raw(wr, d, SetResult::Failed(f)),
+    }
+}
+
+/// [reply_set_common] once per firmware, whatever the detail type.
+#[inline(never)]
+fn reply_set_raw<const MULTI: bool>(
+    wr: &mut BufWriter<'_>,
+    d: &Dispatch<'_, MULTI>,
+    result: SetResult<RawCommonError<'_>>,
 ) -> WrAction {
     match result {
         SetResult::Set => reply_ok(wr, d),
@@ -707,14 +738,14 @@ fn reply_opened_erased<const MULTI: bool>(
 /// [RpcResult::output] of a function declared without a `Result`: the closed head and the output, or the common
 /// error the function refused the open with; a stream function can't defer, a deferred one is refused.
 #[inline(always)]
-pub fn reply_open_plain<const MULTI: bool, T: SerializeShrinkWrap>(
+pub fn reply_open_plain<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType>(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: RpcResult<Result<T, CommonError<'_>>>,
+    result: RpcResult<Result<T, CommonError<'_, D>>>,
 ) -> WrAction {
     match result {
         RpcResult::Ready(Ok(output)) => reply_opened_plain(wr, d, ErasedValue::new(&output)),
-        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::stream::OPEN, &e),
+        RpcResult::Ready(Err(e)) => common_error(wr, d, err_seq::stream::OPEN, &e.as_raw()),
         RpcResult::Deferred => refuse_open(wr, d, ErrorKindDiscriminants::OperationNotSupported),
         RpcResult::Unimplemented => refuse_open(wr, d, ErrorKindDiscriminants::Unimplemented),
         RpcResult::Failed(f) => failed(wr, d, err_seq::stream::OPEN, &f),
@@ -728,10 +759,11 @@ pub fn reply_open_plain_result<
     const MULTI: bool,
     T: SerializeShrinkWrap,
     E: SerializeShrinkWrap,
+    D: DetailType,
 >(
     wr: &mut BufWriter<'_>,
     d: &Dispatch<'_, MULTI>,
-    result: RpcResult<Result<T, HandlerError<'_, E>>>,
+    result: RpcResult<Result<T, HandlerError<'_, E, D>>>,
 ) -> WrAction {
     match result {
         RpcResult::Ready(output) => {
@@ -739,7 +771,7 @@ pub fn reply_open_plain_result<
                 Ok(value) => Ok(value),
                 Err(HandlerError::Api(e)) => Err(e),
                 Err(HandlerError::Common(c)) => {
-                    return common_error(wr, d, err_seq::stream::OPEN, c);
+                    return common_error(wr, d, err_seq::stream::OPEN, &c.as_raw());
                 }
             };
             reply_opened_plain(wr, d, ErasedValue::new(&output))
@@ -813,6 +845,7 @@ pub fn des<'i, T: DeserializeShrinkWrap<'i>>(bytes: &'i [u8]) -> Option<T> {
 mod tests {
     use super::*;
     use crate::{PathKind, Priority, RequestKind};
+    use wire_weaver::prelude::derive_shrink_wrap;
     use wire_weaver::shrink_wrap::UVlq32Backfill;
 
     #[test]
@@ -844,6 +877,57 @@ mod tests {
         ex.write_u8(0xAA).unwrap();
         ex.write(&Error::new(42, ErrorKind::BadPath)).unwrap();
         assert_eq!(bytes, ex.finish_and_take().unwrap());
+    }
+
+    /// A device's detail type of its common errors (STD-138).
+    #[derive_shrink_wrap(borrowed, owned, derive(Debug, PartialEq, Clone, Copy), ww_repr = unib32)]
+    enum Holder {
+        Usb,
+        Led { index: u8 },
+    }
+
+    /// A typed detail goes out through the [WriteDetail] bridge of [common_error] and comes back as the raw bytes a
+    /// host holds, which decode to the device's value.
+    #[cfg(feature = "std")]
+    #[test]
+    fn typed_detail_round_trips() {
+        use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
+        use ww_error::{CommonErrorOwned, Detail, DetailOwned};
+        let request = Request {
+            seq: UVlq32Backfill(1),
+            priority: Priority::NORMAL.to_wire(),
+            context: Default::default(),
+            path_kind: PathKind::absolute(&[]),
+            kind: RequestKind::Read,
+        };
+        let mut buf = [0u8; 32];
+        let mut wr = BufWriter::new(&mut buf);
+        let d: Dispatch<'_, false> = Dispatch {
+            request: &request,
+            path: &[],
+            before: wr.save_state(),
+            in_multi: false,
+        };
+        let held = CommonError::InUse {
+            by: Detail::Typed(Holder::Led { index: 3 }),
+        };
+        let result: RpcResult<Result<(), _>> = RpcResult::Ready(Err(held));
+        assert_eq!(reply_call(&mut wr, &d, result), WrAction::WrittenErr);
+        let bytes = wr.finish_and_take().expect("the error fits");
+        let error = crate::ErrorOwned::from_ww_bytes_owned(bytes).expect("an error");
+        let crate::ErrorKindOwned::Common(raw) = &error.kind else {
+            panic!("a common error, got {error:?}");
+        };
+        assert_eq!(
+            raw.typed::<Holder>().expect("a Holder"),
+            CommonErrorOwned::InUse {
+                by: DetailOwned::Typed(Holder::Led { index: 3 })
+            }
+        );
+        assert_eq!(
+            error.to_string(),
+            "In use by typed detail [10, 03] (common error at item site 2 (handler))"
+        );
     }
 }
 

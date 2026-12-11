@@ -90,7 +90,7 @@ mod tests {
                 match self.data.lock().unwrap().latest {
                     Some(latest) => GetResult::Value(latest),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -111,7 +111,7 @@ mod tests {
                 match self.data.lock().unwrap().outer {
                     Some(outer) => GetResult::Value(outer),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -144,7 +144,7 @@ mod tests {
                 match self.data.lock().unwrap().voltage {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -165,7 +165,7 @@ mod tests {
                 match self.data.lock().unwrap().timed_voltage {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -186,7 +186,7 @@ mod tests {
                 match self.data.lock().unwrap().sample {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }
@@ -207,7 +207,7 @@ mod tests {
                 match self.data.lock().unwrap().niched {
                     Some(v) => GetResult::Value(v),
                     None => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }

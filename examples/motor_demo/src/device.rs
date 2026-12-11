@@ -76,7 +76,7 @@ pub const LIMITS: ObserveLimits = ObserveLimits {
 fn invalid_argument(reason: &'static str) -> CommonError<'static> {
     CommonError::InvalidArgument {
         arg: ww_si::Index::new(0),
-        reason: MaxLen::new_unchecked(reason),
+        reason: Detail::text(reason),
     }
 }
 

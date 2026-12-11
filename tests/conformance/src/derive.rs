@@ -1479,11 +1479,39 @@ pub fn table() -> Vec<Typed> {
                 result: Err(ww_client_server::ErrorOwned::new(
                     2,
                     ww_client_server::ErrorKindOwned::Common(ww_error::CommonErrorOwned::InUse {
-                        by: MaxLen::new_unchecked("USART2".into()),
+                        by: DetailOwned::text("USART2"),
                     }),
                 )),
             }
         }),
+        // a common error's detail (STD-138): a text keeps the bytes of the string it replaced, a device's typed value
+        // and the protocol's raw bytes of it are one shape
+        case(
+            "common.detail.text",
+            ww_error::CommonErrorOwned::<core::convert::Infallible>::InUse {
+                by: DetailOwned::text("USART2"),
+            },
+        ),
+        case(
+            "common.detail.typed",
+            ww_error::CommonErrorOwned::InUse {
+                by: DetailOwned::Typed(Holder::Led { index: 3 }),
+            },
+        ),
+        case(
+            "common.detail.typed_unit",
+            ww_error::CommonErrorOwned::Refused {
+                reason: DetailOwned::Typed(Holder::Usb),
+            },
+        ),
+        case(
+            "common.detail.raw",
+            ww_error::RawCommonErrorOwned::InUse {
+                by: DetailOwned::Typed(ww_error::RawDetailOwned(
+                    wire_weaver::shrink_wrap::RawUnsizedOwned(vec![0x10, 0x03]),
+                )),
+            },
+        ),
         case_debug("client_server.multi_index.list", || {
             ww_client_server::MultiIndexOwned::List(
                 ww_client_server::resource_path([0, 9, 70_000]).to_vec(),

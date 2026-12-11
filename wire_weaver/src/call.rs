@@ -12,7 +12,7 @@ use std::convert::Infallible;
 use std::fmt::{Debug, Display, Formatter};
 use std::future::Future;
 use std::pin::Pin;
-use ww_api::ww_error::CommonErrorOwned;
+use ww_api::ww_error::{CommonErrorOwned, RawCommonErrorOwned};
 
 /// Future of a function of a local trait's `Dyn` companion.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -165,7 +165,7 @@ impl ErrorKind {
     /// The kind a common error folds into: `Busy` is [Overloaded](ErrorKind::Overloaded), `Timeout`
     /// [DeadlineExceeded](ErrorKind::DeadlineExceeded), `Unsupported` [Unimplemented](ErrorKind::Unimplemented), so
     /// retry logic reads one field; the rest is [Common](ErrorKind::Common).
-    pub fn of_common(e: &CommonErrorOwned) -> ErrorKind {
+    pub fn of_common<D>(e: &CommonErrorOwned<D>) -> ErrorKind {
         match e {
             CommonErrorOwned::Busy => ErrorKind::Overloaded,
             CommonErrorOwned::Timeout => ErrorKind::DeadlineExceeded,
@@ -266,17 +266,18 @@ impl Error {
         Self::from_kind(ErrorKind::MessageTooBig(too_big))
     }
 
-    /// A common error the callee answered with: its kind through [ErrorKind::of_common], the error as the cause.
-    pub fn common(e: CommonErrorOwned) -> Self {
+    /// A common error the callee answered with: its kind through [ErrorKind::of_common], the error as the cause. A
+    /// typed detail is its bytes (`CommonErrorOwned::to_raw` makes them).
+    pub fn common(e: RawCommonErrorOwned) -> Self {
         Self::new(ErrorKind::of_common(&e), e)
     }
 
     /// The common error the callee answered with, for an error made by [Error::common] or converted from a
     /// client's error that carries one; `None` otherwise.
-    pub fn common_error(&self) -> Option<&CommonErrorOwned> {
+    pub fn common_error(&self) -> Option<&RawCommonErrorOwned> {
         self.source
             .as_deref()
-            .and_then(|s| s.downcast_ref::<CommonErrorOwned>())
+            .and_then(|s| s.downcast_ref::<RawCommonErrorOwned>())
     }
 
     /// Which message was over the link's limit, how long and the limit, for [ErrorKind::MessageTooBig].
@@ -350,8 +351,8 @@ pub enum CallError<E> {
     /// The callee answered with the API's error: the `Err(e)` of the method (or of the property write).
     Api(E),
     /// The callee answered with a common error (`ww_error::CommonError`): [kind](CallError::kind) is what it folds
-    /// into ([ErrorKind::of_common]).
-    Common(CommonErrorOwned),
+    /// into ([ErrorKind::of_common]). A typed detail is its bytes: `typed::<D>()` reads it.
+    Common(RawCommonErrorOwned),
     /// [ErrorKind::Unimplemented]
     Unimplemented(Option<Source>),
     /// [ErrorKind::Denied]
@@ -381,8 +382,8 @@ impl<E> CallError<E> {
         }
     }
 
-    /// The common error the callee answered with.
-    pub fn common(&self) -> Option<&CommonErrorOwned> {
+    /// The common error the callee answered with; `typed::<D>()` on it reads a typed detail.
+    pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
             CallError::Common(c) => Some(c),
             _ => None,
@@ -588,7 +589,7 @@ mod tests {
         assert_eq!(busy.kind(), Some(ErrorKind::Overloaded));
         assert!(CallError::<u8>::Common(CommonErrorOwned::Unsupported).is_unimplemented());
         let in_use = CommonErrorOwned::InUse {
-            by: ww_api::shrink_wrap::MaxLen::new_unchecked("USART2".into()),
+            by: ww_api::ww_error::DetailOwned::text("USART2"),
         };
         let e: CallError<u8> = CallError::Common(in_use.clone());
         assert_eq!(e.kind(), Some(ErrorKind::Common));

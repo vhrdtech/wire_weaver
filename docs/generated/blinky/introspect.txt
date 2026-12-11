@@ -12,4 +12,4 @@ trait BlinkyApi blinky_api@0.1.0
 
 4 resources, 0 traits, 5 types, 4882 bytes full, 460 bytes sent
 crates: blinky_api@0.1.0, exact_units@0.1.1
-api hash: b7185eb1d4947065
+api hash: 4ed18704b3729018

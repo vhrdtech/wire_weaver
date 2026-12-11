@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Common errors carry a device's typed detail beside text; protocol wire `w3.0` (SRV-98, EVO-101); see `ww_client_server`, `ww_self`, `wire_weaver_client`.
 - Settings groups on w0 or without a wire version are refused by `ww api check` and at compile time (EVO-87, EVO-99); see `wire_weaver_evolution`, `ww_settings_derive`.
 - A `#[track(series)]` stream may hold bools, a channel per bool, for a series of bits (API-71); see `ww_self`.
 - A changed, removed or newly saved snapshot rebuilds the crates whose codegen read its directory (EVO-98); see `wire_weaver_core`, `ww_snapshots`.

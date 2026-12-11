@@ -4,6 +4,7 @@
 
 ### 🚀 Features
 
+- `RawUnsized` values are hex strings; an enum without variants has a schema nothing matches (SRV-98).
 - `Codec::scaled` writes a quantity in its largest exact prefix (`"12.345 s"`); `Codec::type_schema`, `args_schema`, `item_schemas` describe it (INT-19).
 - `schema::item_schemas` answers no schema for a mount slot, a level like a trait (SRV-76).
 - Depends on `ww_quantity`, not `wire_weaver_client`: no client runtime, codegen or snapshot fetch (`ureq`, `rustls`) in its tree.

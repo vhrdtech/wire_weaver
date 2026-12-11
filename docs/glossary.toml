@@ -229,6 +229,12 @@ short = "Wire line 0, `w0`, where an API lives before its first release: breaks 
 chapter = "../evolution/versions/"
 
 [[term]]
+name = "detail"
+forms = ["details", "typed detail", "typed details"]
+short = "What a common error names: the resource in use, the reason it was refused; a text of at most 64 bytes, or a value of the device's own detail type that a host decodes."
+chapter = "../std_library/ww_error/#typed-details"
+
+[[term]]
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"

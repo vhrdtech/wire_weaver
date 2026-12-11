@@ -46,6 +46,14 @@ impl Fmt<'_> {
                 None => n.to_f64().to_string(),
             },
             ValueOwned::String(s) => format!("{s:?}"),
+            // the bytes of a value the model doesn't name (a typed detail on the protocol, STD-138)
+            ValueOwned::Raw(bytes) => match bytes.is_empty() {
+                true => "[]".into(),
+                false => format!(
+                    "0x{}",
+                    bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+                ),
+            },
             ValueOwned::Vec(items) | ValueOwned::Array(items) => match bytes(items) {
                 Some(bytes) if !bytes.is_empty() => {
                     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();

@@ -93,6 +93,18 @@ impl Display for ErrorListError {
 
 impl std::error::Error for ErrorListError {}
 
+/// A wrong `detail = Type` of `#[ww_api_root(..)]` (API-80). `ww_api_root` points at the type.
+#[derive(Debug)]
+pub struct DetailError(pub String);
+
+impl Display for DetailError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "#[ww_api_root(detail = ..)]: {}", self.0)
+    }
+}
+
+impl std::error::Error for DetailError {}
+
 /// What an `#[errors(..)]` list is on, and so where its error type comes from.
 #[derive(Clone, Copy)]
 pub(crate) enum ListedOn<'a> {

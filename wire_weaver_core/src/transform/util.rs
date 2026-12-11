@@ -123,55 +123,123 @@ pub(crate) fn get_since_attr(
     }
 }
 
-/// `wire = "w2.3"` of `#[ww_api_root(wire = "w2.3")]` (EVO-24), the test entry point (EVO-31): `None` when the
-/// trait has no `#[ww_api_root]` or it has no arguments, its wire version then comes from `Cargo.toml`.
-pub(crate) fn get_wire_attr(
-    attrs: &[Attribute],
-    current_crate: &CrateContext,
-) -> Result<Option<WireVersion>> {
+/// The arguments of a trait's `#[ww_api_root(..)]`: none when it has no such attribute or a bare one.
+pub(crate) fn get_root_args(attrs: &[Attribute], current_crate: &CrateContext) -> Result<RootArgs> {
     let Some(attr) = attrs.iter().find(|a| a.path().is_ident("ww_api_root")) else {
-        return Ok(None);
+        return Ok(RootArgs::default());
     };
     if matches!(attr.meta, Meta::Path(_)) {
-        return Ok(None);
+        return Ok(RootArgs::default());
     }
     let tokens = attr.meta.require_list().map(|list| list.tokens.clone());
     tokens
-        .and_then(parse_wire_arg)
-        .map(Some)
+        .and_then(parse_root_args)
         .map_err(|e| anyhow!("{e}"))
         .context(current_crate.err_context())
 }
 
-/// The one argument of `#[ww_api_root(wire = "w2.3")]`, shared with the `ww_api_root` macro.
-pub fn parse_wire_arg(tokens: proc_macro2::TokenStream) -> syn::Result<WireVersion> {
+/// `wire = "w2.3"` of `#[ww_api_root(wire = "w2.3")]` (EVO-24), the test entry point (EVO-31): `None` when the
+/// trait has no `#[ww_api_root]` or no `wire`, its wire version then comes from `Cargo.toml`.
+pub(crate) fn get_wire_attr(
+    attrs: &[Attribute],
+    current_crate: &CrateContext,
+) -> Result<Option<WireVersion>> {
+    Ok(get_root_args(attrs, current_crate)?.wire)
+}
+
+/// The arguments of `#[ww_api_root(..)]`, shared with the `ww_api_root` macro.
+#[derive(Default)]
+pub struct RootArgs {
+    /// `wire = "w2.3"`: the wire version, in test crates only (EVO-31).
+    pub wire: Option<WireVersion>,
+    /// `detail = Type`: the type of the typed details of the device's common errors (API-80), an evolvable
+    /// (`Unsized`) enum or struct without a lifetime parameter.
+    pub detail: Option<syn::Type>,
+}
+
+const ROOT_ARGS: &str = "#[ww_api_root] takes `wire = \"w<line>.<revision>\"` (test crates) and `detail = Type` (API-80)";
+
+/// Parses the arguments of `#[ww_api_root(wire = "w2.3", detail = Holder)]`; refuses a detail type with a lifetime
+/// (borrowed and owned forms of a detail are the same type).
+pub fn parse_root_args(tokens: proc_macro2::TokenStream) -> syn::Result<RootArgs> {
     if tokens.is_empty() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
-            "expected `wire = \"w<line>.<revision>\"`; outside tests the wire version lives in Cargo.toml, \
-             `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare `#[ww_api_root]` (EVO-31)",
+            "expected `wire = \"w<line>.<revision>\"` or `detail = Type`; outside tests the wire version lives in \
+             Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare `#[ww_api_root]` (EVO-31)",
         ));
     }
-    let name_value: syn::MetaNameValue = syn::parse2(tokens)?;
-    if !name_value.path.is_ident("wire") {
-        return Err(syn::Error::new_spanned(
-            &name_value.path,
-            "#[ww_api_root] takes one argument, `wire = \"w<line>.<revision>\"`",
-        ));
+    syn::parse::Parser::parse2(parse_root_args_inner, tokens)
+}
+
+fn parse_root_args_inner(input: ParseStream) -> syn::Result<RootArgs> {
+    let mut args = RootArgs::default();
+    while !input.is_empty() {
+        let name: Ident = input
+            .parse()
+            .map_err(|e| syn::Error::new(e.span(), ROOT_ARGS))?;
+        input.parse::<Token![=]>()?;
+        match name.to_string().as_str() {
+            "wire" if args.wire.is_none() => {
+                let lit: Lit = input.parse()?;
+                let Lit::Str(lit_str) = &lit else {
+                    return Err(syn::Error::new_spanned(
+                        &lit,
+                        "expected a string: `wire = \"w2.3\"`",
+                    ));
+                };
+                let wire = lit_str.value().parse::<WireVersion>().map_err(|e| {
+                    syn::Error::new_spanned(lit_str, format!("wire = \"{}\": {e}", lit_str.value()))
+                })?;
+                args.wire = Some(wire);
+            }
+            "detail" if args.detail.is_none() => {
+                let ty: syn::Type = input.parse()?;
+                if let Some(lifetime) = first_lifetime(&ty) {
+                    return Err(syn::Error::new(
+                        lifetime,
+                        "a common-error detail type takes no lifetime: its borrowed and owned forms are the same \
+                         type, a reason with text is an enum variant with its doc line (API-80)",
+                    ));
+                }
+                args.detail = Some(ty);
+            }
+            "wire" | "detail" => {
+                return Err(syn::Error::new_spanned(
+                    &name,
+                    format!("`{name}` given twice"),
+                ));
+            }
+            _ => return Err(syn::Error::new_spanned(&name, ROOT_ARGS)),
+        }
+        if input.is_empty() {
+            break;
+        }
+        input.parse::<Token![,]>()?;
     }
-    let Expr::Lit(syn::ExprLit {
-        lit: Lit::Str(lit_str),
-        ..
-    }) = &name_value.value
-    else {
-        return Err(syn::Error::new_spanned(
-            &name_value.value,
-            "expected a string: `wire = \"w2.3\"`",
-        ));
-    };
-    lit_str.value().parse::<WireVersion>().map_err(|e| {
-        syn::Error::new_spanned(lit_str, format!("wire = \"{}\": {e}", lit_str.value()))
-    })
+    Ok(args)
+}
+
+/// The span of the first lifetime in `ty`, `'_` and `'static` included.
+fn first_lifetime(ty: &syn::Type) -> Option<proc_macro2::Span> {
+    let tokens = quote::ToTokens::to_token_stream(ty);
+    first_lifetime_in(tokens)
+}
+
+fn first_lifetime_in(tokens: proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
+    use proc_macro2::TokenTree;
+    for tt in tokens {
+        match tt {
+            TokenTree::Punct(p) if p.as_char() == '\'' => return Some(p.span()),
+            TokenTree::Group(g) => {
+                if let Some(span) = first_lifetime_in(g.stream()) {
+                    return Some(span);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// `local = "Name"` of `#[ww_trait(local = "Name")]` (CLT-58): the name of the trait's local trait, which a parent

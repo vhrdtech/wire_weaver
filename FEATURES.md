@@ -200,6 +200,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`ww_codegen!(crate :: Trait, local_trait = ..)`) names a crate through the normal dependencies, which every build
   links, and takes an alias for a type whose crate only a dev-dependency reaches. Test `tests/dev_dep_alias_api`,
   `wire_weaver_core` (`dev_dependencies_name_only_what_normal_ones_dont`).
+- 🚧 **API-80 A device's own common-error detail type** · `v0.5` — `#[ww_api_root(detail = Holder)]` names the type
+  of the typed details of the device's common errors (ww_base STD-138, on the protocol since SRV-98): `InUse { by }`
+  can say which part holds a resource. The walker puts it into the bundle's `detail` and refuses a lifetime or a
+  type that is not an evolvable enum or struct. Missing: handlers and `serve_trait` typed with it, the client
+  printing a detail's doc line, the checker's rules, a test pair.
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
   names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the

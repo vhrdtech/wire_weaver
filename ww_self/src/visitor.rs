@@ -99,6 +99,9 @@ macro_rules! define_visitor {
                     v.visit_settings_group(group);
                 }
             }
+            if let Some(detail) = & $($mut)? node.detail {
+                v.visit_type(detail);
+            }
         }
 
         pub fn visit_settings_group<$($lt,)? V: $Trait $(<$lt>)? + ?Sized>(

@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
 
 ### 🚀 Features

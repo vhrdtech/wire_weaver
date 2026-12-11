@@ -2,11 +2,15 @@ use super::api::{compact_trait_id, convert_api_items};
 use super::cfg::{
     DepRequest, Features, all_features, dep_requests, enabled_features, eval, expand_cfg_attrs,
 };
+use super::errors::DetailError;
 use super::macro_cache::{MacroLoad, load_in_macro};
 use super::markers::expand_marker_macros;
 use super::meta::{MetaSite, get_meta};
 use super::stamps::{self, Reads};
-use super::util::{UseLeaf, collect_docs, get_wire_attr, use_tree_leaves, use_tree_path_to};
+use super::ty::convert_ty;
+use super::util::{
+    UseLeaf, collect_docs, get_root_args, get_wire_attr, use_tree_leaves, use_tree_path_to,
+};
 use anyhow::{Context, Result, anyhow};
 use cargo_toml::{Dependency, DepsSet, Inheritable, Manifest};
 use shrink_wrap::UNib32;
@@ -526,7 +530,7 @@ fn load_inner(
     root: Option<String>,
     scratch: &mut Scratch,
 ) -> Result<ApiBundleOwned> {
-    let (entry, root_cx, trait_name, wire, meta, items) = scratch.walk(|scratch| {
+    let (entry, root_cx, trait_name, wire, meta, items, detail) = scratch.walk(|scratch| {
         let entry = CrateContext::load_from_manifest(manifest.clone(), features.clone(), scratch)?;
         let (root_cx, trait_name) = find_root(&entry, root.as_deref(), scratch)?;
         let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
@@ -550,7 +554,8 @@ fn load_inner(
         scratch.note_trait(&root_cx, item_trait)?;
         let meta = get_meta(&item_trait.attrs, MetaSite::Trait, &root_cx)?;
         let items = convert_api_items(item_trait, meta.as_ref(), &root_cx, scratch)?;
-        Ok((entry, root_cx, trait_name, wire, meta, items))
+        let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
+        Ok((entry, root_cx, trait_name, wire, meta, items, detail))
     })?;
     let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
 
@@ -574,7 +579,7 @@ fn load_inner(
         ext_wire: scratch.root_bundle.ext_wire(wire),
         settings: None,
         moved_types: None,
-        detail: None,
+        detail,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -621,6 +626,46 @@ pub fn declared_wire(crate_path: &Path, root: Option<&str>) -> Result<Option<Wir
 /// one (EVO-41).
 pub fn publishable(crate_path: &Path) -> Result<bool> {
     ManifestContext::load(crate_path)?.publishable(&mut Scratch::default())
+}
+
+/// The type of an API root's common-error details, `#[ww_api_root(detail = Type)]` (API-80): an evolvable
+/// (`Unsized`) enum or struct, so that a device can add reasons later and old clients still read the rest. `None`
+/// without the argument.
+pub(crate) fn root_detail(
+    attrs: &[syn::Attribute],
+    root_cx: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<Option<TypeOwned>> {
+    let Some(ty) = get_root_args(attrs, root_cx)?.detail else {
+        return Ok(None);
+    };
+    let converted = convert_ty(&ty, root_cx, scratch)?;
+    let resolved = match &converted {
+        TypeOwned::OutOfLine { type_idx } => {
+            match scratch.root_bundle.types.get(type_idx.0 as usize) {
+                Some(TypeLocationOwned::InLine { ty, .. }) => Some(ty),
+                // defined in a crate with a snapshot: `CommonError::as_raw` asserts it is Unsized where it is sent
+                _ => None,
+            }
+        }
+        ty => Some(ty),
+    };
+    let refuse = |what: String| -> Result<Option<TypeOwned>> {
+        Err(anyhow::Error::new(DetailError(format!(
+            "{what}: a detail is an evolvable enum or struct (Unsized, the default), so that it can gain \
+             reasons later"
+        ))))
+        .context(root_cx.err_context())
+    };
+    match resolved {
+        None => {}
+        Some(TypeOwned::Enum(e)) if matches!(e.size, shrink_wrap::ElementSize::Unsized) => {}
+        Some(TypeOwned::Struct(s)) if matches!(s.size, shrink_wrap::ElementSize::Unsized) => {}
+        Some(TypeOwned::Enum(e)) => return refuse(format!("enum {} is {:?}", e.ident, e.size)),
+        Some(TypeOwned::Struct(s)) => return refuse(format!("struct {} is {:?}", s.ident, s.size)),
+        Some(other) => return refuse(format!("{other:?} is not an enum or a struct")),
+    }
+    Ok(Some(converted))
 }
 
 /// Wire version of an API root (EVO-31, EVO-37): its entry in `[package.metadata.wire_weaver.roots]` of its crate's

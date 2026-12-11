@@ -1384,7 +1384,7 @@ pub(crate) mod tests {
             ),
             (
                 r#"#[ww_api_root(version = "w1.0")] #[effect(edit)] pub trait Api { fn a(); }"#,
-                "takes one argument, `wire = ",
+                "#[ww_api_root] takes `wire = ",
             ),
         ] {
             let e = format!("{:?}", load_src("wire_refused", src).unwrap_err());
@@ -1392,10 +1392,89 @@ pub(crate) mod tests {
         }
 
         let tokens: proc_macro2::TokenStream = r#"wire = "w2.3""#.parse().unwrap();
-        assert_eq!(
-            crate::transform::parse_wire_arg(tokens).unwrap(),
-            WireVersion::new(2, 3)
-        );
+        let args = crate::transform::parse_root_args(tokens).unwrap();
+        assert_eq!(args.wire, Some(WireVersion::new(2, 3)));
+        assert!(args.detail.is_none());
+    }
+
+    /// `#[ww_api_root(detail = ..)]` (API-80): a type path, next to `wire`; refused with a lifetime or twice.
+    #[test]
+    fn root_args_detail() {
+        use crate::transform::parse_root_args;
+        use ww_version::WireVersion;
+        let parse = |s: &str| parse_root_args(s.parse().unwrap());
+        let args = parse(r#"wire = "w1.0", detail = holders::Holder"#).unwrap();
+        assert_eq!(args.wire, Some(WireVersion::new(1, 0)));
+        let detail = args.detail.unwrap();
+        assert_eq!(quote::quote!(#detail).to_string(), "holders :: Holder");
+        let args = parse("detail = Holder,").unwrap();
+        assert!(args.wire.is_none() && args.detail.is_some());
+        for (src, expected) in [
+            ("detail = Holder<'static>", "takes no lifetime"),
+            ("detail = Holder<Vec<'_, u8>>", "takes no lifetime"),
+            ("detail = A, detail = B", "`detail` given twice"),
+            ("details = A", "#[ww_api_root] takes `wire = "),
+            ("detail = A wire = \"w1.0\"", "expected `,`"),
+        ] {
+            let e = parse(src).err().unwrap().to_string();
+            assert!(e.contains(expected), "{src}: {e}");
+        }
+    }
+
+    /// `#[ww_api_root(detail = ..)]` in the walker (API-80): an evolvable enum or struct lands in the bundle's
+    /// `detail`; a sized type or one that is not an enum or a struct is refused.
+    #[test]
+    fn root_detail_in_the_bundle() {
+        let src = |attr: &str, ty: &str| {
+            format!(
+                "#[ww_api_root(wire = \"w1.0\", {attr})] #[effect(edit)] pub trait Api {{ fn a(); }}\n{ty}"
+            )
+        };
+        let holder = "#[derive_shrink_wrap(ww_repr = u4)]\npub enum Holder { Leds, Port }";
+        let bundle = load_src("detail_enum", &src("detail = Holder", holder)).unwrap();
+        let Some(ww_self::TypeOwned::OutOfLine { type_idx }) = &bundle.detail else {
+            panic!("detail: {:?}", bundle.detail);
+        };
+        let ww_self::TypeLocationOwned::InLine {
+            ty: ww_self::TypeOwned::Enum(e),
+            ..
+        } = &bundle.types[type_idx.0 as usize]
+        else {
+            panic!("{:?}", bundle.types[type_idx.0 as usize]);
+        };
+        assert_eq!(e.ident, "Holder");
+        assert_eq!(load_src("detail_none", &src("", "")).unwrap().detail, None);
+
+        for (name, attr, ty, expected) in [
+            (
+                "detail_final",
+                "detail = Holder",
+                "#[derive_shrink_wrap(final_structure, ww_repr = u4)]\npub enum Holder { Leds, Port }",
+                "enum Holder is UnsizedFinalStructure",
+            ),
+            (
+                "detail_sized",
+                "detail = Holder",
+                "#[derive_shrink_wrap(sized)]\npub struct Holder { a: u8 }",
+                "struct Holder is Sized",
+            ),
+            (
+                "detail_int",
+                "detail = u8",
+                "",
+                "is not an enum or a struct",
+            ),
+        ] {
+            let e = load_src(name, &src(attr, ty)).unwrap_err();
+            let detail_e = e
+                .chain()
+                .find_map(|e| e.downcast_ref::<super::super::DetailError>())
+                .unwrap_or_else(|| panic!("{name}: {e:?}"));
+            assert!(
+                detail_e.to_string().contains(expected),
+                "{name}: {detail_e}"
+            );
+        }
     }
 
     /// `#[since]` on w0, the design line (EVO-41): refused on an item or a field, since revisions mean nothing

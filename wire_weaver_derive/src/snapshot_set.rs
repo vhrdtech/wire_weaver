@@ -6,6 +6,7 @@ use std::env::var;
 use std::path::{Path, PathBuf};
 use syn::parse::{Parse, ParseStream};
 use syn::{Ident, LitStr, Token};
+use ww_snapshots::Dir;
 use ww_snapshots::build::{SetFile, locked_crate_dirs, set_files};
 use ww_snapshots::cargo::CargoSources;
 
@@ -66,8 +67,15 @@ fn expand(args: &Args) -> Result<TokenStream, String> {
     let snapshots = entries(&files.snapshots);
     let superseded = entries(&files.superseded);
     let bundles = entries(&files.bundles);
-    // the crate compiles again when one of these files changes; a file added to a directory isn't seen until then
+    // the crate compiles again when one of these files changes; a file added to a directory changes its index
+    // (EVO-98), a directory without one isn't seen again until then
+    let indexes: Vec<PathBuf> = crate_dirs
+        .iter()
+        .map(|dir| Dir::of_crate(dir).index_path())
+        .filter(|index| index.is_file())
+        .collect();
     let read: Vec<String> = std::iter::once(lock.as_path())
+        .chain(indexes.iter().map(PathBuf::as_path))
         .chain(files.snapshots.iter().map(|f| f.path.as_path()))
         .chain(files.superseded.iter().map(|f| f.path.as_path()))
         .chain(files.bundles.iter().map(|f| f.path.as_path()))

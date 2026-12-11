@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A changed, removed or newly saved snapshot rebuilds the crates whose codegen read its directory (EVO-98); see `wire_weaver_core`, `ww_snapshots`.
 - Types and unit markers that moved crates or were renamed are checked as one type with `#[moved_from]` (EVO-97); see `wire_weaver_evolution`, `ww_self`.
 - Takes exact_units 0.1.1 and ww_base's prefix fix; a dynamic `Fixed` shows `90 °`, not `9000 c°` (CLT-54); see `ww_quantity`.
 

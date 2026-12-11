@@ -1,0 +1,32 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"superseded/ww_tap_0_1_0-trait-Link-7f4d20d0bdcf65d0.ww" = "7f4d20d0bdcf65d00e0fee6cd31a3c92c98ef2190114819507e7ef232480134d"
+"superseded/ww_tap_0_1_0-trait-Link-8e68986ba4261d78.ww" = "8e68986ba4261d788aaf9b9705ec994729ec8653bb9d495b45a28294752a54a0"
+"superseded/ww_tap_0_1_0-trait-Link-a2bda7c99cc070a2.ww" = "a2bda7c99cc070a2581a6a2892de634eab91145e18e447a30089cab446647372"
+"superseded/ww_tap_0_1_0-trait-Link-a4cdaadc5950ee6a.ww" = "a4cdaadc5950ee6a5982e8a3c6c0c8ebbcaa77f440b1e1b4884505d7913041dc"
+"superseded/ww_tap_0_1_0-trait-Link-c2b1f1ebfc18dd53.ww" = "c2b1f1ebfc18dd5357491ee895d8f08dabac4d2e813737147a348103464f51d0"
+"superseded/ww_tap_0_1_0-trait-Link-ff5be97ea3efae87.ww" = "ff5be97ea3efae874c0919cb3fab9c2ae0335c558fb31cc931948cf077c83fd9"
+"superseded/ww_tap_0_1_0-trait-LinkTap-006bffe5966a0ee0.ww" = "006bffe5966a0ee00e80efeebd7be453ba35734e4e3844978bc35a01677c7793"
+"superseded/ww_tap_0_1_0-trait-LinkTap-1ea71b6b0fc43793.ww" = "1ea71b6b0fc43793f81251001138944c86bde33a23cb9160e3cc340dcab993ba"
+"superseded/ww_tap_0_1_0-trait-LinkTap-24280f2770ba5feb.ww" = "24280f2770ba5febd6265ed9de68fce2a1c29d6a45723125058369419a97ef60"
+"superseded/ww_tap_0_1_0-trait-LinkTap-34f6c4d048d7304e.ww" = "34f6c4d048d7304e53691e867e339ae61b81bea4a32a9f9f6d65521c15535618"
+"superseded/ww_tap_0_1_0-trait-LinkTap-3bf3f4cf3839a00a.ww" = "3bf3f4cf3839a00a7bf7e18c92d6ed589b99978ac85b36c46e4d24d69166b8a8"
+"superseded/ww_tap_0_1_0-trait-LinkTap-4b9c8997183ca710.ww" = "4b9c8997183ca7100efeb4268e23b0a1e31576fe0a9137feb39d06188524445d"
+"superseded/ww_tap_0_1_0-trait-LinkTap-8bf28011d051ce39.ww" = "8bf28011d051ce3903bf04ef6184fdbcc0c3bee4e782990ed0a57c3a0d7abccd"
+"superseded/ww_tap_0_1_0-trait-LinkTap-8e08880586751293.ww" = "8e088805867512933715c97c2ee90a7e081dac88d0077378c539ff01273f05d2"
+"superseded/ww_tap_0_1_0-trait-LinkTap-b100acb817fdea6f.ww" = "b100acb817fdea6f458956adf5cc5ee7a6956e69ba4a2117dc150a98fd12a54c"
+"superseded/ww_tap_0_1_0-type-Framer-a374a876c936b007.ww" = "a374a876c936b007bb0e902197ce7c8678ec84d482c7de3dae67d5ff8d78a809"
+"superseded/ww_tap_0_1_0-type-FramerChecksum-3a38e92cbc32e3cb.ww" = "3a38e92cbc32e3cb5265253f18533e987c1d06b6277c1078bb846f144f16d3bf"
+"superseded/ww_tap_0_1_0-type-LinkEvent-1355710400d8ec39.ww" = "1355710400d8ec39f280a76584f6a5c73ad7b14908a847750718fc9ee09929f7"
+"superseded/ww_tap_0_1_0-type-LinkEvent-349c6771518495d1.ww" = "349c6771518495d1642cfc43c07293a671753f75cf50408ccf0e0b881ae239e0"
+"superseded/ww_tap_0_1_0-type-LinkEvent-b8a033852564ed91.ww" = "b8a033852564ed919eca6227e75eaa45f37fc1dd10dfca445144b6797cae0292"
+"superseded/ww_tap_0_1_0-type-LinkKey-26dfc9d01980cd87.ww" = "26dfc9d01980cd8734b959f5e1fa1da47ffa22b1d06c213450f67bec487fd1b8"
+"superseded/ww_tap_0_1_0-type-LinkKey-5326dc5bd636904c.ww" = "5326dc5bd636904c636895ce26ef684cb0ed4de482519ca9b94f6db09d7ae8aa"
+"superseded/ww_tap_0_1_0-type-Medium-d45061f108825d15.ww" = "d45061f108825d15363610559f911f6ad0ff1d489bea3b1518a0971b758a5e07"
+"superseded/ww_tap_0_1_0-type-Session-238eb594ce555e7e.ww" = "238eb594ce555e7e6561aa463b07bde0b1eff082ce7b5f3c9955e8714078d56b"
+"superseded/ww_tap_0_1_0-type-Session-afd06de6a0303de8.ww" = "afd06de6a0303de87a3b6a54d6386f628f68d85583dd210612b1b5a33de24b65"
+"ww_tap_0_1_0.ron" = "a984f840eb6a56f3d7be6e38532fced0edc3d9bcc6836d9191574beb401075c0"

@@ -1,0 +1,18 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"bench_supply_api_1_0_0.ron" = "649f5410e848fe70cf10041f6d2cefd8b789dafc55edd712bd099ebae374abbe"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.ww" = "04dccda35f28cf3838c824b4b62ca3f79f1a254884ef377e1daf5c700aedaaa4"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-4659ccb7ee449e29.ww" = "4659ccb7ee449e2999a134c9115d3ef59bebeaf25ed1ef9eda9cc3e640d50571"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-494cd463bd3f6727.ww" = "494cd463bd3f6727a723add3c70ae0724a5f8b3fa108945b5593b0945ffd2186"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-4a7c67a26542245c.ww" = "4a7c67a26542245ccbb60665e8aece0f3a9fe9818309fc91bdb8263a8daa6a66"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-ae874509ae22a756.ww" = "ae874509ae22a7562bd35e4866e6867426465a2acb51f1a5d3553c1d8d012022"
+"superseded/bench_supply_api_1_0_0-trait-Channel-0f67fbde9e248296.ww" = "0f67fbde9e24829697411f1fa6afda6b3659704eae3110447be271021e31636d"
+"superseded/bench_supply_api_1_0_0-trait-Channel-a722ffce7187e7cf.ww" = "a722ffce7187e7cfec7a1186892d9bbb308518a156477ffb930c317fc42651b1"
+"superseded/bench_supply_api_1_0_0-trait-Channel-d6137c6f93da6001.ww" = "d6137c6f93da60014895f1cceb325a0726bb7abb60b4e7cbed6c6f8976250f73"
+"superseded/bench_supply_api_1_0_0-type-Limits-c5efb90a730beaaf.ww" = "c5efb90a730beaaff5383c5a7bedcc5142d320cba327be2aa59648bc4f6da855"
+"superseded/bench_supply_api_1_0_0-type-Measurement-ed96e196d86d6b5b.ww" = "ed96e196d86d6b5b8385105d36b5ae8f7dac465827b3f385a55c76f8c963af61"
+"superseded/bench_supply_api_1_0_0-type-OutputError-67200f20e402eaf2.ww" = "67200f20e402eaf2ca0be497be055be85355788e5c6c8e092ba3fda6df7516d3"

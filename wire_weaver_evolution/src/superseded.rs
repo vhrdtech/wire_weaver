@@ -105,7 +105,8 @@ pub(crate) fn superseded(
 /// Keeps the definitions of `old`, an earlier snapshot of the crate version `current` is a snapshot of (one a refresh
 /// in place replaced before EVO-68 kept anything, e.g. taken from git history), that `current` no longer has: as a
 /// refresh in place does, in `dir` (`api_snapshots/superseded/`). Writes the ones not kept yet and returns them, with
-/// what couldn't be kept and why. `ww api keep-superseded` calls it.
+/// what couldn't be kept and why, and writes the index of the directory `dir` is in when it has one. `ww api
+/// keep-superseded` calls it.
 pub fn keep_superseded(
     resolver: &Resolver,
     dir: &Path,
@@ -137,6 +138,14 @@ pub fn keep_superseded(
         std::fs::write(&kept.path, &kept.bytes)
             .map_err(|e| format!("writing {}: {e}", kept.path.display()))?;
         written.push(kept);
+    }
+    // the index of the `api_snapshots/` that `dir` is in, when it keeps one (EVO-98)
+    if let Some(parent) = dir.parent()
+        && !written.is_empty()
+        && parent.join(ww_snapshots::index::INDEX_FILE).is_file()
+    {
+        ww_snapshots::index::write(parent)
+            .map_err(|e| format!("writing the index of {}: {e:#}", parent.display()))?;
     }
     Ok((written, warnings))
 }

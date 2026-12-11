@@ -1,0 +1,8 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"superseded/wire_line_fixture_api_0_1_0-trait-Fixture-aa1e8c27c57694a4.ww" = "aa1e8c27c57694a40700ee40730cb2949344fb938405b9560ddc8b95a1f32c55"
+"wire_line_fixture_api_0_1_0.ron" = "2d1293f81dfd01df92521e33e627b804ccc8bc4c5682b5fddcdaccbaddfa227e"

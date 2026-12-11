@@ -37,6 +37,7 @@ pub mod dir;
 #[cfg(feature = "fetch")]
 pub mod fetch;
 pub mod file;
+pub mod index;
 pub mod limits;
 mod locked;
 mod resolver;

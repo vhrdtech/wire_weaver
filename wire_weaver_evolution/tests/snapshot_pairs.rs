@@ -55,3 +55,53 @@ fn every_snapshot_is_bumped_enough_from_the_one_before() {
     assert!(pairs >= 3, "only {pairs} snapshot pairs found");
     assert!(failures.is_empty(), "\n{}", failures.join("\n\n"));
 }
+
+/// Set to anything but empty or `0` to write the index of every `api_snapshots/` of the repository first.
+const UPDATE_INDEXES_ENV: &str = "WW_UPDATE_INDEXES";
+
+/// Every `api_snapshots/` directory of the repository, outside `target/` and hidden directories, sorted.
+fn snapshot_dirs(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !path.is_dir() || name.starts_with('.') || ["target", "site"].contains(&name.as_str()) {
+            continue;
+        }
+        if name == SNAPSHOTS_DIR {
+            found.push(path);
+        } else if depth < 4 {
+            snapshot_dirs(&path, depth + 1, found);
+        }
+    }
+    found.sort();
+}
+
+/// EVO-98: every `api_snapshots/` of this repository has an index that matches it, so codegen that reads one of them
+/// sees a snapshot added there. `ww api save` keeps a crate's current; `WW_UPDATE_INDEXES=1` writes them all, for a
+/// fixture changed by other means.
+#[test]
+fn every_snapshot_directory_has_a_current_index() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut dirs = vec![];
+    snapshot_dirs(&root, 0, &mut dirs);
+    assert!(dirs.len() >= 10, "only {} api_snapshots/ found", dirs.len());
+    if std::env::var(UPDATE_INDEXES_ENV).is_ok_and(|v| !v.is_empty() && v != "0") {
+        for dir in &dirs {
+            ww_snapshots::index::write(dir).unwrap();
+        }
+    }
+    let mut failures = vec![];
+    for dir in &dirs {
+        if !dir.join(ww_snapshots::index::INDEX_FILE).is_file() {
+            failures.push(format!("{}: no index", dir.display()));
+        } else if let Some(mismatch) = ww_snapshots::index::check(dir).unwrap() {
+            failures.push(format!("{}: {mismatch}", dir.display()));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "run `ww api save` in the crate, or `{UPDATE_INDEXES_ENV}=1 cargo nextest run -p wire_weaver_evolution \
+         every_snapshot_directory_has_a_current_index`:\n{}",
+        failures.join("\n")
+    );
+}

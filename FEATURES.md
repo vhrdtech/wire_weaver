@@ -1779,6 +1779,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   renamed own type is reported as a rename. The moves are kept in the snapshot (`ApiBundle::moved_types`, model
   0.10.0). [Moving or renaming a type](docs/evolution/rules_api.md#moving-or-renaming-a-type), tests
   `wire_weaver_evolution` `tests::moved_type`.
+- ✅ **EVO-98 Builds see a snapshot that changed** — Codegen and `snapshot_set!()` make the crate depend, through
+  `include_bytes!`, on each snapshot or bundle they read and on `api_snapshots/index.toml` of every directory they
+  looked in. `ww api save` writes that index (files and their SHA-256), so a changed, removed or newly saved snapshot
+  compiles the crate again; `ww api check` fails on an index that doesn't match its directory. [The index of a
+  snapshots directory](docs/evolution/snapshots.md#the-index-of-a-snapshots-directory), tests `wire_weaver_core`
+  `introspect`, `wire_weaver_evolution` `a_hand_copied_snapshot_fails_the_check_until_saved`,
+  `every_snapshot_directory_has_a_current_index`.
 - ✅ **EVO-88 Crates without a wire line compared by their definitions** · `v0.5` — A dependency's trait or type
   from a crate that declares no wire version, at crate versions that are not protocol compatible (ww_tape 0.17.4 and
   0.19.0), is compared by its two definitions: from the snapshots of both versions or the source's definitions, by the

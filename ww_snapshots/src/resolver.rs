@@ -10,7 +10,7 @@ use crate::locked::{Locked, RwLocked};
 use crate::set::Set;
 use anyhow::Result;
 use elsa::sync::FrozenMap;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use tracing::{debug, warn};
@@ -127,6 +127,8 @@ pub struct Resolver {
     cargo_dirs: Mutex<HashMap<(usize, FullVersionOwned), Vec<PathBuf>>>,
     /// What each [Source::Cargo] scan found under its `CARGO_HOME`, by source position, scanned on first need.
     fetched: Mutex<HashMap<usize, Arc<cargo::Fetched>>>,
+    /// The snapshot and bundle files read from directories, [Self::files_read].
+    files_read: Mutex<BTreeSet<PathBuf>>,
 }
 
 impl Default for Resolver {
@@ -151,6 +153,7 @@ impl Resolver {
             read_errors: Mutex::new(HashMap::new()),
             cargo_dirs: Mutex::new(HashMap::new()),
             fetched: Mutex::new(HashMap::new()),
+            files_read: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -444,7 +447,12 @@ impl Resolver {
         hash: &bundles::Hash,
     ) -> Option<bundles::Found> {
         match dir.bundle(version, hash) {
-            Ok(found) => found,
+            Ok(found) => {
+                if let Some((name, _)) = &found {
+                    self.read_file(dir.bundles_dir().join(name));
+                }
+                found
+            }
             Err(e) => {
                 warn!("{e:#}");
                 None
@@ -486,6 +494,17 @@ impl Resolver {
     /// in-line" must check here first and refuse instead of silently inlining the dependency's whole API.
     pub fn read_error(&self, version: &FullVersionOwned) -> Option<String> {
         self.read_errors.locked().get(version).cloned()
+    }
+
+    /// Every snapshot and bundle file this resolver read from a directory (the walked crates' `api_snapshots/`, the
+    /// cache, Cargo's sources), sorted: what codegen tracks with `include_bytes!`, so a build that read one compiles
+    /// again when it changes or goes away (EVO-98).
+    pub fn files_read(&self) -> Vec<PathBuf> {
+        self.files_read.locked().iter().cloned().collect()
+    }
+
+    fn read_file(&self, path: PathBuf) {
+        self.files_read.locked().insert(path);
     }
 
     /// Forgets which versions had no snapshot, so the next lookup tries the sources again (a set was embedded, a
@@ -565,6 +584,11 @@ impl Resolver {
     /// A directory's snapshot of `version`, `None` for a directory that has none; a damaged or outdated file
     /// (EVO-82) is named in the log, remembered for [Self::read_error] and counts as none here too.
     fn read_snapshot(&self, dir: &Dir, version: &FullVersionOwned) -> Option<file::Snapshot> {
+        // a file that exists counts also when it can't be read: replacing it must rebuild what refused it
+        let path = dir.file_path(version);
+        if file::is_plain_crate_name(&version.crate_id) && path.is_file() {
+            self.read_file(path);
+        }
         match dir.snapshot(version) {
             Ok(found) => found,
             Err(e) => {

@@ -119,6 +119,7 @@ impl Check {
         let cache = &self.cache;
         let is_snapshot = self.is_snapshot();
         if !is_snapshot {
+            self.check_index()?;
             let roots = wire_weaver_core::api_roots(&self.path).map_err(|e| format!("{e:#}"))?;
             if !roots.is_empty() {
                 return self.run_roots(&roots, cache);
@@ -378,7 +379,27 @@ impl Check {
             }
             saved.push(one);
         }
+        // a snapshot added here rebuilds the crates whose codegen read this directory (EVO-98)
+        let dir = self.crate_snapshots_dir();
+        ww_snapshots::index::write(&dir)
+            .map_err(|e| format!("writing the index of {}: {e:#}", dir.display()))?;
         Ok(saved)
+    }
+
+    /// Fails when the crate's `api_snapshots/index.toml` doesn't match the directory (EVO-98): a file copied in,
+    /// changed or removed by hand, which a build that read the directory before doesn't see. No index is no error.
+    fn check_index(&self) -> Result<(), String> {
+        let dir = self.crate_snapshots_dir();
+        match ww_snapshots::index::check(&dir) {
+            Ok(None) => Ok(()),
+            Ok(Some(mismatch)) => Err(format!(
+                "{} doesn't match its directory ({mismatch}): a file was copied in or changed by hand, and a build \
+                 that read the directory doesn't see it. Save the snapshots with {} to write the index again",
+                dir.join(ww_snapshots::index::INDEX_FILE).display(),
+                save_command(Some(&self.path))
+            )),
+            Err(e) => Err(format!("{e:#}")),
+        }
     }
 
     /// The snapshot of the whole crate at its version, and the text to write, `None` when it is up to date.

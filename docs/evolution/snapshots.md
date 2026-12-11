@@ -62,6 +62,24 @@ root's file follows a few rules:
 
 When you check a root's file by itself, or give it to `--against`, the checker compares it with that root alone.
 
+## The index of a snapshots directory
+
+`ww api save` also writes `api_snapshots/index.toml`. It lists every file of the directory, subdirectories included,
+with its SHA-256. No reader takes it for a snapshot: snapshots end in `.ron`, `.removed`, `.ww` or `.swb`, and the
+index is the only `.toml` file there. Its first field, `index_format`, says which layout it has. A tool that reads
+another format refuses it and asks for `ww api save` again.
+
+The index exists for builds. Codegen (`ww_codegen!`) and `snapshot_set!()` read snapshots while a crate compiles.
+They make the crate depend on each snapshot file they read, and on the index of every directory they looked in,
+including one where they found nothing. Cargo then compiles the crate again when one of these files changes or
+disappears. Saving a new snapshot rewrites the index, so the next compile also sees a snapshot that is new in a
+directory the crate looked in.
+
+A directory without an index is not an error, for example the checkout of a crate saved before the index existed.
+Only the files a build read from it are tracked there, so a file added later is seen only once something else makes
+the crate compile again. `ww api check` fails when the index doesn't match its directory, for example after a file
+was copied in by hand. Saving the snapshots again rewrites it.
+
 ## Embedding a crate's own snapshot
 
 Some values travel with their description. A log file can carry the bundle of the types it holds, and a reader can
@@ -277,8 +295,9 @@ top of the repository that package comes from. `ww` uses it to embed the whole [
 no command depends on.
 
 The macro runs inside rustc, so it reads the lock that the build uses, checked against the crates Cargo compiled. That
-holds also when the application is a git dependency of another workspace. The crate compiles again when the lock or a
-file it read changes. A snapshot file added to a crate already in the set is seen at the next compile.
+holds also when the application is a git dependency of another workspace. The crate compiles again when the lock, a
+file it read or the [index](#the-index-of-a-snapshots-directory) of a crate's `api_snapshots/` changes, so a snapshot
+saved into a crate already in the set is seen at the next compile.
 
 The embedded set is the first source of the process-wide resolver, `ww_snapshots::Resolver::global()`, which
 `wire_weaver_client` and everything on it use. Every crate of the process sees a set that one crate embedded.

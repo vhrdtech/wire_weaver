@@ -25,6 +25,7 @@
 
 ### 🚀 Features
 
+- New `index` module: `api_snapshots/index.toml` lists files and hashes; `Resolver::files_read` names the files read (EVO-98).
 - Reads snapshots of model formats 0.4.0 to 0.9.0 beside 0.10.0, which keeps moved types (EVO-97).
 - `Resolver::device_bundle` finds a device's bundle by API hash in sets, directories, the cache, Cargo's sources and fetched archives (INT-22).
 - New `bundles` module: `api_snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb` files, checked against their hash on every read (INT-22).

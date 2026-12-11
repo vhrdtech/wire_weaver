@@ -1,0 +1,11 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"superseded/thermometer_api_1_0_0-trait-Channel-ed34a718a4cc4128.ww" = "ed34a718a4cc4128a75554dd07826e1fd9559c2fec909b712d6bbd05f13a3914"
+"superseded/thermometer_api_1_0_0-trait-Thermo-1d500b5452cfb3b0.ww" = "1d500b5452cfb3b092545f617d130340d716d7afe8e3418a96e6abbece30e6e3"
+"superseded/thermometer_api_1_0_0-type-Command-8126a743c50b6446.ww" = "8126a743c50b6446ba764ca04839dbe76f6b0f6f2c0d7d19c7dd0166dd47eb68"
+"superseded/thermometer_api_1_0_0-type-Sample-6214a63885019f48.ww" = "6214a63885019f48313a6c692c7384592172b778a6e8881651d7b7354df2f503"
+"thermometer_api_1_0_0.ron" = "8c94352a4fa25cb096985523b273d1a74d2081e6db8d2e626ca77e9399e138f6"

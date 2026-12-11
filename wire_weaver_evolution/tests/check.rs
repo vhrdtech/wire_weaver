@@ -383,6 +383,32 @@ fn save_writes_only_the_current_version_and_refuses_a_bump_too_small() {
     );
 }
 
+/// EVO-98: a save writes the index of `api_snapshots/`; a file copied in by hand fails the check until the next save,
+/// and a directory without an index is no error.
+#[test]
+fn a_hand_copied_snapshot_fails_the_check_until_saved() {
+    let c = TestCrate::new("index");
+    c.write("0.1.0", API);
+    // an older directory, saved without an index: no error
+    c.save();
+    assert!(Check::new(c.path()).run().is_ok());
+
+    save_one(c.path(), false);
+    let index = c.snapshot(ww_snapshots::index::INDEX_FILE);
+    assert!(index.is_file(), "a save writes the index");
+    assert!(Check::new(c.path()).run().is_ok());
+
+    std::fs::write(c.snapshot("NOTES.md"), "copied in by hand").unwrap();
+    let err = Check::new(c.path()).run().unwrap_err();
+    has_all(
+        &err,
+        &["index.toml", "not listed: NOTES.md", "ww api save"],
+    );
+
+    assert_eq!(save_one(c.path(), false).status, SaveStatus::UpToDate);
+    assert!(Check::new(c.path()).run().is_ok(), "saving writes the index again");
+}
+
 #[test]
 fn compatible_bump_with_current_snapshot_passes() {
     let c = TestCrate::new("current-compatible");
@@ -2035,6 +2061,8 @@ fn moved_from_chain_over_two_breaks() {
     }
     // a line without its snapshot can't be checked: said, not dropped
     std::fs::remove_file(c.snapshot("test_api_0_1_0.ron")).unwrap();
+    // as if it had never been saved: the index follows the directory (EVO-98)
+    ww_snapshots::index::write(&c.path().join(SNAPSHOTS_DIR)).unwrap();
     c.write("0.3.1", &CHAIN_W3.replace("w3.0", "w3.1"));
     let (outcome, verdict) = check(c.path(), true);
     assert!(verdict.is_ok(), "{outcome}\n{verdict:?}");

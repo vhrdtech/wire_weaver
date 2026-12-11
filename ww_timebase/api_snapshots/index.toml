@@ -1,0 +1,18 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"superseded/ww_timebase_0_1_0-trait-Clock-4335c222af5c04d0.ww" = "4335c222af5c04d0fbace5369c61ac665fbf6df3f570340ee5bcfa2413f28c64"
+"superseded/ww_timebase_0_1_0-trait-Clock-6340b91927e49982.ww" = "6340b91927e49982866ad0d9b607f0494fd36252ad667bd9b14291dd1dd2dcfc"
+"superseded/ww_timebase_0_1_0-trait-Clock-64865e439cfcc366.ww" = "64865e439cfcc36692f868980472f57d6baa77a606cbd2e9ac0a70ca3c68d558"
+"superseded/ww_timebase_0_1_0-trait-Clock-e2891129a859b113.ww" = "e2891129a859b1135a7b9ef94f36ce526f2b19a231b3b34d80a85504c1026617"
+"superseded/ww_timebase_0_1_0-trait-Clock-f5a7a67c63a9ed88.ww" = "f5a7a67c63a9ed88f2b154b59166eb768a16d321d11a40aa5ea1e630c3f1e86d"
+"superseded/ww_timebase_0_1_0-type-ClockError-6cb38b0ffc17c223.ww" = "6cb38b0ffc17c2230a87be0a275d2b4eea63738039cdff003db9b358385b24ec"
+"superseded/ww_timebase_0_1_0-type-ClockError-b956a1b90741bb20.ww" = "b956a1b90741bb209f70cb83e64e5f41b3ad9e0276cf0d419858396a777f4bdc"
+"superseded/ww_timebase_0_1_0-type-ClockInfo-727c6492aac42ae2.ww" = "727c6492aac42ae2d18f885909a4452316a88bc45684285cc452f1bc34b327c9"
+"superseded/ww_timebase_0_1_0-type-SteerPoint-1de9bd9647d63ce4.ww" = "1de9bd9647d63ce4709fdd92c62c8e2a8c1d94f83a010161c124ebf908707597"
+"superseded/ww_timebase_0_1_0-type-SyncStatus-a69080f6b65b5542.ww" = "a69080f6b65b554273bad34ded691b37c459d7e42458b27d808c0ab38c04aa20"
+"superseded/ww_timebase_0_1_0-type-TimeMapPoint-14dc5223269517d1.ww" = "14dc5223269517d1a81d7eac8b012f15ef323eba2a5498c8fdea1c9d1034d3ce"
+"ww_timebase_0_1_0.ron" = "6a6303e38f7aecaf5c3f6e2d1b65ec415d8a79e1a090e4528a570d606205d71a"

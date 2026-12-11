@@ -48,6 +48,11 @@ impl Dir {
         self.path.join(file::file_name(version))
     }
 
+    /// The directory's index, `index.toml` ([crate::index]), whether or not the file exists.
+    pub fn index_path(&self) -> PathBuf {
+        self.path.join(crate::index::INDEX_FILE)
+    }
+
     /// `superseded/`.
     pub fn superseded_dir(&self) -> PathBuf {
         self.path.join(SUPERSEDED_DIR)

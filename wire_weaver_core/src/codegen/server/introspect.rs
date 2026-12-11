@@ -5,6 +5,8 @@ use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use shrink_wrap::SerializeShrinkWrapOwned;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 use ww_self::signature;
 use ww_self::visit::Visit;
 use ww_self::{ApiBundleOwned, ApiLevelLocationOwned, TypeLocationOwned};
@@ -23,6 +25,7 @@ pub(crate) fn introspect(
 ) -> (TokenStream, TokenStream) {
     let mut bytes_consts = TokenStream::new();
     let mut hash_consts = TokenStream::new();
+    let mut tracked = BTreeSet::new();
     for (cfg, active) in omissions.cfg_combinations() {
         let device_bundle = omissions.mark(api_bundle, &active);
         let IntrospectTs {
@@ -30,12 +33,14 @@ pub(crate) fn introspect(
             no_docs_bytes,
             no_docs_hash,
             with_docs_hash,
+            tracked: read,
         } = introspect_prepare(
             &device_bundle,
             api_bundle.crate_dirs(),
             include_docs,
             compression,
         );
+        tracked.extend(read);
         let maybe_cfg = cfg.map(|cfg| quote! { #[cfg(#cfg)] });
         bytes_consts.extend(quote! {
             #maybe_cfg
@@ -60,7 +65,9 @@ pub(crate) fn introspect(
     );
     // at module level, so that tests and tools see the bytes too, also of a device that doesn't send them (a host
     // seeds its cache with them); flash holds them only where the arm uses them
+    let tracked = track_files(&tracked);
     let api_hash = quote! {
+        #tracked
         #bytes_consts
         #hash_consts
         /// API identity string (`ww:<crate>@<version> h=<hash>`), see [wire_weaver::api_id].
@@ -127,6 +134,34 @@ pub(crate) struct IntrospectTs {
     pub(crate) no_docs_bytes: TokenStream,
     pub(crate) no_docs_hash: TokenStream,
     pub(crate) with_docs_hash: TokenStream,
+    /// The snapshot files read and the index of every walked `api_snapshots/` that has one (EVO-98), for
+    /// [track_files].
+    pub(crate) tracked: BTreeSet<PathBuf>,
+}
+
+/// `include_bytes!` of every file in `paths`, so that cargo compiles the crate again when one of them changes or goes
+/// away: a proc macro can't name the files it read otherwise. A file added to a walked `api_snapshots/` changes
+/// its index (`ww_snapshots::index`), which is one of them. The bytes are in no item anything uses, so no binary
+/// keeps them.
+pub(crate) fn track_files(paths: &BTreeSet<PathBuf>) -> TokenStream {
+    let paths = paths.iter().map(|path| {
+        let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
+        path.to_string_lossy().into_owned()
+    });
+    quote! {
+        #(const _: &[u8] = include_bytes!(#paths);)*
+    }
+}
+
+/// [IntrospectTs::tracked]: the files `resolver` read, and the index of each of its directories that has one.
+fn tracked_files(resolver: &ww_snapshots::Resolver) -> BTreeSet<PathBuf> {
+    let mut tracked: BTreeSet<PathBuf> = resolver
+        .dirs()
+        .map(ww_snapshots::Dir::index_path)
+        .filter(|index| index.is_file())
+        .collect();
+    tracked.extend(resolver.files_read());
+    tracked
 }
 
 /// Introspection bytes and API hashes.
@@ -163,6 +198,7 @@ pub(crate) fn introspect_prepare(
     };
     crate::local_registry::cache_definitions(api_bundle, &sent, &resolver);
     crate::local_registry::cache_snapshots(&resolver);
+    let tracked = tracked_files(&resolver);
     let mut contains_docs = ContainsDocs::default();
     contains_docs.visit_api_bundle(api_bundle);
     // a left out definition's reference carries its docs signature (EVO-69): docs too, of the dependencies
@@ -201,6 +237,7 @@ pub(crate) fn introspect_prepare(
         no_docs_bytes: bytes_to_ts(&no_docs_bytes),
         no_docs_hash,
         with_docs_hash,
+        tracked,
     }
 }
 
@@ -280,5 +317,148 @@ mod tests {
         // panics: ww_si's snapshot exists but is unreadable, so this must refuse rather than inline it
         introspect_prepare(&full, &crate_dirs, false, IntrospectCompression::None);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `skipped_dep_api`'s bundle, and the snapshot file of `ww_si` (a dependency it leaves out) its walk finds.
+    fn skipped_dep_fixture() -> (ApiBundleOwned, PathBuf) {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/skipped_dep_api");
+        let (full, _hints, _unreasoned, paths) =
+            crate::load_with_hints(&crate_path, Some("Port".into()), false).unwrap();
+        let version = full
+            .ext_crates
+            .iter()
+            .find(|c| c.crate_id == "ww_si")
+            .expect("skipped_dep_api depends on ww_si")
+            .clone();
+        let resolver = ww_snapshots::Resolver::new().with_crate_dirs(paths.crate_dirs());
+        assert!(resolver.snapshot(&version).is_some(), "ww_si's snapshot");
+        let file = resolver.files_read().pop().expect("the file of ww_si's snapshot");
+        (full, file)
+    }
+
+    /// A crate directory under the temp directory with an empty `api_snapshots/`, given back as (crate, snapshots).
+    fn scratch_crate(name: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir()
+            .join("ww_core_introspect_tests")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let snapshots = dir.join(ww_snapshots::SNAPSHOTS_DIR);
+        std::fs::create_dir_all(&snapshots).unwrap();
+        (dir, snapshots)
+    }
+
+    fn tracked(full: &ApiBundleOwned, crate_dir: &Path) -> BTreeSet<PathBuf> {
+        introspect_prepare(
+            full,
+            &[crate_dir.to_path_buf()],
+            false,
+            IntrospectCompression::None,
+        )
+        .tracked
+    }
+
+    /// EVO-98: codegen names the snapshot it read and the index of the walked directory, so each of a changed, a
+    /// removed and an added snapshot changes a file it named.
+    #[test]
+    fn codegen_tracks_the_snapshots_it_read_and_each_walked_index() {
+        let (full, real) = skipped_dep_fixture();
+        let (crate_dir, snapshots) = scratch_crate("tracked");
+        let index = snapshots.join(ww_snapshots::index::INDEX_FILE);
+        let file = snapshots.join(real.file_name().unwrap());
+
+        // added: a directory with an index and no snapshot of ww_si; the saver adds one, which changes the index
+        ww_snapshots::index::write(&snapshots).unwrap();
+        assert_eq!(tracked(&full, &crate_dir), BTreeSet::from([index.clone()]));
+        let before = std::fs::read(&index).unwrap();
+        std::fs::copy(&real, &file).unwrap();
+        ww_snapshots::index::write(&snapshots).unwrap();
+        assert_ne!(std::fs::read(&index).unwrap(), before, "the index names the new file");
+
+        // changed: the snapshot read is tracked itself
+        assert_eq!(
+            tracked(&full, &crate_dir),
+            BTreeSet::from([index.clone(), file.clone()])
+        );
+
+        // removed: tracked before, so the build runs again and then tracks the index alone
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(tracked(&full, &crate_dir), BTreeSet::from([index.clone()]));
+
+        // no index (another repository's checkout): the snapshot read is still tracked, and it is no error
+        std::fs::remove_file(&index).unwrap();
+        std::fs::copy(&real, &file).unwrap();
+        assert_eq!(tracked(&full, &crate_dir), BTreeSet::from([file.clone()]));
+        std::fs::remove_dir_all(&crate_dir).unwrap();
+    }
+
+    /// EVO-98: what [track_files] emits makes cargo compile a crate again when a snapshot it names changes or goes
+    /// away, or a file is added to a directory whose index it names; an unchanged one stays fresh.
+    #[test]
+    fn the_tracked_files_rebuild_a_crate_through_cargo_fingerprints() {
+        let (full, real) = skipped_dep_fixture();
+        let (crate_dir, snapshots) = scratch_crate("fingerprint");
+        let file = snapshots.join(real.file_name().unwrap());
+        std::fs::copy(&real, &file).unwrap();
+        ww_snapshots::index::write(&snapshots).unwrap();
+        let tracked = tracked(&full, &crate_dir);
+        assert_eq!(tracked.len(), 2, "the snapshot and the index: {tracked:?}");
+
+        let probe = crate_dir.join("probe");
+        std::fs::create_dir_all(probe.join("src")).unwrap();
+        std::fs::write(
+            probe.join("Cargo.toml"),
+            "[package]\nname = \"tracked_probe\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n",
+        )
+        .unwrap();
+        std::fs::write(probe.join("src/lib.rs"), track_files(&tracked).to_string()).unwrap();
+        let build = || {
+            let cargo = env!("CARGO");
+            let mut command = std::process::Command::new(cargo);
+            for (key, _) in std::env::vars_os() {
+                let key = key.to_string_lossy();
+                if (key.starts_with("CARGO_") && key != "CARGO_HOME")
+                    || key.starts_with("RUSTC")
+                    || key.starts_with("RUSTFLAGS")
+                    || key == "RUSTDOCFLAGS"
+                {
+                    command.env_remove(key.as_ref());
+                }
+            }
+            let rustc = Path::new(cargo).with_file_name("rustc");
+            if rustc.is_file() {
+                command.env("RUSTC", rustc);
+            }
+            let output = command
+                .args(["build", "--offline", "--target-dir"])
+                .arg(crate_dir.join("target"))
+                .current_dir(&probe)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+            (stderr.contains("Compiling tracked_probe"), output.status.success(), stderr)
+        };
+        let (compiled, ok, stderr) = build();
+        assert!(compiled && ok, "{stderr}");
+        let (compiled, _, stderr) = build();
+        assert!(!compiled, "nothing changed, nothing compiles: {stderr}");
+
+        // changed
+        let mut bytes = std::fs::read(&file).unwrap();
+        bytes.extend_from_slice(b"\n");
+        std::fs::write(&file, bytes).unwrap();
+        let (compiled, ok, stderr) = build();
+        assert!(compiled && ok, "a changed snapshot: {stderr}");
+
+        // added: the saver adds a file and writes the index again
+        std::fs::write(snapshots.join("other_0_1_0.ron"), "added").unwrap();
+        ww_snapshots::index::write(&snapshots).unwrap();
+        let (compiled, ok, stderr) = build();
+        assert!(compiled && ok, "a file added to the directory: {stderr}");
+
+        // removed: compiled again, where codegen would read the directory anew; this probe's source still names it
+        std::fs::remove_file(&file).unwrap();
+        let (compiled, _, stderr) = build();
+        assert!(compiled, "a removed snapshot: {stderr}");
+        std::fs::remove_dir_all(&crate_dir).unwrap();
     }
 }

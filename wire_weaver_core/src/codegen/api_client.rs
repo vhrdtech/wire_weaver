@@ -4,7 +4,7 @@ use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::args_structs;
 use crate::codegen::client::observe as client_observe;
 use crate::codegen::index_chain::IndexChain;
-use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare};
+use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare, track_files};
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::codegen::util;
 use crate::codegen::util::maybe_quote;
@@ -1522,6 +1522,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
         introspect_bytes,
         no_docs_hash,
         with_docs_hash,
+        tracked,
         ..
     } = introspect_prepare(
         api_bundle,
@@ -1529,6 +1530,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
         true,
         crate::codegen::api_server::IntrospectCompression::None,
     );
+    let tracked = track_files(&tracked);
     // API crate name and version, same constant the device reports, and the wire version link setup decides on
     let root = &api_bundle.root;
     let crate_name = api_bundle.trait_module_path(root);
@@ -1588,6 +1590,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
         }
 
         fn introspect_bytes() -> &'static [u8] {
+            #tracked
             const WW_SELF_BYTES: #introspect_bytes;
             &WW_SELF_BYTES
         }

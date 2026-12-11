@@ -1,0 +1,10 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"blinky_api_0_1_0.ron" = "8774d6b5d22aa09f5b8848cc3bc221e965c2c495f262524a93851a1d340c26f9"
+"blinky_api_0_1_1.ron" = "e58351f636beacdafe112a16f5755c952990c3688f74d8d151982ba6778b1b91"
+"superseded/blinky_api_0_1_1-trait-BlinkyApi-2cf486c24760a3a6.ww" = "2cf486c24760a3a6f60531eb79348fd36156dcd8acb4f7a42fe1c466fe6aeff9"
+"superseded/blinky_api_0_1_1-trait-BlinkyApi-f395813653a35b78.ww" = "f395813653a35b78e79ecbff14e666b1be2d4191d1625a77a95759e2ad75341a"

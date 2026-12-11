@@ -19,6 +19,15 @@ pub const BUNDLE_FILE_BYTES_MAX: u64 = 16 << 20;
 /// Entries looked at in one `bundles/` directory; the cache's holds a bundle per device build a host met.
 pub const BUNDLE_FILES_MAX: usize = 65_536;
 
+/// Files listed in one `api_snapshots/` index ([crate::index]): every snapshot, superseded definition and bundle.
+pub const INDEX_FILES_MAX: usize = 131_072;
+
+/// An index file (`api_snapshots/index.toml`): about 100 bytes a file.
+pub const INDEX_FILE_BYTES_MAX: u64 = 32 << 20;
+
+/// Directories below `api_snapshots/` an index looks into: `superseded/` and `bundles/` are one level down.
+pub const INDEX_DEPTH_MAX: usize = 4;
+
 /// Depth the RON reader follows into a snapshot file.
 pub const RON_RECURSION_LIMIT: usize = 256;
 

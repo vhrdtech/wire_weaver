@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- Codegen includes each snapshot it read and every walked directory's index, so changed snapshots rebuild the crate (EVO-98).
 - The walker reads `#[moved_from(old_crate::path::Name)]` on structs, enums and marker lines into `ApiBundle::moved_types` (EVO-97).
 - Local traits have sinks, taking `items: ItemSource<T>`; `serve_trait` servers feed them the host's writes (CLT-76).
 - `Authorized` code asks a sink's call as a `Stream` open, then each item as a `Write` carrying it, as a server does (CLT-76).

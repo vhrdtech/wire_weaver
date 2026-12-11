@@ -1,0 +1,21 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"thermo_api_1_0_0.ron" = "edd3b617d6b71e02b578cb519eb25a9dca5763f8b9d59eb72a7ab26b9d3fcfe0"
+"thermo_api_2_0_0.wire_v1.Thermo@w1.0.ron" = "7bd801dc7cc6b5d81d913744254a0a51a1c3893c97493f32df15791d5537b040"
+"thermo_api_2_0_0.wire_v2.Thermo@w2.0.ron" = "65477ac0bcf2c81bfc7bf7d451378afba2ab5f7053b489e53e403a2d2168d9f1"
+"thermo_api_2_1_0.wire_v1.Thermo@w1.1.ron" = "593f26703fac2d638db3004acaf1e94a122c9a35128ab119f0e4b90e922bf49d"
+"thermo_api_2_1_0.wire_v2.Thermo@w2.0.ron" = "6b441ca2d0f721a732b364ca6c3adad03976bb08204febd341335aa3198575cd"
+"thermo_api_2_2_0.wire_v1.Thermo@w1.2.ron" = "f16ac94afbad1b8b8a30bcb46cc09473958a6c9916d48a788bcb0f5242e6da15"
+"thermo_api_2_2_0.wire_v2.Thermo@w2.0.ron" = "7caacefdc6a69d0ca86fa160266d8b910edc62250c646e194360655439de4ed9"
+"thermo_api_2_3_0.wire_v1.Thermo@w1.2.ron" = "b2fa9630172aac3306871eb4019c5edeee6313caaf875e0e3486d88b51871060"
+"thermo_api_2_3_0.wire_v2.Thermo@w2.1.ron" = "17779ee4e1f55edfb099598239fdf259cb87c2c73df5a4ad351235317f3b1a0a"
+"thermo_api_3_0_0.wire_v1.Thermo@w1.2.ron" = "cf80192b26e2078ffffcf43f83d8d92bc46323dce471689572f35afe4a2ef960"
+"thermo_api_3_0_0.wire_v2.Thermo@w2.1.ron" = "6f482a45c585e81c876bc9d3b32e5f8cb4e15f96cce937a61b203c31ca505e5b"
+"thermo_api_3_0_0.wire_v3.Thermo@w3.0.ron" = "26e9901987cd4f1eb15d323fc04d9f49aa593d5b2cc557c59277fa1fed913797"
+"thermo_api_4_0_0.wire_v1.Thermo@w1.2.removed" = "92bd636595c60e6ffe0f8879bafaf3c59e811bf08e18a1088747205dcba7d662"
+"thermo_api_4_0_0.wire_v2.Thermo@w2.1.ron" = "1f9f20691631e094ea71d8ca9d115ef8373dc473a492f4b1e0d66248e5e76516"
+"thermo_api_4_0_0.wire_v3.Thermo@w3.0.ron" = "691f43b33c7dd0dbd9b359a48b6febfe3ccc3382fcc8ebba42b8a5ab7ffc3756"

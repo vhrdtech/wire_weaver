@@ -1,0 +1,8 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"settings_evolution_api_0_1_0.ron" = "7a43f8e149b90eb32962cd1a04593fe7f10bd4149d2f2964f4579d3fd62c940a"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.ww" = "9d3b38edc6d8af78d1ccacce7ff32fa9c69fbcb4bccd202fe828b862b52000ba"

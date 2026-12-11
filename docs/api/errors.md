@@ -9,6 +9,7 @@ handles both on the host. [Common errors](../std_library/ww_error.md) lists the 
 covers the rest:
 
 - the list of errors each item returns;
+- a device's own [[detail]] type of the common errors;
 - error crates and retries on the host;
 - `Unsupported` against `Unimplemented`;
 - where on the device a framework error came from;
@@ -95,6 +96,86 @@ then), and `ww` prints its text.
 
 Keep a crate-specific variant when a caller should act on exactly that case: `Nack` for I2C, an `UnsupportedSpeed`
 that carries the supported range.
+
+## Typed details
+
+A common error names what it refused with a [[detail]]: a text of at most 64 bytes (`Detail::text("the LEDs")`), or a
+value of a type of the device's own. A text costs its bytes on the wire and cannot be matched on the host. A typed
+detail is an enum or a struct that the host decodes, matches and prints from its doc lines, and it is shorter on the
+wire. The refusal measured below is 15 bytes with the text and 8 with a typed `Holder`.
+
+The root of the API names the type once. Every common error of every [[handler]] of the device then carries it, the
+traits of the standard library included, whose own signatures do not change:
+
+```rust
+--8<-- "tests/common_detail_api/src/lib.rs:root"
+```
+
+The type is an ordinary derived type. It has to be `Unsized`, the default kind, so that a later firmware can add a
+variant that an older host skips as unknown, and it has to implement `Debug`. A sized type does not build. Its `display`
+directive gives the text a host prints:
+
+```rust
+--8<-- "tests/common_detail_api/src/lib.rs:holder"
+```
+
+`ww api scaffold` writes the handlers with the root's detail type, `CommonError<'_, Holder>` and
+`wire_weaver::Error<'_, LedError, Holder>`. A handler refuses with `Detail::Typed(..)`, and `?` and `.into()` work as
+with a text:
+
+```rust
+--8<-- "tests/common_detail/src/lib.rs:handlers"
+```
+
+On the host the generated [[client]] decodes the detail with `typed::<Holder>()`, and its `Display` prints the variant's
+doc line. A client without the type, a [[hub]] or a forwarder, keeps the detail as bytes and passes it on unchanged;
+it prints `typed detail [10, 03]` for them.
+
+```rust
+--8<-- "tests/common_detail/src/lib.rs:client"
+```
+
+```console
+--8<-- "docs/generated/common_detail/refusal.txt"
+```
+
+The [[evolution checker]] compares the root's detail type with the snapshot like any type of the API: a variant added at
+the end is compatible, a changed one breaks.
+
+### What it costs a firmware
+
+The dispatcher writes a typed detail through one copy of `common_error` for every item of the device. The numbers below
+come from two servers of `tests/flash_budget_api`, `RefuseText` and `RefuseTyped`, whose one call is refused with
+`InUse`. Flash and the stack frames are of a Cortex-M0+ build, the instructions and the stack used of the same code on a
+Cortex-M3 under QEMU, which has no M0+ board. The two profiles are the firmware's, `fw-z` (`opt-level = "z"`) and
+`fw-3`. Both servers include the whole dispatcher, serdes and the harness, so the first row is the image of a small
+firmware, not of the refusal alone.
+
+--8<-- "docs/generated/measured/detail_commit.txt"
+
+```console
+--8<-- "docs/generated/measured/detail.txt:2:18"
+
+--8<-- "docs/generated/measured/detail.txt:39:55"
+```
+
+??? note "With `use_async = true`"
+
+    ```console
+    --8<-- "docs/generated/measured/detail.txt:20:37"
+
+    --8<-- "docs/generated/measured/detail.txt:57:74"
+    ```
+
+The typed refusal needs the same stack and 40 to 130 more instructions, and the dispatcher's own code does not grow. Its
+image is larger by 480 to 610 bytes. Most of that is `Debug`: the bridge to the dispatcher, `WriteDetail`, requires the
+detail type to implement it, so `Holder`'s `Debug::fmt` and the number formatting it calls land in flash with the first
+typed detail, 320 bytes at `fw-z`, beside the 58 of the bridge's own writer. A device that wants the smallest image and
+needs no typed detail leaves `detail = ..` out.
+
+```console
+just detail-budget
+```
 
 ## On the client: error crates and retries
 

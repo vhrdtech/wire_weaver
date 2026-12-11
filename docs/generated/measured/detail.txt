@@ -1,0 +1,74 @@
+
+fw-z, sync: a refusal with a text detail against a typed one
+  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
+                                                 text    typed typed-text
+  flash of the image (B)                        17194    17678     +484
+  flash of `process_request_bytes` (B)           2848     2848       +0
+  stack frame of `process_request_bytes` (B)      600      600       +0
+  flash of `common_error` (B)                     140      172      +32
+  stack frame of `common_error` (B)                72       72       +0
+  flash of `WriteDetail` (B)                        -       58      +58
+  stack frame of `WriteDetail` (B)                  -       16      +16
+  flash of `as_raw` (B)                             -        -       +0
+  stack frame of `as_raw` (B)                       -        -       +0
+  thumbv7m-none-eabi (Cortex-M3 under QEMU):
+                                                 text    typed typed-text
+  instructions of one refusal, warm              3194     3321     +127
+  stack used by one refusal (B)                  1240     1232       -8
+  reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5
+
+fw-z, use_async: a refusal with a text detail against a typed one
+  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
+                                                 text    typed typed-text
+  flash of the image (B)                        19218    19706     +488
+  flash of `process_request_bytes` (B)           3908     3908       +0
+  stack frame of `process_request_bytes` (B)      400      400       +0
+  flash of `common_error` (B)                     140      172      +32
+  stack frame of `common_error` (B)                72       72       +0
+  flash of `WriteDetail` (B)                        -       58      +58
+  stack frame of `WriteDetail` (B)                  -       16      +16
+  flash of `as_raw` (B)                             -        -       +0
+  stack frame of `as_raw` (B)                       -        -       +0
+  thumbv7m-none-eabi (Cortex-M3 under QEMU):
+                                                 text    typed typed-text
+  instructions of one refusal, warm              3371     3498     +127
+  stack used by one refusal (B)                  1688     1680       -8
+  future of process_request_bytes (B)             520      520       +0
+  reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5
+
+fw-3, sync: a refusal with a text detail against a typed one
+  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
+                                                 text    typed typed-text
+  flash of the image (B)                        23054    23658     +604
+  flash of `process_request_bytes` (B)           2956     2956       +0
+  stack frame of `process_request_bytes` (B)      544      544       +0
+  flash of `common_error` (B)                     152      172      +20
+  stack frame of `common_error` (B)                72       72       +0
+  flash of `WriteDetail` (B)                        2       52      +50
+  stack frame of `WriteDetail` (B)                  0       16      +16
+  flash of `as_raw` (B)                             -        -       +0
+  stack frame of `as_raw` (B)                       -        -       +0
+  thumbv7m-none-eabi (Cortex-M3 under QEMU):
+                                                 text    typed typed-text
+  instructions of one refusal, warm              2217     2260      +43
+  stack used by one refusal (B)                  1268     1268       +0
+  reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5
+
+fw-3, use_async: a refusal with a text detail against a typed one
+  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
+                                                 text    typed typed-text
+  flash of the image (B)                        25366    25978     +612
+  flash of `process_request_bytes` (B)           5816     5816       +0
+  stack frame of `process_request_bytes` (B)      416      416       +0
+  flash of `common_error` (B)                     152      172      +20
+  stack frame of `common_error` (B)                72       72       +0
+  flash of `WriteDetail` (B)                        2       52      +50
+  stack frame of `WriteDetail` (B)                  0       16      +16
+  flash of `as_raw` (B)                             -        -       +0
+  stack frame of `as_raw` (B)                       -        -       +0
+  thumbv7m-none-eabi (Cortex-M3 under QEMU):
+                                                 text    typed typed-text
+  instructions of one refusal, warm              2431     2470      +39
+  stack used by one refusal (B)                  1620     1620       +0
+  future of process_request_bytes (B)             520      520       +0
+  reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5

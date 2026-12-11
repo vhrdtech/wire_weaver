@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The book's "Typed details" section and `just detail-budget`: a typed detail takes 480 to 610 B more flash than a text, the same stack (DOC-24); see `ww_client_server`, `wire_weaver_core`.
 - `#[ww_api_root(detail = T)]`: typed handlers, clients printing the detail, checker rules (API-80); see `wire_weaver_core`, `wire_weaver_client`, `wire_weaver_evolution`.
 - Common errors carry a device's typed detail beside text; protocol wire `w3.0` (SRV-98, EVO-101); see `ww_client_server`, `ww_self`, `wire_weaver_client`.
 - Settings groups on w0 or without a wire version are refused by `ww api check` and at compile time (EVO-87, EVO-99); see `wire_weaver_evolution`, `ww_settings_derive`.

@@ -2594,6 +2594,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   identity, shared interfaces and errors. Two more per page compare calls over time (timeouts, cancel, flow control,
   large data, several items in one request) and metadata, languages, tools and maturity; `at_a_glance.md` holds
   all frameworks in two tables, and `framing.md` compares packing, splitting, time windows and priority.
+- ✅ **DOC-24 Typed common-error details in the book** — [Errors in depth](docs/api/errors.md#typed-details) shows a
+  device's detail type (API-80) from compiled includes of `tests/common_detail{,_api}`, its glossary term "detail
+  type", and the cost against a text detail from `just detail-budget` (flash and stack on Cortex-M0+, instructions on
+  M3 under QEMU, `docs/generated/measured/detail.txt`). A typed detail takes 480 to 610 B more flash, mostly the
+  detail type's `Debug` that `WriteDetail` requires, and the same stack.
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`
@@ -2601,9 +2606,6 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   figure shown as an image, with a colour or font, or without a label. `[figure_waivers]` in `book_checks.toml` lists
   the hand-drawn figures not redrawn yet and only shrinks. Done: the call path, the four generated figures, and the
   figures of the sensor, instrument and API-change chapters. Open: the remaining hand-drawn figures.
-- 📋 **DOC-24 Typed common-error details in the book** · `v0.5` — `docs/api/errors.md` shows text details only.
-  Done looks like a section on a device's detail type (API-80) from compiled includes, its glossary term, and a
-  fw_budget case comparing a refusal with a text detail and a typed one (flash, stack, instructions).
 - 📋 **DOC-23 Figures on the comparison pages** — Each page of `docs/compare/` explains in prose how the other format
   or framework differs and has no figure. Done looks like a generated figure per page where bytes differ, such as one
   message from `examples/compare_wire_formats` laid out in both formats, drawn by `book_outputs::svg::Svg` from a real

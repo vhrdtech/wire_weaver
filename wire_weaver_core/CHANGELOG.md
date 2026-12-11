@@ -7,6 +7,7 @@
 
 ### 🚀 Features
 
+- Generated servers pass a handler's common error to `common_error` as is, one copy per detail type: 80 to 90 B less flash at `fw-z` with a typed detail (API-80).
 - The generated client registers the root's detail type, so its common errors print the detail's doc line (API-80).
 - Handlers, `serve_trait` servers and the scaffold type common errors with the root's detail type (API-80).
 - `RawUnsized`, `ww_error::RawDetail` and `Infallible` map to the model; servers send common errors raw (SRV-98).

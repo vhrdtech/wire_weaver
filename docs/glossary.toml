@@ -235,6 +235,12 @@ short = "What a common error names: the resource in use, the reason it was refus
 chapter = "../std_library/ww_error/#typed-details"
 
 [[term]]
+name = "detail type"
+forms = ["detail types"]
+short = "The type of a device's typed details, named once at the root of its API with `#[ww_api_root(detail = T)]`: an evolvable enum or struct that every common error of the device carries."
+chapter = "../api/errors/#typed-details"
+
+[[term]]
 name = "device contract"
 short = "The standard traits every device should offer: firmware and board information, a unique id, user information, the log and an indication."
 chapter = "../std_library/device_info/"

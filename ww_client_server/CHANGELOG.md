@@ -30,6 +30,7 @@
 
 ### ⚠️ Breaking
 
+- `dispatch::common_error` is generic over the detail type and takes the handler's `CommonError<D>`, was `&RawCommonError`: 80 to 90 B less flash at `fw-z` with a typed detail (API-80).
 - Wire `w3.0` (`GENERATION` 3, EVO-101): `ErrorKind::Common` holds `RawCommonError`, a text or typed detail (SRV-98).
 - `MountAnswer<'r>` gains `Replied(&'r [u8])`: slot handlers return `MountAnswer<'_>`, matches add the arm (SRV-66).
 - `ErrorKind::Denied` holds an optional `reason`; without one it encodes one byte more (EVO-96, SRV-94).

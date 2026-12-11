@@ -232,6 +232,15 @@ pub fn write(dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// Writes the index of `dir` again when it keeps one, after a tool changed a file there; `Ok(true)` when it wrote
+/// one. A directory without an index stays without: [write] makes one.
+pub fn refresh(dir: &Path) -> Result<bool> {
+    if !dir.join(INDEX_FILE).is_file() {
+        return Ok(false);
+    }
+    write(dir)
+}
+
 /// How the index of `dir` differs from the directory, `Ok(None)` when it matches or there is no index.
 pub fn check(dir: &Path) -> Result<Option<Mismatch>> {
     let Some(recorded) = Index::read(dir)? else {
@@ -296,6 +305,12 @@ mod tests {
     fn a_directory_without_an_index_is_no_error() {
         let dir = scratch("no_index");
         assert_eq!(Index::read(&dir).unwrap(), None);
+        assert_eq!(check(&dir).unwrap(), None);
+        assert!(!refresh(&dir).unwrap(), "a refresh makes no index");
+        assert!(!dir.join(INDEX_FILE).exists());
+        assert!(write(&dir).unwrap());
+        fs::write(dir.join("a_0_2_0.ron"), "new").unwrap();
+        assert!(refresh(&dir).unwrap(), "a refresh keeps an index current");
         assert_eq!(check(&dir).unwrap(), None);
         fs::remove_dir_all(&dir).unwrap();
     }

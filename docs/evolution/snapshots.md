@@ -78,7 +78,8 @@ directory the crate looked in.
 A directory without an index is not an error, for example the checkout of a crate saved before the index existed.
 Only the files a build read from it are tracked there, so a file added later is seen only once something else makes
 the crate compile again. `ww api check` fails when the index doesn't match its directory, for example after a file
-was copied in by hand. Saving the snapshots again rewrites it.
+was copied in by hand, a device bundle included. Saving the snapshots again rewrites it. `ww api refresh-pins` and
+`ww api keep-superseded` keep an index current when they change a file.
 
 ## Embedding a crate's own snapshot
 

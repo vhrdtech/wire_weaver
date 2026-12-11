@@ -142,9 +142,8 @@ pub fn keep_superseded(
     // the index of the `api_snapshots/` that `dir` is in, when it keeps one (EVO-98)
     if let Some(parent) = dir.parent()
         && !written.is_empty()
-        && parent.join(ww_snapshots::index::INDEX_FILE).is_file()
     {
-        ww_snapshots::index::write(parent)
+        ww_snapshots::index::refresh(parent)
             .map_err(|e| format!("writing the index of {}: {e:#}", parent.display()))?;
     }
     Ok((written, warnings))

@@ -108,6 +108,11 @@ pub fn refresh(
         .map_err(|e| format!("{}: {e}", path.display()))?;
     if !dry_run && !refreshed.is_empty() {
         std::fs::write(&path, text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        // the index of the directory the snapshot is in, when it keeps one (EVO-98)
+        if let Some(dir) = path.parent() {
+            ww_snapshots::index::refresh(dir)
+                .map_err(|e| format!("writing the index of {}: {e:#}", dir.display()))?;
+        }
     }
     Ok(RefreshedPins {
         path,

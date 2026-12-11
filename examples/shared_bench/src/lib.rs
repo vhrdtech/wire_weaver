@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use embassy_futures::select::{Either, select};
 use shared_bench_api::{Bitrate, BusError, FrameId, Frames, Supply};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{Commander, WwClient};
@@ -204,10 +204,11 @@ pub mod api_impl {
 
 impl WireWeaverAsyncApiBackend for Server {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

@@ -22,8 +22,8 @@ use core::time::Duration;
 
 use embassy_futures::select::{Either, select};
 use thermometer_api::{Command, Gain, IndicationMode, Mode, Rate, RateError, Sample, Temperature};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
 use ww_device::{Clock, Instant, LinkConfig, MessageRx, MessageTx, Server};
 use ww_si::prefix::One;
 use ww_si::units::{Hertz, Item, Ratio, Sample as SampleUnit};
@@ -429,10 +429,11 @@ mod api_impl {
 
 impl WireWeaverAsyncApiBackend for Thermometer {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

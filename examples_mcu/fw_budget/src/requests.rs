@@ -94,6 +94,12 @@ fn qemu_requests(
     if let Some(bytes) = text.lines().find_map(|l| l.strip_prefix("future bytes=")) {
         println!("  the future of process_request_bytes: {bytes} B");
     }
+    if let Some(bytes) = text
+        .lines()
+        .find_map(|l| l.strip_prefix("serve future bytes="))
+    {
+        println!("  the future of EventBuffer::serve around it: {bytes} B");
+    }
     for c in &costs {
         let reply = text
             .lines()

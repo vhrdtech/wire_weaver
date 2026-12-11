@@ -15,7 +15,7 @@ publish = false
 empty = []
 # A method's reply the way `ww_codegen!` server code encodes it: the return value alone, then a
 # `ww_client_server::Event` around it, plus the error event every generated server has.
-reply = ["dep:ww_client_server"]
+reply = ["dep:ww_client_server", "dep:cortex-m", "dep:riscv"]
 # `reply` with `finish_for` for the return value instead of `finish` (shrink_wrap's docs/code_size.md, "Replies of
 # generated servers")
 finish_for = []
@@ -28,6 +28,14 @@ final = []
 shrink_wrap = { git = "https://github.com/romixlab/shrink_wrap", default-features = false }
 size_bench_rt = { git = "https://github.com/romixlab/shrink_wrap" }
 ww_client_server = { path = "../../../ww_client_server", default-features = false, optional = true }
+
+# The critical section portable-atomic takes wire_weaver's event lock in, on a target without compare-and-swap
+# (SRV-66): one core, nothing else runs. Linked only where a lock is taken, so a reply image doesn't change.
+[target.'cfg(target_arch = "arm")'.dependencies]
+cortex-m = { version = "0.7", features = ["critical-section-single-core"], optional = true }
+
+[target.'cfg(target_arch = "riscv32")'.dependencies]
+riscv = { version = "0.16", features = ["critical-section-single-hart"], optional = true }
 
 # As shrink_wrap's size bench (QERV softcore, 8 KB of RAM for code, data and stack)
 [profile.release]

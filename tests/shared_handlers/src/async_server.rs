@@ -216,10 +216,11 @@ impl api_impl::SharedHandlersConsts for AsyncServer {
 /// What a host runtime calls (SRV-12): the exclusive and the shared entry, from the connection's origin.
 impl WireWeaverAsyncApiBackend for AsyncServer {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

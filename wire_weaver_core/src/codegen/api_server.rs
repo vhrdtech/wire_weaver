@@ -454,6 +454,7 @@ pub fn gen_server(
     );
     let observe_methods = observe.methods(api_bundle, cx.handlers, &medium_ty, config.no_alloc);
     let not_into_mount = not_into_mount(api_bundle, api_level);
+    let mounts = has_mount_slots(api_bundle, api_level);
     let observe_arm = if observe.is_enabled() {
         let es = fixed_err_seq("OBSERVE_MALFORMED");
         // a server forwarding to the local traits opens watches with the request's call context (CLT-58)
@@ -526,7 +527,7 @@ pub fn gen_server(
     let server_struct_path = config.server_struct_path;
     let multi = cx.multi_req;
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
-        multi_req_handlers(&root_await, &cx.process_fn("root"))
+        multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
     });
     // the multi requests are behind ww_client_server's `multi`: say so instead of failing on its types
     let require_multi = maybe_quote(
@@ -542,6 +543,7 @@ pub fn gen_server(
         observe_arm: &observe_arm,
         root_await: &root_await,
         multi,
+        mounts,
     };
     let mut entries = entry_fn(&exclusive, false, false);
     entries.extend(entry_fn(&exclusive, false, true));
@@ -550,6 +552,7 @@ pub fn gen_server(
             multi_req_handlers(
                 &root_await,
                 &Ident::new("process_shared_root", Span::call_site()),
+                mounts,
             )
         });
         let es = fixed_err_seq("REQUEST_NOT_SHARED");
@@ -667,6 +670,8 @@ struct EntryParts<'a> {
     observe_arm: &'a TokenStream,
     root_await: &'a TokenStream,
     multi: bool,
+    /// The API has mount slots, whose reply is answered whole (`WrAction::Whole`).
+    mounts: bool,
 }
 
 /// The shared entries of a server without a receiver model (SRV-65): nothing is shared, `is_shared` says no to
@@ -743,7 +748,17 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
         observe_arm,
         root_await,
         multi,
+        mounts,
     } = parts;
+    // a mount slot's reply is written whole over the started one; without mount slots no handler answers whole
+    let deferred_arms = if *mounts {
+        quote! {
+            WrAction::Deferred => Ok(&[]),
+            WrAction::Whole => wr.finish_and_take(),
+        }
+    } else {
+        quote! { WrAction::Deferred | WrAction::Whole => Ok(&[]), }
+    };
     let es2 = fixed_err_seq("REQUEST_PATH_TOO_DEEP");
     let es_kind_unknown = fixed_err_seq("REQUEST_KIND_UNKNOWN");
     let (receiver, root, kind) = if shared {
@@ -881,9 +896,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
                             event_builder.finish(true, &mut wr);
                             wr.finish_and_take()
                         }
-                        WrAction::Deferred => {
-                            Ok(&[])
-                        }
+                        #deferred_arms
                         WrAction::Failed(e) => Err(e),
                     }
                 }
@@ -1499,7 +1512,11 @@ pub(crate) fn global_traits_recursive(
 ///
 /// `process_root` is the root of the tree the items go through. In the `&self` tree a `MultiWrite` is answered by
 /// each item as a kind it doesn't take.
-fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenStream {
+fn multi_req_handlers(
+    maybe_await: &TokenStream,
+    process_root: &Ident,
+    mounts: bool,
+) -> TokenStream {
     let (es_depth, es_args) = (
         fixed_err_seq("MULTI_PATH_TOO_DEEP"),
         fixed_err_seq("MULTI_ARGS"),
@@ -1508,6 +1525,18 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
         fixed_err_seq("MULTI_DEFERRED"),
         fixed_err_seq("MULTI_OVERFLOW"),
     );
+    // TODO(CLT-15): a deferred answer inside a multi request, the handler answers later with the multi request's
+    // seq, which the host doesn't expect; a mount slot refuses one before it could answer whole
+    let multi_deferred_arms = if mounts {
+        quote! {
+            WrAction::Deferred => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
+            WrAction::Whole => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
+        }
+    } else {
+        quote! {
+            WrAction::Deferred | WrAction::Whole => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
+        }
+    };
     quote! {
         RequestKind::MultiCall {
             multi_idx,
@@ -1600,9 +1629,7 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
                             in_multi: true,
                         };
                         match self.#process_root(&mut iter, &mut wr, &d, &mut cx)#maybe_await {
-                            // TODO(CLT-15): a deferred answer inside a multi request, the handler answers later with
-                            // the multi request's seq, which the host doesn't expect
-                            WrAction::Deferred => item_written(&mut wr, #es_deferred, ErrorKind::OperationNotSupported),
+                            #multi_deferred_arms
                             action => action,
                         }
                     }
@@ -1610,7 +1637,7 @@ fn multi_req_handlers(maybe_await: &TokenStream, process_root: &Ident) -> TokenS
                 };
                 let is_ok = match action {
                     WrAction::WrittenOk | WrAction::Acknowledged => true,
-                    WrAction::WrittenErr | WrAction::Deferred => false,
+                    WrAction::WrittenErr | WrAction::Deferred | WrAction::Whole => false,
                     WrAction::Failed(_) => {
                         overflow = true;
                         break;
@@ -2316,6 +2343,14 @@ fn handle_keys(
     }
 }
 
+/// Whether `api_level` or a level under it has a mount slot (SRV-76): only then may a handler answer whole
+/// (`WrAction::Whole`, a slot's reply, SRV-66), so a server without one carries no code for it.
+fn has_mount_slots(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> bool {
+    let mut patterns = vec![];
+    mount_api_patterns(api_bundle, api_level, &mut vec![], &mut patterns);
+    !patterns.is_empty()
+}
+
 /// Guard of the `Observe` arm of a server with mount slots (SRV-76): a path below a slot's `api` is the mounted API's,
 /// so the request takes the tree walk to the slot's handler, which forwards it, instead of the server's own observe
 /// table. Empty without mount slots.
@@ -2421,6 +2456,7 @@ fn handle_mount(
     let request_fn = Ident::new(&format!("{prefixed}_request"), Span::call_site());
     let es_unavailable = item_err_seq("mount", "HANDLER");
     let es_multi = item_err_seq("mount", "IN_MULTI");
+    let es_reply = item_err_seq("mount", "REPLY");
     let es_path = fixed_err_seq("LEVEL_BAD_PATH");
     let es_level = fixed_err_seq("LEVEL_NOT_SUPPORTED");
     let slot_arms = |index_chain: IndexChain| {
@@ -2459,6 +2495,9 @@ fn handle_mount(
                                 ww_err(wr, d, #es_unavailable, ErrorKindDiscriminants::Unavailable)
                             }
                             ww_client_server::mount::MountAnswer::Forwarded => WrAction::Deferred,
+                            ww_client_server::mount::MountAnswer::Replied(event) => {
+                                ww_client_server::dispatch::whole_event(wr, d, event, #es_reply)
+                            }
                         }
                     }
                     _ => ww_err(wr, d, #es_path, ErrorKindDiscriminants::BadPath),
@@ -4601,6 +4640,63 @@ mod tests {
             "{e}"
         );
         assert!(e.contains("0x9d738fa3"), "{e}");
+    }
+
+    fn server_code(api_crate: &str, root: &str) -> String {
+        let crate_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests")
+            .join(api_crate);
+        let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
+        let config = GenServerConfigRaw {
+            no_alloc: true,
+            use_async: true,
+            handler_model: HandlerModel::parse("").unwrap(),
+            receiver_model: ReceiverModel::parse("").unwrap(),
+            method_model: MethodModel::default(),
+            property_model: PropertyModel::default(),
+            const_model: ConstModel::default(),
+            server_struct_path: syn::parse_quote!(Server),
+            introspect_mode: IntrospectMode::Disabled,
+            introspect_compression: IntrospectCompression::default(),
+            multi_req: true,
+            medium: None,
+            omit: vec![],
+            observe_batch: None,
+            observe_outbox: None,
+            observe_elements: None,
+            observe_cells: vec![],
+            observe_samples: true,
+            crate_paths: crate::transform::CratePaths::default(),
+            global_paths: GlobalPaths::None,
+            async_valid_indices: false,
+            keys_stream_handlers: false,
+            observe_watches: false,
+            positioned_stream_handlers: false,
+        };
+        gen_server(&bundle, config).to_string()
+    }
+
+    /// A mount slot's reply is answered whole (SRV-66): a server without a slot carries no code for it, its `Whole`
+    /// arms join `Deferred`'s.
+    #[test]
+    fn whole_reply_only_with_mount_slots() {
+        // each arm of its own, `Deferred`'s first
+        let whole = [
+            "WrAction :: Deferred => Ok (& []) , WrAction :: Whole => wr . finish_and_take ()",
+            "WrAction :: Deferred => item_written",
+        ];
+        let joined = [
+            "WrAction :: Deferred | WrAction :: Whole => Ok (& [])",
+            "WrAction :: Deferred | WrAction :: Whole => item_written",
+        ];
+        let with_slots = server_code("mounts_api", "Tv");
+        let without = server_code("properties_api", "Properties");
+        for (whole, joined) in whole.iter().zip(joined) {
+            assert!(with_slots.contains(whole), "{whole}: {with_slots}");
+            assert!(!with_slots.contains(joined), "{joined}: {with_slots}");
+            assert!(!without.contains(whole), "{whole}: {without}");
+            assert!(without.contains(joined), "{joined}: {without}");
+        }
     }
 
     #[test]

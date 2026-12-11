@@ -48,6 +48,8 @@ The parent answers the slot's `presence` from the slot, and hands each [[request
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:handlers"
 ```
 
+`forward` sends the module's [[event]]s through `cx` and returns the module's reply as `MountAnswer::Replied`, the request's own reply. So a reply as long as the parent's message limit needs no room in `event_scratch`. The answer borrows the slot. A handler that uses the slot after the module's turn, as the wasm slot firmware does to mark the `presence` changed, calls `start_forward`, then returns `answer(forwarding)`.
+
 A blocking parent calls `forward_blocking` and `poll_blocking` instead. The parent's [[event]] loop gives the slot its turn, and marks the slot's `presence` changed when `take_changed()` says so:
 
 ```rust

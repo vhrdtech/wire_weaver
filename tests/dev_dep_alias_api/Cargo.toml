@@ -1,0 +1,26 @@
+[package]
+name = "dev_dep_alias_api"
+version = "0.1.0"
+description = "Test API whose local trait names aliased types, the crate they expand to a dev-dependency only"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[dependencies]
+alias_paths_types.workspace = true
+wire_weaver = { workspace = true, features = ["std"] }
+ww_api = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+futures-lite.workspace = true
+# only the tests name ww_si: code generated into the library must not, or its normal build fails
+ww_si = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

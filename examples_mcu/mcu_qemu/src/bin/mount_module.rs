@@ -25,7 +25,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_client_server::dispatch::{GlobalTrait, global_full_path};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
-use ww_device::mount::{Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
+use ww_device::mount::{Forwarding, Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
 
 /// The longest message in and out of the slot.
 const MSG: usize = 128;
@@ -192,22 +192,28 @@ fn into_mount<'b>(
         .request_into_mount(request, parent_has, buf)
 }
 
-/// Hand `request` to the slot as the parent's `hub_request` handler would.
+/// Hand `request` to the slot as the parent's `hub_request` handler would, and send a `Replied` reply into `sink`
+/// as the parent sends its reply.
 #[inline(never)]
 fn forward(
     slot: &mut ModuleSlot<HubModule, MSG, OUT>,
     sink: &mut Sink,
     request: &Request<'_>,
     below: &[ResourceIndex],
-) -> MountAnswer {
-    let mut cx = Context::new(request.seq.0, (), sink);
-    slot.forward_blocking(
+) -> Forwarding {
+    let mut cx = Context::new(request.seq.0, (), &mut *sink);
+    let forwarding = slot.start_forward_blocking(
         &mut cx,
         &MountRequest {
             request,
             path: below,
         },
-    )
+    );
+    if let MountAnswer::Replied(reply) = slot.answer(forwarding) {
+        sink.bytes += reply.len();
+        black_box(reply);
+    }
+    forwarding
 }
 
 #[exception]

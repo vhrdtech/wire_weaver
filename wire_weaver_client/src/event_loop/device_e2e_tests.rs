@@ -7,11 +7,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
+use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     BufReader, Error as ShrinkWrapError, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
-use wire_weaver::{EventWriter, MessageSink, WireWeaverAsyncApiBackend};
 use ww_client_server::{Event, EventKind};
 use ww_device::{DownReason, LinkConfig, LinkEvent};
 use ww_link::{RttChecksum, RttHead, RttTail};
@@ -150,10 +150,11 @@ struct Echo;
 
 impl WireWeaverAsyncApiBackend for Echo {
     type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
 
     async fn process_bytes<'a>(
         &mut self,
-        _out: &mut EventWriter<'_, impl MessageSink>,
+        _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],

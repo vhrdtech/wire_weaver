@@ -45,10 +45,11 @@ impl Tv {
         &mut self,
         cx: &mut Context<'_, impl EventOut>,
         request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
-        let answer = self.hub.forward(cx, &request).await;
+    ) -> MountAnswer<'_> {
+        // the answer borrows the slot's reply: the counters are read after the module's turn, before it
+        let forwarding = self.hub.start_forward(cx, &request).await;
         self.control.lock().unwrap().counters = self.hub.counters();
-        answer
+        self.hub.answer(forwarding)
     }
 
     fn valid_indices_root_ext(&mut self) -> ValidIndices<'_> {
@@ -68,7 +69,7 @@ impl Tv {
         _cx: &mut Context<'_, impl EventOut>,
         _index_chain: [ResourceIndex; 1],
         _request: MountRequest<'_, '_>,
-    ) -> MountAnswer {
+    ) -> MountAnswer<'_> {
         MountAnswer::Unavailable
     }
 

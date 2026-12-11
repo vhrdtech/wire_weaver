@@ -262,6 +262,14 @@ fn seen(out: &Collect) -> Vec<Seen> {
 
 type Slot = ModuleSlot<Fake, MSG, OUT>;
 
+/// [MountAnswer] after the parent sent a `Replied` reply.
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    Unavailable,
+    Forwarded,
+    Replied,
+}
+
 /// Send a request of `kind` with `seq` at `below` under the slot.
 fn send(
     slot: &mut Slot,
@@ -269,7 +277,7 @@ fn send(
     seq: u32,
     below: &[u32],
     kind: RequestKind<'_>,
-) -> MountAnswer {
+) -> Answer {
     let mut path: Vec<ResourceIndex> = API.to_vec();
     path.extend(below.iter().map(|i| ResourceIndex::new(UNib32(*i))));
     let request = Request {
@@ -283,11 +291,19 @@ fn send(
         request: &request,
         path: &path[API.len()..],
     };
-    let mut cx = Context::new(seq, (), out);
-    slot.forward_blocking(&mut cx, &mount)
+    let mut cx = Context::new(seq, (), &mut *out);
+    match slot.forward_blocking(&mut cx, &mount) {
+        MountAnswer::Unavailable => Answer::Unavailable,
+        MountAnswer::Forwarded => Answer::Forwarded,
+        // the parent sends it as the request's reply, after the events
+        MountAnswer::Replied(reply) => {
+            out.0.push((reply.to_vec(), true));
+            Answer::Replied
+        }
+    }
 }
 
-fn call(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) -> MountAnswer {
+fn call(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) -> Answer {
     send(
         slot,
         out,
@@ -309,7 +325,7 @@ fn loaded(behave: Behave) -> Slot {
 fn empty_slot_is_unavailable_and_absent() {
     let mut slot = Slot::new();
     let mut out = Collect::default();
-    assert_eq!(call(&mut slot, &mut out, 5, &[0]), MountAnswer::Unavailable);
+    assert_eq!(call(&mut slot, &mut out, 5, &[0]), Answer::Unavailable);
     assert!(out.0.is_empty());
     assert!(matches!(slot.presence(), MountPresence::Absent));
     assert!(!slot.take_changed());
@@ -343,10 +359,7 @@ fn presence_comes_from_the_model() {
 fn requests_go_in_without_the_prefix_and_events_come_out_with_it() {
     let mut slot = loaded(Behave::Echo);
     let mut out = Collect::default();
-    assert_eq!(
-        call(&mut slot, &mut out, 5, &[4, 0]),
-        MountAnswer::Forwarded
-    );
+    assert_eq!(call(&mut slot, &mut out, 5, &[4, 0]), Answer::Replied);
     assert_eq!(slot.module().unwrap().seen, [(5, vec![4, 0])]);
     assert_eq!(
         seen(&out),
@@ -405,7 +418,7 @@ fn a_failing_module_is_unloaded() {
     slot.module().unwrap().behave = Behave::Trap;
     slot.module().unwrap().later.clear();
     slot.take_changed();
-    assert_eq!(call(&mut slot, &mut out, 8, &[0]), MountAnswer::Forwarded);
+    assert_eq!(call(&mut slot, &mut out, 8, &[0]), Answer::Forwarded);
     let mut answers = seen(&out);
     answers.sort_by_key(|s| std::format!("{s:?}"));
     assert_eq!(
@@ -506,7 +519,7 @@ fn a_slot_built_in_place_serves() {
     assert_eq!(slot.counters(), ModuleCounters::default());
     assert!(slot.load(Fake::new(Behave::Echo)).unwrap().is_none());
     let mut out = Collect::default();
-    assert_eq!(call(slot, &mut out, 5, &[4, 0]), MountAnswer::Forwarded);
+    assert_eq!(call(slot, &mut out, 5, &[4, 0]), Answer::Replied);
     assert_eq!(
         seen(&out),
         [Seen::Data(vec![3, 1, 2]), Seen::Value(5, vec![4, 0])]

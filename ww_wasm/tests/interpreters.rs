@@ -97,9 +97,12 @@ fn call<M: Module>(
     };
     let mut out = Collect::default();
     let mut cx = Context::new(seq, (), &mut out);
-    // an empty slot: the parent's handler answers `Unavailable` itself
-    if slot.forward_blocking(&mut cx, &mount) == MountAnswer::Unavailable {
-        return Answer::Error("unavailable");
+    match slot.forward_blocking(&mut cx, &mount) {
+        // an empty slot: the parent's handler answers `Unavailable` itself
+        MountAnswer::Unavailable => return Answer::Error("unavailable"),
+        // the parent sends it as the request's reply
+        MountAnswer::Replied(reply) => out.0.push(reply.to_vec()),
+        MountAnswer::Forwarded => {}
     }
     slot.poll_blocking(&mut out);
     let [answer] = out.0.as_slice() else {

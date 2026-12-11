@@ -92,6 +92,14 @@ async fn main(_spawner: embassy_executor::Spawner) {
     blinky_device::serve(&mut server, &mut blinky, core::future::pending()).await
 }
 
+// Checked on thumbv6m, without compare-and-swap (SRV-66): a server's future holding the event queue stays `Send`, so
+// a deadline task may run it from an interrupt executor's `SendSpawner`.
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<&wire_weaver::EventBuffer<'static>>();
+    send::<wire_weaver::EventQueue<'static>>();
+};
+
 #[exception]
 unsafe fn DefaultHandler(irqn: i16) {
     nucleo_board::unhandled_irq(irqn);

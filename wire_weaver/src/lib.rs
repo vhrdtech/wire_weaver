@@ -33,10 +33,12 @@ pub use call_context::{
     TraceFlags, TraceId, Uid,
 };
 pub use context::{
-    BlockingEventOut, BlockingMessageSink, Context, EventOut, EventQueue, EventWriter, MessageSink,
-    ReplyTo, SendError,
+    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
+    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, SendError,
+    SerializedEvent,
 };
 pub use disconnect_reason::DisconnectReason;
+pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 pub use priority::Priority;
 pub use rpc::{Failure, GetResult, IntoOutput, RpcResult, SetResult, Unimplemented};
 pub use shrink_wrap;
@@ -68,8 +70,9 @@ pub mod prelude {
     pub use crate::valid_indices::ValidIndicesOwned;
     pub use crate::ww_unimplemented;
     pub use crate::{
-        BlockingEventOut, BlockingMessageSink, CallContext, Context, EventOut, EventQueue,
-        EventWriter, MessageSink, Priority, ReplyTo, SendError, WireWeaverApiBackend,
+        BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink,
+        CallContext, Context, EventBuffer, EventOut, EventQueue, EventWriter, MessageSink,
+        Priority, ReplyTo, SendError, SerializedEvent, WireWeaverApiBackend,
         WireWeaverAsyncApiBackend, WireWeaverSharedApiBackend,
     };
     pub use ww_api::prelude::*;
@@ -77,17 +80,24 @@ pub mod prelude {
 
 /// Async server backend, glue between a device event loop (e.g., `ww_device::Server`) and a generated server.
 ///
-/// Usually forwards to the generated `process_request_bytes`, directly if it was generated with
-/// `use_async = true`, or through [EventWriter::queued] otherwise.
+/// Forwards to the generated `process_request_bytes`: `.await`ed for a server generated with `use_async = true`,
+/// called as it is otherwise.
 pub trait WireWeaverAsyncApiBackend {
     /// Medium type passed to handlers in [Context], must match `ww_codegen!(.., medium = "..")`, `()` by default.
     type Medium: Copy;
+    /// The lock of the [EventQueue] the server's handlers send to, held for a few instructions per event:
+    /// [NoopRawMutex] for a server run in thread mode, [CriticalSectionRawMutex] when its future must be `Send` (an
+    /// interrupt executor's `SendSpawner`, a host runtime).
+    type Lock: RawMutex;
 
-    /// Deserialize request and process it. Events sent by handlers go to `out`, the reply is serialized into
-    /// `scratch` and returned (empty if there is nothing to send back).
+    /// Deserialize request and process it. Events sent by handlers go through `out`, the reply is serialized
+    /// into `scratch` and returned (empty if there is nothing to send back). The caller runs the returned future in
+    /// [EventBuffer::serve], which sends the events into the medium while the handlers run, all before the reply.
+    /// `out` is the same type for every medium, so the dispatcher is compiled once however many media a firmware
+    /// serves (SRV-66).
     fn process_bytes<'a>(
         &mut self,
-        out: &mut EventWriter<'_, impl MessageSink>,
+        out: &mut EventQueue<'_, Self::Lock>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
@@ -150,11 +160,13 @@ pub trait WireWeaverApiBackend {
     /// Medium type passed to handlers in [Context], must match `ww_codegen!(.., medium = "..")`, `()` by default.
     type Medium: Copy;
 
-    /// Deserialize request and process it. Events sent by handlers go to `out`, the reply is serialized into
-    /// `scratch` and returned (empty if there is nothing to send back).
+    /// Deserialize request and process it. Events sent by handlers go through `out`, the reply is serialized
+    /// into `scratch` and returned (empty if there is nothing to send back). With `out` from
+    /// [EventBuffer::with_blocking_sink] each event reaches the medium as it is written, before the reply; see
+    /// [WireWeaverAsyncApiBackend::process_bytes].
     fn process_bytes<'a>(
         &mut self,
-        out: &mut impl BlockingEventOut,
+        out: &mut BlockingEventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
         scratch: &'a mut [u8],

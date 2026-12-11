@@ -1,11 +1,11 @@
 //! Shared body of the `qemu-media-*` bins: is an async generated server instantiated once per medium? One backend
 //! (the `flash_budget_api::Typed16` server of the flash budget, TEST-30) served by one `ww_device::Server`, or by two
-//! of different `Tx` types (a firmware serving USB and CAN), each passing `EventWriter<Sink<Tx, C>>` to the
-//! dispatcher; `one_queued` and `two_queued` give the dispatcher one concrete [EventQueue] for every medium and drains it into the
-//! medium's sink afterwards. The media are stand-ins with bodies of their own ([distinct]), so their code is not
-//! merged; requests and readiness are opaque ([black_box]), so every arm of the dispatcher stays in the ELF.
+//! of different `Tx` types (a firmware serving USB and CAN). Each server passes the same `EventQueue` type to the
+//! dispatcher and drains it into its medium while the dispatcher runs, so the dispatcher is compiled once (SRV-66). The media are
+//! stand-ins with bodies of their own (`distinct!`), so their code is not merged; requests and readiness are opaque
+//! ([black_box]), so every arm of the dispatcher stays in the ELF.
 //!
-//! Built with `--features media`; the note `prj/P2401-wireweaver/design/dispatch-per-medium.md` has the sizes.
+//! Built with `--features media`; `FEATURES.md` SRV-66 has the sizes.
 
 #![allow(dead_code)]
 
@@ -14,8 +14,6 @@ use core::hint::black_box;
 use core::pin::pin;
 use core::task::{Poll, Waker};
 
-use wire_weaver::prelude::ShrinkWrapError;
-use wire_weaver::{EventOut, MessageSink, Priority, SendError};
 use ww_device::{Clock, Instant, MessageRx, MessageTx};
 
 /// The medium tag of every handler's `Context`, the same type in every bin.
@@ -111,81 +109,15 @@ impl Clock for StandInClock {
     }
 }
 
-const PLAIN_EVENT: u8 = 0xFF;
-const HEADER_LEN: usize = 5;
-
-/// The proposed fix: events sent while one request is handled, serialized one after another into the event scratch
-/// (a `u32` length and the reply's priority level, or [PLAIN_EVENT], before each), sent by [drain](Self::drain)
-/// after the dispatcher returns. The dispatcher sees this one type for every medium.
-pub struct EventQueue<'b> {
-    buf: &'b mut [u8],
-    len: usize,
-}
-
-impl<'b> EventQueue<'b> {
-    pub fn new(buf: &'b mut [u8]) -> Self {
-        EventQueue { buf, len: 0 }
-    }
-
-    fn push<F>(&mut self, tag: u8, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
-        let Some((header, free)) = self.buf[self.len..].split_first_chunk_mut::<HEADER_LEN>()
-        else {
-            return Err(SendError::Serialize(
-                ShrinkWrapError::OutOfBoundsWriteRawSlice,
-            ));
-        };
-        let message_len = ser(free)?;
-        header[..4].copy_from_slice(&(message_len as u32).to_le_bytes());
-        header[4] = tag;
-        self.len += HEADER_LEN + message_len;
-        Ok(())
-    }
-
-    /// Send the queued events to `sink`, in order, replies with their priority.
-    pub async fn drain(&self, sink: &mut impl MessageSink) {
-        let mut rest = &self.buf[..self.len];
-        while let Some((header, tail)) = rest.split_first_chunk::<HEADER_LEN>() {
-            let len = u32::from_le_bytes([header[0], header[1], header[2], header[3]]) as usize;
-            let Some((message, tail)) = tail.split_at_checked(len) else {
-                return;
-            };
-            rest = tail;
-            _ = match header[4] {
-                PLAIN_EVENT => sink.send(message).await,
-                level => sink.send_reply(message, Priority::saturating(level)).await,
-            };
-        }
-    }
-}
-
-impl EventOut for EventQueue<'_> {
-    async fn send_with<F>(&mut self, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
-        self.push(PLAIN_EVENT, ser)
-    }
-
-    async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
-    where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
-    {
-        self.push(priority.level(), ser)
-    }
-}
-
 /// The server struct, `ww_codegen!` for `flash_budget_api::Typed16` with `medium = Medium`, its handlers, the
-/// backend, and `main` serving `$media` (`one`, `two`, `one_queued` or `two_queued`).
+/// backend, and `main` serving `$media` (`one` or `two`).
 macro_rules! media_server {
     ($media:ident) => {
         use cortex_m_rt::entry;
         use cortex_m_semihosting::debug;
         use wire_weaver::prelude::ShrinkWrapError;
         use wire_weaver::prelude::*;
-        use wire_weaver::{MessageSink, WireWeaverAsyncApiBackend};
+        use wire_weaver::WireWeaverAsyncApiBackend;
         use ww_device::{LinkConfig, Server};
         use $crate::flash_budget::Out;
         use $crate::media::*;
@@ -232,15 +164,16 @@ macro_rules! media_server {
 
         impl WireWeaverAsyncApiBackend for ServerState {
             type Medium = Medium;
+            type Lock = wire_weaver::NoopRawMutex;
 
             async fn process_bytes<'a>(
                 &mut self,
-                out: &mut EventWriter<'_, impl MessageSink>,
+                out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
                 medium: Medium,
                 data: &[u8],
                 scratch: &'a mut [u8],
             ) -> Result<&'a [u8], ShrinkWrapError> {
-                media_server!(@process $media, self, out, medium, data, scratch)
+                self.process_request_bytes(data, scratch, out, medium).await
             }
 
             fn version(&self) -> FullVersion<'_> {
@@ -292,24 +225,7 @@ macro_rules! media_server {
         }
     };
 
-    (@process one, $s:ident, $out:ident, $medium:ident, $data:ident, $scratch:ident) => {
-        $s.process_request_bytes($data, $scratch, $out, $medium).await
-    };
-    (@process two, $s:ident, $out:ident, $medium:ident, $data:ident, $scratch:ident) => {
-        $s.process_request_bytes($data, $scratch, $out, $medium).await
-    };
-    (@process one_queued, $s:ident, $out:ident, $medium:ident, $data:ident, $scratch:ident) => {
-        media_server!(@process two_queued, $s, $out, $medium, $data, $scratch)
-    };
-    (@process two_queued, $s:ident, $out:ident, $medium:ident, $data:ident, $scratch:ident) => {{
-        let mut queue = $crate::media::EventQueue::new(&mut *$out.scratch);
-        let r = $s.process_request_bytes($data, $scratch, &mut queue, $medium).await;
-        queue.drain(&mut $out.sink).await;
-        r
-    }};
-
     (@more_media one, $backend:ident, $scratch:ident, $events:ident, $can:ident) => {};
-    (@more_media one_queued, $backend:ident, $scratch:ident, $events:ident, $can:ident) => {};
     (@more_media $two:ident, $backend:ident, $scratch:ident, $events:ident, $can:ident) => {
         let (mut $scratch, mut $events) = ([0u8; 256], [0u8; 256]);
         let mut $can = Server::new(
@@ -324,7 +240,6 @@ macro_rules! media_server {
     };
 
     (@serve_more one, $backend:ident, $can:ident) => {};
-    (@serve_more one_queued, $backend:ident, $can:ident) => {};
     (@serve_more $two:ident, $backend:ident, $can:ident) => {
         serve(&mut $can, &mut $backend);
     };

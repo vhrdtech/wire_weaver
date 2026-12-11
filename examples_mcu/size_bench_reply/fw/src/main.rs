@@ -6,6 +6,11 @@
 #![no_std]
 #![no_main]
 
+// the critical section implementation, for portable-atomic (see Cargo.toml)
+#[cfg(all(feature = "reply", target_arch = "arm"))]
+use cortex_m as _;
+#[cfg(all(feature = "reply", target_arch = "riscv32"))]
+use riscv as _;
 use shrink_wrap::prelude::*;
 #[cfg(feature = "reply")]
 use size_bench_rt::{sink, src};

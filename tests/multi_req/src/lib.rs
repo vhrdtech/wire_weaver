@@ -694,7 +694,9 @@ mod tests {
                 }
             }
             for b in variants {
-                let mut out = wire_weaver::EventQueue::new(&mut events);
+                let buffer =
+                    wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut events);
+                let mut out = buffer.queue();
                 let _ = server.process_request_bytes(&b, &mut scratch, &mut out, ());
                 n += 1;
             }
@@ -731,7 +733,9 @@ mod tests {
                     for v in [0x00, 0xff, 0x55, 0xaa] {
                         let mut b = bytes.clone();
                         b[i] = v;
-                        let mut out = wire_weaver::EventQueue::new(&mut events);
+                        let buffer =
+                            wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut events);
+                        let mut out = buffer.queue();
                         let _ = server.process_request_bytes(&b, &mut scratch, &mut out, ());
                     }
                 }

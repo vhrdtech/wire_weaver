@@ -1076,7 +1076,8 @@ mod tests {
         let req = req.to_ww_bytes(&mut buf).unwrap().to_vec();
         let mut scratch = [0u8; 256];
         let mut queue_buf = [0u8; 256];
-        let mut queue = wire_weaver::EventQueue::new(&mut queue_buf);
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
+        let mut queue = buffer.queue();
         let reply = server
             .process_request_bytes(&req, &mut scratch, &mut queue, ())
             .unwrap();
@@ -1090,7 +1091,8 @@ mod tests {
         server
             .poll_properties(&mut queue, (), 0, &mut data)
             .unwrap();
-        let events: Vec<_> = queue.iter().map(|e| e.to_vec()).collect();
+        let mut events = vec![];
+        buffer.for_each(|e| events.push(e.bytes().to_vec()));
         assert_eq!(events.len(), 1);
         let Ok(EventKind::PropertyUpdate { data, .. }) =
             Event::from_ww_bytes(&events[0]).unwrap().result
@@ -1139,8 +1141,9 @@ mod tests {
             server.observe.reset();
             let mut scratch = vec![0u8; len];
             let mut queue_buf = [0u8; 256];
-            let mut queue = wire_weaver::EventQueue::new(&mut queue_buf);
-            let ok = match server.process_request_bytes(&req, &mut scratch, &mut queue, ()) {
+            let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
+            let ok = match server.process_request_bytes(&req, &mut scratch, &mut buffer.queue(), ())
+            {
                 Ok(reply) => matches!(
                     Event::from_ww_bytes(reply).map(|e| e.result),
                     Ok(Ok(EventKind::Value { .. }))

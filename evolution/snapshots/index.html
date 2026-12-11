@@ -7969,6 +7969,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-index-of-a-snapshots-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The index of a snapshots directory
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#embedding-a-crates-own-snapshot" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14881,6 +14892,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-index-of-a-snapshots-directory" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The index of a snapshots directory
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#embedding-a-crates-own-snapshot" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15218,6 +15240,21 @@ root's file follows a few rules:</p>
   replaces the file of the <a aria-describedby="vz-card-term-crate-version-21cac2" class="vz-ref vz-term" data-vz-card="vz-card-term-crate-version-21cac2" href="/glossary/#term-crate-version">crate version</a> without a bump.</li>
 </ul>
 <p>When you check a root's file by itself, or give it to <code>--against</code>, the checker compares it with that root alone.</p>
+<h2 id="the-index-of-a-snapshots-directory">The index of a snapshots directory<a class="headerlink" href="#the-index-of-a-snapshots-directory" title="Permanent link">&para;</a></h2>
+<p><code>ww api save</code> also writes <code>api_snapshots/index.toml</code>. It lists every file of the directory, subdirectories included,
+with its <abbr title="Secure Hash Algorithm">SHA</abbr>-256. No reader takes it for a snapshot: snapshots end in <code>.ron</code>, <code>.removed</code>, <code>.ww</code> or <code>.swb</code>, and the
+index is the only <code>.toml</code> file there. Its first field, <code>index_format</code>, says which layout it has. A tool that reads
+another format refuses it and asks for <code>ww api save</code> again.</p>
+<p>The index exists for builds. Codegen (<code>ww_codegen!</code>) and <code>snapshot_set!()</code> read snapshots while a crate compiles.
+They make the crate depend on each snapshot file they read, and on the index of every directory they looked in,
+including one where they found nothing. Cargo then compiles the crate again when one of these files changes or
+disappears. Saving a new snapshot rewrites the index, so the next compile also sees a snapshot that is new in a
+directory the crate looked in.</p>
+<p>A directory without an index is not an error, for example the checkout of a crate saved before the index existed.
+Only the files a build read from it are tracked there, so a file added later is seen only once something else makes
+the crate compile again. <code>ww api check</code> fails when the index doesn't match its directory, for example after a file
+was copied in by hand, a device bundle included. Saving the snapshots again rewrites it. <code>ww api refresh-pins</code> and
+<code>ww api keep-superseded</code> keep an index current when they change a file.</p>
 <h2 id="embedding-a-crates-own-snapshot">Embedding a crate's own snapshot<a class="headerlink" href="#embedding-a-crates-own-snapshot" title="Permanent link">&para;</a></h2>
 <p>Some values travel with their description. A log file can carry the bundle of the types it holds, and a reader can
 decode a message without the crate that defines it. The writer then needs its own crate's bundle as
@@ -15382,8 +15419,9 @@ which the expression names. <code>snapshot_set!(siblings_of = "ww_std_cli")</cod
 top of the repository that package comes from. <code>ww</code> uses it to embed the whole <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>, also the crates
 no command depends on.</p>
 <p>The macro runs inside rustc, so it reads the lock that the build uses, checked against the crates Cargo compiled. That
-holds also when the application is a git dependency of another workspace. The crate compiles again when the lock or a
-file it read changes. A snapshot file added to a crate already in the set is seen at the next compile.</p>
+holds also when the application is a git dependency of another workspace. The crate compiles again when the lock, a
+file it read or the <a href="#the-index-of-a-snapshots-directory">index</a> of a crate's <code>api_snapshots/</code> changes, so a snapshot
+saved into a crate already in the set is seen at the next compile.</p>
 <p>The embedded set is the first source of the process-wide resolver, <code>ww_snapshots::Resolver::global()</code>, which
 <code>wire_weaver_client</code> and everything on it use. Every crate of the process sees a set that one crate embedded.</p>
 <h2 id="the-opaque-value">The opaque value<a class="headerlink" href="#the-opaque-value" title="Permanent link">&para;</a></h2>
@@ -15495,7 +15533,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796974262">wire_weaver 0.7.0 · 0f5267e · built 2026-12-11 07:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796984024">wire_weaver 0.7.0 · fe2b99b · built 2026-12-11 10:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

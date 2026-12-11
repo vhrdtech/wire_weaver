@@ -30,6 +30,22 @@ impl DetailRenderer {
         DetailRenderer(Arc::new(f))
     }
 
+    /// The renderer of the detail type `bundle` declares (`ApiBundle::detail`), read through introspection data: the
+    /// variant's doc line, with a nested enum field by its own (the variant's name where the bundle has no docs).
+    /// `None` when the bundle declares none.
+    pub fn from_bundle(bundle: &Arc<ww_self::ApiBundleOwned>) -> Option<Self> {
+        let ty = bundle.detail.clone()?;
+        let bundle = bundle.clone();
+        Some(Self::new(move |raw| {
+            let value = ww_self::ValueOwned::des_shrink_wrap_dyn(&raw.0, &ty, &bundle).ok()?;
+            // a device sending its introspection data without docs has no doc lines: the variant's name then
+            value.doc_message(&ty, &bundle).or(match value {
+                ww_self::ValueOwned::Enum { variant, .. } => Some(variant),
+                _ => None,
+            })
+        }))
+    }
+
     /// The text of `raw`, `None` when the bytes are not a detail this renderer reads.
     pub fn render(&self, raw: &RawDetailOwned) -> Option<String> {
         (self.0)(raw)
@@ -46,19 +62,49 @@ impl Debug for DetailRenderer {
 /// a mounted API's at its slot (CLT-84). Shared by a Commander, its clones and views, and the event loop.
 #[derive(Debug, Default)]
 pub struct DetailRenderers {
-    /// `None`: the API at that prefix has no renderer, and doesn't take a shorter prefix's either.
-    by_prefix: RwLock<Vec<(Vec<ResourceIndex>, Option<DetailRenderer>)>>,
+    /// An API at a prefix with no renderer doesn't take a shorter prefix's either.
+    by_prefix: RwLock<Vec<(Vec<ResourceIndex>, Renderers)>>,
+}
+
+/// The renderers of one API: the client's, made at build time, wins over the one read from the device's introspection
+/// data (CLT-93).
+#[derive(Debug, Default)]
+struct Renderers {
+    client: Option<DetailRenderer>,
+    device: Option<DetailRenderer>,
+}
+
+impl Renderers {
+    fn get(&self) -> Option<DetailRenderer> {
+        self.client.clone().or_else(|| self.device.clone())
+    }
 }
 
 impl DetailRenderers {
     /// Renders the details of requests under `prefix` with `renderer`, or shows their bytes when `None`.
     pub(crate) fn set(&self, prefix: &[ResourceIndex], renderer: Option<DetailRenderer>) {
+        self.update(prefix, |r| r.client = renderer);
+    }
+
+    /// Renders the details of requests under `prefix` with `renderer`, read from the introspection data of the API
+    /// there, unless the client has its own ([Self::set]).
+    pub(crate) fn set_device(&self, prefix: &[ResourceIndex], renderer: Option<DetailRenderer>) {
+        self.update(prefix, |r| r.device = renderer);
+    }
+
+    fn update(&self, prefix: &[ResourceIndex], change: impl FnOnce(&mut Renderers)) {
         let mut by_prefix = self
             .by_prefix
             .write()
             .expect("a renderer lookup does not panic");
-        by_prefix.retain(|(p, _)| p != prefix);
-        by_prefix.push((prefix.to_vec(), renderer));
+        match by_prefix.iter_mut().find(|(p, _)| p == prefix) {
+            Some((_, r)) => change(r),
+            None => {
+                let mut r = Renderers::default();
+                change(&mut r);
+                by_prefix.push((prefix.to_vec(), r));
+            }
+        }
     }
 
     /// Whether any API of the connection has a renderer: without one, requests are not looked up.
@@ -67,7 +113,7 @@ impl DetailRenderers {
             .read()
             .expect("a renderer registration does not panic")
             .iter()
-            .any(|(_, r)| r.is_some())
+            .any(|(_, r)| r.get().is_some())
     }
 
     /// The renderer of a request on `path`: the longest prefix's. A trait path (API-20) is the connected device's.
@@ -81,7 +127,7 @@ impl DetailRenderers {
                 .iter()
                 .filter(|(p, _)| under(p))
                 .max_by_key(|(p, _)| p.len())
-                .and_then(|(_, r)| r.clone())
+                .and_then(|(_, r)| r.get())
         };
         match path {
             PathKind::Absolute { path } => longest(&|prefix| {
@@ -153,6 +199,11 @@ impl CommonReply {
     /// The protocol's error the common error came in.
     pub fn to_remote(&self) -> ErrorOwned {
         ErrorOwned::new(self.err_seq, ErrorKindOwned::Common(self.common.clone()))
+    }
+
+    /// The common error for a local trait's light error, with the text of its detail (CLT-93).
+    pub fn to_call(&self) -> wire_weaver::call::CommonCall {
+        wire_weaver::call::CommonCall::rendered(self.common.clone(), self.to_string())
     }
 
     /// The common error alone.

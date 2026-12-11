@@ -29,6 +29,20 @@ pub mod server {
             }
         }
 
+        fn claim(
+            &mut self,
+            _cx: &mut Context<'_, impl BlockingEventOut>,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, LedError, Holder>>> {
+            Ready(Err(held().into()))
+        }
+
+        fn claim_all(
+            &mut self,
+            _cx: &mut Context<'_, impl BlockingEventOut>,
+        ) -> RpcResult<Result<(), CommonError<'_, Holder>>> {
+            Ready(Err(held()))
+        }
+
         fn led_toggle(
             &mut self,
             _cx: &mut Context<'_, impl BlockingEventOut>,
@@ -40,7 +54,7 @@ pub mod server {
     pub mod api_impl {
         wire_weaver::ww_codegen!(
             common_detail_api :: Board for super::Server,
-            server = true, no_alloc = true, use_async = false,
+            server = true, no_alloc = true, use_async = false, introspect = "with_docs", multi_req = true,
             method_model = "_=immediate",
             property_model = "_=get_set",
         );
@@ -138,6 +152,79 @@ mod tests {
                 .starts_with("Remote device returned In use by the LEDs (common error at "),
             "{e}"
         );
+    }
+
+    /// The items of a multi request print the detail as a single call does (CLT-93), as does the light error of a
+    /// local trait made from the call's.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn multi_request_items_and_light_errors_render_the_detail() {
+        use wire_weaver_client::MultiCall;
+        let device = start("common_detail/multi");
+        let client = Client::config(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let (set, toggle) = (client.claim(), client.claim_all())
+            .multi_call()
+            .await
+            .unwrap();
+        let CallError::Common(reply) = set.unwrap_err() else {
+            panic!("expected CallError::Common");
+        };
+        assert_eq!(reply.to_string(), "In use by the LEDs");
+        let e = toggle.unwrap_err();
+        assert!(e.to_string().starts_with("Remote device returned In use by the LEDs"), "{e}");
+
+        let light: wire_weaver::call::Error = e.into();
+        assert_eq!(light.to_string(), "In use by the LEDs");
+        let light: wire_weaver::call::CallError<u8> = CallError::Common(reply).into();
+        assert_eq!(light.to_string(), "In use by the LEDs");
+    }
+
+    /// A dynamic client knows the device's detail type from its introspection data only (CLT-93): it prints the same
+    /// text, for a method with an error type of its own, one without, and a multi request's items.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn dynamic_client_renders_the_detail() {
+        use wire_weaver_client::{DynClient, DynResource};
+        use wire_weaver_client::ww_self::ValueOwned;
+        let device = start("common_detail/dynamic");
+        let client = DynClient::from_config(
+            ClientConfig::new()
+                .in_process_path(device.path())
+                .resolver(tests_common::resolver())
+                .clock_sync(false),
+        )
+        .connect()
+        .await
+        .expect("connect");
+        let bundle = client.device_introspect().expect("introspection").api_bundle;
+        assert!(bundle.detail.is_some(), "the device declares its detail type");
+        let led = DynResource::root(bundle).child("led").expect("led");
+
+        let toggle = led.child("toggle").expect("toggle");
+        let e = toggle.call(client.cmd(), &[]).await.unwrap_err();
+        assert!(
+            e.to_string()
+                .starts_with("Remote device returned In use by the LEDs (common error at "),
+            "{e}"
+        );
+        let wire_weaver_client::Error::Common(reply) = &e else {
+            panic!("expected Error::Common, got {e:?}");
+        };
+        assert_eq!(reply.typed::<Holder>().unwrap(), held());
+
+        let set = led.child("set").expect("set");
+        set.call(client.cmd(), &[ValueOwned::Bool(false)])
+            .await
+            .unwrap();
+        let e = set
+            .call(client.cmd(), &[ValueOwned::Bool(true)])
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("In use by the LEDs"), "{e}");
     }
 
     /// The scaffold types a handler's error with the root's detail type: the trait's own error type, with common

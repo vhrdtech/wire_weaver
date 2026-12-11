@@ -199,6 +199,54 @@ impl Display for ErrorKind {
     }
 }
 
+/// A common error the callee answered with (`ww_error::CommonError`), and the text of its typed detail when the
+/// caller's client could read it with the callee's detail type (API-80, CLT-93).
+///
+/// `Display` is the text a generated or dynamic client prints, `In use by the LEDs`; without the text the detail is
+/// shown as its bytes. [Self::common] is the error as it came, and `typed::<D>()` on it reads the detail.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CommonCall {
+    common: RawCommonErrorOwned,
+    text: Option<String>,
+}
+
+impl CommonCall {
+    /// A common error with the text its typed detail renders as, the whole error's `Display`.
+    pub fn rendered(common: RawCommonErrorOwned, text: String) -> Self {
+        CommonCall {
+            common,
+            text: Some(text),
+        }
+    }
+
+    /// The common error as the callee sent it, a typed detail as its bytes.
+    pub fn common(&self) -> &RawCommonErrorOwned {
+        &self.common
+    }
+
+    pub fn into_common(self) -> RawCommonErrorOwned {
+        self.common
+    }
+}
+
+impl From<RawCommonErrorOwned> for CommonCall {
+    /// A common error whose detail has no text: shown as its bytes.
+    fn from(common: RawCommonErrorOwned) -> Self {
+        CommonCall { common, text: None }
+    }
+}
+
+impl Display for CommonCall {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match &self.text {
+            Some(text) => f.write_str(text),
+            None => Display::fmt(&self.common, f),
+        }
+    }
+}
+
+impl std::error::Error for CommonCall {}
+
 /// A call failed on its way, or the callee couldn't serve it: an [ErrorKind] and what caused it.
 ///
 /// `Display` is the cause's text where there is one (`'gpio[].set_high' is not implemented by the connected
@@ -267,9 +315,10 @@ impl Error {
     }
 
     /// A common error the callee answered with: its kind through [ErrorKind::of_common], the error as the cause. A
-    /// typed detail is its bytes (`CommonErrorOwned::to_raw` makes them).
-    pub fn common(e: RawCommonErrorOwned) -> Self {
-        Self::new(ErrorKind::of_common(&e), e)
+    /// typed detail is its bytes (`CommonErrorOwned::to_raw` makes them), or [CommonCall::rendered] has its text.
+    pub fn common(e: impl Into<CommonCall>) -> Self {
+        let e = e.into();
+        Self::new(ErrorKind::of_common(e.common()), e)
     }
 
     /// The common error the callee answered with, for an error made by [Error::common] or converted from a
@@ -277,7 +326,13 @@ impl Error {
     pub fn common_error(&self) -> Option<&RawCommonErrorOwned> {
         self.source
             .as_deref()
-            .and_then(|s| s.downcast_ref::<RawCommonErrorOwned>())
+            .and_then(|s| s.downcast_ref::<CommonCall>())
+            .map(CommonCall::common)
+    }
+
+    /// The common error with the text of its typed detail, see [CommonCall].
+    pub fn common_call(&self) -> Option<&CommonCall> {
+        self.source.as_deref()?.downcast_ref::<CommonCall>()
     }
 
     /// Which message was over the link's limit, how long and the limit, for [ErrorKind::MessageTooBig].
@@ -351,8 +406,9 @@ pub enum CallError<E> {
     /// The callee answered with the API's error: the `Err(e)` of the method (or of the property write).
     Api(E),
     /// The callee answered with a common error (`ww_error::CommonError`): [kind](CallError::kind) is what it folds
-    /// into ([ErrorKind::of_common]). A typed detail is its bytes: `typed::<D>()` reads it.
-    Common(RawCommonErrorOwned),
+    /// into ([ErrorKind::of_common]). A typed detail is its bytes, with its text when the client could read it
+    /// ([CommonCall]): `typed::<D>()` on [CommonCall::common] reads it.
+    Common(CommonCall),
     /// [ErrorKind::Unimplemented]
     Unimplemented(Option<Source>),
     /// [ErrorKind::Denied]
@@ -385,7 +441,7 @@ impl<E> CallError<E> {
     /// The common error the callee answered with; `typed::<D>()` on it reads a typed detail.
     pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
-            CallError::Common(c) => Some(c),
+            CallError::Common(c) => Some(c.common()),
             _ => None,
         }
     }
@@ -396,7 +452,7 @@ impl<E> CallError<E> {
     pub fn kind(&self) -> Option<ErrorKind> {
         Some(match self {
             CallError::Api(_) => return None,
-            CallError::Common(c) => ErrorKind::of_common(c),
+            CallError::Common(c) => ErrorKind::of_common(c.common()),
             CallError::Unimplemented(_) => ErrorKind::Unimplemented,
             CallError::Denied(_) => ErrorKind::Denied,
             CallError::Unavailable(_) => ErrorKind::Unavailable,
@@ -466,7 +522,7 @@ impl<E> CallError<E> {
 /// [CallError::Common] again.
 impl<E> From<Error> for CallError<E> {
     fn from(e: Error) -> Self {
-        if let Some(c) = e.common_error() {
+        if let Some(c) = e.common_call() {
             return CallError::Common(c.clone());
         }
         let s = e.source;
@@ -585,13 +641,13 @@ mod tests {
 
     #[test]
     fn common_errors_fold_into_kinds() {
-        let busy: CallError<u8> = CallError::Common(CommonErrorOwned::Busy);
+        let busy: CallError<u8> = CallError::Common(CommonErrorOwned::Busy.into());
         assert_eq!(busy.kind(), Some(ErrorKind::Overloaded));
-        assert!(CallError::<u8>::Common(CommonErrorOwned::Unsupported).is_unimplemented());
+        assert!(CallError::<u8>::Common(CommonErrorOwned::Unsupported.into()).is_unimplemented());
         let in_use = CommonErrorOwned::InUse {
             by: ww_api::ww_error::DetailOwned::text("USART2"),
         };
-        let e: CallError<u8> = CallError::Common(in_use.clone());
+        let e: CallError<u8> = CallError::Common(in_use.clone().into());
         assert_eq!(e.kind(), Some(ErrorKind::Common));
         assert_eq!(e.to_string(), "In use by USART2");
         assert_eq!(format!("{e:?}"), format!("Common({in_use:?})"));

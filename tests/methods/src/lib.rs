@@ -1155,7 +1155,7 @@ mod tests {
         assert_eq!(r[0].as_ref().unwrap(), &2);
         assert_eq!(r[1].as_ref().unwrap(), &2);
         assert!(
-            matches!(&r[2], Err(e) if matches!(e.kind, ErrorKindOwned::BadIndex)),
+            matches!(&r[2], Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::BadIndex)),
             "{r:?}"
         );
     }

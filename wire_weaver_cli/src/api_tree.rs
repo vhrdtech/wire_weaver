@@ -38,6 +38,7 @@ pub(crate) fn render_with_values(
     };
     printer.header();
     printer.visit_api_level(&bundle.root);
+    printer.detail();
     printer.out
 }
 
@@ -193,6 +194,24 @@ impl TreePrinter<'_> {
             });
         }
         self.doc_lines(&lines);
+    }
+
+    /// The type of the device's common-error details with its variants, after the tree (CLT-93): what `InUse { by }`
+    /// and the like can say. Nothing for a device without one.
+    fn detail(&mut self) {
+        let Some(detail) = &self.bundle.detail else {
+            return;
+        };
+        _ = write!(
+            self.out,
+            "{} ",
+            style("common error detail").true_color(0xCF, 0x8E, 0x6D)
+        );
+        match detail.get_in_line(self.bundle) {
+            Ok(TypeOwned::Enum(item_enum)) => self.item_enum(item_enum),
+            Ok(TypeOwned::Struct(item_struct)) => self.item_struct(item_struct),
+            _ => _ = writeln!(self.out, "{}", self.ty(detail)),
+        }
     }
 
     fn header(&mut self) {

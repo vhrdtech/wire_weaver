@@ -27,6 +27,7 @@ use ww_client_server::{
     ErrorOwned, MultiArgsOwned, MultiIndexOwned, PathKindOwned, RequestKindOwned, ResourceIndex,
 };
 
+use crate::DetailRenderer;
 use crate::{Error, event_loop::commander::TransportCommander};
 
 /// Resource path (and commander) of a [PreparedRead](crate::PreparedRead), extracted for a multi-read.
@@ -44,7 +45,7 @@ pub trait PropertyPath {
 pub trait CallPath {
     /// What the method puts on the wire for one index: `T`, or `Result<T, D>` for a method returning one.
     type Item: DeserializeShrinkWrapOwned;
-    /// What one index answers the user: `Result<T, ErrorOwned>`, or for a method returning `Result<T, D>` the same
+    /// What one index answers the user: `Result<T, Error>`, or for a method returning `Result<T, D>` the same
     /// `Result<T, CallError<D>>` as its single call (CLT-48).
     type Output;
 
@@ -52,7 +53,7 @@ pub trait CallPath {
     fn args_bytes(&self) -> Vec<u8>;
     fn commander(&self) -> TransportCommander;
     /// Turns an index's answer into [Self::Output], checking it as a single call would (`#[errors(..)]` list).
-    fn output(&self, item: Result<Self::Item, ErrorOwned>) -> Self::Output;
+    fn output(&self, item: Result<Self::Item, Error>) -> Self::Output;
 }
 
 /// Resource path, serialized value (and commander) of a [PreparedWrite](crate::PreparedWrite), extracted for a
@@ -169,6 +170,18 @@ pub(crate) fn send_multi_blocking(
         .map_err(|_| Error::RxDispatcherNotRunning)?
 }
 
+/// The items of a multi request with their errors as a single request's [Error]: a common error's typed detail is
+/// rendered with the renderer of the API at `path` (CLT-93).
+pub(crate) fn render_items<T>(
+    items: Vec<Result<T, ErrorOwned>>,
+    renderer: Option<DetailRenderer>,
+) -> Vec<Result<T, Error>> {
+    items
+        .into_iter()
+        .map(|item| item.map_err(|e| Error::from_item(e, renderer.clone())))
+        .collect()
+}
+
 /// Decodes `count` items (in order) of an `EitherAnyVec` response into `Result<T, ErrorOwned>`.
 pub(crate) fn decode_items<T: DeserializeShrinkWrapOwned>(
     bytes: &[u8],
@@ -183,7 +196,7 @@ pub(crate) fn decode_items<T: DeserializeShrinkWrapOwned>(
 }
 
 /// [CallPath::output] of every index.
-fn call_outputs<C: CallPath>(call: &C, items: Vec<Result<C::Item, ErrorOwned>>) -> Vec<C::Output> {
+fn call_outputs<C: CallPath>(call: &C, items: Vec<Result<C::Item, Error>>) -> Vec<C::Output> {
     items.into_iter().map(|item| call.output(item)).collect()
 }
 
@@ -245,7 +258,7 @@ fn materialize<L>(
 pub async fn read_array<T, F>(
     multi_idx: MultiIndexOwned,
     get: F,
-) -> Result<Vec<Result<T, ErrorOwned>>, Error>
+) -> Result<Vec<Result<T, Error>>, Error>
 where
     T: DeserializeShrinkWrapOwned,
     F: Fn(u32) -> crate::PreparedRead<T>,
@@ -258,6 +271,7 @@ where
         |_| None,
         PropertyPath::commander,
     )?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let bytes = send_multi(
         commander,
         prefix,
@@ -268,14 +282,14 @@ where
         None,
     )
     .await?;
-    decode_items(&bytes, count)
+    Ok(render_items(decode_items(&bytes, count)?, renderer))
 }
 
 /// Blocking variant of [read_array].
 pub fn read_array_blocking<T, F>(
     multi_idx: MultiIndexOwned,
     get: F,
-) -> Result<Vec<Result<T, ErrorOwned>>, Error>
+) -> Result<Vec<Result<T, Error>>, Error>
 where
     T: DeserializeShrinkWrapOwned,
     F: Fn(u32) -> crate::PreparedRead<T>,
@@ -288,6 +302,7 @@ where
         |_| None,
         PropertyPath::commander,
     )?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let bytes = send_multi_blocking(
         commander,
         prefix,
@@ -297,7 +312,7 @@ where
         },
         None,
     )?;
-    decode_items(&bytes, count)
+    Ok(render_items(decode_items(&bytes, count)?, renderer))
 }
 
 /// Call the same method across an array (CLT-15): see [read_array]. Each index answers `Result<T, ErrorOwned>`, or
@@ -316,6 +331,7 @@ where
         CallPath::commander,
     )?;
     let multi_args = merge_args(bytes)?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let response = send_multi(
         commander,
         prefix,
@@ -327,7 +343,7 @@ where
         None,
     )
     .await?;
-    Ok(call_outputs(&first, decode_items(&response, count)?))
+    Ok(call_outputs(&first, render_items(decode_items(&response, count)?, renderer)))
 }
 
 /// Blocking variant of [call_array].
@@ -348,6 +364,7 @@ where
         CallPath::commander,
     )?;
     let multi_args = merge_args(bytes)?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let response = send_multi_blocking(
         commander,
         prefix,
@@ -358,14 +375,14 @@ where
         },
         None,
     )?;
-    Ok(call_outputs(&first, decode_items(&response, count)?))
+    Ok(call_outputs(&first, render_items(decode_items(&response, count)?, renderer)))
 }
 
 /// Write the same property/resource across an array (CLT-15): see [read_array]. Answers `()` per index.
 pub async fn write_array<F>(
     multi_idx: MultiIndexOwned,
     build: F,
-) -> Result<Vec<Result<(), ErrorOwned>>, Error>
+) -> Result<Vec<Result<(), Error>>, Error>
 where
     F: Fn(u32) -> crate::PreparedWrite,
 {
@@ -378,6 +395,7 @@ where
         WritePath::commander,
     )?;
     let multi_data = merge_args(bytes)?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let response = send_multi(
         commander,
         prefix,
@@ -389,14 +407,14 @@ where
         None,
     )
     .await?;
-    decode_items(&response, count)
+    Ok(render_items(decode_items(&response, count)?, renderer))
 }
 
 /// Blocking variant of [write_array].
 pub fn write_array_blocking<F>(
     multi_idx: MultiIndexOwned,
     build: F,
-) -> Result<Vec<Result<(), ErrorOwned>>, Error>
+) -> Result<Vec<Result<(), Error>>, Error>
 where
     F: Fn(u32) -> crate::PreparedWrite,
 {
@@ -409,6 +427,7 @@ where
         WritePath::commander,
     )?;
     let multi_data = merge_args(bytes)?;
+    let renderer = commander.detail_renderer_at(&prefix);
     let response = send_multi_blocking(
         commander,
         prefix,
@@ -419,7 +438,7 @@ where
         },
         None,
     )?;
-    decode_items(&response, count)
+    Ok(render_items(decode_items(&response, count)?, renderer))
 }
 
 /// Several resources read in one request (CLT-15): implemented for tuples of 2 to 8 of
@@ -454,11 +473,11 @@ macro_rules! unit_of {
 
 macro_rules! impl_multi_tuple {
     ($($T:ident),+) => {
-        impl<$($T),+> MultiRead<($(Result<$T::Output, ErrorOwned>,)+)> for ($($T,)+)
+        impl<$($T),+> MultiRead<($(Result<$T::Output, Error>,)+)> for ($($T,)+)
         where
             $($T: PropertyPath,)+
         {
-            async fn multi_read(self) -> Result<($(Result<$T::Output, ErrorOwned>,)+), Error> {
+            async fn multi_read(self) -> Result<($(Result<$T::Output, Error>,)+), Error> {
                 #[allow(non_snake_case)]
                 let ($(ref $T,)+) = self;
                 let paths = [$(PropertyPath::absolute_path($T).ok_or_else(|| Error::MultiReq("a path".into()))?),+];
@@ -466,6 +485,7 @@ macro_rules! impl_multi_tuple {
                 let mut commander = PropertyPath::commander(&self.0);
                 // the multi request goes at the highest priority one of its items asked for
                 commander.priority = [$(PropertyPath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
+                let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(
                     commander,
                     prefix,
@@ -478,7 +498,8 @@ macro_rules! impl_multi_tuple {
                 let mut rd = BufReader::new(&bytes);
                 let vec = EitherAnyVec::des_shrink_wrap(&mut rd)?;
                 let mut iter = vec.iter();
-                Ok(($(iter.next_owned::<ErrorOwned, $T::Output>()?.into(),)+))
+                let item = |e| Error::from_item(e, renderer.clone());
+                Ok(($(Result::from(iter.next_owned::<ErrorOwned, $T::Output>()?).map_err(item),)+))
             }
         }
 
@@ -495,6 +516,7 @@ macro_rules! impl_multi_tuple {
                 // the multi request goes at the highest priority one of its items asked for
                 commander.priority = [$(CallPath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
                 let multi_args = merge_args(vec![$(CallPath::args_bytes($T)),+])?;
+                let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(
                     commander,
                     prefix,
@@ -508,15 +530,16 @@ macro_rules! impl_multi_tuple {
                 let mut rd = BufReader::new(&bytes);
                 let vec = EitherAnyVec::des_shrink_wrap(&mut rd)?;
                 let mut iter = vec.iter();
-                Ok(($(CallPath::output($T, iter.next_owned::<ErrorOwned, $T::Item>()?.into()),)+))
+                let item = |e| Error::from_item(e, renderer.clone());
+                Ok(($(CallPath::output($T, Result::from(iter.next_owned::<ErrorOwned, $T::Item>()?).map_err(item)),)+))
             }
         }
 
-        impl<$($T),+> MultiWrite<($(Result<unit_of!($T), ErrorOwned>,)+)> for ($($T,)+)
+        impl<$($T),+> MultiWrite<($(Result<unit_of!($T), Error>,)+)> for ($($T,)+)
         where
             $($T: WritePath,)+
         {
-            async fn multi_write(self) -> Result<($(Result<unit_of!($T), ErrorOwned>,)+), Error> {
+            async fn multi_write(self) -> Result<($(Result<unit_of!($T), Error>,)+), Error> {
                 #[allow(non_snake_case)]
                 let ($(ref $T,)+) = self;
                 let paths = [$(WritePath::absolute_path($T).ok_or_else(|| Error::MultiReq("a path".into()))?),+];
@@ -525,6 +548,7 @@ macro_rules! impl_multi_tuple {
                 // the multi request goes at the highest priority one of its items asked for
                 commander.priority = [$(WritePath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
                 let multi_data = merge_args(vec![$(WritePath::value_bytes($T)),+])?;
+                let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(
                     commander,
                     prefix,
@@ -538,7 +562,8 @@ macro_rules! impl_multi_tuple {
                 let mut rd = BufReader::new(&bytes);
                 let vec = EitherAnyVec::des_shrink_wrap(&mut rd)?;
                 let mut iter = vec.iter();
-                Ok(($({ let _ = &$T; iter.next_owned::<ErrorOwned, ()>()?.into() },)+))
+                let item = |e| Error::from_item(e, renderer.clone());
+                Ok(($({ let _ = &$T; Result::from(iter.next_owned::<ErrorOwned, ()>()?).map_err(item) },)+))
             }
         }
     };

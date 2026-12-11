@@ -1158,7 +1158,7 @@ impl fmt::Display for DynQuantity {
         }
         // a scale from a newer version has no factor to write it in the unit itself
         // nor does one with a measured constant (μ₀, G) left in it, without a named set
-        if f.alternate()
+        if (f.alternate() || refuses(&self.prefix, &unit))
             && let Some(magnitude) = self.prefix.magnitude()
             && !magnitude.has_measured()
         {
@@ -1175,6 +1175,17 @@ impl fmt::Display for DynQuantity {
         f.write_str(&show_number(&self.value))?;
         write_prefix_unit(&self.prefix, &self.unit, f)
     }
+}
+
+/// Whether `unit` takes no such prefix, so `{}` writes the value in the unit itself, as `exact_units::Fixed` decides
+/// it: a named prefix ([Prefix::is_named]) the unit's names don't allow (`tree::prefix_allowed`), `90 °` for 9000
+/// centidegrees, not `9000 c°`. A unit known by its symbol only says nothing about its prefixes and keeps it.
+fn refuses(prefix: &DynPrefix, unit: &Part<'_>) -> bool {
+    let DynPrefix::Si(p) = *prefix else {
+        return false;
+    };
+    let symbol_only = matches!(unit.node(), Some(tree::Node::Named { names: None, .. }));
+    p.is_named() && !symbol_only && !tree::prefix_allowed(p, unit)
 }
 
 /// What follows a number: ` ms`, ` KiB`, `·2⁻¹⁵ V` for a factor without a symbol, as `exact_units::Fixed` writes it.

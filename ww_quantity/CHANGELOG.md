@@ -4,6 +4,7 @@
 
 ### 🐛 Fixes
 
+- `DynQuantity` shows a unit refusing its prefix as `Fixed` does: `90 °`, not `9000 c°` (CLT-54).
 - `parse_quantity` without a unit reads `5`, `5 %` or `3 ppm` as a ratio, the form a ratio is written in (INT-21).
 
 ### 🚀 Features

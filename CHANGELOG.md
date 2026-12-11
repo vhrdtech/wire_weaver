@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Types and unit markers that moved crates or were renamed are checked as one type with `#[moved_from]` (EVO-97); see `wire_weaver_evolution`, `ww_self`.
+- Takes exact_units 0.1.1 and ww_base's prefix fix; a dynamic `Fixed` shows `90 °`, not `9000 c°` (CLT-54); see `ww_quantity`.
 
 ## [0.7.0] - 2026-12-11
 

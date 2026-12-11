@@ -181,8 +181,8 @@ about tomorrow. On the design line the tools behave differently:
   `Error::DesignLineUnchecked`.
 * `ww api check` and `ww api save` warn when a crate that can be published has a root on `w0`. Others would build on
   an API that may still break, so move it to `w1.0` before publishing.
-* They refuse a crate on `w0` that has settings groups, and `ww_settings` refuses to store or load the records of
-  such a group. A settings record is a stored value, which the next section explains.
+* They refuse a crate on `w0` that has settings groups, and `#[derive(Settings)]` does not compile such a group. A
+  settings record is a stored value, which the next section explains.
 
 `ww api scaffold` suggests `w0.0` for an API that declares no [[wire version]]. Keep devices with a design-line API on the
 bench: any build of it may break any other. Clients rely on a device's introspection data rather than on snapshots
@@ -214,9 +214,8 @@ readable. A later break moves the crate to the next line, such as `w2.0`, and ne
 The tools hold every writer to this rule:
 
 * `ww api check` and `ww api save` refuse a crate on `w0` that has settings groups.
-* `ww_settings` neither stores nor loads a record of a settings group whose crate is on `w0` or declares no wire
-  version. `Settings::load` and `Settings::persist` fail with `Error::WireLine`, which names the crate and its wire
-  version.
+* `#[derive(Settings)]` does not compile a settings group whose crate is on `w0` or declares no wire version. The
+  compiler error names the crate and its wire version, so no firmware with such a group is ever built.
 * A tape writer refuses a track whose type comes from such a crate.
 
 On `w1`, the checker also compares each settings group with its snapshot, slot by slot. [Rules for stored

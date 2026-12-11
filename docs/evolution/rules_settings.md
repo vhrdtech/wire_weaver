@@ -95,10 +95,10 @@ removed as a whole gets a warning, since its records stay in flash unread.
 
 A crate on `w0`, the [design line](versions.md#w0-the-design-line), can't have settings groups. On `w0` a break
 needs no new line, so a record one build stored may be misread by the next. `ww api check` and `ww api save` refuse
-such a crate, and `ww_settings` neither stores nor loads its records. Declare `wire = "w1.0"` in the crate's
+such a crate, and `#[derive(Settings)]` does not compile its groups. Declare `wire = "w1.0"` in the crate's
 `Cargo.toml` before its first record is written, as [Calls and stored values](versions.md#calls-and-stored-values)
-explains. The same holds for a settings group defined in a firmware crate: `#[derive(Settings)]` reads the wire
-version of the crate it is in.
+explains. The same holds for a settings group defined in a firmware crate: the derive reads the wire version of the
+crate it is in.
 
 ## The store's own format
 

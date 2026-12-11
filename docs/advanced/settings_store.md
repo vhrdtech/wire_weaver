@@ -58,8 +58,8 @@ apply to them:
 - Defaults are expressions of the field's type: a literal, an enum variant, a [[constant]] or a constructor call.
 
 The derive writes two things. `Default` puts every field at its default. `SettingsGroup` describes the group to
-the store. It holds the slot table with the field names, and the name, version, and [[wire version]] of the crate
-that defines the group. For each field, it holds the code that compares the field with its default, writes it and
+the store. It holds the slot table with the field names and the name and version of the crate that defines the
+group. For each field, it holds the code that compares the field with its default, writes it and
 reads it.
 
 A record outlives the firmware that wrote it, so the crate that defines a group declares `w1.0` or later in its
@@ -69,9 +69,9 @@ A record outlives the firmware that wrote it, so the crate that defines a group 
 --8<-- "examples/settings_api/Cargo.toml:wire"
 ```
 
-The derive reads this line when the crate compiles. The store neither stores nor loads a group of a crate on the
-design line `w0`, or of a crate that declares no wire version: `Settings::load` and `Settings::persist` fail with
-`Error::WireLine`. [Calls and stored values](../evolution/versions.md#calls-and-stored-values) explains why.
+The derive reads this [[wire version]] when the crate compiles. A group of a crate on the design line `w0`, or of
+a crate that declares no wire version, is a compile error that names the crate and its wire version. [Calls and
+stored values](../evolution/versions.md#calls-and-stored-values) explains why.
 
 The example has a second group, for data that a production line writes once per board:
 

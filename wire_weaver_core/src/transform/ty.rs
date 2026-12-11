@@ -181,6 +181,13 @@ fn convert_segment_in(
             )?)))
         }
         "Box" | "RefBox" => convert_ty_ref_box(segment, current_crate, scratch),
+        // SW-89: the bytes of an `Unsized` value, undecoded
+        "RawUnsized" | "RawUnsizedOwned" if !is_user_item(lookup_cx, &ty_name) => {
+            Ok(TypeOwned::RawUnsized)
+        }
+        "Infallible" if !is_user_item(lookup_cx, &ty_name) => {
+            Ok(infallible(current_crate, scratch))
+        }
         user_ty => {
             if let Some(ty) = convert_ub_ib(user_ty) {
                 return Ok(ty);
@@ -306,6 +313,30 @@ fn find_item_in(
 
 /// The user type `segment` names, defined as `item` in `def_cx`: an out-of-line reference, or an instance of a
 /// generic definition with the arguments of `segment` (converted in `current_crate`, in the current generic scope).
+/// `core::convert::Infallible`, a type without values, the default of a type parameter a user may leave out
+/// (`CommonError<'i, D = Infallible>`): an `Unsized` enum without variants, which every reader fails on (SW-89).
+fn infallible(current_crate: &CrateContext, scratch: &mut Scratch) -> TypeOwned {
+    TypeOwned::Enum(ItemEnumOwned {
+        instance_of: None,
+        future_version: Some(FutureVersionOwned::Off),
+        size: ElementSize::Unsized,
+        repr: Repr::UNib32,
+        crate_idx: scratch.root_bundle.find_crate_or_create(current_crate),
+        docs: vec![],
+        ident: "Infallible".into(),
+        generics: vec![],
+        variants: vec![],
+        path: None,
+    })
+}
+
+/// `ww_error::RawDetail`: a device's typed detail of a common error as the protocol carries it (STD-138), the bytes
+/// of an `Unsized` value written by hand (a `&dyn` on the device side), so the walker can't read its definition.
+fn is_raw_detail(crate_name: &str, ident: &syn::Ident) -> bool {
+    crate_name.replace('-', "_") == "ww_error"
+        && (ident == "RawDetail" || ident == "RawDetailOwned")
+}
+
 fn convert_user_ty(
     segment: &PathSegment,
     def_cx: &CrateContext,
@@ -326,6 +357,9 @@ fn convert_user_ty(
             );
         }
     };
+    if is_raw_detail(def_cx.crate_name(), ident) {
+        return Ok(TypeOwned::RawUnsized);
+    }
     if let Item::Struct(item_struct) = item
         && is_generic_codec(&item_struct.attrs)
         && !is_built_in(def_cx.crate_name(), ident)

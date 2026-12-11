@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- `common()` gives `RawCommonErrorOwned`; `typed::<D>()` decodes a typed detail (SRV-98).
 - Device bundles are `.swb` files found through the resolver (INT-22); `load_by_hash` takes a `&Resolver`, old `.ron` cache files are ignored.
 - `StreamEvent::Resumed` carries a `Session` with where the runs start; `ended` moved into `session.ended` (CLT-77).
 - The snapshot fetch is the `snapshot_fetch` feature, off by default: enable it to fetch from crates.io or a repository (EVO-80).

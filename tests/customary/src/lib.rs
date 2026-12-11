@@ -112,7 +112,7 @@ mod tests {
                 match AnyQuantity::from_ww_bytes(&self.any) {
                     Ok(q) => GetResult::Value(q),
                     Err(_) => GetResult::GetError(CommonError::WrongState {
-                        reason: MaxLen::new_unchecked(""),
+                        reason: Detail::none(),
                     }),
                 }
             }

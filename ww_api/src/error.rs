@@ -1,5 +1,6 @@
 //! What a handler answers instead of a value: a common error every item can return, or the API's own.
 
+use core::convert::Infallible;
 use ww_error::CommonError;
 
 /// What a handler's call failed with: a common error every item can return, or the API's own error `E`.
@@ -9,18 +10,21 @@ use ww_error::CommonError;
 /// its crate declared [`api_error!(SensorError)`](crate::api_error). A method declared without a `Result`
 /// returns `Result<T, CommonError>` instead, there is no API error to hold.
 ///
+/// `D` is the device's detail type of its common errors (`ww_error::Detail::Typed`), `Infallible` for a device
+/// that only names things by text.
+///
 /// Protocol-neutral: a dispatcher sends `Common` as its protocol's common error and `Api` as the method's `Err`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Error<'i, E> {
+pub enum Error<'i, E, D = Infallible> {
     /// An error every item can return, sent by the protocol beside the API's own.
-    Common(CommonError<'i>),
+    Common(CommonError<'i, D>),
     /// The API's own error, the `Err` of the method's `Result`.
     Api(E),
 }
 
-impl<'i, E> Error<'i, E> {
+impl<'i, E, D> Error<'i, E, D> {
     /// The common error, `None` for the API's own.
-    pub fn common(&self) -> Option<&CommonError<'i>> {
+    pub fn common(&self) -> Option<&CommonError<'i, D>> {
         match self {
             Error::Common(c) => Some(c),
             Error::Api(_) => None,
@@ -36,7 +40,7 @@ impl<'i, E> Error<'i, E> {
     }
 
     /// The API's error through `f`, a common one as it is.
-    pub fn map_api<F>(self, f: impl FnOnce(E) -> F) -> Error<'i, F> {
+    pub fn map_api<F>(self, f: impl FnOnce(E) -> F) -> Error<'i, F, D> {
         match self {
             Error::Common(c) => Error::Common(c),
             Error::Api(e) => Error::Api(f(e)),
@@ -44,8 +48,8 @@ impl<'i, E> Error<'i, E> {
     }
 }
 
-impl<'i, E> From<CommonError<'i>> for Error<'i, E> {
-    fn from(c: CommonError<'i>) -> Self {
+impl<'i, E, D> From<CommonError<'i, D>> for Error<'i, E, D> {
+    fn from(c: CommonError<'i, D>) -> Self {
         Error::Common(c)
     }
 }
@@ -90,14 +94,14 @@ impl<'i, E> From<CommonError<'i>> for Error<'i, E> {
 #[macro_export]
 macro_rules! api_error {
     ($ty:ident<$lt:lifetime>) => {
-        impl<$lt> ::core::convert::From<$ty<$lt>> for $crate::Error<$lt, $ty<$lt>> {
+        impl<$lt, D> ::core::convert::From<$ty<$lt>> for $crate::Error<$lt, $ty<$lt>, D> {
             fn from(e: $ty<$lt>) -> Self {
                 $crate::Error::Api(e)
             }
         }
     };
     ($ty:ident) => {
-        impl<'i> ::core::convert::From<$ty> for $crate::Error<'i, $ty> {
+        impl<'i, D> ::core::convert::From<$ty> for $crate::Error<'i, $ty, D> {
             fn from(e: $ty) -> Self {
                 $crate::Error::Api(e)
             }

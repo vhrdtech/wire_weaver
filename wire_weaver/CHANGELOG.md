@@ -37,6 +37,7 @@
 
 ### ⚠️ Breaking
 
+- `RpcResult`, `GetResult`, `SetResult` helpers take `CommonError<'_, D>`; details are `Detail::text(..)` (SRV-98).
 - `authorize::Denied` is a struct and `Verdict::Deny` holds one: write `Denied::new()` for `Denied` (SRV-94).
 - `CallContext` has a `principal` field (feature `std`): struct literals add `principal: None` (SRV-95).
 - `MessageSink` and `BlockingMessageSink` have one method, `send(SerializedEvent)`, no `send_reply`: flush when `priority().is_urgent()` (SRV-66).

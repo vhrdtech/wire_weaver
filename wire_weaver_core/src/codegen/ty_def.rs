@@ -114,6 +114,12 @@ fn ty_def_inner(
             let l = lifetime(ty_pos);
             quote! { & #l str }
         }),
+        TypeOwned::RawUnsized => Ok(if alloc {
+            quote! { wire_weaver::shrink_wrap::RawUnsizedOwned }
+        } else {
+            let l = lifetime(ty_pos);
+            quote! { wire_weaver::shrink_wrap::RawUnsized #maybe_turbofish <#l> }
+        }),
         TypeOwned::Vec(inner_ty) => {
             let inner_ty = ty_def_inner(api_bundle, inner_ty, alloc, ty_pos, None)?;
             if alloc {

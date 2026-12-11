@@ -184,6 +184,12 @@ fn to_value_at(
             }
             value
         }
+        // the bytes of a value the model doesn't name (a typed detail on the protocol, STD-138)
+        TypeOwned::RawUnsized => match (obj.cast::<PyBytes>(), obj.cast::<PyByteArray>()) {
+            (Ok(b), _) => ValueOwned::Raw(b.as_bytes().to_vec()),
+            (_, Ok(b)) => ValueOwned::Raw(b.to_vec()),
+            _ => return Err(expected()),
+        },
         TypeOwned::Vec(inner) => {
             ValueOwned::Vec(to_items(obj, inner, bundle, depth).map_err(|e| {
                 if e.is_instance_of::<PyTypeError>(obj.py()) && !is_iterable(obj) {
@@ -608,6 +614,7 @@ pub(crate) fn to_py<'py>(
         (ValueOwned::Bool(b), _) => PyBool::new(py, *b).to_owned().into_any(),
         (ValueOwned::Numeric(n), _) => numeric_to_py(py, n)?,
         (ValueOwned::String(s), _) => PyString::new(py, s).into_any(),
+        (ValueOwned::Raw(bytes), _) => PyBytes::new(py, bytes).into_any(),
         (ValueOwned::Vec(items), TypeOwned::Vec(inner))
         | (ValueOwned::Array(items), TypeOwned::Array { ty: inner, .. }) => {
             if is_u8(inner, bundle) {
@@ -808,8 +815,9 @@ fn field_names(defs: &[FieldOwned]) -> String {
 }
 
 /// A common error (STD-16) as `RemoteError.common` shows it: a unit variant as its name, one with fields as
-/// `{"Name": {"field": value}}`, the shape every enum value has in Python.
-pub(crate) fn common_to_py(py: Python<'_>, c: &ww_error::CommonErrorOwned) -> Py<PyAny> {
+/// `{"Name": {"field": value}}`, the shape every enum value has in Python. A text detail is a `str`, a typed one
+/// the `bytes` of its value.
+pub(crate) fn common_to_py(py: Python<'_>, c: &ww_error::RawCommonErrorOwned) -> Py<PyAny> {
     use pyo3::IntoPyObjectExt;
     use ww_error::CommonErrorOwned as C;
     let unit = |name: &str| PyString::new(py, name).into_any().unbind();
@@ -823,7 +831,10 @@ pub(crate) fn common_to_py(py: Python<'_>, c: &ww_error::CommonErrorOwned) -> Py
         _ = dict.set_item(name, inner);
         dict.into_any().unbind()
     };
-    let s = |s: &str| PyString::new(py, s).into_any().unbind();
+    let s = |d: &ww_error::DetailOwned<ww_error::RawDetailOwned>| match d {
+        ww_error::DetailOwned::Text(text) => PyString::new(py, text).into_any().unbind(),
+        ww_error::DetailOwned::Typed(raw) => PyBytes::new(py, &raw.0).into_any().unbind(),
+    };
     match c {
         C::Unsupported => unit("Unsupported"),
         C::InvalidArgument { arg, reason } => named(

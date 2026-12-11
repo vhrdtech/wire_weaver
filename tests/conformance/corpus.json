@@ -1386,6 +1386,38 @@
       "note": "an error event carrying a common error (STD-16, ErrorKind::Common): the handler of any item answered InUse, or the hub refused a claimed resource"
     },
     {
+      "name": "common.detail.text",
+      "type": "common_text",
+      "value": {"InUse": {"by": {"Text": "USART2"}}},
+      "bytes": "2055534152543206",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a common error with a text detail (STD-138): the tag nibble of Detail fills what was the padding nibble of the string, so the bytes are those of the MaxLen string it replaced"
+    },
+    {
+      "name": "common.detail.typed",
+      "type": "common_typed",
+      "value": {"InUse": {"by": {"Typed": {"Led": {"index": 3}}}}},
+      "bytes": "21100302",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a common error with a device's typed detail (STD-138): the value of the detail type, Unsized, its size in the parent's FIFO"
+    },
+    {
+      "name": "common.detail.typed_unit",
+      "type": "common_typed",
+      "value": {"Refused": {"reason": {"Typed": "Usb"}}},
+      "bytes": "610001",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a typed detail that is a unit variant (STD-138)"
+    },
+    {
+      "name": "common.detail.raw",
+      "type": "common_raw",
+      "value": {"InUse": {"by": {"Typed": "1003"}}},
+      "bytes": "21100302",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "common.detail.typed as the protocol carries it (RawCommonError, SW-89): the typed value's bytes undecoded, the same bytes"
+    },
+    {
       "name": "client_server.multi_index.list",
       "type": "MultiIndex",
       "value": {"List": [0, 9, 70000]},

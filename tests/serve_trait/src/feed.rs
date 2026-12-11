@@ -8,9 +8,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 use wire_weaver::CallContext;
 use wire_weaver::call::{Error, ItemStream, item_stream};
-use wire_weaver::shrink_wrap::MaxLen;
 use wire_weaver::stream::{Cursor, Positioned, Run, Session};
-use wire_weaver::ww_api::ww_error::CommonError;
+use wire_weaver::ww_api::ww_error::{CommonErrorOwned, DetailOwned};
 
 use super::locked;
 
@@ -109,8 +108,9 @@ fn steps(session: Session) -> ItemStream<Positioned<Step>> {
 
 /// A cursor of another session than the feed's: nothing kept for it.
 fn no_session() -> Error {
-    let reason = MaxLen::new_unchecked("no such session");
-    Error::common(CommonError::WrongState { reason }.make_owned())
+    Error::common(CommonErrorOwned::WrongState {
+        reason: DetailOwned::text("no such session"),
+    })
 }
 
 impl Feed for LocalFeed {

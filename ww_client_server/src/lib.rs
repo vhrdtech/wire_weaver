@@ -46,7 +46,7 @@ pub const fn resource_path<const N: usize>(ids: [u32; N]) -> [ResourceIndex; N] 
 
 pub use wire_weaver::Priority;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
-use ww_error::CommonError;
+use ww_error::RawCommonError;
 /// The units of this protocol's numbers (periods, byte grants, budgets), for code that builds them, generated code
 /// too.
 pub use ww_si;
@@ -62,7 +62,7 @@ use stream::StreamHead;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 #[cfg(feature = "std")]
-use ww_error::CommonErrorOwned;
+use ww_error::{RawCommonErrorOwned, RawDetail};
 #[cfg(feature = "std")]
 use ww_version::FullVersionOwned;
 
@@ -127,7 +127,7 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 /// Wire version of this API model, `[package.metadata.wire_weaver] wire` in its `Cargo.toml` (a test keeps the two
 /// equal). A client sends it in link setup (`ww_link::LinkSetup::host_model_wire`), so a server knows which forms the
 /// client reads: the error kinds of [CONTEXT_SINCE] and later.
-pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 2);
+pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 0);
 
 /// The wire version that added mount slots (SRV-76): the error kind [ErrorKind::Unavailable].
 pub const MOUNTS_SINCE: WireVersion = WireVersion::new(2, 2);
@@ -622,8 +622,10 @@ pub enum ErrorKind<'i> {
     /// The store of a reliable stream failed (open or resume)
     StreamStoreFailed,
     /// An error every item can answer with (`ww_error::CommonError`): the handler returned
-    /// `Err(wire_weaver::Error::Common(..))`, or a hub refused the call for a claimed resource (`InUse`)
-    Common(CommonError<'i>),
+    /// `Err(wire_weaver::Error::Common(..))`, or a hub refused the call for a claimed resource (`InUse`). A typed
+    /// detail travels as its bytes (`ww_error::RawDetail`): hubs, mounts and forwarders relay it unread, a client
+    /// that knows the device's detail type decodes it (`RawCommonErrorOwned::typed`).
+    Common(RawCommonError<'i>),
     /// A host server refused the request before any handler saw it: too many requests run across its connections
     /// (SRV-12). Nothing ran, so it is safe to send again later. `CommonError::Busy` is the other word for "later":
     /// a handler's own, about a resource it guards.
@@ -829,8 +831,9 @@ impl ErrorOwned {
         }
     }
 
-    /// The common error (`ww_error::CommonError`) the device or a hub answered with, `None` for any other kind.
-    pub fn common(&self) -> Option<&CommonErrorOwned> {
+    /// The common error (`ww_error::CommonError`) the device or a hub answered with, `None` for any other kind. A
+    /// typed detail is its bytes: `typed::<D>()` reads it with the device's detail type.
+    pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match &self.kind {
             ErrorKindOwned::Common(c) => Some(c),
             _ => None,
@@ -840,7 +843,8 @@ impl ErrorOwned {
 
 #[cfg(feature = "std")]
 impl Error<'_> {
-    pub fn make_owned(&self) -> ErrorOwned {
+    /// The owned form. Fails only when a typed detail held as a value (`RawDetail::Value`) fails to serialize.
+    pub fn make_owned(&self) -> Result<ErrorOwned, shrink_wrap::Error> {
         let kind = match &self.kind {
             ErrorKind::OperationNotSupported => ErrorKindOwned::OperationNotSupported,
             ErrorKind::BadPath => ErrorKindOwned::BadPath,
@@ -867,13 +871,15 @@ impl Error<'_> {
             ErrorKind::Unavailable => ErrorKindOwned::Unavailable,
             ErrorKind::UserBytes(bytes) => ErrorKindOwned::UserBytes(bytes.to_vec()),
             ErrorKind::UserStr(s) => ErrorKindOwned::UserStr(s.to_string()),
-            ErrorKind::Common(c) => ErrorKindOwned::Common(c.make_owned()),
+            ErrorKind::Common(c) => {
+                ErrorKindOwned::Common(c.try_make_owned_with(RawDetail::make_owned)?)
+            }
             ErrorKind::Unknown(d) => ErrorKindOwned::Unknown(*d),
         };
-        ErrorOwned {
+        Ok(ErrorOwned {
             err_seq: self.err_seq,
             kind,
-        }
+        })
     }
 }
 

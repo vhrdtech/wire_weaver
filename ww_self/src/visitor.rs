@@ -243,6 +243,7 @@ macro_rules! define_visitor {
                 | TypeOwned::Param(_)
                 | TypeOwned::Flag
                 | TypeOwned::String
+                | TypeOwned::RawUnsized
                 | TypeOwned::Range(_)
                 | TypeOwned::RangeInclusive(_)
  => {}
@@ -510,6 +511,7 @@ mod tests {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         }
     }
 

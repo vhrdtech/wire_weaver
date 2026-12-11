@@ -175,6 +175,7 @@ mod series {
                 }
                 TypeOwned::Flag => not("a flag"),
                 TypeOwned::String => not("a string"),
+                TypeOwned::RawUnsized => not("raw bytes"),
                 TypeOwned::Vec(_) | TypeOwned::MaxLen { .. } | TypeOwned::Series(_) => {
                     not("a list of varying length")
                 }

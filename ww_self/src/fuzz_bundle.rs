@@ -167,6 +167,7 @@ impl Gen<'_> {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         }
     }
 

@@ -673,7 +673,7 @@ mod tests {
     }
 
     /// The hub's common error, panics on any other.
-    fn common_error<E: std::fmt::Debug>(e: CallError<E>) -> CommonErrorOwned {
+    fn common_error<E: std::fmt::Debug>(e: CallError<E>) -> ww_error::RawCommonErrorOwned {
         match e {
             CallError::Common(c) => c,
             other => panic!("expected a common error, got {other:?}"),
@@ -681,14 +681,16 @@ mod tests {
     }
 
     /// What B's call or write at A's claim gets.
-    fn refused<T: std::fmt::Debug>(r: Result<T, CallError<BusError>>) -> CommonErrorOwned {
+    fn refused<T: std::fmt::Debug>(
+        r: Result<T, CallError<BusError>>,
+    ) -> ww_error::RawCommonErrorOwned {
         common_error(r.expect_err("refused"))
     }
 
     /// `InUse` naming `program` of this test process.
-    fn in_use(program: &str) -> CommonErrorOwned {
+    fn in_use(program: &str) -> ww_error::RawCommonErrorOwned {
         CommonErrorOwned::InUse {
-            by: MaxLen::new(by(program)).unwrap(),
+            by: DetailOwned::text(&by(program)),
         }
     }
 

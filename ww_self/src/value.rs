@@ -465,6 +465,9 @@ fn default_inner(
             TypeOwned::Flag => Err(anyhow!("flag type cannot be created manually")),
             TypeOwned::String => Ok(ValueOwned::String(String::new())),
             TypeOwned::Vec(_) | TypeOwned::Series(_) => Ok(ValueOwned::Vec(vec![])),
+            TypeOwned::RawUnsized => Err(anyhow!(
+                "a raw value has no default: it is the bytes of a value of a type the model doesn't name"
+            )),
             TypeOwned::MaxLen { ty, .. } => default_in(ty, api_bundle, b),
             TypeOwned::Array { len, ty } => {
                 let len = len.fixed()? as usize;
@@ -727,6 +730,10 @@ fn des_ty(
         }
         TypeOwned::Flag => bail!("flag can only be a named field"),
         TypeOwned::String => Ok(ValueOwned::String(rd.read_str()?.to_string())),
+        // `des_inner` cut the value's own bytes out of its parent: it is Unsized
+        TypeOwned::RawUnsized => Ok(ValueOwned::Raw(
+            rd.read_raw_slice(rd.bytes_left())?.to_vec(),
+        )),
         TypeOwned::MaxLen { max_len, ty } => {
             // the length comes first, check it before reading the elements
             let mut peek = *rd;
@@ -1250,6 +1257,12 @@ fn ser_inner(
                 return Err(mismatch());
             };
             wr.write_str(value)?;
+        }
+        TypeOwned::RawUnsized => {
+            let ValueOwned::Raw(bytes) = value else {
+                return Err(mismatch());
+            };
+            wr.write_raw_slice(bytes)?;
         }
         TypeOwned::MaxLen { max_len, ty } => {
             let len = match value {

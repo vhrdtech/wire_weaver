@@ -25,6 +25,7 @@
 
 ### 🚀 Features
 
+- Reads snapshots of model formats 0.10.0 and older beside 0.11.0 (SRV-98).
 - New `index` module (`write`, `refresh`, `check`) for `api_snapshots/index.toml`; `Resolver::files_read` names the files read (EVO-98).
 - Reads snapshots of model formats 0.4.0 to 0.9.0 beside 0.10.0, which keeps moved types (EVO-97).
 - `Resolver::device_bundle` finds a device's bundle by API hash in sets, directories, the cache, Cargo's sources and fetched archives (INT-22).

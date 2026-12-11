@@ -435,6 +435,7 @@ impl TypeOwned {
             TypeOwned::Param(_) => Ok(false),
             TypeOwned::Flag => Ok(false),
             TypeOwned::String => Ok(true),
+            TypeOwned::RawUnsized => Ok(true),
             TypeOwned::Vec(_) => Ok(true),
             TypeOwned::Array { ty, .. } => ty.is_lifetime_in(api_bundle, seen),
             TypeOwned::Tuple(types) => {
@@ -484,7 +485,7 @@ impl TypeOwned {
             TypeOwned::Struct(item_struct) => Ok(item_struct.is_unsized()),
             TypeOwned::Enum(item_enum) => Ok(item_enum.is_unsized()),
             // its byte length goes into the parent's FIFO, nothing inside uses it
-            TypeOwned::Box(_) | TypeOwned::Series(_) => Ok(true),
+            TypeOwned::Box(_) | TypeOwned::Series(_) | TypeOwned::RawUnsized => Ok(true),
             TypeOwned::Bool
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
@@ -705,6 +706,7 @@ impl NameCx<'_> {
             TypeOwned::Param(idx) => self.push(&param_name(self.params, idx.0)),
             TypeOwned::Flag => self.push("flag"),
             TypeOwned::String => self.push("String"),
+            TypeOwned::RawUnsized => self.push("RawUnsized"),
             TypeOwned::Vec(inner) => self.list("Vec<", ">", [inner.as_ref()]),
             TypeOwned::Series(inner) => self.list("Series<", ">", [inner.as_ref()]),
             TypeOwned::Array { len, ty } => {
@@ -911,6 +913,7 @@ impl DefCx<'_> {
             | TypeOwned::Param(_)
             | TypeOwned::Flag
             | TypeOwned::String
+            | TypeOwned::RawUnsized
             | TypeOwned::Range(_)
             | TypeOwned::RangeInclusive(_) => ty.human_name_in(false, api_bundle, params),
         }

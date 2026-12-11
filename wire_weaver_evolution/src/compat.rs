@@ -1430,7 +1430,7 @@ impl<'a> TypeCheck<'a> {
                 self.note_root_ty("type", resolved_r);
                 format!("enum {}: {e}", r.ident)
             }),
-            (Bool, Bool) | (Flag, Flag) | (String, String) => Ok(()),
+            (Bool, Bool) | (Flag, Flag) | (String, String) | (RawUnsized, RawUnsized) => Ok(()),
             (NumericAny(_), NumericAny(_))
             | (Range(_), Range(_))
             | (RangeInclusive(_), RangeInclusive(_))
@@ -3041,9 +3041,14 @@ fn uses_param(ty: &TypeOwned, idx: usize) -> bool {
             .variants
             .iter()
             .any(|v| fields(&v.fields).iter().any(|f| uses_param(&f.ty, idx))),
-        Bool | NumericAny(_) | OutOfLine { .. } | Flag | String | Range(_) | RangeInclusive(_) => {
-            false
-        }
+        Bool
+        | NumericAny(_)
+        | OutOfLine { .. }
+        | Flag
+        | String
+        | RawUnsized
+        | Range(_)
+        | RangeInclusive(_) => false,
     }
 }
 
@@ -3287,6 +3292,7 @@ fn describe(ty: &TypeOwned) -> String {
         TypeOwned::OutOfLine { type_idx } => format!("type #{}", type_idx.0),
         TypeOwned::Flag => "flag".into(),
         TypeOwned::String => "String".into(),
+        TypeOwned::RawUnsized => "RawUnsized".into(),
         TypeOwned::Vec(_) => "Vec".into(),
         TypeOwned::Series(_) => "Series".into(),
         TypeOwned::Array { len, .. } => format!("array of {}", len.human_name(&[])),

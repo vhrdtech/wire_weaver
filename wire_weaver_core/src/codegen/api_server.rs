@@ -2318,7 +2318,7 @@ fn handle_keys(
             _ => quote! {
                 match &request.kind {
                     RequestKind::StreamOpen { resume: None, .. } => {
-                        ww_client_server::dispatch::reply_open_plain(wr, d, RpcResult::Ready(Ok(())))
+                        ww_client_server::dispatch::reply_open_plain(wr, d, RpcResult::<Result<(), wire_weaver::CommonError<'_>>>::Ready(Ok(())))
                     }
                     RequestKind::StreamSideband { sideband: StreamSideband::Unknown(_) } => {
                         ww_err(wr, d, #es_kind, ErrorKindDiscriminants::OperationNotSupported)
@@ -2745,7 +2745,7 @@ fn handle_method(
                 let output: Result<#ok_ty, #err_ty> = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
-                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es, &c),
+                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es, &c.as_raw()),
                 };
             },
         ),
@@ -2754,7 +2754,7 @@ fn handle_method(
             quote! {
                 let output: #output_ty = match output {
                     Ok(value) => value,
-                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es, &c),
+                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es, &c.as_raw()),
                 };
             },
         ),
@@ -2828,13 +2828,13 @@ fn handle_property(
                         __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
                         WrAction::WrittenErr
                     }
-                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),
+                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c.as_raw()),
                 }
             }
         })
         .unwrap_or(quote! {
             let common: wire_weaver::CommonError<'_> = user_err;
-            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common)
+            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common.as_raw())
         });
     let property_model_pick = cx
         .property_model
@@ -3389,7 +3389,7 @@ fn handle_stream_fn(
                 let output: #enforce_ty = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
-                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
+                    Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
                 };
             },
         ),
@@ -3398,7 +3398,7 @@ fn handle_stream_fn(
             quote! {
                 let output: #enforce_ty = match output {
                     Ok(value) => value,
-                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
+                    Err(c) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
                 };
             },
         ),
@@ -3684,7 +3684,7 @@ fn trait_positioned_dispatch(
             let output: #enforce_ty = match output {
                 Ok(value) => Ok(value),
                 Err(wire_weaver::Error::Api(e)) => Err(e),
-                Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
+                Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c.as_raw()),
             };
         },
         None => quote! { let output: () = output; },
@@ -4504,7 +4504,7 @@ fn deferred_method_return_ser_methods(
                 let output = match taken {
                     Ok(output) => output,
                     Err(c) => {
-                        let error = Error::new(ww_client_server::err_seq::method::HANDLER, ErrorKind::Common(c));
+                        let error = Error::new(ww_client_server::err_seq::method::HANDLER, ErrorKind::Common(c.as_raw()));
                         return ww_client_server::util::ser_err_event(scratch_event, seq, error)
                             .map_err(|_| Error::new(#es_common, ErrorKind::ResponseSerFailed));
                     }
@@ -4520,7 +4520,7 @@ fn deferred_method_return_ser_methods(
                 #take_output
                 let output = match taken {
                     Ok(output) => output,
-                    Err(c) => return ww_client_server::dispatch::send_common_error(out, reply_to, &c).await,
+                    Err(c) => return ww_client_server::dispatch::send_common_error(out, reply_to, &c.as_raw()).await,
                 };
                 #send_async
             }
@@ -4533,7 +4533,7 @@ fn deferred_method_return_ser_methods(
                 #take_output
                 let output = match taken {
                     Ok(output) => output,
-                    Err(c) => return ww_client_server::dispatch::send_common_error_blocking(out, reply_to, &c),
+                    Err(c) => return ww_client_server::dispatch::send_common_error_blocking(out, reply_to, &c.as_raw()),
                 };
                 #send_blocking
             }

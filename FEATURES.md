@@ -576,6 +576,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
     Missing: the keys stream driven by mounts. The local trait's view of a slot is CLT-87. Pointers:
     [Docs](docs/advanced/mounts.md), `tests/mounts`.
 
+- ✅ **SRV-98 Typed details of common errors on the protocol** · `v0.5` — A handler's common error carries a text or
+  the device's typed detail (ww_base STD-138): the protocol holds it as `ErrorKind::Common(RawCommonError)`, the
+  dispatcher writes a typed value through `ww_error::WriteDetail`, one copy for every item, and a host keeps the bytes
+  (`RawCommonErrorOwned`) until `typed::<D>()` reads them. `ww_api::Error<'i, E, D = Infallible>`. The model has
+  `Type::RawUnsized` with `Value::Raw` (model 0.11.0); `ww`, JSON and Python show such bytes as hex or `bytes`. Wire
+  change EVO-101. Codegen still fixes `D = Infallible`: a device's own `D` is API-80. Conformance cases
+  `common.detail.*`, test `ww_client_server` `typed_detail_round_trips`.
 - ✅ **SRV-97 Compact global ids without introspection** — `global_paths` left out is `"compact"` on a device without
   introspection: the by-hash table of `GlobalFull` paths goes, and a client resolves such a path from the bundle it
   finds by API hash (INT-22). Portwright (z, fat LTO): 648 B less than `"full"`. A host without the bundle reaches only
@@ -1779,6 +1786,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   renamed own type is reported as a rename. The moves are kept in the snapshot (`ApiBundle::moved_types`, model
   0.10.0). [Moving or renaming a type](docs/evolution/rules_api.md#moving-or-renaming-a-type), tests
   `wire_weaver_evolution` `tests::moved_type`.
+- ✅ **EVO-101 Typed common-error details on the protocol** · `v0.5` — The wire change of SRV-98: `ww_client_server`
+  goes to line `w3.0` (`GENERATION` 3), so hosts and devices of line 2 refuse each other at link setup. Text details
+  keep their bytes (`client_server.event.common_error`); a typed one, `common.detail.typed`, an older host would
+  misread. No device or host uses the format.
 - ✅ **EVO-98 Builds see a snapshot that changed** — Codegen and `snapshot_set!()` make the crate depend, through
   `include_bytes!`, on each snapshot or bundle they read and on `api_snapshots/index.toml` of every directory they
   looked in. `ww api save` writes that index (files and their SHA-256), so a changed, removed or newly saved snapshot

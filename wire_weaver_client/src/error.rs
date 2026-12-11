@@ -6,7 +6,7 @@ use ww_version::{FullVersionOwned, WireVersion};
 use crate::DeviceInfo;
 use exact_units::Bytes;
 use wire_weaver::call::ErrorKind as CallErrorKind;
-use ww_error::CommonErrorOwned;
+use ww_error::RawCommonErrorOwned;
 
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
@@ -380,7 +380,7 @@ impl Error {
     /// The common error (`ww_error::CommonError`) the device or the hub answered a call, read or write with
     /// ([ErrorKindOwned::Common]): the item has no error type of its own, else it is
     /// [CallError::Common].
-    pub fn common(&self) -> Option<&CommonErrorOwned> {
+    pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
             Error::RemoteError(e) => e.common(),
             _ => None,
@@ -527,8 +527,9 @@ pub enum CallError<E> {
     Device(E),
     /// The device (or the hub in front of it) answered with a common error, `ww_error::CommonError`: `Busy`,
     /// `InUse`, `Unsupported`, .. (STD-16). Every item can answer with one; for an item without an error type
-    /// of its own it is [Error::common].
-    Common(CommonErrorOwned),
+    /// of its own it is [Error::common]. A typed detail is its bytes: `typed::<D>()` reads it with the device's
+    /// detail type.
+    Common(RawCommonErrorOwned),
     /// The device has no implementation: its handler returned `Unimplemented` (`RpcResult`, `GetResult`,
     /// `SetResult`), or the device's API doesn't have it (known locally from introspection, no round trip).
     Unimplemented {
@@ -550,7 +551,7 @@ impl<E> CallError<E> {
     }
 
     /// The common error the device or the hub answered with.
-    pub fn common(&self) -> Option<&CommonErrorOwned> {
+    pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
             CallError::Common(c) => Some(c),
             _ => None,
@@ -593,7 +594,7 @@ pub trait OutcomeError: Debug + Sized {
     fn from_client(e: Error, resource: &'static str) -> Self;
 
     /// The common error the device answered with (STD-16), `None` for any other outcome.
-    fn common_error(&self) -> Option<&CommonErrorOwned>;
+    fn common_error(&self) -> Option<&RawCommonErrorOwned>;
 }
 
 /// Decodes a reply to `T` or the error it carries, see [OutcomeError].
@@ -606,7 +607,7 @@ impl OutcomeError for Error {
         e
     }
 
-    fn common_error(&self) -> Option<&CommonErrorOwned> {
+    fn common_error(&self) -> Option<&RawCommonErrorOwned> {
         self.common()
     }
 }
@@ -637,7 +638,7 @@ impl<E: DeserializeShrinkWrapOwned + Debug> OutcomeError for CallError<E> {
         }
     }
 
-    fn common_error(&self) -> Option<&CommonErrorOwned> {
+    fn common_error(&self) -> Option<&RawCommonErrorOwned> {
         self.common()
     }
 }
@@ -660,9 +661,14 @@ where
 mod tests {
     use super::*;
     use wire_weaver::prelude::SerializeShrinkWrap;
+    use ww_error::{Detail, DetailOwned};
 
     fn remote(kind: ww_client_server::ErrorKind<'_>) -> Error {
-        Error::RemoteError(ww_client_server::Error::new(1, kind).make_owned())
+        Error::RemoteError(
+            ww_client_server::Error::new(1, kind)
+                .make_owned()
+                .expect("a test error has no typed value"),
+        )
     }
 
     #[test]
@@ -703,11 +709,11 @@ mod tests {
     fn common_error_of_a_call_or_write() {
         let in_use = || {
             ww_client_server::ErrorKind::Common(ww_error::CommonError::InUse {
-                by: wire_weaver::shrink_wrap::MaxLen::new_unchecked("alice"),
+                by: Detail::text("alice"),
             })
         };
         let owned = ww_error::CommonErrorOwned::InUse {
-            by: wire_weaver::shrink_wrap::MaxLen::new_unchecked("alice".into()),
+            by: DetailOwned::text("alice"),
         };
         let e = CallError::<u8>::from_client(remote(in_use()), "T::m");
         assert_eq!(e.common(), Some(&owned));

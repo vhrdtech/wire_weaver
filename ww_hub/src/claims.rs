@@ -9,11 +9,11 @@
 use std::collections::BTreeSet;
 
 use tokio::time::Instant;
-use wire_weaver::shrink_wrap::{MaxLen, SerializeShrinkWrap, UNib32, UVlq32};
+use wire_weaver::shrink_wrap::{SerializeShrinkWrap, UNib32, UVlq32};
 use wire_weaver_client::ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, ClaimMode};
 pub(crate) use ww_client_server::target::Access;
 use ww_client_server::{Error, ErrorKind, Event};
-use ww_error::CommonError;
+use ww_error::{CommonError, DETAIL_TEXT_BYTES_MAX, Detail};
 use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, ClaimKind, ClientEntryOwned, ReleaseError};
 
 /// Who a connection acts for. Today every connection is the local OS user the hub runs as (the socket lets no one
@@ -173,11 +173,8 @@ impl Target {
 /// item is. Every item can answer with a common error, so the hub needs neither the API's model nor the item's
 /// error type to refuse a call, a write, a read or an open.
 pub(crate) fn in_use_reply(by: &str, seq: u32) -> Vec<u8> {
-    let by = match MaxLen::new(by) {
-        Ok(by) => by,
-        // `Claim::by` keeps it within the bound; a longer one is cut rather than refused
-        Err(_) => MaxLen::new_unchecked(&by[..by.floor_char_boundary(32)]),
-    };
+    // `Claim::by` keeps it within the bound; a longer one is cut rather than refused
+    let by = Detail::text(by);
     let event = Event {
         seq: UVlq32(seq),
         result: Err(Error::new(0, ErrorKind::Common(CommonError::InUse { by }))),
@@ -229,7 +226,7 @@ impl Claim {
         }
     }
 
-    /// Who holds it, short enough for `CommonError::InUse { by }` (32 bytes).
+    /// Who holds it, short enough for `CommonError::InUse { by }` ([DETAIL_TEXT_BYTES_MAX]).
     pub(crate) fn by(&self) -> String {
         let mut by = match (self.holder.program.is_empty(), self.holder.pid) {
             (true, 0) => format!("client {}", self.holder.id),
@@ -237,8 +234,8 @@ impl Claim {
             (false, 0) => self.holder.program.clone(),
             (false, pid) => format!("{} pid {pid}", self.holder.program),
         };
-        if by.len() > 32 {
-            let mut end = 32;
+        if by.len() > DETAIL_TEXT_BYTES_MAX {
+            let mut end = DETAIL_TEXT_BYTES_MAX;
             while !by.is_char_boundary(end) {
                 end -= 1;
             }
@@ -617,10 +614,14 @@ mod tests {
     fn by_fits_in_use() {
         let mut c = Claims::default();
         let mut n = new(1, &[1], res(ClaimKind::Exclusive, &[]), None);
-        n.holder.program = "a program with a very long name indeed".into();
+        n.holder.program =
+            "a program with a very long name indeed, longer than a detail's text".into();
         n.holder.pid = 4711;
         let claim = c.claim(n, Instant::now(), 0).unwrap();
-        assert_eq!(claim.by(), "a program with a very long name ");
-        assert!(claim.by().len() <= 32);
+        assert_eq!(
+            claim.by(),
+            "a program with a very long name indeed, longer than a detail's t"
+        );
+        assert_eq!(claim.by().len(), DETAIL_TEXT_BYTES_MAX);
     }
 }

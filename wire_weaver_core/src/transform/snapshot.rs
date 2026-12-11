@@ -316,6 +316,7 @@ fn snapshot_bundle(
         ext_wire,
         settings: (!settings.is_empty()).then_some(settings),
         moved_types: (!moved_types.is_empty()).then_some(moved_types),
+        detail: None,
     };
     let notes = SourceNotes {
         hints,

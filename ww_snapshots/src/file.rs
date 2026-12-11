@@ -168,24 +168,26 @@ pub fn parse(text: &str) -> Result<Snapshot> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 6] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 7] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71, EVO-87
+        // API-58, API-71, EVO-87, EVO-97, STD-138
         &[
             ("MetaOwned", "effects"),
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
         ],
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71, EVO-87, EVO-97
+        // API-71, EVO-87, EVO-97, STD-138
         &[
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
         ],
     ),
     // SRV-76 added a variant, `ApiItemKind::Mount`, and no field
@@ -194,25 +196,38 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 6] = [
         &[
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
         ],
     ),
-    // EVO-87, EVO-97
+    // EVO-87, EVO-97, STD-138
     (
         VersionTriplet::new(0, 7, 0),
         &[
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
         ],
     ),
-    // API-74 added a variant, `TrackLayout::State`; EVO-97
+    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138
     (
         VersionTriplet::new(0, 8, 0),
-        &[("ApiBundleOwned", "moved_types")],
+        &[
+            ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
+        ],
     ),
-    // EVO-97
+    // EVO-97, STD-138
     (
         VersionTriplet::new(0, 9, 0),
-        &[("ApiBundleOwned", "moved_types")],
+        &[
+            ("ApiBundleOwned", "moved_types"),
+            ("ApiBundleOwned", "detail"),
+        ],
+    ),
+    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138
+    (
+        VersionTriplet::new(0, 10, 0),
+        &[("ApiBundleOwned", "detail")],
     ),
 ];
 
@@ -405,6 +420,7 @@ mod tests {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         };
         let text = render_ron(&bundle).unwrap();
         let read = parse(&text).unwrap();
@@ -446,6 +462,7 @@ mod tests {
             ext_wire: None,
             settings: None,
             moved_types: None,
+            detail: None,
         };
         let text = render_ron(&bundle).unwrap();
         assert_eq!(check_format(&text).unwrap(), VersionTriplet::new(0, 4, 0));

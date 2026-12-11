@@ -11,7 +11,7 @@ pub enum Error {
     Stream(#[from] StreamError),
     /// The device answered with a common error (STD-16).
     #[error(transparent)]
-    Common(wire_weaver_client::ww_error::CommonErrorOwned),
+    Common(wire_weaver_client::ww_error::RawCommonErrorOwned),
     /// `RateError::Busy` of any line.
     #[error("the device is busy with a triggered sample")]
     Busy,

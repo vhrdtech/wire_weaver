@@ -70,6 +70,7 @@
 
 ### 🚀 Features
 
+- Compares `Type::RawUnsized` (SRV-98).
 - `Check::save` writes `api_snapshots/index.toml`, `pins::refresh` and `keep_superseded` keep it; `Check::run` fails on a mismatch (EVO-98).
 - Types and markers with `#[moved_from]` are compared with their old place by shape; own renames report `Rule::Renamed` (EVO-97).
 - Settings groups are checked slot by slot against their snapshot; `ww api diff` lists their changes (EVO-87).

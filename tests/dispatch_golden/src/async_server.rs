@@ -56,7 +56,7 @@ impl AsyncServer {
     ) -> SetResult<CommonError<'_>> {
         if value == 255 {
             return SetError(CommonError::Refused {
-                reason: MaxLen::new_unchecked("255"),
+                reason: Detail::text("255"),
             });
         }
         self.plain = value;
@@ -79,7 +79,7 @@ impl AsyncServer {
             0 => Ok(7),
             1 => Err(GuardedError::TooBig.into()),
             _ => Err(CommonError::InUse {
-                by: MaxLen::new_unchecked("test"),
+                by: Detail::text("test"),
             }
             .into()),
         })

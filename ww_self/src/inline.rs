@@ -134,6 +134,7 @@ pub fn skipped_reached(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Skippe
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
+            | TypeOwned::RawUnsized
             | TypeOwned::Range(_)
             | TypeOwned::RangeInclusive(_)
             | TypeOwned::Param(_) => {}

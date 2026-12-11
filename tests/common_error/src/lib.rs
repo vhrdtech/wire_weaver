@@ -14,7 +14,7 @@ pub mod server {
     /// A helper shared by handlers: returns `CommonError`, `?` turns it into any API's error.
     fn claim() -> Result<(), CommonError<'static>> {
         Err(CommonError::InUse {
-            by: MaxLen::new_unchecked("USART2"),
+            by: Detail::text("USART2"),
         })
     }
 
@@ -116,9 +116,9 @@ mod tests {
         );
     }
 
-    fn in_use() -> CommonErrorOwned {
+    fn in_use() -> ww_error::RawCommonErrorOwned {
         CommonErrorOwned::InUse {
-            by: MaxLen::new_unchecked("USART2".into()),
+            by: DetailOwned::text("USART2"),
         }
     }
 

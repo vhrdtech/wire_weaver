@@ -35,7 +35,7 @@ pub const CHANNELS: usize = 2;
 const LOAD_OHM: [u32; CHANNELS] = [10, 2];
 
 /// Why a channel refuses to change its limits while its output is on: the load would see the change at once.
-const OUTPUT_IS_ON: MaxLen<&str, 64> = MaxLen::new_unchecked("the output is on, turn it off first");
+const OUTPUT_IS_ON: Detail<'static> = Detail::text("the output is on, turn it off first");
 
 /// `bench_supply_api::Current`'s upper bound, in mA: what a computed draw is clamped to before it becomes one.
 const CURRENT_MAX_MA: u32 = 5_000;

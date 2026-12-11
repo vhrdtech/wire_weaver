@@ -17,7 +17,10 @@ flash_budget_server_impl!(RefuseTyped);
 
 impl ServerState {
     #[inline(never)]
-    fn locked(&mut self, _cx: &mut Context<'_, impl Out>) -> RpcResult<Result<(), CommonError<'_, flash_budget_api::Holder>>> {
+    fn locked(
+        &mut self,
+        _cx: &mut Context<'_, impl Out>,
+    ) -> RpcResult<Result<(), CommonError<'_, flash_budget_api::Holder>>> {
         flash_budget::black_box(RpcResult::Ready(Err(CommonError::InUse {
             by: Detail::Typed(flash_budget_api::Holder::Leds),
         })))

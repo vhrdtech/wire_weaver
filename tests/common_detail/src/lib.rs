@@ -157,9 +157,7 @@ mod tests {
         .expect("connect");
         let set = client.led().set(true).call().await.unwrap_err();
         let toggle = client.led().toggle().call().await.unwrap_err();
-        let text = format!(
-            "led().set(true):  {set}\nled().toggle():   {toggle}\n"
-        );
+        let text = format!("led().set(true):  {set}\nled().toggle():   {toggle}\n");
         book_outputs::check("common_detail/refusal.txt", &text);
     }
 

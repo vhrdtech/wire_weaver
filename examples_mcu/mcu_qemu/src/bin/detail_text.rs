@@ -17,7 +17,10 @@ flash_budget_server_impl!(RefuseText);
 
 impl ServerState {
     #[inline(never)]
-    fn locked(&mut self, _cx: &mut Context<'_, impl Out>) -> RpcResult<Result<(), CommonError<'_>>> {
+    fn locked(
+        &mut self,
+        _cx: &mut Context<'_, impl Out>,
+    ) -> RpcResult<Result<(), CommonError<'_>>> {
         flash_budget::black_box(RpcResult::Ready(Err(CommonError::InUse {
             by: Detail::text("the LEDs"),
         })))

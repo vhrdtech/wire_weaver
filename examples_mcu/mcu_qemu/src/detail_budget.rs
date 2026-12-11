@@ -4,8 +4,8 @@
 //! warm), and the stack it used is the high-water mark of a painted stack. `examples_mcu/fw_budget --detail`
 //! (`just detail-budget`) builds both and compares them.
 
-use cortex_m_semihosting::{debug, hio};
 use core::fmt::Write;
+use cortex_m_semihosting::{debug, hio};
 
 #[inline(never)]
 pub fn mark_start() {
@@ -146,9 +146,12 @@ macro_rules! detail_main {
                     wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
                 let mut fut = core::pin::pin!(async {
                     let mut out = buffer.queue();
-                    let dispatch = core::pin::pin!(
-                        server.process_request_bytes(request, scratch, &mut out, ())
-                    );
+                    let dispatch = core::pin::pin!(server.process_request_bytes(
+                        request,
+                        scratch,
+                        &mut out,
+                        ()
+                    ));
                     buffer.serve(dispatch, &mut DummyTx).await
                 });
                 let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -169,7 +172,8 @@ macro_rules! detail_main {
             let buffer =
                 wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut event_scratch);
             let mut out = buffer.queue();
-            let fut = core::pin::pin!(server.process_request_bytes(&[], &mut scratch, &mut out, ()));
+            let fut =
+                core::pin::pin!(server.process_request_bytes(&[], &mut scratch, &mut out, ()));
             core::mem::size_of_val(&*fut)
         }
 

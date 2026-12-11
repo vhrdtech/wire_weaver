@@ -865,9 +865,11 @@ mod tests {
         let options = fast_options();
         let sync = ClockSync::start(&client.cmd, options).await.unwrap();
         let mut watch = sync.watch();
+        // the fit is recomputed each round while the residual and device stay from the last check: a round whose
+        // fastest samples span less than `min_span` (a loaded PC) has none, so the test waits for all three
         let status = tokio::time::timeout(
             Duration::from_secs(2),
-            watch.wait_for(|s| s.residual.is_some() && s.device.is_some()),
+            watch.wait_for(|s| s.residual.is_some() && s.device.is_some() && s.fit.is_some()),
         )
         .await
         .expect("a check within 2 s")

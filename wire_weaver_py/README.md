@@ -66,6 +66,7 @@ dev = ww.connect(api=api)
 | `String`, `&str`                | `str`                                                                |
 | `Vec<u8>`, `[u8; N]`            | `bytes` (`bytearray` or a list of ints accepted)                     |
 | `Vec<T>`, `[T; N]`              | `list` (any iterable accepted)                                       |
+| `RawUnsized` (undecoded bytes)  | `bytes` (`bytearray`, a hex `str` or a list of ints accepted)        |
 | tuple                           | `tuple`                                                              |
 | struct with named fields        | `dict` (dataclass, namedtuple or an object with attributes accepted) |
 | tuple struct                    | `tuple`, a single field one is its value                             |

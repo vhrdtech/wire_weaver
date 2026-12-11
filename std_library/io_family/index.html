@@ -12900,6 +12900,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#typed-details-of-common-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Typed details of common errors
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#typed-values-through-ww_si" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14886,6 +14897,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#typed-details-of-common-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Typed details of common errors
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#typed-values-through-ww_si" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15312,6 +15334,79 @@ The analyzer and generators have <code>ww_logic_analyzer::LaError</code> and <co
 <p>Only what a caller acts on specifically stays crate-specific: <code>Nack</code> and <code>Arbitration</code> for <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <code>NoPresence</code> for
 1-Wire, <code>NoSuchChannel</code>, <code>SharedTimer</code>. Host code handles the common part of any of them the same way (<code>e.common()</code>).
 Each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the variants it can return with <code>#[errors(..)]</code>.</p>
+<h3 id="typed-details-of-common-errors">Typed details of common errors<a class="headerlink" href="#typed-details-of-common-errors" title="Permanent link">&para;</a></h3>
+<p>The common errors <code>InUse</code>, <code>InvalidArgument</code>, <code>WrongState</code>, <code>NoPower</code>, and <code>Refused</code> carry a detail that tells the host
+why. A standard crate cannot know the holders and rules of your board, so the detail is a type that your device names
+once, at the root of its API. The traits keep their signatures: <code>ww_gpio::Bank</code> is the same trait on every device, and the
+device refuses a pin with its own detail.</p>
+<p>Name the type with <code>detail</code> on the API root. It is an enum with one doc line per variant, and the line is the text
+a host prints.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root(detail = PinDetail)]</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">GpioDetailTest</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">bank</span><span class="p">[]:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="p">}</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="sd">/// Who holds a pin, or why the device refuses a claim: the detail of the common errors `InUse` and `Refused`. Its</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="sd">/// doc lines are the text a host prints.</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="cp">#[derive_shrink_wrap(</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="cp">    borrowed,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="cp">    display,</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="cp">    derive(Debug, PartialEq, Eq, Clone, Copy),</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="cp">    ww_repr = unib32</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="cp">)]</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">PinDetail</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="sd">/// the LEDs</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="nc">Leds</span><span class="p">,</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="sd">/// the console UART</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="nc">Console</span><span class="p">,</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="sd">/// a safety rule: the pin is a supply enable</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="nc">SupplyEnable</span><span class="p">,</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A handler returns <code>wire_weaver::Error&lt;'_, GpioError, PinDetail&gt;</code>, or <code>CommonError&lt;'_, PinDetail&gt;</code> for an item without an error
+type. The detail is <code>Detail::Typed(..)</code> for a variant of your enum. <code>Detail::text(..)</code> is for library code that has no
+detail type, such as the helpers in <code>ww_counters</code> and <code>ww_bus_slave</code>, which accept any detail type.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// The device&#39;s pin claim rule: who holds a pin, or why it is not for the host to drive.</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">claim</span><span class="p">(</span><span class="n">pin</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="nc">PinDetail</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">pin</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="mi">0</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CommonError</span><span class="p">::</span><span class="nc">InUse</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">            </span><span class="n">by</span><span class="p">:</span><span class="w"> </span><span class="nc">Detail</span><span class="p">::</span><span class="nc">Typed</span><span class="p">(</span><span class="nc">PinDetail</span><span class="p">::</span><span class="nc">Leds</span><span class="p">),</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">        </span><span class="p">}),</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="mi">2</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CommonError</span><span class="p">::</span><span class="nc">InUse</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">            </span><span class="n">by</span><span class="p">:</span><span class="w"> </span><span class="nc">Detail</span><span class="p">::</span><span class="nc">Typed</span><span class="p">(</span><span class="nc">PinDetail</span><span class="p">::</span><span class="nc">Console</span><span class="p">),</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">        </span><span class="p">}),</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">        </span><span class="mi">3</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="nc">CommonError</span><span class="p">::</span><span class="nc">Refused</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">            </span><span class="n">reason</span><span class="p">:</span><span class="w"> </span><span class="nc">Detail</span><span class="p">::</span><span class="nc">Typed</span><span class="p">(</span><span class="nc">PinDetail</span><span class="p">::</span><span class="nc">SupplyEnable</span><span class="p">),</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="p">}),</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">        </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(()),</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The device sends the variant as a few bytes and no text, which saves flash on small microcontrollers. The generated client decodes the
+detail with <code>typed::&lt;PinDetail&gt;()</code>, and prints the variant's doc line when it shows the error.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a_pin_claim_is_refused_with_a_typed_holder</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">_device</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="s">&quot;gpio_detail/holder&quot;</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">refused</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nc">CallError</span><span class="p">::</span><span class="nc">Common</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;expected CallError::Common, got {e:?}&quot;</span><span class="p">);</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="p">};</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">        </span><span class="n">reply</span><span class="p">.</span><span class="nf">typed</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">PinDetail</span><span class="o">&gt;</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">(),</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">        </span><span class="nc">CommonErrorOwned</span><span class="p">::</span><span class="nc">InUse</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="n">by</span><span class="p">:</span><span class="w"> </span><span class="nc">DetailOwned</span><span class="p">::</span><span class="nc">Typed</span><span class="p">(</span><span class="nc">PinDetail</span><span class="p">::</span><span class="nc">Leds</span><span class="p">)</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">);</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;In use by the LEDs&quot;</span><span class="p">);</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">refused</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">e</span><span class="p">.</span><span class="nf">to_string</span><span class="p">(),</span><span class="w"> </span><span class="s">&quot;In use by the console UART&quot;</span><span class="p">);</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The host helpers <code>ww_gpio_hl</code>, <code>ww_i2c_hl</code>, and <code>ww_pin_probe</code> keep the reply as the device sent it (<code>CommonReply</code>), so
+a typed detail reaches the caller unchanged.</p>
 <h3 id="typed-values-through-ww_si">Typed values through <code>ww_si</code><a class="headerlink" href="#typed-values-through-ww_si" title="Permanent link">&para;</a></h3>
 <p>Voltages, frequencies, baud rates and durations are <code>ww_si</code> quantities (<code>Volt</code>, <code>Hertz</code>, <code>Baud</code>, <code>Second</code>), never a
 bare integer with an implied unit. The device reports in whatever storage and prefix suit it, such as a <code>u32</code> of µs or
@@ -15341,7 +15436,7 @@ separate item.</p>
 <code>I2cMonitor::records</code> and <code>Uart::monitor</code>. The host opens one with the configuration as its arguments, and gets back
 what the device set, or an error. Closing the stream stops sampling or monitoring. Opening it again starts a new session
 with the new configuration, so there is no separate configure, start and stop to keep in sync.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">actual</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc</span><span class="p">.</span><span class="nf">adc_stream</span><span class="p">().</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">actual</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">samples</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc</span><span class="p">.</span><span class="nf">adc_stream</span><span class="p">().</span><span class="nf">samples</span><span class="p">(</span><span class="n">config</span><span class="p">).</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="o">??</span><span class="p">;</span>
 </span></code></pre></div>
 <h3 id="positions-losses-and-time-in-counted-streams">Positions, losses and time in counted streams<a class="headerlink" href="#positions-losses-and-time-in-counted-streams" title="Permanent link">&para;</a></h3>
 <p>Every <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> of the family that carries measured or received data to the host is a <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a>
@@ -15363,14 +15458,14 @@ one logical write begins and ends.</p>
 <h2 id="composing-a-device-api">Composing a device API<a class="headerlink" href="#composing-a-device-api" title="Permanent link">&para;</a></h2>
 <p>A device picks whichever traits it supports and puts each one into its API tree once, outside any trait <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>.
 Generic tools then find it by <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">#[ww_api_root]</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">MyBridge</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">gpio</span><span class="p">:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">uart</span><span class="p">:</span><span class="w"> </span><span class="n">ww_uart</span><span class="p">::</span><span class="nc">Uart</span><span class="p">);</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">i2c</span><span class="p">:</span><span class="w"> </span><span class="n">ww_i2c</span><span class="p">::</span><span class="nc">I2c</span><span class="p">);</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">i2c_monitor</span><span class="p">:</span><span class="w"> </span><span class="n">ww_i2c</span><span class="p">::</span><span class="nc">I2cMonitor</span><span class="p">);</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">la</span><span class="p">:</span><span class="w"> </span><span class="n">ww_logic_analyzer</span><span class="p">::</span><span class="nc">LogicAnalyzer</span><span class="p">);</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#[ww_api_root]</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">MyBridge</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">gpio</span><span class="p">:</span><span class="w"> </span><span class="n">ww_gpio</span><span class="p">::</span><span class="nc">Bank</span><span class="p">);</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">uart</span><span class="p">:</span><span class="w"> </span><span class="n">ww_uart</span><span class="p">::</span><span class="nc">Uart</span><span class="p">);</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">i2c</span><span class="p">:</span><span class="w"> </span><span class="n">ww_i2c</span><span class="p">::</span><span class="nc">I2c</span><span class="p">);</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">i2c_monitor</span><span class="p">:</span><span class="w"> </span><span class="n">ww_i2c</span><span class="p">::</span><span class="nc">I2cMonitor</span><span class="p">);</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">la</span><span class="p">:</span><span class="w"> </span><span class="n">ww_logic_analyzer</span><span class="p">::</span><span class="nc">LogicAnalyzer</span><span class="p">);</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Channels of different crates that happen to be the same physical pin name each other by <code>gpio_pin: Option&lt;u8&gt;</code>, an
 index into that device's <code>ww_gpio::Bank::pin</code>. Examples are <code>ww_logic_analyzer::ChannelInfo::gpio_pin</code> and
@@ -15470,7 +15565,7 @@ without guessing from names.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797010277">wire_weaver 0.7.0 · 22c9842 · built 2026-12-11 17:31 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797014569">wire_weaver 0.7.0 · 8b68a56 · built 2026-12-11 18:42 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

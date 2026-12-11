@@ -15106,8 +15106,9 @@ limits its replies. The server answers a reply that doesn't fit with <code>Respo
 the over-limit error when the <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> refuses the reply. Three cases stay bound by a fixed buffer:</p>
 <ul>
 <li>An item of a <a href="../multi_requests/">multi request</a> goes into the one reply the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> shares, in <code>scratch</code>.</li>
-<li>A <code>use_async = false</code> server on an async event loop queues what it sends in <code>event_scratch</code> (<code>EventWriter::queued</code>),
-  so a long reply has to fit there. On <code>ww_device::blocking::Server</code> it doesn't.</li>
+<li>An <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> a handler sends through <code>cx</code> goes through <code>event_scratch</code>, sent on whenever the next one doesn't fit
+  (<code>EventBuffer::serve</code>), so each has to fit there. A deferred reply longer than <code>event_scratch</code> is kept on the heap
+  until it is sent, and one sent later through <code>Server::sink()</code> isn't bound by it.</li>
 <li>A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item goes through <code>event_scratch</code>, as it does in a <code>no_alloc</code> server.</li>
 </ul>
 <h2 id="result-sets">Result sets<a class="headerlink" href="#result-sets" title="Permanent link">&para;</a></h2>
@@ -15291,7 +15292,7 @@ longer fits. <code>DeviceLink</code> keeps who is connected for each session:</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1796959022">wire_weaver 0.6.0 · 6159d33 · built 2026-12-11 03:17 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1796965110">wire_weaver 0.7.0 · 2cca776 · built 2026-12-11 04:58 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

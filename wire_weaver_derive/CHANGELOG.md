@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- `#[ww_api_root(detail = Type)]` names the device's common-error detail type; refused with a lifetime or when sized (API-80).
 - `snapshot_set!()` also includes each crate's `api_snapshots/index.toml`, so a newly saved snapshot rebuilds it (EVO-98).
 - `#[moved_from(old_crate::path::Name)]` attribute for structs and enums, read by the walker, a no-op in Rust (EVO-97).
 - `snapshot_set!()` also embeds every crate's `api_snapshots/bundles/`, so a host resolves those devices offline (INT-22).

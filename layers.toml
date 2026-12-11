@@ -75,6 +75,8 @@ cfg_variants = { layer = "runtime" }
 cfg_variants_api = { layer = "runtime", no_std = true }
 cfg_variants_narrow_api = { layer = "runtime", no_std = true }
 checker_padding = { layer = "runtime" }
+common_detail = { layer = "runtime" }
+common_detail_api = { layer = "runtime" }
 common_error = { layer = "runtime" }
 common_error_api = { layer = "runtime" }
 conformance = { layer = "runtime" }

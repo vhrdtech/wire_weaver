@@ -1,0 +1,5 @@
+error: a common-error detail type takes no lifetime: its borrowed and owned forms are the same type, a reason with text is an enum variant with its doc line (API-80)
+ --> tests/ui/api_root_detail_lifetime.rs:4:31
+  |
+4 | #[ww_api_root(detail = Holder<'static>)]
+  |                               ^^^^^^^

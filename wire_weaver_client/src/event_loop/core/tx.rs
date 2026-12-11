@@ -12,6 +12,7 @@ use ww_version::{FullVersionOwned, VersionOwned};
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
 use super::{FullRetry, ToRx, ToTx, host_hello, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
+use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::{
     Adopted, Command, EventLoopExitReason, EventLoopResidual, LoopbackParams, StreamOpenHook,
@@ -203,6 +204,8 @@ pub(crate) struct TxCore {
     /// Where requests with a `GlobalFull` path go when the device answers `TraitNotFound` (SRV-53), from
     /// [Command::GlobalPaths]; None: they are answered with it.
     global_paths: Option<Arc<GlobalPaths>>,
+    /// Renderers of typed common-error details by request path (API-80), from [Command::DetailRenderers].
+    detail_renderers: Option<Arc<DetailRenderers>>,
 
     /// Messages sent while link setup is in progress, sent out once the link is up.
     /// RxCore reports the connection to the user before LinkReady reaches tx, so the first
@@ -323,6 +326,7 @@ impl TxCore {
             in_flight: HashSet::new(),
             full_only: HashSet::new(),
             global_paths: None,
+            detail_renderers: None,
             held_until_up: VecDeque::new(),
             request_context: false,
             waiting_for_seq: VecDeque::new(),
@@ -655,6 +659,7 @@ impl TxCore {
                 return Ok(Flow::Exit(EventLoopExitReason::DisconnectCommand));
             }
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
+            Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
             Command::SendMessage {
                 bytes,
                 done_tx,
@@ -847,12 +852,14 @@ impl TxCore {
         // Expect goes out before the request bytes, so rx knows about the seq before the answer can arrive
         match done_tx {
             Waiter::Response(done_tx, timeout, _) => {
+                let detail = self.detail_renderer(&bytes);
                 self.output.push_back(TxOutput::ToRx(ToRx::Expect {
                     seq,
                     done_tx,
                     timeout,
                     hook,
                     retry,
+                    detail,
                 }))
             }
             Waiter::Forward(Some(tag), timeout) => self
@@ -870,6 +877,14 @@ impl TxCore {
             true => self.flush(now),
             false => self.accumulated(now),
         }
+    }
+
+    /// Renderer of the typed common-error details of the request in `bytes`: its API's (API-80).
+    fn detail_renderer(&self, bytes: &[u8]) -> Option<DetailRenderer> {
+        use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
+        let renderers = self.detail_renderers.as_ref().filter(|r| r.any())?;
+        let req = ww_client_server::Request::from_ww_bytes(bytes).ok()?;
+        renderers.for_path(&req.path_kind)
     }
 
     /// What to do with a request with a global trait path when the device answers `TraitNotFound`, see [FullRetry].

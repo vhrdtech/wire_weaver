@@ -141,6 +141,11 @@ pub fn ww_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// several roots in one crate standing for different lines. It is refused in a crate that can be published, and
 /// when the crate's `Cargo.toml` declares a different one.
 ///
+/// `#[ww_api_root(detail = Holder)]` (API-80) names the type of the typed details of the device's common errors
+/// (`ww_error::Detail::Typed`): `InUse { by }` can say which part holds a resource, and handlers return
+/// `wire_weaver::Error<'_, E, Holder>`. It is an evolvable enum or struct without a lifetime parameter; with
+/// `display`, clients print its variant's doc line.
+///
 /// Next to `*_FULL_GID`, the trait gets a `*_WIRE_VERSION: ww_version::WireVersion` const.
 #[proc_macro_attribute]
 pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {

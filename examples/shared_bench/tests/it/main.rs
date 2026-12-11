@@ -149,14 +149,14 @@ async fn a_claim_keeps_others_off_one_bus() {
 
     // --8<-- [start:in_use]
     let refused = other.bench.bus(0).send(FrameId(1)).call().await;
-    match refused {
-        Err(CallError::Common(CommonErrorOwned::InUse { by })) => {
+    match refused.as_ref().err().and_then(CallError::common) {
+        Some(CommonErrorOwned::InUse { by }) => {
             assert!(
                 by.as_text().is_some_and(|by| by.starts_with("sweep")),
                 "{by:?}"
             );
         }
-        other => panic!("expected InUse, got {other:?}"),
+        _ => panic!("expected InUse, got {refused:?}"),
     }
     // --8<-- [end:in_use]
     let refused = other

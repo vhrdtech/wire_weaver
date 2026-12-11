@@ -360,9 +360,13 @@ fn handler(
             let err_ty = match write_err_ty {
                 Some(e) => {
                     let e = ty_def(api_bundle, e, true, TyPos::Arg).expect("the trait has it");
-                    quote! { wire_weaver::Error<'_, #e> }
+                    let detail = api_bundle.detail_arg();
+                    quote! { wire_weaver::Error<'_, #e #detail> }
                 }
-                None => quote! { wire_weaver::CommonError<'_> },
+                None => {
+                    let detail = api_bundle.detail_arg();
+                    quote! { wire_weaver::CommonError<'_ #detail> }
+                }
             };
             let name = level.prefixed(&item.ident);
             let chain = level.chain_def(f.index.is_some());
@@ -517,8 +521,9 @@ fn keyed_handler(
             let call = level.call(f, quote! { cx.call() }, &fail);
             let getter = Ident::new(&format!("get_{name}"), Span::call_site());
             let key = &types.key;
+            let detail = api_bundle.detail_arg();
             quote! {
-                async fn #getter(&self, cx: #cx_ty, #chain) -> wire_weaver::GetResult<#key, wire_weaver::CommonError<'_>> {
+                async fn #getter(&self, cx: #cx_ty, #chain) -> wire_weaver::GetResult<#key, wire_weaver::CommonError<'_ #detail>> {
                     #reach
                     wire_weaver::forward::read(#call)
                 }
@@ -552,8 +557,9 @@ fn handler_output(
         TypeOwned::Result { ok_ty, err_ty } => {
             let ok_ty = ty_def(api_bundle, ok_ty, true, TyPos::Arg).expect("the trait has it");
             let err_ty = ty_def(api_bundle, err_ty, true, TyPos::Arg).expect("the trait has it");
+            let detail = api_bundle.detail_arg();
             (
-                quote! { Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> },
+                quote! { Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>> },
                 true,
             )
         }

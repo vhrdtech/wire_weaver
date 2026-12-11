@@ -2238,6 +2238,7 @@ fn handle_keys(
     parent_mod: &Ident,
     cx: &ApiServerCGContext<'_>,
 ) -> TokenStream {
+    let detail = api_bundle.detail_arg();
     let (level_of_keys, array) = match keys_level_of(api_level, keys) {
         Ok(found) => found,
         Err(e) => {
@@ -2318,7 +2319,7 @@ fn handle_keys(
             _ => quote! {
                 match &request.kind {
                     RequestKind::StreamOpen { resume: None, .. } => {
-                        ww_client_server::dispatch::reply_open_plain(wr, d, RpcResult::<Result<(), wire_weaver::CommonError<'_>>>::Ready(Ok(())))
+                        ww_client_server::dispatch::reply_open_plain(wr, d, RpcResult::<Result<(), wire_weaver::CommonError<'_ #detail>>>::Ready(Ok(())))
                     }
                     RequestKind::StreamSideband { sideband: StreamSideband::Unknown(_) } => {
                         ww_err(wr, d, #es_kind, ErrorKindDiscriminants::OperationNotSupported)
@@ -2641,6 +2642,8 @@ fn handle_method(
     args: &[ArgumentOwned],
     return_type: &Option<TypeOwned>,
 ) -> TokenStream {
+    let detail = api_bundle.detail_arg();
+    let detail_ty = api_bundle.detail_or_infallible();
     let maybe_enforce_ty = if let Some(ty) = return_type {
         // a `no_alloc = false` server's handlers return owned types (`Vec`, `String`, `..Owned`, API-21)
         let enforce_ty = cx.value_ty(api_bundle, ty, TyPos::Annotation);
@@ -2716,11 +2719,11 @@ fn handle_method(
         };
         let reply = match &result_parts {
             Some((ok_ty, err_ty)) => quote! {
-                let result: RpcResult<Result<#ok_ty, wire_weaver::Error<'_, #err_ty>>> = #call;
+                let result: RpcResult<Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>>> = #call;
                 ww_client_server::dispatch::reply_call_result(wr, d, result)
             },
             None => quote! {
-                let result: RpcResult<Result<#output_ty, wire_weaver::CommonError<'_>>> = RpcResult::output(#call);
+                let result: RpcResult<Result<#output_ty, wire_weaver::CommonError<'_ #detail>>> = RpcResult::output(#call);
                 ww_client_server::dispatch::reply_call(wr, d, result)
             },
         };
@@ -2741,7 +2744,7 @@ fn handle_method(
         Some((ok_ty, err_ty)) => (
             call,
             quote! {
-                let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> = output;
+                let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>> = output;
                 let output: Result<#ok_ty, #err_ty> = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
@@ -2750,7 +2753,7 @@ fn handle_method(
             },
         ),
         None => (
-            quote! { RpcResult::output::<#output_ty>(#call) },
+            quote! { RpcResult::output::<#output_ty, #detail_ty>(#call) },
             quote! {
                 let output: #output_ty = match output {
                     Ok(value) => value,
@@ -2803,6 +2806,7 @@ fn handle_property(
     user_error_ty: &Option<TypeOwned>,
     access: PropertyAccess,
 ) -> TokenStream {
+    let detail = api_bundle.detail_arg();
     if matches!(access, PropertyAccess::Const) {
         return handle_const(api_bundle, index_chain, cx, ident, ty);
     }
@@ -2820,7 +2824,7 @@ fn handle_property(
         .map(|enforce_user_err_ty| {
             let write_user_err = cx.write_value(quote! { user_err });
             quote! {
-                let user_err: wire_weaver::Error<'_, #enforce_user_err_ty> = user_err;
+                let user_err: wire_weaver::Error<'_, #enforce_user_err_ty #detail> = user_err;
                 match user_err {
                     wire_weaver::Error::Api(user_err) => {
                         let err_builder = __ww_try!(wr, d, ErrorBuilder::new(#es, wr), #es, ResponseSerFailed);
@@ -2833,7 +2837,7 @@ fn handle_property(
             }
         })
         .unwrap_or(quote! {
-            let common: wire_weaver::CommonError<'_> = user_err;
+            let common: wire_weaver::CommonError<'_ #detail> = user_err;
             ww_client_server::dispatch::common_error(wr, d, #es_handler, &common.as_raw())
         });
     let property_model_pick = cx
@@ -2848,15 +2852,15 @@ fn handle_property(
             (
                 quote! { ww_client_server::dispatch::reply_get },
                 quote! { ww_client_server::dispatch::reply_set },
-                quote! { GetResult<#enforce_ty, wire_weaver::Error<'_, #user_err_ty>> },
-                quote! { SetResult<wire_weaver::Error<'_, #user_err_ty>> },
+                quote! { GetResult<#enforce_ty, wire_weaver::Error<'_, #user_err_ty #detail>> },
+                quote! { SetResult<wire_weaver::Error<'_, #user_err_ty #detail>> },
             )
         }
         None => (
             quote! { ww_client_server::dispatch::reply_get_common },
             quote! { ww_client_server::dispatch::reply_set_common },
-            quote! { GetResult<#enforce_ty, wire_weaver::CommonError<'_>> },
-            quote! { SetResult<wire_weaver::CommonError<'_>> },
+            quote! { GetResult<#enforce_ty, wire_weaver::CommonError<'_ #detail>> },
+            quote! { SetResult<wire_weaver::CommonError<'_ #detail>> },
         ),
     };
     // SRV-57: an observed property is marked changed by the generated code after a successful write, so a host's own
@@ -3262,6 +3266,8 @@ fn handle_stream_fn(
     ident: &Ident,
     stream: StreamFnRef<'_>,
 ) -> TokenStream {
+    let detail = api_bundle.detail_arg();
+    let detail_ty = api_bundle.detail_or_infallible();
     let idx = index_chain.fun_argument_call();
     let prefixed_ident = add_prefix(cx.ident_prefix.as_ref(), ident);
     let close_fn = Ident::new(&format!("close_{prefixed_ident}"), ident.span());
@@ -3385,7 +3391,7 @@ fn handle_stream_fn(
         Some((ok_ty, err_ty)) => (
             open_call,
             quote! {
-                let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> = output;
+                let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>> = output;
                 let output: #enforce_ty = match output {
                     Ok(value) => Ok(value),
                     Err(wire_weaver::Error::Api(e)) => Err(e),
@@ -3394,7 +3400,7 @@ fn handle_stream_fn(
             },
         ),
         None => (
-            quote! { RpcResult::output::<#enforce_ty>(#open_call) },
+            quote! { RpcResult::output::<#enforce_ty, #detail_ty>(#open_call) },
             quote! {
                 let output: #enforce_ty = match output {
                     Ok(value) => value,
@@ -3415,6 +3421,7 @@ fn handle_stream_fn(
                 args_list,
                 maybe_args,
                 result_parts: result_parts.as_ref(),
+                detail: &detail,
                 enforce_ty: &enforce_ty,
                 ser_output: &ser_output,
                 closed_opened: &closed_opened,
@@ -3631,6 +3638,8 @@ struct PositionedOpen<'a> {
     args_list: TokenStream,
     maybe_args: TokenStream,
     result_parts: Option<&'a (TokenStream, TokenStream)>,
+    /// `, D` of the device's common-error detail type, or nothing ([CodegenBundle::detail_arg]).
+    detail: &'a TokenStream,
     enforce_ty: &'a TokenStream,
     ser_output: &'a TokenStream,
     closed_opened: &'a TokenStream,
@@ -3661,6 +3670,7 @@ fn trait_positioned_dispatch(
         args_list,
         maybe_args,
         result_parts,
+        detail,
         enforce_ty,
         ser_output,
         closed_opened,
@@ -3680,7 +3690,7 @@ fn trait_positioned_dispatch(
     let status_call = cx.call(ident, quote! { self.#status_fn(cx, #idx) });
     let take_output = match result_parts {
         Some((ok_ty, err_ty)) => quote! {
-            let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> = output;
+            let output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>> = output;
             let output: #enforce_ty = match output {
                 Ok(value) => Ok(value),
                 Err(wire_weaver::Error::Api(e)) => Err(e),
@@ -4355,6 +4365,7 @@ fn deferred_method_return_ser_methods(
     no_alloc: bool,
     method_model: &MethodModel,
 ) -> TokenStream {
+    let detail = api_bundle.detail_arg();
     let mut ts = TokenStream::new();
     for item in &api_level.items {
         // nested levels use the handler's name: prefix chain + method, also for `method_model` patterns
@@ -4417,9 +4428,9 @@ fn deferred_method_return_ser_methods(
         // `taken`: the value to send, or the common error to send instead
         let (maybe_output, take_output) = match &result_parts {
             Some((ok_ty, err_ty)) => (
-                quote! { , output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty>> },
+                quote! { , output: Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>> },
                 quote! {
-                    let taken: Result<Result<#ok_ty, #err_ty>, wire_weaver::CommonError<'_>> = match output {
+                    let taken: Result<Result<#ok_ty, #err_ty>, wire_weaver::CommonError<'_ #detail>> = match output {
                         Ok(value) => Ok(Ok(value)),
                         Err(wire_weaver::Error::Api(e)) => Ok(Err(e)),
                         Err(wire_weaver::Error::Common(c)) => Err(c),
@@ -4427,9 +4438,9 @@ fn deferred_method_return_ser_methods(
                 },
             ),
             None => (
-                quote! { , output: impl wire_weaver::IntoOutput<'i, #output_ty> },
+                quote! { , output: impl wire_weaver::IntoOutput<'i, #output_ty #detail> },
                 quote! {
-                    let taken: Result<#output_ty, wire_weaver::CommonError<'_>> =
+                    let taken: Result<#output_ty, wire_weaver::CommonError<'_ #detail>> =
                         wire_weaver::IntoOutput::into_output(output);
                 },
             ),

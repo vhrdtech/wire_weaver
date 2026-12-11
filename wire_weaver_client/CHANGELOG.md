@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking
 
+- A common error arrives as `Error::Common` and `CallError::Common(CommonReply)`, not `RemoteError`; `ClientLine` has a `detail` field (API-80).
 - `common()` gives `RawCommonErrorOwned`; `typed::<D>()` decodes a typed detail (SRV-98).
 - Device bundles are `.swb` files found through the resolver (INT-22); `load_by_hash` takes a `&Resolver`, old `.ron` cache files are ignored.
 - `StreamEvent::Resumed` carries a `Session` with where the runs start; `ended` moved into `session.ended` (CLT-77).
@@ -32,6 +33,7 @@
 
 ### 🚀 Features
 
+- `DetailRenderer`, `ClientConfig::detail_renderer`: `Display` of a common error prints its typed detail's doc line (API-80).
 - A device with introspection off is understood from a bundle found by hash in embedded sets, crates or the cache (INT-22).
 - `Commander` and `MountView` implement `MountBackend`: they fill a local trait's mount slot (CLT-87).
 - `Commander` by path writes sinks, plain or credit, from the items' bytes (CLT-90).

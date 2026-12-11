@@ -58,6 +58,9 @@ pub enum Command {
     /// path (SRV-53). Sent before [Command::Connect], on every connect; without it such requests are answered with
     /// `TraitNotFound`.
     GlobalPaths(Arc<crate::global_paths::GlobalPaths>),
+    /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
+    /// path, its common error carries it.
+    DetailRenderers(Arc<crate::detail::DetailRenderers>),
 
     /// Send ww_client_server Request to a remote device
     SendMessage {
@@ -225,6 +228,7 @@ impl Command {
             | Command::CallerGone
             | Command::Adopt { .. }
             | Command::GlobalPaths(_)
+            | Command::DetailRenderers(_)
             | Command::StopAttempt
             | Command::Ping
             | Command::RegisterTracer { .. }

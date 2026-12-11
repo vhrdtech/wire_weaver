@@ -35,6 +35,9 @@ pub fn encode_in_format(bundle: &ApiBundleOwned, format: &VersionTriplet) -> Res
     if bundle.settings.as_ref().is_some_and(|s| !s.is_empty()) {
         bail!("a bundle of model format before 0.8.0 has no settings groups");
     }
+    if bundle.detail.is_some() {
+        bail!("a bundle of model format before 0.8.0 has no common-error detail type");
+    }
     ApiBundleV0_7Owned {
         magic: bundle.magic,
         ww_self_version: bundle.ww_self_version,

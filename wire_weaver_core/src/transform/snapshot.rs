@@ -1,6 +1,8 @@
 use super::{
     api::convert_trait,
-    crate_walker::{CrateCache, CrateContext, Load, Scratch, find_root, get_trait, root_wire},
+    crate_walker::{
+        CrateCache, CrateContext, Load, Scratch, find_root, get_trait, root_detail, root_wire,
+    },
     settings_group,
     ty::{convert_named_def, is_phantom_data},
     util::{collect_docs, get_wire_attr, use_tree_globs, use_tree_names, use_tree_path_to},
@@ -128,9 +130,9 @@ pub(crate) fn load_crate_in(
         }
         let mut items = vec![];
         let mut globs = vec![];
-        let mut wire = None;
+        let mut root = SnapshotRoot::default();
         for item in &entry.lib_rs_ast.items {
-            convert_snapshot_item(item, &entry, scratch, &mut items, &mut wire, &mut globs)?;
+            convert_snapshot_item(item, &entry, scratch, &mut items, &mut root, &mut globs)?;
         }
         // after everything else, so a glob re-export only appends what isn't in yet; each module once
         let mut globbed = std::collections::HashSet::new();
@@ -140,16 +142,16 @@ pub(crate) fn load_crate_in(
                     continue;
                 }
                 for item in &module.lib_rs_ast.items {
-                    convert_snapshot_item(item, &module, scratch, &mut items, &mut wire, &mut globs)?;
+                    convert_snapshot_item(item, &module, scratch, &mut items, &mut root, &mut globs)?;
                 }
             }
         }
-        let wire = match wire {
+        let wire = match root.wire {
             Some((wire, trait_name)) => root_wire(Some(wire), &entry, &trait_name, scratch)?,
             None => entry.wire,
         };
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, items, wire, settings))
+        Ok((entry, items, (wire, root.detail), settings))
     })?;
 
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
@@ -225,6 +227,7 @@ pub(crate) fn load_root_in(
         // `#[since]` of the crate's shared items names a revision of this root's line
         scratch.root = Some((entry.version().clone(), wire));
         let trait_idx = convert_trait(item_trait, &root_cx, scratch)?;
+        let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
         let item = ApiItemOwned {
             id: UNib32(0),
             kind: ApiItemKindOwned::Trait {
@@ -241,7 +244,7 @@ pub(crate) fn load_root_in(
         };
         // every root's file has the crate's settings groups: they are stored by firmware of any line
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, item, wire, settings))
+        Ok((entry, item, (wire, detail), settings))
     })?;
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
     snapshot_bundle(scratch, docs, vec![item], wire, settings, false)
@@ -282,7 +285,7 @@ fn snapshot_bundle(
     scratch: &mut Scratch,
     docs: Vec<String>,
     items: Vec<ApiItemOwned>,
-    wire: Option<WireVersion>,
+    (wire, detail): (Option<WireVersion>, Option<TypeOwned>),
     settings: Vec<SettingsGroupOwned>,
     keep_own_types: bool,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
@@ -316,7 +319,7 @@ fn snapshot_bundle(
         ext_wire,
         settings: (!settings.is_empty()).then_some(settings),
         moved_types: (!moved_types.is_empty()).then_some(moved_types),
-        detail: None,
+        detail,
     };
     let notes = SourceNotes {
         hints,
@@ -340,6 +343,14 @@ fn snapshot_bundle(
     Ok((bundle, notes))
 }
 
+/// What the `#[ww_api_root(..)]` of a whole-crate snapshot's root says: its wire version with the trait's name, and
+/// its common-error detail type (API-80).
+#[derive(Default)]
+struct SnapshotRoot {
+    wire: Option<(WireVersion, String)>,
+    detail: Option<TypeOwned>,
+}
+
 /// The trait, or types, `item` of `cx` (the crate root or a module) puts into a snapshot: a `#[ww_trait]`/
 /// `#[ww_api_root]` trait itself, a type itself, what it re-exports, or the items of a `pub mod` (at any depth, so a
 /// sub-trait moved into its own module is still found, API-46-style). A module re-exported by a glob
@@ -349,21 +360,31 @@ fn convert_snapshot_item(
     cx: &CrateContext,
     scratch: &mut Scratch,
     items: &mut Vec<ApiItemOwned>,
-    wire: &mut Option<(WireVersion, String)>,
+    root: &mut SnapshotRoot,
     globs: &mut Vec<Rc<CrateContext>>,
 ) -> Result<()> {
     match item {
         Item::Trait(item_trait) if has_attr(&item_trait.attrs, &["ww_trait", "ww_api_root"]) => {
             if let Some(root_wire) = get_wire_attr(&item_trait.attrs, cx)? {
-                if wire.is_some() {
+                if root.wire.is_some() {
                     return Err(anyhow!(
                         "more than one #[ww_api_root(wire = ..)] in the crate"
                     ))
                     .context(cx.err_context());
                 }
-                *wire = Some((root_wire, item_trait.ident.to_string()));
+                root.wire = Some((root_wire, item_trait.ident.to_string()));
             }
             let trait_idx = convert_trait(item_trait, cx, scratch)?;
+            if let Some(detail) = root_detail(&item_trait.attrs, cx, scratch)? {
+                if root.detail.is_some() {
+                    return Err(anyhow!(
+                        "more than one #[ww_api_root(detail = ..)] in the crate: a crate with several roots has a \
+                         snapshot per root (`[package.metadata.wire_weaver.roots]`, EVO-37)"
+                    ))
+                    .context(cx.err_context());
+                }
+                root.detail = Some(detail);
+            }
             items.push(ApiItemOwned {
                 id: UNib32(items.len() as u32),
                 kind: ApiItemKindOwned::Trait {
@@ -398,7 +419,7 @@ fn convert_snapshot_item(
                         cx,
                         scratch,
                         items,
-                        wire,
+                        root,
                         globs,
                     )?;
                 }
@@ -416,7 +437,7 @@ fn convert_snapshot_item(
         Item::Mod(item_mod) if matches!(item_mod.vis, Visibility::Public(_)) => {
             let module = cx.resolve_path([&item_mod.ident], scratch)?;
             for item in &module.lib_rs_ast.items {
-                convert_snapshot_item(item, &module, scratch, items, wire, globs)?;
+                convert_snapshot_item(item, &module, scratch, items, root, globs)?;
             }
         }
         _ => {}
@@ -432,7 +453,7 @@ fn convert_reexport(
     cx: &CrateContext,
     scratch: &mut Scratch,
     items: &mut Vec<ApiItemOwned>,
-    wire: &mut Option<(WireVersion, String)>,
+    root: &mut SnapshotRoot,
     globs: &mut Vec<Rc<CrateContext>>,
 ) -> Result<()> {
     if is_snapshot_ty(module, name) {
@@ -441,7 +462,7 @@ fn convert_reexport(
     if module.has_module(&name.to_string()) {
         let reexported = module.resolve_path([name], scratch)?;
         for item in &reexported.lib_rs_ast.items {
-            convert_snapshot_item(item, &reexported, scratch, items, wire, globs)?;
+            convert_snapshot_item(item, &reexported, scratch, items, root, globs)?;
         }
         return Ok(());
     }
@@ -461,7 +482,7 @@ fn convert_reexport(
                 cx,
                 scratch,
                 items,
-                wire,
+                root,
                 globs,
             )?;
         }
@@ -723,13 +744,16 @@ fn skip(
 }
 
 /// Drop types, traits and crates that are no longer referenced after [skip] and fix up all the indices.
-/// Roots are the API root, the settings groups and, if `keep_own_types`, all the types defined in crate 0 (the crate
+/// Roots are the API root, the settings groups, the common-error detail type and, if `keep_own_types`, all the types defined in crate 0 (the crate
 /// itself).
 fn drop_unused(bundle: &mut ApiBundleOwned, keep_own_types: bool) {
     let mut refs = Refs::default();
     refs.visit_api_level(&bundle.root);
     for group in bundle.settings.iter().flatten() {
         refs.visit_settings_group(group);
+    }
+    if let Some(detail) = &bundle.detail {
+        refs.visit_type(detail);
     }
     for (idx, location) in bundle.types.iter().enumerate() {
         if !keep_own_types {
@@ -1163,6 +1187,54 @@ mod tests {
                 .unwrap();
             assert_eq!(format!("{cached:?}"), format!("{fresh:?}"));
         }
+    }
+
+    /// A root's common-error detail type (API-80) is part of its snapshot: kept with what it uses in a per-root
+    /// snapshot, where nothing else reaches it, and in the whole crate's.
+    #[test]
+    fn the_detail_type_is_in_the_snapshot() {
+        let lib = "pub mod wire_v1;\n\n\
+            #[derive_shrink_wrap]\npub struct PortId(pub u8);\n\n\
+            #[derive_shrink_wrap(ww_repr = u4)]\npub enum Holder {\n    Leds,\n    Port(PortId),\n}\n\n\
+            #[derive_shrink_wrap]\npub struct Unused(pub u8);\n";
+        let root = "#[ww_api_root(detail = super::Holder)]\n#[effect(edit)]\npub trait Api {\n    fn a();\n}\n";
+        let dir = write_crate(
+            "detail_snapshot_api",
+            &[("lib.rs", lib), ("wire_v1.rs", root)],
+        );
+        let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            format!(
+                "{manifest}\n[package.metadata.wire_weaver.roots]\n\"wire_v1::Api\" = \"w1.0\"\n"
+            ),
+        )
+        .unwrap();
+        let names = |bundle: &ApiBundleOwned| -> Vec<String> {
+            bundle
+                .types
+                .iter()
+                .filter_map(|location| match location {
+                    TypeLocationOwned::InLine {
+                        ty: TypeOwned::Struct(s),
+                        ..
+                    } => Some(s.ident.clone()),
+                    TypeLocationOwned::InLine {
+                        ty: TypeOwned::Enum(e),
+                        ..
+                    } => Some(e.ident.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let bundle = load_root(&dir, "wire_v1::Api").unwrap();
+        assert_eq!(
+            bundle.detail,
+            Some(TypeOwned::OutOfLine {
+                type_idx: UNib32(0)
+            })
+        );
+        assert_eq!(names(&bundle), ["Holder", "PortId"]);
     }
 
     /// A crate of `src/lib.rs` and further modules written into a fresh directory, for a walk to read.

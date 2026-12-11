@@ -17,7 +17,7 @@ use shrink_wrap::UNib32;
 use std::collections::VecDeque;
 
 /// Renumbers `bundle`'s types, traits and crates (crate 0, the bundle's own, stays first) in the order of first use,
-/// starting from the root, then from the settings groups (sorted by name); definitions nothing reaches (a crate snapshot's own types) follow in the order of their
+/// starting from the root, then the common-error detail type, then the settings groups (sorted by name); definitions nothing reaches (a crate snapshot's own types) follow in the order of their
 /// crate and qualified name (`units::Volt`), each followed by what it uses. A crate snapshot's root (named after the
 /// crate, one `Trait` item per trait, [ApiBundleOwned::root] of `load_crate`) is a list of the crate's traits, not an
 /// API level with ids on the wire: its items are sorted by name and numbered again. Every other root keeps its items
@@ -42,6 +42,11 @@ pub fn canonical_order(bundle: &mut ApiBundleOwned) {
     order.crates.reach(0);
     order.visit_api_level(&bundle.root);
     order.drain(bundle);
+    // then the common-error detail type (API-80) and what it uses
+    if let Some(detail) = &bundle.detail {
+        order.visit_type(detail);
+        order.drain(bundle);
+    }
     // then the settings groups (EVO-87), by name, each followed by what it uses
     if let Some(settings) = &mut bundle.settings {
         settings.sort_by_key(|group| group.def.qualified_name());

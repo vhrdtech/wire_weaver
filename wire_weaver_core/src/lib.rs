@@ -42,8 +42,8 @@ pub mod prelude {
 
 pub mod internal {
     pub use crate::transform::{
-        ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyMacroArgs, StreamAndImplMacroArgs,
-        array_index_ty, keys_ident, parse_local_arg, parse_wire_arg,
+        DetailError, ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyMacroArgs, RootArgs,
+        StreamAndImplMacroArgs, array_index_ty, keys_ident, parse_local_arg, parse_root_args,
     };
     pub use ww_self;
     pub use ww_self::PropertyAccess;

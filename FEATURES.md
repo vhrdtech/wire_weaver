@@ -200,6 +200,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`ww_codegen!(crate :: Trait, local_trait = ..)`) names a crate through the normal dependencies, which every build
   links, and takes an alias for a type whose crate only a dev-dependency reaches. Test `tests/dev_dep_alias_api`,
   `wire_weaver_core` (`dev_dependencies_name_only_what_normal_ones_dont`).
+- ✅ **API-80 A device's own common-error detail type** · `v0.5` — `#[ww_api_root(detail = Holder)]` names the type
+  of the typed details of the device's common errors (ww_base STD-138, on the protocol since SRV-98): `InUse { by }`
+  can say which part holds a resource. Handlers, `serve_trait` servers and the scaffold return common errors of
+  `Holder`, the generated client prints a detail's doc line ("In use by the LEDs") and decodes it with
+  `typed::<Holder>()`, and the checker treats declaring, changing and removing the type by its own rules. The
+  dynamic client, `ww` and Python are CLT-93. Test pair `tests/common_detail_api`, `tests/common_detail`;
+  [rules](docs/evolution/rules_api.md#the-common-error-detail-type).
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
   names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the
@@ -581,7 +588,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   dispatcher writes a typed value through `ww_error::WriteDetail`, one copy for every item, and a host keeps the bytes
   (`RawCommonErrorOwned`) until `typed::<D>()` reads them. `ww_api::Error<'i, E, D = Infallible>`. The model has
   `Type::RawUnsized` with `Value::Raw` (model 0.11.0); `ww`, JSON and Python show such bytes as hex or `bytes`. Wire
-  change EVO-101. Codegen still fixes `D = Infallible`: a device's own `D` is API-80. Conformance cases
+  change EVO-101. A device names its own `D` with API-80. Conformance cases
   `common.detail.*`, test `ww_client_server` `typed_detail_round_trips`.
 - ✅ **SRV-97 Compact global ids without introspection** — `global_paths` left out is `"compact"` on a device without
   introspection: the by-hash table of `GlobalFull` paths goes, and a client resolves such a path from the bundle it
@@ -1058,6 +1065,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
   path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
   [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
+- 📋 **CLT-93 Typed common-error details in every client** · `v0.5` — Only the generated client prints a typed
+  detail's doc line (API-80). The dynamic client, `ww` and Python show its bytes, and so do a multi-request's items
+  and a local trait's `call::CallError`, though `typed::<D>()` decodes them. Done looks like each of them decoding the
+  detail with the bundle's (or a mounted bundle's) detail type: `ww api tree` names the type, `ww call` prints the
+  text, Python's `RemoteError.common` adds the value.
 - 📋 **CLT-88 Counted and reliable streams by path** — `ByPath` opens plain streams only; a counted or reliable one
   is refused `Unimplemented`. Done looks like `PathOp::Open` answering positions and a resume cursor, as
   `PositionedStream` has them, for mount slot views and the dispatch by path.
@@ -2589,6 +2601,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   figure shown as an image, with a colour or font, or without a label. `[figure_waivers]` in `book_checks.toml` lists
   the hand-drawn figures not redrawn yet and only shrinks. Done: the call path, the four generated figures, and the
   figures of the sensor, instrument and API-change chapters. Open: the remaining hand-drawn figures.
+- 📋 **DOC-24 Typed common-error details in the book** · `v0.5` — `docs/api/errors.md` shows text details only.
+  Done looks like a section on a device's detail type (API-80) from compiled includes, its glossary term, and a
+  fw_budget case comparing a refusal with a text detail and a typed one (flash, stack, instructions).
 - 📋 **DOC-23 Figures on the comparison pages** — Each page of `docs/compare/` explains in prose how the other format
   or framework differs and has no figure. Done looks like a generated figure per page where bytes differ, such as one
   message from `examples/compare_wire_formats` laid out in both formats, drawn by `book_outputs::svg::Svg` from a real

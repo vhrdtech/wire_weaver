@@ -2,10 +2,13 @@
 
 ### ⚠️ Breaking
 
+- `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
 
 ### 🚀 Features
 
+- The generated client registers the root's detail type, so its common errors print the detail's doc line (API-80).
+- Handlers, `serve_trait` servers and the scaffold type common errors with the root's detail type (API-80).
 - `RawUnsized`, `ww_error::RawDetail` and `Infallible` map to the model; servers send common errors raw (SRV-98).
 - Codegen includes each snapshot it read and every walked directory's index, so changed snapshots rebuild the crate (EVO-98).
 - The walker reads `#[moved_from(old_crate::path::Name)]` on structs, enums and marker lines into `ApiBundle::moved_types` (EVO-97).

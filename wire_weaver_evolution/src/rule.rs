@@ -51,6 +51,9 @@ pub enum Rule {
     /// A settings slot's type changes only the way the type itself may evolve (EVO-87): firmware of either version
     /// reads the record the other one wrote.
     SettingType,
+    /// A root's common-error detail type (`#[ww_api_root(detail = D)]`, API-80) is part of its handlers' and
+    /// clients' Rust types: removing it keeps the wire, but code decoding the details breaks.
+    Detail,
 }
 
 impl Rule {
@@ -107,6 +110,10 @@ impl Rule {
                 "a settings slot's type changes only the way the type may evolve, as firmware of either version \
                  reads the record the other one stored"
             }
+            Rule::Detail => {
+                "a root's common-error detail type is never removed: the wire keeps, but handlers returning \
+                 typed details and clients decoding them break"
+            }
         }
     }
 
@@ -133,6 +140,7 @@ impl Rule {
             Rule::Track => "docs/evolution/rules_api.md#attributes-that-only-describe",
             Rule::SettingSlot => "docs/evolution/rules_settings.md#adding-and-removing-fields",
             Rule::SettingType => "docs/evolution/rules_settings.md#changing-a-field-s-type",
+            Rule::Detail => "docs/evolution/rules_api.md#the-common-error-detail-type",
         }
     }
 
@@ -150,6 +158,7 @@ impl Rule {
                 | Rule::Track
                 | Rule::SettingSlot
                 | Rule::SettingType
+                | Rule::Detail
         )
     }
 }

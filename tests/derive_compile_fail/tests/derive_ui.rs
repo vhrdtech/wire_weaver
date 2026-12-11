@@ -1,5 +1,5 @@
-//! What `wire_version!`, `source_bundle!`, `own_snapshot!` (EVO-91) and `#[derive(Settings)]` (EVO-99) refuse at
-//! compile time.
+//! What `wire_version!`, `source_bundle!`, `own_snapshot!` (EVO-91), `#[derive(Settings)]` (EVO-99) and
+//! `#[ww_api_root(..)]` (API-80) refuse at compile time.
 //!
 //! trybuild builds each case in a project of its own, whose generated `Cargo.toml` has no
 //! `[package.metadata.wire_weaver]` and no crate source: it covers wrong arguments and a crate that declares no wire

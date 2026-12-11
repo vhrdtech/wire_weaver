@@ -733,8 +733,12 @@ impl Scaffold<'_> {
         let value_ty = self.ty(ty, !self.no_alloc)?;
         // STD-16: the API's own error beside the common ones, or the common ones alone
         let err_ty = match write_err_ty {
-            Some(ty) => format!("wire_weaver::Error<'_, {}>", self.ty(ty, !self.no_alloc)?),
-            None => "CommonError<'_>".into(),
+            Some(ty) => format!(
+                "wire_weaver::Error<'_, {}{}>",
+                self.ty(ty, !self.no_alloc)?,
+                self.detail_arg()
+            ),
+            None => format!("CommonError<'_{}>", self.detail_arg()),
         };
         let is_writable = matches!(
             access,
@@ -1071,6 +1075,11 @@ impl Scaffold<'_> {
         Ok(ty_def(self.api_bundle, ty, alloc, TyPos::Arg)?.to_string())
     }
 
+    /// `, D` of the device's common-error detail type (API-80), or nothing without one.
+    fn detail_arg(&self) -> String {
+        self.api_bundle.detail_arg().to_string()
+    }
+
     /// What a method's or stream function's handler returns inside `RpcResult` (STD-16): `Result<T,
     /// wire_weaver::Error<'_, E>>` for an item declared `-> Result<T, E>`, the type itself otherwise (such a
     /// handler can also return `Result<T, CommonError<'_>>`), `()` without one.
@@ -1080,9 +1089,10 @@ impl Scaffold<'_> {
         };
         Ok(match ty.get_in_line(self.api_bundle)? {
             TypeOwned::Result { ok_ty, err_ty } => format!(
-                "Result<{}, wire_weaver::Error<'_, {}>>",
+                "Result<{}, wire_weaver::Error<'_, {}{}>>",
                 self.ty(ok_ty, !self.no_alloc)?,
-                self.ty(err_ty, !self.no_alloc)?
+                self.ty(err_ty, !self.no_alloc)?,
+                self.detail_arg()
             ),
             _ => self.ty(ty, !self.no_alloc)?,
         })

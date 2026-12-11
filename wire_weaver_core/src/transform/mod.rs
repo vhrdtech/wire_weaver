@@ -26,7 +26,7 @@ pub use crate_walker::{
     CrateCache, CratePaths, api_roots, declared_wire, dependency_dir, load, load_dep,
     load_dep_with_paths, load_own_with_paths, load_with_hints, publishable,
 };
-pub use errors::ErrorListError;
+pub use errors::{DetailError, ErrorListError};
 pub use inlined::load_crate_inlined;
 pub use keyed::{KeyedMacroArgs, array_index_ty, keys_ident};
 pub use mount::MountMacroArgs;
@@ -36,4 +36,4 @@ pub use snapshot::{
     load_root_with_notes, root_of_crate_snapshot, skip_known,
 };
 pub use unit_hint::{UnitHint, UnreasonedSilence};
-pub use util::{parse_local_arg, parse_wire_arg};
+pub use util::{RootArgs, parse_local_arg, parse_root_args};

@@ -4,6 +4,7 @@ use ww_client_server::ErrorKindOwned;
 use ww_version::{FullVersionOwned, WireVersion};
 
 use crate::DeviceInfo;
+use crate::detail::CommonReply;
 use exact_units::Bytes;
 use wire_weaver::call::ErrorKind as CallErrorKind;
 use ww_error::RawCommonErrorOwned;
@@ -149,6 +150,11 @@ pub enum Error {
     Disconnected,
     #[error("Remote device returned {}", .0)]
     RemoteError(ww_client_server::ErrorOwned),
+    /// The device or a hub answered with a common error (`ww_error::CommonError`, STD-16): an item without an error
+    /// type of its own; one with an error type answers [CallError::Common]. `Display` prints a typed detail with
+    /// the client's renderer (API-80).
+    #[error("Remote device returned {} (common error at {})", .0, .0.site())]
+    Common(CommonReply),
     /// A request or reply longer than the link's message limit (CLT-55): the smaller of the host's
     /// ([ClientConfig::max_message_len](crate::ClientConfig::max_message_len)) and the device's. A request is
     /// refused before it is sent, a reply by the device, which then answers with this error instead.
@@ -382,6 +388,7 @@ impl Error {
     /// [CallError::Common].
     pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
+            Error::Common(c) => Some(c.common()),
             Error::RemoteError(e) => e.common(),
             _ => None,
         }
@@ -434,6 +441,7 @@ impl Error {
                 Remote::Unavailable => CallErrorKind::Unavailable,
                 Remote::Common(c) => CallErrorKind::of_common(c),
             },
+            Error::Common(c) => CallErrorKind::of_common(c.common()),
             Error::Timeout => CallErrorKind::DeadlineExceeded,
             Error::EventLoopNotRunning
             | Error::RxDispatcherNotRunning
@@ -505,7 +513,7 @@ impl<E> From<CallError<E>> for wire_weaver::call::CallError<E> {
     fn from(e: CallError<E>) -> Self {
         match e {
             CallError::Device(e) => wire_weaver::call::CallError::Api(e),
-            CallError::Common(c) => wire_weaver::call::CallError::Common(c),
+            CallError::Common(c) => wire_weaver::call::CallError::Common(c.into_common()),
             CallError::Unimplemented { resource } => wire_weaver::call::CallError::Unimplemented(
                 Some(format!("'{resource}' is not implemented by the device").into()),
             ),
@@ -528,8 +536,8 @@ pub enum CallError<E> {
     /// The device (or the hub in front of it) answered with a common error, `ww_error::CommonError`: `Busy`,
     /// `InUse`, `Unsupported`, .. (STD-16). Every item can answer with one; for an item without an error type
     /// of its own it is [Error::common]. A typed detail is its bytes: `typed::<D>()` reads it with the device's
-    /// detail type.
-    Common(RawCommonErrorOwned),
+    /// detail type, and `Display` prints it with the client's renderer (API-80).
+    Common(CommonReply),
     /// The device has no implementation: its handler returned `Unimplemented` (`RpcResult`, `GetResult`,
     /// `SetResult`), or the device's API doesn't have it (known locally from introspection, no round trip).
     Unimplemented {
@@ -553,7 +561,7 @@ impl<E> CallError<E> {
     /// The common error the device or the hub answered with.
     pub fn common(&self) -> Option<&RawCommonErrorOwned> {
         match self {
-            CallError::Common(c) => Some(c),
+            CallError::Common(c) => Some(c.common()),
             _ => None,
         }
     }
@@ -622,6 +630,7 @@ impl<E: DeserializeShrinkWrapOwned + Debug> OutcomeError for CallError<E> {
     fn from_client(e: Error, resource: &'static str) -> Self {
         match e {
             Error::NotImplementedByDevice { resource, .. } => CallError::Unimplemented { resource },
+            Error::Common(c) => CallError::Common(c),
             Error::RemoteError(remote) => match &remote.kind {
                 ErrorKindOwned::Unimplemented => CallError::Unimplemented {
                     resource: resource.into(),
@@ -631,7 +640,10 @@ impl<E: DeserializeShrinkWrapOwned + Debug> OutcomeError for CallError<E> {
                     Ok(e) => CallError::Device(e),
                     Err(e) => CallError::Client(e.into()),
                 },
-                ErrorKindOwned::Common(c) => CallError::Common(c.clone()),
+                ErrorKindOwned::Common(_) => match CommonReply::new(remote, None) {
+                    Ok(c) => CallError::Common(c),
+                    Err(remote) => CallError::Client(Error::RemoteError(remote)),
+                },
                 _ => CallError::Client(Error::RemoteError(remote)),
             },
             e => CallError::Client(e),
@@ -735,7 +747,8 @@ mod tests {
         );
         let light = wire_weaver::call::Error::from(e);
         assert_eq!(light.common_error(), Some(&owned));
-        let light: wire_weaver::call::CallError<u8> = CallError::<u8>::Common(owned.clone()).into();
+        let light: wire_weaver::call::CallError<u8> =
+            CallError::<u8>::Common(owned.clone().into()).into();
         assert_eq!(light.common(), Some(&owned));
     }
 

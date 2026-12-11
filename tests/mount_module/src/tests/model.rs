@@ -11,7 +11,7 @@ use wire_weaver_client::ww_numeric::NumericValue;
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, FieldsValueOwned, Multiplicity, ValueOwned,
 };
-use ww_client_server::{ErrorKindOwned, ErrorOwned, RequestKindOwned};
+use ww_client_server::{ErrorKindOwned, RequestKindOwned};
 use ww_device::mount::{ModelError, ModelModule, Module};
 
 use super::{API, HUB, connect, hash_of, kind_of, raw};
@@ -127,10 +127,8 @@ async fn a_model_built_at_run_time_serves_the_slot() {
     assert!(
         matches!(
             &busy,
-            Err(Error::RemoteError(ErrorOwned {
-                kind: ErrorKindOwned::Common(wire_weaver::ww_api::ww_error::CommonErrorOwned::Busy),
-                ..
-            }))
+            Err(Error::Common(c))
+                if *c.common() == wire_weaver::ww_api::ww_error::CommonErrorOwned::Busy
         ),
         "{busy:?}"
     );

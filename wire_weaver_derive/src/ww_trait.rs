@@ -10,9 +10,9 @@ use syn::{
 use wire_weaver_core::internal::ww_self::ApiBundleOwned;
 use wire_weaver_core::internal::ww_self::errors::error_list_docs;
 use wire_weaver_core::internal::{
-    ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyAccess, PropertyMacroArgs,
+    DetailError, ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyAccess, PropertyMacroArgs,
     StreamAndImplMacroArgs, WireVersion, array_index_ty, keys_ident, parse_local_arg,
-    parse_wire_arg,
+    parse_root_args,
 };
 use wire_weaver_core::load;
 
@@ -23,7 +23,7 @@ pub fn ww_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
     {
         return e.to_compile_error();
     }
-    ww_trait_inner(item)
+    ww_trait_inner(item, None)
         .map(|(tokens, _wire)| tokens)
         .unwrap_or_else(|e| e.to_compile_error())
 }
@@ -32,16 +32,19 @@ pub fn ww_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// crate's `Cargo.toml` for a bare `#[ww_api_root]`, or `#[ww_api_root(wire = "w2.3")]` in a test crate (the walker
 /// checks where each is allowed).
 pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
-    if !attr.is_empty()
-        && let Err(e) = parse_wire_arg(attr)
-    {
-        return e.to_compile_error();
-    }
+    let detail_span = if attr.is_empty() {
+        None
+    } else {
+        match parse_root_args(attr) {
+            Ok(args) => args.detail.map(|ty| ty.span()),
+            Err(e) => return e.to_compile_error(),
+        }
+    };
     let item_trait = match syn::parse2::<ItemTrait>(item.clone()) {
         Ok(item_trait) => item_trait,
         Err(e) => return e.to_compile_error(),
     };
-    let (tokens, wire) = match ww_trait_inner(item) {
+    let (tokens, wire) = match ww_trait_inner(item, detail_span) {
         Ok(tokens_and_wire) => tokens_and_wire,
         Err(e) => return e.to_compile_error(),
     };
@@ -71,8 +74,12 @@ pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
-/// The trait's generated items, and the wire version the walker found for it.
-fn ww_trait_inner(item: TokenStream) -> Result<(TokenStream, Option<WireVersion>), Error> {
+/// The trait's generated items, and the wire version the walker found for it. `detail_span` is the type of an API
+/// root's `detail = ..`, where a refused detail type is pointed at.
+fn ww_trait_inner(
+    item: TokenStream,
+    detail_span: Option<Span>,
+) -> Result<(TokenStream, Option<WireVersion>), Error> {
     let item_trait: ItemTrait = syn::parse2(item)?;
     let trait_name = item_trait.ident.to_string();
     let crate_path = PathBuf::from(
@@ -80,14 +87,20 @@ fn ww_trait_inner(item: TokenStream) -> Result<(TokenStream, Option<WireVersion>
     );
     // Parse fully to catch errors early - in API crates, not in user ones that depend on them.
     let api_bundle = load_own(&crate_path, &item_trait.ident).map_err(|e| {
-        // a wrong #[errors(..)] list points at the name in it
-        match e.chain().find_map(|e| e.downcast_ref::<ErrorListError>()) {
-            Some(list_e) => Error::new(
+        // a wrong #[errors(..)] list points at the name in it, a refused detail type at itself
+        if let Some(list_e) = e.chain().find_map(|e| e.downcast_ref::<ErrorListError>()) {
+            return Error::new(
                 error_list_span(&item_trait, list_e).unwrap_or_else(Span::call_site),
                 list_e.to_string(),
-            ),
-            None => Error::new(Span::call_site(), format!("{e:?}")),
+            );
         }
+        if let Some(detail_e) = e.chain().find_map(|e| e.downcast_ref::<DetailError>()) {
+            return Error::new(
+                detail_span.unwrap_or_else(Span::call_site),
+                detail_e.to_string(),
+            );
+        }
+        Error::new(Span::call_site(), format!("{e:?}"))
     })?;
 
     let doc_trait =

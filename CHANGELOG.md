@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `#[ww_api_root(detail = T)]`: typed handlers, clients printing the detail, checker rules (API-80); see `wire_weaver_core`, `wire_weaver_client`, `wire_weaver_evolution`.
 - Common errors carry a device's typed detail beside text; protocol wire `w3.0` (SRV-98, EVO-101); see `ww_client_server`, `ww_self`, `wire_weaver_client`.
 - Settings groups on w0 or without a wire version are refused by `ww api check` and at compile time (EVO-87, EVO-99); see `wire_weaver_evolution`, `ww_settings_derive`.
 - A `#[track(series)]` stream may hold bools, a channel per bool, for a series of bits (API-71); see `ww_self`.

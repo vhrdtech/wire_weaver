@@ -47,6 +47,30 @@ impl<'a> CodegenBundle<'a> {
         self.bundle.wire
     }
 
+    /// The device's common-error detail type, `#[ww_api_root(detail = D)]` (API-80), as the last generic argument of
+    /// `wire_weaver::Error<'_, E, D>` and `CommonError<'_, D>`: `, D`, or nothing without one (`D = Infallible`).
+    pub(crate) fn detail_arg(&self) -> proc_macro2::TokenStream {
+        match self.detail_ty(false) {
+            Some(ty) => quote::quote! { , #ty },
+            None => proc_macro2::TokenStream::new(),
+        }
+    }
+
+    /// The device's common-error detail type (API-80) as a generic argument without a default: `Infallible` without
+    /// one.
+    pub(crate) fn detail_or_infallible(&self) -> proc_macro2::TokenStream {
+        self.detail_ty(false)
+            .unwrap_or_else(|| quote::quote! { core::convert::Infallible })
+    }
+
+    /// The device's common-error detail type (API-80), `None` without one; `alloc` names its owned form.
+    pub(crate) fn detail_ty(&self, alloc: bool) -> Option<proc_macro2::TokenStream> {
+        let detail = self.bundle.detail.as_ref()?;
+        let ty = ty_def::ty_def(self, detail, alloc, ty_def::TyPos::Arg)
+            .expect("the walker resolved the root's detail type");
+        Some(ty)
+    }
+
     /// How generated code names the crate `crate_name`: through the crate that re-exports it, or by its own name.
     pub(crate) fn crate_path(&self, crate_name: &str) -> proc_macro2::TokenStream {
         let segments: Vec<proc_macro2::Ident> = match self.crate_paths.get(crate_name) {

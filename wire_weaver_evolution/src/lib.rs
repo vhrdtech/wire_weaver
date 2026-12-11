@@ -50,7 +50,7 @@ use ww_self::{
 use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 
 use crate::compat::{
-    Bounds, TypeCheck, Unwrapped, compare_items, field_name, fields, signature_change,
+    Bounds, TypeCheck, Unwrapped, compare_items, field_name, fields, signature_change, type_name,
 };
 use crate::recorded::{Recorded, Unrecorded};
 pub use compat::SignatureChange;
@@ -561,6 +561,7 @@ fn compare_with(
         settings_notes: vec![],
     };
     checker.compare_wire();
+    checker.compare_detail();
     checker.compare_traits();
     checker.compare_types();
     checker.compare_settings();
@@ -1679,6 +1680,31 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The root's common-error detail type (API-80): declaring one is compatible (older clients show the details'
+    /// bytes), a changed one is read both ways like any type, removing it breaks handlers and clients, not the wire.
+    fn compare_detail(&mut self) {
+        let path = "common-error detail type";
+        match (&self.old.detail, &self.new.detail) {
+            (None, None) => {}
+            (None, Some(new)) => {
+                let name = type_name(self.new, new);
+                self.compatible.push(format!("{path} {name} declared"));
+            }
+            (Some(old), None) => {
+                let name = type_name(self.old, old);
+                self.breaks(Rule::Detail, format!("{path} {name} removed"));
+            }
+            (Some(old), Some(new)) => {
+                let (finding, narrower) = self.check_both_ways(path, old, new);
+                if let Some(mut finding) = finding {
+                    finding.message = format!("{path}: {}", finding.message);
+                    self.breaking.push(finding);
+                }
+                self.bounds_raised(path, narrower);
+            }
+        }
+    }
+
     /// Dependency crates (by crate id) whose wire version moved (EVO-26, EVO-27): to another line, a new wire line of
     /// this crate too, even where no trait or type compared found the break; to a newer revision of the same line, a
     /// new revision, as what this crate's devices carry grew. A dependency that declares none on either side is
@@ -1970,6 +1996,7 @@ mod tests {
     mod args;
     mod both_bumps;
     mod by_meaning;
+    mod detail;
     mod foreign_wrapper;
     mod in_place;
     mod keyed;

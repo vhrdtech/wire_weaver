@@ -3069,7 +3069,8 @@ fn marker_name(bundle: &ApiBundleOwned, ty: &TypeOwned, with_crate: bool) -> Str
         .unwrap_or_else(|_| describe(ty))
 }
 
-fn type_name(bundle: &ApiBundleOwned, ty: &TypeOwned) -> String {
+/// A type's name as messages show it.
+pub(crate) fn type_name(bundle: &ApiBundleOwned, ty: &TypeOwned) -> String {
     marker_name(bundle, ty, false)
 }
 

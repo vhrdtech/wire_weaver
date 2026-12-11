@@ -10,7 +10,7 @@ use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
 
 use crate::client_meta::ClientMetaSetting;
 use crate::hub::{HubMode, OpenCounter};
-use crate::{ClientMeta, DeviceInfo, SeqTy};
+use crate::{ClientMeta, DetailRenderer, DeviceInfo, SeqTy};
 
 /// [ClientConfig::hub_reconnect] by default: a connection through the hub gives up after this long without a link.
 pub const DEFAULT_HUB_GIVE_UP: Duration = Duration::from_secs(60);
@@ -39,6 +39,8 @@ pub struct ClientConfig {
     priority: String,
     cmd_queue_size: Option<usize>,
     introspect_client: Option<(Vec<u8>, ApiHashPairOwned)>,
+    /// [ClientConfig::detail_renderer]
+    detail_renderer: Option<DetailRenderer>,
     default_timeout: Option<Duration>,
     default_priority: Option<wire_weaver::Priority>,
     client_version: Option<Box<ClientApi>>,
@@ -184,6 +186,9 @@ pub(crate) struct ValidatedConfig {
     /// Global trait paths resolved from the device's introspection data (SRV-53): one per validated config, so a
     /// reconnect (same API) keeps what was resolved.
     pub(crate) global_paths: std::sync::Arc<crate::global_paths::GlobalPaths>,
+    /// Renderers of typed common-error details by API path (API-80): one per validated config, filled by the
+    /// Commander and its mount views, read by the event loop.
+    pub(crate) detail_renderers: Arc<crate::detail::DetailRenderers>,
     /// [ClientConfig::tap], None: no tap
     pub(crate) tap: Option<crate::tap::TapSource>,
     /// [ClientConfig::client_meta], resolved; None for [ClientConfig::no_client_meta]
@@ -233,6 +238,8 @@ pub struct ClientLine {
     /// Its introspection data, as `introspect_client` takes it.
     pub ww_self_bytes: &'static [u8],
     pub api_hash: ApiHashPairOwned,
+    /// Renderer of its API's typed common-error details (API-80), as [ClientConfig::detail_renderer] takes it.
+    pub detail: Option<DetailRenderer>,
 }
 
 #[derive(Clone, Debug)]
@@ -245,6 +252,8 @@ pub struct IntrospectBundle {
     pub sent_api_bundle: Arc<ApiBundleOwned>,
     /// Size of the introspection data as sent by a device.
     pub sent_size: usize,
+    /// Renderer of the API's typed common-error details (API-80), a generated client's.
+    pub(crate) detail: Option<DetailRenderer>,
 }
 
 impl IntrospectBundle {
@@ -252,11 +261,14 @@ impl IntrospectBundle {
     pub(crate) fn from_client(
         ww_self_bytes: &[u8],
         api_hash: ApiHashPairOwned,
+        detail: Option<DetailRenderer>,
         resolver: &Resolver,
     ) -> Result<Self> {
         let ww_self_bytes = ww_self::compressed::bundle_bytes(ww_self_bytes)?;
         let sent_api_bundle = ApiBundleOwned::from_ww_bytes_owned(&ww_self_bytes)?;
-        IntrospectBundle::from_sent(sent_api_bundle, api_hash, ww_self_bytes.len(), resolver)
+        let bundle =
+            IntrospectBundle::from_sent(sent_api_bundle, api_hash, ww_self_bytes.len(), resolver)?;
+        Ok(IntrospectBundle { detail, ..bundle })
     }
 
     /// Put back traits and types that `sent_api_bundle` left out, because `resolver` knows them from snapshots, and
@@ -274,6 +286,7 @@ impl IntrospectBundle {
             api_hash,
             sent_api_bundle: Arc::new(sent_api_bundle),
             sent_size,
+            detail: None,
         })
     }
 }
@@ -459,9 +472,14 @@ impl ClientConfig {
         let s = self;
         let resolver = s.resolver.unwrap_or_else(Resolver::global);
         let introspect_client = match s.introspect_client {
-            Some((ww_self_bytes, api_hash)) if !s.traits_only => Some(
-                IntrospectBundle::from_client(&ww_self_bytes, api_hash, resolver)?,
-            ),
+            Some((ww_self_bytes, api_hash)) if !s.traits_only => {
+                Some(IntrospectBundle::from_client(
+                    &ww_self_bytes,
+                    api_hash,
+                    s.detail_renderer.clone(),
+                    resolver,
+                )?)
+            }
             _ => None,
         };
         let max_seq = s.max_seq.unwrap_or(crate::DEFAULT_MAX_SEQ);
@@ -512,7 +530,12 @@ impl ClientConfig {
                     .push((line.version.version, line.wire));
                 other_introspect.push((
                     line.wire,
-                    IntrospectBundle::from_client(line.ww_self_bytes, line.api_hash, resolver)?,
+                    IntrospectBundle::from_client(
+                        line.ww_self_bytes,
+                        line.api_hash,
+                        line.detail,
+                        resolver,
+                    )?,
                 ));
             }
         }
@@ -537,6 +560,7 @@ impl ClientConfig {
             traits_only: s.traits_only,
             resolver,
             global_paths: crate::global_paths::GlobalPaths::new(resolver),
+            detail_renderers: Default::default(),
             tap: s.tap,
             client_meta: match &s.client_meta {
                 ClientMetaSetting::On(meta) => Some(Box::new(meta.resolve())),
@@ -1043,6 +1067,7 @@ impl ClientConfig {
         if c.client_version.is_none() {
             c.client_version = Some(Box::new(ClientApi::generated(line.version, line.wire)));
             c.introspect_client = Some((line.ww_self_bytes.to_vec(), line.api_hash));
+            c.detail_renderer = line.detail;
         } else {
             c.other_lines.push(line);
         }
@@ -1052,6 +1077,15 @@ impl ClientConfig {
     pub fn introspect_client(self, ww_self_bytes: &[u8], api_hash: ApiHashPairOwned) -> Self {
         let mut c = self;
         c.introspect_client = Some((ww_self_bytes.to_vec(), api_hash));
+        c
+    }
+
+    /// Renders the typed details of the common errors the device answers with (API-80): `Display` of
+    /// [Error::Common](crate::Error::Common) and [CallError::Common](crate::CallError::Common) prints the detail's
+    /// text instead of its bytes. A generated client's config sets the one of its API's `detail` type.
+    pub fn detail_renderer(self, renderer: DetailRenderer) -> Self {
+        let mut c = self;
+        c.detail_renderer = Some(renderer);
         c
     }
 

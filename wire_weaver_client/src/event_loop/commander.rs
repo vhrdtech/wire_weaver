@@ -13,6 +13,7 @@ use crate::client::prepared_stream_open::{raw_reopen, stream_open_request};
 use crate::client::sink::{Resumed, SinkLink};
 use crate::compat::{ApiCompat, ApiMatch, Since, Verdict, has_since};
 use crate::config::IntrospectBundle;
+use crate::detail::DetailRenderers;
 use crate::device_info::DeviceApiInfo;
 use crate::event_loop::command::{Command, StreamOpenHook};
 use crate::event_loop::event_queue::event_queue;
@@ -72,6 +73,9 @@ pub struct Commander {
     /// Global trait paths resolved to absolute ones from the device's introspection data (SRV-53), shared with the
     /// event loop and the Commander's clones.
     pub(crate) global_paths: Arc<GlobalPaths>,
+    /// Renderers of the connection's typed common-error details by API path (API-80), shared with the event loop,
+    /// the Commander's clones and its mount views.
+    pub(crate) detail_renderers: Arc<DetailRenderers>,
     /// [ClientConfig::resolver](crate::ClientConfig::resolver): finds the snapshots of what the device leaves out of
     /// its introspection data, and its cache root keeps that data.
     pub(crate) resolver: &'static Resolver,
@@ -167,6 +171,7 @@ pub(crate) struct WeakCommander {
     facts: FactsCell,
     traits_only: bool,
     global_paths: Arc<GlobalPaths>,
+    detail_renderers: Arc<DetailRenderers>,
     resolver: &'static Resolver,
     stream_queue_bytes: usize,
     stream_compression: bool,
@@ -194,6 +199,7 @@ impl WeakCommander {
             facts: self.facts.clone(),
             traits_only: self.traits_only,
             global_paths: self.global_paths.clone(),
+            detail_renderers: self.detail_renderers.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -332,6 +338,7 @@ impl Commander {
             }))),
             traits_only: false,
             global_paths: GlobalPaths::new(Resolver::global()),
+            detail_renderers: Arc::default(),
             resolver: Resolver::global(),
             stream_queue_bytes: crate::DEFAULT_STREAM_QUEUE_BYTES,
             stream_compression: true,
@@ -1115,7 +1122,7 @@ impl Commander {
     /// its own device facts (nothing learned yet), trait paths, `const` values, keys and kept streams, sinks and
     /// observers. Requests go out with `api` in front of their path.
     pub(crate) fn mount_view(&self, api: Vec<ResourceIndex>) -> Commander {
-        Commander {
+        let view = Commander {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
             base_path: None,
             prefix: api.into(),
@@ -1130,6 +1137,9 @@ impl Commander {
             }))),
             traits_only: false,
             global_paths: GlobalPaths::new(self.resolver),
+            // the mounted API answers with its own details: shown as bytes until a client's view registers its
+            // renderer
+            detail_renderers: self.detail_renderers.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -1145,7 +1155,9 @@ impl Commander {
             // the device's clock is the link's
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
-        }
+        };
+        view.detail_renderers.set(&view.prefix, None);
+        view
     }
 
     /// Path of the API root this Commander talks to: a mount view's prefix (CLT-84), empty for the device's own.
@@ -1167,6 +1179,7 @@ impl Commander {
             facts: self.facts.clone(),
             traits_only: self.traits_only,
             global_paths: self.global_paths.clone(),
+            detail_renderers: self.detail_renderers.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -1338,7 +1351,10 @@ impl Commander {
         }
     }
 
+    /// The client's API, and its renderer of typed common-error details for requests under this Commander's prefix.
     pub(crate) fn set_client_introspect(&mut self, client_bundle: IntrospectBundle) {
+        self.detail_renderers
+            .set(&self.prefix, client_bundle.detail.clone());
         self.client_introspect = Some(client_bundle);
     }
 

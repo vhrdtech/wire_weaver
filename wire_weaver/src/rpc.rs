@@ -22,11 +22,12 @@ pub enum RpcResult<T> {
 impl<O> RpcResult<O> {
     /// The handler's output of an item declared without a `Result` as what the dispatcher writes: the value, or the
     /// common error the handler answered with instead ([IntoOutput]). `T` is the item's declared type, so a handler
-    /// that returns another one is refused where it is called.
+    /// that returns another one is refused where it is called. `D` is the device's common-error detail type
+    /// (`#[ww_api_root(detail = D)]`, API-80).
     #[inline(always)]
-    pub fn output<'i, T>(self) -> RpcResult<Result<T, CommonError<'i>>>
+    pub fn output<'i, T, D>(self) -> RpcResult<Result<T, CommonError<'i, D>>>
     where
-        O: IntoOutput<'i, T>,
+        O: IntoOutput<'i, T, D>,
     {
         match self {
             RpcResult::Ready(output) => RpcResult::Ready(output.into_output()),
@@ -159,23 +160,24 @@ macro_rules! ww_unimplemented {
     };
 }
 
-/// What a handler of an item declared without a `Result` answers: the value itself, or `Result<T, CommonError>` when
-/// it can fail with a common error. Generated servers and `ww_client_server::dispatch` take either.
-pub trait IntoOutput<'i, T> {
+/// What a handler of an item declared without a `Result` answers: the value itself, or `Result<T, CommonError<'_,
+/// D>>` when it can fail with a common error, `D` the device's detail type. Generated servers and
+/// `ww_client_server::dispatch` take either.
+pub trait IntoOutput<'i, T, D = core::convert::Infallible> {
     /// The value, or the common error the item answers with instead.
-    fn into_output(self) -> Result<T, CommonError<'i>>;
+    fn into_output(self) -> Result<T, CommonError<'i, D>>;
 }
 
-impl<'i, T> IntoOutput<'i, T> for T {
+impl<'i, T, D> IntoOutput<'i, T, D> for T {
     #[inline(always)]
-    fn into_output(self) -> Result<T, CommonError<'i>> {
+    fn into_output(self) -> Result<T, CommonError<'i, D>> {
         Ok(self)
     }
 }
 
-impl<'i, T> IntoOutput<'i, T> for Result<T, CommonError<'i>> {
+impl<'i, T, D> IntoOutput<'i, T, D> for Result<T, CommonError<'i, D>> {
     #[inline(always)]
-    fn into_output(self) -> Result<T, CommonError<'i>> {
+    fn into_output(self) -> Result<T, CommonError<'i, D>> {
         self
     }
 }

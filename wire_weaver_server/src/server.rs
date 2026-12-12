@@ -2,13 +2,13 @@
 
 use std::future::{Future, pending, poll_fn};
 use std::pin::{Pin, pin};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use futures_util::stream::{FuturesUnordered, StreamExt};
-use wire_weaver::{ConnectionId, DisconnectReason, Peer, WireWeaverAsyncApiBackend};
+use wire_weaver::{ConnectionId, DisconnectReason, Peer, ServerTag, WireWeaverAsyncApiBackend};
 use ww_device::{Clock, Instant, LinkConfig};
 
 use wire_weaver::authorize::Authorize;
@@ -129,13 +129,15 @@ where
 /// Whether a connection's peer is a mount forwarder whose word on who sent a request on is taken (SRV-79).
 type TrustForwarder = dyn Fn(&Peer) -> bool + Send + Sync;
 
-/// What a server's connections check their requests with: the [Authorize] hook, global paths into mount slots,
-/// the forwarders it trusts.
+/// What a server's connections check and tag their requests with: the [Authorize] hook, global paths into mount
+/// slots, the forwarders it trusts, the server's tag.
 #[derive(Clone, Default)]
 pub(crate) struct Checks {
     pub authorization: Option<Arc<Authorization>>,
     pub routes: Option<MountRoutes>,
     forwarders: Option<Arc<TrustForwarder>>,
+    /// The host's tag of the server, on every request's context (SRV-100).
+    pub server: ServerTag,
 }
 
 impl Checks {
@@ -200,6 +202,16 @@ impl<C: Clock + Clone> Server<C> {
         trust: impl Fn(&Peer) -> bool + Send + Sync + 'static,
     ) -> Self {
         self.checks.forwarders = Some(Arc::new(trust));
+        self
+    }
+
+    /// The same server tagging every call it serves with `tag` (SRV-100): handlers and the
+    /// [authorize](Self::authorize) hook read it as `cx.call().server`, and a [MakeBackend] as
+    /// [Connection::server]. A host that serves one API on several listeners, each by a server of its own, tells
+    /// them apart by it: a person's socket and an agent's, for one. The tag is the host's word, never the client's.
+    #[must_use]
+    pub fn tag(mut self, tag: ServerTag) -> Self {
+        self.checks.server = tag;
         self
     }
 
@@ -345,7 +357,22 @@ struct Gate<C, L, S> {
     grace_until: Option<Instant>,
     /// The listener said no more connections come.
     listener_ended: bool,
-    next_id: u32,
+}
+
+/// The id of the next connection any server of this process accepts (SRV-100): one counter, so that two servers of
+/// a host never give the same id, whose per-connection state (a client's sessions, its label) is then kept by it
+/// without asking which server it came through. Ids start at 1: [ConnectionId::LOCAL] is the calls in the process.
+static NEXT_CONNECTION: AtomicU32 = AtomicU32::new(1);
+
+/// A new connection's id: unique in the process until the counter wraps after 2^32 connections, never
+/// [ConnectionId::LOCAL].
+fn next_connection_id() -> ConnectionId {
+    loop {
+        let id = NEXT_CONNECTION.fetch_add(1, Ordering::Relaxed);
+        if id != ConnectionId::LOCAL.0 {
+            return ConnectionId(id);
+        }
+    }
 }
 
 /// The connections that run, as the gate sees them.
@@ -366,7 +393,6 @@ impl<C: Clock, L: Listener, S: Future<Output: ShutdownReason>> Gate<C, L, S> {
             shutdown: Box::pin(shutdown),
             grace_until: None,
             listener_ended: false,
-            next_id: 0,
         }
     }
 
@@ -387,9 +413,7 @@ impl<C: Clock, L: Listener, S: Future<Output: ShutdownReason>> Gate<C, L, S> {
                         self.listener_ended = true;
                         continue;
                     };
-                    let id = ConnectionId(self.next_id);
-                    self.next_id = self.next_id.wrapping_add(1);
-                    return Ok(Some((accepted, id)));
+                    return Ok(Some((accepted, next_connection_id())));
                 }
                 Next::Closed => {}
                 Next::Shutdown(reason) => {

@@ -29,6 +29,17 @@ the peers whose word on that is taken, and `cx.call().forwarded` is then set ([W
 The socket's own check is its [policy](service_local_socket.md#letting-in-other-users): a client the policy keeps out
 never gets a connection. Everything after that is the hook's.
 
+## Which listener a client came through
+
+A service may offer one API on two sockets that mean different things: one for the person, one for agents that act
+for them. Both sockets admit the same user, so the peer alone does not tell them apart. The host gives each socket's
+server a tag, `Server::tag(ServerTag(n))`, and every [[request]] that server serves carries it in `cx.call().server`.
+The hook decides by it, as it decides by the peer: an agent socket's calls get the agent's rights, whatever the client
+says about itself. A `MakeBackend` reads the same tag in `Connection::server`.
+
+Connection ids come from one counter of the process, so the two servers never give the same id, and per-connection
+state kept by id needs no tag. A call in the same process has `ServerTag::NONE`, as does a server given no tag.
+
 ## Authorization
 
 `Server::authorize` puts a hook in front of every [[handler]]. The [[server]] asks it about every request, shared or alone,

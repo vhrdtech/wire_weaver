@@ -16,7 +16,9 @@ mod tests {
     use tokio::sync::{Notify, oneshot};
     use tokio::task::JoinHandle;
     use wire_weaver::prelude::*;
-    use wire_weaver::{CallContext, DisconnectReason, Gid, Peer, Pid, Uid};
+    use wire_weaver::{
+        CallContext, ConnectionId, DisconnectReason, Gid, Peer, Pid, ServerTag, Uid,
+    };
     use wire_weaver_client::in_process::TokioClock;
     use wire_weaver_client::{Commander, WwClient};
     use wire_weaver_server::byte_stream::{PreambleFraming, listen};
@@ -460,15 +462,17 @@ mod tests {
             let for_backends = shared.clone();
             let served = tokio::spawn(async move {
                 let make = move |connection: &Connection| {
-                    for_backends
-                        .connections
-                        .lock()
-                        .unwrap()
-                        .push(connection.clone());
+                    // the bench's own count of its connections, in the order they were accepted: connection ids are
+                    // the process's (SRV-100), shared with the other tests on its threads
+                    let id = {
+                        let mut connections = for_backends.connections.lock().unwrap();
+                        connections.push(connection.clone());
+                        u32::try_from(connections.len() - 1).expect("a test opens few connections")
+                    };
                     for_backends.live.fetch_add(1, Ordering::AcqRel);
                     Backend {
                         shared: for_backends.clone(),
-                        id: connection.id.0,
+                        id,
                         pumps: connection.pumps.clone(),
                         mode_changes: for_backends.mode_changed.subscribe(),
                         mode_changed: false,
@@ -1068,10 +1072,18 @@ mod tests {
         let bench = Bench::start_on(listener, path, small());
         let client = bench.connect().await;
         assert_eq!(client.whoami().call().await.unwrap(), 0);
+        let connections = bench.shared.connections.lock().unwrap().clone();
         // handlers read the same from their CallContext, shared and alone
-        assert_eq!(client.call_connection().call().await.unwrap(), 0);
+        assert_eq!(
+            client.call_connection().call().await.unwrap(),
+            connections[0].id.0
+        );
+        assert_ne!(
+            connections[0].id,
+            ConnectionId::LOCAL,
+            "an accepted connection is never the process's own calls"
+        );
         assert_eq!(client.call_uid().call().await.unwrap(), 1000);
-        let connections = bench.shared.connections.lock().unwrap();
         assert_eq!(connections[0].peer, peer);
         assert!(!connections[0].client.program.is_empty());
         assert_eq!(connections[0].message_len_max, MESSAGE_LEN_MAX);
@@ -1295,6 +1307,49 @@ mod tests {
                 (item("mode"), text("9", false), text("9", false)),
                 (item("mode"), None, None),
             ]
+        );
+    }
+
+    /// Two servers of one process, a person's and an agent's: each request carries its server's tag, and no two
+    /// connections share an id (SRV-100).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn each_request_carries_its_servers_tag() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let bench = |path: &'static str, tag: ServerTag| {
+            let seen = seen.clone();
+            let hook = from_fn(move |cx: &CallContext, _: &Resource<'_>| {
+                seen.lock().unwrap().push((cx.server, cx.connection));
+                Verdict::Allow
+            });
+            start_bench!(
+                InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(unix_peer(1000)),
+                Reach::InProcess(path.to_owned()),
+                small(),
+                false,
+                move |server: Server<TokioClock>| server.tag(tag).authorize(hook, None),
+            )
+        };
+        let (person, agent) = (ServerTag(1), ServerTag(2));
+        let people = bench("host_server/tag_person", person);
+        let agents = bench("host_server/tag_agent", agent);
+        let (a, b) = (people.connect().await, agents.connect().await);
+        assert_eq!(a.echo(1).call().await.unwrap(), 1);
+        assert_eq!(b.echo(2).call().await.unwrap(), 2);
+        let ids = |bench: &Bench| {
+            let connections = bench.shared.connections.lock().unwrap();
+            (connections[0].server, connections[0].id)
+        };
+        let (from_person, from_agent) = (ids(&people), ids(&agents));
+        assert_eq!(from_person.0, person, "the factory sees the tag");
+        assert_eq!(from_agent.0, agent, "the factory sees the tag");
+        assert_ne!(
+            from_person.1, from_agent.1,
+            "two servers of a process never share a connection id"
+        );
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [from_person, from_agent],
+            "every request reads its server's tag"
         );
     }
 

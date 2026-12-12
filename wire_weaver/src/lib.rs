@@ -29,7 +29,7 @@ mod test;
 mod valid_indices;
 
 pub use call_context::{
-    CallContext, ConnectionId, Gid, Peer, PeerKey, Pid, Principal, SpanId, TraceContext,
+    CallContext, ConnectionId, Gid, Peer, PeerKey, Pid, Principal, ServerTag, SpanId, TraceContext,
     TraceFlags, TraceId, Uid,
 };
 pub use context::{

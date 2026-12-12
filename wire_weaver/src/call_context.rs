@@ -42,6 +42,12 @@ pub struct CallContext {
     /// [CallContext] stays its size.
     #[cfg(feature = "std")]
     pub principal: Option<Principal>,
+    /// The server the call came through, as the host tagged it (SRV-100): a host that serves one API on several
+    /// listeners, such as a person's socket and an agent's, tells them apart by it. [ServerTag::NONE] for a call in
+    /// the same process and on a server the host gave no tag. Only with `std`, so a firmware's [CallContext] stays
+    /// its size.
+    #[cfg(feature = "std")]
+    pub server: ServerTag,
 }
 
 impl CallContext {
@@ -57,6 +63,8 @@ impl CallContext {
             forwarded: false,
             #[cfg(feature = "std")]
             principal: None,
+            #[cfg(feature = "std")]
+            server: ServerTag::NONE,
         }
     }
 
@@ -73,6 +81,8 @@ impl CallContext {
             forwarded: false,
             #[cfg(feature = "std")]
             principal: None,
+            #[cfg(feature = "std")]
+            server: ServerTag::NONE,
         }
     }
 
@@ -113,6 +123,13 @@ impl CallContext {
     #[cfg(feature = "std")]
     pub const fn with_principal(mut self, principal: Principal) -> Self {
         self.principal = Some(principal);
+        self
+    }
+
+    /// The call as it came through the server tagged `server` (SRV-100), see [server](Self::server).
+    #[cfg(feature = "std")]
+    pub const fn with_server(mut self, server: ServerTag) -> Self {
+        self.server = server;
         self
     }
 
@@ -190,6 +207,17 @@ impl defmt::Format for Peer {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Principal(pub u64);
 
+/// The tag a host gives a server (SRV-100), which every call it serves carries in [CallContext::server]: the
+/// transport's word on which listener a client came through, never the client's own.
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct ServerTag(pub u32);
+
+impl ServerTag {
+    /// No tag: a call in the same process, or a server the host gave none.
+    pub const NONE: ServerTag = ServerTag(0);
+}
+
 /// A user id on this machine (`uid_t`).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -211,8 +239,9 @@ pub struct Pid(pub u32);
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PeerKey(pub [u8; 32]);
 
-/// Tells the connections of one server apart (SRV-12): a server numbers them as it accepts them. Calls in the same
-/// process and on a device with one link are on [ConnectionId::LOCAL].
+/// Tells the connections of a process apart (SRV-12): a host's servers number them from one counter as they accept
+/// them, so two servers never share an id (SRV-100). Calls in the same process and on a device with one link are on
+/// [ConnectionId::LOCAL], which no accepted connection gets.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct ConnectionId(pub u32);
@@ -252,9 +281,14 @@ mod tests {
 
     /// It sits in every server `Context`: a change of size is a change of the firmware's stack (SRV-48 measured the
     /// dispatch frames with it; `Peer` 36 B, the trace 26 B). With `std` [Peer::Windows] holds a whole [Sid](crate::Sid) and
-    /// the [Principal] adds 16 B; a firmware's stays 80 B (the `const` assertion above).
+    /// the [Principal] adds 16 B and the [ServerTag] 8 B with its padding; a firmware's stays 80 B (the `const`
+    /// assertion above).
     #[test]
     fn size() {
-        assert_eq!(size_of::<CallContext>(), 136);
+        assert_eq!(
+            size_of::<CallContext>(),
+            144,
+            "a host's CallContext changed its size"
+        );
     }
 }

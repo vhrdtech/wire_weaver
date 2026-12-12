@@ -12,7 +12,7 @@ use futures_util::stream::{FuturesUnordered, StreamExt};
 use wire_weaver::authorize::{Denied, Verdict};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, Error as ShrinkWrapError};
 use wire_weaver::ww_version::WireVersion;
-use wire_weaver::{CallContext, ConnectionId, EventWriter, Peer, Principal, Priority};
+use wire_weaver::{CallContext, ConnectionId, EventWriter, Peer, Principal, Priority, ServerTag};
 use ww_client_server::forwarded::ForwardedPeer;
 use ww_client_server::{ErrorKind, Request, RequestContext, RequestKind, err_seq};
 use ww_device::link::{Phase, Received, Transmit};
@@ -35,10 +35,14 @@ use crate::server::{Checks, Limits, MakeBackend};
 /// (SRV-73), as the [MakeBackend] picks.
 #[derive(Clone, Debug)]
 pub struct Connection<P = Pumps> {
-    /// Tells the connections of one server apart; never reused while the server runs.
+    /// Tells the connections of the process apart, across its servers (SRV-100); never
+    /// [ConnectionId::LOCAL].
     pub id: ConnectionId,
     /// Who connected, as the transport saw it.
     pub peer: Peer,
+    /// The tag the host gave the server that accepted it ([Server::tag](crate::Server::tag)), [ServerTag::NONE]
+    /// without one.
+    pub server: ServerTag,
     /// What the client says about itself (program, user, host, version): a label for logs, nothing to decide on.
     pub client: PeerMeta,
     /// The API version the client was built against, to see version skew; `None` if it sent none.
@@ -53,12 +57,13 @@ pub struct Connection<P = Pumps> {
 pub type LocalConnection = Connection<crate::LocalPumps>;
 
 impl<P> Connection<P> {
-    /// Who asks on this connection, as handlers read it from `cx.call()`: the peer and the connection id. Each
-    /// request adds its own `seq` and priority.
+    /// Who asks on this connection, as handlers read it from `cx.call()`: the peer, the connection id and the
+    /// server's tag. Each request adds its own `seq` and priority.
     pub fn origin(&self) -> CallContext {
-        let mut origin = CallContext::new(0).with_peer(self.peer);
-        origin.connection = self.id;
-        origin
+        CallContext::new(0)
+            .with_peer(self.peer)
+            .with_connection(self.id)
+            .with_server(self.server)
     }
 }
 
@@ -932,6 +937,7 @@ pub(crate) async fn run<M: MakeBackend>(
     let info = Connection {
         id,
         peer,
+        server: checks.server,
         client: conn.link.peer_meta().cloned().unwrap_or_default(),
         client_version: conn.link.peer_version().cloned(),
         message_len_max: conn.link.agreed_max_message_len(),

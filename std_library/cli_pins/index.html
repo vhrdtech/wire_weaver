@@ -14999,7 +14999,7 @@ names as string ids (<a href="../ww_pin_diag/#ww_interned"><code>ww_interned</co
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>Options:
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>      --at &lt;AT&gt;
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>          Where PinDiag is in the device&#39;s API (`diag.pins`), when it has more than one
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>          Where `PinDiag` is in the device&#39;s API (`diag.pins`), when it has more than one
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>      --format &lt;FORMAT&gt;
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>          Output format
@@ -15055,7 +15055,7 @@ names as string ids (<a href="../ww_pin_diag/#ww_interned"><code>ww_interned</co
 </span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a>          run with --plan is a pass/fail test
 </span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>
 </span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>      --at &lt;AT&gt;
-</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>          Where PinDiag is in the device&#39;s API (`diag.pins`), when it has more than one; default: the plan&#39;s target
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>          Where `PinDiag` is in the device&#39;s API (`diag.pins`), when it has more than one; default: the plan&#39;s target
 </span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>
 </span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>  -h, --help
 </span><span id="__span-4-38"><a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>          Print help (see a summary with &#39;-h&#39;)
@@ -15171,7 +15171,7 @@ that the preset marks as taken or function show red, shared ones yellow, and pad
 </span></code></pre></div>
 <div class="language-text highlight"><span class="filename">ww pins tui --help</span><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Every point live, laid out per connector from a board preset: drive, pull, read, release
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>The points of PinDiag, or the pins of the device&#39;s ww_gpio banks when it has no PinDiag (or with --gpio):
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>The points of `PinDiag`, or the pins of the device&#39;s `ww_gpio` banks when it has no `PinDiag` (or with --gpio):
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>then each pin&#39;s mode and pull are saved when it is first set and put back on release.
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>Reads all points every --interval-ms and shows each on its pad: ● high, ○ low, × refused; what was set
@@ -15179,7 +15179,7 @@ that the preset marks as taken or function show red, shared ones yellow, and pad
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>next connector, 1 / 0 drive high / low, t toggle, u / d / n input with pull-up / pull-down / none, w weak
 </span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>drive, r read now, x release all, p pause reading, q quit. Every point is released on quit, Ctrl-C and errors.
 </span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>The preset is a boardmap board description (with its geometry JSON) or a small preset for ww alone, see the
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>`ww pins` page of the book (docs/cli_pins.md). Without one, a panel per group. Examples:
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>`ww pins` page of the book (`docs/cli_pins.md`). Without one, a panel per group. Examples:
 </span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>
 </span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>  ww pins tui --board docs/board/nucleo_g0b1re.toml   in a nucleo_g0b1re_template checkout
 </span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>  ww pins tui                                         a panel per group of points
@@ -15191,26 +15191,27 @@ that the preset marks as taken or function show red, shared ones yellow, and pad
 </span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>          Board preset: a boardmap board description (`[[view.connector]]`, `[aliases]`, `[pins]`, its geometry JSON)
 </span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>
 </span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a>      --at &lt;AT&gt;
-</span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>          Where PinDiag is in the device&#39;s API (`diag.pins`), when it has more than one
+</span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>          Where `PinDiag` is in the device&#39;s API (`diag.pins`), when it has more than one
 </span><span id="__span-7-24"><a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a>
 </span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a>      --interval-ms &lt;INTERVAL_MS&gt;
-</span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>          How often all points are read, ms
+</span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>          How often all points are read, ms (10 at least)
 </span><span id="__span-7-27"><a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a>
 </span><span id="__span-7-28"><a id="__codelineno-7-28" name="__codelineno-7-28" href="#__codelineno-7-28"></a>          [default: 250]
 </span><span id="__span-7-29"><a id="__codelineno-7-29" name="__codelineno-7-29" href="#__codelineno-7-29"></a>
 </span><span id="__span-7-30"><a id="__codelineno-7-30" name="__codelineno-7-30" href="#__codelineno-7-30"></a>      --gpio
-</span><span id="__span-7-31"><a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a>          The pins of the device&#39;s ww_gpio banks, also when it serves PinDiag (without PinDiag they are used anyway)
-</span><span id="__span-7-32"><a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a>
-</span><span id="__span-7-33"><a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a>  -h, --help
-</span><span id="__span-7-34"><a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a>          Print help (see a summary with &#39;-h&#39;)
-</span><span id="__span-7-35"><a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a>
-</span><span id="__span-7-36"><a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a>  -V, --version
-</span><span id="__span-7-37"><a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a>          Print version
-</span><span id="__span-7-38"><a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a>
-</span><span id="__span-7-39"><a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
-</span><span id="__span-7-40"><a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a>--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
-</span><span id="__span-7-41"><a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a>--config, --no-config
-</span><span id="__span-7-42"><a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span><span id="__span-7-31"><a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a>          The pins of the device&#39;s `ww_gpio` banks, also when it serves `PinDiag` (without `PinDiag` they are used
+</span><span id="__span-7-32"><a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a>          anyway)
+</span><span id="__span-7-33"><a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a>
+</span><span id="__span-7-34"><a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a>  -h, --help
+</span><span id="__span-7-35"><a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-7-36"><a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a>
+</span><span id="__span-7-37"><a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a>  -V, --version
+</span><span id="__span-7-38"><a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a>          Print version
+</span><span id="__span-7-39"><a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a>
+</span><span id="__span-7-40"><a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-7-41"><a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a>--vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+</span><span id="__span-7-42"><a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a>--config, --no-config
+</span><span id="__span-7-43"><a id="__codelineno-7-43" name="__codelineno-7-43" href="#__codelineno-7-43"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
@@ -15305,7 +15306,7 @@ that the preset marks as taken or function show red, shared ones yellow, and pad
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -14993,7 +14993,7 @@ pins, and the pins that follow an expander output. It is one generic trait, so o
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="no">POINTS</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">Point</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="sd">/// Sets a point to an input with a pull, or to an output at a level. Takes the point from its normal function</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="sd">/// until [PinDiag::release_all]. Refused when the point can&#39;t do that at all, a function holds it, or the</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="sd">/// until [`PinDiag::release_all`]. Refused when the point can&#39;t do that at all, a function holds it, or the</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="sd">/// board&#39;s rules forbid it in the current state of the other points.</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="cp">#[errors(NoSuchPoint, NotCapable, Refused, CommonError(InUse))]</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
@@ -15129,7 +15129,7 @@ the selection syntax and the plan format.</p>
 <p>The tests are a library, <code>ww_pin_probe</code>, so a test bench uses them without the CLI:</p>
 <ul>
 <li><code>probe::run</code> runs them over anything implementing its <code>Pins</code> trait: <code>device::DevicePins</code> for a connected device,
-  <code>mock::MockBoard</code> for tests;</li>
+  <code>mock::MockBoard</code> for tests, behind the <code>fakes</code> feature;</li>
 <li><code>select::select</code> picks the point list;</li>
 <li><code>plan::Plan</code> and <code>plan::save</code> hold and write plan files.</li>
 </ul>
@@ -15226,7 +15226,7 @@ the selection syntax and the plan format.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

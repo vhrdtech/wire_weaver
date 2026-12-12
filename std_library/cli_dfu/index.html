@@ -14961,9 +14961,9 @@ come back. A single command that follows any device through its updater does not
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Works with any device implementing `ww_dfu::BootControl` anywhere in its API, whatever the API and its version: the call
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>carries a global trait path the device resolves itself. Only a device updated in place by an updater of its own
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>(Profile::InPlace with staging) reboots into that updater; any other (an A/B app that takes updates itself, firmware the
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>boot ROM writes in place) reboots into the chip&#39;s boot ROM (STM32 ROM DFU, RP2350 BOOTSEL), which `ww dfu stm32 flash`
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>or `ww dfu rp flash` write.
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>(`Profile::InPlace` with staging) reboots into that updater; any other (an A/B app that takes updates itself, firmware
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>the boot ROM writes in place) reboots into the chip&#39;s boot ROM (STM32 ROM DFU, RP2350 BOOTSEL), which `ww dfu stm32
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>flash` or `ww dfu rp flash` write.
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>Usage: ww dfu reboot [OPTIONS]
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
@@ -15171,10 +15171,10 @@ enough when only one device matches, while <code>--wait</code> and <code>--follo
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>The device is chosen with --serial (part of it is enough when only one matches), or the only one connected. Given the
 </span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>serial of a running WireWeaver device (part of it is enough), the board&#39;s reworks are checked against the image first,
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>then the device is rebooted into BOOTSEL (ww_dfu BootControl::reboot(Updater)) and waited for (--wait, 10 s by default);
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>--follow waits for the firmware to come back. When the image lacks a rework applied on the board, it is written only if
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>you agree (or --allow-unknown-reworks names those numbers): the allowance is stored for the image first. A device
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>already in BOOTSEL can&#39;t be checked: give its full serial number with --wait to wait for it.
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>then the device is rebooted into BOOTSEL (`ww_dfu::BootControl::reboot(Updater)`) and waited for (--wait, 10 s by
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>default); --follow waits for the firmware to come back. When the image lacks a rework applied on the board, it is
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>written only if you agree (or --allow-unknown-reworks names those numbers): the allowance is stored for the image first.
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>A device already in BOOTSEL can&#39;t be checked: give its full serial number with --wait to wait for it.
 </span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>
 </span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>Example: ww dfu rp flash target/thumbv8m.main-none-eabihf/release/app --wait 10 --follow -s E661640843522C2F
 </span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>
@@ -15371,7 +15371,7 @@ the reboot.</p>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>The device is chosen with --serial (part of it is enough when only one matches), or the only one connected. Given the
 </span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>serial of a running WireWeaver device (part of it is enough), the board&#39;s reworks are checked against the image first,
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>then the device is rebooted into the bootloader (ww_dfu BootControl::reboot(Updater)) and waited for (--wait, 10 s by
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>then the device is rebooted into the bootloader (`ww_dfu::BootControl::reboot(Updater)`) and waited for (--wait, 10 s by
 </span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>default); --follow waits for the firmware to come back. When the image lacks a rework applied on the board, it is
 </span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>written only if you agree (or --allow-unknown-reworks names those numbers): the allowance is stored for the image first.
 </span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>A device already in the bootloader can&#39;t be checked: give its full serial number with --wait to wait for it. Only the
@@ -15609,7 +15609,7 @@ the reboot.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

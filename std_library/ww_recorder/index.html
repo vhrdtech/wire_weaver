@@ -15010,7 +15010,7 @@ is the first half of a format:</p>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">fn</span><span class="w"> </span><span class="nf">status</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Status</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="sd">/// Facts about the card in the slot, `None` without a card. Reads what the card reports (SD Status, CID); the</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="sd">/// speed rating is the result of the last card check, made by [Recorder::format].</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="sd">/// speed rating is the result of the last card check, made by [`Recorder::format`].</span>
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="cp">#[effect(read)]</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="k">fn</span><span class="w"> </span><span class="nf">card</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">CardFacts</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span></code></pre></div>
@@ -15076,7 +15076,7 @@ on the card and holds the result of the last check that <a href="#formatting-a-c
 <h2 id="formatting-a-card">Formatting a card<a class="headerlink" href="#formatting-a-card" title="Permanent link">&para;</a></h2>
 <p>A format erases a card, so it takes two calls, and the second call needs a value that the first one returned:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// First step of a format: reads the card (facts, what is on it, limits) and answers what a format would do,</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="sd">/// with a one-use token for the second step. Writes nothing; logging goes on until [Recorder::format].</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="sd">/// with a one-use token for the second step. Writes nothing; logging goes on until [`Recorder::format`].</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="sd">///</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="sd">/// `action` chooses a full format (erases everything, new rw region size) or re-creating the ring file after</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="sd">/// the card refused the old one (keeps the rw files).</span>
@@ -15087,19 +15087,20 @@ on the card and holds the result of the last check that <a href="#formatting-a-c
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="cp">#[effect(read)]</span>
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="k">fn</span><span class="w"> </span><span class="nf">prepare_format</span><span class="p">(</span><span class="n">action</span><span class="p">:</span><span class="w"> </span><span class="nc">FormatAction</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">FormatOffer</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="sd">/// Second step: carries out the offer. `rw_mb` is the size of the read-write region for a full format (`None`:</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="sd">/// Second step: carries out the offer. `rw_size` is the size of the read-write region for a full format (`None`:</span>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="sd">/// the offer&#39;s default; ignored when re-creating the ring file). The token is valid for one call, only for the</span>
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="sd">/// card the offer was made for, and expires after [FormatOffer::valid_for]. Stops logging, runs the</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="sd">/// card the offer was made for, and expires after [`FormatOffer::valid_for`]. Stops logging, runs the</span>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="sd">/// card check (aliasing test, sequential write speed, worst stall, best flush size: it overwrites the card, which</span>
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="sd">/// is why it waits for the token), then erases and writes the new layout. Takes as long as the card needs:</span>
-</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="sd">/// progress is [State::Formatting] in [Recorder::status], the check&#39;s result [CardFacts::check].</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="sd">/// progress is [`State::Formatting`] in [`Recorder::status`], the check&#39;s result [`CardFacts::check`].</span>
 </span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="sd">///</span>
-</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="sd">/// `BadToken` for an expired, used or other card&#39;s token, `Common(InvalidArgument)` for an `rw_mb` outside the</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="sd">/// `BadToken` for an expired, used or other card&#39;s token, `Common(InvalidArgument)` for an `rw_size` outside the</span>
 </span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="sd">/// offer&#39;s limits, `CardFailed` when the check finds a fake or broken card (nothing is formatted then).</span>
 </span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="cp">#[optional(formatting)]</span>
 </span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="cp">#[errors(CommonError(Busy, InvalidArgument), NoCard, BadToken, CardFailed)]</span>
 </span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="cp">#[effect(persist, destructive)]</span>
-</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="k">fn</span><span class="w"> </span><span class="nf">format</span><span class="p">(</span><span class="n">token</span><span class="p">:</span><span class="w"> </span><span class="nc">FormatToken</span><span class="p">,</span><span class="w"> </span><span class="n">rw_mb</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Mebibytes</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="k">fn</span><span class="w"> </span><span class="nf">format</span><span class="p">(</span><span class="n">token</span><span class="p">:</span><span class="w"> </span><span class="nc">FormatToken</span><span class="p">,</span><span class="w"> </span><span class="n">rw_size</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Mebibytes</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="p">)</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span></code></pre></div>
 <ol>
 <li>Call <code>prepare_format</code> with a <code>FormatAction</code>: <code>Format</code> erases everything, and <code>RecreateRing</code> creates the log file
@@ -15145,7 +15146,7 @@ can run the same two calls from a long press of a button.</p>
 <h2 id="labelling-spans-of-the-log">Labelling spans of the log<a class="headerlink" href="#labelling-spans-of-the-log" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-recording-5df7b5" class="vz-ref vz-term" data-vz-card="vz-card-term-recording-5df7b5" href="/glossary/#term-recording">recording</a> is a labelled span of the log, with an identifier that counts up for the life of the card:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Starts a recording: a labelled span of the log. Everything is logged all the time in the default</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">/// [RecordingMode::Continuous], so `pre_trigger` can set the start back by that long; in</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">/// [`RecordingMode::Continuous`], so `pre_trigger` can set the start back by that long; in</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="sd">/// `Triggered` mode tracks are written only inside recordings and the pre-trigger needs a RAM ring per track</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="sd">/// (`Unsupported` if the device has none). Returns the recording id (counts up for the life of the card).</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="sd">///</span>
@@ -15168,7 +15169,7 @@ can run the same two calls from a long press of a button.</p>
 </span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="cp">#[effect(persist)]</span>
 </span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="k">fn</span><span class="w"> </span><span class="nf">recording_stop</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">RecordingId</span><span class="p">,</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="sd">/// Recordings on the card, oldest first, up to [MAX_RECORDINGS] with id above `after` (0 for the first page).</span>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="sd">/// Recordings on the card, oldest first, up to [`MAX_RECORDINGS`] with id above `after` (0 for the first page).</span>
 </span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="sd">/// Recordings whose data the ring has already overwritten are not listed.</span>
 </span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="cp">#[optional(recording)]</span>
 </span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="cp">#[errors(NotLogging)]</span>
@@ -15185,6 +15186,48 @@ the recording mode in the settings:</p>
 <li>In <code>Triggered</code> mode, the recorder writes tracks only inside recordings. A pre-trigger then needs a buffer in memory
   for every track, and a device without one answers <code>Unsupported</code>.</li>
 </ul>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 270" width="680" height="270" role="img" aria-label="The log of a recorder in Continuous mode. Every track is logged all the time: track 0, the system track, and the tracks of the device's streams, such as can[1].rx and adc.samples. A recording is a labelled span of the log, from a start to a stop. Here a button starts recording 7, and pre_trigger moves its start back at no cost, because the data is already there. A marker is one moment in track 0. The ring overwrites its oldest data, and a recording that it overwrote is no longer listed." xmlns="http://www.w3.org/2000/svg">
+  <title>Tracks, recordings and markers in the log</title>
+  <desc>Rows of tracks along a time line, a shaded recording span across them, and markers on track 0.</desc>
+  <!-- overwritten part -->
+  <rect x="120.5" y="30" width="90" height="150" class="faint"/>
+  <text x="165" y="22" text-anchor="middle" class="soft small">overwritten</text>
+  <!-- the recording -->
+  <rect x="390.5" y="30" width="60" height="150" class="tint-amber"/>
+  <rect x="450.5" y="30" width="150" height="150" class="tint-blue"/>
+  <text x="525" y="22" text-anchor="middle" class="small strong">recording 7</text>
+  <text x="420" y="22" text-anchor="middle" class="soft small">pre_trigger</text>
+  <!-- the track rows -->
+  <text x="110" y="60" text-anchor="end" class="mono small">0 system</text>
+  <text x="110" y="104" text-anchor="end" class="mono small">1 can[1].rx</text>
+  <text x="110" y="148" text-anchor="end" class="mono small">2 adc.samples</text>
+  <path d="M120 56 H640 M120 100 H640 M120 144 H640" class="thin"/>
+  <g class="line">
+    <path d="M226 92 V108 M250 92 V108 M262 92 V108 M300 92 V108 M338 92 V108 M352 92 V108 M396 92 V108 M430 92 V108 M466 92 V108 M474 92 V108 M512 92 V108 M560 92 V108 M590 92 V108 M620 92 V108"/>
+    <path d="M216 136 V152 M236 136 V152 M256 136 V152 M276 136 V152 M296 136 V152 M316 136 V152 M336 136 V152 M356 136 V152 M376 136 V152 M396 136 V152 M416 136 V152 M436 136 V152 M456 136 V152 M476 136 V152 M496 136 V152 M516 136 V152 M536 136 V152 M556 136 V152 M576 136 V152 M596 136 V152 M616 136 V152 M636 136 V152"/>
+  </g>
+  <!-- markers -->
+  <path d="M450.5 56 l-6 -10 h12 Z" class="accent"/>
+  <path d="M540.5 56 l-6 -10 h12 Z" class="accent"/>
+  <text x="450" y="76" text-anchor="middle" class="accent small">Button</text>
+  <text x="540" y="76" text-anchor="middle" class="accent small">User</text>
+  <!-- start and stop -->
+  <path d="M450.5 180 V196" class="thin dash"/>
+  <text x="450" y="212" text-anchor="middle" class="soft small">button</text>
+  <path d="M390.5 180 V196" class="line"/>
+  <text x="390" y="212" text-anchor="middle" class="small">start</text>
+  <path d="M600.5 180 V196" class="line"/>
+  <text x="600" y="212" text-anchor="middle" class="small">stop</text>
+  <!-- time -->
+  <path d="M120 240 H652" class="thin"/>
+  <path d="M660 240 l-8 -4 v8 Z" class="line head"/>
+  <text x="112" y="244" text-anchor="end" class="soft small">device time</text>
+</svg>
+
+<figcaption>In <code>Continuous</code> mode, every track is in the log. A recording labels a span of it, and a marker labels one moment in track 0.</figcaption>
+</figure>
+
 <p><code>recordings</code> lists the recordings from oldest to newest, eight at a time. Pass the last identifier that you received
 to get the next page, and <code>0</code> for the first page.</p>
 <p>Each entry says what started the recording, when it started, how long it ran, why it stopped and how many bytes it
@@ -15206,13 +15249,13 @@ operator:</p>
 </span></code></pre></div>
 <p>The <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> writes a marker into <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">track</a> 0, the system track, at once and does not wait for the next write. A
 marker has a kind, a <code>label</code> text of up to 64 bytes and an optional number. The kinds <code>Api</code>, <code>Button</code> and <code>Trigger</code> are
-built in, and <code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/7dd28fa062f236a8a491d9aabb843a4786d384f8/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log
+built in, and <code>User { code }</code> is for your application. <a aria-describedby="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" class="vz-ref vz-file" data-vz-card="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" href="https://github.com/vhrdtech/ww_stdlib/blob/5d7486457d9a77bfaf80c1e3b7bd6091ce531425/ww_recorder/src/recording.rs"><code>ww_recorder/src/recording.rs</code></a> defines the byte that the log
 stores for each kind.</p>
 <h2 id="writing-data-out-before-a-power-cut">Writing data out before a power cut<a class="headerlink" href="#writing-data-out-before-a-power-cut" title="Permanent link">&para;</a></h2>
 <p>The <a aria-describedby="vz-card-term-recorder-daad5a" class="vz-ref vz-term" data-vz-card="vz-card-term-recorder-daad5a" href="/glossary/#term-recorder">recorder</a> collects data in memory and writes it to the card in larger blocks, because that is faster. A power cut
 loses what is still in memory. Call <code>sync</code> before a planned power-off, or when your supply voltage starts to fall:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// Writes what is in RAM to the card now (all tracks), instead of waiting for [Settings::flush] or</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="sd">/// [Settings::flush_interval]. Answers when it is on the card. Before a planned power-off, on a brown-out warning.</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="sd">/// [`Settings::flush_interval`]. Answers when it is on the card. Before a planned power-off, on a brown-out warning.</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="cp">#[errors(NotLogging)]</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="cp">#[effect(persist)]</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sync</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">RecorderError</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span>
@@ -15226,7 +15269,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 <li><a href="../../api/metadata/#track-how-a-stream-is-recorded">Metadata</a> explains how an API marks the layout of a recorded
   <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-marker-f5361d" role="tooltip"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/7dd28fa062f236a8a491d9aabb843a4786d384f8/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-recorder-daad5a" role="tooltip"><strong>recorder</strong>: A device that logs its own streams to a card or flash chip.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-recording-5df7b5" role="tooltip"><strong>recording</strong>: A labelled span of the log of a recorder.</div><div class="vz-card vz-card-term" id="vz-card-term-recorder-marker-f5361d" role="tooltip"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press.</div><div class="vz-card vz-card-file" id="vz-card-file-ww-stdlib-ww-recorder-src-recording-rs-4e9227" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/ww_stdlib/blob/5d7486457d9a77bfaf80c1e3b7bd6091ce531425/ww_recorder/src/recording.rs">ww_recorder/src/recording.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Bytes</span><span class="p">,</span><span class="w"> </span><span class="n">Second</span><span class="p">};</span>
 
 <span class="c1">// --8&lt;-- [start:types]</span>
@@ -15242,7 +15285,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
 
 <span class="sd">/// Id of a recording, counting up for the life of the card, see [RecordingInfo::id].</span>
 <span class="cp">#[derive_shrink_wrap(</span>
-</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/7dd28fa062f236a8a491d9aabb843a4786d384f8/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">120 more lines in the source</div><div class="vz-card-where">ww_recorder/src/recording.rs:1-136</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/ww_stdlib/blob/5d7486457d9a77bfaf80c1e3b7bd6091ce531425/ww_recorder/src/recording.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -15335,7 +15378,7 @@ loses what is still in memory. Call <code>sync</code> before a planned power-off
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

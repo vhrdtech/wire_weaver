@@ -15131,6 +15131,52 @@ size of the plan area.</p>
 <li>The host calls <code>BootControl::reboot(BootTarget::App)</code>. The bootloader applies the plan, checks the new image
    against its descriptor and starts it. There is no trial: <code>LastResult</code> reports <code>Confirmed</code>.</li>
 </ol>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="An update with a stored plan, in two phases over the same flash. Before the reset, the running application receives the plan steps and stores them in the plan area; the application slot does not change, and finish checks the stored plan. After the reset, the bootloader reads the plan area and applies each plan step to the application slot. It clears one bit of the apply journal per finished plan step, so after a power cut it does the plan step in progress again and goes on." xmlns="http://www.w3.org/2000/svg">
+  <title>Storing the plan, then applying it</title>
+  <desc>Two rows, each the same flash map: bootloader, application slot, plan area, apply journal. The top row shows the download, the bottom row the apply.</desc>
+  <!-- row 1: the download -->
+  <text x="20" y="30" class="strong small">1. download, the application runs</text>
+  <rect x="20.5" y="44" width="100" height="56" rx="4" class="tint-ink"/>
+  <text x="70" y="76" text-anchor="middle" class="small">bootloader</text>
+  <rect x="130.5" y="44" width="220" height="56" rx="4" class="tint-green"/>
+  <text x="240" y="68" text-anchor="middle" class="small strong">application slot</text>
+  <text x="240" y="86" text-anchor="middle" class="soft small">runs, unchanged</text>
+  <rect x="360.5" y="44" width="200" height="56" rx="4" class="tint-amber"/>
+  <text x="460" y="68" text-anchor="middle" class="small strong">plan area</text>
+  <text x="460" y="86" text-anchor="middle" class="soft small">plan steps, stored</text>
+  <rect x="570.5" y="44" width="90" height="56" rx="4" class="faint"/>
+  <text x="615" y="76" text-anchor="middle" class="small">journal</text>
+  <!-- host to plan area -->
+  <path d="M460.5 18 V36" class="accent-line"/>
+  <path d="M460.5 44 l-4.5 -9 h9 Z" class="accent-line head"/>
+  <text x="470" y="22" class="accent small">from the host</text>
+  <text x="20" y="124" class="soft small">finish checks the stored plan before anything is touched; reboot</text>
+  <!-- row 2: the apply -->
+  <path d="M20 146 H660" class="thin dash"/>
+  <text x="660" y="140" text-anchor="end" class="soft small">reset</text>
+  <text x="20" y="174" class="strong small">2. apply, the bootloader runs</text>
+  <rect x="20.5" y="188" width="100" height="56" rx="4" class="tint-ink"/>
+  <text x="70" y="220" text-anchor="middle" class="small strong">bootloader</text>
+  <rect x="130.5" y="188" width="220" height="56" rx="4" class="tint-blue"/>
+  <text x="240" y="212" text-anchor="middle" class="small strong">application slot</text>
+  <text x="240" y="230" text-anchor="middle" class="soft small">rewritten in place</text>
+  <rect x="360.5" y="188" width="200" height="56" rx="4" class="tint-amber"/>
+  <text x="460" y="220" text-anchor="middle" class="small strong">plan area</text>
+  <rect x="570.5" y="188" width="90" height="56" rx="4" class="faint"/>
+  <text x="615" y="208" text-anchor="middle" class="small">journal</text>
+  <text x="615" y="228" text-anchor="middle" class="mono small">0 0 0 1 1</text>
+  <!-- the apply arrows -->
+  <path d="M410.5 244 V266 H290.5 V252" class="accent-line"/>
+  <path d="M290.5 244 l-4.5 9 h9 Z" class="accent-line head"/>
+  <text x="350" y="284" text-anchor="middle" class="accent small">each plan step</text>
+  <text x="615" y="266" text-anchor="middle" class="soft small">one bit cleared</text>
+  <text x="615" y="282" text-anchor="middle" class="soft small">per finished step</text>
+</svg>
+
+<figcaption>The application only fills the plan area. The bootloader rewrites the application slot after the reset and records each finished plan step in its journal.</figcaption>
+</figure>
+
 <p>On one sink, the host calls <code>StageBulk::begin_bulk(Target::Stored, ..)</code> and sends the plan on the <code>plan</code>
 <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a>. The bytes after the header are the content of the plan area, unchanged. The application answers other
 calls in the meantime. With <code>ack_every</code>, it reports its position every so many bytes during a very long download.</p>
@@ -15159,6 +15205,54 @@ keeps the session header and the next <a aria-describedby="vz-card-term-plan-ste
 <li>The host calls <code>Stage::finish</code>. The updater checks the new image against its descriptor and marks it bootable.</li>
 <li>The host calls <code>BootControl::reboot(BootTarget::App)</code>, and the new application runs.</li>
 </ol>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 250" width="680" height="250" role="img" aria-label="An update with a live plan, as what runs on the device over time. First the old application runs; the host calls node, sees no Stage and calls reboot into the updater. Then the updater runs and answers with its own API. The host calls begin with Target Live; from then on the application slot does not boot and the state is Updating. The updater applies each plan step as it arrives. After finish, the host calls reboot into the application, and the new application runs." xmlns="http://www.w3.org/2000/svg">
+  <title>Applying the plan while it arrives</title>
+  <desc>A time line of three programs on one device, with the host's calls above it and the state of the application slot below it.</desc>
+  <!-- the host's calls -->
+  <text x="20" y="28" class="soft small">host</text>
+  <text x="88" y="28" text-anchor="middle" class="mono small">node()</text>
+  <path d="M190.5 34 V62" class="line"/>
+  <path d="M190.5 70 l-4 -8 h8 Z" class="line head"/>
+  <text x="190" y="28" text-anchor="middle" class="mono small">reboot(Updater)</text>
+  <text x="300" y="28" text-anchor="middle" class="mono small">begin(Live)</text>
+  <path d="M300.5 34 V62" class="line"/>
+  <path d="M300.5 70 l-4 -8 h8 Z" class="line head"/>
+  <path d="M330.5 52 V62 M350.5 52 V62 M370.5 52 V62 M390.5 52 V62 M410.5 52 V62" class="accent-line"/>
+  <text x="380" y="46" text-anchor="middle" class="accent small">plan steps</text>
+  <text x="456" y="28" text-anchor="middle" class="mono small">finish</text>
+  <path d="M456.5 34 V62" class="line"/>
+  <path d="M456.5 70 l-4 -8 h8 Z" class="line head"/>
+  <text x="540" y="28" text-anchor="middle" class="mono small">reboot(App)</text>
+  <path d="M540.5 34 V62" class="line"/>
+  <path d="M540.5 70 l-4 -8 h8 Z" class="line head"/>
+  <!-- what runs -->
+  <text x="20" y="100" class="soft small">runs</text>
+  <rect x="60.5" y="76" width="130" height="40" rx="4" class="tint-green"/>
+  <text x="125" y="100" text-anchor="middle" class="small">old application</text>
+  <rect x="190.5" y="76" width="350" height="40" rx="4" class="tint-amber"/>
+  <text x="365" y="100" text-anchor="middle" class="small strong">updater, with its own API</text>
+  <rect x="540.5" y="76" width="120" height="40" rx="4" class="tint-green"/>
+  <text x="600" y="100" text-anchor="middle" class="small">new application</text>
+  <!-- the application slot -->
+  <text x="20" y="160" class="soft small">slot</text>
+  <rect x="60.5" y="140" width="240" height="30" rx="4" class="faint"/>
+  <text x="180" y="160" text-anchor="middle" class="small">old image, bootable</text>
+  <rect x="300.5" y="140" width="156" height="30" rx="4" class="faint"/>
+  <text x="378" y="160" text-anchor="middle" class="small strong accent">Updating</text>
+  <rect x="456.5" y="140" width="204" height="30" rx="4" class="faint"/>
+  <text x="558" y="160" text-anchor="middle" class="small">new image, bootable</text>
+  <text x="378" y="192" text-anchor="middle" class="soft small">does not boot: a power cut</text>
+  <text x="378" y="208" text-anchor="middle" class="soft small">starts the updater again</text>
+  <!-- time -->
+  <path d="M60 232 H652" class="thin"/>
+  <path d="M660 232 l-8 -4 v8 Z" class="line head"/>
+  <text x="52" y="236" text-anchor="end" class="soft small">time</text>
+</svg>
+
+<figcaption>From <code>begin</code> until <code>finish</code>, only the updater can run on the device.</figcaption>
+</figure>
+
 <p>The test shows how the host gets from the application to the updater:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">connect!</span><span class="p">(</span><span class="nc">LeanAppClient</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dev</span><span class="p">.</span><span class="n">addr</span><span class="p">);</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="nf">node</span><span class="p">().</span><span class="nf">node</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
@@ -16172,7 +16266,7 @@ the new application starts. The test is <code>pit_stop_freight_1l_upd_bulk</code
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

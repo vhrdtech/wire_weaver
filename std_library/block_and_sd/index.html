@@ -15011,6 +15011,58 @@
 <li>Call <code>write</code> with the lease, the address, the data and the <abbr title="cyclic redundancy check">CRC</abbr>-32 of the data. The device checks the <abbr title="cyclic redundancy check">CRC</abbr> before it writes anything, and answers <code>BadCrc</code> otherwise. Call <code>erase</code> to erase a range.</li>
 <li>Call <code>release</code>. The user of the card opens it again and finds what the host wrote.</li>
 </ol>
+<p>The figure shows the three calls, and what the user of the card does meanwhile.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 350" width="680" height="350" role="img" aria-label="A write under a lease, in three lanes: the host, the device, and the user of the card, such as a recorder. The user writes to the card until the host calls claim. The device stops the user and answers with a lease. Each write with the lease renews it. When the host calls release, the device lets the user open the card again. A lease that sees no call for its time, or a card that is removed, lapses the same way." xmlns="http://www.w3.org/2000/svg">
+  <title>Writing blocks under a lease</title>
+  <desc>Three vertical lanes with time going down. Arrows between the host and the device show the calls; the lane of the card's user shows when it writes and when it is stopped.</desc>
+  <!-- the lanes -->
+  <rect x="40.5" y="16" width="120" height="30" rx="4" class="tint-ink"/>
+  <text x="100" y="35.5" text-anchor="middle" class="strong">host</text>
+  <rect x="280.5" y="16" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="340" y="35.5" text-anchor="middle" class="strong">device</text>
+  <rect x="520.5" y="16" width="120" height="30" rx="4" class="tint-amber"/>
+  <text x="580" y="35.5" text-anchor="middle" class="strong">user of the card</text>
+  <path d="M100.5 46 V300 M340.5 46 V300" class="thin dash"/>
+  <!-- the user of the card -->
+  <rect x="570.5" y="56" width="20" height="52" class="tint-green"/>
+  <text x="560" y="86" text-anchor="end" class="small">writes</text>
+  <path d="M580.5 108 V250" class="thin dash"/>
+  <text x="590" y="182" class="soft small">stopped</text>
+  <rect x="570.5" y="250" width="20" height="50" class="tint-green"/>
+  <text x="560" y="280" text-anchor="end" class="small">writes again</text>
+  <!-- claim -->
+  <path d="M101 80 H332" class="line"/>
+  <path d="M340 80 l-8 -4 v8 Z" class="line head"/>
+  <text x="220" y="72" text-anchor="middle" class="mono small">claim(seconds)</text>
+  <path d="M341 104 H572" class="line"/>
+  <path d="M580 104 l-8 -4 v8 Z" class="line head"/>
+  <text x="460" y="96" text-anchor="middle" class="small">stop</text>
+  <path d="M339 124 H109" class="line dash"/>
+  <path d="M101 124 l8 -4 v8 Z" class="line head"/>
+  <text x="220" y="116" text-anchor="middle" class="mono small">lease</text>
+  <!-- the lease on the device -->
+  <rect x="334.5" y="124" width="12" height="122" rx="2" class="tint-amber"/>
+  <text x="356" y="140" class="accent small">lease held</text>
+  <!-- write -->
+  <path d="M101 176 H332" class="accent-line"/>
+  <path d="M340 176 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="220" y="168" text-anchor="middle" class="mono small accent">write(lease, ..., crc)</text>
+  <text x="220" y="192" text-anchor="middle" class="soft small">checks the CRC, renews the lease</text>
+  <!-- release -->
+  <path d="M101 226 H332" class="line"/>
+  <path d="M340 226 l-8 -4 v8 Z" class="line head"/>
+  <text x="220" y="218" text-anchor="middle" class="mono small">release(lease)</text>
+  <path d="M341 250 H572" class="line"/>
+  <path d="M580 250 l-8 -4 v8 Z" class="line head"/>
+  <text x="460" y="242" text-anchor="middle" class="small">open the card again</text>
+  <!-- the other way to end a lease -->
+  <text x="340" y="330" text-anchor="middle" class="soft small">no call for the lease's time, or the card removed: the lease lapses the same way</text>
+</svg>
+
+<figcaption>A lease stops the user of the card from <code>claim</code> to <code>release</code>; every write renews it.</figcaption>
+</figure>
+
 <p>Every call with the lease renews it. When the time passes without a call, or when the card is removed, the lease lapses and the card returns to its user. A host that crashes mid-job therefore leaves the device working again. The test goes through all three calls, including a write with a wrong <abbr title="cyclic redundancy check">CRC</abbr> that changes nothing:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// claiming stops the card&#39;s user, one lease at a time</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">m</span><span class="p">.</span><span class="nf">lock</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">().</span><span class="n">user_running</span><span class="p">);</span>
@@ -15230,7 +15282,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

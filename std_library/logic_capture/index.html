@@ -15241,6 +15241,66 @@
 <p>The clock toggles every 4 samples. <code>DATA</code> rises at sample 20 and stays high.</p>
 <h2 id="starting-on-a-trigger">Starting on a trigger<a class="headerlink" href="#starting-on-a-trigger" title="Permanent link">&para;</a></h2>
 <p>A capture of interest usually starts at a trigger condition, such as a rising edge on a chip-select line. You also want to see what happened just before it. A <code>Trigger::Stages</code> list names the condition, and <code>pre_trigger</code> says how many samples before it the device keeps. The device samples continuously, discards the oldest samples while it waits, and keeps the last <code>pre_trigger</code> ones when the condition is met.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 250" width="680" height="250" role="img" aria-label="A capture that starts on a trigger. While the device waits, it samples continuously and discards the oldest samples, keeping only the last pre_trigger ones. When the trigger condition is met, here a rising edge of DATA, the device keeps those pre_trigger samples and takes the rest of the samples after the trigger. The capture holds the samples before the trigger first, then the trigger sample and the samples after it." xmlns="http://www.w3.org/2000/svg">
+  <title>The samples before and after a trigger</title>
+  <desc>A DATA waveform along a time line. Samples discarded while waiting are faint; the kept samples before the trigger and the samples after it form the capture.</desc>
+  <!-- the waveform of DATA -->
+  <text x="20" y="64" class="mono small">DATA</text>
+  <path d="M70 70 H408 V40 H660" class="line"/>
+  <!-- the samples -->
+  <g class="faint">
+    <rect x="70.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="90.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="110.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="130.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="150.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="170.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="190.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="210.5" y="90" width="16" height="16" rx="2"/>
+    <rect x="230.5" y="90" width="16" height="16" rx="2"/>
+  </g>
+  <rect x="250.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="270.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="290.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="310.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="330.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="350.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="370.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="390.5" y="90" width="16" height="16" rx="2" class="tint-blue"/>
+  <rect x="410.5" y="90" width="16" height="16" rx="2" class="tint-amber"/>
+  <rect x="430.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="450.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="470.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="490.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="510.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="530.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="550.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="570.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="590.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="610.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <rect x="630.5" y="90" width="16" height="16" rx="2" class="tint-green"/>
+  <!-- the trigger -->
+  <path d="M408.5 24 V118" class="accent-line dash"/>
+  <text x="408" y="18" text-anchor="middle" class="accent small">trigger: DATA rises</text>
+  <!-- the spans -->
+  <path d="M70.5 130 V140 H246.5 V130" class="thin"/>
+  <text x="158" y="160" text-anchor="middle" class="soft small">discarded while waiting</text>
+  <path d="M250.5 130 V140 H406.5 V130" class="line"/>
+  <text x="328" y="160" text-anchor="middle" class="small">pre_trigger = 8 samples</text>
+  <path d="M410.5 130 V140 H646.5 V130" class="line"/>
+  <text x="528" y="160" text-anchor="middle" class="small">from the trigger on</text>
+  <path d="M250.5 186 V196 H646.5 V186" class="line"/>
+  <text x="448" y="216" text-anchor="middle" class="strong small">the capture, read from sample 0</text>
+  <!-- time -->
+  <path d="M70 236 H652" class="thin"/>
+  <path d="M660 236 l-8 -4 v8 Z" class="line head"/>
+  <text x="62" y="240" text-anchor="end" class="soft small">time</text>
+</svg>
+
+<figcaption>A capture with 8 samples before the trigger. Older samples are gone; sample 0 of the capture is the first kept one.</figcaption>
+</figure>
+
 <p>The test triggers on a rising edge of <code>DATA</code> and keeps 8 samples before it. The status then says where the trigger fell:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#[tokio::test(flavor = </span><span class="s">&quot;multi_thread&quot;</span><span class="cp">, worker_threads = 2)]</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a_pattern_trigger_keeps_the_samples_before_it</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
@@ -15398,7 +15458,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

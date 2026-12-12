@@ -14995,6 +14995,62 @@
 </tbody>
 </table>
 <p><code>AdcStream</code> is a <a href="../../api/streams/#stream-functions">counted stream</a>. A host opens the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> with the channels, the rate and the sample format, and gets back what the device set. Each block holds whole <strong>sample sets</strong>, which are one sample of every configured channel, interleaved. The <a aria-describedby="vz-card-term-stream-head-277480" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-head-277480" href="/glossary/#term-stream-head">stream head</a> of each block's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> says how many sets the device dropped and where.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 220" width="680" height="220" role="img" aria-label="Two blocks of an AdcStream with two channels. Each block starts with the head of its event, then holds whole sample sets, each one sample of channel 0 and one of channel 1, interleaved. Block 1 starts at set 0 and holds sets 0 to 2. Sets 3 and 4 are lost because the link did not keep up. Block 2 starts at set 5, and its head says that 2 sets were lost before it." xmlns="http://www.w3.org/2000/svg">
+  <title>Sample sets in the blocks of an ADC stream</title>
+  <desc>Two blocks side by side on a time line, with a dashed gap between them for the lost sets.</desc>
+  <!-- block 1 -->
+  <rect x="20.5" y="56" width="100" height="48" rx="4" class="tint-amber"/>
+  <text x="70" y="75" text-anchor="middle" class="small strong">head</text>
+  <text x="70" y="93" text-anchor="middle" class="mono small">at 0, lost 0</text>
+  <rect x="120.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="148.5" y="56" width="28" height="48" class="tint-green"/>
+  <rect x="176.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="204.5" y="56" width="28" height="48" class="tint-green"/>
+  <rect x="232.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="260.5" y="56" width="28" height="48" class="tint-green"/>
+  <path d="M148.5 56 V104 M204.5 56 V104 M260.5 56 V104" class="thin"/>
+  <path d="M176.5 50 V110 M232.5 50 V110" class="line"/>
+  <text x="148" y="44" text-anchor="middle" class="soft small">set 0</text>
+  <text x="204" y="44" text-anchor="middle" class="soft small">set 1</text>
+  <text x="260" y="44" text-anchor="middle" class="soft small">set 2</text>
+  <text x="154" y="128" text-anchor="middle" class="small">block 1</text>
+  <!-- the lost sets -->
+  <rect x="300.5" y="56" width="56" height="48" rx="4" class="thin dash"/>
+  <text x="328" y="44" text-anchor="middle" class="accent small">sets 3, 4</text>
+  <text x="328" y="84" text-anchor="middle" class="accent small">lost</text>
+  <!-- block 2 -->
+  <rect x="368.5" y="56" width="100" height="48" rx="4" class="tint-amber"/>
+  <text x="418" y="75" text-anchor="middle" class="small strong">head</text>
+  <text x="418" y="93" text-anchor="middle" class="mono small accent">at 5, lost 2</text>
+  <rect x="468.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="496.5" y="56" width="28" height="48" class="tint-green"/>
+  <rect x="524.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="552.5" y="56" width="28" height="48" class="tint-green"/>
+  <rect x="580.5" y="56" width="28" height="48" class="tint-blue"/>
+  <rect x="608.5" y="56" width="28" height="48" class="tint-green"/>
+  <path d="M496.5 56 V104 M552.5 56 V104 M608.5 56 V104" class="thin"/>
+  <path d="M524.5 50 V110 M580.5 50 V110" class="line"/>
+  <text x="496" y="44" text-anchor="middle" class="soft small">set 5</text>
+  <text x="552" y="44" text-anchor="middle" class="soft small">set 6</text>
+  <text x="608" y="44" text-anchor="middle" class="soft small">set 7</text>
+  <text x="502" y="128" text-anchor="middle" class="small">block 2</text>
+  <!-- time -->
+  <path d="M20.5 146 H648" class="thin"/>
+  <path d="M656 146 l-8 -4 v8 Z" class="line head"/>
+  <text x="656" y="166" text-anchor="end" class="soft small">device time</text>
+  <!-- legend -->
+  <rect x="120.5" y="188" width="12" height="12" rx="2" class="tint-blue"/>
+  <text x="138" y="198" class="small">a sample of channel 0</text>
+  <rect x="290.5" y="188" width="12" height="12" rx="2" class="tint-green"/>
+  <text x="308" y="198" class="small">of channel 1</text>
+  <rect x="410.5" y="188" width="12" height="12" rx="2" class="tint-amber"/>
+  <text x="428" y="198" class="small">the head of the block's event</text>
+</svg>
+
+<figcaption>Two blocks of a stream with two channels. The head of block 2 says that it starts at set 5 and that 2 sets were lost before it.</figcaption>
+</figure>
+
 <p><code>AdcCapture</code> takes the same calls as a <a href="../logic_capture/#taking-a-capture">logic analyzer capture</a>. You arm it with a configuration, poll the status until it is <code>Done</code>, read the bytes, and abort or arm again. With <code>Trigger::Now</code> it takes one set of several channels at the same instant, when <code>simultaneous</code> in the capabilities is true. The test takes four samples of one channel and reads them back:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">caps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adc_capture</span><span class="p">.</span><span class="nf">capture_capabilities</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">caps</span><span class="p">.</span><span class="n">simultaneous</span><span class="p">);</span>
@@ -15163,7 +15219,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

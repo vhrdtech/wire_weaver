@@ -15015,7 +15015,7 @@ for example once it has found the family code it looks for.</p>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="sd">/// Reset, ROM select (or skip ROM), write, read `read_len` bytes, optional strong pull-up after the last byte.</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// `NoPresence` when the reset found no device, `Busy` while another transaction or search runs, `WrongState`</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="sd">/// while the bus is not configured (see `OneWire::configure`), `InvalidArgument` for `write.len() + read_len`</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="sd">/// over [OW_MAX] or a `strong_pullup` on a device without [OneWireCapabilities::strong_pullup].</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="sd">/// over [`OW_MAX`] or a `strong_pullup` on a device without [`OneWireCapabilities::strong_pullup`].</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="cp">#[errors(</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="cp">        CommonError(InvalidArgument, Busy, WrongState, NoPower, Refused),</span>
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="cp">        NoPresence,</span>
@@ -15053,7 +15053,7 @@ for example once it has found the family code it looks for.</p>
 </span><span id="__span-1-42"><a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a><span class="w">    </span><span class="sd">/// Puts the bus on one of [OneWireCapabilities::pins] at the given speed and IO level, or disables it</span>
 </span><span id="__span-1-43"><a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a><span class="w">    </span><span class="sd">/// (`enabled: false`), and returns what was actually set (the IO level in effect). `InvalidArgument` for a `pin`</span>
 </span><span id="__span-1-44"><a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">    </span><span class="sd">/// outside [OneWireCapabilities::pins], `Unsupported` for `speed: Overdrive` without</span>
-</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">    </span><span class="sd">/// [OneWireCapabilities::overdrive] or an IO level the adapter doesn&#39;t have, `InUse` when the pin serves another</span>
+</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">    </span><span class="sd">/// [`OneWireCapabilities::overdrive`] or an IO level the adapter doesn&#39;t have, `InUse` when the pin serves another</span>
 </span><span id="__span-1-46"><a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a><span class="w">    </span><span class="sd">/// function, `Busy` while a transaction or search runs.</span>
 </span><span id="__span-1-47"><a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Unsupported, InvalidArgument, InUse, Busy, Refused))]</span>
 </span><span id="__span-1-48"><a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
@@ -15226,7 +15226,7 @@ rebuilds a known <code>RomId</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

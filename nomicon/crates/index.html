@@ -14902,7 +14902,7 @@
 
 <h1 id="the-crates-of-this-repository">The crates of this repository<a class="headerlink" href="#the-crates-of-this-repository" title="Permanent link">&para;</a></h1>
 <p>This repository holds layers 4 and 5 of <a href="../layers/">the stack</a>. The generated table of every crate, with its layer
-and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/c8a646b3f1e0232e78f139cf59b66434a1efed99/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
+and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/50d98c8a8eeac759b8d8c8edef58e481e617ad0e/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
 <h2 id="layer-4-api-description">Layer 4: API description<a class="headerlink" href="#layer-4-api-description" title="Permanent link">&para;</a></h2>
 <p>These crates describe an API without running it. An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> depends on <code>ww_api</code> only, so it builds for any target
 and pulls in no runtime.</p>
@@ -15072,6 +15072,10 @@ of them.</p>
 <td>What an executable <code>ww</code> plugin (<code>ww-NAME</code>) needs.</td>
 </tr>
 <tr>
+<td><code>ww_connect_cli</code></td>
+<td>What the command line of a device shows while it connects: a spinner, a list of devices to choose from, the time of each phase.</td>
+</tr>
+<tr>
 <td><code>stm32_dfu_host</code></td>
 <td>A host for the STM32 system bootloader's USB <abbr title="device firmware update">DFU</abbr>.</td>
 </tr>
@@ -15129,12 +15133,14 @@ of them.</p>
 </tbody>
 </table>
 <p>The next chapter, <a href="../../serdes/wire_format/">Inside shrink_wrap</a>, starts at layer 0: how values are laid out in bytes.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8a646b3f1e0232e78f139cf59b66434a1efed99/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/50d98c8a8eeac759b8d8c8edef58e481e617ad0e/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
 
 [<span class="nt">![CI</span>](<span class="na">https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml/badge.svg</span>)](https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml) [<span class="nt">![Book</span>](<span class="na">https://img.shields.io/badge/book-ww.vhrd.tech-blue</span>)](https://ww.vhrd.tech/)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_quantity</span>)](https://crates.io/crates/ww_quantity)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_quantity</span>)](https://docs.rs/ww_quantity)
 [<span class="nt">![spirit level</span>](<span class="na">.github/spl-badge.svg</span>)](https://spl.vhrd.tech/tiers/big/)
+[<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_connect_cli</span>)](https://crates.io/crates/ww_connect_cli)
+[<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_connect_cli</span>)](https://docs.rs/ww_connect_cli)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate&#39;s layer from <span class="sb">`layers.toml`</span> and the description from its <span class="sb">`Cargo.toml`</span>. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails <span class="sb">`spl check`</span>. [<span class="nt">Architecture</span>](<span class="na">https://ww.vhrd.tech/architecture/</span>) groups the crates by what they do.
 
@@ -15143,9 +15149,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | Crate | crates.io | docs.rs |
 |---|---|---|
 | <span class="sb">`wire_weaver`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver</span>)](https://crates.io/crates/wire_weaver) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver</span>)](https://docs.rs/wire_weaver) |
-| <span class="sb">`wire_weaver_cli`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver_cli</span>)](https://crates.io/crates/wire_weaver_cli) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver_cli</span>)](https://docs.rs/wire_weaver_cli) |
-| <span class="sb">`wire_weaver_client`</span> | [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/wire_weaver_client</span>)](https://crates.io/crates/wire_weaver_client) | [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/wire_weaver_client</span>)](https://docs.rs/wire_weaver_client) |
-</code></pre></div></div><div class="vz-card-more">267 more lines in the source</div><div class="vz-card-where">CRATES.md:1-283</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8a646b3f1e0232e78f139cf59b66434a1efed99/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
+</code></pre></div></div><div class="vz-card-more">271 more lines in the source</div><div class="vz-card-where">CRATES.md:1-287</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/50d98c8a8eeac759b8d8c8edef58e481e617ad0e/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -15238,7 +15242,7 @@ This page lists the crates of the root workspace. The first table links each pub
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -14969,7 +14969,7 @@ uses a vendor-specific interface with plain bulk or interrupt endpoints, so it n
 or Linux. The host side is <a href="https://github.com/kevinmehall/nusb">nusb</a>, a pure-Rust USB library, so
 there is no libusb to ship either.</p>
 <h2 id="host-side">Host side<a class="headerlink" href="#host-side" title="Permanent link">&para;</a></h2>
-<p>USB is the default feature of <code>wire_weaver_client</code>. A generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects to the first device that matches its
+<p>USB is the default feature of <code>wire_weaver_client</code>. A generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects to the only device that matches its
 default filter, or to the one picked with a config closure:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                       </span><span class="c1">// default config of the driver crate</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">usb_vid_pid</span><span class="p">(</span><span class="mh">0xC0DE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCAFE</span><span class="p">).</span><span class="nf">serial_eq</span><span class="p">(</span><span class="n">serial</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
@@ -14978,6 +14978,10 @@ default filter, or to the one picked with a config closure:</p>
 select by serial string, by the name a user gave the device (<code>user_label_eq</code>), by API (<code>implements_api</code>), or just "any
 WireWeaver device" (<code>.usb()</code>). The host reads all of these from <a aria-describedby="vz-card-term-string-descriptor-46613f" class="vz-ref vz-term" data-vz-card="vz-card-term-string-descriptor-46613f" href="/glossary/#term-string-descriptor">string descriptors</a>, so it doesn't have to
 open a device to know what it is.</p>
+<p>A generated client also looks at the API name. A device that reports another API never counts, even with the same
+<abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr>. When several devices match, the connect fails with <code>Error::AmbiguousDeviceChoice</code>, which holds all of them.
+The program can let its user choose one and connect again with <code>ClientConfig::only(&amp;device)</code>. The crate
+<code>ww_connect_cli</code> does that for a command line: it shows a list at a terminal, and elsewhere names the flag to use.</p>
 <p><code>ww list</code> shows every connected device with its API (install the CLI with
 <code>cargo install --git https://github.com/vhrdtech/ww_tools ww</code>):</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ ww list
@@ -15143,7 +15147,7 @@ reconnection.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15168,9 +15168,9 @@ call takes no level, so read nested values with <code>read</code> there too.</p>
 <p><code>BufWriterOwned</code> writes the same bits into a growable <code>Vec&lt;u8&gt;</code> instead of a slice (<code>std</code> only). It has no limit
 per value, unlike a <code>BufWriter</code> without the <code>len32</code> feature.</p>
 <h2 id="alignment">Alignment<a class="headerlink" href="#alignment" title="Permanent link">&para;</a></h2>
-<p><code>bool</code>, <code>U1</code>..<code>U64</code> and <code>I2</code>..<code>I64</code> are bit-aligned, <code>Nibble</code>, <code>UNib32</code> and <code>INib32</code> nibble-aligned, everything else
-byte-aligned. Byte arrays, strings and <code>Unsized</code> values are all byte-aligned, to keep the code and the computations
-small.</p>
+<p><code>bool</code>, <code>U1</code>..<code>U64</code> and <code>I2</code>..<code>I64</code> are bit-aligned, <code>Nibble</code>, <code>UNib32</code>, <code>INib32</code>, <code>char</code> and <code>EnumSet&lt;E&gt;</code>
+nibble-aligned, everything else byte-aligned. Byte arrays, strings and <code>Unsized</code> values are all byte-aligned, to keep
+the code and the computations small.</p>
 <p>A list aligns as its elements do. An empty list (<code>Vec&lt;u8&gt;</code> / <code>RefVec&lt;u8&gt;</code> included) therefore writes only its length
 in the <abbr title="first in, first out">FIFO</abbr> and no alignment. A field after it that starts mid-byte shares the byte of the field before the list. A
 string is one byte-aligned value, so an empty string still aligns.</p>
@@ -15451,7 +15451,7 @@ from the back; a reader meets the values first and the FIFO of lengths last.</fi
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

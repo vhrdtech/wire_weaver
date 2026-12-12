@@ -15142,8 +15142,8 @@ changes with every byte of code. The device keeps it in flash, and the <abbr tit
 <li>
 <p>The firmware reads it where the traits ask for it, <code>ww_firmware_info::build_id()</code> (feature <code>build-id</code>). The same
    value goes into <code>FirmwareInfo::BUILD_ID</code>, <code>DefmtInfo::build_id</code> and <code>CountersInfo::build_id</code>, so each trait is
-   usable alone. <code>build.rs</code> of the firmware calls <code>ww_firmware_info::build::emit()</code> for the rest of
-   <code>FirmwareInfo::FIRMWARE</code> (see <a href="../ww_firmware_info/"><code>ww_firmware_info</code></a>).</p>
+   usable alone. <code>build.rs</code> of the firmware calls <code>ww_firmware_info::build::emit(std::io::stdout().lock())</code> for the
+   rest of <code>FirmwareInfo::FIRMWARE</code> (see <a href="../ww_firmware_info/"><code>ww_firmware_info</code></a>).</p>
 </li>
 </ol>
 <p>Without the note the build id is empty. <code>ww</code> then can't tell which <abbr title="Executable and Linkable Format">ELF</abbr> belongs to the device: it uses only an <abbr title="Executable and Linkable Format">ELF</abbr>
@@ -15340,7 +15340,7 @@ global trait calls.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

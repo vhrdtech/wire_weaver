@@ -15059,7 +15059,7 @@
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">AdcStream</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="sd">/// Raw samples of `config.channels` at `config.rate` sample sets per second, whole sample sets interleaved in</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="sd">/// the order of [StreamConfig::channels]. Opening returns what was actually set (the nearest rate the hardware</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="sd">/// the order of [`StreamConfig::channels`]. Opening returns what was actually set (the nearest rate the hardware</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="sd">/// can do), closing stops sampling (blocks already sampled are still sent). Unit: sample set. `InvalidArgument`</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="sd">/// for a rate or channel count out of range, `Unsupported` for the format, `Busy` while a capture runs.</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="cp">#[errors(</span>
@@ -15126,7 +15126,7 @@
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">capture_capabilities</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">CaptureCapabilities</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">/// Arms a capture. With [Trigger::Now] it starts at once; otherwise it samples `pre_trigger` sets continuously</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">/// Arms a capture. With [`Trigger::Now`] it starts at once; otherwise it samples `pre_trigger` sets continuously</span>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="sd">/// and keeps them, waits for the trigger, then takes the rest. Replaces a previous capture and its data.</span>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="sd">/// `InvalidArgument`: rate, depth or trigger level out of range; `Unsupported`: format or trigger; `Busy`: a stream</span>
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="sd">/// runs.</span>
@@ -15142,7 +15142,7 @@
 </span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">capture_status</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">CaptureStatus</span><span class="p">;</span>
 </span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>
 </span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">    </span><span class="sd">/// Reads `len` bytes of the captured data from `offset`. The data is raw samples, interleaved in the order of</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">    </span><span class="sd">/// [CaptureConfig::channels], `CaptureActual::bytes` long; the first `pre_trigger` sets come before the trigger.</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">    </span><span class="sd">/// [`CaptureConfig::channels`], `CaptureActual::bytes` long; the first `pre_trigger` sets come before the trigger.</span>
 </span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">    </span><span class="sd">/// `WrongState`: no finished capture; `InvalidArgument`: outside the data.</span>
 </span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">    </span><span class="cp">#[errors(CommonError(WrongState, InvalidArgument))]</span>
 </span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
@@ -15174,7 +15174,7 @@
 <li><code>StreamConfig&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_CHANNELS&gt;</code> (the interleave order), <code>rate: Hertz</code>, <code>format: SampleFormat</code>, <code>flush_interval: Option&lt;Second&gt;</code>. The device sends a partial block at least once per <code>flush_interval</code>. <code>None</code> lets the device choose, around 10 ms.</li>
 <li><code>StreamActual</code> - <code>rate: Hertz</code>, what opening <code>samples</code> actually set.</li>
 <li><code>SampleBlock&lt;'i&gt;</code> - <code>data: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_BLOCK_LEN&gt;</code>, the raw bytes of the stream.</li>
-<li><code>CaptureCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code>, <code>max_bytes: u32</code>, <code>simultaneous: bool</code> (the channels of one sample set are taken at the same instant), <code>level_trigger</code> / <code>external_trigger: bool</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
+<li><code>CaptureCapabilities&lt;'i&gt;</code> - <code>max_total_rate: Hertz</code>, <code>memory: Bytes&lt;u32&gt;</code>, <code>simultaneous: bool</code> (the channels of one sample set are taken at the same instant), <code>level_trigger</code> / <code>external_trigger: bool</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
 <li><code>CaptureConfig&lt;'i&gt;</code> - <code>channels</code>, <code>rate: Hertz</code>, <code>sets: u32</code> (the total, <code>pre_trigger</code> included), <code>pre_trigger: u32</code>, <code>trigger: Trigger</code>, <code>format: SampleFormat</code>.</li>
 <li><code>Trigger</code> - <code>Now</code>, <code>Rising { channel, level: NumericValue }</code>, <code>Falling { channel, level }</code>, <code>External</code>; <code>sized</code>, with a <code>unib32</code> discriminant.</li>
 <li><code>CaptureActual</code> - <code>rate: Hertz</code>, <code>bytes: u32</code> (the size of the data once done).</li>
@@ -15292,7 +15292,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

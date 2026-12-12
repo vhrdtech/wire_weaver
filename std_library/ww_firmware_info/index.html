@@ -15016,11 +15016,12 @@ record.</p>
 consts, <code>BUILD_ID</code> is known at link time only, so it is a <code>fn</code> (<code>const_model = "BUILD_ID=fn"</code>); <code>ww api scaffold</code>
 prints the impl with the exact names.</p>
 <h3 id="producing-the-summary">Producing the summary<a class="headerlink" href="#producing-the-summary" title="Permanent link">&para;</a></h3>
-<p><code>build.rs</code> calls <code>ww_firmware_info::build::emit()</code> (feature <code>build</code>, std, no extra crates). It runs <code>git rev-parse
-HEAD</code> and <code>git status --porcelain</code>, reads the package name and version from Cargo, uses <code>SOURCE_DATE_EPOCH</code> as the
-build time when set (reproducible builds) and sets <code>WW_FW_*</code> variables with <code>cargo:rustc-env</code>. It asks Cargo to
-rerun when <code>.git/HEAD</code> or <code>.git/index</code> changes. <code>firmware_summary!()</code> builds the value at compile time, for
-<code>firmware: FirmwareInfo</code> in the API root <code>Device</code>:</p>
+<p><code>build.rs</code> calls <code>ww_firmware_info::build::emit(std::io::stdout().lock())</code> (feature <code>build</code>, std, no extra crates).
+It writes the cargo directives to the writer it gets. It runs <code>git rev-parse HEAD</code> and <code>git status --porcelain</code>,
+reads the package name and version from Cargo, uses <code>SOURCE_DATE_EPOCH</code> as the build time when set (reproducible
+builds) and sets <code>WW_FW_*</code> variables with <code>cargo:rustc-env</code>. It asks Cargo to rerun when <code>.git/HEAD</code> or
+<code>.git/index</code> changes. <code>firmware_summary!()</code> builds the value at compile time, for <code>firmware: FirmwareInfo</code> in the API
+root <code>Device</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="nc">DeviceConsts</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="no">FIRMWARE_FIRMWARE</span><span class="p">:</span><span class="w"> </span><span class="nc">FirmwareSummary</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_firmware_info</span><span class="p">::</span><span class="fm">firmware_summary!</span><span class="p">();</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
@@ -15052,7 +15053,7 @@ rerun when <code>.git/HEAD</code> or <code>.git/index</code> changes. <code>firm
 <p>With the <code>build-id</code> feature, <code>ww_firmware_info::build_id()</code> returns the bytes of the note between the two symbols.
 <code>parse_build_id_note</code> does the parsing and is available everywhere, for hosts that read an <abbr title="Executable and Linkable Format">ELF</abbr>'s section.</p>
 <h2 id="lastreset"><code>LastReset</code><a class="headerlink" href="#lastreset" title="Permanent link">&para;</a></h2>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// Why the device last reset and what the firmware saved before it, see [LastReset::last_reset].</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// Why the device last reset and what the firmware saved before it, see [`LastReset::last_reset`].</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="sd">///</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="sd">/// Capturing the record is firmware infrastructure (a fault or panic handler writing into RAM that survives a</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="sd">/// reset); this trait only reports it.</span>
@@ -15187,7 +15188,7 @@ variants. Hosts print <code>Unknown</code> causes as numbers.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15120,6 +15120,63 @@ may also choose it to keep the link full.</p>
 <p>The host sends the plan on the <code>plan</code> <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a> of <code>StageBulk</code>. The device grants credit in bytes as it frees its
 buffer, so the host never sends more than fits. A lost segment is sent again from the position that the device
 reports.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 400" width="680" height="400" role="img" aria-label="A plan sent on one sink. The host calls begin_bulk with the header and the length of the plan. The device grants credit in bytes, the space free in its buffer. The host sends PlanSegment pieces up to that credit and waits. The device applies each plan step as soon as its bytes are complete, frees the buffer and grants more credit. When all bytes are in, the device sends one PlanAck with the status Complete on the plan_ack stream. A segment that does not continue what the device has is answered with the status Gap and the position to send from." xmlns="http://www.w3.org/2000/svg">
+  <title>The plan on one sink, paced by credit</title>
+  <desc>Two lanes with time going down: the host on the left and the device on the right, with the device's buffer beside it.</desc>
+  <!-- the lanes -->
+  <rect x="40.5" y="16" width="120" height="30" rx="4" class="tint-ink"/>
+  <text x="100" y="35.5" text-anchor="middle" class="strong">host</text>
+  <rect x="380.5" y="16" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="440" y="35.5" text-anchor="middle" class="strong">device</text>
+  <path d="M100.5 46 V380 M440.5 46 V380" class="thin dash"/>
+  <!-- begin -->
+  <path d="M101 72 H432" class="line"/>
+  <path d="M440 72 l-8 -4 v8 Z" class="line head"/>
+  <text x="270" y="64" text-anchor="middle" class="mono small">begin_bulk(header, length, ack_every: None)</text>
+  <path d="M439 100 H109" class="line dash"/>
+  <path d="M101 100 l8 -4 v8 Z" class="line head"/>
+  <text x="270" y="92" text-anchor="middle" class="small">credit: 1024 bytes</text>
+  <!-- the first segments -->
+  <path d="M101 132 H431 M101 152 H431" class="accent-line"/>
+  <path d="M440 132 l-9 -4.5 v9 Z M440 152 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="270" y="124" text-anchor="middle" class="mono small accent">PlanSegment, 512 bytes</text>
+  <text x="270" y="144" text-anchor="middle" class="mono small accent">PlanSegment, 512 bytes</text>
+  <text x="112" y="174" class="soft small">no credit left: the host waits</text>
+  <!-- the device applies and frees -->
+  <rect x="510.5" y="120" width="150" height="56" rx="4" class="tint-amber"/>
+  <text x="585" y="140" text-anchor="middle" class="small">applies each plan step</text>
+  <text x="585" y="156" text-anchor="middle" class="small">once its bytes are in,</text>
+  <text x="585" y="172" text-anchor="middle" class="small">frees the buffer</text>
+  <path d="M439 200 H109" class="line dash"/>
+  <path d="M101 200 l8 -4 v8 Z" class="line head"/>
+  <text x="270" y="192" text-anchor="middle" class="small">credit: 512 bytes more</text>
+  <path d="M101 228 H431" class="accent-line"/>
+  <path d="M440 228 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="270" y="220" text-anchor="middle" class="mono small accent">PlanSegment, 512 bytes</text>
+  <text x="270" y="254" text-anchor="middle" class="soft small">… until the whole plan is sent</text>
+  <!-- the one acknowledgement -->
+  <path d="M439 290 H109" class="line"/>
+  <path d="M101 290 l8 -4 v8 Z" class="line head"/>
+  <text x="270" y="282" text-anchor="middle" class="mono small">plan_ack: PlanAck Complete</text>
+  <path d="M101 330 H432" class="line"/>
+  <path d="M440 330 l-8 -4 v8 Z" class="line head"/>
+  <text x="270" y="322" text-anchor="middle" class="mono small">finish, reboot, confirm</text>
+  <!-- the gap note -->
+  <rect x="510.5" y="262" width="150" height="56" rx="4" class="faint"/>
+  <text x="585" y="282" text-anchor="middle" class="small">a segment that does</text>
+  <text x="585" y="298" text-anchor="middle" class="small">not continue: <tspan class="mono">Gap</tspan>,</text>
+  <text x="585" y="314" text-anchor="middle" class="small">and where to send from</text>
+  <!-- legend -->
+  <path d="M120 366 H150" class="accent-line"/>
+  <text x="158" y="370" class="small">the <tspan class="mono">plan</tspan> sink</text>
+  <path d="M270 366 H300" class="line dash"/>
+  <text x="308" y="370" class="small">credit, granted by the device</text>
+</svg>
+
+<figcaption>The host sends only as many bytes as the device has granted, and gets one acknowledgement at the end.</figcaption>
+</figure>
+
 <ol>
 <li>The host calls <code>UpdateNode::node</code>, and <code>Stage::limits</code> unless it knows the device.</li>
 <li>The host calls <code>StageBulk::begin_bulk</code> with the header, the length of the plan after the header and <code>ack_every</code>.
@@ -16030,7 +16087,7 @@ The next reset maps version 1 back, and <code>LastResult</code> reports <code>Re
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

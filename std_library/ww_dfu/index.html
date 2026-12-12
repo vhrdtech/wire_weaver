@@ -15183,8 +15183,68 @@ link, or a small write-protected recovery application.</p>
 <p>A host always starts with <code>UpdateNode::node</code>. One call tells it the flash layout, the versions, the boot state, a
 digest of the <a aria-describedby="vz-card-term-manifest-600516" class="vz-ref vz-term" data-vz-card="vz-card-term-manifest-600516" href="/glossary/#term-manifest">manifest</a> and which traits are there. On a slow link, this is often the only call before the update.</p>
 <h2 id="one-update-from-start-to-finish">One update, from start to finish<a class="headerlink" href="#one-update-from-start-to-finish" title="Permanent link">&para;</a></h2>
-<p>This is the simplest case: two slots on a fast link. The host connects and asks the device who it is. Then it asks
-<code>Stage</code> for its limits, such as the largest piece of a <a aria-describedby="vz-card-term-image-chunk-721916" class="vz-ref vz-term" data-vz-card="vz-card-term-image-chunk-721916" href="/glossary/#term-image-chunk">chunk</a> that one call can carry:</p>
+<p>This is the simplest case: two slots on a fast link. The figure shows the calls in order, and the state of the device
+beside them. The code of the test follows it.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 420" width="680" height="420" role="img" aria-label="One update of a device with two slots on a fast link. The host calls UpdateNode node, then asks Stage for its limits. It opens an update session with the plan header, which the device checks. It sends every plan step with erase, copy or write. Finish checks the image against its signed descriptor, and reboot restarts the device. The new image then runs on trial. The host connects again, calls node, and calls confirm. Without confirm, the next reset switches back to the previous image." xmlns="http://www.w3.org/2000/svg">
+  <title>One update, from start to finish</title>
+  <desc>Two lanes with time going down: the host on the left, the device in the middle. The state of the device is on the right.</desc>
+  <!-- the lanes -->
+  <rect x="40.5" y="16" width="120" height="30" rx="4" class="tint-ink"/>
+  <text x="100" y="35.5" text-anchor="middle" class="strong">host</text>
+  <rect x="340.5" y="16" width="120" height="30" rx="4" class="tint-blue"/>
+  <text x="400" y="35.5" text-anchor="middle" class="strong">device</text>
+  <text x="560" y="35.5" text-anchor="middle" class="soft small">state of the device</text>
+  <path d="M100.5 46 V400 M400.5 46 V400" class="thin dash"/>
+  <!-- ask -->
+  <path d="M101 72 H392" class="line"/>
+  <path d="M400 72 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="64" text-anchor="middle" class="mono small">node()</text>
+  <path d="M101 100 H392" class="line"/>
+  <path d="M400 100 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="92" text-anchor="middle" class="mono small">Stage: limits</text>
+  <rect x="490.5" y="58" width="140" height="50" rx="4" class="tint-green"/>
+  <text x="560" y="80" text-anchor="middle" class="small">runs the</text>
+  <text x="560" y="96" text-anchor="middle" class="small">confirmed image</text>
+  <!-- send -->
+  <path d="M101 136 H392" class="line"/>
+  <path d="M400 136 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="128" text-anchor="middle" class="mono small">open: plan header</text>
+  <text x="410" y="140" class="soft small">checked first</text>
+  <path d="M101 172 H392 M101 184 H392 M101 196 H392" class="accent-line"/>
+  <path d="M400 172 l-9 -4.5 v9 Z M400 184 l-9 -4.5 v9 Z M400 196 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="250" y="163" text-anchor="middle" class="mono small accent">erase, copy, write: every plan step</text>
+  <path d="M101 232 H392" class="line"/>
+  <path d="M400 232 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="224" text-anchor="middle" class="mono small">finish</text>
+  <text x="410" y="236" class="soft small">checks the signed descriptor</text>
+  <path d="M101 260 H392" class="line"/>
+  <path d="M400 260 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="252" text-anchor="middle" class="mono small">reboot</text>
+  <rect x="490.5" y="164" width="140" height="40" rx="4" class="tint-amber"/>
+  <text x="560" y="188" text-anchor="middle" class="small">writes the other slot</text>
+  <!-- the reset -->
+  <path d="M60 282 H660" class="thin dash"/>
+  <text x="660" y="276" text-anchor="end" class="soft small">reset</text>
+  <!-- confirm -->
+  <path d="M101 312 H392" class="line"/>
+  <path d="M400 312 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="304" text-anchor="middle" class="mono small">node()</text>
+  <path d="M101 348 H392" class="line"/>
+  <path d="M400 348 l-8 -4 v8 Z" class="line head"/>
+  <text x="250" y="340" text-anchor="middle" class="mono small">BootControl: confirm</text>
+  <rect x="490.5" y="296" width="140" height="30" rx="4" class="tint-amber"/>
+  <text x="560" y="315" text-anchor="middle" class="small accent">new image on trial</text>
+  <rect x="490.5" y="334" width="140" height="30" rx="4" class="tint-green"/>
+  <text x="560" y="353" text-anchor="middle" class="small">new image confirmed</text>
+  <text x="250" y="388" text-anchor="middle" class="soft small">without confirm, the next reset runs the previous image</text>
+</svg>
+
+<figcaption>An update of a device with two slots. The new image runs on trial until the host confirms it.</figcaption>
+</figure>
+
+<p>The host connects and asks the device who it is. Then it asks <code>Stage</code> for its limits, such as the largest piece of a
+<a aria-describedby="vz-card-term-image-chunk-721916" class="vz-ref vz-term" data-vz-card="vz-card-term-image-chunk-721916" href="/glossary/#term-image-chunk">chunk</a> that one call can carry:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">connect!</span><span class="p">(</span><span class="nc">AppClient</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dev</span><span class="p">.</span><span class="n">addr</span><span class="p">);</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">host</span><span class="p">.</span><span class="nf">node</span><span class="p">().</span><span class="nf">node</span><span class="p">().</span><span class="nf">call</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
@@ -15480,7 +15540,7 @@ place. A full image works in all eight scenarios.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

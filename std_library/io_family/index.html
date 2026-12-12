@@ -15336,9 +15336,9 @@ The analyzer and generators have <code>ww_logic_analyzer::LaError</code> and <co
 Each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> lists the variants it can return with <code>#[errors(..)]</code>.</p>
 <h3 id="typed-details-of-common-errors">Typed details of common errors<a class="headerlink" href="#typed-details-of-common-errors" title="Permanent link">&para;</a></h3>
 <p>The common errors <code>InUse</code>, <code>InvalidArgument</code>, <code>WrongState</code>, <code>NoPower</code>, and <code>Refused</code> carry a detail that tells the host
-why. A standard crate cannot know the holders and rules of your board, so the detail is a type that your device names
-once, at the root of its API. The traits keep their signatures: <code>ww_gpio::Bank</code> is the same trait on every device, and the
-device refuses a pin with its own detail.</p>
+why. A standard crate cannot know the holders and rules of your board. The detail is therefore a type that your device
+names once, at the root of its API. The traits keep their signatures: <code>ww_gpio::Bank</code> is the same trait on every
+device, and the device refuses a pin with its own detail.</p>
 <p>Name the type with <code>detail</code> on the API root. It is an enum with one doc line per variant, and the line is the text
 a host prints.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_api_root(detail = PinDetail)]</span>
@@ -15565,7 +15565,7 @@ without guessing from names.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

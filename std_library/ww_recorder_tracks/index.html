@@ -15149,6 +15149,52 @@ the API description of the device.</p>
   rare and important items, such as errors.</li>
 <li><code>compression</code> is <code>None</code>, <code>Lz4</code> or <code>Heatshrink</code>. A device without compression leaves this property out.</li>
 </ul>
+<p>The figure follows one item through these properties and the <code>flush</code> settings of the recorder.</p>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 250" width="680" height="250" role="img" aria-label="The path of one item from a stream to the card. The item enters its track. A track that is not enabled counts the item as lost. Otherwise the track compresses the item, if compression is set, and puts it into the buffer in memory. The recorder writes the buffer to the card when it holds flush bytes, or when data has waited flush_interval. An item of a track with Immediate durability is written after the item, without waiting. A power cut loses what is still in memory, and the device counts it when it next opens the card." xmlns="http://www.w3.org/2000/svg">
+  <title>How the recorder writes an item</title>
+  <desc>A row of stages from left to right: the stream, the track with its settings, the buffer in memory and the card, with the branches for a disabled track and for Immediate durability.</desc>
+  <!-- the stream -->
+  <rect x="20.5" y="60" width="110" height="56" rx="4" class="tint-ink"/>
+  <text x="75" y="84" text-anchor="middle" class="small strong">stream item</text>
+  <text x="75" y="102" text-anchor="middle" class="mono small">can[1].rx</text>
+  <path d="M131 88 H162" class="line"/>
+  <path d="M170 88 l-8 -4 v8 Z" class="line head"/>
+  <!-- the track -->
+  <rect x="170.5" y="40" width="150" height="96" rx="4" class="tint-blue"/>
+  <text x="245" y="62" text-anchor="middle" class="small strong">track[1]</text>
+  <text x="245" y="84" text-anchor="middle" class="mono small">enabled</text>
+  <text x="245" y="102" text-anchor="middle" class="mono small">compression</text>
+  <text x="245" y="120" text-anchor="middle" class="mono small">durability</text>
+  <path d="M321 88 H342" class="line"/>
+  <path d="M350 88 l-8 -4 v8 Z" class="line head"/>
+  <!-- the buffer -->
+  <rect x="350.5" y="60" width="124" height="56" rx="4" class="tint-amber"/>
+  <text x="412" y="84" text-anchor="middle" class="small strong">buffer in memory</text>
+  <text x="412" y="102" text-anchor="middle" class="soft small">lost in a power cut</text>
+  <path d="M475 88 H561" class="accent-line"/>
+  <path d="M570 88 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="522" y="62" text-anchor="middle" class="mono small accent">flush</text>
+  <text x="522" y="78" text-anchor="middle" class="soft small">or interval</text>
+  <!-- the card -->
+  <rect x="570.5" y="60" width="100" height="56" rx="4" class="tint-green"/>
+  <text x="620" y="84" text-anchor="middle" class="small strong">card</text>
+  <text x="620" y="102" text-anchor="middle" class="soft small">never lost</text>
+  <!-- Immediate -->
+  <path d="M290.5 136 V170 H620.5 V124" class="line dash"/>
+  <path d="M620.5 116 l-4 8 h8 Z" class="line head"/>
+  <text x="450" y="188" text-anchor="middle" class="small"><tspan class="mono">Immediate</tspan>: written after every item</text>
+  <!-- disabled -->
+  <path d="M200.5 136 V202" class="thin"/>
+  <path d="M200.5 210 l-4 -8 h8 Z" class="line head"/>
+  <rect x="140.5" y="210" width="120" height="30" rx="4" class="faint"/>
+  <text x="200" y="230" text-anchor="middle" class="small">counted as lost</text>
+  <text x="210" y="178" class="soft small">not enabled</text>
+</svg>
+
+<figcaption>An item waits in memory until the buffer holds <code>flush</code> bytes or <code>flush_interval</code> passes, unless its track is <code>Immediate</code>.</figcaption>
+</figure>
+
 <p><code>counters</code> of a track reports the following:</p>
 <ul>
 <li>how many records and bytes it stored;</li>
@@ -15334,7 +15380,7 @@ every <a href="../../evolution/crate_layers/">API crate</a>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

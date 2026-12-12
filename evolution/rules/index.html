@@ -7917,6 +7917,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Characters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sets-of-enum-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sets of enum variants
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-decided-yet" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14920,6 +14942,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Characters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sets-of-enum-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sets of enum variants
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-decided-yet" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15206,6 +15250,22 @@ can't skip a value in it. A field's slot and type stay as they are, while its na
 <p>A <a href="../../serdes/series/"><code>Series</code></a> has bytes of its own, so <code>Vec&lt;T&gt;</code> to <code>Series&lt;T&gt;</code>, or <code>Series&lt;u32&gt;</code> to
 <code>Series&lt;u64&gt;</code>, breaks. How its columns are encoded is not part of the type: each writer picks an encoding, and every
 reader reads all of them. A struct or enum inside a series evolves as it does on its own.</p>
+<h2 id="characters">Characters<a class="headerlink" href="#characters" title="Permanent link">&para;</a></h2>
+<p>A <code>char</code> is a type of its own, so a change from or to any other type breaks. That holds for <code>UNib32</code> and <code>u32</code> too,
+although a <code>char</code> is the <code>UNib32</code> of its code on the wire. A reader of the other type would take a letter for a
+number, or refuse a number that is not a Unicode scalar value.</p>
+<h2 id="sets-of-enum-variants">Sets of enum variants<a class="headerlink" href="#sets-of-enum-variants" title="Permanent link">&para;</a></h2>
+<p>An <code>EnumSet&lt;E&gt;</code> carries one bit per variant of <code>E</code>, so the rules are about which bit names which variant. A variant
+added after every other one is compatible: an older reader drops its bit, and a newer reader never sees it from an
+older writer. Three changes break:</p>
+<ul>
+<li>Removing a variant, because a newer reader would drop what an older writer meant.</li>
+<li>Reordering or renaming variants, because a bit would name another variant.</li>
+<li>Adding a variant between others, in a gap of their discriminants.</li>
+</ul>
+<p>A set is a type of its own, so a change between <code>EnumSet&lt;E&gt;</code> and <code>E</code>, or a number of the same bytes, breaks too. An
+enum used only in sets is checked by these rules, not by the rules of an enum: it needs no <code>#[future_version]</code>
+variant.</p>
 <h2 id="not-decided-yet">Not decided yet<a class="headerlink" href="#not-decided-yet" title="Permanent link">&para;</a></h2>
 <p>Two changes of a return type are open questions rather than rules. One is <code>T</code> to a struct that contains <code>T</code>, other
 than a transparent wrapper of it. The other is <code>T</code> to <code>Vec&lt;T&gt;</code>. The checker reports both as breaking for now.</p>
@@ -15309,7 +15369,7 @@ than a transparent wrapper of it. The other is <code>T</code> to <code>Vec&lt;T&
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

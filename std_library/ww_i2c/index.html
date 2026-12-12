@@ -12961,6 +12961,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="I2c">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuring-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Configuring the bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Writes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recovering-a-stuck-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Recovering a stuck bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -13007,6 +13046,17 @@
   
     <nav class="md-nav" aria-label="Slave mode">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-register-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The register map
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#when-the-host-is-too-slow" class="md-nav__link">
@@ -14917,6 +14967,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="I2c">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuring-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Configuring the bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Writes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recovering-a-stuck-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Recovering a stuck bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -14963,6 +15052,17 @@
   
     <nav class="md-nav" aria-label="Slave mode">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-register-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The register map
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#when-the-host-is-too-slow" class="md-nav__link">
@@ -15304,11 +15404,17 @@
 
 
 <h1 id="ww_i2c">ww_i2c<a class="headerlink" href="#ww_i2c" title="Permanent link">&para;</a></h1>
-<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_i2c</code> is a global WireWeaver trait family for an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> bus reachable through a device: a USB adapter, a dev board,
-or an instrument. A host can configure the bus, run write/read/transaction calls against a slave address, scan the
-bus, see and recover stuck lines, make the device a slave answering another master (<a href="#slave-mode">slave mode</a>), let the device poll a few registers on its own (<a href="#i2cwatch"><code>I2cWatch</code></a>), or watch
-every transaction on the bus without taking part in it (<a href="#i2cmonitor"><code>I2cMonitor</code></a>). It is <code>no_std</code> by default and
-depends only on <code>wire_weaver</code> and <code>ww_si</code> (for the <code>Second</code> and <code>Volt</code> reference types).</p>
+<p>Part of the <a href="../io_family/"><abbr title="input and output">IO</abbr> trait family</a>. <code>ww_i2c</code> is a global WireWeaver trait family for an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> bus behind a device:
+a USB adapter, a dev board, or an instrument. With it a host can:</p>
+<ul>
+<li>configure the bus and run write, read, and transaction calls against a slave address;</li>
+<li>scan the bus, see stuck lines, and recover them;</li>
+<li>make the device a slave that answers another master (<a href="#slave-mode">slave mode</a>);</li>
+<li>let the device poll a few registers on its own (<a href="#i2cwatch"><code>I2cWatch</code></a>);</li>
+<li>watch every transaction on the bus without taking part in it (<a href="#i2cmonitor"><code>I2cMonitor</code></a>).</li>
+</ul>
+<p>The crate is <code>no_std</code> by default. It depends only on <code>wire_weaver</code> and <code>ww_si</code> (for the <code>Second</code> and <code>Volt</code> reference
+types).</p>
 <p>Add it to a device API crate with:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ww_i2c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;0.1&quot;</span>
@@ -15352,18 +15458,18 @@ masters can't sniff. A host finds out what is there through introspection, and w
 </span></code></pre></div>
 <h3 id="i2c"><code>I2c</code><a class="headerlink" href="#i2c" title="Permanent link">&para;</a></h3>
 <p>The most common call of a register-based sensor driver is a write-read: <code>i2c_read</code> with
-<a href="#types"><code>I2cReadKind::RepeatedStart</code></a> (register address out, data in, one transaction). Several calls in one
-round trip are a multi-call of the client, not a method here - use <code>i2c_transaction</code> when the device itself must do
-several operations without releasing the bus in between (repeated starts).</p>
+<a href="#types"><code>I2cReadKind::RepeatedStart</code></a>. It sends the register address out and reads the data in, in one transaction.
+Several calls in one round trip are a multi-call of the client, not a method here. Use <code>i2c_transaction</code> when the
+device itself must do several operations without releasing the bus in between (repeated starts).</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// An I2C master: configure the bus, write, read and scan, see the bus lines and free a stuck bus.</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="sd">///</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="sd">/// The most common call of a register-based sensor driver is a write-read: `I2c::i2c_read` with</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="sd">/// [I2cReadKind::RepeatedStart] (register address out, data in, one transaction). Several calls in one round trip</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="sd">/// [`I2cReadKind::RepeatedStart`] (register address out, data in, one transaction). Several calls in one round trip</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="sd">/// are a multi-call of the client, not a method here.</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="sd">///</span>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="sd">/// Every transfer starts with a start condition and the address, and ends with a stop; inside one call each</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="sd">/// operation starts with a repeated start and the address again (see `I2c::i2c_transaction`). A device never frees</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="sd">/// a stuck bus on its own: it answers [I2cError::BusStuck], and the host decides to call `I2c::i2c_wiggle_clock`.</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="sd">/// a stuck bus on its own: it answers [`I2cError::BusStuck`], and the host decides to call `I2c::i2c_wiggle_clock`.</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="cp">#[claim(exclusive)]</span>
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2c</span><span class="w"> </span><span class="p">{</span>
@@ -15373,7 +15479,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="sd">/// Configures the bus and returns what was actually set: the SCL frequency (the highest the hardware can do that</span>
 </span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="sd">/// is not above the request, computed from its real timing), the IO level and the clock stretch timeout in</span>
-</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="sd">/// effect. [I2cMode::Disabled] releases the pins.</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="sd">/// effect. [`I2cMode::Disabled`] releases the pins.</span>
 </span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="sd">/// A mode or IO level this adapter doesn&#39;t have is `Unsupported`, a frequency outside its range an</span>
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="sd">/// `InvalidArgument`; `Refused` when e.g. the bus already sits at a higher voltage than `io_level`.</span>
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Unsupported, InvalidArgument, InUse, Refused))]</span>
@@ -15384,7 +15490,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="w">    </span><span class="sd">///</span>
 </span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="w">    </span><span class="sd">/// `delay_after`: the next transfer to the same address waits this long (an EEPROM page write needs ~5 ms).</span>
 </span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">    </span><span class="sd">/// Transfers to other addresses go ahead meanwhile. Empty `data` is an address-only write (a probe, SMBus Quick</span>
-</span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">    </span><span class="sd">/// Command) where [I2cCapabilities::zero_length_write] says so.</span>
+</span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">    </span><span class="sd">/// Command) where [`I2cCapabilities::zero_length_write`] says so.</span>
 </span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">    </span><span class="sd">///</span>
 </span><span id="__span-2-32"><a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a><span class="w">    </span><span class="sd">/// A 10-bit address or an empty write on an adapter without them is `Unsupported`, a call while not a master</span>
 </span><span id="__span-2-33"><a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="w">    </span><span class="sd">/// `WrongState`. `Nack` says what was not acknowledged; a slave holding SCL low too long is `ClockStretch`, a</span>
@@ -15410,7 +15516,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-53"><a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a><span class="w">    </span><span class="sd">/// (a register read).</span>
 </span><span id="__span-2-54"><a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a><span class="w">    </span><span class="sd">///</span>
 </span><span id="__span-2-55"><a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a><span class="w">    </span><span class="sd">/// `delay_after` as in `I2c::i2c_write`. Errors as there, and `InvalidArgument` for `len == 0`. A</span>
-</span><span id="__span-2-56"><a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a><span class="w">    </span><span class="sd">/// [I2cReadKind::RepeatedStart] read is the transaction `[Write(write), Read(len)]`, so a `Nack` in its read part</span>
+</span><span id="__span-2-56"><a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a><span class="w">    </span><span class="sd">/// [`I2cReadKind::RepeatedStart`] read is the transaction `[Write(write), Read(len)]`, so a `Nack` in its read part</span>
 </span><span id="__span-2-57"><a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a><span class="w">    </span><span class="sd">/// has `op: 1`.</span>
 </span><span id="__span-2-58"><a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a><span class="w">    </span><span class="cp">#[errors(</span>
 </span><span id="__span-2-59"><a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a><span class="cp">        CommonError(Unsupported, InvalidArgument, WrongState, NoPower, Timeout),</span>
@@ -15448,10 +15554,10 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-91"><a id="__codelineno-2-91" name="__codelineno-2-91" href="#__codelineno-2-91"></a><span class="w">    </span><span class="sd">/// Two writes in a row are two address phases, not one longer write: this is not the merging of</span>
 </span><span id="__span-2-92"><a id="__codelineno-2-92" name="__codelineno-2-92" href="#__codelineno-2-92"></a><span class="w">    </span><span class="sd">/// `embedded_hal::i2c::I2c::transaction`, where adjacent operations of the same direction run without a repeated</span>
 </span><span id="__span-2-93"><a id="__codelineno-2-93" name="__codelineno-2-93" href="#__codelineno-2-93"></a><span class="w">    </span><span class="sd">/// start. A host adapter for embedded-hal merges them before the call (writes concatenated into one</span>
-</span><span id="__span-2-94"><a id="__codelineno-2-94" name="__codelineno-2-94" href="#__codelineno-2-94"></a><span class="w">    </span><span class="sd">/// [I2cOp::Write], reads into one [I2cOp::Read] of the summed length, its reads split again from the result).</span>
+</span><span id="__span-2-94"><a id="__codelineno-2-94" name="__codelineno-2-94" href="#__codelineno-2-94"></a><span class="w">    </span><span class="sd">/// [`I2cOp::Write`], reads into one [I2cOp::Read] of the summed length, its reads split again from the result).</span>
 </span><span id="__span-2-95"><a id="__codelineno-2-95" name="__codelineno-2-95" href="#__codelineno-2-95"></a><span class="w">    </span><span class="sd">///</span>
 </span><span id="__span-2-96"><a id="__codelineno-2-96" name="__codelineno-2-96" href="#__codelineno-2-96"></a><span class="w">    </span><span class="sd">/// Errors as `I2c::i2c_write`, `Nack::op` being the index into `ops`; `BufferTooBig` when the reads together</span>
-</span><span id="__span-2-97"><a id="__codelineno-2-97" name="__codelineno-2-97" href="#__codelineno-2-97"></a><span class="w">    </span><span class="sd">/// exceed [MAX_READ_LEN] or the device&#39;s limit, or for more than [I2cCapabilities::max_ops] operations;</span>
+</span><span id="__span-2-97"><a id="__codelineno-2-97" name="__codelineno-2-97" href="#__codelineno-2-97"></a><span class="w">    </span><span class="sd">/// exceed [`MAX_READ_LEN`] or the device&#39;s limit, or for more than [`I2cCapabilities::max_ops`] operations;</span>
 </span><span id="__span-2-98"><a id="__codelineno-2-98" name="__codelineno-2-98" href="#__codelineno-2-98"></a><span class="w">    </span><span class="sd">/// `InvalidArgument` for no operations or an `I2cOp::Read(0)`.</span>
 </span><span id="__span-2-99"><a id="__codelineno-2-99" name="__codelineno-2-99" href="#__codelineno-2-99"></a><span class="w">    </span><span class="cp">#[errors(</span>
 </span><span id="__span-2-100"><a id="__codelineno-2-100" name="__codelineno-2-100" href="#__codelineno-2-100"></a><span class="cp">        CommonError(Unsupported, InvalidArgument, WrongState, NoPower, Timeout),</span>
@@ -15485,7 +15591,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-128"><a id="__codelineno-2-128" name="__codelineno-2-128" href="#__codelineno-2-128"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">i2c_wiggle_clock</span><span class="p">(</span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="nc">Count</span><span class="o">&lt;</span><span class="nc">Cycle</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">I2cLinesState</span><span class="p">,</span><span class="w"> </span><span class="nc">I2cError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-2-129"><a id="__codelineno-2-129" name="__codelineno-2-129" href="#__codelineno-2-129"></a>
 </span><span id="__span-2-130"><a id="__codelineno-2-130" name="__codelineno-2-130" href="#__codelineno-2-130"></a><span class="w">    </span><span class="sd">/// Switches the adapter&#39;s own pull-up resistors on SCL and SDA. `Unsupported` without switchable pull-ups (see</span>
-</span><span id="__span-2-131"><a id="__codelineno-2-131" name="__codelineno-2-131" href="#__codelineno-2-131"></a><span class="w">    </span><span class="sd">/// [I2cCapabilities::pullups]), `Refused` when e.g. the pull-ups would feed a bus that sits at another voltage.</span>
+</span><span id="__span-2-131"><a id="__codelineno-2-131" name="__codelineno-2-131" href="#__codelineno-2-131"></a><span class="w">    </span><span class="sd">/// [`I2cCapabilities::pullups`]), `Refused` when e.g. the pull-ups would feed a bus that sits at another voltage.</span>
 </span><span id="__span-2-132"><a id="__codelineno-2-132" name="__codelineno-2-132" href="#__codelineno-2-132"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Unsupported, Refused))]</span>
 </span><span id="__span-2-133"><a id="__codelineno-2-133" name="__codelineno-2-133" href="#__codelineno-2-133"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
 </span><span id="__span-2-134"><a id="__codelineno-2-134" name="__codelineno-2-134" href="#__codelineno-2-134"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">i2c_set_pullups</span><span class="p">(</span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">I2cError</span><span class="o">&gt;</span><span class="p">;</span>
@@ -15499,16 +15605,16 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-142"><a id="__codelineno-2-142" name="__codelineno-2-142" href="#__codelineno-2-142"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
 </span><span id="__span-2-143"><a id="__codelineno-2-143" name="__codelineno-2-143" href="#__codelineno-2-143"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">slave_capabilities</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">I2cSlaveCapabilities</span><span class="p">;</span>
 </span><span id="__span-2-144"><a id="__codelineno-2-144" name="__codelineno-2-144" href="#__codelineno-2-144"></a>
-</span><span id="__span-2-145"><a id="__codelineno-2-145" name="__codelineno-2-145" href="#__codelineno-2-145"></a><span class="w">    </span><span class="sd">/// Slave mode: opening the stream makes this device a slave at [I2cSlaveConfig::addr] answering from</span>
-</span><span id="__span-2-146"><a id="__codelineno-2-146" name="__codelineno-2-146" href="#__codelineno-2-146"></a><span class="w">    </span><span class="sd">/// [I2cSlaveConfig::answers], closing it stops that (the address is not acknowledged any more). One event per</span>
-</span><span id="__span-2-147"><a id="__codelineno-2-147" name="__codelineno-2-147" href="#__codelineno-2-147"></a><span class="w">    </span><span class="sd">/// transaction addressed to this device, in bus order, and [I2cSlaveEvent::ReadWaiting] when the master waits for</span>
+</span><span id="__span-2-145"><a id="__codelineno-2-145" name="__codelineno-2-145" href="#__codelineno-2-145"></a><span class="w">    </span><span class="sd">/// Slave mode: opening the stream makes this device a slave at [`I2cSlaveConfig::addr`] answering from</span>
+</span><span id="__span-2-146"><a id="__codelineno-2-146" name="__codelineno-2-146" href="#__codelineno-2-146"></a><span class="w">    </span><span class="sd">/// [`I2cSlaveConfig::answers`], closing it stops that (the address is not acknowledged any more). One event per</span>
+</span><span id="__span-2-147"><a id="__codelineno-2-147" name="__codelineno-2-147" href="#__codelineno-2-147"></a><span class="w">    </span><span class="sd">/// transaction addressed to this device, in bus order, and [`I2cSlaveEvent::ReadWaiting`] when the master waits for</span>
 </span><span id="__span-2-148"><a id="__codelineno-2-148" name="__codelineno-2-148" href="#__codelineno-2-148"></a><span class="w">    </span><span class="sd">/// an answer the host has not sent yet. A counted stream, unit: event; the head&#39;s time is the start condition,</span>
 </span><span id="__span-2-149"><a id="__codelineno-2-149" name="__codelineno-2-149" href="#__codelineno-2-149"></a><span class="w">    </span><span class="sd">/// and the host learns exactly how many events the device dropped.</span>
 </span><span id="__span-2-150"><a id="__codelineno-2-150" name="__codelineno-2-150" href="#__codelineno-2-150"></a><span class="w">    </span><span class="sd">///</span>
 </span><span id="__span-2-151"><a id="__codelineno-2-151" name="__codelineno-2-151" href="#__codelineno-2-151"></a><span class="w">    </span><span class="sd">/// `InUse` while the bus is a master or monitor (or another slave), `Unsupported` for a source, underrun</span>
 </span><span id="__span-2-152"><a id="__codelineno-2-152" name="__codelineno-2-152" href="#__codelineno-2-152"></a><span class="w">    </span><span class="sd">/// policy, pointer width or 10-bit address the device can&#39;t do ([I2cSlaveCapabilities]), `InvalidArgument` for</span>
-</span><span id="__span-2-153"><a id="__codelineno-2-153" name="__codelineno-2-153" href="#__codelineno-2-153"></a><span class="w">    </span><span class="sd">/// a stretch limit above [I2cSlaveCapabilities::max_stretch], `BufferTooBig` for a register map larger than</span>
-</span><span id="__span-2-154"><a id="__codelineno-2-154" name="__codelineno-2-154" href="#__codelineno-2-154"></a><span class="w">    </span><span class="sd">/// [I2cSlaveCapabilities::map_len].</span>
+</span><span id="__span-2-153"><a id="__codelineno-2-153" name="__codelineno-2-153" href="#__codelineno-2-153"></a><span class="w">    </span><span class="sd">/// a stretch limit above [`I2cSlaveCapabilities::max_stretch`], `BufferTooBig` for a register map larger than</span>
+</span><span id="__span-2-154"><a id="__codelineno-2-154" name="__codelineno-2-154" href="#__codelineno-2-154"></a><span class="w">    </span><span class="sd">/// [`I2cSlaveCapabilities::map_len`].</span>
 </span><span id="__span-2-155"><a id="__codelineno-2-155" name="__codelineno-2-155" href="#__codelineno-2-155"></a><span class="w">    </span><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-2-156"><a id="__codelineno-2-156" name="__codelineno-2-156" href="#__codelineno-2-156"></a><span class="w">    </span><span class="cp">#[errors(</span>
 </span><span id="__span-2-157"><a id="__codelineno-2-157" name="__codelineno-2-157" href="#__codelineno-2-157"></a><span class="cp">        CommonError(InUse, Unsupported, InvalidArgument, Refused, NoPower),</span>
@@ -15520,7 +15626,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-163"><a id="__codelineno-2-163" name="__codelineno-2-163" href="#__codelineno-2-163"></a>
 </span><span id="__span-2-164"><a id="__codelineno-2-164" name="__codelineno-2-164" href="#__codelineno-2-164"></a><span class="w">    </span><span class="sd">/// Writes `data` into the register map from `offset`, while the slave runs or before it starts (the map keeps</span>
 </span><span id="__span-2-165"><a id="__codelineno-2-165" name="__codelineno-2-165" href="#__codelineno-2-165"></a><span class="w">    </span><span class="sd">/// its contents between runs). Takes effect between two master transactions, never inside one, so a master</span>
-</span><span id="__span-2-166"><a id="__codelineno-2-166" name="__codelineno-2-166" href="#__codelineno-2-166"></a><span class="w">    </span><span class="sd">/// never reads half of an update. `BufferTooBig` past [I2cSlaveCapabilities::map_len].</span>
+</span><span id="__span-2-166"><a id="__codelineno-2-166" name="__codelineno-2-166" href="#__codelineno-2-166"></a><span class="w">    </span><span class="sd">/// never reads half of an update. `BufferTooBig` past [`I2cSlaveCapabilities::map_len`].</span>
 </span><span id="__span-2-167"><a id="__codelineno-2-167" name="__codelineno-2-167" href="#__codelineno-2-167"></a><span class="w">    </span><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-2-168"><a id="__codelineno-2-168" name="__codelineno-2-168" href="#__codelineno-2-168"></a><span class="w">    </span><span class="cp">#[errors(BufferTooBig)]</span>
 </span><span id="__span-2-169"><a id="__codelineno-2-169" name="__codelineno-2-169" href="#__codelineno-2-169"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
@@ -15532,7 +15638,7 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-175"><a id="__codelineno-2-175" name="__codelineno-2-175" href="#__codelineno-2-175"></a><span class="w">    </span><span class="sd">/// Reads `len` bytes of the register map from `offset` as the master sees it: what the master wrote, or what</span>
 </span><span id="__span-2-176"><a id="__codelineno-2-176" name="__codelineno-2-176" href="#__codelineno-2-176"></a><span class="w">    </span><span class="sd">/// the host put there. A `I2c::slave_map_write` still waiting for the master&#39;s transaction to end shows once it</span>
 </span><span id="__span-2-177"><a id="__codelineno-2-177" name="__codelineno-2-177" href="#__codelineno-2-177"></a><span class="w">    </span><span class="sd">/// is applied.</span>
-</span><span id="__span-2-178"><a id="__codelineno-2-178" name="__codelineno-2-178" href="#__codelineno-2-178"></a><span class="w">    </span><span class="sd">/// `BufferTooBig` past [I2cSlaveCapabilities::map_len] or for `len` above [MAX_READ_LEN].</span>
+</span><span id="__span-2-178"><a id="__codelineno-2-178" name="__codelineno-2-178" href="#__codelineno-2-178"></a><span class="w">    </span><span class="sd">/// `BufferTooBig` past [`I2cSlaveCapabilities::map_len`] or for `len` above [`MAX_READ_LEN`].</span>
 </span><span id="__span-2-179"><a id="__codelineno-2-179" name="__codelineno-2-179" href="#__codelineno-2-179"></a><span class="w">    </span><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-2-180"><a id="__codelineno-2-180" name="__codelineno-2-180" href="#__codelineno-2-180"></a><span class="w">    </span><span class="cp">#[errors(BufferTooBig)]</span>
 </span><span id="__span-2-181"><a id="__codelineno-2-181" name="__codelineno-2-181" href="#__codelineno-2-181"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
@@ -15541,10 +15647,10 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-184"><a id="__codelineno-2-184" name="__codelineno-2-184" href="#__codelineno-2-184"></a><span class="w">        </span><span class="n">len</span><span class="p">:</span><span class="w"> </span><span class="nc">Bytes</span><span class="o">&lt;</span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-2-185"><a id="__codelineno-2-185" name="__codelineno-2-185" href="#__codelineno-2-185"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">MaxLen</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="no">MAX_READ_LEN</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">I2cError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-2-186"><a id="__codelineno-2-186" name="__codelineno-2-186" href="#__codelineno-2-186"></a>
-</span><span id="__span-2-187"><a id="__codelineno-2-187" name="__codelineno-2-187" href="#__codelineno-2-187"></a><span class="w">    </span><span class="sd">/// Answers for [I2cSlaveAnswers::Queue], one item per read transaction of the master, in order. A master that</span>
+</span><span id="__span-2-187"><a id="__codelineno-2-187" name="__codelineno-2-187" href="#__codelineno-2-187"></a><span class="w">    </span><span class="sd">/// Answers for [`I2cSlaveAnswers::Queue`], one item per read transaction of the master, in order. A master that</span>
 </span><span id="__span-2-188"><a id="__codelineno-2-188" name="__codelineno-2-188" href="#__codelineno-2-188"></a><span class="w">    </span><span class="sd">/// reads fewer bytes than the answer has leaves the rest unsent (dropped at the stop or repeated start), one that</span>
 </span><span id="__span-2-189"><a id="__codelineno-2-189" name="__codelineno-2-189" href="#__codelineno-2-189"></a><span class="w">    </span><span class="sd">/// reads more gets the fill byte for the rest. Credit-based (API-28): the host never sends more than the device</span>
-</span><span id="__span-2-190"><a id="__codelineno-2-190" name="__codelineno-2-190" href="#__codelineno-2-190"></a><span class="w">    </span><span class="sd">/// has room for ([I2cSlaveCapabilities::queue_len] answers).</span>
+</span><span id="__span-2-190"><a id="__codelineno-2-190" name="__codelineno-2-190" href="#__codelineno-2-190"></a><span class="w">    </span><span class="sd">/// has room for ([`I2cSlaveCapabilities::queue_len`] answers).</span>
 </span><span id="__span-2-191"><a id="__codelineno-2-191" name="__codelineno-2-191" href="#__codelineno-2-191"></a><span class="w">    </span><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-2-192"><a id="__codelineno-2-192" name="__codelineno-2-192" href="#__codelineno-2-192"></a><span class="w">    </span><span class="cp">#[credit]</span>
 </span><span id="__span-2-193"><a id="__codelineno-2-193" name="__codelineno-2-193" href="#__codelineno-2-193"></a><span class="w">    </span><span class="cp">#[effect(outbound)]</span>
@@ -15556,36 +15662,79 @@ several operations without releasing the bus in between (repeated starts).</p>
 </span><span id="__span-2-199"><a id="__codelineno-2-199" name="__codelineno-2-199" href="#__codelineno-2-199"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">slave_clear_answers</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Count</span><span class="o">&lt;</span><span class="nc">Item</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-2-200"><a id="__codelineno-2-200" name="__codelineno-2-200" href="#__codelineno-2-200"></a><span class="p">}</span>
 </span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i2c_capabilities</code></td>
+<td>A static description of what the adapter supports: modes, frequency range, <abbr title="input and output">IO</abbr> levels, buffer sizes, 10-bit addresses, pull-ups, and bus recovery. See <code>I2cCapabilities</code> under <a href="#types">Types</a>.</td>
+</tr>
+<tr>
+<td><code>i2c_configure</code></td>
+<td>Sets the bus mode and, on adapters with level translators, the bus voltage, in one <a href="#types"><code>I2cConfig</code></a>. See <a href="#configuring-the-bus">Configuring the bus</a>.</td>
+</tr>
+<tr>
+<td><code>i2c_write</code></td>
+<td>Start, address, data, stop. <code>delay_after</code> makes the next transfer to the <em>same</em> address wait. See <a href="#writes">Writes</a>.</td>
+</tr>
+<tr>
+<td><code>i2c_read</code></td>
+<td>A plain read, or a register read (write a few bytes, repeated start, read) through <a href="#types"><code>I2cReadKind</code></a>.</td>
+</tr>
+<tr>
+<td><code>i2c_scan</code></td>
+<td>The 7-bit addresses that acknowledged a one-byte read, ascending. It skips the reserved ranges (<code>0x00..=0x07</code>, <code>0x78..=0x7F</code>).</td>
+</tr>
+<tr>
+<td><code>i2c_transaction</code></td>
+<td>Several <a href="#types"><code>I2cOp</code></a> writes and reads to one address in one transaction, see <a href="#transactions">Transactions</a>. The bytes of all reads come back concatenated, in order.</td>
+</tr>
+<tr>
+<td><code>i2c_lines_state</code></td>
+<td>The levels of <abbr title="serial clock line of I2C">SCL</abbr> and SDA now. Both are high on an idle bus.</td>
+</tr>
+<tr>
+<td><code>i2c_wiggle_clock</code></td>
+<td>Bus recovery, see <a href="#recovering-a-stuck-bus">Recovering a stuck bus</a>.</td>
+</tr>
+<tr>
+<td><code>i2c_set_pullups</code>, <code>i2c_pullups</code></td>
+<td>The adapter's own pull-up resistors on <abbr title="serial clock line of I2C">SCL</abbr> and SDA, on adapters that have switchable ones (see <code>I2cCapabilities::pullups</code>).</td>
+</tr>
+</tbody>
+</table>
+<h4 id="configuring-the-bus">Configuring the bus<a class="headerlink" href="#configuring-the-bus" title="Permanent link">&para;</a></h4>
+<p>For a master, the mode holds the <abbr title="serial clock line of I2C">SCL</abbr> frequency and the clock stretch timeout. A <code>None</code> in <code>I2cConfig</code> leaves the
+level or the timeout as it is. The answer says what was actually set:</p>
 <ul>
-<li><code>i2c_capabilities</code> - static description of what the adapter supports: modes, frequency range, <abbr title="input and output">IO</abbr> levels, buffer
-  sizes, 10-bit addresses, pull-ups, bus recovery; see <code>I2cCapabilities</code> under <a href="#types">Types</a>.</li>
-<li><code>i2c_configure</code> - sets the bus mode (for a master its <abbr title="serial clock line of I2C">SCL</abbr> frequency and clock stretch timeout) and, on adapters
-  with level translators, the bus voltage, in one <a href="#types"><code>I2cConfig</code></a> (<code>None</code> leaves the level or the timeout as
-  it is); answers with what was actually set: the <abbr title="serial clock line of I2C">SCL</abbr> frequency (the highest the hardware can do that is not above
-  the request, computed from its real timing), the stretch timeout and the <abbr title="input and output">IO</abbr> level in effect.</li>
-<li><code>i2c_write</code> - start, address, data, stop; <code>delay_after</code> makes the next transfer to the <em>same</em> address wait (an
-  <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> page write needs ~5 ms) while transfers to other addresses go ahead meanwhile. Empty data is an
-  address-only write (probing, SMBus Quick Command) on adapters with <code>I2cCapabilities::zero_length_write</code>,
-  <code>CommonError::Unsupported</code> on the others.</li>
-<li><code>i2c_read</code> - plain read, or a register read (write a few bytes, repeated start, read) through
-  <a href="#types"><code>I2cReadKind</code></a>.</li>
-<li><code>i2c_scan</code> - 7-bit addresses that acknowledged a one-byte read, ascending, skipping the reserved ranges
-  (<code>0x00..=0x07</code>, <code>0x78..=0x7F</code>).</li>
-<li><code>i2c_transaction</code> - several <a href="#types"><code>I2cOp</code></a> writes/reads to one address in one transaction, see
-  <a href="#transactions">Transactions</a>; the bytes of all reads come back concatenated, in order.</li>
-<li><code>i2c_lines_state</code> - levels of <abbr title="serial clock line of I2C">SCL</abbr> and SDA now; both high on an idle bus, a line held low means a slave stuck
-  mid-byte, missing/unpowered pull-ups, or a short.</li>
-<li><code>i2c_wiggle_clock</code> - bus recovery: clocks <abbr title="serial clock line of I2C">SCL</abbr> up to <code>count</code> times (9 is enough for any stuck byte) at the
-  configured <abbr title="serial clock line of I2C">SCL</abbr> frequency but at most 100 kHz, stopping once SDA is released, then sends a stop; returns the line
-  levels afterwards. It works while the bus is disabled or a master between transfers; <code>CommonError::NoPower</code> when
-  the bus has no level to drive (level translators without an <abbr title="input and output">IO</abbr> level, a bus off while disabled). A device never frees the
-  bus on its own: a transfer that finds a line held low fails with <code>BusStuck</code>, and the host decides to recover.</li>
-<li><code>i2c_set_pullups</code> / <code>i2c_pullups</code> - the adapter's own pull-up resistors on <abbr title="serial clock line of I2C">SCL</abbr> and SDA, on adapters that have
-  switchable ones (see <code>I2cCapabilities::pullups</code>).</li>
+<li>the <abbr title="serial clock line of I2C">SCL</abbr> frequency: the highest the hardware can do that is not above the request, computed from its real timing;</li>
+<li>the stretch timeout in effect;</li>
+<li>the <abbr title="input and output">IO</abbr> level in effect.</li>
 </ul>
+<h4 id="writes">Writes<a class="headerlink" href="#writes" title="Permanent link">&para;</a></h4>
+<p><code>delay_after</code> on <code>i2c_write</code> delays only the next transfer to the same address. An <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> page write needs about 5 ms,
+and transfers to other addresses go ahead meanwhile.</p>
+<p>Empty data is an address-only write, used for probing and the SMBus Quick Command. Adapters with
+<code>I2cCapabilities::zero_length_write</code> run it; the others answer <code>CommonError::Unsupported</code>.</p>
+<h4 id="recovering-a-stuck-bus">Recovering a stuck bus<a class="headerlink" href="#recovering-a-stuck-bus" title="Permanent link">&para;</a></h4>
+<p>A line held low on an idle bus has one of three causes: a slave stuck mid-byte, missing or unpowered pull-ups, or a
+short. <code>i2c_lines_state</code> shows which line it is.</p>
+<p><code>i2c_wiggle_clock</code> clocks <abbr title="serial clock line of I2C">SCL</abbr> up to <code>count</code> times and stops once SDA is released, then sends a stop. Nine clocks free
+any stuck byte. It clocks at the configured <abbr title="serial clock line of I2C">SCL</abbr> frequency, but at most 100 kHz, and returns the line levels
+afterwards.</p>
+<p>The call works while the bus is disabled, or on a master between transfers. It fails with <code>CommonError::NoPower</code> when
+the bus has no level to drive: level translators without an <abbr title="input and output">IO</abbr> level, or a bus off while disabled.</p>
+<p>A device never frees the bus on its own. A transfer that finds a line held low fails with <code>BusStuck</code>, and the host
+decides to recover.</p>
 <h3 id="transactions">Transactions<a class="headerlink" href="#transactions" title="Permanent link">&para;</a></h3>
 <p>Every transfer starts with a start condition and ends with a stop. Inside one call, every operation starts with the
-address and its direction bit, after a repeated start for all but the first, as Linux's <code>I2C_RDWR</code> does:</p>
+address and its direction bit. All operations but the first come after a repeated start, as Linux's <code>I2C_RDWR</code> does
+it:</p>
 <table>
 <thead>
 <tr>
@@ -15612,22 +15761,27 @@ address and its direction bit, after a repeated start for all but the first, as 
 </tr>
 </tbody>
 </table>
-<p>The last line is not one longer write: <code>embedded_hal::i2c::I2c::transaction</code> merges adjacent operations of the same
-direction without a repeated start, <code>i2c_transaction</code> doesn't. An <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> page write (memory address, then data) is
-one <code>Write</code> with both, as on a real 24Cxx the repeated start would make the data a new memory address. A host
-adapter implementing embedded-hal over <code>ww_i2c</code> (<a href="../ww_i2c_hl/"><code>ww_i2c_hl</code></a>) merges before the call: adjacent writes concatenated into one
-<code>Write</code>, adjacent reads into one <code>Read</code> of the summed length, and splits the read bytes again.</p>
-<p><code>Nack</code> errors say where the transfer stopped: <code>op</code> is the operation (0 for <code>i2c_write</code> and a plain read, 0 or 1
-for the write or read part of a <code>RepeatedStart</code> read, the index into <code>ops</code> for <code>i2c_transaction</code>), <code>at</code> the byte on
-the bus within it, counted as <code>I2cRecord::nack_at</code> does: <code>Some(0)</code> the address, <code>Some(n)</code> the n-th data byte, so
-<code>n - 1</code> bytes went through; <code>None</code> when the controller can't tell. Only writes have data NACKs: in a read the master
-itself doesn't acknowledge the last byte, which is no error.</p>
+<p>The last line is not one longer write. <code>embedded_hal::i2c::I2c::transaction</code> merges adjacent operations of the same
+direction without a repeated start; <code>i2c_transaction</code> doesn't. An <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> page write (memory address, then data) is
+therefore one <code>Write</code> with both. On a real 24Cxx, a repeated start would make the data a new memory address.</p>
+<p>A host adapter that implements embedded-hal over <code>ww_i2c</code> (<a href="../ww_i2c_hl/"><code>ww_i2c_hl</code></a>) merges before the call.
+Adjacent writes become one <code>Write</code>, and adjacent reads one <code>Read</code> of the summed length. The adapter then splits the
+read bytes again.</p>
+<p><code>Nack</code> errors say where the transfer stopped:</p>
+<ul>
+<li><code>op</code> is the operation. It is 0 for <code>i2c_write</code> and for a plain read. For a <code>RepeatedStart</code> read it is 0 for the
+  write part and 1 for the read part. For <code>i2c_transaction</code> it is the index into <code>ops</code>.</li>
+<li><code>at</code> is the byte on the bus within the operation, counted as <code>I2cRecord::nack_at</code> does. <code>Some(0)</code> is the address,
+  and <code>Some(n)</code> the n-th data byte, so <code>n - 1</code> bytes went through. <code>None</code> means the controller can't tell.</li>
+</ul>
+<p>Only writes have data NACKs. In a read, the master itself doesn't acknowledge the last byte, which is no error.</p>
 <h3 id="i2cwatch"><code>I2cWatch</code><a class="headerlink" href="#i2cwatch" title="Permanent link">&para;</a></h3>
-<p>Autonomous reads: the device repeats configured reads on its own and reports only what the host asked for (every
-result, a change under a mask, or a mask/value match starting or stopping), so the host doesn't have to poll over
-the link. A device implementing it also implements <code>I2c</code> (it needs a master). Host transactions have priority: the
-device runs a watch read only when no host transaction is waiting, so host calls are spliced in between autonomous
-ones and see no more delay than one watch read.</p>
+<p><code>I2cWatch</code> runs autonomous reads: the device repeats configured reads on its own and reports only what the host asked
+for. That is every result, a change under a mask, or a mask and value match that starts or stops. The host doesn't
+have to poll over the link.</p>
+<p>A device that implements <code>I2cWatch</code> also implements <code>I2c</code>, since it needs a master. Host transactions have priority:
+the device runs a watch read only when no host transaction is waiting. Host calls are spliced in between autonomous
+ones, so they see no more delay than one watch read.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// Autonomous reads: the device repeats configured reads on its own and reports only what the host asked for</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="sd">/// (every result, a change under a mask, or a match with a value), so the host doesn&#39;t poll over the link.</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="sd">///</span>
@@ -15646,7 +15800,7 @@ ones and see no more delay than one watch read.</p>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">watch_capabilities</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">I2cWatchCapabilities</span><span class="p">;</span>
 </span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
-</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">    </span><span class="sd">/// Adds a watch and returns its slot, used by the other methods and in [I2cWatchEvent::slot].</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">    </span><span class="sd">/// Adds a watch and returns its slot, used by the other methods and in [`I2cWatchEvent::slot`].</span>
 </span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="w">    </span><span class="sd">/// `InvalidArgument` for a period below the device&#39;s minimum or a mask or match rule not as long as the read,</span>
 </span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="w">    </span><span class="sd">/// `BufferTooBig` for a read longer than this device watches, `WrongState` while not a master.</span>
 </span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="w">    </span><span class="cp">#[errors(</span>
@@ -15678,38 +15832,53 @@ ones and see no more delay than one watch read.</p>
 </span><span id="__span-3-48"><a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a><span class="p">}</span>
 </span></code></pre></div>
 <ul>
-<li><code>watch_add</code> / <code>watch_modify</code> / <code>watch_remove</code> / <code>watch_list</code> - manage watch slots (at most
-  <code>I2cWatchCapabilities::max_watches</code>, see <a href="#types">Types</a>); modifying a watch forgets its previous result, so the
+<li><code>watch_add</code>, <code>watch_modify</code>, <code>watch_remove</code>, and <code>watch_list</code> manage the watch slots, at most
+  <code>I2cWatchCapabilities::max_watches</code> (see <a href="#types">Types</a>). Modifying a watch forgets its previous result, so the
   next read is always reported.</li>
-<li><code>changes</code> - results, in the order the watches were read, as <a href="#types"><code>I2cWatchEvent</code></a>. A counted stream (unit:
-  result): the host opens it by calling it, the event head carries when each read started and how many results the
-  device dropped (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
+<li><code>changes</code> returns the results as <a href="#types"><code>I2cWatchEvent</code></a>, in the order the watches were read. It is a counted
+  stream with a result as its unit, which the host opens by calling it. The event head carries when each read started
+  and how many results the device dropped (<a href="../../nomicon/stream_loss/">stream delivery</a>).</li>
 </ul>
 <p><code>I2cWatchReport</code> (part of <code>I2cWatchConfig</code>) decides when a result is worth a report:</p>
-<ul>
-<li><code>Always</code> - every read.</li>
-<li><code>Changed { mask }</code> - when <code>data &amp; mask</code> differs from the <em>previous reported</em> read's (<code>mask</code> as long as the read;
-  all-ones to see any change).</li>
-<li><code>Matches { bytes }</code> - when <code>data[i] &amp; bytes[i].mask == bytes[i].value</code> for every byte starts or stops being true
-  (an alert bit set, a status reaching a state) - a transition, not every read while it holds. One <code>I2cMatchByte
-  { mask, value }</code> per byte read, two bytes each on the wire; a <code>mask</code> of <code>0x00</code> ignores that byte.</li>
-</ul>
-<p>An error is reported once, when the watch starts to fail, and the next successful read is reported unconditionally
-whatever the rule - and that recovery read becomes the new baseline, so a later unchanged read goes quiet again
-instead of being reported a second time. <code>tests/io_i2c</code> exercises all three rules plus this error/recovery sequence
-end to end against a mock server.</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Reported when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Always</code></td>
+<td>Every read.</td>
+</tr>
+<tr>
+<td><code>Changed { mask }</code></td>
+<td><code>data &amp; mask</code> differs from the <em>previous reported</em> read's. The <code>mask</code> is as long as the read; all ones see any change.</td>
+</tr>
+<tr>
+<td><code>Matches { bytes }</code></td>
+<td><code>data[i] &amp; bytes[i].mask == bytes[i].value</code> for every byte starts or stops being true: an alert bit set, a status reaching a state.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Matches</code> reports a transition, not every read while the match holds. It takes one <code>I2cMatchByte { mask, value }</code> per
+byte read, two bytes each on the wire. A <code>mask</code> of <code>0x00</code> ignores that byte.</p>
+<p>An error is reported once, when the watch starts to fail. The next successful read is reported whatever the rule.
+That recovery read becomes the new baseline, so a later unchanged read goes quiet again. <code>tests/io_i2c</code> runs all three
+rules and this error and recovery sequence end to end against a mock server.</p>
 <h3 id="i2cmonitor"><code>I2cMonitor</code><a class="headerlink" href="#i2cmonitor" title="Permanent link">&para;</a></h3>
-<p>Watches the bus without taking part: every transaction becomes one <code>I2cRecord</code> on the <code>records</code> stream. The same
-function as <code>I2cMode::MonitorOnly</code> (or the <code>monitor</code> flag of <code>I2cMode::Master</code>, to watch the adapter's own transfers
-too), for devices that only sniff and implement no <code>I2c</code>.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Watches the bus without taking part: every transaction becomes one [I2cRecord] on the `records` stream.</span>
+<p><code>I2cMonitor</code> watches the bus without taking part: every transaction becomes one <code>I2cRecord</code> on the <code>records</code> stream.
+<code>I2cMode::MonitorOnly</code> does the same in <code>I2c</code>, and the <code>monitor</code> flag of <code>I2cMode::Master</code> watches the adapter's own
+transfers too. <code>I2cMonitor</code> is for devices that only sniff and implement no <code>I2c</code>.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Watches the bus without taking part: every transaction becomes one [`I2cRecord`] on the `records` stream.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">///</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="sd">/// The same as [I2cMode::MonitorOnly] (or the `monitor` flag of [I2cMode::Master], to watch the adapter&#39;s own</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="sd">/// The same as [`I2cMode::MonitorOnly`] (or the `monitor` flag of [`I2cMode::Master`], to watch the adapter&#39;s own</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="sd">/// transfers too), for devices that only sniff and implement no `I2c`.</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2cMonitor</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="sd">/// One record per transaction, in bus order. Opening starts monitoring, closing stops it. `io_level` as in</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">/// [I2cConfig::io_level]; the adapter&#39;s pull-ups stay as they are (the watched bus has its own). A counted</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">/// [`I2cConfig::io_level`]; the adapter&#39;s pull-ups stay as they are (the watched bus has its own). A counted</span>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="sd">/// stream, unit: transaction; the head&#39;s time is the start condition, and the host learns exactly how many</span>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="sd">/// records the device dropped. `Unsupported` for an IO level the adapter can&#39;t do.</span>
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="cp">#[errors(CommonError(InUse, Unsupported, Refused, NoPower))]</span>
@@ -15717,28 +15886,28 @@ too), for devices that only sniff and implement no <code>I2c</code>.</p>
 </span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">records</span><span class="p">(</span><span class="n">io_level</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">Volt</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">I2cError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>records</code> is a counted <a href="../../api/streams/#stream-functions">stream function</a>: opening it starts monitoring (at
-<code>io_level</code>, as in <code>I2cConfig</code>; the adapter's pull-ups stay as they are, the watched bus has its own), closing it
-stops. Its unit is a transaction: the event head carries the time of each start condition and exactly how many
-records the device dropped and where (<a href="../../nomicon/stream_loss/">stream delivery</a>).</p>
+<p><code>records</code> is a counted <a href="../../api/streams/#stream-functions">stream function</a>. Opening it starts monitoring at
+<code>io_level</code>, as in <code>I2cConfig</code>; the adapter's pull-ups stay as they are, since the watched bus has its own. Closing it
+stops monitoring. Its unit is a transaction. The event head carries the time of each start condition and exactly how
+many records the device dropped and where (<a href="../../nomicon/stream_loss/">stream delivery</a>).</p>
 <h3 id="slave-mode">Slave mode<a class="headerlink" href="#slave-mode" title="Permanent link">&para;</a></h3>
-<p>A device with the <code>slave</code> group of <code>I2c</code> (<a href="../../api/optional_items/">optional</a>, left out with
-<code>omit = ["i2c.slave"]</code>) stands in for a chip on another master's bus, at an address of its own:</p>
+<p>A device with the <code>slave</code> group of <code>I2c</code> stands in for a chip on another master's bus, at an address of its own. The
+group is <a href="../../api/optional_items/">optional</a> and left out with <code>omit = ["i2c.slave"]</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// What slave mode supports: register map size, answer queue depth, clock stretching, address NACK.</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="cp">#[effect(read)]</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">fn</span><span class="w"> </span><span class="nf">slave_capabilities</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">I2cSlaveCapabilities</span><span class="p">;</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="sd">/// Slave mode: opening the stream makes this device a slave at [I2cSlaveConfig::addr] answering from</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="sd">/// [I2cSlaveConfig::answers], closing it stops that (the address is not acknowledged any more). One event per</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="sd">/// transaction addressed to this device, in bus order, and [I2cSlaveEvent::ReadWaiting] when the master waits for</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="sd">/// Slave mode: opening the stream makes this device a slave at [`I2cSlaveConfig::addr`] answering from</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="sd">/// [`I2cSlaveConfig::answers`], closing it stops that (the address is not acknowledged any more). One event per</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="sd">/// transaction addressed to this device, in bus order, and [`I2cSlaveEvent::ReadWaiting`] when the master waits for</span>
 </span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="sd">/// an answer the host has not sent yet. A counted stream, unit: event; the head&#39;s time is the start condition,</span>
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="sd">/// and the host learns exactly how many events the device dropped.</span>
 </span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="sd">///</span>
 </span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="sd">/// `InUse` while the bus is a master or monitor (or another slave), `Unsupported` for a source, underrun</span>
 </span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="sd">/// policy, pointer width or 10-bit address the device can&#39;t do ([I2cSlaveCapabilities]), `InvalidArgument` for</span>
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="sd">/// a stretch limit above [I2cSlaveCapabilities::max_stretch], `BufferTooBig` for a register map larger than</span>
-</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="sd">/// [I2cSlaveCapabilities::map_len].</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="sd">/// a stretch limit above [`I2cSlaveCapabilities::max_stretch`], `BufferTooBig` for a register map larger than</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="sd">/// [`I2cSlaveCapabilities::map_len`].</span>
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="cp">#[errors(</span>
 </span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="cp">    CommonError(InUse, Unsupported, InvalidArgument, Refused, NoPower),</span>
@@ -15750,7 +15919,7 @@ records the device dropped and where (<a href="../../nomicon/stream_loss/">strea
 </span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>
 </span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="sd">/// Writes `data` into the register map from `offset`, while the slave runs or before it starts (the map keeps</span>
 </span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="sd">/// its contents between runs). Takes effect between two master transactions, never inside one, so a master</span>
-</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="sd">/// never reads half of an update. `BufferTooBig` past [I2cSlaveCapabilities::map_len].</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="sd">/// never reads half of an update. `BufferTooBig` past [`I2cSlaveCapabilities::map_len`].</span>
 </span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="cp">#[errors(BufferTooBig)]</span>
 </span><span id="__span-5-30"><a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="cp">#[effect(edit)]</span>
@@ -15762,7 +15931,7 @@ records the device dropped and where (<a href="../../nomicon/stream_loss/">strea
 </span><span id="__span-5-36"><a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a><span class="sd">/// Reads `len` bytes of the register map from `offset` as the master sees it: what the master wrote, or what</span>
 </span><span id="__span-5-37"><a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a><span class="sd">/// the host put there. A `I2c::slave_map_write` still waiting for the master&#39;s transaction to end shows once it</span>
 </span><span id="__span-5-38"><a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a><span class="sd">/// is applied.</span>
-</span><span id="__span-5-39"><a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a><span class="sd">/// `BufferTooBig` past [I2cSlaveCapabilities::map_len] or for `len` above [MAX_READ_LEN].</span>
+</span><span id="__span-5-39"><a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a><span class="sd">/// `BufferTooBig` past [`I2cSlaveCapabilities::map_len`] or for `len` above [`MAX_READ_LEN`].</span>
 </span><span id="__span-5-40"><a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-5-41"><a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a><span class="cp">#[errors(BufferTooBig)]</span>
 </span><span id="__span-5-42"><a id="__codelineno-5-42" name="__codelineno-5-42" href="#__codelineno-5-42"></a><span class="cp">#[effect(read)]</span>
@@ -15771,10 +15940,10 @@ records the device dropped and where (<a href="../../nomicon/stream_loss/">strea
 </span><span id="__span-5-45"><a id="__codelineno-5-45" name="__codelineno-5-45" href="#__codelineno-5-45"></a><span class="w">    </span><span class="n">len</span><span class="p">:</span><span class="w"> </span><span class="nc">Bytes</span><span class="o">&lt;</span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-5-46"><a id="__codelineno-5-46" name="__codelineno-5-46" href="#__codelineno-5-46"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">MaxLen</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="no">MAX_READ_LEN</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">I2cError</span><span class="o">&gt;</span><span class="p">;</span>
 </span><span id="__span-5-47"><a id="__codelineno-5-47" name="__codelineno-5-47" href="#__codelineno-5-47"></a>
-</span><span id="__span-5-48"><a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a><span class="sd">/// Answers for [I2cSlaveAnswers::Queue], one item per read transaction of the master, in order. A master that</span>
+</span><span id="__span-5-48"><a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a><span class="sd">/// Answers for [`I2cSlaveAnswers::Queue`], one item per read transaction of the master, in order. A master that</span>
 </span><span id="__span-5-49"><a id="__codelineno-5-49" name="__codelineno-5-49" href="#__codelineno-5-49"></a><span class="sd">/// reads fewer bytes than the answer has leaves the rest unsent (dropped at the stop or repeated start), one that</span>
 </span><span id="__span-5-50"><a id="__codelineno-5-50" name="__codelineno-5-50" href="#__codelineno-5-50"></a><span class="sd">/// reads more gets the fill byte for the rest. Credit-based (API-28): the host never sends more than the device</span>
-</span><span id="__span-5-51"><a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a><span class="sd">/// has room for ([I2cSlaveCapabilities::queue_len] answers).</span>
+</span><span id="__span-5-51"><a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a><span class="sd">/// has room for ([`I2cSlaveCapabilities::queue_len`] answers).</span>
 </span><span id="__span-5-52"><a id="__codelineno-5-52" name="__codelineno-5-52" href="#__codelineno-5-52"></a><span class="cp">#[optional(slave)]</span>
 </span><span id="__span-5-53"><a id="__codelineno-5-53" name="__codelineno-5-53" href="#__codelineno-5-53"></a><span class="cp">#[credit]</span>
 </span><span id="__span-5-54"><a id="__codelineno-5-54" name="__codelineno-5-54" href="#__codelineno-5-54"></a><span class="cp">#[effect(outbound)]</span>
@@ -15785,140 +15954,286 @@ records the device dropped and where (<a href="../../nomicon/stream_loss/">strea
 </span><span id="__span-5-59"><a id="__codelineno-5-59" name="__codelineno-5-59" href="#__codelineno-5-59"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-5-60"><a id="__codelineno-5-60" name="__codelineno-5-60" href="#__codelineno-5-60"></a><span class="k">fn</span><span class="w"> </span><span class="nf">slave_clear_answers</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Count</span><span class="o">&lt;</span><span class="nc">Item</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Opening <code>slave_events</code> with an <code>I2cSlaveConfig { addr, io_level, answers }</code> starts it, closing the stream stops it
-(the address is not acknowledged any more). <code>answers</code> picks where the bytes of the master's reads come from:</p>
+<p>Opening <code>slave_events</code> with an <code>I2cSlaveConfig { addr, io_level, answers }</code> starts the slave. Closing the stream stops
+it, and the address is not acknowledged any more. <code>answers</code> picks where the bytes of the master's reads come from:</p>
 <ul>
-<li><code>I2cSlaveAnswers::Registers { pointer_bytes, len, page, read_only }</code> - a register map on the device, filled and
-  read back by the host with <code>slave_map_write</code> / <code>slave_map_read</code>, before and while the slave runs. The first
-  <code>pointer_bytes</code> bytes of each master write set the pointer (big-endian), the rest are stored from it; reads come
-  from the pointer; both go up by one per byte and wrap at <code>len</code>, writes within their <code>page</code> as in an <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr>. The
-  device answers at bus speed with the host out of the loop, and a host update takes effect between two master
-  transactions, never inside one, so the master never reads half of a multi-byte value. EEPROMs, sensors, PMICs,
-  anything register-based.</li>
-<li><code>I2cSlaveAnswers::Queue { empty }</code> - answers the host sends on the <code>slave_answers</code> <a href="../../nomicon/sink_credit/">credit
-  sink</a>, one per master read: a shorter read leaves the rest unsent, a longer one gets the
-  fill byte. For command-response protocols where the host computes each answer.</li>
+<li><code>I2cSlaveAnswers::Registers { pointer_len, len, page, read_only }</code> is a register map on the device. See
+  <a href="#the-register-map">The register map</a>. It suits EEPROMs, sensors, PMICs, and anything else register-based.</li>
+<li><code>I2cSlaveAnswers::Queue { empty }</code> takes answers that the host sends on the <code>slave_answers</code> <a href="../../nomicon/sink_credit/">credit
+  sink</a>, one per master read. A shorter read leaves the rest unsent, and a longer one gets
+  the fill byte. It suits command-response protocols where the host computes each answer.</li>
 </ul>
-<p><code>slave_events</code> returns one <code>I2cSlaveEvent::Transfer</code> per transaction addressed to the device (what the master wrote
-or what the device sent, the register pointer, how many bytes were fill and how long <abbr title="serial clock line of I2C">SCL</abbr> was held), and
-<code>I2cSlaveEvent::ReadWaiting</code> as soon as the master reads with no answer queued. The write just before it (a command,
-a register address) is the previous event, so a host answering live reads the request, computes the answer and sends
-it on <code>slave_answers</code>.</p>
+<p><code>slave_events</code> returns one <code>I2cSlaveEvent::Transfer</code> per transaction addressed to the device. It holds what the master
+wrote or what the device sent, the register pointer, how many bytes were fill, and how long <abbr title="serial clock line of I2C">SCL</abbr> was held. As soon as
+the master reads with no answer queued, the stream returns <code>I2cSlaveEvent::ReadWaiting</code>. The write just before it (a
+command, a register address) is the previous event. A host that answers live reads the request, computes the answer,
+and sends it on <code>slave_answers</code>.</p>
+<h4 id="the-register-map">The register map<a class="headerlink" href="#the-register-map" title="Permanent link">&para;</a></h4>
+<p>The host fills the map and reads it back with <code>slave_map_write</code> and <code>slave_map_read</code>, before and while the slave runs.
+The map works like an <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr>:</p>
+<ol>
+<li>The first <code>pointer_len</code> bytes of each master write set the pointer (big-endian).</li>
+<li>The rest of the write is stored from the pointer.</li>
+<li>Reads come from the pointer.</li>
+<li>Both go up by one per byte and wrap at <code>len</code>; writes wrap within their <code>page</code>.</li>
+</ol>
+<p>The device answers at bus speed with the host out of the loop. A host update takes effect between two master
+transactions, never inside one, so the master never reads half of a multi-byte value.</p>
 <h4 id="when-the-host-is-too-slow">When the host is too slow<a class="headerlink" href="#when-the-host-is-too-slow" title="Permanent link">&para;</a></h4>
 <p><code>I2cSlaveUnderrun</code> (<code>empty</code> above) says what the device does when the master reads and no answer is there:</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>What the device does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Fill(byte)</code></td>
+<td>Sends <code>byte</code> for every byte read (<code>0xFF</code> is what a released bus reads). The master never waits.</td>
+</tr>
+<tr>
+<td><code>Stretch { max, fill }</code></td>
+<td>Holds <abbr title="serial clock line of I2C">SCL</abbr> low until an answer comes, at most <code>max</code> per read, then sends <code>fill</code> for the rest. The late answer goes to the next read, and <code>I2cSlaveTransfer::filled</code> tells the host it was late.</td>
+</tr>
+<tr>
+<td><code>Nack</code></td>
+<td>Doesn't acknowledge the address while the queue is empty, writes included, as an <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> busy with a page write does. A master that polls for an acknowledge gets one once an answer is queued.</td>
+</tr>
+</tbody>
+</table>
+<p>A host answer takes a round trip over the link. That is a few milliseconds on USB full speed, and more on a busy
+host; measure it on the device at hand with <code>I2cSlaveTransfer::stretched</code>.</p>
+<p>The <abbr title="Inter-Integrated Circuit bus">I2C</abbr> specification puts no limit on stretching, but masters do:</p>
 <ul>
-<li><code>Fill(byte)</code> - sends <code>byte</code> for every byte read (<code>0xFF</code> is what a released bus reads); the master never waits.</li>
-<li><code>Stretch { max, fill }</code> - holds <abbr title="serial clock line of I2C">SCL</abbr> low until an answer comes, at most <code>max</code> per read, then sends <code>fill</code> for the
-  rest. The answer that comes late goes to the next read, and <code>I2cSlaveTransfer::filled</code> tells the host it was late.</li>
-<li><code>Nack</code> - doesn't acknowledge the address while the queue is empty, writes included, as an <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr> busy with a page
-  write does; a master polling for an acknowledge gets one once an answer is queued.</li>
+<li>SMBus devices give up after 25 ms (<code>tTIMEOUT</code>).</li>
+<li>Many masters have timeouts of their own.</li>
+<li>Some masters can't be stretched at all: the Raspberry Pi's BCM2835 controller corrupts the transfer.</li>
 </ul>
-<p>A host answer takes a round trip over the link: a few milliseconds on USB full speed, more on a busy host (measure
-it on the device at hand with <code>I2cSlaveTransfer::stretched</code>). The <abbr title="Inter-Integrated Circuit bus">I2C</abbr> specification puts no limit on stretching, but
-SMBus devices give up after 25 ms (<code>tTIMEOUT</code>), many masters have timeouts of their own, and some can't be stretched
-at all (the Raspberry Pi's BCM2835 controller corrupts the transfer). Use <code>Stretch</code> only with a master that takes it,
-with <code>max</code> below its timeout, and the register map whenever an answer can be prepared ahead.
-<code>I2cSlaveCapabilities</code> tells the map size, the queue depth, the longest stretch (<code>None</code>: none on demand), whether
-<code>Nack</code> works, 10-bit addresses and the fastest <abbr title="serial clock line of I2C">SCL</abbr> the slave keeps up with.</p>
+<p>Use <code>Stretch</code> only with a master that takes it, with <code>max</code> below its timeout. Use the register map whenever an answer
+can be prepared ahead.</p>
+<p><code>I2cSlaveCapabilities</code> tells what the slave can do: the map size, the queue depth, and the longest stretch (<code>None</code>:
+none on demand). It also says whether <code>Nack</code> works, whether 10-bit addresses work, and the fastest <abbr title="serial clock line of I2C">SCL</abbr> the slave keeps
+up with.</p>
 <h2 id="addresses">Addresses<a class="headerlink" href="#addresses" title="Permanent link">&para;</a></h2>
 <p><code>I2cAddress</code> is 7-bit (<code>0x50</code> for a 24C02 <abbr title="electrically erasable programmable read-only memory">EEPROM</abbr>, not <code>0xA0</code>) or 10-bit, as in the <abbr title="Inter-Integrated Circuit bus">I2C</abbr> specification and
-embedded-hal (<code>SevenBitAddress</code> / <code>TenBitAddress</code>): <code>I2cAddress::seven(0x50)</code>, <code>I2cAddress::ten(0x350)</code>, both
-returning <code>None</code> above the respective range. It is bit-packed (SW-48, sub-byte fields): a 7-bit address takes
-<strong>one byte</strong> on the wire, exactly as a plain <code>u8</code> would, and a 10-bit one 11 bits (2 bytes) - <code>ww_i2c</code>'s own test
-suite checks both sizes against a real <code>to_ww_bytes()</code> call. An adapter without 10-bit support answers
-<code>CommonError::Unsupported</code> (see <code>I2cCapabilities::ten_bit_addresses</code>). <code>i2c_scan</code> still only returns 7-bit addresses (a
-10-bit scan is rarely useful and would need 1024 single-byte reads).</p>
+embedded-hal (<code>SevenBitAddress</code>, <code>TenBitAddress</code>). <code>I2cAddress::seven(0x50)</code> and <code>I2cAddress::ten(0x350)</code> both return
+<code>None</code> above their range.</p>
+<p>The address is bit-packed (SW-48, sub-byte fields). A 7-bit address takes <strong>one byte</strong> on the wire, exactly as a
+plain <code>u8</code> would, and a 10-bit one takes 11 bits (2 bytes). The test suite of <code>ww_i2c</code> checks both sizes against a
+real <code>to_ww_bytes()</code> call.</p>
+<p>An adapter without 10-bit support answers <code>CommonError::Unsupported</code> (see <code>I2cCapabilities::ten_bit_addresses</code>).
+<code>i2c_scan</code> still only returns 7-bit addresses: a 10-bit scan is rarely useful and would need 1024 single-byte reads.</p>
 <h2 id="sizes">Sizes<a class="headerlink" href="#sizes" title="Permanent link">&para;</a></h2>
-<p>Every byte buffer is bounded (<code>MAX_WRITE_LEN</code>, <code>MAX_READ_LEN</code>, <code>MAX_WRITE_READ_LEN</code>, <code>MAX_OPS</code>, <code>MAX_SCAN</code>,
-<code>MAX_RECORD_LEN</code>, <code>MAX_WATCHES</code>, <code>MAX_WATCH_LEN</code>, <code>MAX_NAME_LEN</code>, <code>MAX_IO_LEVELS</code>, <code>MAX_SPEEDS</code>), so a device knows the largest
-request it has to take and the largest reply it has to build at compile time. A device may support less: its limits
-are in <code>I2cCapabilities</code> / <code>I2cWatchCapabilities</code>. Raising a bound later is a compatible change, lowering it is not
-(see <a href="../../evolution/rules/">evolution rules</a>).</p>
+<p>Every byte buffer is bounded by a constant: <code>MAX_WRITE_LEN</code>, <code>MAX_READ_LEN</code>, <code>MAX_WRITE_READ_LEN</code>, <code>MAX_OPS</code>,
+<code>MAX_SCAN</code>, <code>MAX_RECORD_LEN</code>, <code>MAX_WATCHES</code>, <code>MAX_WATCH_LEN</code>, <code>MAX_NAME_LEN</code>, <code>MAX_IO_LEVELS</code>, and <code>MAX_SPEEDS</code>. A
+device so knows at compile time the largest request it has to take and the largest reply it has to build.</p>
+<p>A device may support less, and its limits are in <code>I2cCapabilities</code> and <code>I2cWatchCapabilities</code>. Raising a bound later
+is a compatible change; lowering it is not (see <a href="../../evolution/rules/">evolution rules</a>).</p>
 <h2 id="time">Time<a class="headerlink" href="#time" title="Permanent link">&para;</a></h2>
-<p>Every transfer reports when it started and ended (<code>I2cTransactionTimeRange</code>), and every monitor record and watch
-result when it happened (the time in the event head of its counted stream), as <code>ww_si::Second</code>s of device time: time since the device's clock started, in the prefix
-and number type the device picks (usually a <code>u32</code> of microseconds). A fixed-width value wraps (a <code>u32</code> of µs every
-71.6 minutes) and the host unwraps it. All timestamps of one device come from the same clock, so <abbr title="Inter-Integrated Circuit bus">I2C</abbr> transfers line
-up with the device's other data.</p>
+<p>Every transfer reports when it started and ended (<code>I2cTransactionTimeRange</code>). Every monitor record and watch result
+reports when it happened, as the time in the event head of its counted stream.</p>
+<p>All these times are <code>ww_si::Second</code>s of device time: the time since the device's clock started. The device picks the
+prefix and number type, usually a <code>u32</code> of microseconds. A fixed-width value wraps (a <code>u32</code> of µs every 71.6 minutes),
+and the host unwraps it. All timestamps of one device come from the same clock, so <abbr title="Inter-Integrated Circuit bus">I2C</abbr> transfers line up with the
+device's other data.</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <h3 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cConfig</code> - <code>mode: I2cMode</code>, <code>io_level: Option&lt;Volt&gt;</code>; the argument and the answer of <code>i2c_configure</code>.</li>
-<li><code>I2cMode</code> - <code>Disabled</code> (pins released), <code>Master { speed: Hertz, monitor, stretch_timeout: Option&lt;Second&gt; }</code>,
-  <code>MonitorOnly</code>. The stretch timeout is the longest a slave may hold <abbr title="serial clock line of I2C">SCL</abbr> low at once before the transfer is aborted
-  with <code>ClockStretch</code>; a device always enforces one (a stuck <abbr title="serial clock line of I2C">SCL</abbr> never hangs it), so its answer is always <code>Some</code>.
-  Slave mode is <code>slave_events</code>, not a mode.</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I2cConfig</code></td>
+<td><code>mode: I2cMode</code>, <code>io_level: Option&lt;Volt&gt;</code>. The argument and the answer of <code>i2c_configure</code>.</td>
+</tr>
+<tr>
+<td><code>I2cMode</code></td>
+<td><code>Disabled</code> (pins released), <code>Master { speed: Hertz, monitor, stretch_timeout: Option&lt;Second&gt; }</code>, or <code>MonitorOnly</code>. Slave mode is <code>slave_events</code>, not a mode.</td>
+</tr>
+</tbody>
+</table>
+<p>The stretch timeout is the longest a slave may hold <abbr title="serial clock line of I2C">SCL</abbr> low at once before the master aborts the transfer with
+<code>ClockStretch</code>. A device always enforces one, so a stuck <abbr title="serial clock line of I2C">SCL</abbr> never hangs it, and its answer is always <code>Some</code>.</p>
 <h3 id="slave-types">Slave types<a class="headerlink" href="#slave-types" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cSlaveConfig</code> - <code>addr: I2cAddress</code>, <code>io_level: Option&lt;Volt&gt;</code>, <code>answers: I2cSlaveAnswers</code>.</li>
-<li><code>I2cSlaveAnswers</code> - <code>Registers { pointer_bytes: u8, len: u32, page: Option&lt;u16&gt;, read_only: bool }</code> or
-  <code>Queue { empty: I2cSlaveUnderrun }</code>, see <a href="#slave-mode">slave mode</a>.</li>
-<li><code>I2cSlaveUnderrun</code> - <code>Fill(u8)</code>, <code>Stretch { max: Second, fill: u8 }</code>, <code>Nack</code>.</li>
-<li><code>I2cSlaveEvent&lt;'i&gt;</code> - <code>Transfer(I2cSlaveTransfer)</code> or <code>ReadWaiting</code>.</li>
-<li><code>I2cSlaveTransfer&lt;'i&gt;</code> - <code>end: Second</code>, <code>read: bool</code>, <code>kind: I2cRecordKind</code>, <code>pointer: Option&lt;u32&gt;</code>, <code>bytes</code>
-  (bounded by <code>MAX_RECORD_LEN</code>), <code>filled: u16</code>, <code>stretched: Option&lt;Second&gt;</code>.</li>
-<li><code>I2cSlaveCapabilities</code> - <code>map_len</code>, <code>max_pointer_bytes</code>, <code>queue_len</code>, <code>max_stretch: Option&lt;Second&gt;</code>,
-  <code>nack_when_empty</code>, <code>ten_bit_addresses</code>, <code>max_freq: Hertz</code>.</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I2cSlaveConfig</code></td>
+<td><code>addr: I2cAddress</code>, <code>io_level: Option&lt;Volt&gt;</code>, <code>answers: I2cSlaveAnswers</code>.</td>
+</tr>
+<tr>
+<td><code>I2cSlaveAnswers</code></td>
+<td><code>Registers { pointer_len: u8, len: u32, page: Option&lt;u16&gt;, read_only: bool }</code> or <code>Queue { empty: I2cSlaveUnderrun }</code>, see <a href="#slave-mode">slave mode</a>.</td>
+</tr>
+<tr>
+<td><code>I2cSlaveUnderrun</code></td>
+<td><code>Fill(u8)</code>, <code>Stretch { max: Second, fill: u8 }</code>, or <code>Nack</code>.</td>
+</tr>
+<tr>
+<td><code>I2cSlaveEvent&lt;'i&gt;</code></td>
+<td><code>Transfer(I2cSlaveTransfer)</code> or <code>ReadWaiting</code>.</td>
+</tr>
+<tr>
+<td><code>I2cSlaveTransfer&lt;'i&gt;</code></td>
+<td><code>end: Second</code>, <code>read: bool</code>, <code>kind: I2cRecordKind</code>, <code>pointer: Option&lt;u32&gt;</code>, <code>bytes</code> (bounded by <code>MAX_RECORD_LEN</code>), <code>filled: u16</code>, <code>stretched: Option&lt;Second&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>I2cSlaveCapabilities</code></td>
+<td><code>map_len</code>, <code>max_pointer_len</code>, <code>queue_len</code>, <code>max_stretch: Option&lt;Second&gt;</code>, <code>nack_when_empty</code>, <code>ten_bit_addresses</code>, <code>max_freq: Hertz</code>.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="transfers">Transfers<a class="headerlink" href="#transfers" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cReadKind&lt;'i&gt;</code> - <code>Plain</code> (start, address+read, <code>len</code> bytes, stop) or <code>RepeatedStart { write }</code> (start,
-  address+write, <code>write</code>, repeated start, address+read, <code>len</code> bytes, stop), bounded by <code>MAX_WRITE_READ_LEN</code>.</li>
-<li><code>I2cOp&lt;'i&gt;</code> - <code>Write(MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_WRITE_LEN&gt;)</code> or <code>Read(u16)</code>, one operation of <code>i2c_transaction</code>
-  (an empty <code>Write</code> as in <code>i2c_write</code>, a <code>Read(0)</code> is <code>InvalidArgument</code>).</li>
-<li><code>I2cTransactionTimeRange</code> - <code>start</code> / <code>end: Second</code> (start and stop condition).</li>
-<li><code>I2cReadEnvelope&lt;'i&gt;</code> - <code>duration: I2cTransactionTimeRange</code>, <code>data: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_READ_LEN&gt;</code>.</li>
-<li><code>I2cTransactionResult&lt;'i&gt;</code> - <code>duration</code>, <code>read</code> (every <code>I2cOp::Read</code>'s bytes, concatenated in order).</li>
-<li><code>I2cLinesState</code> - <code>is_scl_high</code> / <code>is_sda_high: bool</code>, <code>scl</code> / <code>sda: Option&lt;Volt&gt;</code> (measured level, where the
-  adapter can).</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I2cReadKind&lt;'i&gt;</code></td>
+<td><code>Plain</code> (start, address+read, <code>len</code> bytes, stop) or <code>RepeatedStart { write }</code> (start, address+write, <code>write</code>, repeated start, address+read, <code>len</code> bytes, stop). <code>write</code> is bounded by <code>MAX_WRITE_READ_LEN</code>.</td>
+</tr>
+<tr>
+<td><code>I2cOp&lt;'i&gt;</code></td>
+<td><code>Write(MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_WRITE_LEN&gt;)</code> or <code>Read(u16)</code>, one operation of <code>i2c_transaction</code>. An empty <code>Write</code> works as in <code>i2c_write</code>; a <code>Read(0)</code> is <code>InvalidArgument</code>.</td>
+</tr>
+<tr>
+<td><code>I2cTransactionTimeRange</code></td>
+<td><code>start</code>, <code>end: Second</code> (the start and stop condition).</td>
+</tr>
+<tr>
+<td><code>I2cReadEnvelope&lt;'i&gt;</code></td>
+<td><code>duration: I2cTransactionTimeRange</code>, <code>data: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_READ_LEN&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>I2cTransactionResult&lt;'i&gt;</code></td>
+<td><code>duration</code>, <code>read</code> (the bytes of every <code>I2cOp::Read</code>, concatenated in order).</td>
+</tr>
+<tr>
+<td><code>I2cLinesState</code></td>
+<td><code>is_scl_high</code>, <code>is_sda_high: bool</code>, <code>scl</code>, <code>sda: Option&lt;Volt&gt;</code> (the measured level, where the adapter can).</td>
+</tr>
+</tbody>
+</table>
 <h3 id="capabilities">Capabilities<a class="headerlink" href="#capabilities" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cCapabilities&lt;'i&gt;</code> - grouped by topic:<ul>
-<li>what it is: <code>driver_name</code> (bounded by <code>MAX_NAME_LEN</code>), <code>master_supported</code>, <code>monitor_supported</code>;</li>
-<li><abbr title="input and output">IO</abbr> level: <code>io_levels</code>, <code>io_level_min</code> / <code>io_level_max</code>, <code>pullups</code>;</li>
-<li>timing: <code>min_freq</code> / <code>max_freq: Hertz</code>, <code>speeds</code> (the only <abbr title="serial clock line of I2C">SCL</abbr> frequencies of a controller with a few fixed
-  ones, empty when any between <code>min_freq</code> and <code>max_freq</code> works, at most <code>MAX_SPEEDS</code>), <code>stretch_timeout:
-  Option&lt;I2cTimeRange&gt;</code> (<code>min</code> / <code>max</code> of the master's stretch timeout, <code>None</code> when it can't be changed);</li>
-<li>sizes, each bounded by its const and in the smallest storage that holds it: <code>max_write_len</code> and
-  <code>max_read_len: Bytes&lt;u16, Range&lt;0, 512&gt;&gt;</code> (<code>MAX_WRITE_LEN</code>, <code>MAX_READ_LEN</code>), <code>max_write_read_len: Bytes&lt;u8,
-  Range&lt;0, 64&gt;&gt;</code> (write part of a <code>RepeatedStart</code> read, <code>MAX_WRITE_READ_LEN</code>), <code>max_ops: Count&lt;Op, u8, Range&lt;0,
-  16&gt;&gt;</code> (operations per <code>i2c_transaction</code>, <code>MAX_OPS</code>); a device answering a limit past its const is refused on
-  decode;</li>
-<li>features: <code>ten_bit_addresses</code>, <code>zero_length_write</code>, <code>bus_recovery</code>.
-  Slave mode is in the device's introspection (the <code>slave</code> group) and <code>I2cSlaveCapabilities</code>.</li>
-</ul>
-</li>
-</ul>
+<p><code>I2cCapabilities&lt;'i&gt;</code> groups its fields by topic:</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What it is</td>
+<td><code>driver_name</code> (bounded by <code>MAX_NAME_LEN</code>), <code>master_supported</code>, <code>monitor_supported</code></td>
+</tr>
+<tr>
+<td><abbr title="input and output">IO</abbr> level</td>
+<td><code>io_levels</code>, <code>io_level_min</code>, <code>io_level_max</code>, <code>pullups</code></td>
+</tr>
+<tr>
+<td>Timing</td>
+<td><code>min_freq</code>, <code>max_freq: Hertz</code>; <code>speeds</code>; <code>stretch_timeout: Option&lt;I2cTimeRange&gt;</code></td>
+</tr>
+<tr>
+<td>Sizes</td>
+<td><code>max_write_len</code>, <code>max_read_len: Bytes&lt;u16, Range&lt;0, 512&gt;&gt;</code>; <code>max_write_read_len: Bytes&lt;u8, Range&lt;0, 64&gt;&gt;</code>; <code>max_ops: Count&lt;Op, u8, Range&lt;0, 16&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>Features</td>
+<td><code>ten_bit_addresses</code>, <code>zero_length_write</code>, <code>bus_recovery</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>speeds</code> lists the only <abbr title="serial clock line of I2C">SCL</abbr> frequencies of a controller with a few fixed ones, at most <code>MAX_SPEEDS</code>. It is empty when
+any frequency between <code>min_freq</code> and <code>max_freq</code> works. <code>stretch_timeout</code> holds the <code>min</code> and <code>max</code> of the master's
+stretch timeout, and is <code>None</code> when the timeout can't be changed.</p>
+<p>Each size is bounded by its constant and stored in the smallest type that holds it: <code>MAX_WRITE_LEN</code>, <code>MAX_READ_LEN</code>,
+<code>MAX_WRITE_READ_LEN</code> (the write part of a <code>RepeatedStart</code> read), and <code>MAX_OPS</code> (operations per <code>i2c_transaction</code>). A
+client refuses on decode a device that answers a limit past its constant.</p>
+<p>Slave mode is in the device's introspection (the <code>slave</code> group) and in <code>I2cSlaveCapabilities</code>.</p>
 <h3 id="watches">Watches<a class="headerlink" href="#watches" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cWatchCapabilities</code> - <code>max_watches: Count&lt;Watch, u16, Range&lt;1, 512&gt;&gt;</code> (<code>MAX_WATCHES</code>), <code>max_len: Bytes&lt;u8,
-  Range&lt;1, 32&gt;&gt;</code> (<code>MAX_WATCH_LEN</code>), <code>min_period</code>.</li>
-<li><code>I2cWatchConfig&lt;'i&gt;</code> - <code>addr</code>, <code>kind: I2cReadKind&lt;'i&gt;</code>, <code>len: Bytes&lt;u8, Range&lt;1, 32&gt;&gt;</code>, <code>period: Second</code>, <code>report:
-  I2cWatchReport&lt;'i&gt;</code>.</li>
-<li><code>I2cWatchReport&lt;'i&gt;</code> - <code>Always</code>, <code>Changed { mask }</code>, <code>Matches { bytes }</code>, see <a href="#i2cwatch"><code>I2cWatch</code></a> above.</li>
-<li><code>I2cMatchByte</code> - <code>mask</code>, <code>value: u8</code>, one byte of a <code>Matches</code> rule; <code>sized</code>, two bytes.</li>
-<li><code>I2cWatchEvent&lt;'i&gt;</code> - <code>slot</code>, <code>result: Result&lt;MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_WATCH_LEN&gt;, I2cError&gt;</code>.</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I2cWatchCapabilities</code></td>
+<td><code>max_watches: Count&lt;Watch, u16, Range&lt;1, 512&gt;&gt;</code> (<code>MAX_WATCHES</code>), <code>max_len: Bytes&lt;u8, Range&lt;1, 32&gt;&gt;</code> (<code>MAX_WATCH_LEN</code>), <code>min_period</code>.</td>
+</tr>
+<tr>
+<td><code>I2cWatchConfig&lt;'i&gt;</code></td>
+<td><code>addr</code>, <code>kind: I2cReadKind&lt;'i&gt;</code>, <code>len: Bytes&lt;u8, Range&lt;1, 32&gt;&gt;</code>, <code>period: Second</code>, <code>report: I2cWatchReport&lt;'i&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>I2cWatchReport&lt;'i&gt;</code></td>
+<td><code>Always</code>, <code>Changed { mask }</code>, or <code>Matches { bytes }</code>, see <a href="#i2cwatch"><code>I2cWatch</code></a> above.</td>
+</tr>
+<tr>
+<td><code>I2cMatchByte</code></td>
+<td><code>mask</code>, <code>value: u8</code>: one byte of a <code>Matches</code> rule; sized, two bytes.</td>
+</tr>
+<tr>
+<td><code>I2cWatchEvent&lt;'i&gt;</code></td>
+<td><code>slot</code>, <code>result: Result&lt;MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_WATCH_LEN&gt;, I2cError&gt;</code>.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="records-and-errors">Records and errors<a class="headerlink" href="#records-and-errors" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cRecord&lt;'i&gt;</code> - <code>end: Second</code> (stop or repeated start; the start condition is the head's time), <code>addr</code>, <code>read: bool</code>, <code>kind: I2cRecordKind</code>, <code>nack_at: Option&lt;u16&gt;</code>
-  (the first byte not acknowledged: <code>Some(0)</code> the address, <code>Some(n)</code> <code>bytes[n - 1]</code>), <code>bytes</code> (without the address).</li>
-<li><code>I2cRecordKind</code> - <code>Complete</code>, <code>RepeatedStart</code> (the next record continues the transaction), <code>Truncated</code> (more than
-  <code>MAX_RECORD_LEN</code> bytes), <code>BusError</code>.</li>
-<li><code>I2cError</code> - the <a href="../../api/errors/#common-errors">common errors</a> beside its own then <code>Nack { op, at }</code>,
-  <code>Arbitration</code>, <code>Bus</code>, <code>Crc</code>, <code>Overrun</code>, <code>BufferTooBig</code>, <code>OutOfWatchSlots</code>, <code>InvalidWatchSlot</code>, <code>ClockStretch</code>,
-  <code>BusStuck { scl_low, sda_low }</code>; unsized (<code>unib32</code> discriminant), evolvable, <code>Display</code> from the doc lines (see
-  <a href="#errors">below</a>).</li>
-</ul>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>I2cRecord&lt;'i&gt;</code></td>
+<td><code>end: Second</code> (stop or repeated start; the start condition is the head's time), <code>addr</code>, <code>read: bool</code>, <code>kind: I2cRecordKind</code>, <code>nack_at: Option&lt;u16&gt;</code>, <code>bytes</code> (without the address).</td>
+</tr>
+<tr>
+<td><code>I2cRecordKind</code></td>
+<td><code>Complete</code>, <code>RepeatedStart</code> (the next record continues the transaction), <code>Truncated</code> (more than <code>MAX_RECORD_LEN</code> bytes), or <code>BusError</code>.</td>
+</tr>
+<tr>
+<td><code>I2cError</code></td>
+<td>The <a href="../../api/errors/#common-errors">common errors</a>, then its own, see <a href="#errors">below</a>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>nack_at</code> is the first byte not acknowledged: <code>Some(0)</code> is the address and <code>Some(n)</code> is <code>bytes[n - 1]</code>.</p>
+<p><code>I2cError</code> is unsized (a <code>unib32</code> discriminant) and evolvable. Its <code>Display</code> comes from the doc lines. Its own
+variants are <code>Nack { op, at }</code>, <code>Arbitration</code>, <code>Bus</code>, <code>Crc</code>, <code>Overrun</code>, <code>BufferTooBig</code>, <code>OutOfWatchSlots</code>,
+<code>InvalidWatchSlot</code>, <code>ClockStretch</code>, and <code>BusStuck { scl_low, sda_low }</code>.</p>
 <p>All enums and structs are behind <code>#[derive_shrink_wrap]</code> with <code>owned(feature = "std")</code> and
-<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>, so owned (<code>*Owned</code>) variants and <code>defmt::Format</code> are
-available by enabling the crate's <code>std</code> / <code>defmt</code> features.</p>
+<code>cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))</code>. Enabling the crate's <code>std</code> or <code>defmt</code> feature makes
+the owned (<code>*Owned</code>) variants or <code>defmt::Format</code> available.</p>
 <h2 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h2>
-<p>Every trait returns <code>I2cError</code> beside the <a href="../../api/errors/#common-errors">common errors</a>
-(unsupported mode or <abbr title="input and output">IO</abbr> level, invalid argument, in use, wrong state, no power, refused, timeout), then what is
-specific to <abbr title="Inter-Integrated Circuit bus">I2C</abbr> and a caller acts on:</p>
+<p>Every trait returns <code>I2cError</code>. Its first variants are the <a href="../../api/errors/#common-errors">common errors</a>:
+unsupported mode or <abbr title="input and output">IO</abbr> level, invalid argument, in use, wrong state, no power, refused, and timeout. Then come the
+errors specific to <abbr title="Inter-Integrated Circuit bus">I2C</abbr> that a caller acts on:</p>
 <table>
 <thead>
 <tr>
@@ -16004,26 +16319,39 @@ enum is unsized, so a newer device's variant reads as <code>Unknown(n)</code> on
 </span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">tick_watches</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span>
 </span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>tests/io_i2c</code> runs a mock server implementing all three traits on <code>ww_device::Server</code> (through
-<code>tests_common::start_device</code>, the same in-process harness <code>tests/credit_sink</code> and <code>tests/streams</code> use), simulating
-a tiny bus of addressable byte registers in a shared <code>Model</code>. The generated client drives it through the real host
-event loop end to end:</p>
-<ul>
-<li><code>i2c_write_read_roundtrip</code>, <code>i2c_nack_and_zero_length</code>, <code>i2c_scan_and_lines</code> - <code>I2c</code> write/read/scan/lines/pullups,
-  and the <code>Nack</code> / <code>CommonError::InvalidArgument</code> (zero length) error paths.</li>
-<li><code>i2c_data_nack_names_op_and_byte</code>, <code>i2c_clock_stretch_timeout</code>, <code>i2c_bus_stuck_until_recovered</code> - where a <code>Nack</code>
-  happened (operation and byte), the stretch timeout and <code>ClockStretch</code>, and a stuck bus reported as <code>BusStuck</code> until
-  <code>i2c_wiggle_clock</code> frees it.</li>
-<li><code>i2c_monitor_records_writes_and_reads</code> - opening <code>I2cMonitor::records</code> turns transactions into <code>I2cRecord</code>s on it.</li>
-<li><code>i2c_watch_always_reports_every_read</code>, <code>i2c_watch_changed_reports_only_on_change</code>,
-  <code>i2c_watch_matches_reports_on_transition_only</code>, <code>i2c_watch_error_reported_once_then_recovery_always_reports</code>,
-  <code>i2c_watch_modify_remove_and_list</code> - the three <code>I2cWatchReport</code> rules, the error-once-then-recovery sequence, and
-  slot management.</li>
-</ul>
-<p>Since nothing drives a real periodic timer in the mock, the test API adds one test-only method,
-<code>tick_watches() -&gt; u8</code>, that runs a single watch-read cycle on demand (applying <code>I2cWatchReport</code> exactly like a
-real firmware's polling loop would) and returns how many watches reported - a real device would call the same
-internal logic from its own timer or event loop instead.</p>
+<p><code>tests/io_i2c</code> runs a mock server that implements all three traits on <code>ww_device::Server</code>. It starts through
+<code>tests_common::start_device</code>, the same in-process harness that <code>tests/credit_sink</code> and <code>tests/streams</code> use. The mock
+simulates a tiny bus of addressable byte registers in a shared <code>Model</code>. The generated client drives it through the
+real host event loop end to end:</p>
+<table>
+<thead>
+<tr>
+<th>Tests</th>
+<th>What they cover</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i2c_write_read_roundtrip</code>, <code>i2c_nack_and_zero_length</code>, <code>i2c_scan_and_lines</code></td>
+<td><code>I2c</code> write, read, scan, lines, and pull-ups; the <code>Nack</code> and <code>CommonError::InvalidArgument</code> (zero length) error paths</td>
+</tr>
+<tr>
+<td><code>i2c_data_nack_names_op_and_byte</code>, <code>i2c_clock_stretch_timeout</code>, <code>i2c_bus_stuck_until_recovered</code></td>
+<td>Where a <code>Nack</code> happened (operation and byte); the stretch timeout and <code>ClockStretch</code>; a stuck bus reported as <code>BusStuck</code> until <code>i2c_wiggle_clock</code> frees it</td>
+</tr>
+<tr>
+<td><code>i2c_monitor_records_writes_and_reads</code></td>
+<td>Opening <code>I2cMonitor::records</code> turns transactions into <code>I2cRecord</code>s on it</td>
+</tr>
+<tr>
+<td><code>i2c_watch_always_reports_every_read</code>, <code>i2c_watch_changed_reports_only_on_change</code>, <code>i2c_watch_matches_reports_on_transition_only</code>, <code>i2c_watch_error_reported_once_then_recovery_always_reports</code>, <code>i2c_watch_modify_remove_and_list</code></td>
+<td>The three <code>I2cWatchReport</code> rules, the error once then recovery sequence, and slot management</td>
+</tr>
+</tbody>
+</table>
+<p>No timer drives the watches in the mock, so the test API adds one test-only method, <code>tick_watches() -&gt; u8</code>. It runs
+one watch-read cycle on demand and returns how many watches reported. A real device runs the same logic from its own
+timer.</p>
 
 
 
@@ -16116,7 +16444,7 @@ internal logic from its own timer or event loop instead.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

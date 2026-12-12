@@ -15022,7 +15022,15 @@ subscriber can time them:</p>
 </tr>
 <tr>
 <td><code>ww_connect_select</code></td>
-<td>a transport finds the device and starts the event loop (USB: the device list)</td>
+<td>a transport finds the device and starts the event loop</td>
+</tr>
+<tr>
+<td><code>ww_connect_scan</code></td>
+<td>within the select stage: USB devices or debug probes are listed and matched</td>
+</tr>
+<tr>
+<td><code>ww_connect_route</code></td>
+<td>within the select stage: the ww hub is asked for the device (feature <code>hub</code>)</td>
 </tr>
 <tr>
 <td><code>ww_connect_link</code></td>
@@ -15031,6 +15039,10 @@ subscriber can time them:</p>
 <tr>
 <td><code>ww_connect_open</code></td>
 <td>within the link stage: the medium is opened (USB: open and claim the interface)</td>
+</tr>
+<tr>
+<td><code>ww_connect_handshake</code></td>
+<td>within the link stage: link setup with the version check</td>
 </tr>
 <tr>
 <td><code>ww_connect_learn</code></td>
@@ -15042,6 +15054,8 @@ subscriber can time them:</p>
 </tr>
 </tbody>
 </table>
+<p>A device's own command line can show them with <code>-v</code>: <code>ConnectUi::show_phases</code> of the crate <code>ww_connect_cli</code> prints each
+phase as it ends.</p>
 <p><code>just connect-bench</code> prints these spans per round, for in-process devices or a blinky board on USB (<code>--transport
 usb</code>). It uses the generated async or blocking <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> or <code>DynClient</code> (<code>--client</code>), and one client or many at once
 (<code>--clients</code>). It runs a new process with an empty cache, then one with the machine's own cache. The first round of
@@ -15146,7 +15160,7 @@ keeps the session alive with pings and ends it with a reason. It also runs the d
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

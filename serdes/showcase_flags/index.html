@@ -3898,6 +3898,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-set-of-enum-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A set of enum variants
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#lengths-at-the-back" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14789,6 +14800,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-set-of-enum-variants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A set of enum variants
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#lengths-at-the-back" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15064,13 +15086,44 @@ and a full one packs its strings back to back:</p>
 </span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">    </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;01 2C 707265 6275696C64 5 3&quot;</span><span class="p">)</span>
 </span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="p">);</span>
 </span></code></pre></div>
+<h2 id="a-set-of-enum-variants">A set of enum variants<a class="headerlink" href="#a-set-of-enum-variants" title="Permanent link">&para;</a></h2>
+<p>An <code>EnumSet&lt;E&gt;</code> from the <code>enumset</code> crate is a set of the variants of a unit-only enum <code>E</code>. The <code>enumset</code> feature of
+shrink_wrap turns it on. On the wire, the set is the <code>UNib32</code> of its bit mask, where bit <code>n</code> is the variant with
+discriminant <code>n</code>. An empty set takes one nibble, and every 3 bits up to the highest variant in the set take one more:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">enum_set!</span><span class="p">(</span><span class="nc">Old</span><span class="p">::</span><span class="nc">A</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">Old</span><span class="p">::</span><span class="nc">C</span><span class="p">);</span><span class="w"> </span><span class="c1">// bits 0 and 2</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">set</span><span class="p">),</span><span class="w"> </span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">UNib32</span><span class="p">(</span><span class="mb">0b101</span><span class="p">)));</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">set</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mh">0x50</span><span class="p">]);</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="nc">EnumSet</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">Old</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">empty</span><span class="p">()),</span><span class="w"> </span><span class="p">[</span><span class="mh">0x00</span><span class="p">]);</span>
+</span></code></pre></div>
+<p>The mask is no longer than a count of variants followed by one bit per variant, for enums of up to 24 variants. For
+example, all 8 bits of an 8-variant set take 3 nibbles as a mask, while a count and 8 bits take 2 nibbles and a byte.
+The mask holds 32 bits, so every discriminant of <code>E</code> is at most 31. An enum with a larger one fails to compile.</p>
+<p>A newer version of <code>E</code> may add variants at the end. An older reader drops the bits it doesn't know and reads the rest,
+which is not an error. To see those bits, read the field as <code>EnumSetWithUnknown&lt;E&gt;</code> instead. It has the same bytes,
+keeps the unknown bits, and writes them back when the value is forwarded. An enum's <code>#[future_version]</code> variant keeps
+a discriminant the reader doesn't know in the same way:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">newer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="fm">enum_set!</span><span class="p">(</span><span class="nc">New</span><span class="p">::</span><span class="nc">A</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">New</span><span class="p">::</span><span class="nc">D</span><span class="p">));</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">read</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">EnumSet</span><span class="o">&lt;</span><span class="nc">Old</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">newer</span><span class="p">),</span><span class="w"> </span><span class="fm">enum_set!</span><span class="p">(</span><span class="nc">Old</span><span class="p">::</span><span class="nc">A</span><span class="p">));</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">kept</span><span class="p">:</span><span class="w"> </span><span class="nc">EnumSetWithUnknown</span><span class="o">&lt;</span><span class="nc">Old</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="o">&amp;</span><span class="n">newer</span><span class="p">);</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">kept</span><span class="p">.</span><span class="n">set</span><span class="p">,</span><span class="w"> </span><span class="fm">enum_set!</span><span class="p">(</span><span class="nc">Old</span><span class="p">::</span><span class="nc">A</span><span class="p">));</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">kept</span><span class="p">.</span><span class="n">unknown</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">kept</span><span class="p">.</span><span class="nf">has_unknown</span><span class="p">());</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c1">// forwarded, the unknown bit goes back on the wire</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">kept</span><span class="p">),</span><span class="w"> </span><span class="n">newer</span><span class="p">);</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="fm">assert_eq!</span><span class="p">(</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">    </span><span class="nf">read</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">EnumSet</span><span class="o">&lt;</span><span class="nc">New</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="nf">bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">kept</span><span class="p">)),</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">    </span><span class="fm">enum_set!</span><span class="p">(</span><span class="nc">New</span><span class="p">::</span><span class="nc">A</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">New</span><span class="p">::</span><span class="nc">D</span><span class="p">)</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="p">);</span>
+</span></code></pre></div>
+<p>Reordering or removing variants changes what a bit means, so both changes break readers of the old version.</p>
 <h2 id="lengths-at-the-back">Lengths at the back<a class="headerlink" href="#lengths-at-the-back" title="Permanent link">&para;</a></h2>
 <p>A value of unfixed size doesn't write its length where it starts. The length goes to the back of the buffer as a
 reversed <code>UNib32</code>, so the writer never needs a size before it has finished writing. Several lengths stack up in
 reverse order, like a queue that you read from the back:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;abc&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;de&quot;</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="c1">// a b c d e, then the lengths of &quot;de&quot; and &quot;abc&quot; as nibbles</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;61 62 63 64 65 23&quot;</span><span class="p">));</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;abc&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;de&quot;</span><span class="p">).</span><span class="nf">to_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1">// a b c d e, then the lengths of &quot;de&quot; and &quot;abc&quot; as nibbles</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="fm">hex!</span><span class="p">(</span><span class="s">&quot;61 62 63 64 65 23&quot;</span><span class="p">));</span>
 </span></code></pre></div>
 <p>The last byte, <code>23</code>, holds two reversed nibbles: the length of <code>"de"</code>, written second, and then the length of <code>"abc"</code>.
 A reader walks the same queue from the back, so it knows where each string ends. See also
@@ -15169,7 +15222,7 @@ A reader walks the same queue from the back, so it knows where each string ends.
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15007,8 +15007,8 @@
 </span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="w">    </span><span class="fm">sink!</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span><span class="w"> </span><span class="nc">StreamChunk</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
 </span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">    </span><span class="sd">/// Starts output now, or waits for [PgConfig::start]. Started before the pattern is complete, it plays what it</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">    </span><span class="sd">/// has while the sink keeps filling, and stops with [PgStatus::Underrun] if the host falls behind.</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">    </span><span class="sd">/// Starts output now, or waits for [`PgConfig::start`]. Started before the pattern is complete, it plays what it</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">    </span><span class="sd">/// has while the sink keeps filling, and stops with [`PgStatus::Underrun`] if the host falls behind.</span>
 </span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">    </span><span class="sd">/// `WrongState`: not configured, or nothing loaded.</span>
 </span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">    </span><span class="cp">#[errors(CommonError(WrongState, Refused))]</span>
 </span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
@@ -15072,7 +15072,7 @@
 </span><span id="__span-2-34"><a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="w">    </span><span class="cp">#[effect(read)]</span>
 </span><span id="__span-2-35"><a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">state</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">WaveformState</span><span class="p">;</span>
 </span><span id="__span-2-36"><a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a>
-</span><span id="__span-2-37"><a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="w">    </span><span class="sd">/// Table of an [Shape::Arbitrary] waveform, raw codes appended in order; `Open` starts a new table, `Close`</span>
+</span><span id="__span-2-37"><a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="w">    </span><span class="sd">/// Table of an [`Shape::Arbitrary`] waveform, raw codes appended in order; `Open` starts a new table, `Close`</span>
 </span><span id="__span-2-38"><a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="w">    </span><span class="sd">/// completes it. The credit is the free table memory.</span>
 </span><span id="__span-2-39"><a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="w">    </span><span class="cp">#[credit]</span>
 </span><span id="__span-2-40"><a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
@@ -15096,7 +15096,7 @@
 <p>Table codes are raw. <code>WgChannelInfo::code_to_volt</code> converts them to volts: a <code>Linear</code>, the same pair that <code>ww_adc</code> uses the other way round.</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>PgCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, PgChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>, <code>rates: MaxLen&lt;RefVec&lt;'i, RateLimit&gt;, MAX_RATE_LIMITS&gt;</code>, <code>memory: u32</code>, <code>raw</code> / <code>transitions: bool</code>, <code>external_start</code> / <code>analyzer_start: bool</code>.</li>
+<li><code>PgCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, PgChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>, <code>rates: MaxLen&lt;RefVec&lt;'i, RateLimit&gt;, MAX_RATE_LIMITS&gt;</code>, <code>memory: Bytes&lt;u32&gt;</code>, <code>raw</code> / <code>transitions: bool</code>, <code>external_start</code> / <code>analyzer_start: bool</code>.</li>
 <li><code>PgChannelInfo&lt;'i&gt;</code> - <code>name</code>, <code>gpio_pin: Option&lt;u8&gt;</code> (the same pin's index in the device's <code>ww_gpio::Bank</code>).</li>
 <li><code>PgConfig&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, u8&gt;, MAX_CHANNELS&gt;</code>, <code>rate: Hertz</code>, <code>repeat: Repeat</code>, <code>idle: u32</code> (bit <code>i</code> is the idle level of <code>channels[i]</code>), <code>start: Start</code>.</li>
 <li><code>Repeat</code> - <code>Once</code>, <code>Times(u32)</code>, <code>Forever</code>.</li>
@@ -15105,9 +15105,9 @@
 <li><code>PgStatus</code> - <code>Idle</code>, <code>Loading { samples: u32 }</code>, <code>Ready</code>, <code>Running { repeat: u32, t_start: Second }</code>, <code>Done { t_start: Second }</code>, <code>Underrun</code>; <code>sized</code>, with a <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>.</li>
 <li><code>PgError</code> - its own <code>NoSuchChannel</code>, beside the <a href="../../api/errors/#common-errors">common errors</a>. It is unsized and <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>, with a <code>unib32</code> discriminant, and <code>PatternGenerator</code> uses it.</li>
 <li><code>WgCapabilities&lt;'i&gt;</code> - <code>channels: MaxLen&lt;RefVec&lt;'i, WgChannelInfo&lt;'i&gt;&gt;, MAX_CHANNELS&gt;</code>.</li>
-<li><code>WgChannelInfo&lt;'i&gt;</code> - <code>name</code>, <code>min</code> / <code>max: Volt</code>, <code>max_freq: Hertz</code>, <code>max_sample_rate: Hertz</code>, <code>bits: u8</code>, <code>table_len: u32</code>, <code>code_to_volt: Linear</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
+<li><code>WgChannelInfo&lt;'i&gt;</code> - <code>name</code>, <code>min</code> / <code>max: Volt</code>, <code>max_freq: Hertz</code>, <code>max_sample_rate: Hertz</code>, <code>resolution: Fixed&lt;Bit, One, u8&gt;</code>, <code>table_len: u32</code>, <code>code_to_volt: Linear</code>, <code>formats: MaxLen&lt;RefVec&lt;'i, SampleFormat&gt;, MAX_FORMATS&gt;</code>.</li>
 <li><code>Waveform</code> - <code>shape: Shape</code>, <code>freq: Hertz</code>, <code>amplitude: Volt</code>, <code>offset: Volt</code>, <code>phase: u16</code> (<code>0..=65535</code> = <code>0..360°</code>).</li>
-<li><code>Shape</code> - <code>Sine</code>, <code>Square { duty: u16 }</code> (<code>0..=65535</code> = <code>0..100%</code>), <code>Triangle</code>, <code>Sawtooth { rising: bool }</code>, <code>Dc</code>, <code>Arbitrary { format: SampleFormat, once: bool }</code>.</li>
+<li><code>Shape</code> - <code>Sine</code>, <code>Square { duty: Duty16 }</code>, <code>Triangle</code>, <code>Sawtooth { rising: bool }</code>, <code>Dc</code>, <code>Arbitrary { format: SampleFormat, once: bool }</code>.</li>
 <li><code>WaveformActual</code> - <code>freq: Hertz</code>, <code>amplitude: Volt</code>, <code>offset: Volt</code>.</li>
 <li><code>WaveformState</code> - <code>Stopped { level: Volt }</code>, <code>Held { waveform: Waveform }</code>, <code>Running { waveform: Waveform, actual: WaveformActual }</code>; <code>sized</code>, with a <code>unib32</code> discriminant.</li>
 <li><code>WgError</code> - its own <code>NoSuchChannel</code>, beside the <a href="../../api/errors/#common-errors">common errors</a>. It is unsized and evolvable, with a <code>unib32</code> discriminant, and <code>WaveformGenerator</code> and <code>WaveformChannel</code> share it.</li>
@@ -15215,7 +15215,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -20,7 +20,7 @@ use tokio::time::Instant;
 use tracing::{Instrument, debug, debug_span, info, warn};
 
 /// Names of the `tracing` spans a connect opens, at debug level, one per step: a subscriber that times them sees where
-/// a connect's time goes (`blinky_connect_bench`).
+/// a connect's time goes (`ww_connect_cli`, `connect_bench`).
 pub mod spans {
     /// The whole connect, [PreparedConnection::connect](super::PreparedConnection::connect) or `connect_blocking()`.
     pub const CONNECT: &str = "ww_connect";

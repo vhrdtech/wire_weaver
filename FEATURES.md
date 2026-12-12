@@ -657,6 +657,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Pointers: [docs](docs/advanced/service_access.md#why-and-for-whom),
   [mounts](docs/advanced/mount_access.md#the-approver-goes-on), `tests/mounts`
   `the_fronts_principal_reaches_the_backends_hook`, `examples/job_queue`.
+- ✅ **SRV-100 A server's tag on every call** — A host that serves one API on several listeners, such as a person's
+  socket and an agent's, tags each server with `Server::tag(ServerTag)`. Every call it serves carries the tag in
+  `CallContext::server` (std only, so a firmware's context keeps its 80 B), and a `MakeBackend` reads it in
+  `Connection::server`: the hook and handlers learn from the transport which listener a client came through, never
+  from the client. Connection ids come from one counter of the process starting at 1, so two servers never share an
+  id and none is `ConnectionId::LOCAL`. Pointers: `tests/host_server` `each_request_carries_its_servers_tag`.
 - 📋 **SRV-90 Other Windows users of a pipe** — A Windows listener takes `PeerPolicy::SameUser` only; `Users` and
   `Any` are `Unsupported`. Done looks like a policy naming accounts and groups by SID, a DACL that grants them read
   and write but not `FILE_CREATE_PIPE_INSTANCE` (`FILE_APPEND_DATA` on a pipe: whoever holds it can add instances of

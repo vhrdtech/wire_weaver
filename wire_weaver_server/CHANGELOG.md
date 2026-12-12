@@ -4,6 +4,7 @@
 
 ### 🚀 Features
 
+- `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
 - `sink` module, `ServesSinks`, `Pumps::sink`, `start_sink`: a sink session run as a pump, read as an item source (CLT-76).
 - `Pumps::add_positioned`, `position` and `positioned`: counted and reliable streams served from a local trait (CLT-77).
 - `Pumps::watch`, `take_changed`, `changed`: streams that mark a pump changed, for observing through a local trait (CLT-58).
@@ -24,6 +25,7 @@
 
 ### 🐛 Fixes
 
+- Connection ids come from one counter of the process, from 1: two servers no longer share ids, nor with `ConnectionId::LOCAL` (SRV-100).
 - A mount slot's API is learned before its presence turns `Up`, so the hook never misses it (SRV-79).
 - Takes `wire_weaver_client` without its default features: `in_process` no longer pulls in USB, so Android builds.
 
@@ -33,6 +35,7 @@
 
 ### ⚠️ Breaking
 
+- `Connection` has a `server` field: a `Connection` built by hand names it, `ServerTag::NONE` for none (SRV-100).
 - A path below a slot whose API isn't learned has no items; it was the slot's `api` as last step (SRV-79).
 - `mount::Forwarder::forward` takes the handler's `cx.call()`: the backend is told which client called (SRV-79).
 - `Authorize`, `Denied` and `Resource` are `wire_weaver::authorize`'s, re-exported here (SRV-72): `check` returns a `Verdict` (`Result<(), Denied>` converts with `.into()`), a closure becomes a hook through `from_fn(..)`, and `Resource::items` is a slice of `Step` (name, id, index, effects, meta) instead of `(&ApiItemOwned, Option<u32>)`; `resource.api` with `item_chain(path)` still gives the items' model.

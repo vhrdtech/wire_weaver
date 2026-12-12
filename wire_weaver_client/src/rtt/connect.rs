@@ -6,6 +6,7 @@ use super::event_loop::RttHandle;
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Selected;
+use crate::selection::{OnlyMatch, only_match};
 
 /// [try_connect] for `connect()`: through the ww hub when the hub holds the probe's device, or its direct holder
 /// hands it over (CLT-43; [HubMode](crate::hub::HubMode), without the open counter).
@@ -54,13 +55,7 @@ fn rtt_target(c: &ValidatedConfig) -> Result<(String, Option<u32>), anyhow::Erro
     }
 }
 
-#[allow(
-    clippy::type_complexity,
-    reason = "a named alias would hide the shape without making it clearer"
-)]
-fn select(
-    c: &ValidatedConfig,
-) -> Result<Result<(DebugProbeInfo, crate::DeviceInfo), Vec<crate::DeviceInfo>>, anyhow::Error> {
+fn select(c: &ValidatedConfig) -> Result<OnlyMatch<DebugProbeInfo>, anyhow::Error> {
     rtt_target(c)?;
     Ok(select_matching(c, Lister::new().list_all())?)
 }
@@ -117,14 +112,10 @@ fn start(
 /// Only VID:PID and serial number filters after the RTT piece are applied, to the probe itself. The ones before it
 /// describe the device behind the probe (e.g., a config made by its driver crate, with the device's USB VID:PID),
 /// which is not known before connecting. Device API is checked during link setup anyway.
-#[allow(
-    clippy::type_complexity,
-    reason = "a named alias would hide the shape without making it clearer"
-)]
 fn select_matching(
     c: &ValidatedConfig,
     probes: Vec<DebugProbeInfo>,
-) -> Result<Result<(DebugProbeInfo, crate::DeviceInfo), Vec<crate::DeviceInfo>>, crate::Error> {
+) -> Result<OnlyMatch<DebugProbeInfo>, crate::Error> {
     let after_rtt = c
         .pieces
         .iter()
@@ -149,27 +140,13 @@ fn select_matching(
         })
         .cloned()
         .collect();
-    let mut matching = vec![];
-    let mut unmatched = vec![];
-    for probe in probes {
+    let found = probes.into_iter().map(|probe| {
         let info = crate::DeviceInfo::from(&probe);
+        (probe, info)
+    });
+    only_match(found, |probe, info| {
         let vid_pid_ok =
             vid_pid.is_empty() || vid_pid.contains(&(probe.vendor_id, probe.product_id));
-        if vid_pid_ok && info.is_matching(&serial) {
-            matching.push((probe, info));
-        } else {
-            unmatched.push(info);
-        }
-    }
-    if let Some(matched) = matching.pop() {
-        if matching.is_empty() {
-            Ok(Ok(matched))
-        } else {
-            let mut devices = vec![matched.1];
-            devices.extend(matching.drain(..).map(|(_, info)| info));
-            Err(crate::Error::AmbiguousDeviceChoice(devices))
-        }
-    } else {
-        Ok(Err(unmatched))
-    }
+        vid_pid_ok && info.is_matching(&serial)
+    })
 }

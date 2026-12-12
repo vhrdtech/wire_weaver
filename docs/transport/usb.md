@@ -14,7 +14,7 @@ there is no libusb to ship either.
 
 ## Host side
 
-USB is the default feature of `wire_weaver_client`. A generated [[client]] connects to the first device that matches its
+USB is the default feature of `wire_weaver_client`. A generated [[client]] connects to the only device that matches its
 default filter, or to the one picked with a config closure:
 
 ```rust
@@ -26,6 +26,10 @@ A filter selects devices by VID:PID or by physical port (`usb_port_chain`, survi
 select by serial string, by the name a user gave the device (`user_label_eq`), by API (`implements_api`), or just "any
 WireWeaver device" (`.usb()`). The host reads all of these from [[string descriptors|string descriptor]], so it doesn't have to
 open a device to know what it is.
+
+A generated client also looks at the API name. A device that reports another API never counts, even with the same
+VID:PID. When several devices match, the connect fails with `Error::AmbiguousDeviceChoice`, which holds all of them.
+The program can let its user choose one and connect again with `ClientConfig::only(&device)`.
 
 `ww list` shows every connected device with its API (install the CLI with
 `cargo install --git https://github.com/vhrdtech/ww_tools ww`):

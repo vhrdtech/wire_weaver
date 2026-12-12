@@ -122,7 +122,7 @@ impl ClientApi {
         crate_id: &str,
         device_wire: Option<WireVersion>,
     ) -> Option<ClientApi> {
-        if self.is_dynamic() || self.wire.is_none() {
+        if self.talks_to_any() {
             return Some(ClientApi {
                 other_lines: Vec::new(),
                 ..self.clone()
@@ -145,9 +145,27 @@ impl ClientApi {
             })
     }
 
+    /// Whether a device reporting the API crate `crate_id` is one of this client's, whatever its version. A dynamic
+    /// client takes every device.
+    pub(crate) fn is_api(&self, crate_id: &str) -> bool {
+        self.talks_to_any() || self.version.crate_id == crate_id
+    }
+
+    fn talks_to_any(&self) -> bool {
+        self.is_dynamic() || self.wire.is_none()
+    }
+
     /// No generated client: link setup checks nothing.
     pub fn is_dynamic(&self) -> bool {
         self.version.crate_id.is_empty()
+    }
+}
+
+/// A device that reports no API id may run the client's: link setup finds out.
+fn runs_client_api(client: Option<&ClientApi>, device: &DeviceInfo) -> bool {
+    match (client, &device.api) {
+        (Some(client), Some(api)) => client.is_api(&api.gid),
+        _ => true,
     }
 }
 
@@ -589,9 +607,41 @@ impl ClientConfig {
     }
 
     /// Whether the device passes all filters of this config (serial, label, product, API, VID:PID, etc.).
-    /// Filters of the same kind are alternatives, filters of different kinds are all required.
+    /// Filters of the same kind are alternatives, filters of different kinds are all required. A device that reports
+    /// another API than the config's generated client ([Self::client_version]) never matches.
     pub fn matches(&self, device: &DeviceInfo) -> bool {
-        device.is_matching(&self.pieces)
+        device.is_matching(&self.pieces) && runs_client_api(self.client_version.as_deref(), device)
+    }
+
+    /// Narrows this config to `device`, e.g. the one chosen from
+    /// [Error::AmbiguousDeviceChoice](crate::Error::AmbiguousDeviceChoice).
+    ///
+    /// A USB device is named by its port, which tells apart boards with the same serial number or none, and replaces
+    /// the ports named before. A debug probe is named by its serial number; one without a serial changes nothing.
+    pub fn only(self, device: &DeviceInfo) -> Self {
+        let mut f = self;
+        if let Some(usb) = &device.usb {
+            f.pieces
+                .retain(|p| !matches!(p, ConfigPiece::UsbPath { .. }));
+            return f.usb_port_chain(usb.bus_id.clone(), usb.port_chain.clone());
+        }
+        let rtt = f
+            .pieces
+            .iter()
+            .rposition(|p| matches!(p, ConfigPiece::Rtt { .. }));
+        if let (Some(rtt), Some(serial)) = (rtt, device.serials.first()) {
+            // the filters before the RTT piece describe the device behind the probe
+            let mut of_probe = f.pieces.split_off(rtt + 1);
+            of_probe.retain(|p| {
+                !matches!(
+                    p,
+                    ConfigPiece::SerialEq { .. } | ConfigPiece::SerialContains { .. }
+                )
+            });
+            f.pieces.append(&mut of_probe);
+            return f.serial_eq(serial.clone());
+        }
+        f
     }
 
     /// Set connection priority list when multiple options are available, e.g., "net>usb>ipc"
@@ -1277,13 +1327,38 @@ impl ValidatedConfig {
         )
     }
 
+    /// Whether a connected USB device is one this config means. Without an explicit VID:PID or path, only a device
+    /// reporting a WireWeaver API id is.
+    #[cfg(feature = "usb")]
+    pub(crate) fn selects_usb(&self, device: &DeviceInfo) -> bool {
+        let by_location = self.pieces.iter().any(|p| {
+            matches!(
+                p,
+                ConfigPiece::UsbVidPid { .. } | ConfigPiece::UsbPath { .. }
+            )
+        });
+        (by_location || device.api.is_some())
+            && device.is_matching(&self.pieces)
+            && runs_client_api(Some(&self.client_version), device)
+    }
+
+    /// The API a USB device has to report for the generated client, when no filter names it already.
+    fn describe_client_api(&self) -> Option<String> {
+        let client = &self.client_version;
+        let named = self.pieces.iter().any(|p| {
+            matches!(p, ConfigPiece::ImplementsApi { api_gid, .. } if *api_gid == client.version.crate_id)
+        });
+        (self.is_usb() && !client.talks_to_any() && !named)
+            .then(|| format!("API = {}", client.version.crate_id))
+    }
+
     /// Human-readable device filters (serial, label, product, API, VID:PID, etc.), for error messages.
     pub(crate) fn describe_filters(&self) -> Vec<String> {
         // filters after RTT pick the probe
         let mut after_rtt = false;
-        self.pieces
-            .iter()
-            .filter_map(|p| {
+        self.describe_client_api()
+            .into_iter()
+            .chain(self.pieces.iter().filter_map(|p| {
                 let probe = match after_rtt {
                     true => "probe ",
                     false => "",
@@ -1334,7 +1409,7 @@ impl ValidatedConfig {
                             _ => return None,
                         },
                 )
-            })
+            }))
             .collect()
     }
 

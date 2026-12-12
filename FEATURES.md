@@ -1071,6 +1071,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
   path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
   [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
+- ✅ **CLT-94 A device chosen by its API** · `v0.5` — A generated client takes only a USB device that reports its API,
+  whatever else has the same VID:PID. Several matches are `Error::AmbiguousDeviceChoice` with each device once, and
+  `ClientConfig::only` connects to the one a program's user chose. Pointers: `wire_weaver_client` `selection.rs`,
+  [USB](docs/transport/usb.md#host-side).
 - ✅ **CLT-93 Typed common-error details in every client** · `v0.5` — The dynamic client, `ww call`, Python and a
   multi-request's items print a typed detail's doc line, decoded with the device bundle's (or a mounted bundle's)
   detail type; `wire_weaver::call::CallError` carries the rendered text (`CommonCall`). `ww api tree` names the

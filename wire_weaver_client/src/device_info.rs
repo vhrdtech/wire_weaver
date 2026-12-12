@@ -7,7 +7,7 @@ use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 use crate::config::{ConfigPiece, ConfigPieceDiscriminants};
 
 /// Device information available without opening it (e.g., from USB string descriptors).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct DeviceInfo {
     /// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.
     pub location: String,
@@ -31,7 +31,15 @@ pub struct UsbLocation {
     pub pid: u16,
 }
 
-#[derive(Debug)]
+impl UsbLocation {
+    /// Bus and port chain, `003-1.2`, as `ww --usb-path` takes it.
+    pub fn path(&self) -> String {
+        let ports: Vec<String> = self.port_chain.iter().map(u8::to_string).collect();
+        format!("{}-{}", self.bus_id, ports.join("."))
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct ApiInfo {
     /// API crate name
     pub gid: String,
@@ -243,20 +251,14 @@ impl From<&nusb::DeviceInfo> for DeviceInfo {
             .filter_map(|i| i.interface_string())
             .chain(info.product_string())
             .find_map(wire_weaver::api_id::parse);
-        let port_chain = info
-            .port_chain()
-            .iter()
-            .map(|p| p.to_string())
-            .collect::<Vec<_>>()
-            .join(".");
+        let usb = UsbLocation {
+            bus_id: info.bus_id().to_string(),
+            port_chain: info.port_chain().to_vec(),
+            vid: info.vendor_id(),
+            pid: info.product_id(),
+        };
         DeviceInfo {
-            location: format!(
-                "usb {}-{} {:04x}:{:04x}",
-                info.bus_id(),
-                port_chain,
-                info.vendor_id(),
-                info.product_id()
-            ),
+            location: format!("usb {} {:04x}:{:04x}", usb.path(), usb.vid, usb.pid),
             manufacturer,
             product,
             serials: vec![raw_serial],
@@ -265,12 +267,7 @@ impl From<&nusb::DeviceInfo> for DeviceInfo {
                 .unwrap_or_default()
                 .to_string(),
             api: api_id.as_ref().map(ApiInfo::from_api_id),
-            usb: Some(UsbLocation {
-                bus_id: info.bus_id().to_string(),
-                port_chain: info.port_chain().to_vec(),
-                vid: info.vendor_id(),
-                pid: info.product_id(),
-            }),
+            usb: Some(usb),
         }
     }
 }

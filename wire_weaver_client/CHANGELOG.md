@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- A generated client takes only a USB device of its API: one reporting another API no longer matches by VID:PID (CLT-94).
 - Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).
 - A common error arrives as `Error::Common` and `CallError::Common(CommonReply)`, not `RemoteError`; `ClientLine` has a `detail` field (API-80).
 - `common()` gives `RawCommonErrorOwned`; `typed::<D>()` decodes a typed detail (SRV-98).
@@ -17,6 +18,7 @@
 
 ### Fixes
 
+- `Error::AmbiguousDeviceChoice` lists each device once in the order found: serial, label, API and version, USB path (CLT-94).
 - `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - A stream's or sink's `close` and other sidebands queued on the device behind a long call are no longer cancelled (SRV-47).
 - The dynamic client and Python resume a reliable stream whose function returns a `Result`: it no longer ends as closed (API-31).
@@ -34,6 +36,7 @@
 
 ### Features
 
+- `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).
 - Module `untrusted` (`escape`, `Untrusted`), moved from `ww_plugin`, which re-exports it: escapes device strings for a terminal (CLT-94).
 - The dynamic client decodes a common error's detail with the device bundle's `detail` type: `DetailRenderer::from_bundle`, `CommonReply::decode_detail`, `DetailValue` (CLT-93).
 - `DetailRenderer`, `ClientConfig::detail_renderer`: `Display` of a common error prints its typed detail's doc line (API-80).

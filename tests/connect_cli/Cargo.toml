@@ -1,0 +1,22 @@
+[package]
+name = "connect_cli"
+version = "0.1.0"
+description = "A command line that connects to one of three made-up devices through ww_connect_cli, and its tests at a terminal"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+wire_weaver_client.workspace = true
+ww_connect_cli.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["pty"] }
+
+[lints]
+workspace = true

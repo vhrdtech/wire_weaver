@@ -4,6 +4,8 @@
 [![crates.io](https://img.shields.io/crates/v/ww_quantity)](https://crates.io/crates/ww_quantity)
 [![docs.rs](https://img.shields.io/docsrs/ww_quantity)](https://docs.rs/ww_quantity)
 [![spirit level](.github/spl-badge.svg)](https://spl.vhrd.tech/tiers/big/)
+[![crates.io](https://img.shields.io/crates/v/ww_connect_cli)](https://crates.io/crates/ww_connect_cli)
+[![docs.rs](https://img.shields.io/docsrs/ww_connect_cli)](https://docs.rs/ww_connect_cli)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate's layer from `layers.toml` and the description from its `Cargo.toml`. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails `spl check`. [Architecture](https://ww.vhrd.tech/architecture/) groups the crates by what they do.
 
@@ -89,6 +91,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`conformance`](tests/conformance) | runtime | Wire-format conformance matrix (TEST-23): every case of corpus.json through every consumer. |
 | [`conformance_api`](tests/conformance_api) | runtime | Types of the wire-format conformance matrix (TEST-23), one property per case type. |
 | [`conformance_py`](tests/conformance_py) | runtime | The conformance matrix's Python consumer (TEST-23): wire_weaver_py as an extension module, built by maturin. |
+| [`connect_cli`](tests/connect_cli) | runtime | A command line that connects to one of three made-up devices through ww_connect_cli, and its tests at a terminal |
 | [`console`](examples/console) | runtime | The console example: a simulated device whose shell output goes out as a compressed counted stream, and its host side |
 | [`console_api`](examples/console_api) | runtime | API of the console example: a shell's text output sent as a counted stream, compressed by the device |
 | [`consts`](tests/consts) | runtime | Tests const items (API-36): served from the server's consts impl, read by clients once per connection |
@@ -264,6 +267,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
+| [`ww_connect_cli`](ww_connect_cli) | runtime | Connecting from a command line: a spinner, a list to choose one of several devices from, the time of each phase |
 | [`ww_device`](ww_device) | runtime | WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc (feature model: a host's run-time mount module, with alloc) |
 | [`ww_dns_sd`](ww_dns_sd) | runtime | Announces WireWeaver WebSocket servers on the LAN over DNS-SD as _wireweaver._tcp |
 | [`ww_framer`](ww_framer) | runtime | Packs many small WireWeaver messages into one packet or splits a big one across several |

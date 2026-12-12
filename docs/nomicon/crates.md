@@ -66,6 +66,7 @@ These crates run on a computer. A host can be a [[client]] of a device, a [[serv
 | `wire_weaver_py` | The Python module: talks to any device, with its API built at run time from introspection data. |
 | `wire_weaver_cli` | The generic `ww` commands and the registry a binary assembles them with. |
 | `ww_plugin` | What an executable `ww` plugin (`ww-NAME`) needs. |
+| `ww_connect_cli` | What the command line of a device shows while it connects: a spinner, a list of devices to choose from, the time of each phase. |
 | `stm32_dfu_host` | A host for the STM32 system bootloader's USB DFU. |
 | `shrink_wrap_c` | Builds the C runtime of the wire format and checks it against the Rust crate. |
 | `wire_weaver_tool` | The egui viewer, described in [The viewer](../dev_tool.md). |

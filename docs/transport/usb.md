@@ -29,7 +29,8 @@ open a device to know what it is.
 
 A generated client also looks at the API name. A device that reports another API never counts, even with the same
 VID:PID. When several devices match, the connect fails with `Error::AmbiguousDeviceChoice`, which holds all of them.
-The program can let its user choose one and connect again with `ClientConfig::only(&device)`.
+The program can let its user choose one and connect again with `ClientConfig::only(&device)`. The crate
+`ww_connect_cli` does that for a command line: it shows a list at a terminal, and elsewhere names the flag to use.
 
 `ww list` shows every connected device with its API (install the CLI with
 `cargo install --git https://github.com/vhrdtech/ww_tools ww`):

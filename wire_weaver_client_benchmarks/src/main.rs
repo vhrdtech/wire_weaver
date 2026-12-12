@@ -17,7 +17,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use wire_weaver_client::{ClientConfig, DynClient};
-use wire_weaver_client_benchmarks::{StepTimes, sim, table};
+use wire_weaver_client_benchmarks::{sim, step_times, table};
 
 /// Times the steps of a connect to blinky devices, in-process or on USB, cold and warm.
 #[derive(Parser, Clone)]
@@ -134,7 +134,7 @@ fn run_here(args: &Args) -> Result<()> {
     if args.transport == Transport::Usb && args.clients != 1 {
         bail!("one USB device: --clients 1");
     }
-    let (step_times, steps) = StepTimes::new();
+    let (step_times, steps) = step_times();
     tracing_subscriber::registry()
         .with(step_times)
         .with(tracing_subscriber::fmt::layer().with_filter(LevelFilter::WARN))

@@ -58,6 +58,9 @@ subscriber can time them:
 | `ww_connect_learn`      | the device's API: introspection data unless the client has it, the API match       |
 | `ww_connect_introspect` | within the learn stage: introspection data from the cache or the device             |
 
+A device's own command line can show them with `-v`: `ConnectUi::show_phases` of the crate `ww_connect_cli` prints each
+phase as it ends.
+
 `just connect-bench` prints these spans per round, for in-process devices or a blinky board on USB (`--transport
 usb`). It uses the generated async or blocking [[client]] or `DynClient` (`--client`), and one client or many at once
 (`--clients`). It runs a new process with an empty cache, then one with the machine's own cache. The first round of

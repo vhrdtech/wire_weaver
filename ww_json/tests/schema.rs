@@ -258,3 +258,26 @@ fn scaled_schemas_follow_the_codec() {
     // the structural form has no schema
     assert!(Codec::new(b).raw().type_schema(ty).is_err());
 }
+
+#[test]
+fn clock_schemas_follow_the_codec() {
+    let b = quantities();
+    let clock = Codec::new(b).clock();
+    let schema = |codec: &Codec, name: &str| codec.type_schema(property(b, name)).unwrap();
+    let uptime = schema(&clock, "uptime");
+    assert_eq!(uptime["x-clock"], true);
+    let description = uptime["description"].as_str().unwrap();
+    assert!(
+        description.contains("Written as clock text"),
+        "{description}"
+    );
+    // the default codec's schema has no mark, nor one of another unit
+    assert_eq!(schema(&Codec::new(b), "uptime").get("x-clock"), None);
+    assert_eq!(schema(&clock, "voltage").get("x-clock"), None);
+    // what the clock codec writes validates against its schema
+    let ty = property(b, "uptime");
+    let value = clock.from_json(&json!("3:31:15.25"), ty).unwrap();
+    validator(&uptime)
+        .validate(&clock.to_json(&value, ty).unwrap())
+        .unwrap();
+}

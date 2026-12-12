@@ -1665,8 +1665,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   (`bundles`, `a_device_bundle_is_found_by_hash_through_the_chain`, `the_crates_checked_bundles_are_kept`).
   [Introspection data](docs/api/introspection.md#api-hashes-and-the-cache).
 - ✅ **INT-25 Clock text for times** — A quantity of seconds in `ww_json` reads `3:31:15`, `3:31:15.250` and `31:15`
-  exactly into its scale (a fraction the scale cannot hold is refused, never rounded) and `ww_json::clock_text` writes
-  it; the schema says the forms. Tests `ww_json` (`quantities`, `schema`); [JSON and TOML for any
+  exactly into its scale (a fraction the scale cannot hold is refused, never rounded); `ww_json::clock_text` writes
+  it, and so does a codec made with `Codec::clock()` for every time it writes; the schema says the forms. Tests `ww_json` (`quantities`, `schema`); [JSON and TOML for any
   API](docs/api/json.md#clock-text).
 - 📋 **INT-23 Bundles from the firmware ELF** — The build keeps the bundle in a non-allocated `.ww_self` section of the
   ELF; `ww api bundle add ELF` and `ww api bundle keep` put it into the cache or a crate's `api_snapshots/bundles/`.

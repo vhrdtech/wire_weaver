@@ -164,6 +164,8 @@ struct Builder<'a> {
     bundle: &'a ApiBundleOwned,
     /// Quantities written in the largest prefix that keeps them exact ([Codec::scaled]).
     scaled: bool,
+    /// Quantities of seconds written as clock text ([Codec::clock]).
+    clock: bool,
     defs: Map<String, J>,
     /// `type_idx` -> its key in `$defs`.
     keys: std::collections::HashMap<u32, String>,
@@ -180,6 +182,7 @@ impl<'a> Builder<'a> {
         Ok(Builder {
             bundle: codec.bundle(),
             scaled: codec.is_scaled(),
+            clock: codec.is_clock(),
             defs: Map::new(),
             keys: Default::default(),
         })
@@ -339,10 +342,13 @@ impl<'a> Builder<'a> {
                 "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.{}",
                 fixed.unit.name(),
                 fixed.storage.name(),
-                clock_note(&fixed.unit.symbol()),
+                self.clock_note(&fixed.unit.symbol()),
             );
             if example.is_some() {
                 schema.insert("x-scaled".into(), true.into());
+            }
+            if self.writes_clock(&fixed.unit.symbol()) {
+                schema.insert("x-clock".into(), true.into());
             }
             if let Some(min) = &bounds.min {
                 schema.insert("x-min".into(), show(min).into());
@@ -358,17 +364,27 @@ impl<'a> Builder<'a> {
         }
         if let Some(unit) = unit_of(ty, bundle) {
             let symbol = unit.symbol();
-            return Ok(Some(json!({
+            let mut schema = json!({
                 "type": "string",
-                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. A plain number is in {symbol} itself.{}", unit.name(), clock_note(&symbol)),
+                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. A plain number is in {symbol} itself.{}", unit.name(), self.clock_note(&symbol)),
                 "x-quantity": "quantity",
                 "x-unit": symbol,
-            })));
+            });
+            if self.writes_clock(&symbol) {
+                schema["x-clock"] = true.into();
+            }
+            return Ok(Some(schema));
         }
         if is_any_quantity(ty, bundle) {
+            let clock = match self.clock {
+                true => {
+                    " A whole number of nanoseconds or coarser in seconds is written as clock text (`3:31:15.25`)."
+                }
+                false => "",
+            };
             return Ok(Some(json!({
                 "type": "string",
-                "description": "A quantity with the unit it is in, written as text with its unit symbol: `3.3 V`, `5 mA`. A plain number has no unit and is not accepted.",
+                "description": format!("A quantity with the unit it is in, written as text with its unit symbol: `3.3 V`, `5 mA`.{clock} A plain number has no unit and is not accepted."),
                 "x-quantity": "any",
                 "x-unit": "any",
             })));
@@ -774,11 +790,22 @@ fn int_schema(min: i128, max: i128) -> J {
     })
 }
 
-/// What a quantity of seconds also reads (INT-25): clock text.
-fn clock_note(symbol: &str) -> String {
-    match symbol == "s" {
-        true => format!(" Clock text is accepted: {}.", crate::clock::FORMS),
-        false => String::new(),
+impl Builder<'_> {
+    /// What a quantity of seconds also reads (INT-25), and writes with [Codec::clock]: clock text.
+    fn clock_note(&self, symbol: &str) -> String {
+        match (symbol == "s", self.clock) {
+            (false, _) => String::new(),
+            (true, false) => format!(" Clock text is accepted: {}.", crate::clock::FORMS),
+            (true, true) => format!(
+                " Written as clock text, `H:MM:SS` with the fraction where there is one (`3:31:15.25`), where the value is a whole number of nanoseconds; accepted as clock text too: {}.",
+                crate::clock::FORMS
+            ),
+        }
+    }
+
+    /// Whether a quantity in `symbol` is written as clock text.
+    fn writes_clock(&self, symbol: &str) -> bool {
+        self.clock && symbol == "s"
     }
 }
 

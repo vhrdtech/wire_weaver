@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - `ww_json` reads and writes clock text (`3:31:15`) for a quantity of seconds (INT-25); see `ww_json`.
+- `ww_json::Codec::clock()` writes every quantity of seconds as clock text, its schemas say so (INT-25); see `ww_json`.
 - A host tags each server and every call carries the tag; connection ids are unique in the process (SRV-100); see `wire_weaver_server`, `wire_weaver`.
 - The dynamic client, `ww`, Python, multi-request items and local traits show a typed common-error detail (CLT-93); see `wire_weaver_client`, `wire_weaver`, `ww_self`.
 - The book's "Typed details" section and `just detail-budget`: a typed detail takes 96 to 144 B more flash than a text, the same stack (DOC-24); see `ww_client_server`, `wire_weaver_core`.

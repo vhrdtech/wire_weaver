@@ -107,7 +107,9 @@ A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i
 
 A quantity of seconds also reads `H:MM:SS`, `H:MM:SS.fff` (any number of decimals) and `MM:SS`: `"3:31:15"` is 12675 s and `"3:31:15.250"` is 12675.25 s. Minutes and seconds are 00 to 59, hours are not limited, and a leading `-` is a negative time. The text becomes exact decimal seconds and converts into the stored scale like any other input, so a fraction the scale cannot hold is an error, never rounded: `"0:00:01.0005"` into a `Fixed<Second, Milli, u16>` is refused. Other units do not read clock text. The schema's description of a quantity of seconds lists the forms.
 
-`ww_json::clock_text(&value, ty, bundle)` writes the same text on request, for a consumer that shows it beside the exact value: `Some("3:31:15.25")` for 12675.25 s, `None` for a value that is not a whole number of nanoseconds, or not a time. The codec's own output stays the exact text (`"12675250000 µs"`).
+`ww_json::clock_text(&value, ty, bundle)` writes the same text on request, for a consumer that shows it beside the exact value: `Some("3:31:15.25")` for 12675.25 s, `None` for a value that is not a whole number of nanoseconds, or not a time. The default codec's output stays the exact text in the stored unit (`"12675250000 µs"`).
+
+`Codec::new(bundle).clock()` writes every quantity of seconds that has clock text as clock text, for a reader who thinks in times, a person or a language model: `"3:31:15.25"`. Clock text down to the nanosecond is exact, so what it writes reads back into the same value with any codec. A time with no clock text (a float, a fraction below a nanosecond) and every other quantity is written as before, in the largest exact prefix if `.scaled()` is set too. The schemas of such a codec say so in the description and mark the quantity `"x-clock": true`.
 
 ### Scaled output
 

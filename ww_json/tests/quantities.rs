@@ -469,3 +469,50 @@ fn clock_text_is_written_on_request() {
         bytes(micros(12_675_250_000))
     );
 }
+
+#[test]
+fn the_clock_codec_writes_times_as_clock_text() {
+    let bundle = quantities();
+    let codec = Codec::new(bundle).clock();
+    let micros = |us: u64| Fixed::<Second, Micro, u64>::new(us);
+    let written = |name: &str, bytes: Vec<u8>| {
+        let ty = property(bundle, name);
+        let value = ValueOwned::des_shrink_wrap_dyn(&bytes, ty, bundle).unwrap();
+        let json = codec.to_json(&value, ty).unwrap();
+        // what it writes reads back into the same bytes, with the clock codec and without
+        for back in [
+            codec.from_json(&json, ty).unwrap(),
+            Codec::new(bundle).from_json(&json, ty).unwrap(),
+        ] {
+            assert_eq!(
+                back.ser_shrink_wrap_dyn(ty, bundle).unwrap(),
+                bytes,
+                "{name}: {json}"
+            );
+        }
+        json
+    };
+    assert_eq!(
+        written("uptime", bytes(micros(12_675_250_000))),
+        json!("3:31:15.25")
+    );
+    assert_eq!(written("uptime", bytes(micros(0))), json!("0:00:00"));
+    assert_eq!(
+        written("timeout", bytes(Fixed::<Second, Milli, u16>::new(65_001))),
+        json!("0:01:05.001")
+    );
+    // other quantities as before, scaled where that is set too
+    assert_eq!(
+        written("voltage", bytes(Volt::milli(3300i32))),
+        json!("3300 mV")
+    );
+    let both = Codec::new(bundle).clock().scaled();
+    let ty = property(bundle, "power");
+    let value = Codec::new(bundle).from_json(&json!("-2.5 mW"), ty).unwrap();
+    assert_eq!(both.to_json(&value, ty).unwrap(), json!("-2.5 mW"));
+    let ty = property(bundle, "uptime");
+    let value = ValueOwned::des_shrink_wrap_dyn(&bytes(micros(1_500)), ty, bundle).unwrap();
+    assert_eq!(both.to_json(&value, ty).unwrap(), json!("0:00:00.0015"));
+    // the default codec is unchanged
+    assert_eq!(to_json(&value, ty, bundle).unwrap(), json!("1500 µs"));
+}

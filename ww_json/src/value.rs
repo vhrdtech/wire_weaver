@@ -59,6 +59,7 @@ pub struct Codec<'a> {
     root: &'a str,
     raw: bool,
     scaled: bool,
+    clock: bool,
 }
 
 impl<'a> Codec<'a> {
@@ -69,6 +70,7 @@ impl<'a> Codec<'a> {
             root: "value",
             raw: false,
             scaled: false,
+            clock: false,
         }
     }
 
@@ -87,6 +89,16 @@ impl<'a> Codec<'a> {
     /// scaled codec ([Codec::type_schema]) say so.
     pub fn scaled(mut self) -> Self {
         self.scaled = true;
+        self
+    }
+
+    /// Quantities of seconds written as clock text ([clock_text_of](crate::clock_text_of)): `"3:31:15.25"` for
+    /// 12 675 250 000 ns, where a person or an agent reads a time. A quantity with no exact clock text (a float, a
+    /// fraction below a nanosecond) and every other quantity is written as before, [scaled](Codec::scaled) if that is
+    /// set. Input reads clock text with or without this, so what this writes reads back into the same value. The
+    /// schemas of such a codec ([Codec::type_schema]) say so.
+    pub fn clock(mut self) -> Self {
+        self.clock = true;
         self
     }
 
@@ -152,6 +164,7 @@ impl<'a> Codec<'a> {
             path: self.path(),
             raw: self.raw,
             scaled: self.scaled,
+            clock: self.clock,
             form,
         }
     }
@@ -216,6 +229,11 @@ impl<'a> Codec<'a> {
     /// Whether quantities are written in the largest prefix that keeps them exact.
     pub(crate) fn is_scaled(&self) -> bool {
         self.scaled
+    }
+
+    /// Whether quantities of seconds are written as clock text.
+    pub(crate) fn is_clock(&self) -> bool {
+        self.clock
     }
 
     /// The path errors start with.
@@ -299,6 +317,7 @@ struct Ser<'a> {
     path: JsonPath,
     raw: bool,
     scaled: bool,
+    clock: bool,
     form: Form,
 }
 
@@ -329,7 +348,7 @@ impl Ser<'_> {
             .map_err(|e| self.err(ErrorKind::Model(format!("{e:#}"))))?;
         if !self.raw && quantity_type(ty, bundle) {
             if let Some(q) = DynQuantity::from_value(value, ty, bundle) {
-                return Ok(quantity_doc(&q, self.scaled));
+                return Ok(quantity_doc(&q, self.scaled, self.clock));
             }
             return Err(self.err(ErrorKind::Quantity(format!(
                 "{value:?} is no value of {}",
@@ -488,11 +507,14 @@ impl Ser<'_> {
     }
 }
 
-/// A quantity as text, `scaled` in the largest prefix that keeps it exact, a value that is no finite number as the
-/// plain number (`"NaN"`).
-fn quantity_doc(q: &DynQuantity, scaled: bool) -> Doc {
+/// A quantity as text: as `clock` text where it is a time that has one, else `scaled` in the largest prefix that
+/// keeps it exact; a value that is no finite number as the plain number (`"NaN"`).
+fn quantity_doc(q: &DynQuantity, scaled: bool, clock: bool) -> Doc {
     if q.origin.is_none() && q.value.is_float() && !q.value.to_f64().is_finite() {
         return numeric_doc(&q.value).unwrap_or(Doc::Null);
+    }
+    if let Some(text) = clock.then(|| crate::clock_text_of(q)).flatten() {
+        return Doc::String(text);
     }
     Doc::String(match scaled {
         true => q.scaled(),

@@ -54,6 +54,10 @@ fn ty_def_inner(
     match ty {
         TypeOwned::Bool => Ok(quote! { bool }),
         TypeOwned::Char => Ok(quote! { char }),
+        TypeOwned::EnumSet(item_ty) => {
+            let item_ty = ty_def_inner(api_bundle, item_ty, alloc, ty_pos, None)?;
+            Ok(quote! { wire_weaver::shrink_wrap::enum_set::EnumSet #maybe_turbofish <#item_ty> })
+        }
         TypeOwned::NumericAny(numeric_any) => ty_def_numeric_any(numeric_any),
         TypeOwned::OutOfLine { type_idx } => {
             let (ty, crate_idx) = api_bundle.get_ty(type_idx.0)?;
@@ -258,6 +262,7 @@ fn names_every_crate(api_bundle: &CodegenBundle, ty: &TypeOwned) -> Result<bool>
         | TypeOwned::Option { some_ty: ty }
         | TypeOwned::Box(ty)
         | TypeOwned::Series(ty)
+        | TypeOwned::EnumSet(ty)
         | TypeOwned::MaxLen { ty, .. } => names_every_crate(api_bundle, ty)?,
         TypeOwned::Tuple(types) => each(&mut types.iter())?,
         TypeOwned::Result { ok_ty, err_ty } => each(&mut [&**ok_ty, &**err_ty].into_iter())?,

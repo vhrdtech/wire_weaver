@@ -126,6 +126,38 @@ fn numbers_out_of_range_and_wrong_kinds() {
         error("char", json!(97)).kind,
         ErrorKind::WrongType { .. }
     ));
+}
+
+#[test]
+fn enum_sets() {
+    // variant names by discriminant, whatever order they come in
+    assert_eq!(round_trip("channels", json!([])), json!([]));
+    assert_eq!(round_trip("channels", json!(["D", "A"])), json!(["A", "D"]));
+    assert_eq!(
+        round_trip("sparse_set", json!(["High", "Low"])),
+        json!(["Low", "High"])
+    );
+    // a bit no variant has, from a newer writer, named as a newer enum variant is
+    assert_eq!(
+        round_trip("channels", json!(["A", "<unknown 5>"])),
+        json!(["A", "<unknown 5>"])
+    );
+    assert!(matches!(
+        error("channels", json!(["E"])).kind,
+        ErrorKind::UnknownVariant { ref name, .. } if name == "E"
+    ));
+    assert!(matches!(
+        error("channels", json!(["<unknown 32>"])).kind,
+        ErrorKind::UnknownVariant { .. }
+    ));
+    assert!(matches!(
+        error("channels", json!("A")).kind,
+        ErrorKind::WrongType { .. }
+    ));
+    assert!(matches!(
+        error("channels", json!([1])).kind,
+        ErrorKind::WrongType { .. }
+    ));
     assert_eq!(
         error("u8", json!("x")).to_string(),
         "value: expected an integer of u8 (a string beyond 2^53), found a string"

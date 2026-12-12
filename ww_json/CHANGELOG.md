@@ -4,6 +4,7 @@
 
 ### 🚀 Features
 
+- An `EnumSet<E>` is a list of variant names, `<unknown N>` for a newer variant's bit (INT-27).
 - A `char` is a string of one character; another length is `ErrorKind::Length` (INT-26).
 - A quantity of seconds reads clock text, `H:MM:SS`, `H:MM:SS.fff` and `MM:SS`, exactly into its scale; `clock_text` and `clock_text_of` write it; the schema lists the forms (INT-25).
 - `RawUnsized` values are hex strings; an enum without variants has a schema nothing matches (SRV-98).

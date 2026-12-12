@@ -109,6 +109,15 @@ mod tests {
                 })
             }
 
+            fn other_modes(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                modes: wire_weaver::shrink_wrap::enum_set::EnumSet<dynamic_api::Mode>,
+            ) -> RpcResult<wire_weaver::shrink_wrap::enum_set::EnumSet<dynamic_api::Mode>>
+            {
+                Ready(modes.complement())
+            }
+
             fn next_char(
                 &mut self,
                 _cx: &mut Context<'_, impl BlockingEventOut>,
@@ -1225,6 +1234,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(r, Some(ValueOwned::Char('\u{e000}')));
+        // the mask of a set: Read is bit 0, Execute bit 2
+        let other = root.child("other_modes").unwrap();
+        let r = other
+            .call(cmd, &[ValueOwned::EnumSet(0b001)])
+            .await
+            .unwrap();
+        assert_eq!(r, Some(ValueOwned::EnumSet(0b110)));
 
         let flagged = root.child("flagged").unwrap();
         let value = strukt(vec![

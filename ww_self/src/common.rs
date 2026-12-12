@@ -105,6 +105,8 @@ fn format_value(value: &ValueOwned, hex: bool) -> String {
         ValueOwned::String(s) => s.clone(),
         ValueOwned::Bool(b) => b.to_string(),
         ValueOwned::Char(c) => c.to_string(),
+        // without its type: the mask, bit n the variant with discriminant n
+        ValueOwned::EnumSet(mask) => format!("{mask:#b}"),
         ValueOwned::Numeric(n) => match (integer(n), hex) {
             (Some(i), true) => format!("{i:#x}"),
             (Some(i), false) => i.to_string(),

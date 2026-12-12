@@ -422,6 +422,7 @@ impl<'a> Validator<'a> {
             }
             TypeOwned::Vec(inner)
             | TypeOwned::Series(inner)
+            | TypeOwned::EnumSet(inner)
             | TypeOwned::Option { some_ty: inner }
             | TypeOwned::Box(inner) => 1 + self.ty_depth(inner, scope, path + 1)?,
             TypeOwned::Array { len, ty } | TypeOwned::MaxLen { max_len: len, ty } => {
@@ -594,10 +595,11 @@ impl Direct<'_> {
                 }
             }
             TypeOwned::Struct(_) | TypeOwned::Enum(_) => self.def(ty, out)?,
-            // behind a pointer: a cycle through them is a type of finite size
+            // behind a pointer: a cycle through them is a type of finite size; a set holds bits, no enum value
             TypeOwned::Box(_)
             | TypeOwned::Vec(_)
             | TypeOwned::Series(_)
+            | TypeOwned::EnumSet(_)
             | TypeOwned::Bool
             | TypeOwned::Char
             | TypeOwned::NumericAny(_)
@@ -949,6 +951,7 @@ impl Instantiator {
             }
             TypeOwned::Vec(inner)
             | TypeOwned::Series(inner)
+            | TypeOwned::EnumSet(inner)
             | TypeOwned::Option { some_ty: inner }
             | TypeOwned::Box(inner)
             | TypeOwned::Array { ty: inner, .. }

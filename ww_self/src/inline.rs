@@ -122,6 +122,7 @@ pub fn skipped_reached(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Skippe
             TypeOwned::Vec(inner)
             | TypeOwned::Box(inner)
             | TypeOwned::Series(inner)
+            | TypeOwned::EnumSet(inner)
             | TypeOwned::Array { ty: inner, .. }
             | TypeOwned::MaxLen { ty: inner, .. }
             | TypeOwned::Option { some_ty: inner } => stack.push(inner),

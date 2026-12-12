@@ -281,6 +281,7 @@ impl Trace {
         let ty = match &value {
             ValueOwned::Bool(_) => "bool".to_string(),
             ValueOwned::Char(_) => "char".to_string(),
+            ValueOwned::EnumSet(_) => "set of enum variants".to_string(),
             ValueOwned::Numeric(n) => format!("{:?}", n.ty()).to_lowercase(),
             _ => String::new(),
         };

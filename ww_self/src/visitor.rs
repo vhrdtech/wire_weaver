@@ -218,6 +218,7 @@ macro_rules! define_visitor {
             match node {
                 TypeOwned::Vec(ty)
                 | TypeOwned::Series(ty)
+                | TypeOwned::EnumSet(ty)
                 | TypeOwned::Array { ty, .. }
                 | TypeOwned::Option { some_ty: ty }
                 | TypeOwned::Box(ty)

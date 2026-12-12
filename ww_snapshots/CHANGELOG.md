@@ -25,6 +25,7 @@
 
 ### 🚀 Features
 
+- Reads snapshots of model formats 0.12.0 and older beside 0.13.0, which has `EnumSet` (INT-27).
 - Reads snapshots of model formats 0.11.0 and older beside 0.12.0, which has `char` (INT-26).
 - Reads snapshots of model formats 0.10.0 and older beside 0.11.0 (SRV-98).
 - New `index` module (`write`, `refresh`, `check`) for `api_snapshots/index.toml`; `Resolver::files_read` names the files read (EVO-98).

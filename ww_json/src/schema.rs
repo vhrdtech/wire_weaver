@@ -451,6 +451,20 @@ impl<'a> Builder<'a> {
         Ok(match ty {
             TypeOwned::Bool => json!({"type": "boolean"}),
             TypeOwned::Char => json!({"type": "string", "minLength": 1, "maxLength": 1}),
+            // names, and the bits of a newer version's variants as `<unknown N>`
+            TypeOwned::EnumSet(item) => {
+                let variants = ww_self::enum_set::enum_set_variants(item, self.bundle)
+                    .map_err(|e| self.model(format!("{e:#}")))?;
+                let names: Vec<&str> = variants.iter().map(|v| v.ident).collect();
+                json!({
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {"anyOf": [
+                        {"enum": names},
+                        {"type": "string", "pattern": "^<unknown [0-9]+>$"},
+                    ]},
+                })
+            }
             TypeOwned::NumericAny(any) => numeric_schema(any),
             TypeOwned::String => json!({"type": "string"}),
             // undecoded bytes, written as a `Vec<u8>` is

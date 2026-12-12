@@ -8,6 +8,7 @@
 use conformance_api::{Error, *};
 use core::fmt::Debug;
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::enum_set::EnumSet;
 use wire_weaver::shrink_wrap::series::SeriesOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{
@@ -214,6 +215,12 @@ pub fn table() -> Vec<Typed> {
         case("char.surrogate.rejected", 'a'),
         case("char.surrogate_last.rejected", 'a'),
         case("char.above_max.rejected", 'a'),
+        case("enum_set.empty", EnumSet::<Channel>::empty()),
+        case("enum_set.one", EnumSet::only(Channel::C)),
+        case("enum_set.some", Channel::A | Channel::D),
+        case("enum_set.all", EnumSet::<Channel>::all()),
+        case("enum_set.sparse.high", SparseBits::Low | SparseBits::High),
+        case("enum_set.sparse.all", EnumSet::<SparseBits>::all()),
         case("inib32.one_nibble", INib32(-1)),
         case("inib32.two_nibbles", INib32(4)),
         case("inib32.min", INib32(i32::MIN)),

@@ -24,6 +24,8 @@ defmt = [
 ]
 # serde for the prelude's types
 serde = ["shrink_wrap/serde", "ww_version/serde"]
+# `enumset::EnumSet<E>` in API types, through shrink_wrap's `enum_set` (shrink_wrap SW-91)
+enumset = ["shrink_wrap/enumset"]
 
 [dependencies]
 defmt = { workspace = true, optional = true }

@@ -285,8 +285,8 @@ fn leaf(
             bits: 1,
             zero_ok: true,
         },
-        // the UNib32 of the scalar value
-        TypeOwned::Char => Kind::Variable {
+        // the UNib32 of the scalar value, or of the bit mask
+        TypeOwned::Char | TypeOwned::EnumSet(_) => Kind::Variable {
             align: 4,
             granularity: 4,
         },

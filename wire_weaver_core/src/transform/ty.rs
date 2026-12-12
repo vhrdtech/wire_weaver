@@ -182,6 +182,15 @@ fn convert_segment_in(
             )?)))
         }
         "Box" | "RefBox" => convert_ty_ref_box(segment, current_crate, scratch),
+        // shrink_wrap SW-91: the bit mask of a unit-only enum's variants; the same bytes keeping unknown bits
+        "EnumSet" | "EnumSetWithUnknown" if is_enum_set(lookup_cx, &ty_name) => {
+            let inner_ty = get_inner_angle_bracketed_ty(segment, current_crate)?;
+            Ok(TypeOwned::EnumSet(Box::new(convert_ty(
+                inner_ty,
+                current_crate,
+                scratch,
+            )?)))
+        }
         // SW-89: the bytes of an `Unsized` value, undecoded
         "RawUnsized" | "RawUnsizedOwned" if !is_user_item(lookup_cx, &ty_name) => {
             Ok(TypeOwned::RawUnsized)
@@ -1135,6 +1144,22 @@ fn is_user_item(cx: &CrateContext, name: &str) -> bool {
     })
 }
 
+/// Whether `name` is enumset's `EnumSet` or shrink_wrap's `EnumSetWithUnknown`: neither defined in `cx` nor
+/// imported there from a path that names neither crate (`enumset::EnumSet`, `shrink_wrap::enum_set::EnumSet`).
+fn is_enum_set(cx: &CrateContext, name: &str) -> bool {
+    !cx.lib_rs_ast.items.iter().any(|item| match item {
+        Item::Enum(item_enum) => item_enum.ident == name,
+        Item::Struct(item_struct) => item_struct.ident == name,
+        Item::Type(item_type) => item_type.ident == name,
+        Item::Use(item_use) => use_tree_path_to(&item_use.tree, name).is_some_and(|(path, _)| {
+            !path
+                .iter()
+                .any(|segment| *segment == "enumset" || *segment == "enum_set")
+        }),
+        _ => false,
+    })
+}
+
 fn convert_ub_ib(user_ty: &str) -> Option<TypeOwned> {
     // u1, u2, .., u64, i2, i3, .., i64
     let user_ty = user_ty.to_lowercase();
@@ -1206,8 +1231,19 @@ fn convert_item_enum(
         });
         discriminant += 1;
     }
-    let repr = get_repr(&item_enum.attrs, current_crate, &ty_name)?;
-    let size = get_size_assumption(&item_enum.attrs, current_crate)?;
+    // an enum only sets of it put on the wire (INT-27): the bits of its variants, no repr or size of its own
+    let set_only = derives_enum_set_type(&item_enum.attrs)
+        && derive_shrink_wrap_args(&item_enum.attrs, current_crate)?
+            .ww_repr
+            .is_none();
+    let (repr, size) = if set_only {
+        (Repr::UNib32, ElementSize::UnsizedFinalStructure)
+    } else {
+        (
+            get_repr(&item_enum.attrs, current_crate, &ty_name)?,
+            get_size_assumption(&item_enum.attrs, current_crate)?,
+        )
+    };
     let future_version = future_version(
         &derive_shrink_wrap_args(&item_enum.attrs, current_crate)?,
         written_future_version,
@@ -1859,6 +1895,23 @@ fn future_version_bits(variant: &syn::Variant) -> Option<u8> {
         Some("u16") => Some(16),
         _ => None,
     }
+}
+
+/// Whether an item derives `enumset::EnumSetType`: its values go on the wire only as sets.
+fn derives_enum_set_type(attrs: &[Attribute]) -> bool {
+    attrs
+        .iter()
+        .filter(|a| a.path().is_ident("derive"))
+        .any(|a| {
+            a.parse_args_with(
+                syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated,
+            )
+            .is_ok_and(|paths| {
+                paths
+                    .iter()
+                    .any(|p| p.segments.last().is_some_and(|s| s.ident == "EnumSetType"))
+            })
+        })
 }
 
 fn get_repr(attrs: &[Attribute], current_crate: &CrateContext, enum_name: &str) -> Result<Repr> {

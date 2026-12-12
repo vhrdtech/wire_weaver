@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 428 of 428 | 0 |
-| borrowed | 424 of 428 | 4 |
-| dynamic | 359 of 428 | 69 |
-| explain | 359 of 428 | 69 |
-| python | 357 of 428 | 71 |
-| c | 42 of 428 | 386 |
+| derive | 434 of 434 | 0 |
+| borrowed | 430 of 434 | 4 |
+| dynamic | 365 of 434 | 69 |
+| explain | 365 of 434 | 69 |
+| python | 363 of 434 | 71 |
+| c | 48 of 434 | 386 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -55,6 +55,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `char.surrogate.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `char.surrogate_last.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `char.above_max.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.empty` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.one` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.some` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.all` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.sparse.high` | `sparse_set` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.sparse.all` | `sparse_set` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `inib32.one_nibble` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.two_nibbles` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.min` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |

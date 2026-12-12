@@ -64,6 +64,8 @@ def plain(value):
         return {"prefix": prefix, "value": {value.storage: value.value}}
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
+    if isinstance(value, (set, frozenset)):
+        return set(value)
     if isinstance(value, (tuple, list)):
         return [plain(v) for v in value]
     if isinstance(value, dict):
@@ -76,6 +78,9 @@ def same(a, b):
     a list of ints (a `Vec<u8>`) or a lowercase hex string (a `RawUnsized`), as `ww_json` writes them."""
     if isinstance(a, bytes):
         return a.hex() == b if isinstance(b, str) else same(list(a), b)
+    if isinstance(a, set):
+        # a set of enum variants (INT-27), a list of names in the corpus
+        return isinstance(b, list) and a == set(b)
     if type(a) is not type(b):
         return False
     if isinstance(a, list):
@@ -176,6 +181,29 @@ def test_char_refused(api, value, error):
     """A `char` is a `str` of exactly one character: an empty or longer one, or no `str` at all, is refused."""
     with pytest.raises(error):
         api["char"].encode(value)
+
+
+@pytest.mark.parametrize("value", [{"A", "C"}, frozenset({"A", "C"}), ["C", "A"], ("A", "C", "A")])
+def test_enum_set_input(api, value):
+    """A set of enum variants is written from any iterable of variant names and read back as a `set`."""
+    node = api["channels"]
+    data = node.encode(value)
+    assert node.decode(data) == {"A", "C"}
+
+
+def test_enum_set_unknown_bit(api):
+    """A bit no variant has, from a newer writer, is named as a newer enum variant is, and written back."""
+    node = api["channels"]
+    data = node.encode({"A", "<unknown 5>"})
+    assert node.decode(data) == {"A", "<unknown 5>"}
+
+
+@pytest.mark.parametrize("value, error", [({"E"}, ValueError), ({"a"}, ValueError), ("A", TypeError), ({1}, TypeError), (3, TypeError)])
+def test_enum_set_refused(api, value, error):
+    """A name the enum doesn't have is a `ValueError`, as for an enum; a `str`, a number or a set of numbers is no
+    set of names."""
+    with pytest.raises(error):
+        api["channels"].encode(value)
 
 
 REQUANTIZE = CORPUS.get("requantize", [])

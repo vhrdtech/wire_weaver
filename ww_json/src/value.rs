@@ -367,6 +367,21 @@ impl Ser<'_> {
             }
             (ValueOwned::Bool(b), TypeOwned::Bool) => Ok(Doc::Bool(*b)),
             (ValueOwned::Char(c), TypeOwned::Char) => Ok(Doc::String(c.to_string())),
+            (ValueOwned::EnumSet(mask), TypeOwned::EnumSet(item)) => {
+                let variants = ww_self::enum_set::enum_set_variants(item, bundle)
+                    .map_err(|e| self.err(ErrorKind::Model(format!("{e:#}"))))?;
+                let (names, unknown) = ww_self::enum_set::enum_set_names(&variants, *mask);
+                // a newer writer's variants as the decoder names a newer enum variant
+                let bits = ww_self::enum_set::unknown_bits(unknown);
+                Ok(Doc::List(
+                    names
+                        .into_iter()
+                        .map(|name| self.form.variant_name(name))
+                        .chain(bits.map(ww_self::enum_set::unknown_bit_name))
+                        .map(Doc::String)
+                        .collect(),
+                ))
+            }
             (ValueOwned::Numeric(n), TypeOwned::NumericAny(_)) => numeric_doc(n)
                 .ok_or_else(|| self.err(ErrorKind::Unsupported(format!("number {n:?}")))),
             (ValueOwned::String(s), TypeOwned::String) => Ok(Doc::String(s.clone())),
@@ -570,6 +585,38 @@ impl De<'_> {
         }
     }
 
+    /// A set of enum variants: a list of variant names, `<unknown N>` for a bit no variant has.
+    fn enum_set(&self, j: &Doc, item: &TypeOwned) -> Result<ValueOwned> {
+        let variants = ww_self::enum_set::enum_set_variants(item, self.bundle)
+            .map_err(|e| self.model(format!("{e:#}")))?;
+        let Doc::List(elems) = j else {
+            return Err(self.wrong(j, "a list of variant names"));
+        };
+        let mut mask = 0u32;
+        for elem in elems {
+            let bit = match elem {
+                Doc::String(name) => variants
+                    .iter()
+                    .find(|v| v.ident == name || self.form.variant_name(v.ident) == *name)
+                    .map(|v| v.discriminant)
+                    .or_else(|| ww_self::enum_set::parse_unknown_bit(name))
+                    .ok_or_else(|| {
+                        self.err(ErrorKind::UnknownVariant {
+                            enum_name: enum_name(item, self.bundle),
+                            name: name.clone(),
+                            expected: variants
+                                .iter()
+                                .map(|v| self.form.variant_name(v.ident))
+                                .collect(),
+                        })
+                    })?,
+                other => return Err(self.wrong(other, "a variant name")),
+            };
+            mask |= 1 << bit;
+        }
+        Ok(ValueOwned::EnumSet(mask))
+    }
+
     /// A `char`: a string of exactly one character.
     fn char(&self, j: &Doc) -> Result<ValueOwned> {
         let Doc::String(s) = j else {
@@ -609,6 +656,7 @@ impl De<'_> {
                 j => return Err(self.wrong(j, "a boolean")),
             },
             TypeOwned::Char => self.char(j)?,
+            TypeOwned::EnumSet(item) => self.enum_set(j, item)?,
             TypeOwned::NumericAny(any) => ValueOwned::Numeric(self.numeric(j, numeric_base(any))?),
             TypeOwned::String => match j {
                 Doc::String(s) => ValueOwned::String(s.clone()),
@@ -1210,4 +1258,10 @@ impl De<'_> {
             .and_then(|q| q.to_value(ty, bundle))
             .map_err(quantity)
     }
+}
+
+/// The name of the enum of a set, for errors.
+fn enum_name(item: &TypeOwned, bundle: &ApiBundleOwned) -> String {
+    item.human_name(false, bundle)
+        .unwrap_or_else(|_| "the enum".into())
 }

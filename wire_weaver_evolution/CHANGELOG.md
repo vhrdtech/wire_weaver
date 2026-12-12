@@ -72,6 +72,7 @@
 
 ### 🚀 Features
 
+- `EnumSet<E>`: a variant added at the end is compatible; removing, reordering or inserting one breaks (INT-27).
 - A change to or from `char` breaks, also to or from a `UNib32` of the same bytes (INT-26).
 - Compares `Type::RawUnsized` (SRV-98).
 - `Check::save` writes `api_snapshots/index.toml`, `pins::refresh` and `keep_superseded` keep it; `Check::run` fails on a mismatch (EVO-98).

@@ -16,6 +16,7 @@
 
 ### 🚀 Features
 
+- Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).
 - The prelude exports `moved_from`, the attribute naming where a struct or enum was before it moved (EVO-97).
 - `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).
 - The prelude has `wire_version!`: the crate's declared wire version, in place of a hand-written `VERSION` (EVO-91).

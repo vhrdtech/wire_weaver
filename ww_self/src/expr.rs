@@ -230,6 +230,7 @@ impl Conv<'_> {
             }
             TypeOwned::Struct(def) => self.strukt(expr, def)?,
             TypeOwned::Enum(def) => self.enumeration(expr, def)?,
+            TypeOwned::EnumSet(item) => self.enum_set(expr, item)?,
             TypeOwned::Option { some_ty } => match ctor(expr) {
                 Some(("None", None)) => ValueOwned::Option(None),
                 Some(("Some", Some([inner]))) => {
@@ -334,6 +335,36 @@ impl Conv<'_> {
         Ok(ValueOwned::Struct {
             fields: self.fields(shape, &def.fields, &def.ident)?,
         })
+    }
+
+    /// A set of enum variants: `[Red, Color::Blue]`, a number for a bit no variant has (`[Red, 5]`).
+    fn enum_set(&self, expr: &Expr, item: &TypeOwned) -> Result<ValueOwned> {
+        let variants = crate::enum_set::enum_set_variants(item, self.api_bundle)?;
+        let Expr::Array(array) = unwrap(expr) else {
+            bail!(
+                "expected a list of variants, `[A, B]`, got `{}`",
+                text(expr)
+            );
+        };
+        let mut mask = 0u32;
+        for elem in &array.elems {
+            let bit = match unwrap(elem) {
+                Expr::Path(p) if p.qself.is_none() => {
+                    let name = p.path.segments.last().map(|s| s.ident.to_string());
+                    variants
+                        .iter()
+                        .find(|v| Some(v.ident) == name.as_deref())
+                        .map(|v| v.discriminant)
+                        .ok_or_else(|| anyhow!("no variant `{}`", text(elem)))?
+                }
+                e => int_lit(e)
+                    .and_then(|i| u32::try_from(i).ok())
+                    .filter(|i| *i <= crate::enum_set::ENUM_SET_DISCRIMINANT_MAX)
+                    .ok_or_else(|| anyhow!("`{}`: expected a variant or a bit 0 to 31", text(e)))?,
+            };
+            mask |= 1 << bit;
+        }
+        Ok(ValueOwned::EnumSet(mask))
     }
 
     fn enumeration(&self, expr: &Expr, def: &ItemEnumOwned) -> Result<ValueOwned> {
@@ -704,6 +735,17 @@ impl Print<'_> {
             (TypeOwned::MaxLen { ty, .. } | TypeOwned::Box(ty), _) => return self.value(value, ty),
             (TypeOwned::Bool, ValueOwned::Bool(b)) => b.to_string(),
             (TypeOwned::Char, ValueOwned::Char(c)) => format!("{c:?}"),
+            (TypeOwned::EnumSet(item), ValueOwned::EnumSet(mask)) => {
+                let variants = crate::enum_set::enum_set_variants(item, self.api_bundle)?;
+                let (names, unknown) = crate::enum_set::enum_set_names(&variants, *mask);
+                let bits = crate::enum_set::unknown_bits(unknown);
+                let all: Vec<String> = names
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain(bits.map(|bit| bit.to_string()))
+                    .collect();
+                format!("[{}]", all.join(", "))
+            }
             (TypeOwned::NumericAny(_), ValueOwned::Numeric(n)) => number(n)?,
             (TypeOwned::String, ValueOwned::String(s)) => format!("{s:?}"),
             (TypeOwned::RawUnsized, ValueOwned::Raw(bytes)) => match bytes.is_empty() {

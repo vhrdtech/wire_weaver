@@ -59,6 +59,7 @@ Unlike a device's `WW_SELF_BYTES`, nothing is left out. Dependency types, such a
 | `f32`, `f64` | number; `"NaN"`, `"inf"`, `"-inf"` as strings |
 | `String` | string |
 | `char` | string of one character; another length is refused |
+| `EnumSet<E>` | list of variant names, `"<unknown N>"` for a newer variant |
 | `Vec<u8>`, `[u8; N]` | lowercase hex string; a list of numbers is accepted |
 | `Vec<T>`, `[T; N]`, `Series<T>`, tuple | list |
 | struct with named fields | object, in the order of the definition |

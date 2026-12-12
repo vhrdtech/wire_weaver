@@ -19,7 +19,8 @@ default = ["std"]
 std = []
 
 [dependencies]
-ww_api = { workspace = true, features = ["std"] }
+enumset.workspace = true
+ww_api = { workspace = true, features = ["std", "enumset"] }
 
 [lints]
 workspace = true

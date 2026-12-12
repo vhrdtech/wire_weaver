@@ -66,6 +66,8 @@ borrowed_types! {
         f64 => f64,
         bool => bool,
         char => char,
+        channels => wire_weaver::shrink_wrap::enum_set::EnumSet<conformance_api::Channel>,
+        sparse_set => wire_weaver::shrink_wrap::enum_set::EnumSet<conformance_api::SparseBits>,
         unib32 => UNib32,
         inib32 => INib32,
         uvlq32 => UVlq32,

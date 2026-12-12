@@ -33,6 +33,7 @@
 
 ### ⚠️ Breaking
 
+- Model 0.13.0: `Type::EnumSet` and `Value::EnumSet`, a set's mask; `enum_set` names its variants (INT-27).
 - Model 0.12.0: `Type::Char` and `Value::Char`, `char` in the model; exhaustive matches need the arms (INT-26).
 - Model 0.11.0: `Type::RawUnsized`, `Value::Raw`, `ApiBundle::detail`; exhaustive matches need the arms (SRV-98).
 - Model format 0.10.0: `ApiBundle::moved_types` keeps the moves of types and markers (`MovedType`, `MovedFrom`); literals add `moved_types: None` (EVO-97).

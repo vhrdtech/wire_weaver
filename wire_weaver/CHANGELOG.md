@@ -6,6 +6,7 @@
 
 ### 🚀 Features
 
+- Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).
 - `ServerTag`, `CallContext::server`, `with_server`: which tagged server a call came through, host only (SRV-100).
 - `call::CommonCall`: a common error with the text a client rendered from its detail (CLT-93).
 - `call::ItemSource`, `item_source`, `LocalItemSource`, `local_item_source`, `next_item`: the items a local trait's sink reads (CLT-76).

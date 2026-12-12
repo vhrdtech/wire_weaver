@@ -8,6 +8,7 @@
 
 use core::ops::{Range, RangeInclusive};
 use ww_api::prelude::*;
+use ww_api::shrink_wrap::enum_set::EnumSet;
 use ww_api::shrink_wrap::head_tail::List;
 use ww_api::shrink_wrap::series::Series;
 use ww_api::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
@@ -30,6 +31,8 @@ trait Conformance {
     property!(rw f64: f64);
     property!(rw bool: bool);
     property!(rw char: char);
+    property!(rw channels: EnumSet<Channel>);
+    property!(rw sparse_set: EnumSet<SparseBits>);
     property!(rw unib32: UNib32);
     property!(rw inib32: INib32);
     property!(rw uvlq32: UVlq32);
@@ -1131,3 +1134,20 @@ pub struct FieldShapeTailMidLast<'i> {
     pub x: TailBytes<'i>,
 }
 // END shape types
+
+/// The variants of a set, `EnumSet<Channel>`: bit `n` is the variant with discriminant `n`.
+#[derive(enumset::EnumSetType, Debug)]
+pub enum Channel {
+    A,
+    B,
+    C,
+    D,
+}
+
+/// A set whose last variant has the highest bit of the mask.
+#[derive(enumset::EnumSetType, Debug)]
+pub enum SparseBits {
+    Low = 0,
+    Mid = 5,
+    High = 31,
+}

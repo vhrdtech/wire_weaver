@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- An `EnumSet<E>` value prints as a list of variant names, `[A, D]` (INT-27).
 - A `char` value prints as a Rust literal, `'a'` (INT-26).
 - `ww api tree` shows the root's common-error detail type with its variants (CLT-93).
 - Values of `RawUnsized` print as hex (SRV-98).

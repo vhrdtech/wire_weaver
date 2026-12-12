@@ -179,6 +179,60 @@
       "note": "the UNib32 of 0x110000, one past the last scalar value: InvalidChar"
     },
     {
+      "name": "enum_set.empty",
+      "type": "channels",
+      "value": [],
+      "bytes": "00"
+    },
+    {
+      "name": "enum_set.one",
+      "type": "channels",
+      "value": [
+        "C"
+      ],
+      "bytes": "40"
+    },
+    {
+      "name": "enum_set.some",
+      "type": "channels",
+      "value": [
+        "A",
+        "D"
+      ],
+      "bytes": "91"
+    },
+    {
+      "name": "enum_set.all",
+      "type": "channels",
+      "value": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "bytes": "f1"
+    },
+    {
+      "name": "enum_set.sparse.high",
+      "type": "sparse_set",
+      "value": [
+        "Low",
+        "High"
+      ],
+      "bytes": "988888888820",
+      "note": "bit 31, the highest of the mask: the UNib32 takes 11 nibbles"
+    },
+    {
+      "name": "enum_set.sparse.all",
+      "type": "sparse_set",
+      "value": [
+        "Low",
+        "Mid",
+        "High"
+      ],
+      "bytes": "9c8888888820"
+    },
+    {
       "name": "inib32.one_nibble",
       "type": "inib32",
       "value": -1,

@@ -156,6 +156,7 @@ Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 | `f32`, `f64`                    | `float` (`int` accepted)                                             |
 | `String`, `&str`                | `str`                                                                |
 | `char`                          | `str` of one character (another length is a `ValueError`)           |
+| `EnumSet<E>`                    | `set` of variant names (an unknown name is a `ValueError`)           |
 | `Vec<u8>`, `[u8; N]`            | `bytes` (`bytearray` or a list of ints accepted)                     |
 | `Vec<T>`, `[T; N]`              | `list` (any iterable accepted)                                       |
 | tuple                           | `tuple`                                                              |

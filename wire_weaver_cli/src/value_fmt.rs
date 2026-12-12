@@ -47,6 +47,33 @@ impl Fmt<'_> {
             },
             ValueOwned::String(s) => format!("{s:?}"),
             ValueOwned::Char(c) => format!("{c:?}"),
+            // variant names as `ww call` takes them, `[Red, Blue]`; the mask without the type
+            ValueOwned::EnumSet(mask) => match ty {
+                Some(TypeOwned::EnumSet(item)) => {
+                    match wire_weaver_client::ww_self::enum_set::enum_set_variants(
+                        item,
+                        self.bundle,
+                    ) {
+                        Ok(variants) => {
+                            let (names, unknown) =
+                                wire_weaver_client::ww_self::enum_set::enum_set_names(
+                                    &variants, *mask,
+                                );
+                            let all: Vec<String> = names
+                                .into_iter()
+                                .map(str::to_owned)
+                                .chain(
+                                    wire_weaver_client::ww_self::enum_set::unknown_bits(unknown)
+                                        .map(|b| b.to_string()),
+                                )
+                                .collect();
+                            format!("[{}]", all.join(", "))
+                        }
+                        Err(_) => format!("{mask:#b}"),
+                    }
+                }
+                _ => format!("{mask:#b}"),
+            },
             // the bytes of a value the model doesn't name (a typed detail on the protocol, STD-138)
             ValueOwned::Raw(bytes) => match bytes.is_empty() {
                 true => "[]".into(),

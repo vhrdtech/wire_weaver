@@ -1,4 +1,4 @@
-ww_self model format 0.12.0
+ww_self model format 0.13.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -3183,6 +3183,14 @@ TypeOwned: Enum(
             name: "Char",
             value: Unit,
         },
+        21: Named {
+            name: "EnumSet",
+            value: NewType(
+                TypeName(
+                    "TypeOwned",
+                ),
+            ),
+        },
     },
 )
 UN: Enum(
@@ -3465,6 +3473,12 @@ ValueOwned: Enum(
             name: "Char",
             value: NewType(
                 Char,
+            ),
+        },
+        15: Named {
+            name: "EnumSet",
+            value: NewType(
+                U32,
             ),
         },
     },

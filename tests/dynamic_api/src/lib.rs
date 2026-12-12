@@ -8,11 +8,14 @@ use ww_api::prelude::*;
 trait Dynamic {
     fn no_args();
     fn add(a: u32, b: i16) -> i64;
+    /// The scalar value after `c`, `c` itself for `char::MAX`
+    fn next_char(c: char) -> char;
     fn echo(value: Everything<'i>) -> Everything<'i>;
     fn check(x: Option<u8>) -> Result<u8, CheckError>;
     /// Bit-sized arguments, return and enum payloads (SW-48)
     fn sub_byte(addr: I2cAddress, a: U7, b: I10) -> U10;
     property!(rw speed: u16);
+    property!(rw letter: char);
     property!(rw everything: Everything<'i>);
     property!(rw flagged: Flagged<'i>);
     ww_impl!(channel[]: Channel);
@@ -37,6 +40,7 @@ pub struct Everything<'i> {
     pub signed: I5,
     pub nib: Nibble,
     pub v: UNib32,
+    pub letter: char,
     pub a: u8,
     pub b: u16,
     pub c: u32,

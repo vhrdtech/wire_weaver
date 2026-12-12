@@ -171,6 +171,13 @@ def test_raw_unsized_refused(api, by, error):
         api["common_raw"].encode({"InUse": {"by": {"Typed": by}}})
 
 
+@pytest.mark.parametrize("value, error", [("", ValueError), ("ab", ValueError), ("a\u0301", ValueError), (97, TypeError)])
+def test_char_refused(api, value, error):
+    """A `char` is a `str` of exactly one character: an empty or longer one, or no `str` at all, is refused."""
+    with pytest.raises(error):
+        api["char"].encode(value)
+
+
 REQUANTIZE = CORPUS.get("requantize", [])
 
 

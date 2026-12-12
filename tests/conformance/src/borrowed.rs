@@ -65,6 +65,7 @@ borrowed_types! {
         f32 => f32,
         f64 => f64,
         bool => bool,
+        char => char,
         unib32 => UNib32,
         inib32 => INib32,
         uvlq32 => UVlq32,

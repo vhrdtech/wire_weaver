@@ -20,6 +20,8 @@ trait Streams {
     fn sink_sideband(user: u32);
     /// Items that end mid-byte and carry a size of their own
     stream!(odd_stream: Odd<'i>);
+    /// A built-in type that is not a number: one `char` per item
+    stream!(char_stream: char);
 }
 
 #[derive_shrink_wrap(

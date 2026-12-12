@@ -29,6 +29,7 @@ trait Conformance {
     property!(rw f32: f32);
     property!(rw f64: f64);
     property!(rw bool: bool);
+    property!(rw char: char);
     property!(rw unib32: UNib32);
     property!(rw inib32: INib32);
     property!(rw uvlq32: UVlq32);

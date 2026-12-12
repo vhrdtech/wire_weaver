@@ -6162,6 +6162,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#which-listener-a-client-came-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which listener a client came through
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#authorization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14778,6 +14789,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#which-listener-a-client-came-through" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Which listener a client came through
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#authorization" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15080,6 +15102,14 @@ The <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-v
 the peers whose word on that is taken, and <code>cx.call().forwarded</code> is then set (<a href="../mount_access/">Who calls through a slot</a>).</p>
 <p>The socket's own check is its <a href="../service_local_socket/#letting-in-other-users">policy</a>: a client the policy keeps out
 never gets a connection. Everything after that is the hook's.</p>
+<h2 id="which-listener-a-client-came-through">Which listener a client came through<a class="headerlink" href="#which-listener-a-client-came-through" title="Permanent link">&para;</a></h2>
+<p>A service may offer one API on two sockets that mean different things: one for the person, one for agents that act
+for them. Both sockets admit the same user, so the peer alone does not tell them apart. The host gives each socket's
+server a tag, <code>Server::tag(ServerTag(n))</code>, and every <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that server serves carries it in <code>cx.call().server</code>.
+The hook decides by it, as it decides by the peer: an agent socket's calls get the agent's rights, whatever the client
+says about itself. A <code>MakeBackend</code> reads the same tag in <code>Connection::server</code>.</p>
+<p>Connection ids come from one counter of the process, so the two servers never give the same id, and per-connection
+state kept by id needs no tag. A call in the same process has <code>ServerTag::NONE</code>, as does a server given no tag.</p>
 <h2 id="authorization">Authorization<a class="headerlink" href="#authorization" title="Permanent link">&para;</a></h2>
 <p><code>Server::authorize</code> puts a hook in front of every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>. The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> asks it about every request, shared or alone,
 before the request starts. A request the hook denies is answered <code>ErrorKind::Denied</code>, and its handler never runs. A
@@ -15458,7 +15488,7 @@ steps and payload bytes, so one policy covers both; <code>tests/serve_trait</cod
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797018773">wire_weaver 0.7.0 · c897068 · built 2026-12-11 19:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797049607">wire_weaver 0.7.0 · a1b588d · built 2026-12-12 04:26 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

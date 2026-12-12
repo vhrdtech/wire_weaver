@@ -14968,7 +14968,7 @@ layers below it.</figcaption>
 so nothing here depends on them. A framework test that needs a <abbr title="general-purpose input and output">GPIO</abbr>-like trait uses a stand-in from
 <code>tests/skipped_dep_api</code> instead of <code>ww_gpio</code>.</p>
 <h2 id="the-layer-map">The layer map<a class="headerlink" href="#the-layer-map" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
+<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/a1b588d4d63bfd05661f694f8454275add0f412b/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
 to its layer. Two checks read it:</p>
 <ul>
 <li><code>tests/layers_lint</code> fails a crate that depends on a layer above its own. It also fails an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> whose
@@ -14978,7 +14978,7 @@ to its layer. Two checks read it:</p>
 <p>How each layer is versioned, and why a change at the bottom travels through everything above it, is explained in
 <a href="../../evolution/crate_layers/">Crate layers</a>.</p>
 <p><a href="../repositories/">The next page</a> says which repository holds each layer.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1b588d4d63bfd05661f694f8454275add0f412b/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
 <span class="c1"># examples_mcu/*, fuzz/ and wire_weaver_tool/), which layers each layer may depend on, and the crates of other</span>
 <span class="c1"># repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its crate map</span>
 <span class="c1"># (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and `[[allow]]`</span>
@@ -14994,7 +14994,7 @@ to its layer. Two checks read it:</p>
 
 <span class="k">[layers.wire_format]</span>
 <span class="n">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Layer 0, the wire format: shrink_wrap (romixlab/shrink_wrap)&quot;</span>
-</code></pre></div></div><div class="vz-card-more">323 more lines in the source</div><div class="vz-card-where">layers.toml:1-339</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8970681170960e45bdc2ea98e4f0966320409d2/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
+</code></pre></div></div><div class="vz-card-more">323 more lines in the source</div><div class="vz-card-where">layers.toml:1-339</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/a1b588d4d63bfd05661f694f8454275add0f412b/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
 
 
 
@@ -15087,7 +15087,7 @@ to its layer. Two checks read it:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797018773">wire_weaver 0.7.0 · c897068 · built 2026-12-11 19:52 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797049607">wire_weaver 0.7.0 · a1b588d · built 2026-12-12 04:26 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

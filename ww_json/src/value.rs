@@ -1161,11 +1161,11 @@ impl De<'_> {
         // `3:31:15` for a quantity of seconds (INT-25)
         let seconds;
         let mut text = text;
-        if unit.as_ref().is_some_and(|u| u.symbol() == "s") {
-            if let Some(clock) = crate::clock::to_seconds(text) {
-                seconds = clock.map_err(quantity)?;
-                text = &seconds;
-            }
+        if unit.as_ref().is_some_and(|u| u.symbol() == "s")
+            && let Some(clock) = crate::clock::to_seconds(text)
+        {
+            seconds = clock.map_err(quantity)?;
+            text = &seconds;
         }
         parse_quantity_in(text, unit.as_ref(), scale.as_ref())
             .and_then(|q| q.to_value(ty, bundle))

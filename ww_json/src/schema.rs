@@ -774,6 +774,14 @@ fn int_schema(min: i128, max: i128) -> J {
     })
 }
 
+/// What a quantity of seconds also reads (INT-25): clock text.
+fn clock_note(symbol: &str) -> String {
+    match symbol == "s" {
+        true => format!(" Clock text is accepted: {}.", crate::clock::FORMS),
+        false => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -804,13 +812,5 @@ mod tests {
         let t = tuple(vec![json!({"type": "integer"}), json!({"type": "boolean"})]);
         assert_eq!(t["minItems"], 2);
         assert_eq!(t["items"], false);
-    }
-}
-
-/// What a quantity of seconds also reads (INT-25): clock text.
-fn clock_note(symbol: &str) -> String {
-    match symbol == "s" {
-        true => format!(" Clock text is accepted: {}.", crate::clock::FORMS),
-        false => String::new(),
     }
 }

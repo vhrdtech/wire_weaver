@@ -4876,6 +4876,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#clock-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Clock text
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#scaled-output" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14877,6 +14888,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#clock-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Clock text
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#scaled-output" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15279,6 +15301,9 @@
 </span></code></pre></div>
 <p>A plain number is the stored number of a <code>Fixed</code>, <code>Index</code> or <code>Seq</code>, as Python accepts it: <code>5</code> into <code>Fixed&lt;Second, Milli, u16&gt;</code> is 5 ms. For a <code>ww_si::Quantity&lt;U&gt;</code>, it is the number in the unit itself. A <code>Point</code> takes no plain number, since it could be the raw or the shown one. An <code>AnyQuantity</code> has no unit to read one in.</p>
 <p>A <code>ww_si::Quantity&lt;U&gt;</code> stores any number type, and the codec reads text as an <code>i32</code> or <code>f32</code>. A value read back is the same quantity, possibly with another number type than the device sent.</p>
+<h3 id="clock-text">Clock text<a class="headerlink" href="#clock-text" title="Permanent link">&para;</a></h3>
+<p>A quantity of seconds also reads <code>H:MM:SS</code>, <code>H:MM:SS.fff</code> (any number of decimals) and <code>MM:SS</code>: <code>"3:31:15"</code> is 12675 s and <code>"3:31:15.250"</code> is 12675.25 s. Minutes and seconds are 00 to 59, hours are not limited, and a leading <code>-</code> is a negative time. The text becomes exact decimal seconds and converts into the stored scale like any other input, so a fraction the scale cannot hold is an error, never rounded: <code>"0:00:01.0005"</code> into a <code>Fixed&lt;Second, Milli, u16&gt;</code> is refused. Other units do not read clock text. The schema's description of a quantity of seconds lists the forms.</p>
+<p><code>ww_json::clock_text(&amp;value, ty, bundle)</code> writes the same text on request, for a consumer that shows it beside the exact value: <code>Some("3:31:15.25")</code> for 12675.25 s, <code>None</code> for a value that is not a whole number of nanoseconds, or not a time. The codec's own output stays the exact text (<code>"12675250000 µs"</code>).</p>
 <h3 id="scaled-output">Scaled output<a class="headerlink" href="#scaled-output" title="Permanent link">&para;</a></h3>
 <p>A field in nanoseconds writes a 12-second interval as <code>"12345000000 ns"</code>, which a person or an AI agent has to count digits to read. A codec made with <code>Codec::new(bundle).scaled()</code> writes a quantity in the largest prefix of its unit that keeps it exact, with a number of at least 1: <code>"12.345 s"</code>. Input is unchanged, so the codec reads what it writes back into the same stored number.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="mi">12345000000</span><span class="w"> </span><span class="kc">ns</span><span class="w">   </span><span class="err">→</span><span class="w"> </span><span class="s2">&quot;12.345 s&quot;</span><span class="w">    </span><span class="err">(Na</span><span class="kc">n</span><span class="err">os&lt;i</span><span class="mi">64</span><span class="err">&gt;)</span>
@@ -15537,7 +15562,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797049607">wire_weaver 0.7.0 · a1b588d · built 2026-12-12 04:26 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797052174">wire_weaver 0.7.0 · ba7f990 · built 2026-12-12 05:09 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

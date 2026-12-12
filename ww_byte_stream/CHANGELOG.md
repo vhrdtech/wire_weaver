@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `Answer::parse` reads a preamble answer from bytes without IO, for readers whose wait may be dropped (SRV-78).
 - WebSocket framing `ws` (feature `ws`): `Upgrade`, `refuse`, `WsReader`, `WsWriter`, and `ws::medium` with `device` (TR-19).

@@ -1,11 +1,11 @@
 ## Unreleased
 
-### ⚠️ Breaking
+### Breaking
 
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
 
-### 🚀 Features
+### Features
 
 - Generated servers pass a handler's common error to `common_error` as is, one copy per detail type: 80 to 90 B less flash at `fw-z` with a typed detail (API-80).
 - The generated client registers the root's detail type, so its common errors print the detail's doc line (API-80).
@@ -42,19 +42,19 @@
 - `#[track(points | spans | series, dims(..), flags)]` on streams and traits, into `Meta::track` (API-71); refused on other items, a series must hold numbers.
 - Every level's local trait is implemented for `wire_weaver::authorize::Authorized<T, A>`: each function asks the hook with its access, path and steps (effects and metadata of the model, as constants), accessors wrap the levels they hand out (SRV-72).
 
-### ⚡ Performance
+### Performance
 
 - A server without mount slots carries no code for a slot's whole reply (SRV-66).
 
-### 📚 Documentation
+### Documentation
 
 - Crate-level docs and a comment on the `std` feature.
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 - Generated servers after STD-16 cost 444 B more flash at `fw-z` sync (the floor, the common error event's writer) and 41 B more per property, nothing more per call or stream; numbers in the `ww_client_server` changelog.
 
-### 🐛 Fixes
+### Fixes
 
 - Code generated into a library names no crate only a dev-dependency reaches: an alias instead, or a normal re-export (API-79).
 - Generated code names a type by its alias where the expansion's crates are out of reach: no `exact_units` dependency needed (API-45).
@@ -70,7 +70,7 @@
 - `ww api scaffold` writes unit types as `ww_si::Fixed<ww_si::units::..>`, not `exact_units::..`; `load_with_hints` fills `CratePaths::item` (TOOL-3).
 - Unit-suffix hints suggest `ww_si::Fixed` and `ww_si::` aliases, not `exact_units::` (TOOL-22).
 
-### ⚠️ Breaking
+### Breaking
 
 - `global_paths` left out is `"compact"` without introspection: traits without `ww_global` ids need the host's bundle; `"full"` keeps the table (SRV-97).
 - Local implementations of APIs with mount slots implement `<slot>(cx)` and the `mounts!` keyed functions (CLT-87).
@@ -93,7 +93,7 @@
 - `load_with_hints` returns a 4-tuple now, `(ApiBundleOwned, Vec<UnitHint>, Vec<UnreasonedSilence>, CratePaths)`: the new element is the `#[no_unit_hint]`s with no reason or an empty one (TOOL-35). `SourceNotes` has a new public field `unreasoned: Vec<UnreasonedSilence>`; a `SourceNotes { .. }` literal needs it.
 - Devices name the definitions they leave out by the shape signature, then the signature with docs (16 bytes, 8 without docs), and leave one out when its shape matches the embedded snapshot, whatever its docs (EVO-69): a dependency's doc fix no longer keeps it in-line or changes `API_HASH_NO_DOCS`. Wire: the skipped references in introspection data and the API hashes change once. The local registry caches by shape; `shared_signature` (CLT-68) is the shape signature, the same values as before.
 
-### 🚀 Features
+### Features
 
 - `GenServerConfigRaw::async_valid_indices`: valid indices from `async fn valid_indices_..(&self, cx, ..) -> Result<ValidIndicesOwned, Failure>` (CLT-58).
 - The local trait covers nested levels and resource arrays (CLT-58): a trait per level, `#[ww_trait(local = "..")]`, reached by accessors; `serve_trait` forwards every item.
@@ -117,11 +117,11 @@
 - `#[no_unit_hint]` accepts a reason (TOOL-35): `#[no_unit_hint = "reason"]` on a struct/enum field, a `property!`/`stream!`/`sink!`/`ww_impl!` item, or for every argument of a trait method, `#[no_unit_hint(arg = "reason", ..)]` per argument. The bare forms stay accepted by default; nothing in `wire_weaver_core` ever errors on one. New `transform::unit_hint::UnreasonedSilence` (`item`, `example`) for a bare or empty one, found by `unreasoned_silence` alongside `UnitHint`'s `suggest`, re-exported as `wire_weaver_core::UnreasonedSilence`: `ww api check --strict` and `ww api scaffold --strict` refuse these (`wire_weaver_evolution`, `wire_weaver_cli`).
 - `SourceNotes` has a new public field `definitions`, the walked bundle before other crates' traits and types were left out of it, for the evolution checker to find a dependency's definition that no embedded snapshot holds (EVO-67). It no longer derives `Default`, `PartialEq` and `Eq` (`ApiBundleOwned` has none of them); a `SourceNotes { .. }` literal needs the field.
 
-### 🚀 Features
+### Features
 
 - A const argument reads `EXPR as INT` (P2401#13nov-0531), so a bound names the crate's limit, `Count<Watch, u16, Range<1, { MAX_WATCHES as i64 }>>`, instead of repeating its number. The value is checked to fit `INT` and refused where Rust's `as` would change it (wrap, cut or flip the sign), with the value and the type in the error; `usize` and `isize` are taken as 32 bits. `const_expr_value` returns a `Result`, so an unreadable const argument names what it couldn't read (`no const X in lib.rs`, `300 doesn't fit i8`). Test: `a_const_cast_reads_as_its_value_if_it_fits`.
 
-### 🐛 Fixes
+### Fixes
 
 - The std client of an array of properties takes the element's index: `read_x(index)`, `write_x(index, value)`, `observe_x(index)` (CLT-58).
 - A `serve_trait` stream whose trait stream ends sends `Close`, so the client's item stream ends too (SRV-49).
@@ -158,7 +158,7 @@
   (`bytes`, `bytes_written`); `_kb`/`_mb`/`_gb` and the compound `_mb_min`/`_mb_max`/`_mb_default` forms, the hint naming both the decimal (`Mega`) and binary (`Mebi`) choice since `MB` is ambiguous (`_mib` stays binary); and a doc-comment
   fallback for "in bytes", "in bits" and "in tenths of a percent" when the name gives no hint.
 
-### ⚠️ Breaking
+### Breaking
 
 - Shared sub-level clients (CLT-68) lose their `const OBSERVE: bool` parameter (API-63): a level under a resource array is observable like any other, so `ChannelClient<'_, true>` / `<'_, false>` are both `ChannelClient<'_>`; code generic over `O` drops it. `GenServerConfig` has a new field `observe_elements` (`None` for the default).
 - `markers::codec_curve` reads a codec's `curve` beyond `None` (STD-111): `Some(CurveDef { id, referred, unit,
@@ -191,7 +191,7 @@
 - `GenServerConfig`, `GenServerConfigRaw` and `ServerScaffoldConfig` have an `observe_samples: bool` field (SRV-56): code built with a struct literal adds `observe_samples: true`, what it generated before.
 - `gen_server_scaffold` takes a third argument, `crate_paths: &CratePaths` (TOOL-32): the root's own module in a crate with several roots (EVO-37), `CratePaths::default()` for a crate with one root, as it printed before. `load_with_hints` returns `(ApiBundleOwned, Vec<UnitHint>, CratePaths)` instead of a two-tuple, for `ww api scaffold` to pass that `CratePaths` on.
 
-### 🚀 Features
+### Features
 
 - Generated servers answer `RequestKind::Unknown` (a newer request kind, or one left out with `ww_client_server`'s `multi` / `streams` features) with `OperationNotSupported` at `err_seq::REQUEST_KIND_UNKNOWN`, and a sideband `StreamSideband::Unknown` with `OperationNotSupported` before a plain stream's or sink's sideband handler (SRV-60). A server with `multi_req = true`, a counted or reliable stream or a credit sink calls `ww_client_server::__ww_require_multi!` / `__ww_require_streams!`, so a firmware without the feature gets one error saying which feature to turn on and for which item.
 - Transfer curves (STD-112): the walker reads an `impl exact_units::codec::Curve`'s `DEF` into `MarkerDef::Curve` (`markers::curve`): the constants it names put in (a module's `const`s, an inherent `impl Ty`'s as `Ty::N`, `Self::` written out), `Fraction::new`, `::int`, `::ZERO`, `::ONE` and `Fraction`'s `checked_add`/`_sub`/`_mul`/`_div`/`_mul_int`/`_div_int`/`_recip` run with exact_units' own `Fraction`, a module's `const fn` of the shape `match x { Some(v) => v, None => panic!(..) }` read as an unwrap; any other call is refused, naming it. A codec's own `curve: Some(..)` is read the same way, so it may name constants too (STD-111 read only literals). exact_units' `codec::Transfer<Q, C>` is a built-in marker (`MarkerDef::Transfer`), no longer refused where an API uses it; a generic `impl<..> Codec` of another crate still is, with an error that names `Transfer`. `exact_units_definitions_match_the_compiled_consts` checks `Pq`, `Hlg` and `Bt709`. `syn`'s `visit-mut` feature is on.
@@ -220,7 +220,7 @@
 - A crate without an API root declares its wire version in `Cargo.toml`, `[package.metadata.wire_weaver] wire = "w1.2"` (EVO-26), parsed like `#[ww_api_root(wire = ..)]` (a bare `1.2` or a crate version is refused); an API root crate declaring it in both places is refused. Bundles and crate snapshots carry each crate's wire version in `ApiBundle::ext_wire`, a `#[ww_trait]` crate's snapshot its own in `wire`.
 - `INib32` recognized as a type name (`INib32` / `inib32`) and as a `#[wire(INib32)]` integer wire type (SW-24), next to `UNib32`: the walker maps it to `NumericBaseType::INib32`, codegen emits `wire_weaver::shrink_wrap::INib32`. `ww_numeric`'s API snapshots refreshed (`just save-snapshots`): `NumericBaseType` and `NumericValue` both gained an appended `INib32` variant, so every snapshot that skips their full version picked up a new signature hash.
 
-### 🐛 Fixes
+### Fixes
 
 - The walker no longer fails on `shrink_wrap`'s crate-level `#![cfg_attr(shrink_wrap_optimize_gate, feature(optimize_attribute))]`: a `cfg_attr` whose attributes are a `feature(..)` gate or a code generation hint (`optimize`, `cold`, `track_caller`, `target_feature`) changes no type, so its predicate needn't be known. `UVlq32Backfill` is a `UVlq32` in the model, as on the wire. `ww api check ww_stdlib/ww_client_server` runs through.
 - A sub-level named through a `use` (`use super::common::Channel;` then `ww_impl!(channel: Channel)`) is found, as types always were: the walker followed only a path written out in `ww_impl!` and failed with `Trait .. not found` (EVO-42).
@@ -243,7 +243,7 @@
 - Generated client methods and stream functions with arguments take `&self` instead of `&mut self` (CLT-48): nothing in them needs it, and it kept two calls with arguments on the same client out of one `MultiCall` tuple (`(client.add(1, 2), client.add(3, 4)).multi_call()` didn't compile). Callers holding the client as `let mut` only for these calls get an `unused_mut` warning.
 - `no_alloc = false` servers compile and work (API-21): their handlers take and give owned types (`Vec`, `String`, `..Owned`; a method's return, a property's value and write error, a sink's item, a stream function's result, stream items, deferred returns), the arguments structs are read with `des_shrink_wrap_owned`, owned values are written into the reply buffer with shrink_wrap's `BufWriter::ser_owned` / `write_owned` (the same bytes a `no_alloc` server sends, checked by running the `methods`, `properties` and `streams` test suites against both), and observed properties with an owned type go through `OwnedSer`; the `<Trait>Update` of such a level is `<Trait>UpdateOwned`. Before, they failed to compile (args structs without `des_shrink_wrap`, a missing `RefVec` import, a deferred `<method>_ser_return_event` typed `Vec<u8>`, borrowed return types). `ww api scaffold --alloc` prints the owned handler signatures. See `docs/transport/hub.md#servers-on-std-no_alloc-false`.
 
-### 🚀 Features
+### Features
 
 - Compressed introspection data (INT-16): with `IntrospectCompression::Lz4` the server's `WW_SELF_BYTES` are compressed at build time (`ww_self::compressed`) and sent as the plain bytes are, so the option costs no code. `API_HASH_NO_DOCS` / `API_HASH_WITH_DOCS` stay the hashes of the uncompressed bundle. `WW_SELF_BYTES` is a `pub const` of the generated module now (it was local to the `Introspect` arm), next to the hashes; the device stores it once as before. `IntrospectCompression::parse` reads the `ww_codegen!` argument. The scaffold prints `introspect` and `introspect_compression` into its `ww_codegen!` call when set.
 - The generated dispatcher writes errors where they happen (SRV-52): a level takes `d: &ww_client_server::dispatch::Dispatch<'_, MULTI>` instead of `path`, `request` and `in_multi`, and returns `WrAction` instead of `Result<WrAction, Error>`; every error site calls the cold `dispatch::err`, which rewinds the writer to the reply's start and writes the error there, and the root fills in the event kind's nibble at the reply's start. All servers, `no_alloc = false` too. Same reply bytes (TEST-31), same handler signatures. TEST-30 on a Cortex-M0+: the 8-resource server 316-600 B smaller than with SRV-51 alone; instructions per request at `opt-level = "z"` 6-8 % below where they were before SRV-51, error paths +0.5 %; the `use_async` request future 16 B larger (528 B).
@@ -291,7 +291,7 @@
 
 - `ObserveBatches::init(slot, policy, ..)` (API-39) builds the batches in place, in a `static` (`ObserveBatches::init(CELL.uninit(), DEFAULT_POLICY)` with a `static_cell::StaticCell`): the stores of every level and a cells level's staging store are written where they stay, never on the stack. `ObserveBatches::new` went through by-value stores, a 31.6 KB stack frame for the 21-property FOC level of the motor demo on a Cortex-M4F at `opt-level = 3` (35 KB at `z`, which also has an 8.3 KB frame for the row store alone); `new` goes through `init`. `ObserveState::init(slot, limits, batches)` does the same for the state (its tables and outboxes, an outbox being `observe_outbox` bytes per level), so a firmware sets observe up in its statics with 8 B of stack at `opt-level = 3`, 72 B at `z`; the bench's frame left (7.4 KB) is its own message buffers. `ObserveBatchSource` for `&mut B`, so an `ObserveState` can borrow batches kept in a `static`. The generated `<Trait>Samples` / `<Trait>Row` stores have `init_store`, and their `set` is `#[inline(always)]`: `<Level>Sampler::sample` at `opt-level = "z"` takes 412 cycles on an STM32H725 instead of 1398 (FOC level, 21 properties).
 
-### ⚠️ Breaking
+### Breaking
 
 - Generated server code passes the request's priority to handlers (`Context::with_priority`, CLT-50), to the items of a multi request, and to deferred replies: `<method>_send_return(out, reply_to, ..)` (and `_blocking`) takes the `ReplyTo` from `cx.reply_to()` instead of `seq`, so a reply to an urgent request goes out at once (SRV-42). Firmware passes `reply_to` where it passed `reply_to.seq`.
 - Generated `<name>_send` / `<name>_send_blocking` of a counted stream take `stream: &mut impl ww_stream::codec::CountedState` (was `&mut ww_stream::tx::Counted`, which still fits) and need `ww_stream` 0.5 with `codec`. Code that reads `StreamOpen` in a hand-written dispatcher matches the new `codecs` field (API-55).
@@ -341,7 +341,7 @@
   of stream data; properties without `+observe` keep the old `observe_<name>()`. The modules of the generated levels
   (`<api crate>_<trait>`) are `pub`, so their observe types can be named.
 
-### 🐛 Fixes
+### Fixes
 
 - `omit_if` on an optional `const` item dropped it from the `<Root>Consts` trait in every build, so the build that keeps it didn't compile; it is cfg-gated now (API-16).
 - `poll_streams` called the state handlers (`stream_<name>()`) of reliable and batched streams left out with `omit` / `omit_if`; it skips them now, one `poll_streams` per combination of `omit_if` conditions with the same signature (API-16).
@@ -373,7 +373,7 @@
   deferred methods on nested trait levels too (SRV-20), named with the trait item prefix like the handler
   (`plug_vbus_cycle_send_return`); `method_model` patterns and the scaffold's deferred hint match the prefixed name.
 
-### 🚀 Features
+### Features
 
 - Observe cells (API-50): `ww_codegen!(.., observe_cells = "root_foc, ..")` puts the named levels on a ring of
   atomics instead of `<Level>Sampler::sample`. Per level `<Level>Cells<R>` (`const fn new`, for a `static`, or an
@@ -477,7 +477,7 @@
   with "unsupported directive 'display'" when introspected from a trait. It has no effect on the API model or
   generated server/client code (`core::fmt::Display`/`core::error::Error` are Rust-only, not wire-defining).
 
-### 🐛 Fixes
+### Fixes
 
 - `multi_req = true` servers no longer panic on host input (CLT-15): a multi request on a path at the depth limit
   (16) is answered with `BadPath` instead of indexing out of bounds, a deferred method inside a multi request with
@@ -519,7 +519,7 @@
   crate that depends only on `wire_weaver` compiles.
 - `ww api scaffold` names `wire_weaver::shrink_wrap::tail_bytes::TailBytes` by its full path in byte sink handlers.
 
-### ⚠️ Breaking
+### Breaking
 
 - `const` items of a `#[ww_trait]` are served without a `get_<name>` handler (API-36): the generated server code
   declares `pub trait <RootTrait>Consts` and reads each value from the server struct's impl of it, an associated
@@ -562,7 +562,7 @@
   (`ww_version::Version` and `FullVersion`, `ww_si::SIExp` and the types containing them). A device and a client
   built on different sides of this change report such types as incompatible (`bool` vs `flag`).
 
-### 🚀 Features
+### Features
 
 - Stream functions and counted / reliable streams in codegen (API-31): `#[stream(T, counted | reliable)] fn
   name(args) -> Result<A, E>` and `#[counted]` / `#[reliable] stream!`. Server: open with typed arguments and result,
@@ -653,7 +653,7 @@
   with the resource's doc comments, and the matching `ww_codegen!` invocation. Method, getter and setter stubs return
   `Unimplemented`, valid indices stubs allow no index. Used by `ww api scaffold`.
 
-### 🐛 Fixes
+### Fixes
 
 - A stream sideband request whose `sideband_<name>` handler returns `None` is answered with `EventKind::Written`
   instead of nothing, so the host doesn't keep its seq until a timeout. Hosts built before this change accept the
@@ -676,13 +676,13 @@
 - Generated std client sets `client_version` to the API crate's `<TRAIT>_FULL_GID`, so the host and device check
   version compatibility during link setup instead of treating the client as dynamic.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.
 
 ## 0.4.0 - 07 Jan 2026
 
-### 🚀 Features
+### Features
 
 - Property_model support with get_set and value_on_changed options.
 - Method_model deferred passes seq number to method and uses Option<return ty> to determine whether to answer
@@ -728,7 +728,7 @@
 - Scaffold introspect
 - Stream and array of streams data serializers at any depth
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 - *(api)* Support derive with paths.
 - User types returned from methods directly.

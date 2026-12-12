@@ -1,6 +1,6 @@
 ## Unreleased
 
-### ⚠️ Breaking
+### Breaking
 
 - Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).
 - A common error arrives as `Error::Common` and `CallError::Common(CommonReply)`, not `RemoteError`; `ClientLine` has a `detail` field (API-80).
@@ -15,7 +15,7 @@
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.
 - `tap` no longer re-exports `Recorder`, `RecorderConfig`, `RecorderLink`, `Subscription`, `Chunk` and `Layers`, and `TapSource` has no `From<Recorder>`: give `TapSource::new` a `Tap` (TOOL-14).
 
-### 🐛 Fixes
+### Fixes
 
 - `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
 - A stream's or sink's `close` and other sidebands queued on the device behind a long call are no longer cancelled (SRV-47).
@@ -28,11 +28,11 @@
 - The tap `Decoder` finds a record's link and the tap clock by the track definitions, not by numbers (ww_tape READ-5).
 - Builds outside this workspace again: tokio's `rt-multi-thread`, needed by `block_in_place` on `Commander` drop, is on.
 
-### 📚 Documentation
+### Documentation
 
 - A README, crate-level docs, a comment on every cargo feature, and a fixed broken doc link in the `in_process` module docs.
 
-### 🚀 Features
+### Features
 
 - The dynamic client decodes a common error's detail with the device bundle's `detail` type: `DetailRenderer::from_bundle`, `CommonReply::decode_detail`, `DetailValue` (CLT-93).
 - `DetailRenderer`, `ClientConfig::detail_renderer`: `Display` of a common error prints its typed detail's doc line (API-80).
@@ -85,7 +85,7 @@
 - `CallError::Common(CommonErrorOwned)` and `Error::common()` (STD-16): the common error a device or the hub answered a call, read, write or stream open with (`ErrorKind::Common`), for an item with an error type of its own as a `CallError` variant (`CallError::common()`), for one without through `Error::common()`. It converts into `wire_weaver::call::CallError::Common`; `Error::call_kind` folds it (`Busy` is `Overloaded`, ...). The crate re-exports `ww_error`. Exhaustive matches on `CallError` need the arm.
 - `quantity::CodedType::light(raw)` (STD-112): the light a code means through its codec's transfer curve, a `ww_self::units::Light` (exact where it is a rational, the float edge). `coded_of` reads a `Coded<Transfer<Q, C>, ..>` (a 10-bit PQ pixel), its `codec` `Q`'s definition with `curve` set; `DynQuantity` reads and writes it as `Q`'s signal.
 
-### ⚠️ Breaking
+### Breaking
 
 - A `BadIndex` answer converts into `wire_weaver::call::ErrorKind::BadIndex`, no longer `Internal` (CLT-58).
 - `Commander::info`, `device_api_info` and `device_introspect` (and `DynClient`'s) return owned values: a reconnect may replace them (CLT-81).
@@ -107,7 +107,7 @@
 - `ErrorList` gains `common` (STD-16): the `CommonError(..)` entry of an item's list; `with_common_error_list` on `PreparedCall<T, Error>`, `PreparedWrite<Error>` and `PreparedStreamOpen` (items without an error type); opening a stream function returning plain `T` gives `(T, stream)` (`OpenValue<T>`).
 - `tap::What` gains `BadBody`, `Stats` gains `blocks_bad`: a coded body that doesn't decode is reported (STD-129).
 
-### 🐛 Fixes
+### Fixes
 
 - Removed `PreparedConnection::connect_promise` and `PreparedDisconnect::promise`: they only panicked.
 - A connect opens a cached device API by its file name and lists the cache only on a miss: 1-13 ms less with 6000 files (CLT-79).
@@ -123,7 +123,7 @@
 - The tap decoder reads the records of blocks with a coded body (STD-129).
 
 
-### ⚠️ Breaking
+### Breaking
 
 - The tap decoder reads tape v2 (STD-117): times from the tap's clock, `Decoder::wall_ns_at_zero` from its clock map.
 
@@ -209,7 +209,7 @@
 - `DeviceApiInfo` has a new field `host_max_message_size` (CLT-55): the longest message this host takes, as sent in link setup; code building one with a struct literal adds it. `Error` has a new variant `MessageTooBig { what, len, limit }` (`what` is a `wire_weaver::call::MessageKind`, `Request` or `Reply`): exhaustive matches need the arm.
 - `Error::OlderProtocol` gets `crate_id`, the crate whose wire revision the device lacks (EVO-26); its message names it (`has ww_board_info at wire w1.1`). Patterns with all fields add it.
 
-### 🐛 Fixes
+### Fixes
 
 - The tap decoder takes no session from a writer's describe copy (STD-122): a finished capture no longer ends in a stale session line.
 - `ensure_running`'s wait for a freshly started hub to answer on its socket (CLT-39) was a 2 s deadline: a hang detector for a hub that never comes up, not the happy-path speed, since an early exit of the child is caught at once regardless. On a loaded PC, spawning the process, starting its runtime and binding the socket can genuinely take longer than 2 s, failing `ensure_running` with `NotReady` although the hub was still coming up. `READY_TIMEOUT` is now 15 s, `START_LOCK_TIMEOUT` (a second client waiting on the first one's start, which must cover `READY_TIMEOUT`) 20 s.
@@ -236,7 +236,7 @@
 - `holders` (CLT-38) find the runtime dir with `ww_local_socket::runtime_dir()`, the hub's own: `/tmp/ww-<uid>` on Linux without `XDG_RUNTIME_DIR` (was an error), `WW_RUNTIME_DIR` honoured, a symlinked dir refused; the `rustix` dependency is gone, and the crate builds without warnings on Windows and macOS.
 - `#[since]` of a resource is compared with the device's wire version of the crate that declares it (EVO-26), not always with the API root's: `ww_board_info`'s `set_reworks` (`w1.2` of `ww_board_info`) was refused on every device whose API root is at `w1.0`. Markers of the API's own crate still fall back to the root wire version when the device's API is unknown; a `ww_stdlib` crate's markers are checked only with the device's introspection data.
 
-### 🚀 Features
+### Features
 
 - The dynamic client reaches keyed arrays (CLT-72): `DynResource::by_key`, `key_ty`, the companion as a level (`flow_keys.key[3]`), and `walk`, `walk_on` over paths with keys (`flow[FlowKey { .. }].packets`, `parse_path`). Its key reads and `keys` stream feed the key cache.
 - `Commander::keyed`, `Keyed` and `KeyStream` (CLT-72): elements of a keyed array by key, through a bounded key cache per array (`KEY_CACHE_ENTRIES_MAX`) fed by `index_of`, key reads and the `keys` stream. A `Removed` event, a `BadIndex` answer to a request under the element or a reconnect drops entries. Depends on `ww_keyed`.
@@ -385,11 +385,11 @@
 - A global trait path resolved on the host (SRV-53) finds a `ww_stdlib` trait by its crate's wire line (EVO-26): the requested crate's wire version from its embedded snapshot against the device's from its introspection data, so a device built with another crate major on the same line still answers. Crate versions decide when either wire version is unknown. A device resolving a global path itself (no introspection data) still matches crate versions (EVO-29).
 - `DeviceApiInfo` has a new field `generations: ww_link::Generations` (EVO-34), this build's hello generations (EVO-23): matches the device's, or link setup (or the hub, for an adopted link) would have refused the connection. Struct literals of `DeviceApiInfo` add it. `tap::session_wire_version(&SessionOwned)` decodes a tapped session's `DeviceInfo` bytes for its wire version, once link is set up.
 
-### 🐛 Fixes
+### Fixes
 
 - Every request waited ~1 ms on the host before it left (CLT-37): the device's accumulation window (250 µs on USB HS) was slept out with a tokio timer, which counts whole milliseconds. A window under 1 ms now ends as soon as the tx task has nothing else waiting. On a B135 over USB HS: a call 1.3 ms → 0.17 ms median.
 
-### ⚠️ Breaking
+### Breaking
 
 - Link setup token (TR-15): every connection sends a random non-zero token in `GetDeviceInfo` and `LinkSetup` and drops every message until the `DeviceInfo` carrying it (and a `LinkReady` with another one), so an answer still in the device's buffers from a previous session (a `DeviceInfo`, the rest of a split message) is never taken for the new session; tested end to end (`previous_session_leftovers_are_dropped`). A device without the token, or with an incompatible `dev_link_version`, fails the connection with the new `Error::IncompatibleLinkVersion { device, host }` instead of timing out.
 - `StreamStats` has `lost_codec`, `codec_bytes_in` and `codec_bytes_out` (API-55): code building it by hand adds them. `RequestKind::StreamOpen` carries `codecs` (a wire change, see `ww_client_server`).
@@ -409,11 +409,11 @@
   (HID-based) debug probes are no longer supported over RTT, only v2 (bulk, no `hidapi`/libusb HID binding pulled
   in). CMSIS-DAP v2 and other probe-rs-supported probes (ST-Link, J-Link, ...) are unaffected.
 
-### 🐛 Fixes
+### Fixes
 
 - `disconnect().keep_streams()` could end the kept streams and sinks (`StreamError::Closed`) when the device closed the medium right after the `Disconnect`: the rx half of the event loop took the transport error before tx's word to keep the streams. It now takes in everything tx said first, as it does for a received message.
 
-### 🚀 Features
+### Features
 
 - The evolution checker (`ww api check`) classifies `#[optional]` changes (API-16, API-54): making an item or `ww_impl!` optional, or putting it into a group, is compatible; making it required again or moving it to another group (or out of its group) is breaking, since servers leaving it out stop compiling. See `docs/evolution/rules.md#optional-items`.
 - `Commander::reconnect()` (EX-10, first part): connects again after `disconnect().keep_streams()` through the transport and device selection the Commander was connected with, on the same command channel, then `resume_streams()` (returns its count): the handles of streams, sinks and observers made from the Commander go on. Works for every transport (USB, in-process, RTT, WebSocket, UDP) of a client made by `connect()`; an error when it is still connected, the device isn't there (it can be tried again), or its API differs from before. `connect_keep_trying` and the UI feedback are still to come.
@@ -462,7 +462,7 @@
 - The `picoboot` feature's `ww_picoboot` now also enables its `elf` feature (CLT-21): `ww_picoboot::Image::from_elf`
   is usable from `follow::rp2_update()` and `ww bootsel flash` without an extra feature flag.
 
-### 🐛 Fixes
+### Fixes
 
 - `tap::Decoder` (TR-14): a block's records are decoded in time order (a block stores them track by track, so a reply came before its request and was not paired with it), and the new `DecoderConfig::frames` (default `true`; `false` when the recorder gave messages only) gives a framed link's tx messages out at once instead of `link_wait_ns` (200 ms) later, when no frames are coming to match them. A `DecoderConfig { .. }` written out in full adds `frames`.
 
@@ -485,14 +485,14 @@
   enum definitions it compared also when one side writes them out further than the other (a device can), and gives
   up past a depth bound; before, such a pair of types recursed until the stack overflowed.
 
-### 🗑️ Removed
+### Removed
 
 - The iceoryx2 USB packet tracer (`usb::tracing`, feature `usb-tracing`, built but not wired since 558256e1) and the
   `iceoryx2` / `iceoryx2-bb-container` dependencies; the link tap (`ww_tap`) takes its place. The unused `ipc`
   feature is gone too, a local-socket transport brings its own. Builds that turned on
   `usb-tracing` or `ipc` drop the feature.
 
-### ⚠️ Breaking
+### Breaking
 
 - `Series<T>` (SW-60, CLT-29): dynamic clients read it (`DynResource` values are a `Vec` of items), the
   compatibility check compares a `Series` as a `Vec` of the same item type. A cached bundle in `~/.wire_weaver/` that
@@ -539,7 +539,7 @@
 - `TestProgress::SpeedReport` (`internal`) has two more fields, `lost_count` and `data_corrupted_count` (`rx_speed`
   only): code that destructures it adds them or `..`.
 
-### 🚀 Features
+### Features
 
 - `quantity` module (CLT-31): `ww_si::Quantity<U>` values (ww_si 0.2 and later) recognized from introspection data
   alone. `DynQuantity::from_value(value, ty, bundle)` gives prefix, number and unit, `Display` writes it as `ww_si`
@@ -778,14 +778,14 @@
   (defaults to the Commander's default timeout).
 - `Stream::recv_all_bytes_timeout()`/`recv_all_bytes_timeout_blocking()` fail if no event arrives within the timeout.
 
-### 🐛 Fixes
+### Fixes
 
 - A downloaded API bundle is cached in `~/.wire_weaver/` only when the device's API crate name is a plain crate name
   (letters, digits, `_`, `-`): the name made the file name as it was, so a device could name a path outside the cache
   (`../x`), and with the rewrite of cache files that don't read back, write there. Other names are logged and not
   cached.
 
-### ⚠️ Breaking
+### Breaking
 
 - `DynResourceKind::Method` has an `errors` field (API-32), matches need `..`.
 - One `?` per call (CLT-24, `docs/api/methods.md`): a method returning `Result<T, E>` gives `Result<T, CallError<E>>`
@@ -845,7 +845,7 @@
 - `Introspect::download_promise()` is renamed to `Introspect::get_promise()`, since it checks the cache first like
   `get()`. It now resolves to an error if the device has introspection disabled, instead of a deserialization error.
 
-### 🐛 Fixes
+### Fixes
 
 - The padding-bit layout check expands nested arrays of a device's types only up to 65 536 leaves, instead of
   without limit.

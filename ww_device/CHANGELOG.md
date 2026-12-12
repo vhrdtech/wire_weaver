@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README, a comment on the `defmt` feature, and a fixed broken doc link in the `udp` module docs.
 
-### 🚀 Features
+### Features
 
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).
@@ -16,14 +16,14 @@
 - `mount::ModuleSlot`, `Module`, `Linked`, `Outbox`: serve a mount slot from a module in the firmware's process, checked, no heap (SRV-81).
 - `udp::UdpPeers::stop_accepting`: no more hosts are handed out, and a new host ends no connection (SRV-75).
 
-### 🐛 Fixes
+### Fixes
 
 - `ModuleSlot::forward` returns the module's reply `Replied`, so it needs no room in `event_scratch` (SRV-66).
 - A deferred urgent reply sent from a sync handler goes out at once on the async `Server` (SRV-42, SRV-66).
 - `udp::StdUdpSocket` skips receive errors about one datagram: ICMP `ConnectionRefused`, Windows' too-long datagram (SRV-75).
 - With both `log` and `defmt` on, cargo no longer reports `log` as an unused dependency.
 
-### ⚠️ Breaking
+### Breaking
 
 - `Sink` (async and blocking) sends a `SerializedEvent`, flushed at once when urgent; `send_reply` is gone (SRV-42, SRV-66).
 - `Server` sends a request's events while the dispatcher waits; `blocking::Server` sends each at once; one dispatcher per firmware (SRV-66).
@@ -43,7 +43,7 @@
 - Link setup token (TR-15): `DeviceLink` echoes the host's token in `DeviceInfo` and `LinkReady`, takes `LinkSetup` only with the token of the last `GetDeviceInfo`, and answers a host without a token with `Disconnect(IncompatibleVersion)`. On every `GetDeviceInfo`, `poll_transmit` first returns the new `Transmit::NewSession`: `Server` and `blocking::Server` call `MessageTx::new_session()` (new, `reset()` by default; `FramedTx` / `StreamTx` start the framer's next session), so a frame being filled and a half-sent message of the previous session are dropped and the reply starts in a fresh frame. Code matching `Transmit` handles the new variant.
 - `PeerMeta` has a new field `app_version` (CLT-55): the program's own version from `ClientMeta`, cut to 24 bytes; code building one with a struct literal adds it.
 
-### 🚀 Features
+### Features
 
 - `udp::LockedUdpPeers` / `Locked` (feature `std`): a peer table that is `Sync`, so connections accepted from it run on any thread; a slot's source receives straight into its framer (SRV-69).
 - `udp::UdpPeers`: each slot keeps the host waiting for it, so new hosts no longer wait for each other or for `accept`; no second connection is ended while one ended for a new host is still going (SRV-69).
@@ -63,7 +63,7 @@
 - The link's message limit is the smaller of the device's and the host's (CLT-55, `DeviceLink::agreed_max_message_len`): `check_send` refuses longer messages, and `Server` / `blocking::Server` answer a request whose reply is over it with `ResponseSerFailed` at `err_seq::REPLY_OVER_LIMIT` (`over_limit_reply`) instead of dropping the reply, so the host fails the call at once with both limits named. Before, the device only kept to the host's limit.
 - `DeviceLink::peer_version()` and `PeerVersion` (CLT-55): the user API version the host connected with (crate id cut to 32 bytes, major, minor, patch), kept per session with `PeerMeta::app_version` so that version skew between a device and its hosts can be seen. About 70 bytes of RAM in `DeviceLink`.
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 - `PeerMeta`'s 24-byte cut no longer slices a `str` with a panic path (CLT-41): the panic's `char` formatting pulled core's unicode tables into every firmware, 6.0 KB of flash on B135 (thumbv7em, opt-level 3).
 - UDP: the datagram that starts link setup may be 16 bytes now (was 8), `GetDeviceInfo` carries the 8-byte token (TR-15).
@@ -71,12 +71,12 @@
   `Server`'s check for another waiting request polls with the task's own waker instead of a no-op one, which
   embassy-time refuses once the medium waits on a `Timer` (TR-13, broken since TR-12).
 
-### ⚡ Performance
+### Performance
 
 - `Server::handle` polls its state machine in a function of its own (SRV-55), so a firmware's server task doesn't take in the dispatcher's root and what it calls: Donguru's task was 6.2 KB larger with it inlined.
 - Async `Server` flushes replies at once when no other request is already waiting, instead of at the end of the accumulation window; back to back requests still share packets, events written from the main loop keep the window. `DeviceLink::flush_now()` (TR-12). On Donguru (STM32G0B1, USB FS): 64-byte loopback round trips 647/s -> 2000/s, 1 KB 247/s -> 330/s.
 
-### 🚀 Features
+### Features
 
 - `ws` feature: WebSocket as a medium, `| kind | payload |` per binary message as the `ws` transport of
   `wire_weaver_client` expects. `ws::WsTx` / `WsRx` (cancel-safe handshake and receive, frames unmasked in place)

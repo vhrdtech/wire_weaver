@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-### ⚠️ Breaking
+### Breaking
 
 - The copied feature trackers are gone: `features`, `features_page` and `book` of a source, `TRACKER_PAGE`, `Located::tracker` and `Repository::files`; remove them from `book_sources.toml` (DOC-17).
 - `ww-book check` and `check` are gone: the kit's `vz check` checks the book's frame over the assembled pages (`just book-check`) (DOC-21).
 
-### 🚀 Features
+### Features
 
 - A page copied from another repository includes a file of the book's own with the `@book/` prefix (`BOOK_PREFIX`): code and golden outputs that need the API, `ww` or Python (DOC-20).
 - `check` counts a generated file a source page includes with the `@book/` prefix as included (DOC-20).
@@ -20,7 +20,7 @@
 - `features_page` names a source's tracker page under `into` (`features.md` by default), for two sources sharing one directory.
 - `ww-book assemble` copies the files a page includes (`--8<-- "path"`, relative to its repository root) to `target/ww_book/snippets/<name>/` and points the include there.
 
-### 🐛 Fixes
+### Fixes
 
 - `assemble` removes the pages of a source no longer in `book_sources.toml`, and its directory once empty (DOC-17).
 - `ww-book assemble` runs at the same time wait for each other on a shared checkout instead of failing.

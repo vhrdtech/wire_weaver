@@ -1,20 +1,20 @@
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `ValueOwned::doc_message` renders a nested enum field by its own doc line (CLT-93).
 
-### 🐛 Fixes
+### Fixes
 
 - `ValueOwned::default` of a `Result` is `Ok` with its ok type's default, not an `Err` holding it (INT-20).
 - `ValueOwned::default` of an `AnyQuantity` is 0 in `Ratio`, not an unnamed unit no reader takes (INT-21).
 - `ValueOwned::default` of a quantity is an `i32` 0, `Ratio` by reference: its JSON reads back to the same bytes (INT-21).
 
-### 📚 Documentation
+### Documentation
 
 - Crate-level docs and a comment on the `std` and `serde` features.
 
-### 🚀 Features
+### Features
 
 - Visitors and `canonical_order` walk `ApiBundle::detail`, right after the root (API-80).
 - `series_shape` counts a bool as a number of one bit, so a series of bits has a channel per bool (API-71).
@@ -31,7 +31,7 @@
 - `inline::find_type` and `find_trait`, the index of a named definition in a bundle, are public (EVO-80).
 - `units::codec_light(def, raw, step)` (STD-112): the light a code of a codec with a transfer curve means, a `units::Light` with the curve's unit, scene or display, the exact value where it is a rational (`CurveDef::decode_exact`) and the float edge (`decode_f64`). The `std` feature turns on exact_units' `libm` (pure Rust) for it.
 
-### ⚠️ Breaking
+### Breaking
 
 - Model 0.11.0: `Type::RawUnsized`, `Value::Raw`, `ApiBundle::detail`; exhaustive matches need the arms (SRV-98).
 - Model format 0.10.0: `ApiBundle::moved_types` keeps the moves of types and markers (`MovedType`, `MovedFrom`); literals add `moved_types: None` (EVO-97).
@@ -203,7 +203,7 @@
   changes once (saved snapshots re-saved with `just save-snapshots`).
 * `ApiBundle::ext_wire: Option<RefVec<Option<WireVersion>>>` (`#[default = None]`, EVO-26), appended: the wire version of each crate in `ext_crates`, by the same index, what `#[since]` in that crate names. `ApiBundleOwned::crate_wire(idx)` reads it (crate 0 falls back to `wire`), `set_crate_wire` writes it; `inline` carries it along with the crates it copies. `wire` is now the wire version of crate 0 in any bundle (a crate snapshot of a `#[ww_trait]` crate too). An older reader skips the field; bundle bytes and snapshot hashes change (snapshots saved again). Definition signatures don't: `signature` now hashes a frozen copy of the bundle as it was before (`CanonicalBundle`, up to `wire`), so a field appended to `ApiBundle` never moves a signature again. Struct literals of `ApiBundleOwned` add `ext_wire`.
 
-### 🚀 Features
+### Features
 
 - `keys::item_name`: the names of a key companion's fixed items (STD-125).
 - `keys::keys_level` (API-67) builds a `Keys` item's level, `index_of`, `ro key[]` and the `keys` stream of `ww_keyed::KeyEvent`, for every consumer; `keys::index_ty`, `keys::is_keyable`, `NumericAnyTypeOwned` re-exported.
@@ -292,7 +292,7 @@
   `expr.rs`'s integer-literal evaluator, and `explain.rs`'s nibble alignment. So the `ww` CLI, `wire_weaver_py`
   and any other dynamic-client code understand a field of this type without the static derive.
 
-### 🐛 Fixes
+### Fixes
 
 - `ApiBundleOwned::trait_path` is bounded: a model holding a trait twice no longer makes it take exponential time.
 * Builds without its `std` feature again: the error-message module is std-only, `ww_error` an optional dependency.
@@ -339,22 +339,22 @@
 * `TypeOwned::human_name()` names a type whose definition is left out (`TypeLocationOwned::SkippedFullVersion`),
   instead of failing.
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 * Moved from `ww_stdlib` into the `wire_weaver` repo root, `repository` now points to `vhrdtech/wire_weaver`.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.
 
 ## [0.1.1] - 2026-01-07
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 * Bump shrink_wrap version to 0.1.2
 
 ## [0.1.0] - 2026-01-07
 
-### 🚀 Features
+### Features
 
 * Almost fully-featured AST

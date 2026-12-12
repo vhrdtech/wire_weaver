@@ -2,24 +2,24 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `Peer::sid` on Windows: a named pipe's client is known by its account, read from the token the pipe gives the server; a client whose account can't be read is refused (SRV-71).
 - `PeerPolicy::admits_account`, `Refused::Account`; `Sid` re-exported from `wire_weaver` (SRV-71).
 - `exists`: whether a socket is at a path without connecting; on Windows a pipe of that name, which has no file (SRV-71).
 - `own_account` on Windows: the account this process runs as, which a same-user server checks its callers against (SRV-71).
 
-### 🔒 Security
+### Security
 
 - Windows: the pipe's owner and only access entry is this account (no longer `OWNER RIGHTS`, which is Administrators for an elevated process, nor a deny of network logons, which kept out this user's own ssh sessions); remote clients stay rejected (SRV-71).
 - Windows: a taken pipe name is refused with `AddrInUse` (`FILE_FLAG_FIRST_PIPE_INSTANCE`), never joined (SRV-71).
 - Windows: `connect` opens the pipe at identification level, so a server squatting the name can't act as the client (SRV-71).
 
-### 📚 Documentation
+### Documentation
 
 - A README.
 
-### ⚠️ Breaking
+### Breaking
 
 - `inherited(name, policy)` takes a `PeerPolicy` and refuses a passed socket whose file lets in more (SRV-46).
 
@@ -31,7 +31,7 @@
 - `Preamble` has the new public field `generations` (EVO-23): struct literals and exhaustive patterns need it (`..`).
 - `Peer` has the new Unix fields `uid` and `gid` (SRV-12): struct literals and exhaustive patterns need them.
 
-### 🚀 Features
+### Features
 
 - `PeerPolicy` (same user, a group with a uid list, any user), `listen_with`, `dir_with` and `connect_to` (SRV-46).
 

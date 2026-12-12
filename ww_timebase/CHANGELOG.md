@@ -1,14 +1,14 @@
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README and a comment on the `std` and `defmt` features.
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 - Crate moved from `ww_stdlib/ww_timebase` to the repo root, beside `ww_link` and `ww_framer` (architecture-layers.md R5): framework by content, not a standard API. Name and version unchanged; `repository` now points at `wire_weaver` instead of `ww_stdlib`.
 
-### ⚠️ Breaking
+### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - Wire `w3.0` (STD-16): `ClockError` is gone, it held only the common errors: `configure_sync`, `set_time_of_day`, `steer` and `set_sources` have no error type, a device refuses with a `CommonError`.
@@ -33,7 +33,7 @@
   It is no longer `self_describing` (newer variants read as `Unknown(n)`), carries a lifetime (`ClockErrorOwned` on
   hosts), has `Display` from its doc lines, and every method lists its variants with `#[errors(..)]`. Devices return
   `CommonError::Unsupported.into()` (or `?` a helper returning `CommonError`).
-### 🚀 Features
+### Features
 
 - `Clock` declares the effect of each method (API-58).
 - Steer points say who steers (SRV-31): `SteerPoint::steerer: Option<Steerer>` (`#[default = None]`), with

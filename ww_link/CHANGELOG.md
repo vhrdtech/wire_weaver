@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README and a comment on the `defmt` feature.
 
-### ⚠️ Breaking
+### Breaking
 
 - Appended (SRV-47, EVO-84), wire-compatible: `DeviceInfo::request_context` (`#[default = false]`: the device reads request contexts and `Cancel`) and `LinkSetup::host_model_wire` (`#[default = None]`: the host's `ww_client_server` wire version, which error kinds it reads). Older bytes read as the defaults; encoding a `LinkSetup` without the field now writes its flag. Struct literals add the fields.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
@@ -17,16 +17,16 @@
 - Frozen hello (EVO-23): `Kind::GetDeviceInfo` / `Message::GetDeviceInfo { token }` became `Kind::Hello` / `Message::Hello(Hello)`, sent by both sides. Its payload is plain bytes at fixed positions (new `hello` module: `Hello`, `Role`, `Generations`, `Layer`, `Mismatch`, `HelloError`, `GENERATION`, `hello::usb::{HEAD, frame, find}`): magic `WW`, role, generation bytes of framer, link, shrink_wrap and API model, the token. `DeviceInfo` now follows the device's hello and only when every generation matches. Match `Message::Hello(hello)` and use `hello.token` where you matched `GetDeviceInfo { token }`; wire break, every device and host is rebuilt together.
 - `DeviceInfo` has a new field `image_facts: ImageFacts` (SRV-56): code built with a struct literal adds it. The wire stays compatible both ways, it is appended with a default: an old device reads as making no special choice, an old host steps over it.
 
-### 🐛 Fixes
+### Fixes
 
 - `Kind::Data1` and `Kind::Data2` are documented as reserved for a later use, not free for applications (a device drops them).
 
-### ⚠️ Breaking
+### Breaking
 
 - Per-medium framing (TR-15), wire change of USB and UDP: `UsbChecksum` is `NopChecksum` (USB checks, retries and orders every packet; stale frames are told apart by the setup token), so split messages lose their CRC-16; `UdpChecksum` is `CrcChecksum<LinkCrc32, true>`, a CRC-32/ISO-HDLC on every message with the frame prefix and head folded in, and every datagram starts with `UdpPrefix` (`SeqPrefix`: frame counter and session epoch), so lost, duplicated, reordered and previous-session datagrams are told apart. Hosts and devices built before can't talk to ones built after. `ww_link` depends on `ww_block` for the CRC-32 (one implementation for links and blocks): `std` turns on its `crc-table-slice16`, firmware picks a table with `ww_block`'s `crc-table-*` features (bitwise without).
 - Link setup token (TR-15): `Message::GetDeviceInfo { token }` and `Message::LinkReady { token }` carry a `u64` (LE payload, none from older peers = 0), `DeviceInfo::token` and `LinkSetup::token` are new fields (`#[default = 0]`, so older peers still decode). The host picks a random non-zero token per connection, the device echoes it and the host drops everything before the reply carrying it, so that an answer left from a previous session is never taken for the new one. Wire change: hosts and devices without the token can't connect to ones with it (they get `Disconnect(IncompatibleVersion)` / `IncompatibleLinkVersion`). Match `Message::GetDeviceInfo { .. }` / `Message::LinkReady { .. }` instead of the unit variants.
 
-### 🚀 Features
+### Features
 
 - `hello::GENERATION` is the line of the crate's wire version, declared in its `Cargo.toml` as `[package.metadata.wire_weaver] wire = "w1.0"` (EVO-71), still 1. `ww_link` has a snapshot (`api_snapshots/ww_link_0_5_0.ron`) checked by `tests/stdlib_evolution`, so a break of `DeviceInfo`, `LinkSetup` or `ClientMeta` asks for `w2.0`, and with it the hello's link generation 2.
 - The wire version of the user API in link setup (EVO-25): `DeviceInfo::user_api_wire` and `LinkSetup::host_user_wire`, both `Option<WireVersion>`, appended with `#[default = None]` (wire-compatible both ways: an older peer reads as `None` and steps over the field). `WireVersion` is re-exported. **Rust-source break:** `DeviceInfo { .. }` and `LinkSetup { .. }` literals add the field.
@@ -40,6 +40,6 @@
 - First version: sans-IO, `no_std` link layer — message kinds and their payloads carried over `ww_framer` frames.
 - `Generations` implements `Display` (EVO-34): `framer=1 link=1 shrink_wrap=1 api_model=1`, for the hello generations a connection agreed on, shown by `ww info`, `ww tap` and the Python `dev.info`.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.

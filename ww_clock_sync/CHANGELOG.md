@@ -1,21 +1,21 @@
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README.
 
-### 🚀 Features
+### Features
 
 - The code moved into `wire_weaver_client::clock_sync` (CLT-46), where every direct connection steers by itself;
   this crate re-exports it, so `ClockSync`, `Options`, `RateCache` and the rest are the same items as before.
 
-### ⚠️ Breaking
+### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `Options` is `Clone`, no longer `Copy` (it holds a `SteererOwned` and a `RateCache` now); `Status::device` is a
   `SyncStatusOwned`; `Fit` has a `prior` field; `EstimatorConfig` a `prior_span` one (SRV-31).
 
-### 🚀 Features
+### Features
 
 - Rate cache (SRV-31): `RateCache::for_device(serial)` keeps each device's clock rate against this PC in the user's
   state dir (`state_dir()`: `$XDG_STATE_HOME/ww`, `~/Library/Application Support/ww`, `%LOCALAPPDATA%\ww\state`,

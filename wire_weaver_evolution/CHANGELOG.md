@@ -1,11 +1,11 @@
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README.
 - Rule and help links in findings and errors point at the rewritten Evolution in depth pages (DOC-17).
 
-### ⚠️ Breaking
+### Breaking
 
 - New `Rule::Detail` (API-80): removing a root's common-error detail type breaks; declaring one is compatible, a change is type-checked.
 - `ww api check` and `ww api save` refuse a crate on w0 with settings groups instead of warning; declare w1.0 (EVO-87).
@@ -46,7 +46,7 @@
 - `snapshot_files::latest_snapshot` returns `Option<Snapshot>` (new, from the new `snapshot_files::read`: `path`, `bundle` and `recorded`, what the file recorded) instead of a path and bundle. `Report` has a new public field `unrecorded`, so a `Report { .. }` literal needs it.
 - `Finding` has a new public field `root: Option<compat::RootCause>` (EVO-21): a `Finding { .. }` literal needs it, `Finding::new` still builds one without it. `compat::Bounds` and `compat::TypeCheck` gained `root` as well, so their own literals (already needing `rule` and `unwrapped`) need it too.
 
-### 🐛 Fixes
+### Fixes
 
 - A trait or type of a crate that declares no wire line, at versions that are not protocol compatible, is compared by its two definitions; an unchanged one is no break (EVO-88).
 - `Check` of a crate in a dependency's git checkout (the ww_base crates from wire_weaver's tests) resolves its dependencies by the current workspace's `Cargo.lock`, not the checkout's own, which may pin commits Cargo never fetched (API-14).
@@ -70,7 +70,7 @@
 - `exact_units::Fixed` (what `ww_si::Fixed` re-exports since STD-61) is recognised as `Fixed`, so `Quantity` -> `Fixed` gets its hint again; a marker with its definition in the snapshot (INT-13) comes back in-line and is named without its module path in findings.
 - Upgrading wire_weaver alone no longer fails `Check::require_current` or reports a change (EVO-13): a field of the API model that a snapshot file has in no instance (written by an older wire_weaver, like `ItemEnum::future_version` from EVO-10 in a snapshot saved before it) is not recorded, and both sides are compared without it, instead of the source counting as changed. The rule needs no list of fields or `ww_self` versions, so the next field added to the model gets it as well (with shrink_wrap DER-17, also one that is not an `Option`). New `recorded` module (`Recorded`, `Unrecorded`), `compare_recorded(old, old_recorded, new, new_recorded)`, and `Report::unrecorded`, printed as "not compared: ..". `Check::save` reports a file that only lacks such fields as `SaveStatus::Reformatted`, never as refreshed. Test with the snapshots of `nucleo_g0b1re_api` 0.3.0 / 0.4.0 as saved by an older wire_weaver (`tests/check.rs`).
 
-### 🚀 Features
+### Features
 
 - Compares `Type::RawUnsized` (SRV-98).
 - `Check::save` writes `api_snapshots/index.toml`, `pins::refresh` and `keep_superseded` keep it; `Check::run` fails on a mismatch (EVO-98).

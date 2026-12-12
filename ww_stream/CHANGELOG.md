@@ -2,22 +2,22 @@
 
 ## Unreleased
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 - `Run` and `rx::Cause` live in `wire_weaver::stream`; re-exported here, paths unchanged (CLT-77).
 
-### 📚 Documentation
+### Documentation
 
 - A README, crate-level docs, a comment on the `std` feature, and a fixed broken doc link in `RamRingError`'s docs.
 
-### ⚠️ Breaking
+### Breaking
 
 - `observe::select` returns a caller-driven `Selecting`; `observe::write` becomes `WritePass` and `end_pass` (SRV-83).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `LogStore` and `PersistentRamRing` take their CRC-32C from `ww_crc`: bitwise without `std` unless the firmware turns on `ww_crc/table-256` (the 1 KiB table they had) or `table-slice16`; same bytes (TR-31).
 - `codec` (EVO-73): the device compresses a `Compressed` stream unless the host asked for `raw`, no offer anymore. `CountedState::open_offered(session, codecs)` and `resume_offered(cursor, codecs)` become `open_session(session, raw)` and `resume_session(cursor, raw)` (not `open` / `resume`, which `Counted` has itself); `ItemCodec::answer(&self, offer)` becomes `ItemCodec::codec(&self) -> StreamCodec`, the codec as the device declares it.
 
-### 🚀 Features
+### Features
 
 - `observe::ObserveTable::is_observed`: whether a property's slot observes in any mode (CLT-58).
 - `totals::TotalsTx` and `TotalsRx` (API-70): both ends of a running-totals sink, `no_std`, with stats on merged and lost changes.
@@ -48,7 +48,7 @@
   `batch::LevelRowCells` (the time column's cells) for generated rows. Tests include a writer and a reader on two
   threads under miri (`just miri`, a CI job).
 
-### ⚠️ Breaking
+### Breaking
 
 - Feature `streams` (SRV-60, on with `std` and `lz4`) holds `tx`, `rx`, `sink` and `codec` and the counted and reliable sides of `batch::Batched` (`poll_reliable`, `poll_counted`): they need `ww_client_server`'s `streams` wire messages, which a firmware with only plain streams and observed properties no longer carries. A firmware with counted or reliable streams or credit sinks turns it on (`ww_stream = { .., features = ["streams"] }`).
 - Resource paths are `ww_client_server::ResourceIndex`es (STD-115), the same bytes: an `observe::ElementTable`'s chain (`chain()`, `element_for`, `mark_element_changed`, `end_elements`, the `Element` trait) and the `path` of `observe::batch_overhead` and the observe event writers.
@@ -64,7 +64,7 @@
 - `Outbox::push_rows_from` takes any `batch::RowsSource` (a `Consumer` as before, or a `Staged`): the policy is
   its associated type, so a caller naming `push_rows_from::<R, N, P, B>` names the source instead.
 
-### ⚠️ Breaking
+### Breaking
 
 - `batch::Batcher<T, N, P = DefaultPolicy>`, `Producer`, `Consumer` and `Batched::new` take the codec policy as a
   type (SW-63): `batch::DefaultPolicy` is `CodecPolicy` on `std` and `series::DeltaPacked` on `no_std`, so a
@@ -110,7 +110,7 @@
 - `store::StoreState` has a new field `newest_end`: where the newest kept event ends (`next` goes past it when units
   were lost after it, or a recovery cut records off). Stores fill it in; code building a `StoreState` sets it.
 
-### 🐛 Fixes
+### Fixes
 
 - `store::persistent_ram` slot decode and `ww_defmt_logger` frame push no longer link `core::fmt` `Debug` of a `TryFromSliceError` / serialization error into firmware (`array::from_fn` and a `match`): 100 bytes of `.text` less in `examples_mcu/rp2` `usb_log` (thumbv8m, release).
 
@@ -140,7 +140,7 @@
 - `tx::Reliable::next_event` frees the store up to the live run's acknowledged position when the backfill run ends
   there (the store dropped the rest of the backlog); before, that waited for another `Ack`.
 
-### 🚀 Features
+### Features
 
 - Batches are written straight from the store when they can be (SW-64): `batch::Scratch::encode_column` (a level's
   columns) and `Batcher::encode_into` call `series::write_store_series` first, and rebuild the items only when an
@@ -208,7 +208,7 @@
   the first event after it (`HeadExt::clock_epoch`). `RamArea::image()` / `load_image()` carry it over a simulated
   reset in tests.
 
-### 🐛 Fixes
+### Fixes
 
 - `observe` (SRV-18): a level short of budget and polled often sent one value per update, each with its own header,
   so it put more bytes on the link than one `StreamData` per value would (motor demo, EX-11: 8 values every ms in

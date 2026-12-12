@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
 - `sink` module, `ServesSinks`, `Pumps::sink`, `start_sink`: a sink session run as a pump, read as an item source (CLT-76).
@@ -23,17 +23,17 @@
 - A hook may answer `Verdict::Pending`: the request waits for the answer within its deadline and cancel, other shared requests go on (SRV-72).
 - The hook sees the steps of a keyed array's companion (`index_of`, `key`, `keys`), which had no items before.
 
-### 🐛 Fixes
+### Fixes
 
 - Connection ids come from one counter of the process, from 1: two servers no longer share ids, nor with `ConnectionId::LOCAL` (SRV-100).
 - A mount slot's API is learned before its presence turns `Up`, so the hook never misses it (SRV-79).
 - Takes `wire_weaver_client` without its default features: `in_process` no longer pulls in USB, so Android builds.
 
-### 📚 Documentation
+### Documentation
 
 - `Resource::items` carries the items' effects (API-58).
 
-### ⚠️ Breaking
+### Breaking
 
 - `Connection` has a `server` field: a `Connection` built by hand names it, `ServerTag::NONE` for none (SRV-100).
 - A path below a slot whose API isn't learned has no items; it was the slot's `api` as last step (SRV-79).
@@ -46,11 +46,11 @@
 - `local_socket::LocalSocketListener` is now `LocalSocketIncoming`, a source for `byte_stream::listen` with `PreambleFraming`; `HANDSHAKES_MAX` moved to `byte_stream` (TR-19).
 - `Listener::accept` returns `Option<Accepted>`: `None` says no more connections come, and `serve` ends once its connections ended (TR-19).
 
-### 🐛 Fixes
+### Fixes
 
 - `byte_stream::TcpIncoming` drops a client whose `set_nodelay` fails instead of ending `serve` (SRV-75).
 
-### 🚀 Features
+### Features
 
 - `udp::UdpListener::stop_handle` and `UdpStop`: stop one UDP listener while its connections go on (SRV-75).
 - `Backend::end`: a step after the connection ended, before the backend is dropped, within `shutdown_grace` (SRV-74).

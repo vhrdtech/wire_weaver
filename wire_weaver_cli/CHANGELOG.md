@@ -1,6 +1,6 @@
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `ww api tree` shows the root's common-error detail type with its variants (CLT-93).
 - Values of `RawUnsized` print as hex (SRV-98).
@@ -9,13 +9,13 @@
 - `ww call` takes a key in a path, `flow[FlowKey { .. }].bytes`, as `ww stream` does (CLT-72).
 - `ww api check` prints `settings:` lines for broken settings slots, and fails on them from w1 on (EVO-87).
 
-### 📚 Documentation
+### Documentation
 
 - The help of every command is a golden file in `docs/generated/cli/`, included by the book's command pages (DOC-17).
 - `ww api check --help` and `ww api line` messages link the book's new evolution pages (DOC-17).
 - `ww udev --help` says the command is not implemented yet (TOOL-37); `ww api` describes what it works on.
 
-### ⚠️ Breaking
+### Breaking
 
 - `ww api check` on w0 fails when the source differs from its version's saved snapshot; `ww api save` fixes it (EVO-41).
 - `ww api save` on w0 saves a preliminary snapshot, replaced in place without a bump until w1.0 (EVO-41).
@@ -32,7 +32,7 @@
 - The global `--monitor`, `--monitor-bytes`, `--monitor-bits` and `--capture` flags are removed; use `ww monitor` and `ww capture` (TOOL-14).
 - `GlobalFlags::DeviceAndTap`, `DeviceUse::tap` and `DeviceUse::untapped` are removed: a command that connects shows `GlobalFlags::Device`.
 
-### 🚀 Features
+### Features
 
 - `ww call EXPR` calls a method, reads or writes a property from introspection data; `cmd::call::call` gives its text (TOOL-41).
 - `cmd::introspect::render(device, IntrospectView)`: the text `ww introspect` prints, for a book's transcript or another program.
@@ -52,7 +52,7 @@
 - `ww` embeds the API snapshots of every crate in its build's lock, and `ww api cache PATH...` / `ww api fetch CRATE VERSION` fill `~/.wire_weaver/snapshots/` (EVO-80).
 - `ww` prints an opaque value with its crate, version and bytes, and names `ww api fetch` (EVO-80).
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 - `cnt_core` comes by git from romixlab/cnt (0.5.3, `object` 0.40): one `object` version less in the graph.
 
@@ -60,7 +60,7 @@
 - `ww tap` and `ww capture` relays drop a closed link's tracks from their definitions; `link closed` is shown (STD-135).
 - `ww --no-config PLUGIN` hands the plugin `WW_NO_CONFIG=true`, which its `--no-config` takes; `1` was refused (CLT-47).
 
-### ⚠️ Breaking
+### Breaking
 
 - `ww tap` and `ww capture` use tape format 1, relaying the tap with `TapeWriter::relay_block`; earlier captures no longer read (STD-135).
 - `cmd::tap::test_support`'s `tapped_session`, `replayed` and `replayed_view` take the snapshot resolver (EVO-80).
@@ -72,7 +72,7 @@
 - `--elf` is one global flag now (TOOL-20): `ww counters --elf X` and `ww report --elf X` work as before, `--elf` also goes before the subcommand, and with `--rtt` it gives the RTT control block. `WW_ELF` and the `elf` key in `ww.toml` are for the control block only; `counters` and `report` still look up the ELF by build id unless `--elf` is on the command line.
 - `ww dfu flash` is run by the `ww-chunky` plugin (chunky_mcu_updater's `ww_chunky`: `just install` there, or `cargo install --git https://github.com/romixlab/chunky_mcu_updater ww_chunky --locked`) and without it on PATH says so; the arguments, `-s`/`--serial` and the other selection options, the environment variables and the output are the same. `ww dfu reboot | status | confirm | revert` stay in `ww` (their `status` shows the flash layout as a number, `ww-chunky status` by chip name). This cuts the dependency of `wire_weaver_cli` on chunky_mcu_updater, which depended on wire_weaver by path: `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli --locked` works on a PC without sibling checkouts.
 
-### 🚀 Features
+### Features
 
 - `ww capture` stores `ww_tape`'s bundle next to the tap's, so a capture's definitions decode without `ww_tape` (STD-135).
 - Commands register themselves (TOOL-36): `wire_weaver_cli::registry::CommandDef` with `inventory`, a crate linking the library adds commands, `ww info` and `ww sync` take extensions (`InfoExtension`, `SyncExtension`).
@@ -141,7 +141,7 @@
 - `ww list` asks a running hub for the device list (the same columns plus `STATE`, so held devices show up); `--direct` enumerates USB anyway, as do `--all` and device selection flags. It no longer prints the client library's connection log lines.
 - `ww hub serve` runs the per-user hub in the foreground (SRV-28), and `ww` can be started as the hub by a client (`WW_HUB_SERVE`, `ww_hub::main_if_hub`). The hub runs on a thread and runtime of its own (one thread, see `ww_hub::run_blocking`).
 
-### 🐛 Fixes
+### Fixes
 
 - `ww introspect` and `ww api tree` show a unitless `Fixed` as `[1..=16]`, not `[, 1..=16]`.
 - `crossterm` is a dependency on Windows only, where `util::QuitKey` reads with it.
@@ -168,13 +168,13 @@
 - SIGINT and SIGTERM (a `timeout`) end a command with `--capture`, and `ww monitor` / `ww capture` / `ww stats`, with the capture file synced and renamed, not left as `FILE.partial` (TOOL-14).
 - `ww explain PATH/TO/FILE.wwtape` of a file that does not exist is an error naming it, not a connect to a device.
 
-### ⚠️ Breaking
+### Breaking
 
 - The package is renamed from `ww` to `wire_weaver_cli` (the `ww` name on crates.io belongs to an unrelated crate), the
   binary is still `ww`. Install with `cargo install --git https://github.com/vhrdtech/wire_weaver wire_weaver_cli`.
 - Versioned together with the other `wire_weaver_*` crates (0.5.0).
 
-### 🚀 Features
+### Features
 
 - `ww api tree` shows `#[claim(..)]` (also when it comes from the trait), `#[shares(..)]` and `#[label(..)]` in front of an item (SRV-34).
 - `ww sync [DEVICE...]` (TOOL-16): keeps several devices' clocks on the host's UTC with `ww_clock_sync` (each read a
@@ -327,7 +327,7 @@
   extension (CLT-21): `PT_LOAD` segments are written at their flash physical address, no `objcopy`/`elf2uf2` step
   needed; UF2 and raw binaries still work as before.
 
-### 🐛 Fixes
+### Fixes
 
 - `ww api scaffold` names types by their module path (`my_api::units::Volt`), like generated code (API-46).
 - `ww info` and `ww report` exit with 0: they no longer end with "Called a method that required event loop to be running" (a second disconnect, see `wire_weaver_client`).

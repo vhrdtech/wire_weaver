@@ -1,6 +1,6 @@
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `#[ww_api_root(detail = Type)]` names the device's common-error detail type; refused with a lifetime or when sized (API-80).
 - `snapshot_set!()` also includes each crate's `api_snapshots/index.toml`, so a newly saved snapshot rebuilds it (EVO-98).
@@ -15,15 +15,15 @@
 - `ww_codegen!(.., bundle = "no_docs" | "with_docs")` emits `<ROOT>_BUNDLE`, the API model as bytes, also in the API crate (API-73).
 - The doc trait notes `#[track(..)]` (API-71) beside the other metadata attributes.
 
-### 🐛 Fixes
+### Fixes
 
 - Generated code names `ww_version`, `ww_api` and `ww_keyed` through normal dependencies first: a dev-dependency broke the library's build (EVO-91).
 
-### 📚 Documentation
+### Documentation
 
 - Crate-level docs.
 
-### ⚠️ Breaking
+### Breaking
 
 - `ww_codegen!` without `global_paths` and introspection serves compact ids only; traits without one need the host's bundle (SRV-97).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
@@ -42,7 +42,7 @@
   `"std_client"` (from the API root, transport picked at connect time) and `"trait_client"`; `"raw"` (no_std) is
   not working yet.
 
-### 🚀 Features
+### Features
 
 - `#[ww_trait]` accepts `mount!` and `mounts!`; the doc trait shows slots as `api_doc::Mount` (SRV-76).
 - `#[ww_trait(local = "Name")]` names a level's local trait; `local_trait`, `impl_local_trait` and `serve_trait` cover nested levels and arrays (CLT-58).
@@ -92,7 +92,7 @@
 - Generated code carries source markers with correct spans, to navigate from generated code back to the definition.
 - `introspect = "no_docs" | "with_docs"` argument generates `INTROSPECT_BYTES` with the `ww_self` serialized API.
 
-### 🐛 Fixes
+### Fixes
 
 - The doc trait declares the lifetime of a `keyed!` key that borrows (`keyed!(detector by DetectorName<'i>)`), which failed to compile (API-72).
 - A global id error names the ledger where it now lives, ww_base's `ww_global/wire_weaver_gid.json`.
@@ -108,13 +108,13 @@
   take lifetimes.
 - Correct span for `ww_impl!` of a trait in the same crate.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.
 
 ## 0.4.0 - 07 Jan 2026
 
-### 🚀 Features
+### Features
 
 - Property_model support with get_set and value_on_changed options.
 - Method_model deferred passes seq number to method and uses Option<return ty> to determine whether to answer
@@ -132,7 +132,7 @@
 - Global trait addressing support
 - Derive ShrinkWrap macro.
 
-### 🐛 Bug Fixes
+### Bug Fixes
 
 - Collect methods and streams doc comments.
 - Always add ww_repr in wire_weaver_api macro

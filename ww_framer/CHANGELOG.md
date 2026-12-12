@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README, crate-level docs, and a comment on every cargo feature.
 
-### ⚠️ Breaking
+### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The `CrcChecksum` algorithms take their CRC from `ww_crc`'s statics; `crc_of` and `CrcWidth::checksum2` take a `&ww_crc::Crc<W>`. Without `std` they compute bit by bit: turn on `ww_crc/table-256` for the 1 KiB table they had (TR-31).
@@ -16,11 +16,11 @@
 - `FramedRx::stage` / `commit_staged` (and `FramedRxOwned::stage`) return `Result<FrameReport, ()>` instead of `Result<(), ()>`: callers that only used `?`, `unwrap` or `is_err` don't change (TR-15).
 - `FramePrefix::Rx` must be `Send`; in return `Tx`, `FramedRx`, `TxOwned`, `FramedRxOwned`, `Pieces` and `CrcChecksum` are `Send` and `Sync` whatever their head, checksum, tail and prefix types are (they only mark them), so a framer generic over a configuration moves between threads (TR-15).
 
-### ⚡ Performance
+### Performance
 
 - `U2Head` writes and reads whole bytes at a byte boundary (every head at the start of a frame or after a message) instead of going through the bit writer and reader, which took ~15% of the CPU per USB packet on a Cortex-M0+; same bytes on the wire (TR-12).
 
-### 🚀 Features
+### Features
 
 - `traits::FrameWriter` / `FrameReader`: what a sender or receiver needs of a framer, implemented by `Tx` / `TxOwned` and `FramedRx` / `FramedRxOwned`; `FramedRxOwned::staging_buf` / `commit_staged` receive in place (SRV-69).
 - `GENERATION` is the line of the crate's wire version, declared in its `Cargo.toml` as `[package.metadata.wire_weaver] wire = "w1.0"` (EVO-71), still 1: a frame layout break bumps the line (`w2.0`) and the hello says 2.
@@ -34,7 +34,7 @@
 - `Head::MAX_HEAD_SIZE` (longest serialized head), `MIN_FRAME_SIZE` is now derived from it by default.
 - First version: packs many small messages into one frame and splits big messages across frames, used by the USB and UDP transports. Versioned together with the other `wire_weaver_*` crates (0.5.0).
 
-### 📚 Documentation
+### Documentation
 
 - `ww_framer.md`: frame prefix section, what a checksum covers; `ww_framer_wire.md`: prefix bytes, the UDP configuration's bytes with a CRC-32 on every message, CRC values updated for the covered head.
 - Docs: product names written WireWeaver and ShrinkWrap in prose.

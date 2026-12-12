@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - Strict mode (SRV-19) for bootloaders and image checks: `EccSafeFlash::new_strict` gives an `EccStrictFlash<F>`
   (`EccSafeFlash<F, Strict>`) whose read fails with the new `Error::Ecc { offset }` at the first flash word that

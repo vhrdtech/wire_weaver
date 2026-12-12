@@ -1,6 +1,6 @@
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98); `RemoteError.common` has a typed detail as its enum value when the device declares its type (CLT-93).
 - A `RawUnsized` value is also accepted as a hex `str`, as `ww_json` writes it, or a list of ints (SRV-98).
@@ -10,7 +10,7 @@
 - The wheel embeds the API snapshots of every crate in its build's lock: ww_stdlib devices are understood offline (EVO-80).
 - `Opaque` (EVO-80): a value whose type has no snapshot on this host, with `crate`, `version`, `name`, `signature` and `bytes`; sending one is refused.
 
-### ⚠️ Breaking
+### Breaking
 
 - The wheel crate `wire_weaver_wheel` (with `pyproject.toml`, the Python package and its tests) moved to vhrdtech/ww_tools; this crate stays the library it wraps.
 - `RemoteError.common` comes from the protocol's common error event only (STD-16): an error of the API's own never has a common part, `decode_return` returns the API's `Err` as before.
@@ -22,7 +22,7 @@
 - `Quantity.dim` comes from the new `Dim` (exact_units UNIT-10): the seven SI exponents and every distinguished base, `rad` and `bit` by those names and any other (`Sample`, `Neper`, a crate's own) by its marker's name; a half exponent is a float (`{"kg": 1, "m": 2, "s": -2.5, "A": -1}` for V/√Hz).
 - `ww.requantize` reads a factor's dict with `symbols` (was `irrational`) holding `pi`, `ln2`, `ln10`, `mu0`, `g` and `m_u` (exact_units NUM-10, NUM-32); a factor with μ₀, G or m_u left in it converts nothing.
 
-### 🚀 Features
+### Features
 
 - `RemoteError` is raised for a common error of any item (STD-16, `ErrorKind::Common`): `common` holds it (`"Busy"`, `{"InUse": {"by": "alice"}}`), `value` is `None`, the message is its text.
 - The crate is a library (CLT-74): `init(m)` fills the module; the wheel is built from `ww_tools/wire_weaver_wheel`.
@@ -47,7 +47,7 @@
 - Arguments that evolve (EVO-22): a method's `#[flatten]` struct is called with its fields as arguments (the same Python call before and after an argument list becomes a struct), trailing arguments with a default may be left out, the signature shows the defaults (`timeout: u16 = 100`). New `Method.decode_args(bytes)`, the arguments as a `dict`.
 - `Observer.refused` (SRV-56): the properties a device did not apply as `{name: reason}`, e.g. `{"reading": "ModeNotSupported"}` from a firmware that takes no samples and doesn't say so. On an image that says so (`ImageFacts`), asking for samples raises before anything is sent.
 
-### ⚠️ Breaking
+### Breaking
 
 - An `AnyQuantity` written from Python names the API's units by reference (STD-107, CLT-66, wire change EVO-36): `api.sensor.encode(q)` of 3300 mV is 22 bytes (`exact_units::Volt` by its crate and name) instead of the unit's whole definition; reading takes both forms, a reference resolved through the API's model. A reference the model doesn't list reads as a quantity whose unit is known by its name only (`dim` is `None`).
 - `float("nan")` written into a float `Fixed` whose bound isn't `MaybeNan` raises `ValueError`, and bytes holding NaN raise `WireWeaverError` on decode (STD-105, exact_units NUM-19); `MaybeNan` takes NaN both ways, ±∞ is a value everywhere.
@@ -65,7 +65,7 @@
 - **Breaking:** credit sinks have no 4 GiB session limit any more (API-42), positions wrap on the wire at 2^28; a
   session over 256 MiB needs a device with the same change. `Sink.progress` is unchanged for Python.
 
-### 🚀 Features
+### Features
 
 - `exact_units::Fixed` values decode as `ww.Quantity` (CLT-54): `value` as stored, `prefix` (`"Micro"`, `"Ki"`), `storage` as the type names it (`"u64"`), `symbol`, `unit`, `to_si()`, new `fixed` (true for a `Fixed`) and `bounds` (`(1, 5000)` or `None`); `str()` is exact (`1730000000000000 µs`, `4 KiB`). `encode` takes a `Quantity`, converted exactly into the `Fixed`'s scale and storage or `ValueError` naming the type, or a number as stored. `Index`, `IndexFrom1` and `Seq` take their number alone too, checked against bounds and an `IndexFrom1`'s 0.
 - `ww.requantize(value, factor, to, rounding, overflow="checked")` and `ww.Requantizer` for a series of values (CLT-54, STD-63): a stored number converted to another scale and storage with a named rounding (`"truncate"`, `"floor"`, `"ceil"`, `"nearest_even"`, `"nearest_away"`) and overflow policy (`"checked"` gives `None`, `"saturate"`, `"wrap"`), `exact_units::Requantizer` underneath, so the same number as the typed `Fixed::requantize`, bit for bit. The factor is a `Magnitude` as the model has it: its wire bytes or the `dict` `decode` gives for one. The requantize cases of the conformance corpus run in `tests/test_conformance.py`.
@@ -159,7 +159,7 @@
 - `just py` (from the workspace root) opens a Python console with `ww` imported and the device
   connected as `dev`, see `scripts/console.py --help`.
 
-### 🐛 Fixes
+### Fixes
 
 - Text written into a `Fixed`, `Point` or coded number raises `TypeError` naming `ww.Quantity`, not its struct fields (DOC-17).
 - Decoding an enum value with a variant from a newer version (an `Unsized` enum, SW-16) gave `ValueError: unknown

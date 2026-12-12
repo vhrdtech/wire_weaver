@@ -2,16 +2,16 @@
 
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A README, crate-level docs, and a comment on every cargo feature.
 
-### ⚠️ Breaking
+### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `Store` takes its CRC-32C from `ww_crc`: bitwise without `std` unless the firmware turns on `ww_crc/table-256` (the 1 KiB table it had) or `table-slice16`; same bytes (TR-31).
 
-### 🚀 Features
+### Features
 
 - First version (STD-32): a power-cut safe settings store for devices (`docs/api/settings.md`).
     - `#[derive(Settings)]` (from `ww_settings_derive`) on a plain struct, `#[setting(slot = N, default = <expr>)]`
@@ -44,6 +44,6 @@
 - `fake_flash::FakeFlash::record_ops` / `take_ops` and `FlashOp` (`Erase`, `Write`): the operations a `FakeFlash`
   was asked to do, in order.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.

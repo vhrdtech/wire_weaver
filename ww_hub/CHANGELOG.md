@@ -2,16 +2,16 @@
 
 ## Unreleased
 
-### 🐛 Fixes
+### Fixes
 
 - A claim's program name is cut at 64 bytes, a detail's text cap, not 32 (SRV-98).
 - A client on a named pipe is registered with its process id, as on a unix socket (SRV-71).
 
-### 📚 Documentation
+### Documentation
 
 - A README.
 
-### 🚀 Features
+### Features
 
 - A call of an `#[effect(read)]` method passes another program's exclusive or shared claim, as a read (API-58).
 - Serves its API on `wire_weaver_server` (SRV-67): streams flow while calls run, deadline and cancel honored, exit tells clients why.
@@ -23,7 +23,7 @@
 - Serves clients by generation (EVO-23): a client that says its generations in the preamble is served when its link, shrink_wrap and API model generations are the hub's own (or in `window.rs`'s generation windows), whatever its versions, and refused with status 4 naming the layer otherwise. A client from before the generations is judged by its `ww_link` and `ww_client_server` versions as before; the version windows are gone (they were empty).
 - A client through the hub gets the device's `ImageFacts` in its `DeviceInfo` (SRV-56), as on a direct link.
 
-### 🐛 Fixes
+### Fixes
 
 - `SavePath::remove_created` (SRV-64) keeps a duplicate of the file it made open, so its inode can't be reused by a later file at the same path before the check runs, as a filesystem that frees inode numbers right away (ext4, not tmpfs) could let happen.
 - A client that connected before the hub's idle check is served: the accept loop prefers accepting to the idle check and counts a connection at accept, not once its task first runs, so the hub can't exit idle with a client in its accept queue.
@@ -36,7 +36,7 @@
 - `Adopt::prepare` takes `wire_weaver_client::adopt::HandoverOwned` (the link residual and the medium residual, CLT-44): the medium residual's kind must be the device key's medium, and its bytes are checked by that medium before the slot is kept.
 - `registry().devices()` lists a lent device as `DeviceState::Lent` with its claim (SRV-32), not as free: a borrower such as probe-rs writes no lock file.
 
-### ⚠️ Breaking
+### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `HubConfig` has the fields `captures` and `saves_exit_wait`: a struct literal needs `captures: None` (or a host) and `saves_exit_wait: SAVES_EXIT_WAIT`.
@@ -45,7 +45,7 @@
 - `HubConfig` has the new field `adopt_attach` (CLT-44, `ADOPT_ATTACH_ENV`, 5 s by default): struct literals need it.
 - `HubConfig` has the new field `version` (the version the hub answers with and compares in a handover; `HUB_VERSION` from `from_env()`), `Exit` the variant `Handover`. Struct literals and exhaustive matches need them.
 
-### 🚀 Features
+### Features
 
 - Request priority through the hub (CLT-50): the priority nibble passes the seq rewrite unchanged, an urgent request is flushed to the device at once, and an observe the hub merges for a client keeps that client's priority.
 - Live link handover (CLT-44): `ww_hub_api::Adopt` is served. `prepare(snapshot)` checks a direct holder's link

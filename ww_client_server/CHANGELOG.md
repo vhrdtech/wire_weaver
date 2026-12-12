@@ -1,10 +1,10 @@
 ## Unreleased
 
-### 🐛 Fixes
+### Fixes
 
 - Decoding an `Event` takes 520 B of stack on thumbv7m at `opt-level = "z"`, was 6.6 KB, and 738 instructions, was 5 130: a decoded `Event` is 100 B, was 776 B (shrink_wrap SW-87, a decoded `Series` without its column cursors). Same bytes.
 
-### 🚀 Features
+### Features
 
 - `dispatch::DetailType`; `reply_*` take any detail type, written through one `common_error` (SRV-98).
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
@@ -24,11 +24,11 @@
 - `dispatch::failed` answers a `call::ErrorKind::BadIndex` failure with `BadIndex`; `err_seq::LEVEL_INDICES_FAILED` for valid indices that failed (CLT-58).
 - `target::target` reads what a request does where (`Access`, `Place`, `TraitRef`), for claims and authorization (SRV-46).
 
-### 📚 Documentation
+### Documentation
 
 - Crate-level docs.
 
-### ⚠️ Breaking
+### Breaking
 
 - `dispatch::common_error` is generic over the detail type and takes the handler's `CommonError<D>`, was `&RawCommonError`: 80 to 90 B less flash at `fw-z` with a typed detail (API-80).
 - Wire `w3.0` (`GENERATION` 3, EVO-101): `ErrorKind::Common` holds `RawCommonError`, a text or typed detail (SRV-98).
@@ -40,13 +40,13 @@
 - `mount::RewriteError::PathTooLong`: a joined path past a `PathArray`'s capacity (SRV-80).
 - `target::Access`, `Place` and `TraitRef` are `wire_weaver::authorize`'s, re-exported at the same paths (SRV-72).
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 - The API snapshot refers to `ww_trace_context::TraceContext` (SRV-47), which has a snapshot of its own.
 - Flash of a server after STD-16, `just flash-budget` on thumbv6m (before -> after): the floor 12826 -> 13270 B at `fw-z` sync, 13790 -> 14210 B async, 17090 -> 17790 B at `fw-3` sync, 18014 -> 18718 B async; 8 resources 15606 -> 16158 B (`fw-z` sync), 20822 -> 21498 B (`fw-3` sync); a property 108 -> 149 B, a call and a stream unchanged within 10 B: the common error event's writer is linked once per server, the handler's `Ok` path moves nothing new.
 - Crate moved from `ww_stdlib/ww_client_server` to the repo root, beside `ww_link` and `ww_framer` (architecture-layers.md R5): framework by content, not a standard API. Name and version unchanged; `repository` now points at `wire_weaver` instead of `ww_stdlib`.
 
-### ⚠️ Breaking
+### Breaking
 
 - Wire (EVO-84, SRV-47, line `w2.1`): `Request::reserved` is `Request::context`, the flag of an optional `RequestContext` (`trace: Option<wire_weaver::TraceContext>`, `deadline: Option<Millis<UNib32>>`) read lazily through a `RefBox`; without `std` the field stays a `bool` and a firmware links no decoder. `false` is the old bytes, so a request without a context is unchanged; a sealed case that set the reserved bit now reads as a context (`wire_change`). A client sends a context only to a server that announced it reads one. Appended with `std`: `RequestKind::Cancel { seq }` (12) and `ErrorKind::Denied`, `DeadlineExceeded`, `Cancelled`, `Internal` (19..22) at the new sites `err_seq::REQUEST_DEADLINE` (64), `REQUEST_CANCELLED` (65), `REQUEST_DENIED` (66). `WIRE_VERSION`, `CONTEXT_SINCE`, `model_reads` and `ErrorKind::for_client` turn a new kind into `UserStr` with its text for an older client. Code building a `Request` writes `context: Default::default()` (`None` with `std`) instead of `reserved: false`; exhaustive matches on `RequestKind` and `ErrorKind` need the arms. Firmware flash shrinks 0..48 B (`just flash-budget`): multi-request items no longer copy the bit.
 - Wire (EVO-83, SRV-12): `ErrorKind::Overloaded`, appended after `Common`, at `err_seq::REQUEST_OVERLOADED` (63), built by `Error::overloaded()`: a host server refused the request for its load before any handler ran. An older host reads it as `Unknown`; the line stays `w2.0`. Exhaustive matches on `ErrorKind` need the arm.
@@ -125,7 +125,7 @@ Wire-incompatible with 0.1.0.
 * `Error` and `ErrorKind` take a lifetime; `err_seq` is `UNib32`; `OperationNotImplemented` renamed to
   `Unimplemented`; `UserBytes` and `UserStr` added.
 
-### 🚀 Features
+### Features
 
 - `dispatch::failed` writes a handler's `Failure` as its error kind or common error; firmware links none of it (SRV-49).
 - `err_seq::REQUEST_NOT_SHARED` (62): the shared entry of a server (SRV-65) refuses a request `is_shared` sends to the exclusive one.
@@ -179,7 +179,7 @@ Wire-incompatible with 0.1.0.
 * `COMPACT_VERSION`, using global id `ww_global::WW_CLIENT_SERVER`.
 * `err_seq::REPLY_OVER_LIMIT` (60, a request site): the answer was longer than the link's message limit (CLT-55); `Site` names it. Not a wire change: it is a new number in the existing `err_seq` field.
 
-### 🐛 Fixes
+### Fixes
 
 - `err_seq::OBSERVE_ARRAY` (57) names what it means since API-63: every element table of a level under resource arrays observes another element (`Site::name`: "observe request: no free table for the array element").
 * `MultiIndex::iter()` over a `Range` or `Mask32` panicked with `todo!()` (CLT-15), on a device that's host
@@ -189,13 +189,13 @@ Wire-incompatible with 0.1.0.
 
 * Depend on `ww_si`'s `time` feature (STD-23 gated `Second` behind it), needed for `stream::StreamHead`'s timestamp.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.
 
 ## [0.1.0] - 2026-01-07
 
-### 🚀 Features
+### Features
 
 * Request
 * RequestKind

@@ -834,7 +834,7 @@ the per-crate changelogs for details and migration notes. Highlights since 0.4.0
 - Client methods all take `&self`; `Promise<T>` works as a future and in immediate-mode UIs.
 - Request sequence numbers are variable length (`UVlq32`): 1 byte up to 127 instead of 2.
 
-### ⚠️ Breaking
+### Breaking
 
 - Wire: the USB link was replaced by `ww_framer` / `ww_link`, and `ww_client_server` request and event sequence
   numbers changed from `u16` to `UVlq32`, so 0.4.0 devices and 0.5.0 hosts (or the other way round) don't talk to

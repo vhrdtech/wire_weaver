@@ -1,10 +1,10 @@
 ## Unreleased
 
-### ⚠️ Breaking
+### Breaking
 
 - `call::CallError::Common` holds a `CommonCall`; `call::Error::common` takes `impl Into<CommonCall>` (CLT-93).
 
-### 🚀 Features
+### Features
 
 - `ServerTag`, `CallContext::server`, `with_server`: which tagged server a call came through, host only (SRV-100).
 - `call::CommonCall`: a common error with the text a client rendered from its detail (CLT-93).
@@ -33,15 +33,15 @@
 - `authorize` (feature `std`): the authorization hook `Authorize` with `Verdict` (`Allow`, `Deny`, `Pending`), `Pending`, `Denied`, `Resource`, `Step`, `Access`, `Place`, `TraitRef` and `from_fn`, asked by a host server and by `Authorized<T, A>`, which every level's local trait is implemented for (SRV-72).
 - The `std` feature takes `ww_self`, for the items' metadata a hook sees.
 
-### ⚙️ Miscellaneous Tasks
+### Miscellaneous Tasks
 
 - `TraceContext`, `TraceId`, `SpanId` and `TraceFlags` live in the new `ww_trace_context` crate (SRV-47); `wire_weaver` re-exports them, paths unchanged.
 
-### 📚 Documentation
+### Documentation
 
 - Crate-level docs, and a comment on every cargo feature (`std`, `defmt`, `serde`).
 
-### ⚠️ Breaking
+### Breaking
 
 - `IntoOutput`, `RpcResult::output` and the `forward` helpers take the detail type `D` of common errors; new `forward::ResultAnswer` (API-80).
 - `RpcResult`, `GetResult`, `SetResult` helpers take `CommonError<'_, D>`; details are `Detail::text(..)` (SRV-98).
@@ -73,7 +73,7 @@
 - `defmt-extended` and `tracing-extended` features removed together with the ones in `shrink_wrap`; drop them from
   your `Cargo.toml`. `wire_weaver` no longer depends on `tracing`.
 
-### 🚀 Features
+### Features
 
 - `ValidIndices` and `ValidIndicesOwned` are `PartialEq`.
 - `call::ErrorKind::BadIndex` and `CallError::BadIndex`: no element at that index of a resource array, the wire's `BadIndex` (CLT-58).
@@ -112,7 +112,7 @@
   a runtime user label within the 126-character USB string limit, `parse()` reads it back (all `no_std`, no alloc).
 - `From<Unimplemented>` for `RpcResult`, `SetResult` and `GetResult` instead of `Into`, the `Into` direction still works.
 
-### 📚 Documentation
+### Documentation
 
 - New logo in the README: a red/black twisted pair (the differential pair) over the wordmark, light and dark
 - Logo wordmark reads `WireWeaver` (JetBrains Mono Bold as outlines, no font needed), the copper ends come out of a
@@ -122,7 +122,7 @@
 
 ## [0.4.0] - 07 Jan 2026
 
-### 🚀 Features
+### Features
 
 * Re-export:
     * shrink_wrap

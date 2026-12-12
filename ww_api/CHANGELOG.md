@@ -1,20 +1,20 @@
 ## Unreleased
 
-### 📚 Documentation
+### Documentation
 
 - A comment on every cargo feature (`std`, `defmt`, `serde`).
 
-### 🐛 Fixes
+### Fixes
 
 - `api_error!`'s doc example compiles: the error enum borrowing a field names its lifetime (`SensorError<'i>`), with its owned type and a second, lifetime-free error enum showing the macro's other form.
 
-### ⚠️ Breaking
+### Breaking
 
 - `Error<'i, E, D = Infallible>`: `D` is the device's detail type of common errors (SRV-98).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The prelude has no `HasCommon` (STD-16); every API error enum declares `api_error!(XError)` so handlers can `?` it into `Error<'_, XError>`.
 
-### 🚀 Features
+### Features
 
 - The prelude exports `moved_from`, the attribute naming where a struct or enum was before it moved (EVO-97).
 - `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).

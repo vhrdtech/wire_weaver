@@ -1,13 +1,13 @@
 ## 0.2.0 - unreleased
 
-### 🚀 Features
+### Features
 
 - Vendor descriptor constants (`CUSTOM_DESCRIPTOR_TYPE_VENDOR_SPECIFIC_SELF_ID_VERSION` / `_USER_CRATE` /
   `_USER_VERSION`, `USB_DEVICE_CLASS_GUID`) and the self-id-and-version byte encoding moved to `ww_link` (TR-23), so
   an embassy-free USB stack (`bedrock_usb`) can write the same bytes; this crate's own descriptor output is
   unchanged.
 
-### ⚠️ Breaking
+### Breaking
 
 - USB packets carry no CRC-16 on split messages anymore (`ww_link::UsbFraming`, TR-15): a wire change, devices and hosts must both be built with it. `seq-prefix` feature: a frame counter at the start of every packet (`ww_link::UsbSeqFraming`) as a diagnostic, told to the host by the interface protocol (`USB_PROTOCOL_WIRE_WEAVER` is 0x38 then, 0x37 without); `UsbFraming` is the framing in use.
 - `ServerBuffers` has an event scratch buffer, `MAX_MESSAGE_LEN` bytes more, used to serialize events sent from
@@ -24,7 +24,7 @@
   `wire_weaver::api_id::with_label()`), `WireWeaverClass::new()` also takes a `&mut State`.
 - `UsbBuffers::control` grows to 256 bytes to fit the longest (126-character) string descriptor.
 
-### 🚀 Features
+### Features
 
 - `usb_init_with_ids()` and `usb_init_with_endpoints_with_ids()`: same as `usb_init()` / `usb_init_with_endpoints()`
   with a `UsbIds { vid, pid }` argument to set the device's USB VID:PID, which `config_mut` cannot do
@@ -45,7 +45,7 @@
 - Host that restarted without disconnecting is detected, device-side peer timeout.
 - Generic error reply when the backend cannot process a request at all.
 
-### 📚 Documentation
+### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.
 - `usb_init()`'s doc no longer says to set vid/pid in `config_mut` (it can't): points at `usb_init_with_ids()`
@@ -53,7 +53,7 @@
 
 ## 0.1.0 - 07 Jan 2026
 
-### 🚀 Features
+### Features
 
 - Harden USB link implementation.
 - USB init and event loop.

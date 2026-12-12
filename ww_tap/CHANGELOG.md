@@ -2,21 +2,21 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - `LinkTap`'s streams carry `#[track(points, dims(link, medium, peer))]` (API-71): recorders read their layout from the bundle.
 
-### ⚠️ Breaking
+### Breaking
 
 - `recorder::{track_key, LinkIdentity, link_stream_of, link_stream_in, drop_closed_links}` moved to `ww_tap_decoder` (vhrdtech/ww_tools); `std` no longer pulls `ww_tape` (TR-14).
 - `Recorder`, `RecorderConfig`, `RecorderLink`, `Subscription`, `Chunk`, `Layers` and `ConsumerStats` are removed; implement `Tap` to record (TOOL-14).
 - The `std` feature no longer pulls `tracing` and `exact_units`.
 
-### 📚 Documentation
+### Documentation
 
 - A README.
 
-### 🚀 Features
+### Features
 
 - `LinkIdentity`, `dims` and `Medium::name`: a link's medium and peer are its tracks' dimensions; `Recorder::identity` gives a link's (TR-14).
 - `Medium::ByteStream`: TCP, a command's stdio or a stream the program opened (TR-19).
@@ -29,12 +29,12 @@
 - `recorder::drop_closed_links`: a relay drops a closed link's tracks from its `Definitions` (STD-135).
 - `Recorder::track(link, stream)`, `link_stream_of(&TrackDef)`, `link_stream_in(&Definitions, track)`: a link's track numbers, and a track's link (READ-5).
 
-### 🐛 Fixes
+### Fixes
 
 - A link opened after every link closed has its clocks put again; its tracks were refused for an unknown clock.
 - The recorder shares its definitions and sessions with the puts it makes, and makes none for a full queue (STD-135).
 
-### ⚠️ Breaking
+### Breaking
 
 - `LinkTap` holds the streams itself; `Link` and `ids::LINK` are gone. Track paths are `<stream>`, not `link[n].<stream>` (TR-14).
 - `track_key(stream)` takes no link: every link's tracks of a stream share the key; their dimensions tell links apart (TR-14).
@@ -56,11 +56,11 @@
 
 - `Framer::U2` has a `prefix: FramerPrefix` field (`None`, `Seq`; `#[default = None]`, so older sessions still decode) and `FramerChecksum` a `Crc32IsoHdlc { full }` variant, for `ww_link`'s UDP framing and the USB frame counter diagnostic (TR-15). Code building `Framer::U2` adds `prefix`.
 
-### 🐛 Fixes
+### Fixes
 
 - `Recorder::add_bundle` hands the open block and a describe block with the bundle to subscribers at once: a live reader got the bundle after the messages that needed it.
 
-### 🚀 Features
+### Features
 
 - `track_key(link, stream)`: the stable key of a link's stream track (STD-125).
 - `Medium::InProcessWebSocket` for sessions over `wire_weaver_client`'s simulated WebSocket (TR-22), appended.

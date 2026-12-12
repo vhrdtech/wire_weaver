@@ -2,6 +2,6 @@
 
 ## Unreleased
 
-### 🚀 Features
+### Features
 
 - The conformance matrix page explains its marks in a table.

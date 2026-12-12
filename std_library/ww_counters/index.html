@@ -15206,7 +15206,7 @@ the device uses. <code>cnt</code> applies the same build id check when it reads 
 <p>A <code>u64</code> counter can tear when it carries between the reads of its two words. The host reads such a counter again when
 its high word changed or its value went down, until the high word reads the same twice.</p>
 <h3 id="reading-counters-from-your-own-program">Reading counters from your own program<a class="headerlink" href="#reading-counters-from-your-own-program" title="Permanent link">&para;</a></h3>
-<p>The <code>host</code> feature of <code>ww_counters</code> provides <code>WwSource</code>, a source of counter words for the <code>cnt_core</code> crate. It needs
+<p><code>ww_report::counters_source</code> provides <code>WwSource</code>, a source of counter words for the <code>cnt_core</code> crate. It needs
 the two calls of a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, which you implement once:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// The calls `WwSource` makes, on the generated client.</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Device</span><span class="p">(</span><span class="nc">StdClient</span><span class="p">);</span>
@@ -15351,7 +15351,7 @@ carries, and the host refuses a format that it cannot read.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797069350">wire_weaver 0.7.0 · b2c035c · built 2026-12-12 09:55 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797084899">wire_weaver 0.7.0 · c8a646b · built 2026-12-12 14:14 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

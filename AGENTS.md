@@ -358,7 +358,7 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
 ## Changelogs, commits and versions
 
 - Every user-visible change gets an entry under `## Unreleased` in the `CHANGELOG.md` of each affected crate, in the
-  same change (`### ⚠️ Breaking`, `### 🚀 Features`, `### 🐛 Fixes`; name the public items; for breaking changes say
+  same change (`### Breaking`, `### Features`, `### Fixes`; name the public items; for breaking changes say
   what users must change). Create the file if a crate has none. The root `CHANGELOG.md` is the project's history: one
   summary line per change under `[Unreleased]` pointing at the crate changelogs, a summary section per release; don't
   run `git cliff -o` over it. "What's new" is answered from these changelogs, with FEATURES.md for status.

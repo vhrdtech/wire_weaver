@@ -245,7 +245,7 @@ again at its current bytes. Otherwise one mark would exempt the case forever ins
 deliberate change therefore needs its own mark: a fresh `EVO-n`, or at least different wording.
 
 The mark alone is an acknowledgment, not a justification. It comes with the matching `EVO-n` item in `FEATURES.md`
-and a `### ⚠️ Breaking` entry in the affected crate's `CHANGELOG.md`, saying what changed and why. The matrix report
+and a `### Breaking` entry in the affected crate's `CHANGELOG.md`, saying what changed and why. The matrix report
 also lists the mark in its "Wire changes" section, which `just conformance-update` writes.
 
 Once the branch with the change lands on main, the next guard run treats the new bytes as sealed again. Remove the

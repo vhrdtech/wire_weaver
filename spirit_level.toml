@@ -151,11 +151,10 @@ reason = "no workspace-hack crate here: unified features would hide a missing st
 level = "allow"
 reason = "no workspace-hack crate here: unified features would hide a missing std forward from the feature-set checks"
 
-# The records use emoji with a fixed meaning: the changelogs' section headings (AGENTS.md, "Changelogs, commits and
-# versions") and the feature tracker's status marks.
+# The feature tracker's status marks (FEATURES.md) carry a fixed meaning.
 [lints.emoji]
-allow = ["✅", "🚧", "📋", "🐛", "🚀", "⚠", "⚠️", "💡", "🧪", "📚", "⚙", "⚙️", "⛔", "🔍", "⚡", "🗑", "🗑️"]
-reason = "changelog section headings and tracker status marks carry a fixed meaning"
+allow = ["✅", "🚧", "📋", "💡", "⛔", "🔍", "🧪", "🐛"]
+reason = "tracker status marks carry a fixed meaning"
 
 # glossary-terms matches words without their sense. Terms that are also ordinary words are listed by name: their
 # marks are optional, and writers mark them where the WireWeaver meaning matters. The phrases use another term's word

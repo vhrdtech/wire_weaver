@@ -59,7 +59,7 @@ length encoding, the [[discriminant]] or flag layout, and the meaning of an exis
 Such a change breaks every device, every host and every stored blob at once, regardless of any API version.
 
 After 1.0, a wire format change is not allowed at all. Before 1.0, it needs a strong reason and is released together
-with other such changes. Its changelog entry goes under `### ⚠️ Breaking` and starts with `Wire format:`, so that
+with other such changes. Its changelog entry goes under `### Breaking` and starts with `Wire format:`, so that
 nobody mistakes it for a Rust-only break. The same change re-verifies the byte-level statements of the
 [[SerDes|serdes]] pages ([SerDes](../serdes/shrink_wrap.md), [wire format internals](../serdes/wire_format.md),
 [showcase](../serdes/showcase.md), ...).

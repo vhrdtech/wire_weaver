@@ -41,6 +41,7 @@ pub use local_registry::load_by_hash;
 pub mod tap;
 pub mod totals;
 mod tracing;
+pub mod untrusted;
 
 #[cfg(feature = "byte_stream")]
 pub use byte_stream::{ByteStream, StreamOpener};

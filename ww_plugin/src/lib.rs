@@ -10,7 +10,6 @@
 pub mod complete;
 pub mod device;
 pub mod plugin;
-pub mod untrusted;
 
 pub use device::{DeviceArgs, Selection, Setting, Source};
-pub use untrusted::{Untrusted, escape};
+pub use wire_weaver_client::untrusted::{self, Untrusted, escape};

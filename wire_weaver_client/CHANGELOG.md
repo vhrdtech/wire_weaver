@@ -34,6 +34,7 @@
 
 ### Features
 
+- Module `untrusted` (`escape`, `Untrusted`), moved from `ww_plugin`, which re-exports it: escapes device strings for a terminal (CLT-94).
 - The dynamic client decodes a common error's detail with the device bundle's `detail` type: `DetailRenderer::from_bundle`, `CommonReply::decode_detail`, `DetailValue` (CLT-93).
 - `DetailRenderer`, `ClientConfig::detail_renderer`: `Display` of a common error prints its typed detail's doc line (API-80).
 - A device with introspection off is understood from a bundle found by hash in embedded sets, crates or the cache (INT-22).

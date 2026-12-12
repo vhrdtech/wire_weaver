@@ -57,6 +57,7 @@ the common types:
 |---|---|
 | `bool`, integers, `f32`, `f64` | `bool`, `int`, `float` (an integer's range is checked) |
 | `String`, `&str` | `str` |
+| `char` | `str` of one character (another length is a `ValueError`) |
 | `Vec<u8>`, `[u8; N]` | `bytes` |
 | `Vec<T>`, `[T; N]` | `list` |
 | struct with named fields | `dict` of its fields |

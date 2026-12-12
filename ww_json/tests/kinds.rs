@@ -33,6 +33,8 @@ fn scalars() {
     assert_eq!(round_trip("u8", json!(255)), json!(255));
     assert_eq!(round_trip("bool", json!(true)), json!(true));
     assert_eq!(round_trip("string", json!("héllo")), json!("héllo"));
+    assert_eq!(round_trip("char", json!("α")), json!("α"));
+    assert_eq!(round_trip("char", json!("😀")), json!("😀"));
     assert_eq!(round_trip("f32", json!(0.1)), json!(0.1));
     assert_eq!(round_trip("f64", json!(-2.5e300)), json!(-2.5e300));
     // an integer a JSON number can't hold exactly is a string, in and out
@@ -103,6 +105,25 @@ fn numbers_out_of_range_and_wrong_kinds() {
     ));
     assert!(matches!(
         error("string", json!(5)).kind,
+        ErrorKind::WrongType { .. }
+    ));
+    // a char is a string of exactly one character
+    assert_eq!(
+        error("char", json!("ab")).kind,
+        ErrorKind::Length {
+            expected: "one character".into(),
+            got: 2
+        }
+    );
+    assert_eq!(
+        error("char", json!("")).kind,
+        ErrorKind::Length {
+            expected: "one character".into(),
+            got: 0
+        }
+    );
+    assert!(matches!(
+        error("char", json!(97)).kind,
         ErrorKind::WrongType { .. }
     ));
     assert_eq!(

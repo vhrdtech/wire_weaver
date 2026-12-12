@@ -92,7 +92,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 11, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 12, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -687,6 +687,9 @@ pub enum Type<'i> {
     /// unchanged. The typed detail of a common error as the protocol carries it, `ww_error::RawDetail`
     /// (STD-138), is one; [ApiBundle::detail] names the type a device's are.
     RawUnsized,
+    /// A Unicode scalar value, `char`: the `UNib32` of its code point, 1 to 7 nibbles, nibble-aligned. A
+    /// surrogate or a value above `0x10FFFF` is refused on read (`shrink_wrap::Error::InvalidChar`).
+    Char,
 }
 
 /// Length of an [array](Type::Array) or the bound of a [MaxLen](Type::MaxLen): a number, or a const parameter of the
@@ -796,6 +799,8 @@ pub enum Value<'i> {
     Opaque(RefBox<'i, Opaque<'i>>),
     /// A value of [Type::RawUnsized]: its bytes, undecoded.
     Raw(RefVec<'i, u8>),
+    /// A value of [Type::Char].
+    Char(char),
 }
 
 /// What a [Value::Opaque] carries: the type the host has no definition of, and the payload.

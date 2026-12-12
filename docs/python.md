@@ -155,6 +155,7 @@ Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 | integers, `UNib32`, `UVlq32`/`UVlq64`, `u4`, `nib` | `int` (range is checked)                                             |
 | `f32`, `f64`                    | `float` (`int` accepted)                                             |
 | `String`, `&str`                | `str`                                                                |
+| `char`                          | `str` of one character (another length is a `ValueError`)           |
 | `Vec<u8>`, `[u8; N]`            | `bytes` (`bytearray` or a list of ints accepted)                     |
 | `Vec<T>`, `[T; N]`              | `list` (any iterable accepted)                                       |
 | tuple                           | `tuple`                                                              |

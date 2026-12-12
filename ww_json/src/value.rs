@@ -366,6 +366,7 @@ impl Ser<'_> {
                 self.value(value, inner, depth + 1)
             }
             (ValueOwned::Bool(b), TypeOwned::Bool) => Ok(Doc::Bool(*b)),
+            (ValueOwned::Char(c), TypeOwned::Char) => Ok(Doc::String(c.to_string())),
             (ValueOwned::Numeric(n), TypeOwned::NumericAny(_)) => numeric_doc(n)
                 .ok_or_else(|| self.err(ErrorKind::Unsupported(format!("number {n:?}")))),
             (ValueOwned::String(s), TypeOwned::String) => Ok(Doc::String(s.clone())),
@@ -569,6 +570,21 @@ impl De<'_> {
         }
     }
 
+    /// A `char`: a string of exactly one character.
+    fn char(&self, j: &Doc) -> Result<ValueOwned> {
+        let Doc::String(s) = j else {
+            return Err(self.wrong(j, "a string of one character"));
+        };
+        let mut chars = s.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) => Ok(ValueOwned::Char(c)),
+            _ => Err(self.err(ErrorKind::Length {
+                expected: "one character".into(),
+                got: s.chars().count(),
+            })),
+        }
+    }
+
     fn value(&mut self, j: &Doc, ty: &TypeOwned, depth: usize) -> Result<ValueOwned> {
         if depth >= MAX_DECODE_DEPTH {
             return Err(self.err(ErrorKind::TooDeep(MAX_DECODE_DEPTH)));
@@ -592,6 +608,7 @@ impl De<'_> {
                 Doc::Bool(b) => ValueOwned::Bool(*b),
                 j => return Err(self.wrong(j, "a boolean")),
             },
+            TypeOwned::Char => self.char(j)?,
             TypeOwned::NumericAny(any) => ValueOwned::Numeric(self.numeric(j, numeric_base(any))?),
             TypeOwned::String => match j {
                 Doc::String(s) => ValueOwned::String(s.clone()),

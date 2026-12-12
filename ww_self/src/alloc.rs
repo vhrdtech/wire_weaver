@@ -404,7 +404,7 @@ impl TypeOwned {
     /// `seen`: out-of-line definitions already looked into, each one is once (self-referential types).
     fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, seen: &mut HashSet<u32>) -> Result<bool> {
         match self {
-            TypeOwned::Bool => Ok(false),
+            TypeOwned::Bool | TypeOwned::Char => Ok(false),
             TypeOwned::NumericAny(_) => Ok(false),
             TypeOwned::OutOfLine { type_idx } => {
                 if !seen.insert(type_idx.0) {
@@ -487,6 +487,7 @@ impl TypeOwned {
             // its byte length goes into the parent's FIFO, nothing inside uses it
             TypeOwned::Box(_) | TypeOwned::Series(_) | TypeOwned::RawUnsized => Ok(true),
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
@@ -640,6 +641,7 @@ impl NameCx<'_> {
         let api_bundle = self.api_bundle;
         match ty {
             TypeOwned::Bool => self.push("bool"),
+            TypeOwned::Char => self.push("char"),
             TypeOwned::NumericAny(numeric) => self.push(&numeric.human_name()),
             TypeOwned::OutOfLine { type_idx } => {
                 // named also when its definition is left out
@@ -909,6 +911,7 @@ impl DefCx<'_> {
                 max_len.human_name(params)
             )),
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Param(_)
             | TypeOwned::Flag

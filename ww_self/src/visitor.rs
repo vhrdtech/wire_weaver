@@ -241,6 +241,7 @@ macro_rules! define_visitor {
                     }
                 }
                 TypeOwned::Bool
+                | TypeOwned::Char
                 | TypeOwned::NumericAny(_)
                 | TypeOwned::OutOfLine { .. }
                 | TypeOwned::Param(_)

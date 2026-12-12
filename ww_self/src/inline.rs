@@ -131,6 +131,7 @@ pub fn skipped_reached(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Skippe
             }
             TypeOwned::Tuple(types) => stack.extend(types.iter()),
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String

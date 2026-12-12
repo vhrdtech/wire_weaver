@@ -1430,7 +1430,12 @@ impl<'a> TypeCheck<'a> {
                 self.note_root_ty("type", resolved_r);
                 format!("enum {}: {e}", r.ident)
             }),
-            (Bool, Bool) | (Flag, Flag) | (String, String) | (RawUnsized, RawUnsized) => Ok(()),
+            // a char is incompatible with every other type, the UNib32 of the same bytes included
+            (Bool, Bool)
+            | (Char, Char)
+            | (Flag, Flag)
+            | (String, String)
+            | (RawUnsized, RawUnsized) => Ok(()),
             (NumericAny(_), NumericAny(_))
             | (Range(_), Range(_))
             | (RangeInclusive(_), RangeInclusive(_))
@@ -3042,6 +3047,7 @@ fn uses_param(ty: &TypeOwned, idx: usize) -> bool {
             .iter()
             .any(|v| fields(&v.fields).iter().any(|f| uses_param(&f.ty, idx))),
         Bool
+        | Char
         | NumericAny(_)
         | OutOfLine { .. }
         | Flag
@@ -3282,6 +3288,7 @@ fn is_float(ty: &TypeOwned) -> bool {
 fn describe(ty: &TypeOwned) -> String {
     match ty {
         TypeOwned::Bool => "bool".into(),
+        TypeOwned::Char => "char".into(),
         TypeOwned::NumericAny(n) => {
             // Base(U8) -> u8
             let n = format!("{n:?}");

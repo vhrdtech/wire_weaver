@@ -285,6 +285,11 @@ fn leaf(
             bits: 1,
             zero_ok: true,
         },
+        // the UNib32 of the scalar value
+        TypeOwned::Char => Kind::Variable {
+            align: 4,
+            granularity: 4,
+        },
         TypeOwned::NumericAny(n) => numeric(n),
         TypeOwned::OutOfLine { type_idx } => match bundle.types.get(type_idx.0 as usize) {
             Some(TypeLocationOwned::InLine { ty, .. }) => {

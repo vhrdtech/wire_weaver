@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 420 of 420 | 0 |
-| borrowed | 416 of 420 | 4 |
-| dynamic | 351 of 420 | 69 |
-| explain | 351 of 420 | 69 |
-| python | 349 of 420 | 71 |
-| c | 34 of 420 | 386 |
+| derive | 428 of 428 | 0 |
+| borrowed | 424 of 428 | 4 |
+| dynamic | 359 of 428 | 69 |
+| explain | 359 of 428 | 69 |
+| python | 357 of 428 | 71 |
+| c | 42 of 428 | 386 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -47,6 +47,14 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `unib32.one_nibble` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `unib32.two_nibbles` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `unib32.max` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.ascii` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.greek` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.cjk` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.emoji` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.max` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.surrogate.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.surrogate_last.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.above_max.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `inib32.one_nibble` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.two_nibbles` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.min` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |

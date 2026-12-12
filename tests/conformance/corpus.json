@@ -125,6 +125,60 @@
       "bytes": "ffffffffff30"
     },
     {
+      "name": "char.ascii",
+      "type": "char",
+      "value": "a",
+      "bytes": "9c10"
+    },
+    {
+      "name": "char.greek",
+      "type": "char",
+      "value": "α",
+      "bytes": "9ee1"
+    },
+    {
+      "name": "char.cjk",
+      "type": "char",
+      "value": "中",
+      "bytes": "dd8f40"
+    },
+    {
+      "name": "char.emoji",
+      "type": "char",
+      "value": "😀",
+      "bytes": "888bf3"
+    },
+    {
+      "name": "char.max",
+      "type": "char",
+      "value": "\udbff\udfff",
+      "bytes": "fffff940"
+    },
+    {
+      "name": "char.surrogate.rejected",
+      "type": "char",
+      "value": null,
+      "bytes": "888cd1",
+      "direction": "reject",
+      "note": "the UNib32 of 0xD800, a surrogate, no Unicode scalar value: InvalidChar"
+    },
+    {
+      "name": "char.surrogate_last.rejected",
+      "type": "char",
+      "value": null,
+      "bytes": "ffffd1",
+      "direction": "reject",
+      "note": "the UNib32 of 0xDFFF, the last surrogate: InvalidChar"
+    },
+    {
+      "name": "char.above_max.rejected",
+      "type": "char",
+      "value": null,
+      "bytes": "88888a40",
+      "direction": "reject",
+      "note": "the UNib32 of 0x110000, one past the last scalar value: InvalidChar"
+    },
+    {
       "name": "inib32.one_nibble",
       "type": "inib32",
       "value": -1,

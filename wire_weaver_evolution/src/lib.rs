@@ -2147,6 +2147,45 @@ mod tests {
         assert_eq!(report.wire_bump, WireBump::Line, "{report:?}");
     }
 
+    /// A `char` is a type of its own: a change to or from any other type breaks, the `UNib32` of the same bytes
+    /// included, as a method argument, a property and a struct field.
+    #[test]
+    fn char_is_incompatible_with_every_other_type() {
+        let api = |ty: &str| {
+            format!(
+                r#"
+                #[ww_api_root(wire = "w1.0")]
+                #[effect(edit)]
+                pub trait Api {{
+                    fn set(c: {ty});
+                    property!(rw letter: {ty});
+                    property!(rw sample: Sample);
+                }}
+                #[derive_shrink_wrap]
+                pub struct Sample {{
+                    pub c: {ty},
+                }}
+            "#
+            )
+        };
+        let char_api = api("char");
+        assert_eq!(report(&char_api, &char_api).change, Change::None);
+        for other in ["UNib32", "u32", "u8", "bool"] {
+            let other_api = api(other);
+            for (old, new) in [(&char_api, &other_api), (&other_api, &char_api)] {
+                let report = report(old, new);
+                assert_breaking(&report, "char");
+                for path in ["argument `c`", "letter", "Sample"] {
+                    assert!(
+                        report.breaking.iter().any(|r| r.contains(path)),
+                        "{other}: no finding for {path} in {:?}",
+                        report.breaking
+                    );
+                }
+            }
+        }
+    }
+
     fn assert_breaking(report: &Report, reason_contains: &str) {
         assert_eq!(report.change, Change::Breaking, "{report:?}");
         assert!(

@@ -33,6 +33,7 @@
 
 ### ⚠️ Breaking
 
+- Model 0.12.0: `Type::Char` and `Value::Char`, `char` in the model; exhaustive matches need the arms (INT-26).
 - Model 0.11.0: `Type::RawUnsized`, `Value::Raw`, `ApiBundle::detail`; exhaustive matches need the arms (SRV-98).
 - Model format 0.10.0: `ApiBundle::moved_types` keeps the moves of types and markers (`MovedType`, `MovedFrom`); literals add `moved_types: None` (EVO-97).
 - `TrackLayout::State` (API-74): a stream's state from each item on; model format 0.9.0. Tools matching layouts exhaustively, such as a recorder's mapping to tape tracks, add an arm.

@@ -168,6 +168,12 @@ impl Conv<'_> {
                 }) => ValueOwned::Bool(b.value()),
                 _ => return Err(mismatch()),
             },
+            TypeOwned::Char => match expr {
+                Expr::Lit(syn::ExprLit {
+                    lit: Lit::Char(c), ..
+                }) => ValueOwned::Char(c.value()),
+                _ => return Err(mismatch()),
+            },
             TypeOwned::NumericAny(any) => {
                 ValueOwned::Numeric(numeric(expr, numeric_base(any)).map_err(|e| match e {
                     NumError::Shape => mismatch(),
@@ -697,6 +703,7 @@ impl Print<'_> {
             }
             (TypeOwned::MaxLen { ty, .. } | TypeOwned::Box(ty), _) => return self.value(value, ty),
             (TypeOwned::Bool, ValueOwned::Bool(b)) => b.to_string(),
+            (TypeOwned::Char, ValueOwned::Char(c)) => format!("{c:?}"),
             (TypeOwned::NumericAny(_), ValueOwned::Numeric(n)) => number(n)?,
             (TypeOwned::String, ValueOwned::String(s)) => format!("{s:?}"),
             (TypeOwned::RawUnsized, ValueOwned::Raw(bytes)) => match bytes.is_empty() {

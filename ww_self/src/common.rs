@@ -104,6 +104,7 @@ fn format_value(value: &ValueOwned, hex: bool) -> String {
     match value {
         ValueOwned::String(s) => s.clone(),
         ValueOwned::Bool(b) => b.to_string(),
+        ValueOwned::Char(c) => c.to_string(),
         ValueOwned::Numeric(n) => match (integer(n), hex) {
             (Some(i), true) => format!("{i:#x}"),
             (Some(i), false) => i.to_string(),

@@ -375,6 +375,7 @@ impl<'a> Validator<'a> {
         }
         let depth = match ty {
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
@@ -598,6 +599,7 @@ impl Direct<'_> {
             | TypeOwned::Vec(_)
             | TypeOwned::Series(_)
             | TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
@@ -963,6 +965,7 @@ impl Instantiator {
             }
             TypeOwned::Struct(_) | TypeOwned::Enum(_) => self.def(bundle, ty),
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::OutOfLine { .. }
             | TypeOwned::Param(_)

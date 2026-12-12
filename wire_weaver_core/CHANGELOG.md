@@ -7,6 +7,7 @@
 
 ### 🚀 Features
 
+- `char` in struct fields, method arguments and returns, properties and streams (INT-26).
 - Generated servers pass a handler's common error to `common_error` as is, one copy per detail type: 80 to 90 B less flash at `fw-z` with a typed detail (API-80).
 - The generated client registers the root's detail type, so its common errors print the detail's doc line (API-80).
 - Handlers, `serve_trait` servers and the scaffold type common errors with the root's detail type (API-80).

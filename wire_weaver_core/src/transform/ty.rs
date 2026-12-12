@@ -130,6 +130,7 @@ fn convert_segment_in(
     let ty_name = segment.ident.to_string();
     match ty_name.as_str() {
         "bool" => Ok(TypeOwned::Bool),
+        "char" => Ok(TypeOwned::Char),
         "Nibble" | "nib" => Ok(numeric_base(NumericBaseType::Nibble)),
         "u8" => Ok(numeric_base(NumericBaseType::U8)),
         "u16" => Ok(numeric_base(NumericBaseType::U16)),

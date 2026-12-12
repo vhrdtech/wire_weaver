@@ -6,6 +6,7 @@
 //! | integers, `UNib32`, `INib32`, `u4`, `nib` | `int` (range is checked)                                    |
 //! | `f32`, `f64`                      | `float` (`int` accepted)                                            |
 //! | `String`, `&str`                  | `str`                                                               |
+//! | `char`                            | `str` of one character (another length is a `ValueError`)           |
 //! | `Vec<u8>`, `[u8; N]`              | `bytes` (`bytearray` or a list of ints accepted)                    |
 //! | `Vec<T>`, `[T; N]`                | `list` (any iterable accepted)                                      |
 //! | `RawUnsized` (undecoded bytes)    | `bytes` (`bytearray`, a hex `str` or a list of ints accepted)        |
@@ -162,6 +163,20 @@ fn to_value_at(
         TypeOwned::Bool => {
             let b = obj.cast::<PyBool>().map_err(|_| expected())?;
             ValueOwned::Bool(b.is_true())
+        }
+        TypeOwned::Char => {
+            let s = obj.cast::<PyString>().map_err(|_| expected())?;
+            let s = s.to_str()?;
+            let mut chars = s.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => ValueOwned::Char(c),
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "expected a str of one character, got {} characters: {s:?}",
+                        s.chars().count()
+                    )));
+                }
+            }
         }
         TypeOwned::NumericAny(any) => ValueOwned::Numeric(to_numeric(obj, numeric_base(any))?),
         TypeOwned::String => {
@@ -636,6 +651,7 @@ pub(crate) fn to_py<'py>(
         (ValueOwned::Bool(b), _) => PyBool::new(py, *b).to_owned().into_any(),
         (ValueOwned::Numeric(n), _) => numeric_to_py(py, n)?,
         (ValueOwned::String(s), _) => PyString::new(py, s).into_any(),
+        (ValueOwned::Char(c), _) => PyString::new(py, c.encode_utf8(&mut [0; 4])).into_any(),
         (ValueOwned::Raw(bytes), _) => PyBytes::new(py, bytes).into_any(),
         (ValueOwned::Vec(items), TypeOwned::Vec(inner))
         | (ValueOwned::Array(items), TypeOwned::Array { ty: inner, .. }) => {

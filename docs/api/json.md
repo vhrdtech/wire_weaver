@@ -58,6 +58,7 @@ Unlike a device's `WW_SELF_BYTES`, nothing is left out. Dependency types, such a
 | integers, `UNib32`, `u4`, nibbles | number; beyond ±2⁵³ a decimal string |
 | `f32`, `f64` | number; `"NaN"`, `"inf"`, `"-inf"` as strings |
 | `String` | string |
+| `char` | string of one character; another length is refused |
 | `Vec<u8>`, `[u8; N]` | lowercase hex string; a list of numbers is accepted |
 | `Vec<T>`, `[T; N]`, `Series<T>`, tuple | list |
 | struct with named fields | object, in the order of the definition |

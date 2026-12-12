@@ -99,10 +99,11 @@ fn type_kind(ty: &TypeOwned) -> &'static str {
         TypeOwned::Param(_) => "Param",
         TypeOwned::Series(_) => "Series",
         TypeOwned::RawUnsized => "RawUnsized",
+        TypeOwned::Char => "Char",
     }
 }
 
-/// All 20 names `type_kind` can give, for the "unlisted and unused fails" check.
+/// All 21 names `type_kind` can give, for the "unlisted and unused fails" check.
 pub const ALL_TYPE_KINDS: &[&str] = &[
     "Bool",
     "NumericAny",
@@ -124,6 +125,7 @@ pub const ALL_TYPE_KINDS: &[&str] = &[
     "Param",
     "Series",
     "RawUnsized",
+    "Char",
 ];
 
 /// What a walk collects of each type it passes: its variant name ([type_kind]) or its field kind ([field_kind]).
@@ -170,6 +172,7 @@ fn walk(
     }
     match ty {
         TypeOwned::Bool
+        | TypeOwned::Char
         | TypeOwned::Flag
         | TypeOwned::String
         | TypeOwned::RawUnsized
@@ -244,6 +247,7 @@ fn field_kind(ty: &TypeOwned) -> Option<&'static str> {
         TypeOwned::MaxLen { .. }
         | TypeOwned::Box(_)
         | TypeOwned::Bool
+        | TypeOwned::Char
         | TypeOwned::NumericAny(_)
         | TypeOwned::OutOfLine { .. }
         | TypeOwned::Flag

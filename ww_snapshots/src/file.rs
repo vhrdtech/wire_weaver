@@ -168,7 +168,7 @@ pub fn parse(text: &str) -> Result<Snapshot> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 7] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 8] = [
     (
         VersionTriplet::new(0, 4, 0),
         // API-58, API-71, EVO-87, EVO-97, STD-138
@@ -229,6 +229,8 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 7] = [
         VersionTriplet::new(0, 10, 0),
         &[("ApiBundleOwned", "detail")],
     ),
+    // INT-26 added a variant, `Type::Char` (with `Value::Char`), and no field
+    (VersionTriplet::new(0, 11, 0), &[]),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a

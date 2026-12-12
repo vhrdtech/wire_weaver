@@ -72,6 +72,7 @@
 
 ### 🚀 Features
 
+- A change to or from `char` breaks, also to or from a `UNib32` of the same bytes (INT-26).
 - Compares `Type::RawUnsized` (SRV-98).
 - `Check::save` writes `api_snapshots/index.toml`, `pins::refresh` and `keep_superseded` keep it; `Check::run` fails on a mismatch (EVO-98).
 - Types and markers with `#[moved_from]` are compared with their old place by shape; own renames report `Rule::Renamed` (EVO-97).

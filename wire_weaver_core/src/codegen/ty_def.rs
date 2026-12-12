@@ -53,6 +53,7 @@ fn ty_def_inner(
     }
     match ty {
         TypeOwned::Bool => Ok(quote! { bool }),
+        TypeOwned::Char => Ok(quote! { char }),
         TypeOwned::NumericAny(numeric_any) => ty_def_numeric_any(numeric_any),
         TypeOwned::OutOfLine { type_idx } => {
             let (ty, crate_idx) = api_bundle.get_ty(type_idx.0)?;

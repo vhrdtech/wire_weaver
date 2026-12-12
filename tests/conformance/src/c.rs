@@ -162,6 +162,14 @@ fn runtime_ops(case: &Case) -> Option<Result<Vec<Op>, String>> {
                 .as_bool()
                 .map(Op::Bool)
                 .ok_or_else(|| format!("{j} is not a bool")),
+            TypeOwned::Char => {
+                let s = j.as_str().unwrap_or_default();
+                let mut chars = s.chars();
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) => Ok(Op::Char(c as u32)),
+                    _ => Err(format!("{j} is not a string of one character")),
+                }
+            }
             TypeOwned::String => match j.as_str() {
                 Some(s) if bound.is_some_and(|b| s.len() > b) => {
                     Err(format!("over the bound of {bound:?}"))
@@ -241,6 +249,7 @@ fn reject_ops(case: &Case) -> Option<Vec<Op>> {
     Some(vec![match ty {
         TypeOwned::String => Op::Str(String::new()),
         TypeOwned::Vec(_) => Op::Bytes(vec![]),
+        TypeOwned::Char => Op::Char(0),
         _ => return None,
     }])
 }

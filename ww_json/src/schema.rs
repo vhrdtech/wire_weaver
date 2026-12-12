@@ -450,6 +450,7 @@ impl<'a> Builder<'a> {
         let depth = depth + 1;
         Ok(match ty {
             TypeOwned::Bool => json!({"type": "boolean"}),
+            TypeOwned::Char => json!({"type": "string", "minLength": 1, "maxLength": 1}),
             TypeOwned::NumericAny(any) => numeric_schema(any),
             TypeOwned::String => json!({"type": "string"}),
             // undecoded bytes, written as a `Vec<u8>` is

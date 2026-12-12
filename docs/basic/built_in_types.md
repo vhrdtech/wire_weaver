@@ -4,9 +4,9 @@ level: basic
 
 # Built-in types
 
-A field of a `#[derive_shrink_wrap]` type can be a number, a flag, a string, a list, an `Option`, a `Result`, a
-tuple, or another type of your own. This chapter goes through the types [[ShrinkWrap]] knows, what each one costs on the
-wire, and which one to pick. [Structs and enums](structs_and_enums.md) then covers your own types.
+A field of a `#[derive_shrink_wrap]` type can be a number, a flag, a character, a string, a list, an `Option`, a
+`Result`, a tuple, or another type of your own. This chapter goes through the types [[ShrinkWrap]] knows, what each one
+costs on the wire, and which one to pick. [Structs and enums](structs_and_enums.md) then covers your own types.
 
 ## Every type at a glance
 
@@ -20,6 +20,7 @@ Each type starts on a bit, a nibble or a byte. The table sums up the types of th
 | `u8` to `u128`, `i8` to `i128`         | 1 to 16 bytes, low byte first                | a byte    |
 | `f32`, `f64`                           | 4 or 8 bytes, IEEE 754, low byte first       | a byte    |
 | `UNib32`                               | 1 to 11 nibbles, small values short          | a nibble  |
+| `char`                                 | 1 to 7 nibbles, the `UNib32` of its code     | a nibble  |
 | `&str`, `String`                       | UTF-8 bytes, length at the back              | a byte    |
 | `RefVec<'i, T>`, `Vec<T>`              | the elements, count at the back              | a byte    |
 | `[T; N]`                               | the elements, no count                       | as `T`    |
@@ -68,6 +69,17 @@ nibbles, three bits of the number per nibble, so 0 to 7 take half a byte. [[Shri
 --8<-- "docs/generated/sensor_packet/types_varint.md"
 
 `UVlq32` and `UVlq64` do the same in whole bytes, seven bits of the number per byte.
+
+## Characters
+
+A `char` is one Unicode scalar value. On the wire it is the `UNib32` of its code, so it starts on a nibble. An ASCII
+letter takes 3 nibbles, a Greek letter 4, the Chinese `中` 5 and an emoji 6. The largest, `U+10FFFF`, takes 7.
+
+--8<-- "docs/generated/sensor_packet/types_char.md"
+
+A number that is not a scalar value fails to read with the error `InvalidChar`. Such a number is a surrogate
+(`0xD800` to `0xDFFF`) or a number above `0x10FFFF`. The reader never replaces it with another character. Python and JSON show a `char` as a string of
+one character, and refuse a string of any other length.
 
 ## Strings and lists
 
@@ -122,11 +134,10 @@ A tuple of 2 to 8 elements is its elements one after another, as if they were th
 
 ## Types ShrinkWrap doesn't have
 
-Two kinds of Rust type can't be fields. Each has a stand-in that goes on the wire:
+Maps can't be fields. A list of pairs goes on the wire in their place:
 
 | Rust type                  | Use instead                                    |
 |----------------------------|------------------------------------------------|
-| `char`                     | a `&str` of one character, or its code as `u32` |
 | `HashMap`, `BTreeMap`      | a list of pairs: `RefVec<'i, (K, V)>` or `Vec<(K, V)>` |
 
 ## Where to go next

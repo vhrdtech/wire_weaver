@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `char` is a built-in type in APIs, the model, JSON, Python and C (INT-26, shrink_wrap SW-90); see `ww_self`, `wire_weaver_core`.
 - `ww_json`'s schema of the unit `()` is valid draft 2020-12, so a `Result<(), E>` validates (INT-15); see `ww_json`.
 - `ww_json` reads and writes clock text (`3:31:15`) for a quantity of seconds (INT-25); see `ww_json`.
 - `ww_json::Codec::clock()` writes every quantity of seconds as clock text, its schemas say so (INT-25); see `ww_json`.

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
 - `ww_connect_cli`: a device's command line asks which of several devices is meant, and times each connect phase (TOOL-42); see `ww_connect_cli`.
 - A generated client takes only a USB device of its API; several matches are listed once each (CLT-94); see `wire_weaver_client`.
 - `EnumSet<E>` is a built-in type in APIs, JSON, Python and C (INT-27, shrink_wrap SW-91); see `ww_self`, `wire_weaver_core`.

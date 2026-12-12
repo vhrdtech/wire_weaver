@@ -178,7 +178,9 @@ pub enum Error {
     User(String),
     #[error("Other error: '{}'", .0)]
     Other(String),
-    #[error("More than one device matched the provided filter:{}", .0.iter().map(|d| format!("\n  {d}")).collect::<String>())]
+    /// Several devices pass the config's filters, in the order found. A program can let its user choose
+    /// ([choice_lines](crate::choice_lines)) and connect again with [ClientConfig::only](crate::ClientConfig::only).
+    #[error("{} devices match, only one can be used:{}", .0.len(), describe_choice(.0))]
     AmbiguousDeviceChoice(Vec<DeviceInfo>),
     #[error("Multi request: '{}'", .0)]
     MultiReq(String),
@@ -308,6 +310,13 @@ fn describe_no_client_line(line: Option<WireVersion>) -> String {
         Some(line) => format!("wire line {line}"),
         None => "its wire line (not reported)".into(),
     }
+}
+
+fn describe_choice(devices: &[DeviceInfo]) -> String {
+    crate::choice_lines(devices)
+        .iter()
+        .map(|line| format!("\n  {line}"))
+        .collect()
 }
 
 fn describe_not_found(filters: &[String], unmatched: &[DeviceInfo], over_rtt: bool) -> String {

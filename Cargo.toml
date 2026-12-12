@@ -23,6 +23,7 @@ members = [
     "ww_calloop",
     "ww_client_server",
     "ww_clock_sync",
+    "ww_connect_cli",
     "ww_device",
     "ww_dns_sd",
     "ww_framer",
@@ -209,6 +210,7 @@ ww_api = { version = "0.7.0", path = "./ww_api", default-features = false }
 ww_byte_stream = { version = "0.7.0", path = "./ww_byte_stream" }
 ww_calloop = { version = "0.7.0", path = "./ww_calloop" }
 ww_clock_sync = { version = "0.7.0", path = "./ww_clock_sync" }
+ww_connect_cli = { version = "0.1.0", path = "./ww_connect_cli" }
 ww_device = { version = "0.7.0", path = "./ww_device" }
 ww_dns_sd = { version = "0.7.0", path = "./ww_dns_sd", default-features = false }
 ww_framer = { version = "0.7.0", path = "./ww_framer", default-features = false }

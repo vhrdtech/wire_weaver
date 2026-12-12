@@ -29,6 +29,7 @@ tracing-subscriber = { workspace = true, features = ["registry"] }
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
 ww_client_server.workspace = true
+ww_connect_cli.workspace = true
 ww_si = { workspace = true, features = ["std"] }
 
 [lints]

@@ -1071,6 +1071,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
   path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
   [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
+- ✅ **CLT-94 A device chosen by its API** · `v0.5` — A generated client takes only a USB device that reports its API,
+  whatever else has the same VID:PID. Several matches are `Error::AmbiguousDeviceChoice` with each device once, and
+  `ClientConfig::only` connects to the one a program's user chose. Pointers: `wire_weaver_client` `selection.rs`,
+  [USB](docs/transport/usb.md#host-side).
 - ✅ **CLT-93 Typed common-error details in every client** · `v0.5` — The dynamic client, `ww call`, Python and a
   multi-request's items print a typed detail's doc line, decoded with the device bundle's (or a mounted bundle's)
   detail type; `wire_weaver::call::CallError` carries the rendered text (`CommonCall`). `ww api tree` names the
@@ -2260,6 +2264,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- ✅ **TOOL-42 Connecting from a device's command line** · `v0.6` — The crate `ww_connect_cli` shows a spinner, lets the
+  person choose one of several matching devices with the arrow keys, and prints the time of each phase for `-v`.
+  Without a terminal it fails with the devices and the flag that chooses one. Tests: `tests/connect_cli` on a pty.
 - ✅ **TOOL-41 `ww call` for methods and properties** · `v0.6` — `ww call led_on`, `ww call 'set_led(true)'`, `ww call
   gain` and `ww call 'gain = 8'` call a method or read or write a property on any device from its introspection data,
   with the expressions `ww explain` reads. It prints the value returned or read (`()` for none and for a write), and a

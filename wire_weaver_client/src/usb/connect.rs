@@ -1,6 +1,8 @@
-use crate::config::{ConfigPiece, ValidatedConfig};
+use crate::client::prepared_connection::spans;
+use crate::config::ValidatedConfig;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Selected;
+use crate::selection::{OnlyMatch, only_match};
 use anyhow::{Context, anyhow, bail};
 use nusb::descriptors::{
     ConfigurationDescriptor, EndpointDescriptor, InterfaceDescriptor, TransferType,
@@ -8,7 +10,7 @@ use nusb::descriptors::{
 use nusb::transfer::Direction;
 use nusb::{Device, DeviceInfo, Interface, MaybeFuture};
 use tokio::sync::mpsc;
-use tracing::{trace, warn};
+use tracing::{Instrument, debug_span, trace, warn};
 
 /// USB class and subclass of the WireWeaver interface, see `wire_weaver_usb_embassy`; the protocol tells the framing,
 /// see [ww_link::USB_INTERFACE_PROTOCOL].
@@ -189,8 +191,11 @@ pub(crate) async fn try_connect(
     c: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
-    let devices = nusb::list_devices().await.context("listing USB devices")?;
-    let (nusb_info, info) = match select_matching(c, devices)? {
+    let scan = async {
+        let devices = nusb::list_devices().await.context("listing USB devices")?;
+        Ok::<_, anyhow::Error>(select_matching(c, devices)?)
+    };
+    let (nusb_info, info) = match scan.instrument(debug_span!(spans::SCAN)).await? {
         Ok(matched) => matched,
         Err(unmatched) => return Ok(Selected::NotFound { unmatched }),
     };
@@ -206,8 +211,11 @@ pub(crate) fn try_connect_blocking(
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
     // nusb::list_devices() can hang when the OS fails to enumerate (seen on Linux), and it has no timeout
-    let devices = nusb::list_devices().wait().context("listing USB devices")?;
-    let (nusb_info, info) = match select_matching(c, devices)? {
+    let scan = || {
+        let devices = nusb::list_devices().wait().context("listing USB devices")?;
+        Ok::<_, anyhow::Error>(select_matching(c, devices)?)
+    };
+    let (nusb_info, info) = match debug_span!(spans::SCAN).in_scope(scan)? {
         Ok(matched) => matched,
         Err(unmatched) => return Ok(Selected::NotFound { unmatched }),
     };
@@ -302,42 +310,19 @@ fn start_event_loop(
 }
 
 /// Returns the only matching device, or WireWeaver devices that did not match if none did.
-#[allow(
-    clippy::type_complexity,
-    reason = "a named alias would hide the shape without making it clearer"
-)]
 fn select_matching(
     c: &ValidatedConfig,
-    devices: impl Iterator<Item = nusb::DeviceInfo>,
-) -> Result<Result<(nusb::DeviceInfo, crate::DeviceInfo), Vec<crate::DeviceInfo>>, crate::Error> {
-    // without an explicit VID:PID or path, only consider devices reporting WireWeaver API id
-    let by_location = c.pieces.iter().any(|p| {
-        matches!(
-            p,
-            ConfigPiece::UsbVidPid { .. } | ConfigPiece::UsbPath { .. }
-        )
-    });
-    let mut matching = vec![];
-    let mut unmatched = vec![];
-    for nusb_info in devices.into_iter() {
+    devices: impl Iterator<Item = DeviceInfo>,
+) -> Result<OnlyMatch<DeviceInfo>, crate::Error> {
+    let found = devices.map(|nusb_info| {
         let info = crate::DeviceInfo::from(&nusb_info);
-        if (by_location || info.api.is_some()) && info.is_matching(&c.pieces) {
-            matching.push((nusb_info, info));
-        } else if info.api.is_some() {
-            unmatched.push(info);
-        }
+        (nusb_info, info)
+    });
+    let mut only = only_match(found, |_, info| c.selects_usb(info))?;
+    if let Err(unmatched) = &mut only {
+        unmatched.retain(|d| d.api.is_some());
     }
-    if let Some(matched) = matching.pop() {
-        if matching.is_empty() {
-            Ok(Ok(matched))
-        } else {
-            let mut devices = vec![matched.1];
-            devices.extend(matching.drain(..).map(|(_, info)| info));
-            Err(crate::Error::AmbiguousDeviceChoice(devices))
-        }
-    } else {
-        Ok(Err(unmatched))
-    }
+    Ok(only)
 }
 
 /// List connected USB devices that report WireWeaver API id, without opening them.

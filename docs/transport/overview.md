@@ -49,11 +49,17 @@ subscriber can time them:
 |-------------------------|------------------------------------------------------------------------------------|
 | `ww_connect`            | the whole `connect()` or `connect_blocking()`                                      |
 | `ww_connect_validate`   | the config is checked, the client's own introspection data prepared                |
-| `ww_connect_select`     | a transport finds the device and starts the event loop (USB: the device list)      |
+| `ww_connect_select`     | a transport finds the device and starts the event loop                             |
+| `ww_connect_scan`       | within the select stage: USB devices or debug probes are listed and matched        |
+| `ww_connect_route`      | within the select stage: the ww hub is asked for the device (feature `hub`)         |
 | `ww_connect_link`       | until the link is up and the device's API version known                            |
 | `ww_connect_open`       | within the link stage: the medium is opened (USB: open and claim the interface)     |
+| `ww_connect_handshake`  | within the link stage: link setup with the version check                           |
 | `ww_connect_learn`      | the device's API: introspection data unless the client has it, the API match       |
 | `ww_connect_introspect` | within the learn stage: introspection data from the cache or the device             |
+
+A device's own command line can show them with `-v`: `ConnectUi::show_phases` of the crate `ww_connect_cli` prints each
+phase as it ends.
 
 `just connect-bench` prints these spans per round, for in-process devices or a blinky board on USB (`--transport
 usb`). It uses the generated async or blocking [[client]] or `DynClient` (`--client`), and one client or many at once

@@ -1,11 +1,12 @@
 //! Which way `connect()` reaches a device it selected: directly or through the hub (CLT-39).
 
-use tracing::{debug, info};
+use tracing::{Instrument, debug, debug_span, info};
 use ww_byte_stream::Target;
 use ww_hub_api::DeviceStateOwned;
 
 use super::{HubClient, HubMode, MODE_ENV, ensure_running, handover, hub_running, record_open};
 use crate::ClientKind;
+use crate::client::prepared_connection::spans;
 use crate::config::ValidatedConfig;
 use crate::connection_event::STATUS_LENT;
 use crate::holders::{self, Mode};
@@ -41,6 +42,16 @@ impl std::fmt::Debug for Route {
 ///
 /// `count_opens`: [HubMode::Auto] counts opens of this device (USB); a device on a local socket isn't counted.
 pub(crate) async fn route(
+    config: &ValidatedConfig,
+    key: &str,
+    count_opens: bool,
+) -> anyhow::Result<Route> {
+    pick_route(config, key, count_opens)
+        .instrument(debug_span!(spans::ROUTE))
+        .await
+}
+
+async fn pick_route(
     config: &ValidatedConfig,
     key: &str,
     count_opens: bool,

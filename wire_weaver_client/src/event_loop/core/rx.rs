@@ -10,11 +10,12 @@ use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use tokio::sync::oneshot;
-use tracing::{debug, error, info, trace, warn};
+use tracing::{Span, debug, debug_span, error, info, trace, warn};
 use ww_link::{DisconnectReason, Kind, Message, Role};
 
 use super::{GENERATIONS, ToRx, ToTx, compact_to_full, host_hello, is_due};
 use crate::Error;
+use crate::client::prepared_connection::spans;
 use crate::device_info::{ConnectionInfo, DeviceApiInfo};
 use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::rx_dispatcher::{DispatcherCommand, DispatcherMessage, RxDispatcher};
@@ -62,6 +63,8 @@ pub(crate) struct RxCore {
     events: LinkEvents,
 
     connected_tx: Option<oneshot::Sender<ConnectionInfo>>,
+    /// Open from the medium coming up until the connect is answered ([spans::HANDSHAKE])
+    handshake: Span,
     client_version: Option<crate::ClientApi>,
     /// [ToRx::TransportUp]`::host_max_message_len`
     host_max_message_len: usize,
@@ -107,6 +110,7 @@ impl RxCore {
             output: VecDeque::new(),
             events: LinkEvents::default(),
             connected_tx: None,
+            handshake: Span::none(),
             client_version: None,
             host_max_message_len: crate::DEFAULT_MAX_MESSAGE_LEN,
             device_api_info: None,
@@ -255,6 +259,7 @@ impl RxCore {
                 self.token_seen = false;
                 self.info_seen = false;
                 self.connected_tx = connected_tx;
+                self.handshake = debug_span!(spans::HANDSHAKE);
                 self.last_rx_at = Some(now);
                 self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
             }
@@ -303,9 +308,7 @@ impl RxCore {
                     self.dispatcher
                         .expect_forward(now, seq, tag, forward_timeout);
                 }
-                if let Some(tx) = self.connected_tx.take() {
-                    _ = tx.send(ConnectionInfo { result: Ok(info) });
-                }
+                self.answer_connect(Ok(info));
             }
             ToRx::Stop(err) => {
                 debug!("tx side is gone, exiting");
@@ -319,6 +322,14 @@ impl RxCore {
             }
         }
         self.forward_freed(now);
+    }
+
+    /// Ends the handshake and tells the connect waiting for it, if one does.
+    fn answer_connect(&mut self, result: anyhow::Result<DeviceApiInfo>) {
+        self.handshake = Span::none();
+        if let Some(tx) = self.connected_tx.take() {
+            _ = tx.send(ConnectionInfo { result });
+        }
     }
 
     fn on_timer(&mut self, now: Instant) -> anyhow::Result<Option<EventLoopExitReason>> {
@@ -521,14 +532,10 @@ impl RxCore {
                 } else {
                     self.dispatcher.handle_msg(DispatcherMessage::Connected);
                 }
-                if let Some(tx) = self.connected_tx.take() {
-                    _ = tx.send(ConnectionInfo {
-                        result: Ok(self
-                            .device_api_info
-                            .clone()
-                            .unwrap_or(DeviceApiInfo::empty())),
-                    });
-                }
+                self.answer_connect(Ok(self
+                    .device_api_info
+                    .clone()
+                    .unwrap_or(DeviceApiInfo::empty())));
                 self.output.push_back(RxOutput::ToTx(ToTx::LinkReady));
             }
             Message::Loopback { repeat, seq, data } => {
@@ -615,10 +622,8 @@ impl RxCore {
         if self.phase == Phase::Up {
             self.dispatcher.handle_msg(DispatcherMessage::Disconnected);
         }
-        if let Err(e) = &result
-            && let Some(tx) = self.connected_tx.take()
-        {
-            _ = tx.send(ConnectionInfo::err(anyhow!("{e}")));
+        if let Err(e) = &result {
+            self.answer_connect(Err(anyhow!("{e}")));
         }
         self.phase = Phase::Idle;
         self.token_seen = false;

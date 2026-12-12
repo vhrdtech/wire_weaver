@@ -82,6 +82,7 @@ common_error_api = { layer = "runtime" }
 conformance = { layer = "runtime" }
 conformance_api = { layer = "runtime" }
 conformance_py = { layer = "runtime" }
+connect_cli = { layer = "runtime" }
 consts = { layer = "runtime" }
 consts_api = { layer = "runtime", no_std = true }
 counted_stream_api = { layer = "runtime", no_std = true }
@@ -261,6 +262,7 @@ ww_client_server = { layer = "runtime", no_std = true, unsafe = true }
 ww_byte_stream = { layer = "runtime" }
 ww_calloop = { layer = "runtime" }
 ww_clock_sync = { layer = "runtime" }
+ww_connect_cli = { layer = "runtime" }
 ww_device = { layer = "runtime", no_std = true, unsafe = true }
 ww_dns_sd = { layer = "runtime" }
 ww_framer = { layer = "runtime", no_std = true, unsafe = true }

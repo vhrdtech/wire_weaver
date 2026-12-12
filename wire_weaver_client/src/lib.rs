@@ -38,9 +38,11 @@ pub mod local;
 pub use client::observe;
 mod local_registry;
 pub use local_registry::load_by_hash;
+mod selection;
 pub mod tap;
 pub mod totals;
 mod tracing;
+pub mod untrusted;
 
 #[cfg(feature = "byte_stream")]
 pub use byte_stream::{ByteStream, StreamOpener};
@@ -80,6 +82,7 @@ pub use detail::{CommonReply, DetailRenderer, DetailValue};
 pub use device_info::{ApiInfo, DeviceApiInfo, DeviceInfo, MessageLimit, UsbLocation};
 pub use event_loop::commander::Commander;
 pub use keep_trying::{Backoff, KeepTrying};
+pub use selection::choice_lines;
 pub use totals::TotalsSender;
 pub use wire_weaver::Priority;
 pub use ww_stream::StreamCursor;

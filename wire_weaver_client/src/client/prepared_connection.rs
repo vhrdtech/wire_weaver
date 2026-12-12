@@ -20,19 +20,25 @@ use tokio::time::Instant;
 use tracing::{Instrument, debug, debug_span, info, warn};
 
 /// Names of the `tracing` spans a connect opens, at debug level, one per step: a subscriber that times them sees where
-/// a connect's time goes (`blinky_connect_bench`).
+/// a connect's time goes (`ww_connect_cli`, `connect_bench`).
 pub mod spans {
     /// The whole connect, [PreparedConnection::connect](super::PreparedConnection::connect) or `connect_blocking()`.
     pub const CONNECT: &str = "ww_connect";
     /// The config is checked and the client's own introspection data prepared.
     pub const VALIDATE: &str = "ww_connect_validate";
-    /// The transport finds the device and starts the event loop (USB: device list, hub route).
+    /// The transport finds the device and starts the event loop; holds [SCAN] and [ROUTE].
     pub const SELECT: &str = "ww_connect_select";
+    /// Within [SELECT]: the USB devices or debug probes are listed and the one the config means is found.
+    pub const SCAN: &str = "ww_connect_scan";
+    /// Within [SELECT]: the ww hub is asked whether the connection goes through it (USB, the `hub` feature).
+    pub const ROUTE: &str = "ww_connect_route";
     /// From the connect command to the event loop until the link is up and the device's API version known; holds
-    /// [OPEN].
+    /// [OPEN] and [HANDSHAKE].
     pub const LINK: &str = "ww_connect_link";
     /// The event loop opens the medium (USB: open and claim the interface).
     pub const OPEN: &str = "ww_connect_open";
+    /// From the medium opened until the link is up: link setup with the version check.
+    pub const HANDSHAKE: &str = "ww_connect_handshake";
     /// The device's API is learned: introspection data unless the client has it, global paths, the API match.
     pub const LEARN: &str = "ww_connect_learn";
     /// Within [LEARN]: the device's introspection data from the cache or the device.
@@ -50,6 +56,12 @@ impl<T: WwClient> PreparedConnection<T> {
             config,
             _phantom: PhantomData,
         }
+    }
+
+    /// What this connects to. [ClientConfig::matches] on the devices of `list_all_usb_devices` finds the ones it can
+    /// choose from, without opening any.
+    pub fn client_config(&self) -> &ClientConfig {
+        &self.config
     }
 
     pub async fn connect(self) -> Result<T> {

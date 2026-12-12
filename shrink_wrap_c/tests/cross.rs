@@ -28,6 +28,7 @@ fn leaf() -> impl Strategy<Value = Op> {
         any::<u32>().prop_map(Op::F32),
         any::<u64>().prop_map(Op::F64),
         prop_oneof![0..16u32, any::<u32>()].prop_map(Op::UNib32),
+        any::<char>().prop_map(|c| Op::Char(c as u32)),
         prop_oneof![0..200u32, any::<u32>()].prop_map(Op::UVlq32),
         prop_oneof![0..200u64, any::<u64>()].prop_map(Op::UVlq64),
         proptest::collection::vec(any::<u8>(), 0..12).prop_map(Op::Raw),

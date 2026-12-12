@@ -59,7 +59,8 @@ typedef enum {
     SW_ERR_MALFORMED_OPTION_ANY_VEC = 28,
     SW_ERR_OPTION_ANY_VEC_WRONG_SLOT = 29,
     SW_ERR_OPTION_ANY_VEC_UNKNOWN_SLOT = 30,
-    SW_ERR_NESTING_TOO_DEEP = 31
+    SW_ERR_NESTING_TOO_DEEP = 31,
+    SW_ERR_INVALID_CHAR = 32
 } sw_error;
 
 /** A borrowed run of octets inside a reader's buffer (bytes or a UTF-8 string, not NUL terminated). */
@@ -116,6 +117,11 @@ double sw_read_f64(sw_reader *rd);
 #endif
 /** Align to nibble and read a forward UNib32. */
 uint32_t sw_read_unib32(sw_reader *rd);
+/**
+ * Rust `char`: a UNib32 of a Unicode scalar value. A surrogate (0xD800..0xDFFF) or a value above 0x10FFFF is
+ * SW_ERR_INVALID_CHAR, read as 0.
+ */
+uint32_t sw_read_char(sw_reader *rd);
 /** Align to byte and read a UVlq32 / UVlq64 (big endian VLQ). */
 uint32_t sw_read_uvlq32(sw_reader *rd);
 uint64_t sw_read_uvlq64(sw_reader *rd);
@@ -209,6 +215,8 @@ sw_error sw_write_f64(sw_writer *wr, double val);
 #endif
 /** Align to nibble and write a forward UNib32 (1 to 11 nibbles). */
 sw_error sw_write_unib32(sw_writer *wr, uint32_t val);
+/** Rust `char`: the UNib32 of a Unicode scalar value (1 to 7 nibbles); any other value is SW_ERR_INVALID_CHAR. */
+sw_error sw_write_char(sw_writer *wr, uint32_t val);
 /** Align to byte and write a UVlq32 / UVlq64 (big endian VLQ, 1 to 5 / 10 bytes). */
 sw_error sw_write_uvlq32(sw_writer *wr, uint32_t val);
 sw_error sw_write_uvlq64(sw_writer *wr, uint64_t val);

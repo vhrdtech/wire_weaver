@@ -76,6 +76,7 @@ unsafe extern "C" {
     fn sw_read_f32(rd: *mut SwReader) -> f32;
     fn sw_read_f64(rd: *mut SwReader) -> f64;
     fn sw_read_unib32(rd: *mut SwReader) -> u32;
+    fn sw_read_char(rd: *mut SwReader) -> u32;
     fn sw_read_uvlq32(rd: *mut SwReader) -> u32;
     fn sw_read_uvlq64(rd: *mut SwReader) -> u64;
     fn sw_read_rev_len(rd: *mut SwReader) -> u32;
@@ -112,6 +113,7 @@ unsafe extern "C" {
     fn sw_write_f32(wr: *mut SwWriter, val: f32) -> u32;
     fn sw_write_f64(wr: *mut SwWriter, val: f64) -> u32;
     fn sw_write_unib32(wr: *mut SwWriter, val: u32) -> u32;
+    fn sw_write_char(wr: *mut SwWriter, val: u32) -> u32;
     fn sw_write_uvlq32(wr: *mut SwWriter, val: u32) -> u32;
     fn sw_write_uvlq64(wr: *mut SwWriter, val: u64) -> u32;
     fn sw_write_raw(wr: *mut SwWriter, val: *const u8, len: usize) -> u32;
@@ -207,6 +209,7 @@ impl<'i> CReader<'i> {
         read_f32 => sw_read_f32 -> f32;
         read_f64 => sw_read_f64 -> f64;
         read_unib32 => sw_read_unib32 -> u32;
+        read_char => sw_read_char -> u32;
         read_uvlq32 => sw_read_uvlq32 -> u32;
         read_uvlq64 => sw_read_uvlq64 -> u64;
         read_rev_len => sw_read_rev_len -> u32;
@@ -329,6 +332,7 @@ impl<'i> CWriter<'i> {
         write_f32 => sw_write_f32(f32);
         write_f64 => sw_write_f64(f64);
         write_unib32 => sw_write_unib32(u32);
+        write_char => sw_write_char(u32);
         write_uvlq32 => sw_write_uvlq32(u32);
         write_uvlq64 => sw_write_uvlq64(u64);
     }

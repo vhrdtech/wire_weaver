@@ -454,6 +454,21 @@ uint32_t sw_read_unib32(sw_reader *rd) {
     return (uint32_t)rd_run(rd, RD_UNIB32, 0, 0);
 }
 
+static bool is_scalar_value(uint32_t val) {
+    return val <= 0x10FFFFu && (val < 0xD800u || val > 0xDFFFu);
+}
+
+uint32_t sw_read_char(sw_reader *rd) {
+    sw_reader start = *rd;
+    uint32_t val = sw_read_unib32(rd);
+    if (rd->err == SW_OK && !is_scalar_value(val)) {
+        start.err = SW_ERR_INVALID_CHAR;
+        *rd = start;
+        return 0;
+    }
+    return val;
+}
+
 uint32_t sw_read_uvlq32(sw_reader *rd) {
     return (uint32_t)rd_run(rd, RD_UVLQ32, 0, 0);
 }
@@ -1076,6 +1091,13 @@ sw_error sw_write_f64(sw_writer *wr, double val) {
 
 sw_error sw_write_unib32(sw_writer *wr, uint32_t val) {
     return wr_value(wr, WR_UNIB32, val, 0, 0);
+}
+
+sw_error sw_write_char(sw_writer *wr, uint32_t val) {
+    if (wr->err == SW_OK && !is_scalar_value(val)) {
+        wr->err = SW_ERR_INVALID_CHAR;
+    }
+    return sw_write_unib32(wr, val);
 }
 
 sw_error sw_write_uvlq32(sw_writer *wr, uint32_t val) {

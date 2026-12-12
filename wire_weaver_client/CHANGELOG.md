@@ -37,6 +37,7 @@
 ### Features
 
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).
+- `PreparedConnection::client_config()`: a program lists the devices its generated client would take (CLT-94).
 - `connect_spans` has `SCAN`, `ROUTE` and `HANDSHAKE`: listing devices, asking the hub, link setup (CLT-79).
 - Module `untrusted` (`escape`, `Untrusted`), moved from `ww_plugin`, which re-exports it: escapes device strings for a terminal (CLT-94).
 - The dynamic client decodes a common error's detail with the device bundle's `detail` type: `DetailRenderer::from_bundle`, `CommonReply::decode_detail`, `DetailValue` (CLT-93).

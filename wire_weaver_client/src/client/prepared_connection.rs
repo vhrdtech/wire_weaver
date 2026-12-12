@@ -58,6 +58,12 @@ impl<T: WwClient> PreparedConnection<T> {
         }
     }
 
+    /// What this connects to. [ClientConfig::matches] on the devices of `list_all_usb_devices` finds the ones it can
+    /// choose from, without opening any.
+    pub fn client_config(&self) -> &ClientConfig {
+        &self.config
+    }
+
     pub async fn connect(self) -> Result<T> {
         self.connect_with(vec![]).await
     }

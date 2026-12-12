@@ -264,7 +264,7 @@ An integer that a JSON number does not hold exactly is a number up to ±2⁵³ o
 
 - Bytes are a hex string or a list of numbers.
 - A string has a `maxLength` for `MaxLen`.
-- A fixed-size list has `minItems` and `maxItems`, and a tuple is `prefixItems`.
+- A fixed-size list has `minItems` and `maxItems`, and a tuple is `prefixItems`; the unit `()` is an empty list, `maxItems: 0`.
 - A recursive type is one `$defs` entry referring to itself.
 
 The schema is never looser than the codec: it names the forms the codec writes. It leaves out two forms the codec also takes, a whole float for an integer and a plain number for a quantity.

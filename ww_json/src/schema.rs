@@ -655,8 +655,12 @@ fn describe(schema: &mut J, text: Option<String>) {
     o.insert("description".into(), J::String(text));
 }
 
-/// A list of `items` of fixed length, each at its place.
+/// A list of `items` of fixed length, each at its place; the unit `()` is the empty list, without `prefixItems`,
+/// which the dialect requires to be non-empty.
 fn tuple(items: Vec<J>) -> J {
+    if items.is_empty() {
+        return json!({"type": "array", "maxItems": 0});
+    }
     json!({
         "type": "array",
         "prefixItems": items,
@@ -839,5 +843,6 @@ mod tests {
         let t = tuple(vec![json!({"type": "integer"}), json!({"type": "boolean"})]);
         assert_eq!(t["minItems"], 2);
         assert_eq!(t["items"], false);
+        assert_eq!(tuple(vec![]), json!({"type": "array", "maxItems": 0}));
     }
 }

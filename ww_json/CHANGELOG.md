@@ -16,4 +16,5 @@
 
 ### 🐛 Fixes
 
+- The unit `()`'s schema is an empty list without `prefixItems`, which draft 2020-12 requires non-empty; `Result<(), E>` validates (INT-15).
 - A quantity past `i64` written as text reads back: `"18446744073709551615 µs"` into a `Fixed` of `u64`.

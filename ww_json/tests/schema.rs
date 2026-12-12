@@ -281,3 +281,25 @@ fn clock_schemas_follow_the_codec() {
         .validate(&clock.to_json(&value, ty).unwrap())
         .unwrap();
 }
+
+#[test]
+fn the_unit_is_an_empty_list() {
+    let bundle = conformance();
+    let unit = ww_self::TypeOwned::Tuple(vec![]);
+    let schema = type_schema(&unit, bundle).expect("the unit's schema");
+    let v = validator(&schema);
+    assert!(v.is_valid(&json!([])));
+    assert!(!v.is_valid(&json!([0])));
+    let result = ww_self::TypeOwned::Result {
+        ok_ty: Box::new(unit),
+        err_ty: Box::new(ww_self::TypeOwned::Bool),
+    };
+    let schema = type_schema(&result, bundle).expect("the result's schema");
+    assert!(validator(&schema).is_valid(&json!({"Ok": []})));
+    let codec = Codec::new(bundle);
+    let value = codec.from_json(&json!({"Ok": []}), &result).expect("reads");
+    assert_eq!(
+        codec.to_json(&value, &result).expect("writes"),
+        json!({"Ok": []})
+    );
+}

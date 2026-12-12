@@ -26,13 +26,19 @@ pub mod spans {
     pub const CONNECT: &str = "ww_connect";
     /// The config is checked and the client's own introspection data prepared.
     pub const VALIDATE: &str = "ww_connect_validate";
-    /// The transport finds the device and starts the event loop (USB: device list, hub route).
+    /// The transport finds the device and starts the event loop; holds [SCAN] and [ROUTE].
     pub const SELECT: &str = "ww_connect_select";
+    /// Within [SELECT]: the USB devices or debug probes are listed and the one the config means is found.
+    pub const SCAN: &str = "ww_connect_scan";
+    /// Within [SELECT]: the ww hub is asked whether the connection goes through it (USB, the `hub` feature).
+    pub const ROUTE: &str = "ww_connect_route";
     /// From the connect command to the event loop until the link is up and the device's API version known; holds
-    /// [OPEN].
+    /// [OPEN] and [HANDSHAKE].
     pub const LINK: &str = "ww_connect_link";
     /// The event loop opens the medium (USB: open and claim the interface).
     pub const OPEN: &str = "ww_connect_open";
+    /// From the medium opened until the link is up: link setup with the version check.
+    pub const HANDSHAKE: &str = "ww_connect_handshake";
     /// The device's API is learned: introspection data unless the client has it, global paths, the API match.
     pub const LEARN: &str = "ww_connect_learn";
     /// Within [LEARN]: the device's introspection data from the cache or the device.

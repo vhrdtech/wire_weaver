@@ -1,8 +1,10 @@
 use anyhow::bail;
 use probe_rs::probe::{DebugProbeInfo, list::Lister};
 use tokio::sync::mpsc;
+use tracing::debug_span;
 
 use super::event_loop::RttHandle;
+use crate::client::prepared_connection::spans;
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Selected;
@@ -57,7 +59,7 @@ fn rtt_target(c: &ValidatedConfig) -> Result<(String, Option<u32>), anyhow::Erro
 
 fn select(c: &ValidatedConfig) -> Result<OnlyMatch<DebugProbeInfo>, anyhow::Error> {
     rtt_target(c)?;
-    Ok(select_matching(c, Lister::new().list_all())?)
+    Ok(debug_span!(spans::SCAN).in_scope(|| select_matching(c, Lister::new().list_all()))?)
 }
 
 /// Probe listing is quick and synchronous, used from both async and blocking connect. `supervised`: the connection

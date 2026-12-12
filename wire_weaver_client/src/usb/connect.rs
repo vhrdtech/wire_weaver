@@ -1,3 +1,4 @@
+use crate::client::prepared_connection::spans;
 use crate::config::ValidatedConfig;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Selected;
@@ -9,7 +10,7 @@ use nusb::descriptors::{
 use nusb::transfer::Direction;
 use nusb::{Device, DeviceInfo, Interface, MaybeFuture};
 use tokio::sync::mpsc;
-use tracing::{trace, warn};
+use tracing::{Instrument, debug_span, trace, warn};
 
 /// USB class and subclass of the WireWeaver interface, see `wire_weaver_usb_embassy`; the protocol tells the framing,
 /// see [ww_link::USB_INTERFACE_PROTOCOL].
@@ -190,8 +191,11 @@ pub(crate) async fn try_connect(
     c: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
-    let devices = nusb::list_devices().await.context("listing USB devices")?;
-    let (nusb_info, info) = match select_matching(c, devices)? {
+    let scan = async {
+        let devices = nusb::list_devices().await.context("listing USB devices")?;
+        Ok::<_, anyhow::Error>(select_matching(c, devices)?)
+    };
+    let (nusb_info, info) = match scan.instrument(debug_span!(spans::SCAN)).await? {
         Ok(matched) => matched,
         Err(unmatched) => return Ok(Selected::NotFound { unmatched }),
     };
@@ -207,8 +211,11 @@ pub(crate) fn try_connect_blocking(
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
     // nusb::list_devices() can hang when the OS fails to enumerate (seen on Linux), and it has no timeout
-    let devices = nusb::list_devices().wait().context("listing USB devices")?;
-    let (nusb_info, info) = match select_matching(c, devices)? {
+    let scan = || {
+        let devices = nusb::list_devices().wait().context("listing USB devices")?;
+        Ok::<_, anyhow::Error>(select_matching(c, devices)?)
+    };
+    let (nusb_info, info) = match debug_span!(spans::SCAN).in_scope(scan)? {
         Ok(matched) => matched,
         Err(unmatched) => return Ok(Selected::NotFound { unmatched }),
     };

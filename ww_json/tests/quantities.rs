@@ -360,3 +360,112 @@ fn integers_past_i64_read_back() {
         json!("18446744073709551615 µs")
     );
 }
+
+#[test]
+fn clock_text_is_read_exactly_into_the_scale() {
+    let micros = |us: u64| bytes(Fixed::<Second, Micro, u64>::new(us));
+    assert_eq!(
+        write("uptime", json!("3:31:15")).unwrap(),
+        micros(12_675_000_000)
+    );
+    assert_eq!(
+        write("uptime", json!("3:31:15.250")).unwrap(),
+        micros(12_675_250_000)
+    );
+    assert_eq!(
+        write("uptime", json!("3:31:15.000001")).unwrap(),
+        micros(12_675_000_001)
+    );
+    assert_eq!(
+        write("uptime", json!("31:15")).unwrap(),
+        micros(1_875_000_000)
+    );
+    assert_eq!(write("uptime", json!("0:00:00")).unwrap(), micros(0));
+    assert_eq!(
+        write("timeout", json!("1:05")).unwrap(),
+        write("timeout", json!("65 s")).unwrap()
+    );
+    // whole hours past a day
+    assert_eq!(
+        write("uptime", json!("100:00:00")).unwrap(),
+        micros(360_000_000_000)
+    );
+}
+
+#[test]
+fn clock_text_refuses_what_the_scale_cannot_hold() {
+    // a fraction of the stored microsecond is never rounded
+    let e = write("uptime", json!("3:31:15.0000005")).unwrap_err();
+    assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+    let e = write("timeout", json!("0:00:01.0005")).unwrap_err();
+    assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+    // past the storage (u16 ms)
+    let e = write("timeout", json!("0:02:00")).unwrap_err();
+    assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+    // out of the type's bounds, 1..=5000 ms
+    assert!(write("window", json!("0:00:06")).is_err());
+}
+
+#[test]
+fn clock_text_refuses_malformed_forms() {
+    for text in [
+        "3:61:00",
+        "3:31:60",
+        "3:5:15",
+        "3:1",
+        "3:31:15.",
+        "3:31:15.x",
+        "a:bc",
+        "1:2:3:4",
+        ":15",
+        "3:31:15 s",
+    ] {
+        let e = write("uptime", json!(text));
+        if let Err(e) = &e {
+            assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{text}: {e}");
+        } else {
+            panic!("{text} was accepted");
+        }
+    }
+    // other units don't read clock text
+    let e = write("voltage", json!("3:31:15")).unwrap_err();
+    assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+}
+
+fn clock(property_name: &str, typed: impl SerializeShrinkWrapOwned) -> Option<String> {
+    let bundle = quantities();
+    let ty = property(bundle, property_name);
+    let bytes = typed.to_ww_bytes_owned().unwrap();
+    let value = ValueOwned::des_shrink_wrap_dyn(&bytes, ty, bundle).unwrap();
+    ww_json::clock_text(&value, ty, bundle)
+}
+
+#[test]
+fn clock_text_is_written_on_request() {
+    let micros = |us: u64| Fixed::<Second, Micro, u64>::new(us);
+    assert_eq!(
+        clock("uptime", micros(12_675_000_000)).as_deref(),
+        Some("3:31:15")
+    );
+    assert_eq!(
+        clock("uptime", micros(12_675_250_000)).as_deref(),
+        Some("3:31:15.25")
+    );
+    assert_eq!(
+        clock("uptime", micros(1)).as_deref(),
+        Some("0:00:00.000001")
+    );
+    assert_eq!(
+        clock("timeout", Fixed::<Second, Milli, u16>::new(65_001)).as_deref(),
+        Some("0:01:05.001")
+    );
+    // not a quantity of time
+    assert_eq!(clock("voltage", Volt::milli(3300i32)), None);
+    assert_eq!(clock("buffer", Fixed::<Byte, Kibi, u16>::new(4)), None);
+    // and back: what is written reads into the same bytes
+    let text = clock("uptime", micros(12_675_250_000)).unwrap();
+    assert_eq!(
+        write("uptime", json!(text)).unwrap(),
+        bytes(micros(12_675_250_000))
+    );
+}

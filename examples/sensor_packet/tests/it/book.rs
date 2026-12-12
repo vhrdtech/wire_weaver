@@ -124,6 +124,13 @@ fn book_output_built_in_types() {
     book_outputs::check("sensor_packet/types_varint.md", &out);
 
     let mut out = table();
+    row!(out, "char", "'a'", 'a');
+    row!(out, "char", "'α'", 'α');
+    row!(out, "char", "'中'", '中');
+    row!(out, "char", "'😀'", '😀');
+    book_outputs::check("sensor_packet/types_char.md", &out);
+
+    let mut out = table();
     row!(out, "&str", "abc");
     row!(
         out,

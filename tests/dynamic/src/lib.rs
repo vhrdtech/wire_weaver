@@ -28,6 +28,7 @@ mod tests {
         pub struct DynServer {
             pub no_args_called: bool,
             speed: u16,
+            letter: char,
             gains: [f32; 3],
             /// Serialized `Everything`, as it borrows from the request and cannot be stored directly
             echo: Vec<u8>,
@@ -106,6 +107,43 @@ mod tests {
                     Some(x) if x > 100 => Err(CheckError::TooBig.into()),
                     Some(x) => Ok(x),
                 })
+            }
+
+            fn other_modes(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                modes: wire_weaver::shrink_wrap::enum_set::EnumSet<dynamic_api::Mode>,
+            ) -> RpcResult<wire_weaver::shrink_wrap::enum_set::EnumSet<dynamic_api::Mode>>
+            {
+                Ready(modes.complement())
+            }
+
+            fn next_char(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                c: char,
+            ) -> RpcResult<char> {
+                Ready(
+                    (c as u32 + 1..=char::MAX as u32)
+                        .find_map(char::from_u32)
+                        .unwrap_or(c),
+                )
+            }
+
+            fn set_letter(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                value: char,
+            ) -> SetResult<CommonError<'_>> {
+                self.letter = value;
+                Set
+            }
+
+            fn get_letter(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<char, CommonError<'_>> {
+                Value(self.letter)
             }
 
             fn set_speed(
@@ -225,6 +263,7 @@ mod tests {
             signed: I5::new(-7).unwrap(),
             nib: Nibble::new(0xA).unwrap(),
             v: UNib32(1234),
+            letter: '\u{3b1}',
             a: 0xAB,
             b: 0xBEEF,
             c: 0xDEAD_BEEF,
@@ -293,6 +332,7 @@ mod tests {
             ("signed", num(N::I8(-7))),
             ("nib", num(N::Nibble(Nibble::new(0xA).unwrap()))),
             ("v", num(N::UNib32(UNib32(1234)))),
+            ("letter", ValueOwned::Char('\u{3b1}')),
             ("a", num(N::U8(0xAB))),
             ("b", num(N::U16(0xBEEF))),
             ("c", num(N::U32(0xDEAD_BEEF))),
@@ -480,7 +520,7 @@ mod tests {
 
     /// [everything] written as a Rust expression, the way a person types it at `ww explain --value`.
     const EVERYTHING_RS: &str = r#"Everything {
-        flag: true, small: 9, signed: -7, nib: 0xA, v: 1234,
+        flag: true, small: 9, signed: -7, nib: 0xA, v: 1234, letter: 'α',
         a: 0xAB, b: 0xBEEF, c: 0xDEAD_BEEF, d: 18446744073709551614u64, e: -5, f: -300, g: -70_000,
         h: -9223372036854775807, x: 1.5, y: -2.25,
         name: "hello", bytes: vec![1, 2, 3], arr: [1, 2, 0xFFFF], pair: (7, 100_000),
@@ -1177,6 +1217,30 @@ mod tests {
         let speed = root.child("speed").unwrap();
         speed.write(cmd, &num(N::U16(1500))).await.unwrap();
         assert_eq!(speed.read(cmd).await.unwrap(), num(N::U16(1500)));
+
+        let letter = root.child("letter").unwrap();
+        letter
+            .write(cmd, &ValueOwned::Char('\u{1f600}'))
+            .await
+            .unwrap();
+        assert_eq!(
+            letter.read(cmd).await.unwrap(),
+            ValueOwned::Char('\u{1f600}')
+        );
+        let next = root.child("next_char").unwrap();
+        // the scalar value after the last one before the surrogates is the first one after them
+        let r = next
+            .call(cmd, &[ValueOwned::Char('\u{d7ff}')])
+            .await
+            .unwrap();
+        assert_eq!(r, Some(ValueOwned::Char('\u{e000}')));
+        // the mask of a set: Read is bit 0, Execute bit 2
+        let other = root.child("other_modes").unwrap();
+        let r = other
+            .call(cmd, &[ValueOwned::EnumSet(0b001)])
+            .await
+            .unwrap();
+        assert_eq!(r, Some(ValueOwned::EnumSet(0b110)));
 
         let flagged = root.child("flagged").unwrap();
         let value = strukt(vec![

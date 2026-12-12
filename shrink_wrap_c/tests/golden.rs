@@ -75,6 +75,11 @@ fn primitives() {
         &hex!("07 81 FF7 FFFFFFFFFF3"),
     );
     golden(
+        "char",
+        &[Char('a' as u32), Char(0x3b1), Char(0x1f600), Char(0x10ffff)],
+        &hex!("9C1 9EE1 888BF3 FFFFF94"),
+    );
+    golden(
         "UVlq32",
         &[UVlq32(0), UVlq32(127), UVlq32(128), UVlq32(u32::MAX)],
         &hex!("00 7F 8100 8FFFFFFF7F"),
@@ -195,6 +200,9 @@ fn write_errors() {
     assert_eq!(e(&[Op::Un8(9, 1)], 8), Error::InvalidBitCount);
     assert_eq!(e(&[Op::Un32(33, 1)], 8), Error::InvalidBitCount);
     assert_eq!(e(&[Op::Bytes(vec![0; 65536])], 70000), Error::LenTooLong);
+    // not a Unicode scalar value: a surrogate, one past the last
+    assert_eq!(e(&[Op::Char(0xd800)], 8), Error::InvalidChar);
+    assert_eq!(e(&[Op::Char(0x11_0000)], 8), Error::InvalidChar);
 }
 
 #[test]
@@ -218,6 +226,10 @@ fn read_errors() {
         e(&hex!("FFFFFFFFFFF0"), &[Op::UNib32(0)]),
         Error::MalformedUNib32
     );
+    // the UNib32 of 0xD800, 0xDFFF and 0x110000: no Unicode scalar values
+    assert_eq!(e(&hex!("888CD1"), &[Op::Char(0)]), Error::InvalidChar);
+    assert_eq!(e(&hex!("FFFFD1"), &[Op::Char(0)]), Error::InvalidChar);
+    assert_eq!(e(&hex!("88888A40"), &[Op::Char(0)]), Error::InvalidChar);
     assert_eq!(
         e(&hex!("0FFFFFFFFFFF"), &[Op::RevLen(0)]),
         Error::MalformedUNib32
@@ -355,6 +367,7 @@ fn error_numbers() {
         (OptionAnyVecWrongSlot, "OPTION_ANY_VEC_WRONG_SLOT"),
         (OptionAnyVecUnknownSlot, "OPTION_ANY_VEC_UNKNOWN_SLOT"),
         (NestingTooDeep, "NESTING_TOO_DEEP"),
+        (InvalidChar, "INVALID_CHAR"),
     ];
     for (e, name) in names {
         let line = format!("SW_ERR_{name} = {},", e as u32);

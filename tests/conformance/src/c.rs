@@ -162,6 +162,16 @@ fn runtime_ops(case: &Case) -> Option<Result<Vec<Op>, String>> {
                 .as_bool()
                 .map(Op::Bool)
                 .ok_or_else(|| format!("{j} is not a bool")),
+            TypeOwned::Char => {
+                let s = j.as_str().unwrap_or_default();
+                let mut chars = s.chars();
+                match (chars.next(), chars.next()) {
+                    (Some(c), None) => Ok(Op::Char(c as u32)),
+                    _ => Err(format!("{j} is not a string of one character")),
+                }
+            }
+            // a set of enum variants: the C runtime reads and writes its mask as the UNib32 it is
+            TypeOwned::EnumSet(item) => enum_set_mask(j, item).map(Op::UNib32),
             TypeOwned::String => match j.as_str() {
                 Some(s) if bound.is_some_and(|b| s.len() > b) => {
                     Err(format!("over the bound of {bound:?}"))
@@ -232,6 +242,25 @@ fn runtime_ops(case: &Case) -> Option<Result<Vec<Op>, String>> {
     Some(op(&case.value)?.map(|op| vec![op]))
 }
 
+/// The mask of a set of enum variants in the corpus form: a list of variant names, `<unknown N>` for other bits.
+fn enum_set_mask(j: &J, item: &TypeOwned) -> Result<u32, String> {
+    let variants = ww_self::enum_set::enum_set_variants(item, crate::dynamic::bundle())
+        .map_err(|e| format!("{e:#}"))?;
+    let names = j.as_array().ok_or_else(|| format!("{j} is not a list"))?;
+    names.iter().try_fold(0u32, |mask, name| {
+        let name = name
+            .as_str()
+            .ok_or_else(|| format!("{name} is not a name"))?;
+        let bit = variants
+            .iter()
+            .find(|v| v.ident == name)
+            .map(|v| v.discriminant)
+            .or_else(|| ww_self::enum_set::parse_unknown_bit(name))
+            .ok_or_else(|| format!("no variant {name}"))?;
+        Ok(mask | 1 << bit)
+    })
+}
+
 /// The read of a rejected case's type.
 fn reject_ops(case: &Case) -> Option<Vec<Op>> {
     let ty = match property_ty(&case.ty)? {
@@ -241,6 +270,7 @@ fn reject_ops(case: &Case) -> Option<Vec<Op>> {
     Some(vec![match ty {
         TypeOwned::String => Op::Str(String::new()),
         TypeOwned::Vec(_) => Op::Bytes(vec![]),
+        TypeOwned::Char => Op::Char(0),
         _ => return None,
     }])
 }

@@ -449,6 +449,8 @@ fn default_inner(
     {
         match ty {
             TypeOwned::Bool => Ok(ValueOwned::Bool(false)),
+            TypeOwned::Char => Ok(ValueOwned::Char('\0')),
+            TypeOwned::EnumSet(_) => Ok(ValueOwned::EnumSet(0)),
             TypeOwned::NumericAny(any) => {
                 Ok(ValueOwned::Numeric(default_numeric(numeric_base(any))?))
             }
@@ -720,6 +722,9 @@ fn des_ty(
     match ty {
         TypeOwned::Instance { .. } | TypeOwned::Param(_) => Err(not_instantiated(ty)),
         TypeOwned::Bool => Ok(ValueOwned::Bool(rd.read_bool()?)),
+        TypeOwned::Char => Ok(ValueOwned::Char(rd.read_char()?)),
+        // every bit kept: a newer writer's variants are named by number, and written back
+        TypeOwned::EnumSet(_) => Ok(ValueOwned::EnumSet(rd.read_unib32()?)),
         TypeOwned::NumericAny(numeric_any) => Ok(ValueOwned::Numeric(des_numeric(
             rd,
             numeric_base(numeric_any),
@@ -1244,6 +1249,18 @@ fn ser_inner(
                 return Err(mismatch());
             };
             wr.write_bool(*value)?;
+        }
+        TypeOwned::Char => {
+            let ValueOwned::Char(value) = value else {
+                return Err(mismatch());
+            };
+            wr.write_char(*value)?;
+        }
+        TypeOwned::EnumSet(_) => {
+            let ValueOwned::EnumSet(mask) = value else {
+                return Err(mismatch());
+            };
+            wr.write_unib32(*mask)?;
         }
         TypeOwned::NumericAny(any) => {
             let ValueOwned::Numeric(value) = value else {

@@ -1,6 +1,7 @@
 //! Test API of the dynamic client tests (`tests/dynamic`): every kind of type the dynamic serializer supports,
 //! methods, properties and a sub-trait array.
 use ww_api::prelude::*;
+use ww_api::shrink_wrap::enum_set::EnumSet;
 
 /// API used by the dynamic client tests, covers every kind of type the dynamic serializer supports.
 #[ww_api_root]
@@ -8,11 +9,16 @@ use ww_api::prelude::*;
 trait Dynamic {
     fn no_args();
     fn add(a: u32, b: i16) -> i64;
+    /// The scalar value after `c`, `c` itself for `char::MAX`
+    fn next_char(c: char) -> char;
+    /// The modes not in `modes`
+    fn other_modes(modes: EnumSet<Mode>) -> EnumSet<Mode>;
     fn echo(value: Everything<'i>) -> Everything<'i>;
     fn check(x: Option<u8>) -> Result<u8, CheckError>;
     /// Bit-sized arguments, return and enum payloads (SW-48)
     fn sub_byte(addr: I2cAddress, a: U7, b: I10) -> U10;
     property!(rw speed: u16);
+    property!(rw letter: char);
     property!(rw everything: Everything<'i>);
     property!(rw flagged: Flagged<'i>);
     ww_impl!(channel[]: Channel);
@@ -37,6 +43,7 @@ pub struct Everything<'i> {
     pub signed: I5,
     pub nib: Nibble,
     pub v: UNib32,
+    pub letter: char,
     pub a: u8,
     pub b: u16,
     pub c: u32,
@@ -147,4 +154,12 @@ pub struct Marker;
 pub enum I2cAddress {
     Seven(U7),
     Ten(U10),
+}
+
+/// The variants of a set of modes, `EnumSet<Mode>`.
+#[derive(enumset::EnumSetType, Debug)]
+pub enum Mode {
+    Read,
+    Write,
+    Execute,
 }

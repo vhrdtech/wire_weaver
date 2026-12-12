@@ -1,4 +1,4 @@
-ww_self model format 0.11.0
+ww_self model format 0.13.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -3179,6 +3179,18 @@ TypeOwned: Enum(
             name: "RawUnsized",
             value: Unit,
         },
+        20: Named {
+            name: "Char",
+            value: Unit,
+        },
+        21: Named {
+            name: "EnumSet",
+            value: NewType(
+                TypeName(
+                    "TypeOwned",
+                ),
+            ),
+        },
     },
 )
 UN: Enum(
@@ -3455,6 +3467,18 @@ ValueOwned: Enum(
                 Seq(
                     U8,
                 ),
+            ),
+        },
+        14: Named {
+            name: "Char",
+            value: NewType(
+                Char,
+            ),
+        },
+        15: Named {
+            name: "EnumSet",
+            value: NewType(
+                U32,
             ),
         },
     },

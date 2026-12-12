@@ -1592,6 +1592,19 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   from 14,016 to 9,697 B (-4,312 B of flash). Off by default; deflate or zstd (1.7-2x instead of LZ4's 1.3-1.45x, with a
   pure-Rust host decoder) would be another value of the same option. Tests `tests/introspect_compressed`, `ww_self`
   (`compressed::tests`); [Introspection data](docs/api/introspection.md).
+- ✅ **INT-26 `char` as a built-in type** — `Type::Char` / `Value::Char` in the model; `char` in fields, method
+  arguments and returns, properties and streams; the wire form is the `UNib32` of the scalar value (shrink_wrap
+  SW-90), a surrogate or a value above `0x10FFFF` reads as `InvalidChar`. JSON and Python take a string of one
+  character and refuse other lengths; C has `sw_read_char` / `sw_write_char`. A change to or from `char` breaks.
+  Conformance cases `char.*`, tests `dynamic`, `streams` (`char_stream`), `wire_weaver_evolution`
+  (`char_is_incompatible_with_every_other_type`). [Docs](docs/basic/built_in_types.md#characters).
+- ✅ **INT-27 `EnumSet<E>` as a built-in type** — `Type::EnumSet` (naming the enum) / `Value::EnumSet` (the mask)
+  in the model; `enumset::EnumSet<E>` of a unit-only enum in fields, arguments and properties, feature `enumset`
+  of `wire_weaver`. The wire form is the `UNib32` of the mask (shrink_wrap SW-91). JSON takes a list of variant
+  names, Python a `set`; a newer variant's bit is `<unknown N>`; C reads the mask as a `UNib32`. Evolution: a
+  variant added at the end is compatible, removing, reordering or inserting one breaks; an enum only sets use is
+  checked by these rules. Conformance cases `enum_set.*`, tests `dynamic` (`other_modes`), `wire_weaver_evolution`
+  (`enum_set_takes_variants_added_at_the_end`). [Docs](docs/basic/built_in_types.md#sets-of-enum-variants).
 - 📋 **INT-5 Documentation pass on `ww_self`** · `v0.5` — doc comments are missing (`TODO` in `ww_self/src/lib.rs`).
 - 📋 **INT-6 `sized` / `final_structure` on `ww_self` types** · `v0.5` — Types unlikely to evolve can be marked to make
   introspection data smaller. The choice can't be undone, so it is made per type.

@@ -66,6 +66,17 @@ fn numbers() {
     assert_eq!(schema_of(b, "u4")["maximum"], 15);
     assert_eq!(schema_of(b, "i5")["minimum"], -16);
     assert_eq!(schema_of(b, "bool")["type"], "boolean");
+    let set = validator(&schema_of(b, "channels"));
+    assert!(set.is_valid(&json!([])) && set.is_valid(&json!(["A", "D"])));
+    assert!(set.is_valid(&json!(["A", "<unknown 5>"])));
+    assert!(
+        !set.is_valid(&json!(["E"]))
+            && !set.is_valid(&json!(["A", "A"]))
+            && !set.is_valid(&json!("A"))
+    );
+    let c = validator(&schema_of(b, "char"));
+    assert!(c.is_valid(&json!("a")) && c.is_valid(&json!("😀")));
+    assert!(!c.is_valid(&json!("")) && !c.is_valid(&json!("ab")) && !c.is_valid(&json!(97)));
     // 64 bits and wider: a number up to 2^53, a string beyond
     let u64 = schema_of(b, "u64");
     let v = validator(&u64);

@@ -404,7 +404,7 @@ impl TypeOwned {
     /// `seen`: out-of-line definitions already looked into, each one is once (self-referential types).
     fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, seen: &mut HashSet<u32>) -> Result<bool> {
         match self {
-            TypeOwned::Bool => Ok(false),
+            TypeOwned::Bool | TypeOwned::Char | TypeOwned::EnumSet(_) => Ok(false),
             TypeOwned::NumericAny(_) => Ok(false),
             TypeOwned::OutOfLine { type_idx } => {
                 if !seen.insert(type_idx.0) {
@@ -487,6 +487,8 @@ impl TypeOwned {
             // its byte length goes into the parent's FIFO, nothing inside uses it
             TypeOwned::Box(_) | TypeOwned::Series(_) | TypeOwned::RawUnsized => Ok(true),
             TypeOwned::Bool
+            | TypeOwned::Char
+            | TypeOwned::EnumSet(_)
             | TypeOwned::NumericAny(_)
             | TypeOwned::Flag
             | TypeOwned::String
@@ -640,6 +642,7 @@ impl NameCx<'_> {
         let api_bundle = self.api_bundle;
         match ty {
             TypeOwned::Bool => self.push("bool"),
+            TypeOwned::Char => self.push("char"),
             TypeOwned::NumericAny(numeric) => self.push(&numeric.human_name()),
             TypeOwned::OutOfLine { type_idx } => {
                 // named also when its definition is left out
@@ -709,6 +712,7 @@ impl NameCx<'_> {
             TypeOwned::RawUnsized => self.push("RawUnsized"),
             TypeOwned::Vec(inner) => self.list("Vec<", ">", [inner.as_ref()]),
             TypeOwned::Series(inner) => self.list("Series<", ">", [inner.as_ref()]),
+            TypeOwned::EnumSet(inner) => self.list("EnumSet<", ">", [inner.as_ref()]),
             TypeOwned::Array { len, ty } => {
                 self.push("[")?;
                 self.ty(ty)?;
@@ -847,6 +851,7 @@ impl DefCx<'_> {
             }
             TypeOwned::Vec(inner) => Ok(format!("Vec<{}>", self.ty(inner, params)?)),
             TypeOwned::Series(inner) => Ok(format!("Series<{}>", self.ty(inner, params)?)),
+            TypeOwned::EnumSet(inner) => Ok(format!("EnumSet<{}>", self.ty(inner, params)?)),
             TypeOwned::Array { len, ty } => Ok(format!(
                 "[{}; {}]",
                 self.ty(ty, params)?,
@@ -909,6 +914,7 @@ impl DefCx<'_> {
                 max_len.human_name(params)
             )),
             TypeOwned::Bool
+            | TypeOwned::Char
             | TypeOwned::NumericAny(_)
             | TypeOwned::Param(_)
             | TypeOwned::Flag

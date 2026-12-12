@@ -42,6 +42,8 @@ defmt = [
 ]
 # serde for the runtime's types
 serde = ["shrink_wrap/serde", "ww_api/serde"]
+# `enumset::EnumSet<E>` in API types, through shrink_wrap's `enum_set` (shrink_wrap SW-91)
+enumset = ["shrink_wrap/enumset"]
 # the authorization hook renders a request's payload as ww_json text (authorize::Resource::payload_text)
 json = ["std", "dep:serde_json", "dep:ww_json"]
 

@@ -67,6 +67,26 @@ mod tests {
                 self.record("vec_stream", StreamSideband::Close);
             }
 
+            fn sideband_char_stream(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                sideband: StreamSideband,
+            ) -> Option<StreamSideband> {
+                self.record("char_stream", sideband)
+            }
+
+            fn char_stream(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> RpcResult<()> {
+                self.record("char_stream", StreamSideband::Open);
+                Ready(())
+            }
+
+            fn close_char_stream(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {
+                self.record("char_stream", StreamSideband::Close);
+            }
+
             fn array_of_streams(
                 &mut self,
                 _cx: &mut Context<'_, impl BlockingEventOut>,
@@ -471,6 +491,22 @@ mod tests {
             sideband(&data)[1],
             sb("plain_stream", StreamSideband::Close)
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn char_stream() {
+        let (device, data) = start("streams/char");
+        let client = connect(&device).await;
+        let mut stream = client.char_stream().call().await.unwrap();
+        eventually(&data, |d| !d.sideband.is_empty()).await;
+        let mut scratch = [0u8; 64];
+        for c in ['a', '\u{3b1}', '\u{1f600}', char::MAX] {
+            device.send(stream_data_ser().char_stream(&c, &mut scratch).unwrap());
+        }
+        for c in ['a', '\u{3b1}', '\u{1f600}', char::MAX] {
+            assert_eq!(stream.recv().await.unwrap(), c);
+        }
+        stream.close().await.unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

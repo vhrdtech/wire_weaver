@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 420 of 420 | 0 |
-| borrowed | 416 of 420 | 4 |
-| dynamic | 351 of 420 | 69 |
-| explain | 351 of 420 | 69 |
-| python | 349 of 420 | 71 |
-| c | 34 of 420 | 386 |
+| derive | 434 of 434 | 0 |
+| borrowed | 430 of 434 | 4 |
+| dynamic | 365 of 434 | 69 |
+| explain | 365 of 434 | 69 |
+| python | 363 of 434 | 71 |
+| c | 48 of 434 | 386 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -47,6 +47,20 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `unib32.one_nibble` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `unib32.two_nibbles` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `unib32.max` | `unib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.ascii` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.greek` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.cjk` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.emoji` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.max` | `char` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.surrogate.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.surrogate_last.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `char.above_max.rejected` | `char` | reject | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.empty` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.one` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.some` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.all` | `channels` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.sparse.high` | `sparse_set` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `enum_set.sparse.all` | `sparse_set` | both | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `inib32.one_nibble` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.two_nibbles` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |
 | `inib32.min` | `inib32` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap SW-75 |

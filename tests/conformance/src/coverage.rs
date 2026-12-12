@@ -99,10 +99,12 @@ fn type_kind(ty: &TypeOwned) -> &'static str {
         TypeOwned::Param(_) => "Param",
         TypeOwned::Series(_) => "Series",
         TypeOwned::RawUnsized => "RawUnsized",
+        TypeOwned::Char => "Char",
+        TypeOwned::EnumSet(_) => "EnumSet",
     }
 }
 
-/// All 20 names `type_kind` can give, for the "unlisted and unused fails" check.
+/// All 22 names `type_kind` can give, for the "unlisted and unused fails" check.
 pub const ALL_TYPE_KINDS: &[&str] = &[
     "Bool",
     "NumericAny",
@@ -124,6 +126,8 @@ pub const ALL_TYPE_KINDS: &[&str] = &[
     "Param",
     "Series",
     "RawUnsized",
+    "Char",
+    "EnumSet",
 ];
 
 /// What a walk collects of each type it passes: its variant name ([type_kind]) or its field kind ([field_kind]).
@@ -170,6 +174,7 @@ fn walk(
     }
     match ty {
         TypeOwned::Bool
+        | TypeOwned::Char
         | TypeOwned::Flag
         | TypeOwned::String
         | TypeOwned::RawUnsized
@@ -177,7 +182,7 @@ fn walk(
         | TypeOwned::Range(_)
         | TypeOwned::RangeInclusive(_)
         | TypeOwned::Param(_) => {}
-        TypeOwned::Vec(t) | TypeOwned::Box(t) | TypeOwned::Series(t) => {
+        TypeOwned::Vec(t) | TypeOwned::Box(t) | TypeOwned::Series(t) | TypeOwned::EnumSet(t) => {
             walk(t, bundle, visited, out)
         }
         TypeOwned::Array { ty: t, .. }
@@ -244,6 +249,8 @@ fn field_kind(ty: &TypeOwned) -> Option<&'static str> {
         TypeOwned::MaxLen { .. }
         | TypeOwned::Box(_)
         | TypeOwned::Bool
+        | TypeOwned::Char
+        | TypeOwned::EnumSet(_)
         | TypeOwned::NumericAny(_)
         | TypeOwned::OutOfLine { .. }
         | TypeOwned::Flag

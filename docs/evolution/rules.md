@@ -151,6 +151,26 @@ A [`Series`](../serdes/series.md) has bytes of its own, so `Vec<T>` to `Series<T
 `Series<u64>`, breaks. How its columns are encoded is not part of the type: each writer picks an encoding, and every
 reader reads all of them. A struct or enum inside a series evolves as it does on its own.
 
+## Characters
+
+A `char` is a type of its own, so a change from or to any other type breaks. That holds for `UNib32` and `u32` too,
+although a `char` is the `UNib32` of its code on the wire. A reader of the other type would take a letter for a
+number, or refuse a number that is not a Unicode scalar value.
+
+## Sets of enum variants
+
+An `EnumSet<E>` carries one bit per variant of `E`, so the rules are about which bit names which variant. A variant
+added after every other one is compatible: an older reader drops its bit, and a newer reader never sees it from an
+older writer. Three changes break:
+
+- Removing a variant, because a newer reader would drop what an older writer meant.
+- Reordering or renaming variants, because a bit would name another variant.
+- Adding a variant between others, in a gap of their discriminants.
+
+A set is a type of its own, so a change between `EnumSet<E>` and `E`, or a number of the same bytes, breaks too. An
+enum used only in sets is checked by these rules, not by the rules of an enum: it needs no `#[future_version]`
+variant.
+
 ## Not decided yet
 
 Two changes of a return type are open questions rather than rules. One is `T` to a struct that contains `T`, other

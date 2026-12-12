@@ -1023,6 +1023,8 @@ pub struct TypeCheck<'a> {
     depth: usize,
     /// A smaller max length on the reader is an error, see [Bounds].
     strict_bounds: bool,
+    /// The writer is the older version: a variant of a set the reader lacks was removed, not added (INT-27).
+    writer_older: bool,
     /// Smaller max lengths on the reader found when they are not an error.
     pub narrower: Vec<String>,
     /// A smaller max length on the reader was an error.
@@ -1080,6 +1082,7 @@ impl<'a> TypeCheck<'a> {
             seen: HashSet::new(),
             depth: 0,
             strict_bounds: false,
+            writer_older: false,
             narrower: vec![],
             lowered: false,
             rule: None,
@@ -1194,6 +1197,12 @@ impl<'a> TypeCheck<'a> {
 
     pub fn strict_bounds(mut self, strict: bool) -> Self {
         self.strict_bounds = strict;
+        self
+    }
+
+    /// The writer is the older version of the two, the reader the newer one.
+    pub fn writer_older(mut self, older: bool) -> Self {
+        self.writer_older = older;
         self
     }
 
@@ -1430,7 +1439,13 @@ impl<'a> TypeCheck<'a> {
                 self.note_root_ty("type", resolved_r);
                 format!("enum {}: {e}", r.ident)
             }),
-            (Bool, Bool) | (Flag, Flag) | (String, String) | (RawUnsized, RawUnsized) => Ok(()),
+            (EnumSet(w), EnumSet(r)) => self.check_enum_set(w, r),
+            // a char is incompatible with every other type, the UNib32 of the same bytes included
+            (Bool, Bool)
+            | (Char, Char)
+            | (Flag, Flag)
+            | (String, String)
+            | (RawUnsized, RawUnsized) => Ok(()),
             (NumericAny(_), NumericAny(_))
             | (Range(_), Range(_))
             | (RangeInclusive(_), RangeInclusive(_))
@@ -2432,6 +2447,55 @@ impl<'a> TypeCheck<'a> {
         Ok(())
     }
 
+    /// A set of enum variants (INT-27): every bit names the same variant on both sides. A variant of the writer that
+    /// the reader lacks is dropped on read: compatible when the newer writer added it after every variant the reader
+    /// has, a break when the newer reader removed it or the writer put it between them.
+    fn check_enum_set(&mut self, w: &TypeOwned, r: &TypeOwned) -> Result<(), String> {
+        let variants = |bundle, ty| {
+            ww_self::enum_set::enum_set_variants(ty, bundle).map_err(|e| format!("{e:#}"))
+        };
+        let w_variants = variants(self.writer, w)?;
+        let r_variants = variants(self.reader, r)?;
+        let set = format!(
+            "EnumSet<{}>",
+            r.human_name(false, self.reader)
+                .unwrap_or_else(|_| describe(r))
+        );
+        let r_last = r_variants.iter().map(|v| v.discriminant).max();
+        for variant in &w_variants {
+            match r_variants
+                .iter()
+                .find(|v| v.discriminant == variant.discriminant)
+            {
+                Some(r_variant) if r_variant.ident != variant.ident => {
+                    return Err(format!(
+                        "{set}: bit {} is {} on the {}, {} on the {}: variants reordered or renamed",
+                        variant.discriminant,
+                        variant.ident,
+                        self.writer_name,
+                        r_variant.ident,
+                        self.reader_name
+                    ));
+                }
+                Some(_) => {}
+                None if self.writer_older => {
+                    return Err(format!(
+                        "{set}: variant {} removed on the {}",
+                        variant.ident, self.reader_name
+                    ));
+                }
+                None if r_last.is_some_and(|last| variant.discriminant < last) => {
+                    return Err(format!(
+                        "{set}: variant {} (bit {}) is not after the variants of the {}",
+                        variant.ident, variant.discriminant, self.reader_name
+                    ));
+                }
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
     /// A variant the reader doesn't know is read as its `#[future_version]` catch-all (SW-47, EVO-10), if it has one
     /// and can skip the variant's fields: an `Unsized` enum skips them with its size slot, any other only reads past
     /// a unit variant. A catch-all narrower than `u32` (DER-25) doesn't hold a discriminant beyond its field.
@@ -3027,7 +3091,7 @@ fn uses_param(ty: &TypeOwned, idx: usize) -> bool {
     use TypeOwned::*;
     match ty {
         Param(p) => p.0 as usize == idx,
-        Vec(ty) | Box(ty) | Series(ty) | Array { ty, .. } | MaxLen { ty, .. } => {
+        Vec(ty) | Box(ty) | Series(ty) | EnumSet(ty) | Array { ty, .. } | MaxLen { ty, .. } => {
             uses_param(ty, idx)
         }
         Option { some_ty } => uses_param(some_ty, idx),
@@ -3042,6 +3106,7 @@ fn uses_param(ty: &TypeOwned, idx: usize) -> bool {
             .iter()
             .any(|v| fields(&v.fields).iter().any(|f| uses_param(&f.ty, idx))),
         Bool
+        | Char
         | NumericAny(_)
         | OutOfLine { .. }
         | Flag
@@ -3282,6 +3347,8 @@ fn is_float(ty: &TypeOwned) -> bool {
 fn describe(ty: &TypeOwned) -> String {
     match ty {
         TypeOwned::Bool => "bool".into(),
+        TypeOwned::Char => "char".into(),
+        TypeOwned::EnumSet(ty) => format!("EnumSet<{}>", describe(ty)),
         TypeOwned::NumericAny(n) => {
             // Base(U8) -> u8
             let n = format!("{n:?}");

@@ -6,6 +6,8 @@
 //! | integers, `UNib32`, `INib32`, `u4`, `nib` | `int` (range is checked)                                    |
 //! | `f32`, `f64`                      | `float` (`int` accepted)                                            |
 //! | `String`, `&str`                  | `str`                                                               |
+//! | `char`                            | `str` of one character (another length is a `ValueError`)           |
+//! | `EnumSet<E>`                      | `set` of variant names, `"<unknown N>"` for a newer variant (any iterable of names accepted; an unknown name is a `ValueError`) |
 //! | `Vec<u8>`, `[u8; N]`              | `bytes` (`bytearray` or a list of ints accepted)                    |
 //! | `Vec<T>`, `[T; N]`                | `list` (any iterable accepted)                                      |
 //! | `RawUnsized` (undecoded bytes)    | `bytes` (`bytearray`, a hex `str` or a list of ints accepted)        |
@@ -30,10 +32,13 @@ use crate::quantity::Quantity;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{
-    PyBool, PyByteArray, PyBytes, PyDict, PyFloat, PyInt, PyList, PyRange, PyString, PyTuple,
+    PyBool, PyByteArray, PyBytes, PyDict, PyFloat, PyInt, PyList, PyRange, PySet, PyString, PyTuple,
 };
 use shrink_wrap::{INib32, Nibble, UNib32, UVlq32, UVlq64};
 use wire_weaver_client::ww_numeric::{NumericAnyTypeOwned, NumericBaseType, NumericValue};
+use wire_weaver_client::ww_self::enum_set::{
+    enum_set_names, enum_set_variants, parse_unknown_bit, unknown_bit_name, unknown_bits,
+};
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, FieldOwned, FieldsOwned, FieldsValueOwned, TypeOwned, ValueOwned,
 };
@@ -163,6 +168,21 @@ fn to_value_at(
             let b = obj.cast::<PyBool>().map_err(|_| expected())?;
             ValueOwned::Bool(b.is_true())
         }
+        TypeOwned::Char => {
+            let s = obj.cast::<PyString>().map_err(|_| expected())?;
+            let s = s.to_str()?;
+            let mut chars = s.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => ValueOwned::Char(c),
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "expected a str of one character, got {} characters: {s:?}",
+                        s.chars().count()
+                    )));
+                }
+            }
+        }
+        TypeOwned::EnumSet(item) => enum_set_from_py(obj, item, bundle)?,
         TypeOwned::NumericAny(any) => ValueOwned::Numeric(to_numeric(obj, numeric_base(any))?),
         TypeOwned::String => {
             let s = obj.cast::<PyString>().map_err(|_| expected())?;
@@ -636,6 +656,17 @@ pub(crate) fn to_py<'py>(
         (ValueOwned::Bool(b), _) => PyBool::new(py, *b).to_owned().into_any(),
         (ValueOwned::Numeric(n), _) => numeric_to_py(py, n)?,
         (ValueOwned::String(s), _) => PyString::new(py, s).into_any(),
+        (ValueOwned::Char(c), _) => PyString::new(py, c.encode_utf8(&mut [0; 4])).into_any(),
+        (ValueOwned::EnumSet(mask), TypeOwned::EnumSet(item)) => {
+            let variants = enum_set_variants(item, bundle)
+                .map_err(|e| PyValueError::new_err(format!("{e:#}")))?;
+            let (names, unknown) = enum_set_names(&variants, *mask);
+            let names = names
+                .into_iter()
+                .map(str::to_owned)
+                .chain(unknown_bits(unknown).map(unknown_bit_name));
+            PySet::new(py, names)?.into_any()
+        }
         (ValueOwned::Raw(bytes), _) => PyBytes::new(py, bytes).into_any(),
         (ValueOwned::Vec(items), TypeOwned::Vec(inner))
         | (ValueOwned::Array(items), TypeOwned::Array { ty: inner, .. }) => {
@@ -890,4 +921,45 @@ pub(crate) fn common_to_py(
         ),
         C::Unknown(n) => unit(&format!("<unknown {n}>")),
     }
+}
+
+/// A set of enum variants from any iterable of names (a `str` is refused, not read as its characters): a name the
+/// enum doesn't have is a `ValueError`, as for an enum, unless it is `<unknown N>`.
+fn enum_set_from_py(
+    obj: &Bound<'_, PyAny>,
+    item: &TypeOwned,
+    bundle: &ApiBundleOwned,
+) -> PyResult<ValueOwned> {
+    let variants =
+        enum_set_variants(item, bundle).map_err(|e| PyValueError::new_err(format!("{e:#}")))?;
+    let expected = || {
+        PyTypeError::new_err(format!(
+            "expected a set of variant names, got {}",
+            obj.repr().map(|r| r.to_string()).unwrap_or_default()
+        ))
+    };
+    if obj.is_instance_of::<PyString>() {
+        return Err(expected());
+    }
+    let mut mask = 0u32;
+    for name in obj.try_iter().map_err(|_| expected())? {
+        let name = name?;
+        let name = name.cast::<PyString>().map_err(|_| expected())?;
+        let name = name.to_str()?;
+        let bit = variants
+            .iter()
+            .find(|v| v.ident == name)
+            .map(|v| v.discriminant)
+            .or_else(|| parse_unknown_bit(name))
+            .ok_or_else(|| {
+                let names: Vec<_> = variants.iter().map(|v| v.ident).collect();
+                PyValueError::new_err(format!(
+                    "{} has no variant '{name}', expected one of: {}",
+                    item.human_name(false, bundle).unwrap_or_default(),
+                    names.join(", ")
+                ))
+            })?;
+        mask |= 1 << bit;
+    }
+    Ok(ValueOwned::EnumSet(mask))
 }

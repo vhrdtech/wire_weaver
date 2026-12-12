@@ -1463,7 +1463,15 @@ impl<'a> Checker<'a> {
             };
             let missing = self.missing.len();
             let path = format!("type {name}");
-            let (finding, raised) = self.check_both_ways(&path, old_ty, new_ty);
+            // an enum only sets hold evolves as a set (INT-27): its uses are checked so, and the type the same way
+            let as_set = |ty: &TypeOwned| TypeOwned::EnumSet(Box::new(ty.clone()));
+            let (finding, raised) = if ww_self::enum_set::is_set_only(self.old, old_ty)
+                && ww_self::enum_set::is_set_only(self.new, new_ty)
+            {
+                self.check_both_ways(&path, &as_set(old_ty), &as_set(new_ty))
+            } else {
+                self.check_both_ways(&path, old_ty, new_ty)
+            };
             if self.missing.len() > missing {
                 continue;
             }
@@ -1491,6 +1499,7 @@ impl<'a> Checker<'a> {
     ) -> (Option<Finding>, Vec<String>) {
         let mut old_to_new = TypeCheck::new(self.old, self.new, OLD, NEW)
             .strict_bounds(true)
+            .writer_older(true)
             .compare_signatures(self.signatures)
             .definitions(self.definitions)
             .resolver(self.resolver);
@@ -2145,6 +2154,121 @@ mod tests {
         let report = self::report(&sized, &sized.replace(", Triggered", ""));
         assert_breaking(&report, "Mode::Triggered removed (breaks Rust code)");
         assert_eq!(report.wire_bump, WireBump::Line, "{report:?}");
+    }
+
+    /// A `char` is a type of its own: a change to or from any other type breaks, the `UNib32` of the same bytes
+    /// included, as a method argument, a property and a struct field.
+    #[test]
+    fn char_is_incompatible_with_every_other_type() {
+        let api = |ty: &str| {
+            format!(
+                r#"
+                #[ww_api_root(wire = "w1.0")]
+                #[effect(edit)]
+                pub trait Api {{
+                    fn set(c: {ty});
+                    property!(rw letter: {ty});
+                    property!(rw sample: Sample);
+                }}
+                #[derive_shrink_wrap]
+                pub struct Sample {{
+                    pub c: {ty},
+                }}
+            "#
+            )
+        };
+        let char_api = api("char");
+        assert_eq!(report(&char_api, &char_api).change, Change::None);
+        for other in ["UNib32", "u32", "u8", "bool"] {
+            let other_api = api(other);
+            for (old, new) in [(&char_api, &other_api), (&other_api, &char_api)] {
+                let report = report(old, new);
+                assert_breaking(&report, "char");
+                for path in ["argument `c`", "letter", "Sample"] {
+                    assert!(
+                        report.breaking.iter().any(|r| r.contains(path)),
+                        "{other}: no finding for {path} in {:?}",
+                        report.breaking
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn enum_set_takes_variants_added_at_the_end() {
+        let api = |variants: &str| {
+            format!(
+                r#"
+                use enumset::EnumSet;
+                #[ww_api_root(wire = "w1.0")]
+                #[effect(edit)]
+                pub trait Api {{
+                    fn set(modes: EnumSet<Mode>);
+                    property!(rw enabled: EnumSet<Mode>);
+                    property!(rw sample: Sample);
+                }}
+                #[derive_shrink_wrap]
+                pub struct Sample {{
+                    pub modes: EnumSet<Mode>,
+                }}
+                #[derive(EnumSetType)]
+                pub enum Mode {{ {variants} }}
+            "#
+            )
+        };
+        let old = api("A, B, C");
+        assert_eq!(report(&old, &old).change, Change::None);
+        let added = report(&old, &api("A, B, C, D"));
+        assert_ne!(added.change, Change::Breaking, "{added:?}");
+        for (new, reason) in [
+            ("A, B", "variant C removed"),
+            ("A, C", "bit 1 is B"),
+            ("A, C, B", "bit 1 is B"),
+            ("A, X, C", "bit 1 is B"),
+            ("A, B, C = 4, D = 3", "variant C removed"),
+        ] {
+            let report = report(&old, &api(new));
+            assert_breaking(&report, reason);
+            // the argument and the property break with the type, found once (its root)
+            for path in ["EnumSet<Mode>", "Sample"] {
+                assert!(
+                    report.breaking.iter().any(|r| r.contains(path)),
+                    "{new}: no finding for {path} in {:?}",
+                    report.breaking
+                );
+            }
+        }
+        // a variant between the old ones, in a gap of their discriminants
+        let gap = api("A, B, D = 3");
+        assert_breaking(
+            &report(&gap, &api("A, B, C, D = 3")),
+            "is not after the variants",
+        );
+        // a set is no enum, and no number of the same bytes
+        assert_breaking(&report(&old, &api_with("Mode")), "EnumSet<");
+        assert_breaking(&report(&old, &api_with("UNib32")), "EnumSet<");
+    }
+
+    /// [enum_set_takes_variants_added_at_the_end]'s API with `ty` in place of the set.
+    fn api_with(ty: &str) -> String {
+        format!(
+            r#"
+            #[ww_api_root(wire = "w1.0")]
+            #[effect(edit)]
+            pub trait Api {{
+                fn set(modes: {ty});
+                property!(rw enabled: {ty});
+                property!(rw sample: Sample);
+            }}
+            #[derive_shrink_wrap]
+            pub struct Sample {{
+                pub modes: {ty},
+            }}
+            #[derive_shrink_wrap(ww_repr = u4, final_structure)]
+            pub enum Mode {{ A, B, C }}
+        "#
+        )
     }
 
     fn assert_breaking(report: &Report, reason_contains: &str) {

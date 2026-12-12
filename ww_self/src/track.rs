@@ -175,6 +175,8 @@ mod series {
                 }
                 TypeOwned::Flag => not("a flag"),
                 TypeOwned::String => not("a string"),
+                TypeOwned::Char => not("a char"),
+                TypeOwned::EnumSet(_) => not("a set of enum variants"),
                 TypeOwned::RawUnsized => not("raw bytes"),
                 TypeOwned::Vec(_) | TypeOwned::MaxLen { .. } | TypeOwned::Series(_) => {
                     not("a list of varying length")

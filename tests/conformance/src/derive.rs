@@ -8,6 +8,7 @@
 use conformance_api::{Error, *};
 use core::fmt::Debug;
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::enum_set::EnumSet;
 use wire_weaver::shrink_wrap::series::SeriesOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{
@@ -206,6 +207,20 @@ pub fn table() -> Vec<Typed> {
         case("unib32.one_nibble", UNib32(7)),
         case("unib32.two_nibbles", UNib32(8)),
         case("unib32.max", UNib32(u32::MAX)),
+        case("char.ascii", 'a'),
+        case("char.greek", '\u{3b1}'),
+        case("char.cjk", '\u{4e2d}'),
+        case("char.emoji", '\u{1f600}'),
+        case("char.max", char::MAX),
+        case("char.surrogate.rejected", 'a'),
+        case("char.surrogate_last.rejected", 'a'),
+        case("char.above_max.rejected", 'a'),
+        case("enum_set.empty", EnumSet::<Channel>::empty()),
+        case("enum_set.one", EnumSet::only(Channel::C)),
+        case("enum_set.some", Channel::A | Channel::D),
+        case("enum_set.all", EnumSet::<Channel>::all()),
+        case("enum_set.sparse.high", SparseBits::Low | SparseBits::High),
+        case("enum_set.sparse.all", EnumSet::<SparseBits>::all()),
         case("inib32.one_nibble", INib32(-1)),
         case("inib32.two_nibbles", INib32(4)),
         case("inib32.min", INib32(i32::MIN)),

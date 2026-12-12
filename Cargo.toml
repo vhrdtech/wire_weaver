@@ -102,6 +102,8 @@ embassy-sync = { version = "0.8", default-features = false }
 embassy-time = { version = "0.5", default-features = false }
 embedded-sdmmc-types = { version = "0.1", default-features = false }
 embedded-storage-async = { version = "0.4.2", default-features = false }
+# the sets of `EnumSet<E>` in API types (shrink_wrap's `enumset` feature)
+enumset = { version = "1.1", default-features = false }
 # gzip of a .crate or repository archive, pure Rust (miniz_oxide)
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 futures-channel = { version = "0.3", default-features = false }

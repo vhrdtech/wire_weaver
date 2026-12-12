@@ -33,6 +33,8 @@ fn scalars() {
     assert_eq!(round_trip("u8", json!(255)), json!(255));
     assert_eq!(round_trip("bool", json!(true)), json!(true));
     assert_eq!(round_trip("string", json!("héllo")), json!("héllo"));
+    assert_eq!(round_trip("char", json!("α")), json!("α"));
+    assert_eq!(round_trip("char", json!("😀")), json!("😀"));
     assert_eq!(round_trip("f32", json!(0.1)), json!(0.1));
     assert_eq!(round_trip("f64", json!(-2.5e300)), json!(-2.5e300));
     // an integer a JSON number can't hold exactly is a string, in and out
@@ -103,6 +105,57 @@ fn numbers_out_of_range_and_wrong_kinds() {
     ));
     assert!(matches!(
         error("string", json!(5)).kind,
+        ErrorKind::WrongType { .. }
+    ));
+    // a char is a string of exactly one character
+    assert_eq!(
+        error("char", json!("ab")).kind,
+        ErrorKind::Length {
+            expected: "one character".into(),
+            got: 2
+        }
+    );
+    assert_eq!(
+        error("char", json!("")).kind,
+        ErrorKind::Length {
+            expected: "one character".into(),
+            got: 0
+        }
+    );
+    assert!(matches!(
+        error("char", json!(97)).kind,
+        ErrorKind::WrongType { .. }
+    ));
+}
+
+#[test]
+fn enum_sets() {
+    // variant names by discriminant, whatever order they come in
+    assert_eq!(round_trip("channels", json!([])), json!([]));
+    assert_eq!(round_trip("channels", json!(["D", "A"])), json!(["A", "D"]));
+    assert_eq!(
+        round_trip("sparse_set", json!(["High", "Low"])),
+        json!(["Low", "High"])
+    );
+    // a bit no variant has, from a newer writer, named as a newer enum variant is
+    assert_eq!(
+        round_trip("channels", json!(["A", "<unknown 5>"])),
+        json!(["A", "<unknown 5>"])
+    );
+    assert!(matches!(
+        error("channels", json!(["E"])).kind,
+        ErrorKind::UnknownVariant { ref name, .. } if name == "E"
+    ));
+    assert!(matches!(
+        error("channels", json!(["<unknown 32>"])).kind,
+        ErrorKind::UnknownVariant { .. }
+    ));
+    assert!(matches!(
+        error("channels", json!("A")).kind,
+        ErrorKind::WrongType { .. }
+    ));
+    assert!(matches!(
+        error("channels", json!([1])).kind,
         ErrorKind::WrongType { .. }
     ));
     assert_eq!(

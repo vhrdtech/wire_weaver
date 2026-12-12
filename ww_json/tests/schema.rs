@@ -140,6 +140,14 @@ fn quantities_name_their_unit_and_bounds() {
     assert_eq!(timeout["x-unit"], "ms");
     assert_eq!(timeout["x-quantity"], "fixed");
     assert!(timeout["description"].as_str().unwrap().contains("5 ms"));
+    // a quantity of seconds says what clock text it reads (INT-25); a volt does not
+    assert!(timeout["description"].as_str().unwrap().contains("H:MM:SS"));
+    assert!(
+        !schema_of(b, "voltage")["description"]
+            .as_str()
+            .unwrap()
+            .contains("H:MM:SS")
+    );
     let window = schema_of(b, "window");
     assert_eq!(window["x-min"], "1 ms");
     assert_eq!(window["x-max"], "5000 ms");

@@ -103,6 +103,12 @@ A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python ac
 
 A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i32` or `f32`. A value read back is the same quantity, possibly with another number type than the device sent.
 
+### Clock text
+
+A quantity of seconds also reads `H:MM:SS`, `H:MM:SS.fff` (any number of decimals) and `MM:SS`: `"3:31:15"` is 12675 s and `"3:31:15.250"` is 12675.25 s. Minutes and seconds are 00 to 59, hours are not limited, and a leading `-` is a negative time. The text becomes exact decimal seconds and converts into the stored scale like any other input, so a fraction the scale cannot hold is an error, never rounded: `"0:00:01.0005"` into a `Fixed<Second, Milli, u16>` is refused. Other units do not read clock text. The schema's description of a quantity of seconds lists the forms.
+
+`ww_json::clock_text(&value, ty, bundle)` writes the same text on request, for a consumer that shows it beside the exact value: `Some("3:31:15.25")` for 12675.25 s, `None` for a value that is not a whole number of nanoseconds, or not a time. The codec's own output stays the exact text (`"12675250000 µs"`).
+
 ### Scaled output
 
 A field in nanoseconds writes a 12-second interval as `"12345000000 ns"`, which a person or an AI agent has to count digits to read. A codec made with `Codec::new(bundle).scaled()` writes a quantity in the largest prefix of its unit that keeps it exact, with a number of at least 1: `"12.345 s"`. Input is unchanged, so the codec reads what it writes back into the same stored number.

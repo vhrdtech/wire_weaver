@@ -7,12 +7,14 @@
 //! (an MCP server) uses [Codec] and the schema of the same API item, which describes exactly what the codec accepts
 //! and writes.
 
+mod clock;
 mod doc;
 mod error;
 pub mod schema;
 pub mod toml;
 pub mod value;
 
+pub use clock::{clock_text, clock_text_of};
 pub use doc::EXACT_INT;
 pub use error::{ErrorKind, JsonError, JsonPath, Step};
 /// The TOML crate the [toml] form reads and writes, so callers parse and print with the same version.

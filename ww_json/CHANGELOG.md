@@ -4,6 +4,7 @@
 
 ### 🚀 Features
 
+- A quantity of seconds reads clock text, `H:MM:SS`, `H:MM:SS.fff` and `MM:SS`, exactly into its scale; `clock_text` and `clock_text_of` write it; the schema lists the forms (INT-25).
 - `RawUnsized` values are hex strings; an enum without variants has a schema nothing matches (SRV-98).
 - `Codec::scaled` writes a quantity in its largest exact prefix (`"12.345 s"`); `Codec::type_schema`, `args_schema`, `item_schemas` describe it (INT-19).
 - `schema::item_schemas` answers no schema for a mount slot, a level like a trait (SRV-76).

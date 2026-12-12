@@ -336,9 +336,10 @@ impl<'a> Builder<'a> {
                 None => format!("written as text with its unit: `5 {symbol}`, in whole {symbol}"),
             };
             let description = format!(
-                "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.",
+                "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.{}",
                 fixed.unit.name(),
                 fixed.storage.name(),
+                clock_note(&fixed.unit.symbol()),
             );
             if example.is_some() {
                 schema.insert("x-scaled".into(), true.into());
@@ -359,7 +360,7 @@ impl<'a> Builder<'a> {
             let symbol = unit.symbol();
             return Ok(Some(json!({
                 "type": "string",
-                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. A plain number is in {symbol} itself.", unit.name()),
+                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. A plain number is in {symbol} itself.{}", unit.name(), clock_note(&symbol)),
                 "x-quantity": "quantity",
                 "x-unit": symbol,
             })));
@@ -771,6 +772,14 @@ fn int_schema(min: i128, max: i128) -> J {
         "description": format!("An integer from {min} to {max}: a number up to ±2^53, a decimal string beyond."),
         "x-range": [min.to_string(), max.to_string()],
     })
+}
+
+/// What a quantity of seconds also reads (INT-25): clock text.
+fn clock_note(symbol: &str) -> String {
+    match symbol == "s" {
+        true => format!(" Clock text is accepted: {}.", crate::clock::FORMS),
+        false => String::new(),
+    }
 }
 
 #[cfg(test)]

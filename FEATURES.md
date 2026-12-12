@@ -2415,8 +2415,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   allowance names the image by its build id, so it is void for every other image; only `ww` writes it, through the ROM,
   and the next flashing that needs none clears it. There is no guarded running state and no API item for it (no `GUARD`,
   allowance calls or SRV-50 gate). The guard holds from the first firmware that has it, since deployed firmware can't
-  learn it. Docs `docs/std_library/ww_board_info.md#the-rework-guard`; crates `ww_board_info` (`guard`, `image`,
-  `record`), `ww_settings` (`mapped::MappedFlash`), `ww_firmware_info::find_build_id`, with their unit tests. The
+  learn it. Docs `docs/std_library/ww_board_info.md#the-rework-guard`; crates `ww_board_info` (`guard`, `image`),
+  `ww_rework_guard` (the boot check and the record reading, run by firmware and host), `ww_report::rework_record`,
+  `ww_settings` (`mapped::MappedFlash`), `ww_firmware_info::find_build_id`, with their unit tests. The
   flashers are TOOL-29, `ww info` and `ww board rework allow` TOOL-30, and the first device usb_io_fw PLAT-18.
 - 🧪 **STD-32 `ww_settings` settings store** · `v0.5` — A device's settings in its own NOR flash: `#[derive(Settings)]`
   on a plain struct, stored as a record of the fields not at their default, so firmware versions skip and keep each

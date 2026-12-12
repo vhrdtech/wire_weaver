@@ -31,7 +31,9 @@ trait Conformance {
     property!(rw f64: f64);
     property!(rw bool: bool);
     property!(rw char: char);
+    // --8<-- [start:enum_set_property]
     property!(rw channels: EnumSet<Channel>);
+    // --8<-- [end:enum_set_property]
     property!(rw sparse_set: EnumSet<SparseBits>);
     property!(rw unib32: UNib32);
     property!(rw inib32: INib32);
@@ -1135,6 +1137,7 @@ pub struct FieldShapeTailMidLast<'i> {
 }
 // END shape types
 
+// --8<-- [start:enum_set_type]
 /// The variants of a set, `EnumSet<Channel>`: bit `n` is the variant with discriminant `n`.
 #[derive(enumset::EnumSetType, Debug)]
 pub enum Channel {
@@ -1143,6 +1146,7 @@ pub enum Channel {
     C,
     D,
 }
+// --8<-- [end:enum_set_type]
 
 /// A set whose last variant has the highest bit of the mask.
 #[derive(enumset::EnumSetType, Debug)]

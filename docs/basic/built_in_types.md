@@ -89,13 +89,13 @@ channel has turned on. Turn it on with the `enumset` feature of `wire_weaver` (o
 `EnumSetType` on the enum. The enum needs no `#[derive_shrink_wrap]` of its own:
 
 ```rust
-#[derive(enumset::EnumSetType)]
-pub enum Channel { A, B, C, D }
+--8<-- "tests/conformance_api/src/lib.rs:enum_set_type"
+```
 
-#[ww_trait]
-trait Device {
-    property!(rw channels: EnumSet<Channel>);
-}
+The property of the conformance API that holds such a set:
+
+```rust
+--8<-- "tests/conformance_api/src/lib.rs:enum_set_property"
 ```
 
 On the wire the set is the `UNib32` of its bit mask, where bit `n` is the variant with discriminant `n`. An empty set

@@ -14991,7 +14991,7 @@ out. <code>CounterChanges</code> and <code>WordChange</code> are what the <code>
 </span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">backup</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">BufferInfo</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">    </span><span class="sd">/// GNU build id of the firmware (20 bytes with sha1), to find its ELF; empty when the firmware didn&#39;t keep the</span>
 </span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">    </span><span class="sd">/// note in flash (the host then can&#39;t check its ELF). The same as `ww_firmware_info::FirmwareInfo::BUILD_ID`.</span>
-</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">build_id</span><span class="p">:</span><span class="w"> </span><span class="nc">MaxLen</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="no">BUILD_ID_MAX_LEN</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">build_id</span><span class="p">:</span><span class="w"> </span><span class="nc">MaxLen</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="kt">u8</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="no">BUILD_ID_MAX_LEN</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="p">}</span>
 </span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>
 </span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="sd">/// Size and use of one counter buffer, in 32-bit words.</span>
@@ -15129,7 +15129,7 @@ out. <code>CounterChanges</code> and <code>WordChange</code> are what the <code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797151671">wire_weaver 0.8.0 · 46d6c93 · built 2026-12-13 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797158867">wire_weaver 0.8.0 · 2269dac · built 2026-12-13 10:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -14707,9 +14707,9 @@
 
 
 <h1 id="ww_pixels">ww_pixels<a class="headerlink" href="#ww_pixels" title="Permanent link">&para;</a></h1>
-<p><code>ww_pixels</code> (STD-142) controls one strip of addressable pixels, such as WS2812 or SK6812 RGBW LEDs. The device runs
-the strip's effect by itself, so the strip works without a host. A host changes the effect and its look, or draws the
-strip itself, frame by frame.</p>
+<p><code>ww_pixels</code> (STD-142) controls one strip of addressable pixels, such as the WS2812 or the SK6812. The device
+runs the strip's effect by itself, so the strip works without a host. A host changes the effect and its look, or draws
+the strip itself, frame by frame.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// One strip of addressable pixels: an effect the device runs with its colour, period and brightness, and frames a</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="sd">/// host draws.</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[ww_trait]</span>
@@ -14750,14 +14750,70 @@ strip itself, frame by frame.</p>
 </span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="effects-and-their-settings">Effects and their settings<a class="headerlink" href="#effects-and-their-settings" title="Permanent link">&para;</a></h2>
-<p>The <code>effect</code> property selects what the strip shows. Four effects use the <code>colour</code>: <code>Solid</code> shows it on every pixel,
-<code>Breath</code> fades it in and out, <code>Wave</code> moves a band of it along the strip, and <code>Reactive</code> flashes it on an input the
-board defines, such as a key press. <code>Rainbow</code> moves a rainbow along the strip and ignores the colour. <code>Off</code> turns
-every pixel off, and <code>Host</code> shows only the frames a host draws.</p>
-<p>The <code>period</code> sets how fast a periodic effect runs: one breath, one turn of the rainbow, one pass of the wave, or the
-fade after a reactive flash. It is a <code>Period</code>, a time from 100 ms to 60 s in steps of 1 ms. A device refuses an effect
-that it does not implement with the common error <code>Unsupported</code>. For example, a strip without any input refuses
-<code>Reactive</code>.</p>
+<p>The <code>effect</code> property selects what the strip shows:</p>
+<table>
+<thead>
+<tr>
+<th><code>effect</code></th>
+<th>The strip shows</th>
+<th>Uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Off</code></td>
+<td>nothing: every pixel is off</td>
+<td></td>
+</tr>
+<tr>
+<td><code>Solid</code></td>
+<td>the colour on every pixel</td>
+<td><code>colour</code></td>
+</tr>
+<tr>
+<td><code>Breath</code></td>
+<td>the colour, fading in and out once per period</td>
+<td><code>colour</code>, <code>period</code></td>
+</tr>
+<tr>
+<td><code>Rainbow</code></td>
+<td>a rainbow that moves along the strip, one turn per period</td>
+<td><code>period</code></td>
+</tr>
+<tr>
+<td><code>Wave</code></td>
+<td>a band of the colour that moves along the strip, one pass per period</td>
+<td><code>colour</code>, <code>period</code></td>
+</tr>
+<tr>
+<td><code>Reactive</code></td>
+<td>a flash on an input the board defines, such as a key press</td>
+<td><code>colour</code>, <code>period</code></td>
+</tr>
+<tr>
+<td><code>Host</code></td>
+<td>only the frames a host draws</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>period</code> is a <code>Period</code>, a time from 100 ms to 60 s in steps of 1 ms. For <code>Reactive</code>, it is the time the flash takes
+to fade. A host sets the effect and its look like any other property:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">strip</span><span class="p">();</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">s</span><span class="p">.</span><span class="nf">write_effect</span><span class="p">(</span><span class="nc">Effect</span><span class="p">::</span><span class="nc">Breath</span><span class="p">).</span><span class="nf">write</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">s</span><span class="p">.</span><span class="nf">write_colour</span><span class="p">(</span><span class="nc">Rgbw</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">))</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="p">.</span><span class="nf">write</span><span class="p">()</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">s</span><span class="p">.</span><span class="nf">write_period</span><span class="p">(</span><span class="nc">Period</span><span class="p">::</span><span class="nf">bounded</span><span class="p">(</span><span class="mi">1500</span><span class="p">)).</span><span class="nf">write</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">s</span><span class="p">.</span><span class="nf">write_brightness</span><span class="p">(</span><span class="nc">Brightness</span><span class="p">::</span><span class="nf">bounded</span><span class="p">(</span><span class="mi">80</span><span class="p">))</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="p">.</span><span class="nf">write</span><span class="p">()</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p>A device refuses an effect that it does not implement with the common error <code>Unsupported</code>. For example, a strip
+without any input refuses <code>Reactive</code>.</p>
 <p>The four properties are settings: a device keeps them in flash and starts with them after a reboot. Each one is
 marked <code>#[effect(edit, persist)]</code>, so tools know that a write survives a reboot and wears the flash. A firmware backs
 them with a <a aria-describedby="vz-card-term-settings-group-b79b20" class="vz-ref vz-term" data-vz-card="vz-card-term-settings-group-b79b20" href="/glossary/#term-settings-group">settings group</a> in its own API crate and serves them with the <code>value_on_changed</code> property model. The
@@ -14765,9 +14821,12 @@ group then writes the flash once a value has settled, as
 <a href="../../basic/settings/">Settings that survive a reboot</a> shows.</p>
 <h2 id="colour-and-brightness">Colour and brightness<a class="headerlink" href="#colour-and-brightness" title="Permanent link">&para;</a></h2>
 <p>A colour is an <code>Rgbw</code>: red, green, blue, and white. Each component goes from 0 (off) to 255 (full), in that order,
-whatever order the pixel's chip expects. The <code>PIXEL_KIND</code> constant says which channels the strip's pixels have. A
-<code>PixelKind::Rgb</code> strip, such as a WS2812, has no white LED, so it adds the white component to red, green, and blue.
-<code>Rgbw::to_rgb</code> does that conversion, and <code>Rgbw::from(Rgb)</code> makes a colour with no white.</p>
+whatever order the pixel's chip expects. The <code>PIXEL_KIND</code> constant says which channels the strip's pixels have:</p>
+<ul>
+<li><code>PixelKind::Rgb</code>: red, green, and blue, as on a WS2812. The strip has no white LED, so it adds the white component to
+  the other three. <code>Rgbw::to_rgb</code> does that conversion.</li>
+<li><code>PixelKind::Rgbw</code>: a white LED beside the other three, as on an SK6812. <code>Rgbw::from(Rgb)</code> makes a colour with no white.</li>
+</ul>
 <p>Brightness is perceptual: 50 % looks half as bright as 100 %. The device applies a gamma curve to turn the
 brightness and each colour component into a duty cycle. The brightness covers the whole strip, frames included. 100 %
 is the brightest the board allows, which may be below what the pixels can do. A board powered from USB, for example,
@@ -14777,12 +14836,63 @@ caps the strip so that all its pixels at full white stay inside the port's curre
 <code>Frame</code> sets the pixels from <code>first</code> on, as <code>Rgb</code> or <code>Rgbw</code> values. A device converts a frame of the other kind, and
 leaves out pixels past the end of the strip. The <code>PIXELS</code> constant gives the strip's length.</p>
 <p>A frame holds at most <code>FRAME_PIXELS_MAX</code> (128) pixels. A longer strip takes several frames, and the device shows the
-strip once a frame reaches its last pixel. The sink has no flow control: when the link is full, a frame is lost, and
-the next one replaces it.</p>
-<p>A frame takes the strip over whatever the effect. With the effect <code>Host</code>, the strip stays dark until the first frame
-and keeps showing the last one. With any other effect, the strip returns to that effect <code>FRAME_HOLD</code> (1 s) after the
-last frame. So a host that stops drawing, or crashes, leaves the strip in its usual state. A device without room for
-a frame buffer leaves the sink out with <code>omit = ["strip.frame"]</code>.</p>
+strip once a frame reaches its last pixel. Here a host sets the first four pixels of a strip of six, so the strip still
+waits for the last two:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">frame</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">strip</span><span class="p">().</span><span class="nf">frame</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">red</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rgb</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">white</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rgbw</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">);</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">frame</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="p">.</span><span class="nf">send_owned</span><span class="p">(</span><span class="nc">FrameOwned</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="n">first</span><span class="p">:</span><span class="w"> </span><span class="nc">Index</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="n">pixels</span><span class="p">:</span><span class="w"> </span><span class="nc">FramePixelsOwned</span><span class="p">::</span><span class="nc">Rgb</span><span class="p">(</span><span class="nc">MaxLen</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="fm">vec!</span><span class="p">[</span><span class="n">red</span><span class="p">;</span><span class="w"> </span><span class="mi">4</span><span class="p">]).</span><span class="nf">unwrap</span><span class="p">()),</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">})</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="n">frame</span><span class="p">.</span><span class="nf">flush</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p>The sink has no flow control. When the link is full, a frame is lost, and the next one replaces it.</p>
+<p>A frame takes the strip over whatever the effect. The effect then decides what follows the last frame:</p>
+<ul>
+<li>With <code>Host</code>, the strip keeps showing the last frame. It stays dark until the first one.</li>
+<li>With any other effect, the strip returns to that effect <code>FRAME_HOLD</code> (1 s) after the last frame. A host that stops
+  drawing, or crashes, so leaves the strip in its usual state.</li>
+</ul>
+<figure class="vz-figure" markdown="0">
+<svg class="vz-svg" viewBox="0 0 680 190" width="680" height="190" role="img" aria-label="A strip whose effect is Breath. A host sends four frames, half a second apart. From the first frame on, the strip shows the frames. One second after the last frame, the hold time, the strip shows its effect again." xmlns="http://www.w3.org/2000/svg">
+  <title>A strip returns to its effect after the last frame</title>
+  <desc>A time line of the strip: the effect, then the frames of the host for as long as they come and one second more, then the effect again.</desc>
+  <!-- the frames of the host -->
+  <text x="62" y="44" text-anchor="end" class="small">frames</text>
+  <path d="M180.0 30 V64" class="accent-line"/>
+  <path d="M180.0 72 l-4 -8 h8 Z" class="accent-line head"/>
+  <path d="M235.0 30 V64" class="accent-line"/>
+  <path d="M235.0 72 l-4 -8 h8 Z" class="accent-line head"/>
+  <path d="M290.0 30 V64" class="accent-line"/>
+  <path d="M290.0 72 l-4 -8 h8 Z" class="accent-line head"/>
+  <path d="M345.0 30 V64" class="accent-line"/>
+  <path d="M345.0 72 l-4 -8 h8 Z" class="accent-line head"/>
+  <!-- what the strip shows -->
+  <text x="62" y="97" text-anchor="end" class="small">strip</text>
+  <rect x="70.5" y="78" width="109.5" height="30" rx="2" class="tint-blue"/>
+  <text x="125" y="97" text-anchor="middle" class="small">effect</text>
+  <rect x="180.0" y="78" width="275.0" height="30" rx="2" class="tint-amber"/>
+  <text x="318" y="97" text-anchor="middle" class="small">frames of the host</text>
+  <rect x="455.0" y="78" width="195.0" height="30" rx="2" class="tint-blue"/>
+  <text x="552" y="97" text-anchor="middle" class="small">effect</text>
+  <!-- the hold time after the last frame -->
+  <path d="M345.0 118 V128 H455.0 V118" class="line"/>
+  <text x="400" y="146" text-anchor="middle" class="mono small">FRAME_HOLD</text>
+  <!-- time -->
+  <path d="M70 172 H652" class="thin"/>
+  <path d="M660 172 l-8 -4 v8 Z" class="line head"/>
+  <text x="62" y="176" text-anchor="end" class="soft small">time</text>
+</svg>
+
+<figcaption>Each frame starts the hold time again. The strip returns to its effect when no frame came for <code>FRAME_HOLD</code>.</figcaption>
+</figure>
+
+<p>A device without room for a frame buffer leaves the sink out with <code>omit = ["strip.frame"]</code>.</p>
 <h2 id="effects-in-phase">Effects in phase<a class="headerlink" href="#effects-in-phase" title="Permanent link">&para;</a></h2>
 <p>A device with a shared clock aligns every periodic effect to period boundaries of shared time, as
 <a href="../ww_indication/#animations-in-phase-std-50"><code>ww_indication</code></a> does for its animations. A breath of period <code>P</code> shows
@@ -14855,7 +14965,7 @@ the settings as plain fields.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797151671">wire_weaver 0.8.0 · 46d6c93 · built 2026-12-13 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797158867">wire_weaver 0.8.0 · 2269dac · built 2026-12-13 10:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15340,7 +15340,9 @@ source that has it wins.</p>
 <li><strong>A fetch.</strong> The crate's <code>.crate</code> archive from crates.io, else an archive of the GitHub repository
    <code>~/.wire_weaver/sources.toml</code> names for the crate. Only hosts fetch; the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> never does. A miss is
    remembered for a day. A program built on <code>wire_weaver_client</code> fetches only with its <code>snapshot_fetch</code> feature,
-   off by default; <code>ww</code>, its plugins built on <code>ww_plugin</code>, the hub and Python have it.</li>
+   off by default; <code>ww</code>, its plugins built on <code>ww_plugin</code> and Python have it, and so has a hub that one of them
+   runs. A program that <a href="../../advanced/hub_sharing/#the-hub-process">serves as the hub itself</a> decides with the
+   same feature.</li>
 <li><strong>Nothing.</strong> The definition stays skipped. Compatibility checks compare the <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> that use it by
    crate version and signature only, and a value of it is opaque (below).</li>
 </ol>
@@ -15359,8 +15361,8 @@ source can make a host decode a value with another layout than the device wrote 
 <li>A crate or definition name must be a plain identifier before it forms a path.</li>
 </ul>
 <p><code>ww_snapshots::limits</code> sets upper limits on sizes and counts. They cover a snapshot file, a fetched archive, the entries
-in it, the files kept from it and the directories a Cargo scan visits. A fetch uses <code>rustls</code> only, with timeouts and a
-redirect limit, and reads the archive in memory. The cache is a per-user directory, read with the same checks as
+in it, the files kept from it and the directories a Cargo scan visits. A fetch uses <code>rustls</code> only, with its <code>ring</code>
+provider, timeouts and a redirect limit, and reads the archive in memory. The cache is a per-user directory, read with the same checks as
 anything else.</p>
 <p>A snapshot refreshed in place (an unpublished version saved again) may no longer hold the definition a device names by
 its old signature. <code>ww api save</code> keeps the <a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">replaced definition</a> in <code>api_snapshots/superseded/</code>,
@@ -15536,7 +15538,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797151671">wire_weaver 0.8.0 · 46d6c93 · built 2026-12-13 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797158867">wire_weaver 0.8.0 · 2269dac · built 2026-12-13 10:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

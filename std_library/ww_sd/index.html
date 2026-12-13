@@ -15110,7 +15110,7 @@
 <ul>
 <li><code>outcome</code>: <code>Ok</code>, <code>ResponseTimeout</code>, <code>ResponseCrc</code>, <code>DataTimeout</code>, <code>DataCrc</code>, <code>BusyTimeout</code> or <code>Other { code }</code>. What the card did is data, not a failure of the call, so the bytes and the timing come back on a failure too. R3 has no <abbr title="cyclic redundancy check">CRC</abbr>, so a controller that checks it anyway reports <code>ResponseCrc</code> with good bytes.</li>
 <li><code>response</code>: the response bytes, <abbr title="most significant bit">MSB</abbr> first, without start bit, index and <abbr title="cyclic redundancy check">CRC</abbr>. They are 4 bytes, or 16 for R2. <abbr title="Serial Peripheral Interface">SPI</abbr> mode differs; see <a href="#in-spi-mode">below</a>.</li>
-<li><code>status</code>: the card status bits of an R1 or R1b response as <code>CardStatus</code>. It has the bits as constants (<code>CardStatus::ILLEGAL_COMMAND</code>, ...), <code>current_state()</code> and <code>is_error()</code>.</li>
+<li><code>status</code>: the card status of an R1 or R1b response as <code>CardStatus</code>. Its <code>flags</code> are a set of <code>CardStatusFlag</code> (<code>IllegalCommand</code>, ...), which keeps reserved bits in <code>flags.unknown</code>. Its <code>state</code> is the card's <code>CurrentState</code> (<code>Tran</code>, ...). <code>has(flag)</code> and <code>is_error()</code> read the flags. A device makes it with <code>CardStatus::from_r1(r1)</code> from the 32 bits of the response, and <code>to_r1()</code> gives them back.</li>
 <li><code>data</code>: what the data phase read.</li>
 <li><code>timing</code>: the microseconds from sending the command to the end of the response, of the data phase, and of busy. The timing is what makes raw commands worth having, for bring-up and for judging cards.</li>
 </ul>
@@ -15274,7 +15274,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797151671">wire_weaver 0.8.0 · 46d6c93 · built 2026-12-13 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797158867">wire_weaver 0.8.0 · 2269dac · built 2026-12-13 10:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

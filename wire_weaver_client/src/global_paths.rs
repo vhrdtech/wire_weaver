@@ -17,6 +17,7 @@
 //! lookup can't do. One [GlobalPaths] per connection; a reconnect onto another revision of the device's API (CLT-81)
 //! forgets the API and the paths found in it.
 
+use crate::client::introspect::ApiOf;
 use crate::config::IntrospectBundle;
 use crate::event_loop::command::{Command, StreamOpenHook};
 use crate::event_loop::commander::WeakTransport;
@@ -180,8 +181,14 @@ impl GlobalPaths {
                 let Some((sent, size)) = sent else {
                     return Ok::<_, Error>(None);
                 };
-                let bundle = IntrospectBundle::from_sent(sent, api_hash, size, self.resolver)
-                    .map_err(|e| Error::Other(format!("{e:#}")))?;
+                let bundle = IntrospectBundle::from_sent(
+                    sent,
+                    api_hash,
+                    size,
+                    self.resolver,
+                    ApiOf::Device { client: None },
+                )
+                .map_err(|e| Error::Other(format!("{e:#}")))?;
                 Ok(Some(bundle.api_bundle))
             })
             .await;
@@ -494,6 +501,7 @@ pub trait Status {
             hash(1),
             0,
             crate::test_resolver(),
+            ApiOf::Device { client: None },
         )
         .unwrap();
         let (tx, _rx) = tokio::sync::mpsc::channel(1);

@@ -31,6 +31,9 @@ build from another revision of an unpublished crate, its definition is from the 
 the evolution rules
 ```
 
+A generated client carries its own API, so it warns only when the device names another definition than the client does.
+The snapshot on this machine can be from a third build, and then says nothing about the two.
+
 A [[resource]] fails the check only when the host finds no definition with that signature anywhere. The error names
 both signatures, the likely cause and the fix. Either rebuild and reflash both sides from one revision, or build the
 device's firmware once on the host's machine. Its definitions then get into the cache.

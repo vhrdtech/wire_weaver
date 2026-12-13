@@ -5,9 +5,11 @@ use semver::VersionReq;
 use strum::EnumDiscriminants;
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_self::ApiBundleOwned;
+use ww_self::inline::FromCache;
 use ww_snapshots::Resolver;
 use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
 
+use crate::client::introspect::{ApiOf, inline_known_of};
 use crate::client_meta::ClientMetaSetting;
 use crate::hub::{HubMode, OpenCounter};
 use crate::{ClientMeta, DetailRenderer, DeviceInfo, SeqTy};
@@ -270,6 +272,8 @@ pub struct IntrospectBundle {
     pub sent_api_bundle: Arc<ApiBundleOwned>,
     /// Size of the introspection data as sent by a device.
     pub sent_size: usize,
+    /// The definitions put back that the host's snapshots have in another revision.
+    pub(crate) from_cache: Arc<[FromCache]>,
     /// Renderer of the API's typed common-error details (API-80), a generated client's.
     pub(crate) detail: Option<DetailRenderer>,
 }
@@ -284,26 +288,33 @@ impl IntrospectBundle {
     ) -> Result<Self> {
         let ww_self_bytes = ww_self::compressed::bundle_bytes(ww_self_bytes)?;
         let sent_api_bundle = ApiBundleOwned::from_ww_bytes_owned(&ww_self_bytes)?;
-        let bundle =
-            IntrospectBundle::from_sent(sent_api_bundle, api_hash, ww_self_bytes.len(), resolver)?;
+        let bundle = IntrospectBundle::from_sent(
+            sent_api_bundle,
+            api_hash,
+            ww_self_bytes.len(),
+            resolver,
+            ApiOf::Client,
+        )?;
         Ok(IntrospectBundle { detail, ..bundle })
     }
 
     /// Put back traits and types that `sent_api_bundle` left out, because `resolver` knows them from snapshots, and
-    /// instantiate generic types; fails for malformed introspection data.
+    /// instantiate generic types; fails for malformed introspection data. `whose`: which side's API it is.
     pub(crate) fn from_sent(
         sent_api_bundle: ApiBundleOwned,
         api_hash: ApiHashPairOwned,
         sent_size: usize,
         resolver: &Resolver,
+        whose: ApiOf<'_>,
     ) -> Result<Self> {
         let mut api_bundle = sent_api_bundle.clone();
-        crate::client::introspect::inline_known(&mut api_bundle, resolver)?;
+        let from_cache = inline_known_of(&mut api_bundle, resolver, whose)?;
         Ok(IntrospectBundle {
             api_bundle: Arc::new(api_bundle),
             api_hash,
             sent_api_bundle: Arc::new(sent_api_bundle),
             sent_size,
+            from_cache: from_cache.into(),
             detail: None,
         })
     }

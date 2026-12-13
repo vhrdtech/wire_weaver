@@ -8,6 +8,7 @@
 
 use crate::DynResource;
 use crate::client::dynamic::DynResourceKind;
+use crate::client::introspect::{ApiOf, inline_known_of};
 use crate::locked::Locked;
 use anyhow::{Result, anyhow};
 use std::collections::HashMap;
@@ -906,7 +907,7 @@ pub fn global_trait(
         ))
         .or_insert_with(|| {
             let mut bundle = resolver.snapshot(version)?.clone();
-            crate::client::introspect::inline_known(&mut bundle, resolver).ok()?;
+            inline_known_of(&mut bundle, resolver, ApiOf::Client).ok()?;
             let idx = bundle.traits.iter().position(|t| {
                 matches!(
                     t,

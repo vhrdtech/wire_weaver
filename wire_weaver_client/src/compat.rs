@@ -360,6 +360,7 @@ pub(crate) fn has_since(device: WireVersion, since: WireVersion) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::client::introspect::ApiOf;
     use std::path::PathBuf;
     use wire_weaver::shrink_wrap::ElementSize;
     use wire_weaver_evolution::compat::TypeCheck;
@@ -450,10 +451,11 @@ pub(crate) mod tests {
     /// rules; without it, the error says what happened.
     mod other_revision {
         use super::*;
-        use crate::client::introspect::inline_known_with;
+        use crate::config::IntrospectBundle;
         use ww_self::definition_cache::{self, Kind};
         use ww_self::signature::{SIGNATURE_LEN, canonical_type_bytes, signatures_of};
         use ww_snapshots::{CargoScan, Resolver};
+        use ww_version::{ApiHashOwned, ApiHashPairOwned};
 
         /// `read`, `write` and `supply` (returns `ww_si::Volt`, `Quantity<units::Volt>`). The fixture is the marker
         /// `units::Volt`, a plain definition: one from another revision is compared by the evolution rules. A generic
@@ -544,7 +546,7 @@ pub(crate) mod tests {
             assert!(!host_signature.is_empty(), "units::Volt is left out");
             assert_ne!(host_signature, older_signature);
             let mut host = sent;
-            inline_known_with(&mut host, &resolver);
+            resolver.inline_skipped(&mut host);
             (host, device, host_signature, older_signature)
         }
 
@@ -558,7 +560,9 @@ pub(crate) mod tests {
                 Some(&dir),
                 true,
             );
-            let inlined = inline_known_with(&mut device, &resolver().with_definitions(dir.clone()));
+            let inlined = resolver()
+                .with_definitions(dir.clone())
+                .inline_skipped(&mut device);
             assert!(inlined.not_inlined.is_empty(), "{:?}", inlined.not_inlined);
             assert_eq!(inlined.from_cache.len(), 1);
             let from_cache = &inlined.from_cache[0];
@@ -583,7 +587,7 @@ pub(crate) mod tests {
                 None,
                 false,
             );
-            let inlined = inline_known_with(&mut device, &resolver());
+            let inlined = resolver().inline_skipped(&mut device);
             assert!(inlined.not_inlined.is_empty(), "{:?}", inlined.not_inlined);
             assert!(inlined.from_cache.is_empty(), "{:?}", inlined.from_cache);
             let names: Vec<_> = inlined
@@ -597,6 +601,57 @@ pub(crate) mod tests {
             assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
         }
 
+        /// This machine's snapshot is of a third build: a client and a device that name the same definition are of
+        /// one revision, whatever the snapshot has. A device built without docs names it by its shape alone.
+        #[test]
+        fn only_a_device_unlike_its_client_is_another_revision() {
+            let dir = cache_dir("third_build");
+            let (_, ours, _, reference) = host_and_device(
+                |marker| marker.size = ElementSize::UnsizedFinalStructure,
+                Some(&dir),
+                false,
+            );
+            let (_, other, _, _) = host_and_device(
+                |marker| marker.size = ElementSize::SelfDescribing,
+                Some(&dir),
+                false,
+            );
+            let mut no_docs = ours.clone();
+            for location in &mut no_docs.types {
+                if let TypeLocationOwned::SkippedFullVersion { signature, .. } = location
+                    && *signature == reference
+                {
+                    signature.truncate(SIGNATURE_LEN);
+                }
+            }
+            let resolver = resolver().with_definitions(dir.clone());
+            let restored = |sent: &ApiBundleOwned, whose: ApiOf<'_>| {
+                let hash = ApiHashPairOwned {
+                    no_docs: ApiHashOwned { hash: vec![1] },
+                    with_docs: ApiHashOwned { hash: vec![] },
+                };
+                IntrospectBundle::from_sent(sent.clone(), hash, 0, &resolver, whose).unwrap()
+            };
+            let warnings = |sent: &ApiBundleOwned, whose: ApiOf<'_>| {
+                whose.warnings(&resolver.inline_skipped(&mut sent.clone()))
+            };
+
+            assert_eq!(warnings(&ours, ApiOf::Client), [""; 0]);
+            let client = restored(&ours, ApiOf::Client);
+            let of_client = ApiOf::Device {
+                client: Some(&client),
+            };
+            assert_eq!(warnings(&ours, of_client), [""; 0]);
+            assert_eq!(warnings(&no_docs, of_client), [""; 0]);
+
+            let other_revision = warnings(&other, of_client);
+            assert_eq!(other_revision.len(), 1, "{other_revision:?}");
+            assert!(other_revision[0].starts_with("Device API has type exact_units::units::Volt"));
+            // a dynamic client compares with the snapshots, it has nothing else
+            assert_eq!(warnings(&ours, ApiOf::Device { client: None }).len(), 1);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
         #[test]
         fn incompatible_definition_from_the_cache() {
             let dir = cache_dir("incompatible");
@@ -606,7 +661,9 @@ pub(crate) mod tests {
                 Some(&dir),
                 false,
             );
-            inline_known_with(&mut device, &resolver().with_definitions(dir.clone()));
+            resolver()
+                .with_definitions(dir.clone())
+                .inline_skipped(&mut device);
             let compat = ApiCompat::new(&host, &device);
             assert_incompatible(&compat, &[SUPPLY], "struct Volt");
             std::fs::remove_dir_all(&dir).unwrap();
@@ -620,7 +677,9 @@ pub(crate) mod tests {
                 None,
                 false,
             );
-            let inlined = inline_known_with(&mut device, &resolver().with_definitions(dir.clone()));
+            let inlined = resolver()
+                .with_definitions(dir.clone())
+                .inline_skipped(&mut device);
             assert_eq!(inlined.not_inlined.len(), 1);
             let compat = ApiCompat::new(&host, &device);
             let Verdict::Incompatible(reason) = verdict(&compat, &[SUPPLY]) else {
@@ -1170,6 +1229,7 @@ pub(crate) mod tests {
                 },
                 0,
                 crate::test_resolver(),
+                ApiOf::Device { client: None },
             )
             .unwrap()
         };
@@ -1264,6 +1324,7 @@ pub(crate) mod tests {
                 },
                 0,
                 crate::test_resolver(),
+                ApiOf::Device { client: None },
             )
             .unwrap()
         };
@@ -1361,6 +1422,7 @@ pub(crate) mod tests {
                 },
                 0,
                 crate::test_resolver(),
+                ApiOf::Device { client: None },
             )
             .unwrap()
         };
@@ -1490,11 +1552,19 @@ pub(crate) mod tests {
                 hash.clone(),
                 0,
                 crate::test_resolver(),
+                ApiOf::Device { client: None },
             )
             .unwrap(),
         );
         cmd.set_device_introspect(
-            IntrospectBundle::from_sent(device_bundle, hash, 0, crate::test_resolver()).unwrap(),
+            IntrospectBundle::from_sent(
+                device_bundle,
+                hash,
+                0,
+                crate::test_resolver(),
+                ApiOf::Device { client: None },
+            )
+            .unwrap(),
         );
 
         match cmd.resolve_api_match() {
@@ -1569,6 +1639,7 @@ pub(crate) mod tests {
             },
             0,
             crate::test_resolver(),
+            ApiOf::Device { client: None },
         )
         .unwrap();
         cmd.set_client_introspect(client);

@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::Promise;
 use crate::Stream;
+use crate::config::IntrospectBundle;
 use crate::event_loop::commander::TransportCommander;
 use crate::local_registry;
 use anyhow::{Context, Result, bail};
@@ -9,6 +10,8 @@ use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_client_server::PathKindOwned;
 use ww_self::ApiBundleOwned;
+use ww_self::inline::{FromCache, Inlined};
+use ww_self::signature::SIGNATURE_LEN;
 use ww_snapshots::Resolver;
 use ww_version::{ApiHashPairOwned, FullVersionOwned};
 
@@ -270,28 +273,80 @@ async fn inlined_blocking(
 /// skipped. Then checks the bundle and instantiates its generic types ([ww_self::generics::prepare]): introspection
 /// data comes from a device and is not trusted, a malformed one is an error.
 pub fn inline_known(bundle: &mut ApiBundleOwned, resolver: &Resolver) -> Result<()> {
-    inline_known_with(bundle, resolver);
-    ww_self::generics::prepare(bundle).context("malformed introspection data")
+    inline_known_of(bundle, resolver, ApiOf::Device { client: None }).map(drop)
 }
 
-/// [inline_known] through `resolver`, without the check that follows.
-pub(crate) fn inline_known_with(
+/// [inline_known] of the API of `whose` side; returns the definitions another revision of a crate than the host's
+/// snapshot had.
+pub(crate) fn inline_known_of(
     bundle: &mut ApiBundleOwned,
     resolver: &Resolver,
-) -> ww_self::inline::Inlined {
+    whose: ApiOf<'_>,
+) -> Result<Vec<FromCache>> {
     let inlined = resolver.inline_skipped(bundle);
-    for from_cache in &inlined.from_cache {
-        warn!(
-            "Device API has {from_cache}: likely a build from another revision of an unpublished crate, its \
-             definition is from the definition cache and is compared by the evolution rules"
-        );
+    for warning in whose.warnings(&inlined) {
+        warn!("{warning}");
     }
-    for not_inlined in &inlined.not_inlined {
-        warn!("Device API refers to {not_inlined}");
-    }
-    // a device built with other doc comments of a dependency: the same definition (EVO-69)
+    // a build with other doc comments of a dependency: the same definition (EVO-69)
     for docs_differ in &inlined.docs_differ {
-        tracing::info!("Device API has {docs_differ}");
+        tracing::info!("{whose} has {docs_differ}");
     }
-    inlined
+    ww_self::generics::prepare(bundle).context("malformed introspection data")?;
+    Ok(inlined.from_cache)
+}
+
+/// Whose introspection data definitions are put back into.
+#[derive(Copy, Clone)]
+pub(crate) enum ApiOf<'a> {
+    /// The one a generated client was built with
+    Client,
+    /// The device's, and the API of the generated client it is compared with; a dynamic client has none, its API is
+    /// the host's snapshots
+    Device {
+        client: Option<&'a IntrospectBundle>,
+    },
+}
+
+impl ApiOf<'_> {
+    /// What the user should know of `inlined`. A definition the host's snapshot has otherwise is worth a warning only
+    /// when the client was built with another one than the device: the snapshots on this machine can be of a third
+    /// build (EVO-9).
+    pub(crate) fn warnings(&self, inlined: &Inlined) -> Vec<String> {
+        let other_revisions = inlined.from_cache.iter().filter(|found| match self {
+            ApiOf::Client => false,
+            ApiOf::Device { client: None } => true,
+            ApiOf::Device {
+                client: Some(client),
+            } => !client.from_cache.iter().any(|c| same_definition(c, found)),
+        });
+        let other_revisions = other_revisions.map(|found| {
+            format!(
+                "{self} has {found}: likely a build from another revision of an unpublished crate, its definition \
+                 is from the definition cache and is compared by the evolution rules"
+            )
+        });
+        let missing = inlined.not_inlined.iter();
+        other_revisions
+            .chain(missing.map(|missing| format!("{self} refers to {missing}")))
+            .collect()
+    }
+}
+
+impl std::fmt::Display for ApiOf<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            ApiOf::Client => "This client's API",
+            ApiOf::Device { .. } => "Device API",
+        })
+    }
+}
+
+/// By shape: a device built without docs names a definition by its shape signature alone (EVO-69).
+fn same_definition(a: &FromCache, b: &FromCache) -> bool {
+    let shape = |found: &FromCache| found.signature.get(..SIGNATURE_LEN).map(<[u8]>::to_vec);
+    a.kind == b.kind
+        && a.name == b.name
+        && a.crate_version == b.crate_version
+        && shape(a).is_some()
+        && shape(a) == shape(b)
 }

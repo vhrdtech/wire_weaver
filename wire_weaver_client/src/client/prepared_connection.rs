@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::{any::Any, marker::PhantomData};
 
+use crate::client::introspect::ApiOf;
 use crate::config::InterfaceKind;
 use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::commander::{DeviceFacts, WeakCommander};
@@ -1634,6 +1635,9 @@ fn take_sent(
                 facts.connected_device.user_api_hash.clone(),
                 sent_size,
                 commander.resolver,
+                ApiOf::Device {
+                    client: commander.client_introspect(),
+                },
             ) {
                 Ok(bundle) => facts.device_introspect = Some(bundle),
                 Err(e) => warn!("Device introspection data is not usable: {e:#}"),

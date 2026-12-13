@@ -14,7 +14,7 @@ door_lock_api.workspace = true
 futures-lite.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "macros"] }
 wire_weaver = { workspace = true, features = ["std"] }
-wire_weaver_client = { workspace = true, features = ["clock_sync", "usb"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "usb"] }
 wire_weaver_server.workspace = true
 ww_client_server.workspace = true
 ww_device.workspace = true
@@ -25,7 +25,7 @@ ww_si = { workspace = true, features = ["time"] }
 book_outputs.workspace = true
 tests_common.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
-wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "in_process", "usb"] }
 wire_weaver_server = { workspace = true, features = ["in_process"] }
 
 [lints]

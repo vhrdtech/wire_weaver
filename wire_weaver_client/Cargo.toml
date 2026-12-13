@@ -17,7 +17,7 @@ libc.workspace = true
 ignored = ["ww_date_time"]
 
 [features]
-default = ["usb", "clock_sync"]
+default = ["clock_sync", "hub", "usb"]
 # a snapshot this machine doesn't have is fetched from crates.io or the crate's repository (ureq, rustls, ring)
 snapshot_fetch = ["ww_snapshots/fetch"]
 # USB (using nusb)
@@ -38,7 +38,6 @@ udp = ["tokio/net"]
 rtt = ["dep:probe-rs", "dep:nusb"]
 # device running in the same process (simulators, tests)
 in_process = ["dep:ww_device", "ww_device/udp"]
-# device served by another process (or the ww hub): Unix socket, named pipe on Windows
 # TCP, a spawned command's stdio and streams the program opens (StreamOpener): byte-stream servers (TR-19)
 byte_stream = [
     "dep:ww_byte_stream",
@@ -49,10 +48,12 @@ byte_stream = [
     "tokio/net",
     "tokio/process",
 ]
+# device served by another process (or the ww hub): Unix socket, named pipe on Windows
 local_socket = ["byte_stream", "ww_local_socket/socket", "dep:ww_device"]
 # keeps a device's clock on the PC's UTC (ww_timebase::Clock, CLT-46): every direct connection steers by itself
 clock_sync = ["dep:ww_timebase", "dep:ww_date_time", "ww_si/time"]
-# connect() through the ww hub when it holds the device or it pays off (CLT-39), starts the hub if needed
+# connect() through the ww hub when it holds the device or it pays off (CLT-39), starts the hub if needed; on by
+# default, since a program without it can't reach a device that another program's hub holds
 hub = ["local_socket", "dep:ww_hub_api"]
 
 [target.'cfg(windows)'.dependencies]

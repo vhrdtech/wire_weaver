@@ -93,6 +93,7 @@ cross_version_api = { layer = "runtime", no_std = true }
 cross_version_old_api = { layer = "runtime", no_std = true }
 customary = { layer = "runtime" }
 customary_api = { layer = "runtime", no_std = true }
+default_client = { layer = "runtime" }
 derive_compile_fail = { layer = "runtime" }
 dev_dep_alias_api = { layer = "runtime" }
 dev_dep_paths_api = { layer = "runtime", no_std = true }

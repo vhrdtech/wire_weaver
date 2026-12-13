@@ -24,7 +24,7 @@ futures-util.workspace = true
 tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["in_process", "usb", "ws"] }
+wire_weaver_client = { workspace = true, features = ["hub", "in_process", "usb", "ws"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["futures-io"] }
 ww_hub.workspace = true

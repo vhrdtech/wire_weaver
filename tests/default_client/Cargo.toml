@@ -1,0 +1,27 @@
+[package]
+name = "default_client"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CLT-39: a command line client built with wire_weaver_client's default features, which reaches a device the hub holds"
+
+[package.metadata.cargo-machete]
+# named in ww_codegen! and in the code it generates
+ignored = ["hub_reconnect_api", "ww_client_server"]
+
+# wire_weaver_client with its default features and nothing more, as a program outside this workspace takes it. Only its
+# own build (`just test-default-client`) has exactly those, a workspace build unifies more in.
+[dependencies]
+anyhow.workspace = true
+hub_reconnect_api.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["default"] }
+ww_client_server.workspace = true
+
+[lints]
+workspace = true

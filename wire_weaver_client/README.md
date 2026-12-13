@@ -9,6 +9,9 @@ feature (`usb`, `rtt`,
 `ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. There is no
 `no_std` client yet (CLT-14).
 
+The features `usb`, `clock_sync` and `hub` are on by default. With `hub`, `connect()` reaches a device that another
+program's hub holds through that hub, instead of failing because the device is busy.
+
 API snapshots a device leaves out are looked for on this machine. A fetch from crates.io or the crate's repository,
 with its TLS stack, is the `snapshot_fetch` feature, off by default.
 

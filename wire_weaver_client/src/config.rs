@@ -824,8 +824,8 @@ impl ClientConfig {
     }
 
     /// When `connect()` goes through the ww hub (CLT-39), see [HubMode]. Not set: the `WW_HUB` environment
-    /// variable, else [HubMode::Auto]. Routing needs the `hub` feature; without it, every mode but `Required`
-    /// connects directly and `Required` fails.
+    /// variable, else [HubMode::Auto]. Routing needs the `hub` feature, on by default; without it, every mode but
+    /// `Required` connects directly and `Required` fails.
     pub fn hub(self, mode: HubMode) -> Self {
         let mut c = self;
         c.hub_mode = Some(mode);

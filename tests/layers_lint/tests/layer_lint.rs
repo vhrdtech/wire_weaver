@@ -311,6 +311,16 @@ fn tree_of(root: &Path, package: &str, features: &[&str]) -> BTreeSet<String> {
         .collect()
 }
 
+/// A program on the client's default features finds the hub that holds its device (CLT-39).
+#[test]
+fn a_default_client_has_the_hub_routing() {
+    let reached = tree_of(&repo_root(), "wire_weaver_client", &[]);
+    assert!(
+        reached.contains("ww_hub_api"),
+        "`hub` left the default features of wire_weaver_client"
+    );
+}
+
 /// A client without `snapshot_fetch` builds no HTTP or TLS stack; the host tools of this repository turn it on.
 #[test]
 fn only_snapshot_fetch_brings_tls_into_the_client() {

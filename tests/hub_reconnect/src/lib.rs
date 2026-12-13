@@ -204,7 +204,8 @@ pub fn in_child_with_env(
     std::fs::create_dir_all(&dir).expect("creating the test's runtime dir");
     let status =
         std::process::Command::new(std::env::current_exe().expect("the path of the test binary"))
-            .args([test, "--exact", "--nocapture"])
+            // an ignored test that runs asked for it
+            .args([test, "--exact", "--include-ignored", "--nocapture"])
             .env(CHILD_DIR_ENV, &dir)
             .env(ww_local_socket::RUNTIME_DIR_ENV, &dir)
             .envs(vars.iter().copied())

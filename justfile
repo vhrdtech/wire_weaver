@@ -27,6 +27,8 @@ test-all:
     cargo test --workspace --doc
     # a server built as a firmware is, without ww_client_server's multi and streams, refuses their requests (SRV-60)
     just test-lean-server
+    # a program with the client's default features reaches a device the hub holds (CLT-39)
+    just test-default-client
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
@@ -68,6 +70,12 @@ test-all:
 # credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on
 test-lean-server:
     cargo nextest run -p lean_server --run-ignored only
+
+# A program built alone with wire_weaver_client's default features reaches a device the hub holds (CLT-39); a
+# workspace build turns the `hub` feature on for it
+test-default-client:
+    cargo build -p default_client
+    cargo nextest run -p hub_reconnect --run-ignored only -E 'binary(default_build)'
 
 # ww_ecc_flash's zeros and strict reads on a simulated flash, with each family's word size
 [working-directory('mcu')]

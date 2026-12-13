@@ -19,7 +19,7 @@ wasm_module_api = { workspace = true, features = ["std"] }
 wasm_module_api_evolved = { workspace = true, features = ["std"] }
 wasm_slot_api = { workspace = true, features = ["std"] }
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["usb"] }
+wire_weaver_client = { workspace = true, features = ["hub", "usb"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

@@ -38,8 +38,12 @@ A program holds its device directly unless the [[hub]] pays off. A long-lived GU
 nothing from a hub in between. A loop of short `ww` calls in a terminal gains a lot. Without the hub, each call would
 enumerate, open, set up the link and fetch the API again.
 
-So `connect()` decides per device, after it picked one with the usual filters. Nothing changes in user code. It needs
-`wire_weaver_client`'s feature `hub`, which `ww` has on.
+So `connect()` decides per device, after it picked one with the usual filters. Nothing changes in user code. The
+feature `hub` of `wire_weaver_client` does this, and it is on by default. A program needs it as soon as another program
+on the PC hosts a hub. The hub then holds the device, and opening the device directly fails as busy.
+
+A program that takes `wire_weaver_client` with `default-features = false` names `hub` among its features to keep the
+routing. Without the feature, every [[connection]] is direct. The feature adds no C code and no TLS stack.
 
 | `HubMode` | `WW_HUB` | What `connect()` does |
 |---|---|---|

@@ -1316,7 +1316,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **CLT-39 Hub routing in `connect`** · `v0.5.x` — Direct by default, the hub when it pays off. A device the hub
   holds is reached through it, and repeated short connections (N opens within T seconds, shell-launched calls
   weighted) move a device into the hub, so a loop of `ww` calls doesn't reopen it every time. User code doesn't
-  change. Built in feature `hub` of `wire_weaver_client` (on in `ww`): the modes `Auto`, `Prefer`, `Required` and
+  change. Built in feature `hub` of `wire_weaver_client` (on by default, so a program built with default features
+  reaches a held device: `tests/default_client`): the modes `Auto`, `Prefer`, `Required` and
   `Direct` (`ClientConfig::hub`, `WW_HUB`); the open counter (3 in 60 s, `WW_HUB_OPENS`; kind `Cli` counts 1,
   others 1/4); a fallback to direct in `Auto` and `Prefer` when the hub refuses; `hub::ensure_running`, which starts
   the newest hub executable (`WW_HUB_EXE`, the app itself via `ww_hub::main_if_hub()`, `ww`) detached under a start

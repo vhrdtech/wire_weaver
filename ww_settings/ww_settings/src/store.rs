@@ -39,8 +39,14 @@
 //! - A write or [maintain](Store::maintain) future dropped half way (a `select!` with a timeout) leaves the flash
 //!   as a power cut at that point would, and the store goes on from there.
 //!
-//! Every word is written once between erases, as STM32G0 / H7 ECC flash needs, and only words that read erased
-//! are written. A page that holds a current record is never erased.
+//! Every word is written once between erases, as STM32G0 / H7 ECC flash needs. A page that holds a current record
+//! is never erased.
+//!
+//! A word written with all ones reads as an erased one, but isn't: the STM32G0 refuses to write it again
+//! (`PROGERR`, RM0444 3.3.8; all zeros too, ES0548 2.2.3), and on flash without ECC it can be the end of a record.
+//! So free space starts after what the last item's header claims, or after the last word that doesn't read erased,
+//! whichever is later. The header claims the item's whole space, cut or not, once its crc32 is written: a write cut
+//! before that has written no data, and may have left a wrong length.
 
 use core::ops::Range;
 use embedded_storage_async::nor_flash::NorFlash;
@@ -109,8 +115,18 @@ struct Entry {
 struct State {
     /// Index and `page_seq` of the current page, `None` when no page has a valid header.
     current: Option<(usize, u32)>,
-    /// First offset in the current page from which every byte reads erased.
+    /// First offset in the current page that no item takes and from which every byte reads erased.
     free: usize,
+}
+
+/// What is at a word of a page.
+enum Slot {
+    /// A valid item.
+    Item { len: u16, key: u8, seq: u32 },
+    /// An item that fails its crc32, a cut write: the bytes it may have written.
+    Cut { size: usize },
+    /// No item header: erased, or left by a cut.
+    Other,
 }
 
 /// The records of every settings group in `range` of `flash`, one current record per [Key]; see the
@@ -233,25 +249,21 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         Ok(true)
     }
 
-    /// The valid item at `addr`, which ends before `end`: `(len, key, seq)`, its crc checked.
-    async fn item_at(
-        &mut self,
-        addr: u32,
-        end: u32,
-    ) -> Result<Option<(u16, u8, u32)>, StoreError<S::Error>> {
-        let first = ITEM_HEADER_LEN.div_ceil(Self::W) * Self::W;
+    /// What is at `addr` of the page that ends at `end`, an item's crc checked.
+    async fn item_at(&mut self, addr: u32, end: u32) -> Result<Slot, StoreError<S::Error>> {
+        let first = Self::footprint(0);
         if addr + first as u32 > end {
-            return Ok(None);
+            return Ok(Slot::Other);
         }
         self.read(addr, first).await?;
         let h: [u8; ITEM_HEADER_LEN] = self.buf[..ITEM_HEADER_LEN].try_into().unwrap();
         if h[3] != ITEM_TAG {
-            return Ok(None);
+            return Ok(Slot::Other);
         }
         let len = u16::from_le_bytes([h[0], h[1]]) as usize;
         let size = Self::footprint(len);
         if addr as usize + size > end as usize {
-            return Ok(None);
+            return Ok(Slot::Cut { size: first });
         }
         // crc over bytes 0..8 and the data, read a chunk at a time from the item's start
         let mut digest = CRC.digest();
@@ -269,13 +281,18 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             at += n;
         }
         if digest.finalize().to_le_bytes() != h[8..12] {
-            return Ok(None);
+            // the length of a write cut in its first word can be wrong, but then its crc32 isn't written, nor is
+            // any data
+            let header_only = h[8..12] == [0xff; 4];
+            return Ok(Slot::Cut {
+                size: if header_only { first } else { size },
+            });
         }
-        Ok(Some((
-            len as u16,
-            h[2],
-            u32::from_le_bytes(h[4..8].try_into().unwrap()),
-        )))
+        Ok(Slot::Item {
+            len: len as u16,
+            key: h[2],
+            seq: u32::from_le_bytes(h[4..8].try_into().unwrap()),
+        })
     }
 
     /// The first word at or after `addr` (word aligned) that doesn't read erased, `end` if none.
@@ -298,18 +315,18 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         }
         self.entries = [None; K];
         let mut current: Option<(usize, u32)> = None;
+        // where the space the items of the current page claim ends
+        let mut current_claimed = 0;
         for page in 0..self.pages() {
             let Some(page_seq) = self.page_seq(page).await? else {
                 continue;
             };
-            if current.is_none_or(|(_, s)| page_seq > s) {
-                current = Some((page, page_seq));
-            }
             let end = self.page_range(page).end;
             let mut addr = self.page_addr(page) + Self::PAGE_HEADER as u32;
+            let mut claimed = addr;
             while addr < end {
                 match self.item_at(addr, end).await? {
-                    Some((len, key, seq)) => {
+                    Slot::Item { len, key, seq } => {
                         self.notice(Entry {
                             key,
                             seq,
@@ -318,19 +335,34 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
                             len,
                         })?;
                         addr += Self::footprint(len as usize) as u32;
+                        claimed = addr;
                     }
-                    // cut or garbage: a word further; erased: to the next word that isn't
-                    None => addr = self.skip_erased(addr + Self::W as u32, end).await?,
+                    // cut or garbage: a word further, where the next item can be; erased: to the next word that
+                    // isn't
+                    slot => {
+                        // inside the space of a cut item its data can look like a header, which claims nothing
+                        if let Slot::Cut { size } = slot
+                            && addr >= claimed
+                        {
+                            claimed = addr + size as u32;
+                        }
+                        addr = self.skip_erased(addr + Self::W as u32, end).await?;
+                    }
                 }
+            }
+            if current.is_none_or(|(_, s)| page_seq > s) {
+                current = Some((page, page_seq));
+                current_claimed = (claimed - self.page_addr(page)) as usize;
             }
         }
         let free = match current {
             Some((page, _)) => {
-                // after the last word that doesn't read erased
+                // after the last word that doesn't read erased, not before the end of what the items claim: their
+                // last words can be written and read erased
                 let r = self.page_range(page);
                 let mut free = Self::P;
-                while free > Self::PAGE_HEADER {
-                    let n = (free - Self::PAGE_HEADER).min(B);
+                while free > current_claimed {
+                    let n = (free - current_claimed).min(B);
                     let from = r.start + (free - n) as u32;
                     self.read(from, n).await?;
                     match self.buf[..n].iter().rposition(|b| *b != 0xff) {

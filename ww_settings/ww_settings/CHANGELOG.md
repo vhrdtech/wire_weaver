@@ -44,6 +44,10 @@
 - `fake_flash::FakeFlash::record_ops` / `take_ops` and `FlashOp` (`Erase`, `Write`): the operations a `FakeFlash`
   was asked to do, in order.
 
+### Fixes
+
+- `Store`: a record ending in `0xff` bytes is no longer overwritten, nor blocks later writes on ECC flash (STD-32).
+
 ### Documentation
 
 - Docs: product names written WireWeaver and ShrinkWrap in prose.

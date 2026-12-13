@@ -27,6 +27,10 @@ highest sequence number, wherever it is. A cut write leaves an item that fails i
 a time, and the item before it stays current. The figure of [What the store writes](settings_records.md#going-around-the-pages)
 shows such a cut item at the end of page 2.
 
+The next item goes after the space that the header of the last one claims, also when that item was cut. Reading the
+flash alone can't tell where the free space starts: a word programmed with all ones reads like an erased one. The
+STM32G0 refuses to program it again, and on flash without ECC it can be the end of a record.
+
 Every page carries a sequence number in a header with its own CRC, which says which page is current. A cut header
 write leaves a page that is not used, and that is erased again before it is.
 
@@ -46,6 +50,8 @@ guarantees above, and cut again while the store recovers. They do this for three
 - like the STM32G0: words of 8 bytes with ECC, pages of 2 KiB;
 - like the STM32H7: words of 32 bytes with ECC;
 - like the STM32F4: words of 4 bytes, sectors of 16 KiB.
+
+The tests in `ww_settings/tests/store.rs` also cut a write between any two of its words.
 
 The simulated erase clears its bytes front to back, back to front, or at random, since a datasheet doesn't promise an
 order. `just test-power-cut` runs every step in a release build, except on the large STM32F4-like sectors, which it

@@ -125,6 +125,14 @@ fn s(v: &str) -> String {
     v.to_string()
 }
 
+fn array_vec<T: Copy, const N: usize>(items: &[T]) -> ArrayVec<T, N> {
+    let mut v = ArrayVec::default();
+    for item in items {
+        v.push(*item).expect("at most N items");
+    }
+    v
+}
+
 fn inner(id: u8, note: &str) -> InnerOwned {
     InnerOwned { id, note: s(note) }
 }
@@ -244,12 +252,8 @@ pub fn table() -> Vec<Typed> {
         case("bytes.empty", Vec::<u8>::new()),
         case("bytes.three", vec![1u8, 2, 3]),
         case("vec.u16", vec![1u16, 0xFFFF]),
-        case("vec.array_vec", {
-            let mut v = ArrayVec::<u16, 4>::default();
-            v.push(1).unwrap();
-            v.push(0xFFFF).unwrap();
-            v
-        }),
+        case("vec.u16.five", vec![1u16, 2, 3, 4, 5]),
+        case("vec.array_vec", array_vec::<u16, 4>(&[1, 0xFFFF])),
         case("vec.string", vec![s("a"), s("bc")]),
         case("vec.bool", vec![true, false, true]),
         case("vec.option", vec![Some(1u8), None, Some(3)]),
@@ -269,6 +273,12 @@ pub fn table() -> Vec<Typed> {
         case(
             "max_len.bytes",
             MaxLen::<Vec<u8>, 3>::new_unchecked(vec![7, 8, 9]),
+        ),
+        case("array_vec.u16", array_vec::<u16, 4>(&[1, 0xFFFF])),
+        case("array_vec.u16.over_bound_bytes", ArrayVec::<u16, 4>::default()),
+        case(
+            "array_vec.struct",
+            array_vec::<Rgb, 2>(&[Rgb(1, 2, 3), Rgb(4, 5, 6)]),
         ),
         // composites
         case("option.none", None::<u8>),
@@ -337,6 +347,13 @@ pub fn table() -> Vec<Typed> {
         case("struct.tuple", PairOwned(7, Some(s("hi")))),
         case("struct.tuple.none", PairOwned(0, None)),
         case("struct.tuple.plain", Rgb(1, 2, 3)),
+        case(
+            "struct.owned_bounded",
+            OwnedBounded {
+                codes: array_vec::<u8, 3>(&[4, 5]),
+                name: ArrayString::try_from("ab").unwrap(),
+            },
+        ),
         case("struct.unit", Marker),
         case("args.one", ArgsOneArgs { a: 5 }),
         case("args.plain", ArgsPlainArgs { a: 1, b: 300 }),

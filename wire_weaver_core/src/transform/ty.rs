@@ -163,6 +163,8 @@ fn convert_segment_in(
         "MaxLen" => convert_ty_max_len(segment, current_crate, scratch),
         // shrink_wrap's owned no-alloc string: the bytes of a `String` of at most `N` bytes
         "ArrayString" => convert_ty_array_string(segment, current_crate, scratch),
+        // shrink_wrap's owned no-alloc list: the bytes of a `Vec<T>` of at most `N` items
+        "ArrayVec" => convert_ty_array_vec(segment, current_crate, scratch),
         "Option" => convert_ty_option(segment, current_crate, scratch),
         "Result" => convert_ty_result(segment, current_crate, scratch),
         // `ww_si::Range` and other types of that name are user types, only `core::ops`' are ranges
@@ -523,6 +525,12 @@ fn convert_def(
         generics.lifetimes().next().is_some() && !derive_shrink_wrap_args(own_attrs, def_cx)?.owned;
     // where and under which name other crates find it (API-46), checked before its fields
     let (path, ident) = def_cx.public_name(&ty_name, scratch)?;
+    if generics.lifetimes().next().is_none() {
+        scratch.lifetime_free.insert((
+            def_cx.version().clone(),
+            ww_self::qualified_name(path.as_deref(), &ident),
+        ));
+    }
     scratch.types_in_progress.push(TypeInProgress {
         key,
         generic: !params.is_empty(),
@@ -1793,6 +1801,28 @@ fn convert_ty_array_string(
     })
 }
 
+/// `shrink_wrap::ArrayVec<T, N>`: a `MaxLen<Vec<T>, N>`, the same bytes, `N` as in [convert_ty_max_len].
+fn convert_ty_array_vec(
+    segment: &PathSegment,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<TypeOwned> {
+    let err = |msg: &str| anyhow!("ArrayVec<T, N>: {msg}").context(current_crate.err_context());
+    let PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return Err(err("expected a type and a length"));
+    };
+    let [GenericArgument::Type(item_ty), len] = Vec::from_iter(&args.args)[..] else {
+        return Err(err("expected a type and a length"));
+    };
+    let max_len =
+        convert_length_arg(len, current_crate, scratch).map_err(|e| e.context(err("N")))?;
+    let item_ty = convert_ty(item_ty, current_crate, scratch)?;
+    Ok(TypeOwned::MaxLen {
+        max_len,
+        ty: Box::new(TypeOwned::Vec(Box::new(item_ty))),
+    })
+}
+
 /// A length given as a generic argument, see [convert_length].
 fn convert_length_arg(
     len: &GenericArgument,
@@ -2546,6 +2576,45 @@ mod module_path_tests {
             "struct test_api::Row {name: MaxLen<String, 16>, ids: MaxLen<Vec<u8>, 4>, \
              tags: MaxLen<Vec<u8>, 6>, raw: [u8; 4]}"
         );
+    }
+
+    /// `ArrayVec<T, N>` is a `MaxLen<Vec<T>, N>` of a struct or a primitive, `N` a literal or a const.
+    #[test]
+    fn array_vec_is_a_bounded_list() {
+        let bundle = load(
+            "array_vec",
+            "fn a(k: Keymap);",
+            "
+            use ww_api::shrink_wrap::ArrayVec;
+            pub const KEYS_MAX: usize = 4;
+            pub struct Key { code: u8 }
+            pub struct Keymap {
+                keys: ArrayVec<Key, KEYS_MAX>,
+                report: ArrayVec<u8, 6>,
+                nested: ArrayVec<ArrayVec<u8, 2>, 3>,
+            }
+            ",
+        )
+        .unwrap();
+        let mut prepared = bundle.clone();
+        ww_self::generics::prepare(&mut prepared).unwrap();
+        let ww_self::ApiItemKindOwned::Method { args, .. } = &bundle.root.items[0].kind else {
+            panic!("method");
+        };
+        assert_eq!(
+            args[0].ty.human_definition(&prepared, true).unwrap(),
+            "struct test_api::Keymap {keys: MaxLen<Vec<struct test_api::Key {code: u8}>, 4>, \
+             report: MaxLen<Vec<u8>, 6>, \
+             nested: MaxLen<Vec<MaxLen<Vec<u8>, 2>>, 3>}"
+        );
+        for (source, error) in [
+            ("ArrayVec<u8>", "expected a type and a length"),
+            ("ArrayVec<4, u8>", "expected a type and a length"),
+            ("ArrayVec<u8, 4, 5>", "expected a type and a length"),
+        ] {
+            let e = load("array_vec_args", &format!("fn a(v: {source});"), "").unwrap_err();
+            assert!(format!("{e:#}").contains(error), "{source}: {e:#}");
+        }
     }
 
     #[test]

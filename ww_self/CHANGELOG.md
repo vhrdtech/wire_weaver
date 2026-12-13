@@ -2,6 +2,7 @@
 
 ### Features
 
+- `TypeOwned::is_lifetime_where` takes the structs and enums known to have no lifetime, whatever their fields (EVO-103).
 - `ValueOwned::doc_message` renders a nested enum field by its own doc line (CLT-93).
 
 ### Fixes

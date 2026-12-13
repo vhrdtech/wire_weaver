@@ -14,7 +14,7 @@ mod util;
 
 use crate::transform::CratePaths;
 use std::ops::Deref;
-use ww_self::ApiBundleOwned;
+use ww_self::{ApiBundleOwned, TypeOwned};
 
 /// The API bundle code is generated from, with how the generated code names the crates of its types and traits
 /// (API-60).
@@ -34,6 +34,14 @@ impl<'a> CodegenBundle<'a> {
     /// How the generated code names the crates of the API's types and traits.
     pub(crate) fn crate_paths(&self) -> &CratePaths {
         self.crate_paths
+    }
+
+    /// Whether generated code names `ty` with a lifetime: [TypeOwned::is_lifetime], except that a struct or enum
+    /// whose source declares no lifetime has none ([CratePaths::is_lifetime_free]).
+    pub(crate) fn is_lifetime(&self, ty: &TypeOwned) -> anyhow::Result<bool> {
+        ty.is_lifetime_where(self.bundle, &|def| {
+            self.crate_paths.is_lifetime_free(self.bundle, def)
+        })
     }
 
     /// The directory of every crate the walk read, where their `api_snapshots/` are ([CratePaths::crate_dirs]).

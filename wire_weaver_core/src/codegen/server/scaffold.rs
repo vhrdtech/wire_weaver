@@ -1270,6 +1270,28 @@ mod tests {
         assert!(code.contains("ww_si::Unbounded"), "{code}");
     }
 
+    /// A struct whose source declares no lifetime is named without one, also when its fields are owned bounded
+    /// lists and strings (`ArrayVec`, `ArrayString`), which are a `MaxLen<Vec<T>, N>` and a `MaxLen<String, N>` in
+    /// the API model like their borrowed forms.
+    #[test]
+    fn owned_bounded_fields_name_no_lifetime() {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/array_vec_api");
+        let (bundle, _hints, _unreasoned, crate_paths) =
+            crate::load_with_hints(&crate_path, None, false).unwrap();
+        for no_alloc in [true, false] {
+            let config = ServerScaffoldConfig {
+                no_alloc,
+                ..config(&[])
+            };
+            let code = gen_server_scaffold(&bundle, &config, &crate_paths).unwrap();
+            // `quote!` output before rustfmt
+            let code = code.replace(' ', "");
+            assert!(code.contains("_layer:array_vec_api::Layer,"), "{code}");
+            assert!(code.contains("RpcResult<array_vec_api::Layer>"), "{code}");
+            assert!(!code.contains("LayerOwned"), "{code}");
+        }
+    }
+
     /// `handler_model` (SRV-21): each item's handlers are `async fn` or `fn` as the model says, the rest follow
     /// `use_async`, and the model goes into the `ww_codegen!` call.
     #[test]

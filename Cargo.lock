@@ -154,6 +154,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "array_vec"
+version = "0.1.0"
+dependencies = [
+ "array_vec_api",
+ "console 0.16.4",
+ "tests_common",
+ "tokio",
+ "tracing-subscriber",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "wire_weaver_core",
+ "ww_client_server",
+]
+
+[[package]]
+name = "array_vec_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_evolution",
+ "ww_api",
+]
+
+[[package]]
 name = "async-io"
 version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -395,37 +395,73 @@ impl ApiBundleOwned {
     }
 }
 
+/// State of a [TypeOwned::is_lifetime_where] walk.
+struct LifetimeWalk<'a> {
+    /// Out-of-line definitions already looked into, each one is once (self-referential types).
+    seen: HashSet<u32>,
+    /// Definitions the walk takes as lifetime-free without looking at their fields.
+    lifetime_free: &'a dyn Fn(&TypeOwned) -> bool,
+}
+
+impl Default for LifetimeWalk<'_> {
+    fn default() -> Self {
+        Self {
+            seen: HashSet::new(),
+            lifetime_free: &|_| false,
+        }
+    }
+}
+
 impl TypeOwned {
     /// Returns true if this type contains a string, vector, or box at any depth.
     pub fn is_lifetime(&self, api_bundle: &ApiBundleOwned) -> Result<bool> {
-        self.is_lifetime_in(api_bundle, &mut HashSet::new())
+        self.is_lifetime_where(api_bundle, &|_| false)
     }
 
-    /// `seen`: out-of-line definitions already looked into, each one is once (self-referential types).
-    fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, seen: &mut HashSet<u32>) -> Result<bool> {
+    /// [is_lifetime](Self::is_lifetime), where a struct or enum definition for which `lifetime_free` is true has no
+    /// lifetime whatever its fields: its source declares none, as one whose bounded lists and strings are owned
+    /// (`shrink_wrap::ArrayVec`, `ArrayString`) has none. Its generic arguments are still looked into.
+    pub fn is_lifetime_where(
+        &self,
+        api_bundle: &ApiBundleOwned,
+        lifetime_free: &dyn Fn(&TypeOwned) -> bool,
+    ) -> Result<bool> {
+        self.is_lifetime_in(
+            api_bundle,
+            &mut LifetimeWalk {
+                seen: HashSet::new(),
+                lifetime_free,
+            },
+        )
+    }
+
+    fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, walk: &mut LifetimeWalk) -> Result<bool> {
+        if matches!(self, TypeOwned::Struct(_) | TypeOwned::Enum(_)) && (walk.lifetime_free)(self) {
+            return Ok(false);
+        }
         match self {
             TypeOwned::Bool | TypeOwned::Char | TypeOwned::EnumSet(_) => Ok(false),
             TypeOwned::NumericAny(_) => Ok(false),
             TypeOwned::OutOfLine { type_idx } => {
-                if !seen.insert(type_idx.0) {
+                if !walk.seen.insert(type_idx.0) {
                     return Ok(false);
                 }
                 let ty = api_bundle.get_ty(type_idx.0)?;
-                ty.0.is_lifetime_in(api_bundle, seen)
+                ty.0.is_lifetime_in(api_bundle, walk)
             }
             // the definition's own fields (parameters don't count), or one of the arguments
             TypeOwned::Instance { type_idx, args } => {
-                if seen.insert(type_idx.0)
+                if walk.seen.insert(type_idx.0)
                     && api_bundle
                         .get_ty(type_idx.0)?
                         .0
-                        .is_lifetime_in(api_bundle, seen)?
+                        .is_lifetime_in(api_bundle, walk)?
                 {
                     return Ok(true);
                 }
                 for arg in args {
                     if let GenericArgOwned::Type(ty) = arg
-                        && ty.is_lifetime_in(api_bundle, seen)?
+                        && ty.is_lifetime_in(api_bundle, walk)?
                     {
                         return Ok(true);
                     }
@@ -437,28 +473,28 @@ impl TypeOwned {
             TypeOwned::String => Ok(true),
             TypeOwned::RawUnsized => Ok(true),
             TypeOwned::Vec(_) => Ok(true),
-            TypeOwned::Array { ty, .. } => ty.is_lifetime_in(api_bundle, seen),
+            TypeOwned::Array { ty, .. } => ty.is_lifetime_in(api_bundle, walk),
             TypeOwned::Tuple(types) => {
                 for ty in types {
-                    if ty.is_lifetime_in(api_bundle, seen)? {
+                    if ty.is_lifetime_in(api_bundle, walk)? {
                         return Ok(true);
                     }
                 }
                 Ok(false)
             }
-            TypeOwned::Struct(item_struct) => item_struct.fields.is_lifetime(api_bundle, seen),
-            TypeOwned::Enum(item_enum) => item_enum.is_lifetime_in(api_bundle, seen),
-            TypeOwned::Option { some_ty } => some_ty.is_lifetime_in(api_bundle, seen),
+            TypeOwned::Struct(item_struct) => item_struct.fields.is_lifetime(api_bundle, walk),
+            TypeOwned::Enum(item_enum) => item_enum.is_lifetime_in(api_bundle, walk),
+            TypeOwned::Option { some_ty } => some_ty.is_lifetime_in(api_bundle, walk),
             TypeOwned::Result { ok_ty, err_ty } => {
-                if ok_ty.is_lifetime_in(api_bundle, seen)? {
+                if ok_ty.is_lifetime_in(api_bundle, walk)? {
                     return Ok(true);
                 }
-                err_ty.is_lifetime_in(api_bundle, seen)
+                err_ty.is_lifetime_in(api_bundle, walk)
             }
             TypeOwned::Box(_) => Ok(true),
             TypeOwned::Range(_) => Ok(false),
             TypeOwned::RangeInclusive(_) => Ok(false),
-            TypeOwned::MaxLen { ty, .. } => ty.is_lifetime_in(api_bundle, seen),
+            TypeOwned::MaxLen { ty, .. } => ty.is_lifetime_in(api_bundle, walk),
             // a slice or a reader of the buffer, like RefVec
             TypeOwned::Series(_) => Ok(true),
         }
@@ -965,11 +1001,11 @@ impl FieldOwned {
 }
 
 impl FieldsOwned {
-    fn is_lifetime(&self, api_bundle: &ApiBundleOwned, seen: &mut HashSet<u32>) -> Result<bool> {
+    fn is_lifetime(&self, api_bundle: &ApiBundleOwned, walk: &mut LifetimeWalk) -> Result<bool> {
         match self {
             FieldsOwned::Named(fields) | FieldsOwned::Unnamed(fields) => {
                 for field in fields {
-                    if field.ty.is_lifetime_in(api_bundle, seen)? {
+                    if field.ty.is_lifetime_in(api_bundle, walk)? {
                         return Ok(true);
                     }
                 }
@@ -1057,7 +1093,8 @@ impl ItemStructOwned {
 
     /// Returns true if this type contains a string, vector, or box at any depth.
     pub fn is_lifetime(&self, api_bundle: &ApiBundleOwned) -> Result<bool> {
-        self.fields.is_lifetime(api_bundle, &mut HashSet::new())
+        self.fields
+            .is_lifetime(api_bundle, &mut LifetimeWalk::default())
     }
 
     /// `#[derive_shrink_wrap(transparent, ..)]` (DER-18), see [ItemStructExtra::transparent](crate::ItemStructExtra::transparent).
@@ -1115,12 +1152,12 @@ impl ItemEnumOwned {
 
     /// Returns true if this type contains a string, vector, or box at any depth.
     pub fn is_lifetime(&self, api_bundle: &ApiBundleOwned) -> Result<bool> {
-        self.is_lifetime_in(api_bundle, &mut HashSet::new())
+        self.is_lifetime_in(api_bundle, &mut LifetimeWalk::default())
     }
 
-    fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, seen: &mut HashSet<u32>) -> Result<bool> {
+    fn is_lifetime_in(&self, api_bundle: &ApiBundleOwned, walk: &mut LifetimeWalk) -> Result<bool> {
         for variant in &self.variants {
-            if variant.fields.is_lifetime(api_bundle, seen)? {
+            if variant.fields.is_lifetime(api_bundle, walk)? {
                 return Ok(true);
             }
         }

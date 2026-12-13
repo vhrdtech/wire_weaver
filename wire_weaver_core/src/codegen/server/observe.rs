@@ -1034,7 +1034,7 @@ impl Observe {
         let outbox = observe_outbox.unwrap_or(DEFAULT_OUTBOX);
         let mut errors = TokenStream::new();
         let mut item_ty = |p: &Prop| -> TokenStream {
-            if p.ty.is_lifetime(api_bundle).unwrap_or(false) {
+            if api_bundle.is_lifetime(&p.ty).unwrap_or(false) {
                 let msg = format!(
                     "batched property {}: its type borrows (bytes, a string, a vector): a batch needs values of a \
                      bounded size, see `series`",
@@ -2268,7 +2268,7 @@ impl Observe {
             for (k, p) in level.props.iter().enumerate() {
                 // the handlers of a `no_alloc = false` server give owned values (API-21): written through `OwnedSer`
                 // when they aren't the borrowed type (a batched property's type never borrows)
-                let owned = !no_alloc && p.ty.is_lifetime(api_bundle).unwrap();
+                let owned = !no_alloc && api_bundle.is_lifetime(&p.ty).unwrap();
                 let ty = ty_def(api_bundle, &p.ty, !no_alloc, TyPos::Annotation).unwrap();
                 let value = if owned {
                     quote! { &wire_weaver::shrink_wrap::OwnedSer(value) }
@@ -2666,7 +2666,7 @@ fn update_struct(
     let is_lifetime = level
         .props
         .iter()
-        .any(|p| p.batched || p.ty.is_lifetime(api_bundle).unwrap());
+        .any(|p| p.batched || api_bundle.is_lifetime(&p.ty).unwrap());
     let needs_lifetime = no_alloc && is_lifetime;
     // with owned fields (a `no_alloc = false` server, API-21), the name shrink_wrap wants for an owned type
     let name = if !no_alloc && is_lifetime {

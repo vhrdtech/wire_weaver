@@ -7,6 +7,7 @@
 
 ### Features
 
+- The crate walker reads `shrink_wrap::ArrayVec<T, N>` as a `MaxLen<Vec<T>, N>`, the same bytes (EVO-103).
 - A `MaxLen` bound, an array length or a const argument takes a typed const's number, `{ MAX_LEN.get() as usize }` (API-75).
 - `EnumSet<E>` in fields, arguments and properties; an enum deriving only `EnumSetType` needs no `ww_repr` (INT-27).
 - `char` in struct fields, method arguments and returns, properties and streams (INT-26).
@@ -59,6 +60,7 @@
 
 ### Fixes
 
+- Generated code names a struct with `ArrayVec` or `ArrayString` fields without a lifetime, as its source declares it (EVO-103).
 - Code generated into a library names no crate only a dev-dependency reaches: an alias instead, or a normal re-export (API-79).
 - Generated code names a type by its alias where the expansion's crates are out of reach: no `exact_units` dependency needed (API-45).
 - `global_paths = "compact"` compiles in a `serve_trait` server, whose not-found answer is an expression (SRV-53).

@@ -70,12 +70,12 @@ fn ty_def_inner(
                 TypeOwned::Struct(item_struct) => (
                     &item_struct.ident,
                     &item_struct.path,
-                    item_struct.is_lifetime(api_bundle)?,
+                    api_bundle.is_lifetime(def)?,
                 ),
                 TypeOwned::Enum(item_enum) => (
                     &item_enum.ident,
                     &item_enum.path,
-                    item_enum.is_lifetime(api_bundle)?,
+                    api_bundle.is_lifetime(def)?,
                 ),
                 _ => {
                     return Err(anyhow!(
@@ -154,7 +154,7 @@ fn ty_def_inner(
             crate_idx,
             &item_struct.path,
             &item_struct.ident,
-            item_struct.is_lifetime(api_bundle)?,
+            api_bundle.is_lifetime(ty)?,
             alloc,
             ty_pos,
             api_bundle,
@@ -163,7 +163,7 @@ fn ty_def_inner(
             crate_idx,
             &item_enum.path,
             &item_enum.ident,
-            item_enum.is_lifetime(api_bundle)?,
+            api_bundle.is_lifetime(ty)?,
             alloc,
             ty_pos,
             api_bundle,
@@ -228,7 +228,7 @@ fn alias_naming<'b>(api_bundle: &'b CodegenBundle, ty: &TypeOwned) -> Result<Opt
     else {
         return Ok(None);
     };
-    if names_every_crate(api_bundle, ty)? || ty.is_lifetime(api_bundle)? {
+    if names_every_crate(api_bundle, ty)? || api_bundle.is_lifetime(ty)? {
         return Ok(None);
     }
     Ok(Some(alias))

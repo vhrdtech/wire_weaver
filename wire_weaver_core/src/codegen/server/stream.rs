@@ -215,12 +215,12 @@ fn stream_ser_level(
             } => (ty, "property"),
             _ => continue,
         };
-        let lifetimes = if ty.is_lifetime(bundle).unwrap() {
+        let lifetimes = if bundle.is_lifetime(ty).unwrap() {
             quote! { 'i, 'a }
         } else {
             quote! { 'a }
         };
-        let send_lifetimes = maybe_quote(ty.is_lifetime(bundle).unwrap(), quote! { <'i> });
+        let send_lifetimes = maybe_quote(bundle.is_lifetime(ty).unwrap(), quote! { <'i> });
 
         let (value_ty, body) = if kind == "stream" && ty.is_byte_slice(bundle).unwrap() {
             let check_max_len = ty.max_len(bundle).unwrap().map(|max_len| {
@@ -378,7 +378,7 @@ fn positioned_ser_methods(
     let_index_chain: &TokenStream,
 ) -> TokenStream {
     let is_bytes = ty.is_byte_slice(bundle).unwrap();
-    let is_lifetime = ty.is_lifetime(bundle).unwrap();
+    let is_lifetime = bundle.is_lifetime(ty).unwrap();
     let check_max_len = match ty.max_len(bundle).unwrap() {
         Some(max_len) if is_bytes => {
             let max_len = max_len as usize;
@@ -578,7 +578,7 @@ fn batched_ser_methods(
         // poll_streams refuses it with an error naming it
         return quote! {};
     }
-    if ty.is_lifetime(bundle).unwrap() || ty.is_byte_slice(bundle).unwrap() {
+    if bundle.is_lifetime(ty).unwrap() || ty.is_byte_slice(bundle).unwrap() {
         let e = format!(
             "batched stream {ident}: its item type borrows (bytes, a string, a vector): a batch needs items of a \
              bounded size"

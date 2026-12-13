@@ -122,6 +122,10 @@ a hub a [[client]] may start. The sweep of the next section begins this way:
 --8<-- "examples/shared_bench/examples/sweep.rs:main"
 ```
 
+`ww_hub` brings neither a TLS stack nor C code into the program that hosts it. A hub in such a program looks for the
+[[API snapshots|snapshot]] a device leaves out on this machine only. Turn on the feature `snapshot_fetch` of
+`wire_weaver_client` in the same program to have it [fetch missing ones](../evolution/snapshots.md) as `ww` does.
+
 ## The hub's API
 
 The [[hub]] serves `ww_hub_api` as any device serves its API, so [[introspection]], `ww` and the [[dynamic client]] work

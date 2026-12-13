@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A program that hosts the hub with `ww_hub` links no TLS stack and no bundled C (SRV-28, EVO-80); see `ww_hub`, `ww_snapshots`.
 - Lengths and bounds take a typed const, `{ MAX_LEN.get() as usize }` of a `Bytes<u16>` (API-75); see `wire_weaver_core`.
 - A lookup by signature no longer replaces a cached snapshot with another revision of its crate (EVO-80); see `ww_snapshots`.
 - A definition is found when only the snapshot of its dependency is of another revision (EVO-9); see `ww_self`.

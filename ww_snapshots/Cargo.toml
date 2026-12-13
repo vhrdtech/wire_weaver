@@ -12,7 +12,7 @@ license.workspace = true
 [features]
 default = []
 # the last step of the chain: a snapshot fetched from crates.io or the crate's git repository, TLS through rustls
-fetch = ["dep:flate2", "dep:tar", "dep:ureq"]
+fetch = ["dep:flate2", "dep:rustls", "dep:tar", "dep:ureq"]
 
 [dependencies]
 anyhow.workspace = true
@@ -21,6 +21,7 @@ flate2 = { workspace = true, optional = true }
 hex = { workspace = true, features = ["std"] }
 ron.workspace = true
 rustc-stable-hash.workspace = true
+rustls = { workspace = true, optional = true }
 semver.workspace = true
 serde = { workspace = true, features = ["std"] }
 tar = { workspace = true, optional = true }

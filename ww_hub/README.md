@@ -10,5 +10,8 @@ runtime dir, a `Preamble` on each connection picking the hub's own API (`ww_hub_
 tunnels opened on demand and closed after the last one leaves, and clock sync for every open device serving
 `ww_timebase::Clock`. Depends on `ww_hub_api`, `ww_local_socket`, `ww_link` and `wire_weaver_client`.
 
-See `design/ww-hub.md` and `docs/transport/hub.md` in the [main repo](https://github.com/vhrdtech/wire_weaver)
-for the full design.
+It links no TLS stack and no bundled C. A hub hosted by an app fetches API snapshots from the network only when the
+app turns on `wire_weaver_client`'s `snapshot_fetch`.
+
+See [Sharing a device](https://github.com/vhrdtech/wire_weaver/blob/master/docs/advanced/hub_sharing.md) for the full
+design.

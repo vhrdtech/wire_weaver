@@ -288,13 +288,13 @@ fn ww_plugin_is_free_of_the_hub() {
     );
 }
 
-/// The names of the crates `package`'s normal dependencies reach on this host, built alone with `features` besides
-/// its defaults: `cargo tree`, since `cargo metadata` unifies features over the whole workspace.
+/// The names of the crates `package`'s normal and build dependencies reach on this host, built alone with `features`
+/// besides its defaults: `cargo tree`, since `cargo metadata` unifies features over the whole workspace.
 fn tree_of(root: &Path, package: &str, features: &[&str]) -> BTreeSet<String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = std::process::Command::new(cargo)
         .current_dir(root)
-        .args(["tree", "--locked", "-p", package, "-e", "normal"])
+        .args(["tree", "--locked", "-p", package, "-e", "normal,build"])
         .args(["--prefix", "none", "--format", "{p}"])
         .args(features.iter().flat_map(|f| ["--features", f]))
         .output()
@@ -330,12 +330,48 @@ fn only_snapshot_fetch_brings_tls_into_the_client() {
             "snapshot_fetch doesn't reach {heavy}"
         );
     }
-    for tool in ["wire_weaver_cli", "wire_weaver_py", "ww_hub", "ww_plugin"] {
+    for tool in ["wire_weaver_cli", "wire_weaver_py", "ww_plugin"] {
         assert!(
             tree_of(&root, tool, &[]).contains("ureq"),
             "{tool} lost the snapshot fetch"
         );
     }
+}
+
+/// A program that reaches its device through the hub, or serves as the hub itself, takes no bundled C and no TLS
+/// stack with it: both come with `snapshot_fetch` alone, which such a program turns on when it wants the fetch.
+#[test]
+fn the_hub_and_a_default_client_build_no_c_and_no_tls() {
+    let root = repo_root();
+    let unwanted = [
+        // what builds C or assembly
+        "bindgen",
+        "cc",
+        "cmake",
+        "pkg-config",
+        // the TLS stack and the providers a newer rustls or ureq may pick by itself
+        "aws-lc-sys",
+        "ring",
+        "rustls",
+        "ureq",
+    ];
+    for package in ["wire_weaver_client", "ww_hub"] {
+        let reached = tree_of(&root, package, &[]);
+        let found: Vec<_> = unwanted.iter().filter(|u| reached.contains(**u)).collect();
+        assert!(
+            found.is_empty(),
+            "{package} builds {found:?}: `cargo tree -p {package} -e normal,build -i <crate>` shows through what"
+        );
+    }
+}
+
+/// The snapshot fetch's TLS provider is the one `ww_snapshots` names, not a second one a dependency's own feature
+/// adds (ureq's `rustls` builds aws-lc-sys since 3.6).
+#[test]
+fn the_snapshot_fetch_has_one_tls_provider() {
+    let reached = tree_of(&repo_root(), "wire_weaver_client", &["snapshot_fetch"]);
+    assert!(reached.contains("ring"), "{reached:?}");
+    assert!(!reached.contains("aws-lc-sys"), "{reached:?}");
 }
 
 /// `ww_json` is a codec that settings files and MCP servers take without a transport, so its normal dependencies

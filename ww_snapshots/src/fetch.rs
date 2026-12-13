@@ -8,9 +8,9 @@
 //! `**/api_snapshots/bundles/<plain>.swb` under a directory whose `Cargo.toml` names the crate are kept, each checked
 //! ([crate::file], the cache's superseded check, [crate::bundles::check]).
 //! Nothing from the archive forms a path on disk: what is kept goes into the cache under file names computed from
-//! the checked content. TLS is rustls through `ureq`, no system library. One `info` line names each URL tried; a
-//! fetch that found nothing is remembered in the cache ([cache::mark_missing]) and not tried again for
-//! [FETCH_RETRY_AFTER]. `WW_OFFLINE=1`, or `offline = true` in `sources.toml`, turns the fetch off.
+//! the checked content. TLS is rustls through `ureq` with the `ring` provider, no system library. One `info` line
+//! names each URL tried; a fetch that found nothing is remembered in the cache ([cache::mark_missing]) and not tried
+//! again for [FETCH_RETRY_AFTER]. `WW_OFFLINE=1`, or `offline = true` in `sources.toml`, turns the fetch off.
 
 use crate::cache::{self, Sources};
 use crate::dir::Dir;
@@ -25,7 +25,7 @@ use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Component;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tracing::{debug, info, warn};
 use ww_self::ApiBundleOwned;
 use ww_self::definition_cache::{self, Kind};
@@ -60,6 +60,15 @@ enum Kept {
     Bundle { name: String, bytes: Vec<u8> },
 }
 
+/// `ring`, named here so that ureq doesn't pick a provider by itself: its own choice is aws-lc, C built with cmake.
+#[expect(
+    deprecated,
+    reason = "rustls deprecates ring for lacking post-quantum key exchange; a fetch of public files needs none"
+)]
+fn tls_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 impl Fetcher {
     /// A fetcher that stores into `cache` (the cache's snapshots directory) and goes where `sources` allows.
     pub fn new(sources: Sources, cache: Option<Dir>) -> Self {
@@ -69,6 +78,11 @@ impl Fetcher {
             .max_redirects(FETCH_REDIRECTS_MAX)
             .http_status_as_error(true)
             .user_agent(concat!("ww_snapshots/", env!("CARGO_PKG_VERSION")))
+            .tls_config(
+                ureq::tls::TlsConfig::builder()
+                    .unversioned_rustls_crypto_provider(Arc::new(tls_provider()))
+                    .build(),
+            )
             .build()
             .new_agent();
         Fetcher {

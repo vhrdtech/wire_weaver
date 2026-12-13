@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- The `fetch` feature names `ring` as its TLS provider: a newer `ureq` no longer brings `aws-lc-sys`, C built with cmake (EVO-80).
 - A lookup adds snapshots the cache lacks and replaces none: one by signature put another checkout's revision there (EVO-80).
 - Outside a build, `CargoSources` resolves a crate walked in a dependency's checkout by the lock of the workspace at hand (new field `workspace`, the current directory's by default), not the checkout's own; the evolution checker failed on a fresh `CARGO_HOME` (API-14).
 - `Resolver::read_error` names a version whose file existed but could not be read (an old or damaged model format), so a caller can tell that apart from truly having no snapshot; `Resolver::snapshot` answering `None` either way once let codegen inline a dependency whose snapshot was merely unreadable (EVO-82).

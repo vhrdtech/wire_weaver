@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- A program hosting the hub links no TLS stack; it fetches snapshots only with `wire_weaver_client`'s `snapshot_fetch` on (SRV-28).
+
 ### Fixes
 
 - A claim's program name is cut at 64 bytes, a detail's text cap, not 32 (SRV-98).

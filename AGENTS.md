@@ -202,6 +202,8 @@ reasons:
 - `cc`: `shrink_wrap_c` builds the C runtime of the wire format to check it against the Rust crate; `ring` compiles
   its C and assembly with it.
 - `ring`: rustls' crypto provider for the snapshot fetch (`ureq`); no audited pure-Rust provider exists yet.
+  `ww_snapshots` names it itself, because `ureq`'s `rustls` feature brings `aws-lc-sys` (C, built with cmake). Only
+  `wire_weaver_client`'s `snapshot_fetch` links it: `ww_hub` and a default client build no C (`tests/layers_lint`).
 - `pyo3`, `pyo3-ffi`: the Python bindings link libpython.
 - `io-kit-sys`: `nusb` on macOS, where IOKit is the system's USB API (a system framework, nothing bundled).
 - `wasm-bindgen-shared`: `nusb`'s WebUSB backend on `wasm32` only; its `links` key marks the version, it links nothing.

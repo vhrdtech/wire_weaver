@@ -187,7 +187,9 @@ source that has it wins.
 5. **A fetch.** The crate's `.crate` archive from crates.io, else an archive of the GitHub repository
    `~/.wire_weaver/sources.toml` names for the crate. Only hosts fetch; the [[evolution checker]] never does. A miss is
    remembered for a day. A program built on `wire_weaver_client` fetches only with its `snapshot_fetch` feature,
-   off by default; `ww`, its plugins built on `ww_plugin`, the hub and Python have it.
+   off by default; `ww`, its plugins built on `ww_plugin` and Python have it, and so has a hub that one of them
+   runs. A program that [serves as the hub itself](../advanced/hub_sharing.md#the-hub-process) decides with the
+   same feature.
 6. **Nothing.** The definition stays skipped. Compatibility checks compare the [[resources]] that use it by
    crate version and signature only, and a value of it is opaque (below).
 
@@ -211,8 +213,8 @@ Every file read passes the same checks, wherever it came from:
 * A crate or definition name must be a plain identifier before it forms a path.
 
 `ww_snapshots::limits` sets upper limits on sizes and counts. They cover a snapshot file, a fetched archive, the entries
-in it, the files kept from it and the directories a Cargo scan visits. A fetch uses `rustls` only, with timeouts and a
-redirect limit, and reads the archive in memory. The cache is a per-user directory, read with the same checks as
+in it, the files kept from it and the directories a Cargo scan visits. A fetch uses `rustls` only, with its `ring`
+provider, timeouts and a redirect limit, and reads the archive in memory. The cache is a per-user directory, read with the same checks as
 anything else.
 
 A snapshot refreshed in place (an unpublished version saved again) may no longer hold the definition a device names by

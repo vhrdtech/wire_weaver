@@ -99,7 +99,16 @@ fn write_on_change_only() {
         assert!(
             matches!(s.persist(&mut st).await.unwrap(), Persisted::Written(st) if st.fields == 0)
         );
-        assert_eq!(s.stored_record().len(), 4);
+        // the header only, whose length depends on the crate version it stores
+        let v = User::VERSION;
+        let mut buf = [0u8; 16];
+        let mut wr = BufWriter::new(&mut buf);
+        wr.write_u8(ww_settings::record::FORMAT).unwrap();
+        for n in [v.major, v.minor, v.patch, v.major, v.minor, v.patch] {
+            wr.write_unib32(n).unwrap();
+        }
+        let header = wr.finish_and_take().unwrap();
+        assert_eq!(s.stored_record(), header);
     });
 }
 

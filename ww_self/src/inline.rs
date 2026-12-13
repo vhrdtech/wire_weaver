@@ -19,8 +19,10 @@ use crate::{
 use anyhow::{Result, anyhow};
 use core::fmt::{Display, Formatter};
 use shrink_wrap::UNib32;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::rc::Rc;
 use ww_version::FullVersionOwned;
 
 /// A skipped trait or type that was not put back.
@@ -260,11 +262,65 @@ pub type BySignature<'f> =
 
 /// Same as [inline_skipped], a definition that `resolve` doesn't find with the same signature is looked up with
 /// `by_signature` ([Inlined::from_cache] lists those).
+///
+/// A definition counts as found also when only a dependency's snapshot is another revision than the one it was saved
+/// with: its own snapshot names the dependency's definitions by signature, and they are looked up by it.
 pub fn inline_skipped_by_signature<'a>(
     bundle: &mut ApiBundleOwned,
     resolve: Resolve<'a, '_>,
     by_signature: Option<BySignature<'_>>,
 ) -> Inlined {
+    let lookup = Lookup {
+        resolve,
+        by_signature: by_signature.map(|find| ByReference {
+            find,
+            whole: RefCell::default(),
+        }),
+    };
+    inline_with(bundle, &lookup)
+}
+
+/// How skipped definitions are found, for one bundle and every snapshot looked at on the way.
+struct Lookup<'a, 'r> {
+    resolve: Resolve<'a, 'r>,
+    by_signature: Option<ByReference<'r>>,
+}
+
+struct ByReference<'r> {
+    find: BySignature<'r>,
+    /// Snapshots with the definitions they leave out put back, see [Lookup::whole]; `None` while one is being made.
+    whole: RefCell<HashMap<FullVersionOwned, Option<Rc<ApiBundleOwned>>>>,
+}
+
+impl<'a> Lookup<'a, '_> {
+    /// `snapshot`, the one `resolve` finds for `version`, with the definitions it leaves out put back by the
+    /// signatures it names them by, as the build that saved it had them. Made once per version; `None` for a snapshot
+    /// that names itself through its dependencies (files that no build made).
+    fn whole(
+        &self,
+        by_signature: &ByReference<'_>,
+        version: &FullVersionOwned,
+        snapshot: &'a ApiBundleOwned,
+    ) -> Option<Rc<ApiBundleOwned>> {
+        if let Some(whole) = by_signature.whole.borrow().get(version) {
+            return whole.clone();
+        }
+        by_signature
+            .whole
+            .borrow_mut()
+            .insert(version.clone(), None);
+        let mut whole = snapshot.clone();
+        inline_with(&mut whole, self);
+        let whole = Some(Rc::new(whole));
+        by_signature
+            .whole
+            .borrow_mut()
+            .insert(version.clone(), whole.clone());
+        whole
+    }
+}
+
+fn inline_with<'a>(bundle: &mut ApiBundleOwned, lookup: &Lookup<'a, '_>) -> Inlined {
     let mut from_cache = vec![];
     let mut docs_differ = vec![];
     let mut not_inlined = vec![];
@@ -287,7 +343,7 @@ pub fn inline_skipped_by_signature<'a>(
                 }
                 _ => None,
             };
-            match inline_type(bundle, idx, resolve, by_signature) {
+            match inline_type(bundle, idx, lookup) {
                 Ok(put) => {
                     progress = true;
                     match put {
@@ -328,7 +384,7 @@ pub fn inline_skipped_by_signature<'a>(
                 }
                 _ => None,
             };
-            match inline_trait(bundle, idx, resolve, by_signature) {
+            match inline_trait(bundle, idx, lookup) {
                 Ok(put) => {
                     progress = true;
                     match put {
@@ -385,9 +441,9 @@ fn skipped_crate(
 fn inline_type<'a>(
     bundle: &mut ApiBundleOwned,
     idx: usize,
-    resolve: Resolve<'a, '_>,
-    by_signature: Option<BySignature<'_>>,
+    lookup: &Lookup<'a, '_>,
 ) -> Result<Put> {
+    let resolve = lookup.resolve;
     let TypeLocationOwned::SkippedFullVersion {
         crate_idx,
         type_name,
@@ -406,33 +462,55 @@ fn inline_type<'a>(
         Some((_, _, Ok(found))) => Some(found.shape.clone()),
         _ => None,
     };
+    let mut unreadable = None;
     if let Some((src, src_idx, found)) = found {
-        let found = found?;
-        let matched = found.matches(&signature);
-        if matched.is_same_shape() || by_signature.is_none() {
-            check_signature(&signature, matched, &found)?;
-            let mut location = src.types[src_idx as usize].clone();
-            let mut import = Import::new(bundle, src, resolve);
+        match found {
+            Ok(found) => {
+                let matched = found.matches(&signature);
+                if matched.is_same_shape() || lookup.by_signature.is_none() {
+                    check_signature(&signature, matched, &found)?;
+                    let mut location = src.types[src_idx as usize].clone();
+                    let mut import = Import::new(bundle, src, resolve);
+                    import.visit_type_location(&mut location);
+                    import.finish()?;
+                    bundle.types[idx] = location;
+                    return Ok(Put::Snapshot {
+                        docs_differ: matched == Match::DocsDiffer,
+                    });
+                }
+            }
+            // a dependency's snapshot lacks a definition it needs
+            Err(e) => unreadable = Some(e),
+        }
+        if let Some(by_signature) = &lookup.by_signature
+            && let Some(whole) = lookup.whole(by_signature, &version, src)
+            && let Some(whole_idx) = find_type(&whole, &version, &type_name)
+            && let Ok(found) = type_signatures(&whole, whole_idx, &no_resolve)
+            && found.matches(&signature).is_same_shape()
+        {
+            let mut location = whole.types[whole_idx as usize].clone();
+            let mut import = Import::new(bundle, &whole, &no_resolve).inline_all();
             import.visit_type_location(&mut location);
             import.finish()?;
             bundle.types[idx] = location;
             return Ok(Put::Snapshot {
-                docs_differ: matched == Match::DocsDiffer,
+                docs_differ: found.matches(&signature) == Match::DocsDiffer,
             });
         }
     }
-    let not_found = || match &snapshot_signature {
-        Some(snapshot) => anyhow!(
+    let not_found = || match (unreadable, &snapshot_signature) {
+        (Some(e), _) => e,
+        (None, Some(snapshot)) => anyhow!(
             "found definition is different (signature {} instead of {})",
             hex(snapshot),
             hex(&signature)
         ),
-        None => anyhow!("definition not found"),
+        (None, None) => anyhow!("definition not found"),
     };
-    let Some(by_signature) = by_signature else {
+    let Some(by_signature) = &lookup.by_signature else {
         return Err(not_found());
     };
-    let Some(src) = by_signature(Kind::Type, &version, &type_name, &signature)? else {
+    let Some(src) = (by_signature.find)(Kind::Type, &version, &type_name, &signature)? else {
         return Err(not_found());
     };
     let mut location = src.types[0].clone();
@@ -452,9 +530,9 @@ fn inline_type<'a>(
 fn inline_trait<'a>(
     bundle: &mut ApiBundleOwned,
     idx: usize,
-    resolve: Resolve<'a, '_>,
-    by_signature: Option<BySignature<'_>>,
+    lookup: &Lookup<'a, '_>,
 ) -> Result<Put> {
+    let resolve = lookup.resolve;
     let ApiLevelLocationOwned::SkippedFullVersion {
         crate_idx,
         trait_name,
@@ -473,33 +551,55 @@ fn inline_trait<'a>(
         Some((_, _, Ok(found))) => Some(found.shape.clone()),
         _ => None,
     };
+    let mut unreadable = None;
     if let Some((src, src_idx, found)) = found {
-        let found = found?;
-        let matched = found.matches(&signature);
-        if matched.is_same_shape() || by_signature.is_none() {
-            check_signature(&signature, matched, &found)?;
-            let mut location = src.traits[src_idx as usize].clone();
-            let mut import = Import::new(bundle, src, resolve);
+        match found {
+            Ok(found) => {
+                let matched = found.matches(&signature);
+                if matched.is_same_shape() || lookup.by_signature.is_none() {
+                    check_signature(&signature, matched, &found)?;
+                    let mut location = src.traits[src_idx as usize].clone();
+                    let mut import = Import::new(bundle, src, resolve);
+                    import.visit_api_level_location(&mut location);
+                    import.finish()?;
+                    bundle.traits[idx] = location;
+                    return Ok(Put::Snapshot {
+                        docs_differ: matched == Match::DocsDiffer,
+                    });
+                }
+            }
+            // a dependency's snapshot lacks a definition it needs
+            Err(e) => unreadable = Some(e),
+        }
+        if let Some(by_signature) = &lookup.by_signature
+            && let Some(whole) = lookup.whole(by_signature, &version, src)
+            && let Some(whole_idx) = find_trait(&whole, &version, &trait_name)
+            && let Ok(found) = trait_signatures(&whole, whole_idx, &no_resolve)
+            && found.matches(&signature).is_same_shape()
+        {
+            let mut location = whole.traits[whole_idx as usize].clone();
+            let mut import = Import::new(bundle, &whole, &no_resolve).inline_all();
             import.visit_api_level_location(&mut location);
             import.finish()?;
             bundle.traits[idx] = location;
             return Ok(Put::Snapshot {
-                docs_differ: matched == Match::DocsDiffer,
+                docs_differ: found.matches(&signature) == Match::DocsDiffer,
             });
         }
     }
-    let not_found = || match &snapshot_signature {
-        Some(snapshot) => anyhow!(
+    let not_found = || match (unreadable, &snapshot_signature) {
+        (Some(e), _) => e,
+        (None, Some(snapshot)) => anyhow!(
             "found definition is different (signature {} instead of {})",
             hex(snapshot),
             hex(&signature)
         ),
-        None => anyhow!("definition not found"),
+        (None, None) => anyhow!("definition not found"),
     };
-    let Some(by_signature) = by_signature else {
+    let Some(by_signature) = &lookup.by_signature else {
         return Err(not_found());
     };
-    let Some(src) = by_signature(Kind::Trait, &version, &trait_name, &signature)? else {
+    let Some(src) = (by_signature.find)(Kind::Trait, &version, &trait_name, &signature)? else {
         return Err(not_found());
     };
     let mut location = src.traits[0].clone();

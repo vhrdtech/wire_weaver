@@ -221,6 +221,9 @@ and every source of the chain carries that directory along. The resolver looks t
 [definition cache](../nomicon/model_cache.md) of the host, then in the same version's snapshot in the other sources. See
 [superseded definitions](../nomicon/checker_dependency_changes.md#superseded-definitions-evo-68).
 
+A snapshot names the definitions of its dependencies by signature too, and the resolver follows those signatures. It
+finds a definition even when only the snapshot of a dependency is of another revision.
+
 ## Device bundles
 
 The same chain finds the introspection data of a device that does not send it, by API hash. Each source keeps these

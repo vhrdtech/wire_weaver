@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A lookup by signature no longer replaces a cached snapshot with another revision of its crate (EVO-80); see `ww_snapshots`.
+- A definition is found when only the snapshot of its dependency is of another revision (EVO-9); see `ww_self`.
 
 ## [0.8.0] - 2026-12-13
 

@@ -9,6 +9,7 @@
 - `ValueOwned::default` of a `Result` is `Ok` with its ok type's default, not an `Err` holding it (INT-20).
 - `ValueOwned::default` of an `AnyQuantity` is 0 in `Ratio`, not an unnamed unit no reader takes (INT-21).
 - `ValueOwned::default` of a quantity is an `i32` 0, `Ratio` by reference: its JSON reads back to the same bytes (INT-21).
+- A skipped definition is found in its snapshot when only a dependency's snapshot there is of another revision (EVO-9).
 
 ### Documentation
 

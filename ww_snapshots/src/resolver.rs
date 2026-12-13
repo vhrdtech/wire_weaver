@@ -1179,6 +1179,34 @@ mod tests {
         dep
     }
 
+    /// The crate `mid` with `struct Mid { dep: Dep }`, `Dep` left out as `dep` has it, and a device's bundle that
+    /// leaves `Mid` out, both as a build against `dep` names them.
+    fn mid_and_device(dep: &ApiBundleOwned) -> (ApiBundleOwned, ApiBundleOwned) {
+        let mut mid = bundle_of("mid", "Root");
+        mid.ext_crates.push(dep.ext_crates[0].clone());
+        let dep_type = TypeOwned::OutOfLine { type_idx: 1.into() };
+        mid.types = vec![
+            struct_of("Mid", "dep", dep_type),
+            TypeLocationOwned::SkippedFullVersion {
+                crate_idx: 1.into(),
+                type_name: "Dep".to_owned(),
+                signature: signature::type_signatures(dep, 0, &signature::no_resolve)
+                    .unwrap()
+                    .reference(true),
+            },
+        ];
+        let mut device = bundle_of("device", "Root");
+        device.ext_crates.push(mid.ext_crates[0].clone());
+        device.types = vec![TypeLocationOwned::SkippedFullVersion {
+            crate_idx: 1.into(),
+            type_name: "Mid".to_owned(),
+            signature: signature::type_signatures(&mid, 0, &|_| Some(dep))
+                .unwrap()
+                .reference(true),
+        }];
+        (mid, device)
+    }
+
     /// A lookup by signature reads every checkout of the crate, other revisions of the version included: none
     /// replaces the snapshot the cache has, or hosts would compute other signatures from then on.
     #[test]
@@ -1238,6 +1266,75 @@ mod tests {
             fs::read(&file).unwrap() == before,
             "the cached file changed"
         );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The first snapshot of a dependency found by name is another revision than the one a definition was saved
+    /// with, also one without the type: the definition is still put back, with the dependency its snapshot names by
+    /// signature.
+    #[test]
+    fn a_definition_is_found_with_the_dependency_it_names() {
+        let built_with = dep_with("built_with");
+        let (mid, device) = mid_and_device(&built_with);
+        let mut without = bundle_of("dep", "Root");
+        without.types = vec![struct_of("Other", "other", TypeOwned::Bool)];
+        for (case, first) in [("revision", dep_with("first")), ("without", without)] {
+            let root = scratch(&format!("dependency_{case}"));
+            write_snapshot(&root.join("mid"), &mid);
+            write_snapshot(&root.join("first"), &first);
+            write_snapshot(&root.join("second"), &built_with);
+            let resolver = Resolver::new().with_crate_dirs([
+                root.join("mid"),
+                root.join("first"),
+                root.join("second"),
+            ]);
+            let mut bundle = device.clone();
+            let inlined = resolver.inline_skipped(&mut bundle);
+            assert!(inlined.not_inlined.is_empty(), "{case}: {inlined:?}");
+            assert!(inlined.from_cache.is_empty(), "{case}: {inlined:?}");
+            let dep = &built_with.ext_crates[0];
+            let idx = inline::find_type(&bundle, dep, "Dep").expect("Dep in-line");
+            let TypeLocationOwned::InLine {
+                ty: TypeOwned::Struct(found),
+                ..
+            } = &bundle.types[idx as usize]
+            else {
+                unreachable!()
+            };
+            let FieldsOwned::Named(fields) = &found.fields else {
+                unreachable!()
+            };
+            assert_eq!(fields[0].ident.as_deref(), Some("built_with"), "{case}");
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+
+    /// Two crates whose snapshots name each other's definitions, which no build makes: a lookup ends.
+    #[test]
+    fn snapshots_that_name_each_other_end_a_lookup() {
+        let root = scratch("cycle");
+        let half = |own: &str, other: &str| {
+            let mut bundle = bundle_of(own, "Root");
+            bundle.ext_crates.push(FullVersionOwned::new(
+                other.to_owned(),
+                VersionOwned::new(0, 1, 0),
+            ));
+            bundle.types = vec![
+                struct_of("T", "other", TypeOwned::OutOfLine { type_idx: 1.into() }),
+                TypeLocationOwned::SkippedFullVersion {
+                    crate_idx: 1.into(),
+                    type_name: "T".to_owned(),
+                    signature: vec![9; 16],
+                },
+            ];
+            bundle
+        };
+        let (a, b) = (half("a", "b"), half("b", "a"));
+        write_snapshot(&root.join("a"), &a);
+        write_snapshot(&root.join("b"), &b);
+        let resolver = Resolver::new().with_crate_dirs([root.join("a"), root.join("b")]);
+        let found = resolver.by_signature(Kind::Type, &a.ext_crates[0], "T", &[9; 16]);
+        assert!(found.unwrap().is_none());
         fs::remove_dir_all(&root).unwrap();
     }
 

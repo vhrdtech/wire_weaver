@@ -3,18 +3,21 @@
 //!
 //! # Layout
 //!
-//! The range is cut into pages (the flash's erase unit, `ERASE_SIZE`). A page in use starts with a header, then
-//! items one after another, each padded to the flash word (`W`, the larger of `WRITE_SIZE` and `READ_SIZE`) with
-//! `0xff`:
+//! The range is cut into pages of `SECTORS` erase units of the flash (`ERASE_SIZE`, called sectors here), one by
+//! default. A page in use starts with a header, then items one after another, each padded to the flash word (`W`,
+//! the larger of `WRITE_SIZE` and `READ_SIZE`) with `0xff`:
 //!
 //! ```text
-//! page header:  | 'W' 'S' 1 0xff | page_seq: u32 LE | crc32 of the 8 bytes before: u32 LE |
+//! page header:  | 'W' 'S' 1 sectors | page_seq: u32 LE | crc32 of the 8 bytes before: u32 LE |
 //! item:         | len: u16 LE | key: u8 | 0xa5 | seq: u32 LE | crc32: u32 LE | data: len bytes |
 //! ```
 //!
 //! The item's crc32 (Castagnoli) covers its first 8 bytes and the data. `seq` counts the writes of the key: the
 //! valid item with the highest `seq` is the key's current record, wherever it is (on a tie, the copy on the page
 //! with the higher `page_seq`). The current page is the one with the highest valid `page_seq`.
+//!
+//! `sectors` is `SECTORS`, or `0xff` in a page of one sector. A header with another number is not a header: a
+//! firmware that cuts the same range into pages of another size reads an empty store, not half of the old one.
 //!
 //! # Writing and compacting
 //!
@@ -25,7 +28,9 @@
 //! item being written, have to fit into one page.
 //!
 //! The erase can be done ahead with [Store::maintain], when a stall suits the device (on a single-bank STM32F4 or
-//! H7 an erase stops the CPU for up to seconds).
+//! H7 an erase stops the CPU for up to seconds). The sectors of a page are erased first to last, one erase
+//! operation each, and only those that don't read erased: [Store::maintain] erases one per call, a write that has
+//! to erase yields to the executor between two. So no stall is longer than the erase of one sector.
 //!
 //! # Power cuts
 //!
@@ -34,6 +39,8 @@
 //! - A cut page header write: the page is not used, and erased again before it is.
 //! - A cut erase: every record still current on that page was copied away before the erase started, so whatever
 //!   the erase left, in whatever order it cleared the bytes, is older than the current records or a copy of one.
+//! - A cut between the sector erases of a page: the same. The header went with the first sector, so the page is not
+//!   read any more; it gets a new header only after all its sectors read erased.
 //! - A cut while copying: the page copied from is untouched; the next write finishes the copy first.
 //! - Loading never writes: a device that boots in a loop doesn't wear or erase anything.
 //! - A write or [maintain](Store::maintain) future dropped half way (a `select!` with a timeout) leaves the flash
@@ -43,16 +50,39 @@
 //! are written. A page that holds a current record is never erased.
 
 use core::ops::Range;
+use core::task::Poll;
 use embedded_storage_async::nor_flash::NorFlash;
 
 pub(crate) use ww_crc::CRC32C as CRC;
 
-pub(crate) const PAGE_MAGIC: [u8; 4] = [b'W', b'S', 1, 0xff];
 pub(crate) const PAGE_HEADER_LEN: usize = 12;
 pub(crate) const ITEM_TAG: u8 = 0xa5;
 pub(crate) const ITEM_HEADER_LEN: usize = 12;
 /// Largest flash word supported (STM32H7: 32 bytes).
 const MAX_WORD: usize = 32;
+/// Most erase sectors a page can have: what fits the header's byte, whose `0xff` is a page of one sector.
+pub(crate) const SECTORS_MAX: usize = 0xfe;
+
+/// The first bytes of the header of a page of `sectors` erase sectors.
+#[inline(always)]
+pub(crate) const fn page_magic(sectors: usize) -> [u8; 4] {
+    let sectors = if sectors == 1 { 0xff } else { sectors as u8 };
+    [b'W', b'S', 1, sectors]
+}
+
+/// Let the executor run the other tasks once.
+async fn yield_now() {
+    let mut yielded = false;
+    core::future::poll_fn(|cx| {
+        if yielded {
+            return Poll::Ready(());
+        }
+        yielded = true;
+        cx.waker().wake_by_ref();
+        Poll::Pending
+    })
+    .await
+}
 
 /// Key of a settings group in the [Store]: one record per key.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -70,7 +100,7 @@ impl Key {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ConfigError {
-    /// The range doesn't start and end on a page boundary.
+    /// The range doesn't start on an erase sector, or isn't a whole number of pages.
     NotAligned,
     /// Fewer than 2 pages: one is always kept free to compact into.
     TooFewPages,
@@ -118,26 +148,51 @@ struct State {
 ///
 /// `B` is a buffer for reading and writing items a chunk at a time and for the bytes of one field while a record
 /// is put together (at least 32 bytes and a multiple of the flash word); `K` is how many keys it tracks.
-pub struct Store<S: NorFlash, const B: usize = 512, const K: usize = 8> {
+///
+/// `SECTORS` is how many erase sectors of the flash make a page (1 to 254): more than one for records too big for
+/// one sector, as the current records of all keys have to fit into one page. It is part of the layout: a store
+/// with another `SECTORS` reads the same range as empty.
+pub struct Store<S: NorFlash, const B: usize = 512, const K: usize = 8, const SECTORS: usize = 1> {
     flash: S,
     range: Range<u32>,
     buf: [u8; B],
     entries: [Option<Entry>; K],
     state: Option<State>,
+    /// Sectors per page read from a dump, instead of `SECTORS`
+    #[cfg(feature = "dump")]
+    sectors: usize,
 }
 
-impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
+impl<S: NorFlash, const B: usize, const K: usize, const SECTORS: usize> Store<S, B, K, SECTORS> {
     const W: usize = if S::WRITE_SIZE > S::READ_SIZE {
         S::WRITE_SIZE
     } else {
         S::READ_SIZE
     };
-    const P: usize = S::ERASE_SIZE;
+    const SECTOR: usize = S::ERASE_SIZE;
     const PAGE_HEADER: usize = PAGE_HEADER_LEN.div_ceil(Self::W) * Self::W;
 
-    /// A store in `range` (absolute flash addresses as `flash` takes them), aligned to pages and at least 2 pages
-    /// long. Nothing is read until the first [fetch](Self::fetch) or [store](Self::store).
+    /// A store in `range` (absolute flash addresses as `flash` takes them), aligned to erase sectors and a whole
+    /// number of pages long, at least 2. Nothing is read until the first [fetch](Self::fetch) or
+    /// [store](Self::store).
     pub fn new(flash: S, range: Range<u32>) -> Result<Self, ConfigError> {
+        const {
+            assert!(
+                SECTORS >= 1 && SECTORS <= SECTORS_MAX,
+                "a page has 1 to 254 erase sectors"
+            )
+        };
+        Self::with_sectors(flash, range, SECTORS)
+    }
+
+    /// [new](Self::new), with the sectors per page known only at run time under the `dump` feature (a device's
+    /// build uses `SECTORS` everywhere).
+    pub(crate) fn with_sectors(
+        flash: S,
+        range: Range<u32>,
+        sectors: usize,
+    ) -> Result<Self, ConfigError> {
+        let page_len = Self::SECTOR * sectors;
         if Self::W > MAX_WORD || !Self::W.is_multiple_of(S::READ_SIZE) {
             return Err(ConfigError::UnsupportedWord);
         }
@@ -145,10 +200,13 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             return Err(ConfigError::BufferTooSmall);
         }
         let (start, end) = (range.start as usize, range.end as usize);
-        if !start.is_multiple_of(Self::P) || !end.is_multiple_of(Self::P) || end < start {
+        if !start.is_multiple_of(Self::SECTOR)
+            || end < start
+            || !(end - start).is_multiple_of(page_len)
+        {
             return Err(ConfigError::NotAligned);
         }
-        if (end - start) / Self::P < 2 {
+        if (end - start) / page_len < 2 {
             return Err(ConfigError::TooFewPages);
         }
         Ok(Store {
@@ -157,12 +215,14 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             buf: [0; B],
             entries: [None; K],
             state: None,
+            #[cfg(feature = "dump")]
+            sectors,
         })
     }
 
     /// Bytes of a page that items can use.
     pub const fn page_capacity() -> usize {
-        Self::P - Self::PAGE_HEADER
+        Self::SECTOR * SECTORS - Self::PAGE_HEADER
     }
 
     /// Bytes a record of `record_len` takes in a page: the item header and the record, padded to the flash word.
@@ -186,16 +246,36 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         self.state = None;
     }
 
+    /// Erase sectors in a page.
+    #[inline(always)]
+    fn sectors(&self) -> usize {
+        #[cfg(feature = "dump")]
+        return self.sectors;
+        #[cfg(not(feature = "dump"))]
+        SECTORS
+    }
+
+    /// Bytes in a page.
+    #[inline(always)]
+    fn page_len(&self) -> usize {
+        Self::SECTOR * self.sectors()
+    }
+
     fn pages(&self) -> usize {
-        (self.range.end - self.range.start) as usize / Self::P
+        (self.range.end - self.range.start) as usize / self.page_len()
     }
 
     fn page_addr(&self, page: usize) -> u32 {
-        self.range.start + (page * Self::P) as u32
+        self.range.start + (page * self.page_len()) as u32
     }
 
     fn page_range(&self, page: usize) -> Range<u32> {
-        self.page_addr(page)..self.page_addr(page) + Self::P as u32
+        self.page_addr(page)..self.page_addr(page) + self.page_len() as u32
+    }
+
+    fn sector_range(&self, page: usize, sector: usize) -> Range<u32> {
+        let start = self.page_addr(page) + (sector * Self::SECTOR) as u32;
+        start..start + Self::SECTOR as u32
     }
 
     fn next_page(&self, page: usize) -> usize {
@@ -212,8 +292,9 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
     /// The `page_seq` of a page with a valid header.
     async fn page_seq(&mut self, page: usize) -> Result<Option<u32>, StoreError<S::Error>> {
         self.read(self.page_addr(page), Self::PAGE_HEADER).await?;
+        let magic = page_magic(self.sectors());
         let h = &self.buf[..PAGE_HEADER_LEN];
-        if h[..4] != PAGE_MAGIC || CRC.checksum(&h[..8]).to_le_bytes() != h[8..12] {
+        if h[..4] != magic || CRC.checksum(&h[..8]).to_le_bytes() != h[8..12] {
             return Ok(None);
         }
         Ok(Some(u32::from_le_bytes(h[4..8].try_into().unwrap())))
@@ -230,6 +311,23 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             }
             addr += n as u32;
         }
+        Ok(true)
+    }
+
+    /// Erase `sector` of `page` unless it reads erased. Returns whether it erased.
+    async fn erase_sector(
+        &mut self,
+        page: usize,
+        sector: usize,
+    ) -> Result<bool, StoreError<S::Error>> {
+        let r = self.sector_range(page, sector);
+        if self.is_erased(r.clone()).await? {
+            return Ok(false);
+        }
+        self.flash
+            .erase(r.start, r.end)
+            .await
+            .map_err(StoreError::Flash)?;
         Ok(true)
     }
 
@@ -328,7 +426,7 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             Some((page, _)) => {
                 // after the last word that doesn't read erased
                 let r = self.page_range(page);
-                let mut free = Self::P;
+                let mut free = self.page_len();
                 while free > Self::PAGE_HEADER {
                     let n = (free - Self::PAGE_HEADER).min(B);
                     let from = r.start + (free - n) as u32;
@@ -415,7 +513,7 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
 
     async fn store_inner(&mut self, key: Key, record: &[u8]) -> Result<(), StoreError<S::Error>> {
         let size = Self::footprint(record.len());
-        if record.len() > u16::MAX as usize || size > Self::page_capacity() {
+        if record.len() > u16::MAX as usize || size > self.page_len() - Self::PAGE_HEADER {
             return Err(StoreError::TooBig);
         }
         let s = self.scan().await?;
@@ -442,34 +540,35 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         if self.current_on(spare, None) > 0 {
             self.copy_records(spare, current, None).await?;
         }
-        if self.state.unwrap().free + size > Self::P {
+        if self.state.unwrap().free + size > self.page_len() {
             current = self.rollover(current, size, key.0).await?;
         }
         let seq = known.map_or(1, |e| e.seq.wrapping_add(1));
         self.append(current, key.0, seq, record).await
     }
 
-    /// Erase `page` if it doesn't read erased and make it the current page.
+    /// Erase the sectors of `page` that don't read erased and make it the current page.
     async fn open_page(&mut self, page: usize, page_seq: u32) -> Result<(), StoreError<S::Error>> {
         if self.current_on(page, None) > 0 {
             // never: the page after the current one holds no current record once copied
             return Err(StoreError::Full);
         }
-        let r = self.page_range(page);
-        if !self.is_erased(r.clone()).await? {
-            self.flash
-                .erase(r.start, r.end)
-                .await
-                .map_err(StoreError::Flash)?;
+        // all erased before the header is written, first to last: the old header goes first
+        let sectors = self.sectors();
+        for sector in 0..sectors {
+            let erased = self.erase_sector(page, sector).await?;
+            if erased && sector + 1 < sectors {
+                yield_now().await;
+            }
         }
         let n = Self::PAGE_HEADER;
         self.buf[..n].fill(0xff);
-        self.buf[..4].copy_from_slice(&PAGE_MAGIC);
+        self.buf[..4].copy_from_slice(&page_magic(sectors));
         self.buf[4..8].copy_from_slice(&page_seq.to_le_bytes());
         let crc = CRC.checksum(&self.buf[..8]);
         self.buf[8..12].copy_from_slice(&crc.to_le_bytes());
         self.flash
-            .write(r.start, &self.buf[..n])
+            .write(self.page_addr(page), &self.buf[..n])
             .await
             .map_err(StoreError::Flash)?;
         // only now: a write future dropped before this point leaves the store as a power cut would
@@ -491,7 +590,7 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         let next = self.next_page(current.0);
         let after = self.next_page(next);
         // with 2 pages `after` is the current page: every current record moves
-        if self.current_on(after, Some(key)) + size > Self::page_capacity() {
+        if self.current_on(after, Some(key)) + size > self.page_len() - Self::PAGE_HEADER {
             return Err(StoreError::Full);
         }
         let next = (next, current.1.wrapping_add(1));
@@ -516,7 +615,7 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             }
             let size = Self::footprint(e.len as usize);
             let free = self.state.unwrap().free;
-            if free + size > Self::P {
+            if free + size > self.page_len() {
                 return Err(StoreError::Full);
             }
             let dst = self.page_addr(to.0) + free as u32;
@@ -589,9 +688,12 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         })
     }
 
-    /// Erase the page the next compaction moves to, if it needs it: the slow part of a write that starts a new
-    /// page (up to seconds on a single-bank STM32F4 / H7), done when it suits the device. Returns whether it erased.
-    /// Not needed for correctness, a write erases it when it has to.
+    /// Erase one sector of the page the next compaction moves to, if that page needs it: the slow part of a write
+    /// that starts a new page (up to seconds on a single-bank STM32F4 / H7), done when it suits the device. Returns
+    /// whether it erased. Not needed for correctness, a write erases what is left when it has to.
+    ///
+    /// A page of one sector is ready after one call. With more, call it again while it returns `true`, with other
+    /// work in between, or once after each write.
     pub async fn maintain(&mut self) -> Result<bool, StoreError<S::Error>> {
         let s = self.scan().await?;
         let Some((current, _)) = s.current else {
@@ -602,19 +704,16 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
             // a cut while copying: the next write copies the rest first
             return Ok(false);
         }
-        let r = self.page_range(next);
-        if self.is_erased(r.clone()).await? {
-            return Ok(false);
+        for sector in 0..self.sectors() {
+            if self.erase_sector(next, sector).await? {
+                return Ok(true);
+            }
         }
-        self.flash
-            .erase(r.start, r.end)
-            .await
-            .map_err(StoreError::Flash)?;
-        Ok(true)
+        Ok(false)
     }
 
-    /// Whether the next write that starts a new page will erase one first (what [maintain](Self::maintain)
-    /// would do now).
+    /// Whether the next write that starts a new page will erase first (what [maintain](Self::maintain) does a
+    /// sector at a time).
     pub async fn erase_pending(&mut self) -> Result<bool, StoreError<S::Error>> {
         let s = self.scan().await?;
         let Some((current, _)) = s.current else {
@@ -624,8 +723,8 @@ impl<S: NorFlash, const B: usize, const K: usize> Store<S, B, K> {
         Ok(!self.is_erased(r).await?)
     }
 
-    /// Erase the whole range: every group reads as its defaults afterwards. For a new device or a range that held
-    /// something else.
+    /// Erase the whole range in one operation: every group reads as its defaults afterwards. For a new device or a
+    /// range that held something else. It stalls for all sectors of the range together.
     pub async fn erase_all(&mut self) -> Result<(), StoreError<S::Error>> {
         self.state = None;
         self.flash

@@ -385,7 +385,7 @@ pub fn settings_word_sizes() -> Vec<CompletionCandidate> {
     .collect()
 }
 
-/// `ww settings dump --page-size`: the flash page (erase unit) sizes `ww_settings::Store` supports.
+/// `ww settings dump --page-size`: the erase units `ww_settings::dump` decodes.
 pub fn settings_page_sizes() -> Vec<CompletionCandidate> {
     [
         ("2048", "e.g. STM32H7A3/7B3"),

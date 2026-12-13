@@ -18,7 +18,7 @@ pub(crate) enum SettingsCommand {
     /// of each key, cross-checked against a real Store over the same bytes
     ///
     /// The word and page size aren't in the dump itself: pass the values the device's flash uses (the datasheet
-    /// figures are in the ww_settings docs page).
+    /// figures are in the ww_settings docs page). How many erase units a page of the store has is read from the dump.
     Dump(DumpArgs),
 }
 
@@ -32,7 +32,7 @@ pub(crate) struct DumpArgs {
     #[arg(long, add = ArgValueCandidates::new(complete::settings_word_sizes))]
     word_size: usize,
 
-    /// Flash page (erase unit) size in bytes
+    /// Erase unit of the flash in bytes
     #[arg(long, add = ArgValueCandidates::new(complete::settings_page_sizes))]
     page_size: usize,
 
@@ -82,9 +82,13 @@ fn dump(args: DumpArgs) -> Result<()> {
 fn render_text(d: &Dump<'_>) -> String {
     use std::fmt::Write;
     let mut out = String::new();
+    let sectors = match d.sectors_per_page {
+        1 => String::new(),
+        n => format!(" ({n} erase sectors of {})", d.page_size / n),
+    };
     writeln!(
         out,
-        "{} pages, word {} bytes, page {} bytes, base {:#010x}",
+        "{} pages, word {} bytes, page {} bytes{sectors}, base {:#010x}",
         d.pages.len(),
         d.word_size,
         d.page_size,
@@ -212,6 +216,7 @@ fn render_json(d: &Dump<'_>) -> String {
     let value = serde_json::json!({
         "word_size": d.word_size,
         "page_size": d.page_size,
+        "sectors_per_page": d.sectors_per_page,
         "base": d.base,
         "pages": pages,
         "items": items,

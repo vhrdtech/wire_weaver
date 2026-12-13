@@ -119,3 +119,46 @@ fn an_invalid_page_header_is_shown_but_not_current() {
         assert!(dump.current.is_empty());
     });
 }
+
+#[test]
+fn pages_of_several_sectors_are_read_from_the_headers() {
+    block_on(async {
+        let range = BASE..BASE + 4 * 2048;
+        let mut st = Store::<G0, 256, 8, 2>::new(G0::new(BASE, 4), range).unwrap();
+        // a record longer than an erase unit, then enough small ones to go around the pages
+        st.store(Key::FACTORY, &[0x5a; 2100]).await.unwrap();
+        for i in 0..150u32 {
+            st.store(Key::USER, &[i as u8; 40]).await.unwrap();
+        }
+        assert!(st.flash().stats().page_erases >= 2);
+
+        let dump = analyze(st.flash().image(), BASE, 8, 2048).unwrap();
+        assert_eq!((dump.sectors_per_page, dump.page_size), (2, 4096));
+        assert_eq!(dump.pages.len(), 2);
+        assert_eq!(dump.pages.iter().filter(|p| p.is_current).count(), 1);
+        assert!(dump.store_mismatch.is_empty());
+        let bytes = |key: Key| &dump.current.iter().find(|r| r.key == key.0).unwrap().bytes;
+        assert_eq!(bytes(Key::FACTORY), &[0x5a; 2100]);
+        assert_eq!(bytes(Key::USER), &[149; 40]);
+    });
+}
+
+#[test]
+fn headers_of_another_sector_count_do_not_decide() {
+    block_on(async {
+        // four pages of one erase unit in use, then a firmware with two units a page takes the range over
+        let mut st = store::<8>(G0::new(BASE, 4), 4);
+        for i in 0..150u32 {
+            st.store(Key::USER, &[i as u8; 40]).await.unwrap();
+        }
+        let flash = G0::from_image(BASE, st.flash().image());
+        let mut st = Store::<G0, 256, 8, 2>::new(flash, BASE..BASE + 4 * 2048).unwrap();
+        st.store(Key::USER, b"two").await.unwrap();
+
+        let dump = analyze(st.flash().image(), BASE, 8, 2048).unwrap();
+        assert_eq!(dump.sectors_per_page, 2);
+        assert!(dump.store_mismatch.is_empty());
+        assert_eq!(dump.current.len(), 1);
+        assert_eq!(dump.current[0].bytes, b"two");
+    });
+}

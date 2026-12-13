@@ -4,6 +4,8 @@
 //! A power cut is armed with [cut_after](FakeFlash::cut_after)`(steps)`: one step is one word written or one byte
 //! erased. The step that runs out is left half done, every operation after it fails with
 //! [FakeError::PowerCut] until [power_on](FakeFlash::power_on), which keeps the contents, as a reboot does.
+//! [cut_between](FakeFlash::cut_between)`(steps)` cuts after that step is done and before the next one starts:
+//! between two words, or between two erases.
 //!
 //! - A cut word write clears a random part of the bits it was going to clear (programming only turns 1s into 0s).
 //! - A cut erase leaves the bytes before the cut erased, the byte at the cut a random mix of old bits and 1s, and
@@ -81,10 +83,22 @@ pub struct FakeFlash<const WORD: usize, const PAGE: usize> {
     pub ecc: bool,
     pub erase_order: EraseOrder,
     budget: Option<u64>,
+    /// The step that runs out is done, not left half done
+    clean_cut: bool,
     off: bool,
     stats: Stats,
     rng: u64,
     ops: Option<Vec<FlashOp>>,
+}
+
+/// How far a step got.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Step {
+    Done,
+    /// The power was cut during it.
+    Half,
+    /// The power was off before it.
+    NotStarted,
 }
 
 /// One operation a [FakeFlash] was asked to do, see [FakeFlash::record_ops].
@@ -109,6 +123,7 @@ impl<const WORD: usize, const PAGE: usize> FakeFlash<WORD, PAGE> {
             ecc: WORD >= 8,
             erase_order: EraseOrder::Forward,
             budget: None,
+            clean_cut: false,
             off: false,
             stats: Stats::default(),
             rng: 0x2545_f491_4f6c_dd1d,
@@ -132,6 +147,15 @@ impl<const WORD: usize, const PAGE: usize> FakeFlash<WORD, PAGE> {
     /// done.
     pub fn cut_after(&mut self, steps: u64) {
         self.budget = Some(steps);
+        self.clean_cut = false;
+    }
+
+    /// Cut the power once `steps` more steps (words written, bytes erased) are taken: the last one is done, the
+    /// next one isn't started.
+    pub fn cut_between(&mut self, steps: u64) {
+        self.budget = Some(steps);
+        self.clean_cut = true;
+        self.off = steps == 0;
     }
 
     /// Seed for the bits a cut leaves.
@@ -179,24 +203,24 @@ impl<const WORD: usize, const PAGE: usize> FakeFlash<WORD, PAGE> {
         (x >> 24) as u8
     }
 
-    /// Take a step: `false` when this is the one the power is cut at.
-    fn step(&mut self) -> bool {
+    /// Take a step, or cut the power at it.
+    fn step(&mut self) -> Step {
+        if self.off {
+            return Step::NotStarted;
+        }
         self.stats.steps += 1;
-        match self.budget.as_mut() {
-            Some(0) => {
-                self.off = true;
-                false
-            }
-            Some(n) => {
-                *n -= 1;
-                if *n == 0 {
-                    self.off = true;
-                    false
-                } else {
-                    true
-                }
-            }
-            None => true,
+        let Some(n) = self.budget.as_mut() else {
+            return Step::Done;
+        };
+        *n = n.saturating_sub(1);
+        if *n > 0 {
+            return Step::Done;
+        }
+        self.off = true;
+        if self.clean_cut {
+            Step::Done
+        } else {
+            Step::Half
         }
     }
 
@@ -266,9 +290,13 @@ impl<const WORD: usize, const PAGE: usize> NorFlash for FakeFlash<WORD, PAGE> {
                 }
                 self.stats.rewrites += 1;
             }
+            let step = self.step();
+            if step == Step::NotStarted {
+                return Err(FakeError::PowerCut);
+            }
             self.used[w] = true;
             self.stats.word_writes += 1;
-            if self.step() {
+            if step == Step::Done {
                 for (i, b) in chunk.iter().enumerate() {
                     self.data[start + i] &= *b;
                 }
@@ -298,35 +326,43 @@ impl<const WORD: usize, const PAGE: usize> NorFlash for FakeFlash<WORD, PAGE> {
             ops.push(FlashOp::Erase { from, to });
         }
         for page in r.step_by(PAGE) {
+            if self.off {
+                return Err(FakeError::PowerCut);
+            }
             self.stats.page_erases += 1;
             for k in 0..PAGE {
                 let i = match self.erase_order {
                     EraseOrder::Forward | EraseOrder::Random => page + k,
                     EraseOrder::Backward => page + PAGE - 1 - k,
                 };
+                let step = self.step();
                 if self.erase_order == EraseOrder::Random {
-                    if self.step() {
+                    if step == Step::Done {
                         continue;
                     }
                     self.cut_random_erase(page, k);
                     return Err(FakeError::PowerCut);
                 }
-                if self.step() {
+                if step == Step::Done {
                     self.data[i] = 0xff;
-                } else {
+                    continue;
+                }
+                let w = i / WORD;
+                if step == Step::Half {
                     let mask = self.rand();
                     self.data[i] |= mask;
-                    // the word with the cut byte is half erased, unless it reads erased (it was erased already,
-                    // or the cut happened to finish it); words done before it are clean
-                    let w = i / WORD;
+                }
+                // the word the cut is in is half erased, unless it reads erased (it was erased already, or the cut
+                // happened to finish it); words done before it are clean
+                if step == Step::Half || !k.is_multiple_of(WORD) {
                     let erased = self.data[w * WORD..(w + 1) * WORD]
                         .iter()
                         .all(|b| *b == 0xff);
                     self.broken[w] = !erased;
                     self.used[w] = !erased;
-                    self.mark_erased_words(page, k, i);
-                    return Err(FakeError::PowerCut);
                 }
+                self.mark_erased_words(page, k, i);
+                return Err(FakeError::PowerCut);
             }
             if self.erase_order == EraseOrder::Random {
                 self.data[page..page + PAGE].fill(0xff);

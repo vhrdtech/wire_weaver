@@ -5,7 +5,7 @@
 //!
 //! `word_size` and `page_size` aren't in the image: pass the values the device's flash uses (see the datasheet
 //! figures in the `ww_settings` docs page). [analyze] checks both against the sizes [Store] supports before
-//! decoding anything.
+//! decoding anything. How many erase units a page of the store has is in the image, in the page headers.
 //!
 //! ```no_run
 //! let image = std::fs::read("settings.bin").unwrap();
@@ -21,13 +21,15 @@
 use crate::fake_flash::{FakeFlash, FlashOp};
 use crate::group::SettingsGroup;
 use crate::record::{self, DecodeStats, Record, RecordError};
-use crate::store::{CRC, ITEM_HEADER_LEN, ITEM_TAG, Key, PAGE_HEADER_LEN, PAGE_MAGIC, Store};
+use crate::store::{
+    CRC, ITEM_HEADER_LEN, ITEM_TAG, Key, PAGE_HEADER_LEN, SECTORS_MAX, Store, page_magic,
+};
 use embedded_storage_async::nor_flash::NorFlash;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Word sizes [Store] can be configured for (the flash's `WRITE_SIZE`/`READ_SIZE`, whichever is larger).
 pub const WORD_SIZES: &[usize] = &[1, 4, 8, 16, 32];
-/// Page (erase unit) sizes [Store] can be configured for.
+/// Erase unit sizes of the flash [analyze] can decode a dump of.
 pub const PAGE_SIZES: &[usize] = &[2 * 1024, 4 * 1024, 8 * 1024, 16 * 1024, 128 * 1024];
 
 /// Why [analyze] couldn't decode an image.
@@ -75,6 +77,33 @@ fn header_span(word: usize) -> usize {
 
 fn item_footprint(word: usize, len: usize) -> usize {
     (ITEM_HEADER_LEN + len).div_ceil(word) * word
+}
+
+/// Whether `page` starts with the valid header of a page of `sectors` erase units.
+fn valid_header(page: &[u8], sectors: usize) -> bool {
+    page[..4] == page_magic(sectors) && CRC.checksum(&page[..8]).to_le_bytes() == page[8..12]
+}
+
+/// How many erase units of `unit` bytes a page of the store in `image` has, 1 when no page has a valid header.
+///
+/// The first valid header in the image decides: a firmware that changes the number starts over on the first page
+/// and erases each page before it takes it, so headers of another number are only left after its own.
+fn sectors_per_page(image: &[u8], unit: usize) -> usize {
+    let units = image.len() / unit;
+    (0..units)
+        .find_map(|at| {
+            let page = &image[at * unit..(at + 1) * unit];
+            let sectors = match page[3] {
+                0xff => 1,
+                n => n as usize,
+            };
+            let fits = (1..=SECTORS_MAX).contains(&sectors)
+                && at.is_multiple_of(sectors)
+                && units.is_multiple_of(sectors)
+                && units / sectors >= 2;
+            (fits && valid_header(page, sectors)).then_some(sectors)
+        })
+        .unwrap_or(1)
 }
 
 /// A page's header, as parsed by the raw walk.
@@ -140,7 +169,10 @@ pub struct CurrentRecord<'i> {
 /// What [analyze] found in an image.
 pub struct Dump<'i> {
     pub word_size: usize,
+    /// Bytes in a page of the store: the flash's erase unit times [sectors_per_page](Self::sectors_per_page).
     pub page_size: usize,
+    /// Erase units in a page (`SECTORS` of the device's [Store]), as the page headers say.
+    pub sectors_per_page: usize,
     pub base: u32,
     /// One entry per page, in order.
     pub pages: Vec<RawPage>,
@@ -154,14 +186,15 @@ pub struct Dump<'i> {
     pub store_mismatch: Vec<u8>,
 }
 
-/// Parse the image into pages and item slots, word size `word`, page size `page_size`; `base..base + image.len()`
-/// are the absolute addresses. Doesn't look at [Store] at all: pages without a valid header are still walked, and
+/// Parse the image into pages of `sectors` erase units and item slots, word size `word`, page size `page_size`;
+/// `base..base + image.len()` are the absolute addresses. Doesn't look at [Store] at all: pages without a valid header are still walked, and
 /// cut/garbage slots are reported, not skipped.
 fn raw_walk(
     image: &[u8],
     base: u32,
     word: usize,
     page_size: usize,
+    sectors: usize,
 ) -> (Vec<RawPage>, Vec<RawItem>) {
     let header_len = header_span(word);
     let min_item = ITEM_HEADER_LEN.div_ceil(word) * word;
@@ -171,8 +204,7 @@ fn raw_walk(
     for index in 0..page_count {
         let page_bytes = &image[index * page_size..(index + 1) * page_size];
         let addr = base + (index * page_size) as u32;
-        let valid_header = page_bytes[..4] == PAGE_MAGIC
-            && CRC.checksum(&page_bytes[..8]).to_le_bytes() == page_bytes[8..12];
+        let valid_header = valid_header(page_bytes, sectors);
         let page_seq =
             valid_header.then(|| u32::from_le_bytes(page_bytes[4..8].try_into().unwrap()));
         pages.push(RawPage {
@@ -320,7 +352,8 @@ fn raw_item(
 }
 
 /// Work done on a real [Store] over a dump, see [run_on_image]. `run` is generic over the flash, so one job runs
-/// on whatever word and page size the dump has.
+/// on whatever word and page size the dump has. The sectors per page are the store's own knowledge:
+/// [Store::page_capacity] is that of a page of one erase unit here.
 pub trait StoreJob {
     type Output;
     fn run<S: NorFlash>(
@@ -344,8 +377,8 @@ pub struct Edited<R> {
 }
 
 /// Run `job` on a real [Store] over a dump: the raw bytes of the store's flash range, `base` the address of
-/// `image[0]` as the device's flash driver counts, `word_size`/`page_size` the flash's (checked as [analyze]
-/// does). The flash is in RAM: the job may write, and [Edited] says what it changed and how.
+/// `image[0]` as the device's flash driver counts, `word_size`/`page_size` the flash's word and erase unit (checked
+/// as [analyze] does; the erase units per page are read from the image). The flash is in RAM: the job may write, and [Edited] says what it changed and how.
 pub fn run_on_image<J: StoreJob>(
     word_size: usize,
     page_size: usize,
@@ -354,12 +387,13 @@ pub fn run_on_image<J: StoreJob>(
     job: J,
 ) -> Result<Edited<J::Output>, DumpError> {
     check_sizes(word_size, page_size, image.len())?;
+    let sectors = sectors_per_page(image, page_size);
     macro_rules! run {
         ($w:literal, $p:literal) => {{
             let mut flash = FakeFlash::<$w, $p>::from_image(base, image);
             flash.record_ops();
             let mut store: Store<FakeFlash<$w, $p>, JOB_BUF, JOB_KEYS> =
-                Store::new(flash, base..base + image.len() as u32)
+                Store::with_sectors(flash, base..base + image.len() as u32, sectors)
                     .map_err(|e| DumpError::Store(format!("{e:?}")))?;
             let output = embassy_futures::block_on(job.run(&mut store));
             let mut flash = store.into_flash();
@@ -428,7 +462,8 @@ fn store_fetch_all(
         async fn run<S: NorFlash>(self, store: &mut Store<S, JOB_BUF, JOB_KEYS>) -> Self::Output {
             let mut out = BTreeMap::new();
             for &key in self.0 {
-                let mut buf = std::vec![0u8; S::ERASE_SIZE];
+                // as long as an item's length can say
+                let mut buf = std::vec![0u8; u16::MAX as usize];
                 let found = store
                     .fetch(Key(key), &mut buf)
                     .await
@@ -443,7 +478,7 @@ fn store_fetch_all(
 
 /// Decode a [Store] flash dump: the raw bytes of its flash range, `base` the absolute address of `image[0]`
 /// (matching what the firmware passed to [Store::new](crate::store::Store::new)), `word_size`/`page_size` the
-/// flash's word and page (erase unit) size.
+/// flash's word and erase unit. The erase units per page are read from the image: [Dump::sectors_per_page].
 ///
 /// Reports the same current record per key a device would read (checked by actually running a [Store] over the
 /// bytes, through [FakeFlash]), plus a raw, word-by-word walk of every page and item for forensics: see [Dump].
@@ -455,7 +490,8 @@ pub fn analyze(
 ) -> Result<Dump<'_>, DumpError> {
     check_sizes(word_size, page_size, image.len())?;
 
-    let (pages, items) = raw_walk(image, base, word_size, page_size);
+    let sectors = sectors_per_page(image, page_size);
+    let (pages, items) = raw_walk(image, base, word_size, page_size * sectors, sectors);
 
     let keys: BTreeSet<u8> = items
         .iter()
@@ -486,7 +522,8 @@ pub fn analyze(
 
     Ok(Dump {
         word_size,
-        page_size,
+        page_size: page_size * sectors,
+        sectors_per_page: sectors,
         base,
         pages,
         items,

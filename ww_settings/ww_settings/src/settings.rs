@@ -78,7 +78,7 @@ impl<E> From<StoreError<E>> for Error<E> {
 /// the same value again costs nothing.
 ///
 /// `N` is the largest record: the header (2 to 13 bytes) plus, for each field not at its default, its bytes and a
-/// length nibble or two. `N` + the key byte must also fit a flash page with room to spare, see the docs page.
+/// length nibble or two. `N` + the key byte must also fit a store page with room to spare, see the docs page.
 pub struct Settings<G: SettingsGroup, const N: usize> {
     key: Key,
     value: G,
@@ -115,9 +115,9 @@ impl<G: SettingsGroup, const N: usize> Settings<G, N> {
 
     /// Read the group's record from `store`. Every field not in it is at its default. Fails only when the flash
     /// fails; a record this firmware can't read is reported in [LoadReport::unreadable].
-    pub async fn load<S: NorFlash, const B: usize, const K: usize>(
+    pub async fn load<S: NorFlash, const B: usize, const K: usize, const SECTORS: usize>(
         &mut self,
-        store: &mut Store<S, B, K>,
+        store: &mut Store<S, B, K, SECTORS>,
     ) -> Result<LoadReport, Error<S::Error>> {
         self.value = G::defaults();
         self.read_only = false;
@@ -209,9 +209,14 @@ impl<G: SettingsGroup, const N: usize> Settings<G, N> {
     }
 
     /// [persist](Self::persist) when the [Debounce] is over, `Ok(None)` otherwise.
-    pub async fn persist_if_due<S: NorFlash, const B: usize, const K: usize>(
+    pub async fn persist_if_due<
+        S: NorFlash,
+        const B: usize,
+        const K: usize,
+        const SECTORS: usize,
+    >(
         &mut self,
-        store: &mut Store<S, B, K>,
+        store: &mut Store<S, B, K, SECTORS>,
         now_ms: u64,
     ) -> Result<Option<Persisted>, Error<S::Error>> {
         match self.due_at() {
@@ -223,9 +228,9 @@ impl<G: SettingsGroup, const N: usize> Settings<G, N> {
     /// Write the record now if it differs from the stored one. Once this returns `Ok`, the value survives a power
     /// cut. On an error the value stays dirty and the stored record is the previous one (or, after a power cut,
     /// either one).
-    pub async fn persist<S: NorFlash, const B: usize, const K: usize>(
+    pub async fn persist<S: NorFlash, const B: usize, const K: usize, const SECTORS: usize>(
         &mut self,
-        store: &mut Store<S, B, K>,
+        store: &mut Store<S, B, K, SECTORS>,
     ) -> Result<Persisted, Error<S::Error>> {
         if self.read_only {
             return Err(Error::ReadOnly);

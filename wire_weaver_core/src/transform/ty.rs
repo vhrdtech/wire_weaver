@@ -871,8 +871,8 @@ fn const_param_or_value(
     )?))
 }
 
-/// Value of a const argument: an integer or bool literal (also `-1`, `{ 4 }`), a `const` of one ([find_const]), or
-/// `EXPR as INT` of these ([const_expr_value]).
+/// Value of a const argument: an integer or bool literal (also `-1`, `{ 4 }`), a `const` of one ([find_const]), a
+/// typed one's `MAX.get()`, or `EXPR as INT` of these ([const_expr_value]).
 fn convert_const_arg(
     expr: &Expr,
     param: &GenericParamOwned,
@@ -899,10 +899,11 @@ pub(super) enum ConstValue {
     Int(i128),
 }
 
-/// Value of a const expression: an integer or bool literal, `-EXPR`, `{ EXPR }`, `(EXPR)`, a `const` ([find_const]), or
-/// `EXPR as INT` (`{ MAX_WATCHES as i64 }` as a bound) with the value checked to fit `INT`: a cast that would wrap or
-/// cut in Rust is refused, never read as the number Rust makes of it. `usize` and `isize` are taken as 32 bits wide,
-/// the narrowest of the targets an API builds for.
+/// Value of a const expression: an integer or bool literal, `-EXPR`, `{ EXPR }`, `(EXPR)`, a `const` ([find_const]),
+/// the number of a typed `const` (`MAX_NAME_LEN.get()`, [typed_const_number]), or `EXPR as INT` (`{ MAX_WATCHES as
+/// i64 }` as a bound) with the value checked to fit `INT`: a cast that would wrap or cut in Rust is refused, never
+/// read as the number Rust makes of it. `usize` and `isize` are taken as 32 bits wide, the narrowest of the targets
+/// an API builds for.
 pub(super) fn const_expr_value(
     expr: &Expr,
     current_crate: &CrateContext,
@@ -952,9 +953,106 @@ pub(super) fn const_expr_value(
             const_expr_value(&item_const.expr, &def_cx, scratch)
                 .with_context(|| format!("const {}", item_const.ident))
         }
-        _ => Err(anyhow!(
-            "expected an integer or bool literal, a const of one or `EXPR as INT`"
+        Expr::MethodCall(call) if call.method == "get" && call.args.is_empty() => {
+            typed_const_number(&call.receiver, current_crate, scratch)
+        }
+        Expr::Call(_) => Err(anyhow!(
+            "a typed number, not an integer: write `.get()` after the const's name"
         )),
+        _ => Err(anyhow!(
+            "expected an integer or bool literal, a const of one, `CONST.get()` of a typed one or `EXPR as INT`"
+        )),
+    }
+}
+
+/// The typed numbers of `exact_units` whose `get()` gives back the very number they were made from, in any unit, scale
+/// and storage, and by any alias (`Bytes`, `Count`, `Millis`).
+const TYPED_NUMBERS: [&str; 4] = ["Fixed", "Index", "IndexFrom1", "Seq"];
+
+/// What makes one of [TYPED_NUMBERS] from its number, in a `const`.
+const TYPED_NUMBER_CONSTRUCTORS: [&str; 3] = ["new", "of", "bounded"];
+
+/// The number in a typed `const`, what its `get()` returns: `32` of `const MAX_NAME_LEN: Bytes<u16> = Bytes::new(32)`.
+/// `expr` is the const's name, a const of another one included, or the call that makes the value. Only
+/// [TYPED_NUMBERS] are read: another type's `new` and `get` may change the number, which its source alone tells.
+fn typed_const_number(
+    expr: &Expr,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<ConstValue> {
+    match expr {
+        Expr::Path(path) => {
+            let (def_cx, item_const) = find_const(&path.path, current_crate, scratch)?;
+            typed_const_number(&item_const.expr, &def_cx, scratch)
+                .with_context(|| format!("const {}", item_const.ident))
+        }
+        Expr::Block(block) => match block.block.stmts.as_slice() {
+            [syn::Stmt::Expr(expr, None)] => typed_const_number(expr, current_crate, scratch),
+            _ => Err(anyhow!("expected a block of one expression")),
+        },
+        Expr::Group(group) => typed_const_number(&group.expr, current_crate, scratch),
+        Expr::Paren(paren) => typed_const_number(&paren.expr, current_crate, scratch),
+        Expr::Call(call) => {
+            let expected = || {
+                anyhow!(
+                    "`.get()` is read of a const made by `TYPE::new(N)`, `of` or `bounded`, TYPE a `Fixed`, `Index`, \
+                     `IndexFrom1` or `Seq` of exact_units or an alias of one"
+                )
+            };
+            let (Expr::Path(func), Some(number), 1) =
+                (&*call.func, call.args.first(), call.args.len())
+            else {
+                return Err(expected());
+            };
+            let segments: Vec<&PathSegment> = func.path.segments.iter().collect();
+            let [ty @ .., constructor] = segments.as_slice() else {
+                return Err(expected());
+            };
+            if func.qself.is_some()
+                || !TYPED_NUMBER_CONSTRUCTORS
+                    .iter()
+                    .any(|c| constructor.ident == c)
+                || !is_typed_number(ty, current_crate, scratch)?
+            {
+                return Err(expected());
+            }
+            const_expr_value(number, current_crate, scratch)
+        }
+        _ => Err(anyhow!(
+            "`.get()` is read of a typed const only, such as `MAX_LEN.get()`"
+        )),
+    }
+}
+
+/// Whether the type `path` names is one of [TYPED_NUMBERS], itself or through type aliases. Only looked up: nothing
+/// enters the API's types.
+fn is_typed_number(
+    path: &[&PathSegment],
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<bool> {
+    let Some((last, leading)) = path.split_last() else {
+        return Ok(false);
+    };
+    let lookup_cx = if leading.is_empty() {
+        current_crate.clone()
+    } else {
+        (*current_crate.resolve_path(leading.iter().map(|s| &s.ident), scratch)?).clone()
+    };
+    let (def_cx, item) = find_user_item(&last.ident.to_string(), &lookup_cx, scratch)?;
+    match item {
+        Item::Struct(item) => Ok(def_cx.crate_name() == "exact_units"
+            && TYPED_NUMBERS.iter().any(|name| item.ident == name)),
+        Item::Type(item) => match &*item.ty {
+            Type::Path(TypePath {
+                qself: None, path, ..
+            }) => {
+                let path: Vec<&PathSegment> = path.segments.iter().collect();
+                is_typed_number(&path, &def_cx, scratch)
+            }
+            _ => Ok(false),
+        },
+        _ => Ok(false),
     }
 }
 
@@ -1047,8 +1145,8 @@ pub(super) fn alias_arg<'s>(scratch: &'s Scratch, name: &str) -> Option<&'s Gene
 }
 
 /// Array length or `MaxLen` bound: an integer literal (also as `{ 64 }`), a `const` of one (defined, imported or
-/// named by its path, as [find_const] finds it), or an integer const parameter of the definition (or type alias)
-/// being converted.
+/// named by its path, as [find_const] finds it), a typed const's number (`{ MAX_NAME_LEN.get() as usize }`), or an
+/// integer const parameter of the definition (or type alias) being converted.
 fn convert_length(
     expr: &Expr,
     current_crate: &CrateContext,

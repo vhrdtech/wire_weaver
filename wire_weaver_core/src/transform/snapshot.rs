@@ -1332,6 +1332,113 @@ mod tests {
         }
     }
 
+    /// A typed limit is the bound and the length it names (API-75): `MAX.get()` of a const of any `exact_units`
+    /// number, through aliases, imports and other consts. Only those types are read: what another type's `new` and
+    /// `get` do to the number isn't known here.
+    #[test]
+    fn a_typed_const_reads_as_its_number() {
+        let api = |consts: &str, bound: &str| {
+            format!(
+                "{consts}\n#[derive_shrink_wrap]\npub struct Limit<const MAX: i64>(pub u16);\n\n\
+                #[derive_shrink_wrap]\npub struct Caps<'i> {{\n    pub max: Limit<{{ {bound} as i64 }}>,\n    \
+                pub name: MaxLen<&'i str, {{ {bound} as usize }}>,\n    pub raw: [u8; {bound} as usize],\n}}\n\n\
+                #[ww_api_root(wire = \"w1.0\")]\n#[effect(edit)]\npub trait Api {{\n    fn caps() -> Caps<'i>;\n}}\n"
+            )
+        };
+        let load = |name: &str, lib: &str| {
+            let limits = "use exact_units::{Bytes, IndexFrom1, units::Item};\n\
+                pub type Len = Bytes<u16>;\n\
+                pub const LEN: Len = Len::new(BASE as u16);\nconst BASE: u32 = 300;\n\
+                pub const LAST: IndexFrom1<Item, u16> = IndexFrom1::bounded(300);\n";
+            let dir = write_crate(name, &[("lib.rs", lib), ("limits.rs", limits)]);
+            let manifest = dir.join("Cargo.toml");
+            let mut toml = std::fs::read_to_string(&manifest).unwrap();
+            let units = exact_units_dir();
+            toml += &format!("[dependencies]\nexact_units = {{ path = {units:?} }}\n");
+            std::fs::write(&manifest, toml).unwrap();
+            load_crate(&dir)
+        };
+        for (name, consts, bound) in [
+            (
+                "typed_const_alias_api",
+                "use exact_units::Bytes;\npub const MAX: Bytes<u16> = Bytes::new(300);",
+                "MAX.get()",
+            ),
+            (
+                "typed_const_turbofish_api",
+                "pub const MAX: exact_units::Bytes<u16> = { exact_units::Bytes::<u16>::bounded(300) };",
+                "(MAX).get()",
+            ),
+            (
+                "typed_const_of_const_api",
+                "mod limits;\nuse limits::LEN;\npub const MAX: limits::Len = LEN;",
+                "MAX.get()",
+            ),
+            (
+                "typed_const_index_api",
+                "pub mod limits;",
+                "crate::limits::LAST.get()",
+            ),
+        ] {
+            let bundle =
+                load(name, &api(consts, bound)).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            let model = format!("{bundle:?}");
+            assert!(
+                model.contains("Const(Numeric(I64(300)))"),
+                "{name}: {model}"
+            );
+            let caps = &bundle.types[type_idx(&bundle, "Caps") as usize];
+            let TypeLocationOwned::InLine {
+                ty: TypeOwned::Struct(caps),
+                ..
+            } = caps
+            else {
+                panic!("{name}: {caps:?}");
+            };
+            let FieldsOwned::Named(fields) = &caps.fields else {
+                panic!("{name}: {caps:?}");
+            };
+            assert!(
+                matches!(&fields[1].ty, TypeOwned::MaxLen { max_len, .. } if *max_len == Length::Fixed(UNib32(300))),
+                "{name}: {:?}",
+                fields[1].ty
+            );
+            assert!(
+                matches!(&fields[2].ty, TypeOwned::Array { len, .. } if *len == Length::Fixed(UNib32(300))),
+                "{name}: {:?}",
+                fields[2].ty
+            );
+        }
+
+        let typed = "use exact_units::Bytes;\npub const MAX: Bytes<u16> = Bytes::new(300);";
+        let own = "pub struct Half(u16);\nimpl Half {\n    pub const fn new(v: u16) -> Self { Self(v / 2) }\n    \
+            pub const fn get(self) -> u16 { self.0 }\n}\npub const MAX: Half = Half::new(300);";
+        for (name, consts, bound, refusal) in [
+            (
+                "typed_const_cut_api",
+                typed,
+                "MAX.get() as u8",
+                "300 doesn't fit u8",
+            ),
+            ("typed_const_no_get_api", typed, "MAX", "write `.get()`"),
+            (
+                "typed_const_own_type_api",
+                own,
+                "MAX.get()",
+                "`Fixed`, `Index`",
+            ),
+            (
+                "typed_const_plain_api",
+                "pub const MAX: u16 = 300;",
+                "MAX.get()",
+                "of a typed const only",
+            ),
+        ] {
+            let err = format!("{:#}", load(name, &api(consts, bound)).unwrap_err());
+            assert!(err.contains(refusal), "{name}: {err}");
+        }
+    }
+
     const IMPORTED_COMMON: &str =
         "#[ww_trait] #[effect(edit)]\npub trait Channel {\n    fn get() -> Code;\n}\n\n\
         #[ww_trait]

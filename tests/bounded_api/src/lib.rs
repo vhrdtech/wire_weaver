@@ -2,10 +2,13 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
+use ww_si::Bytes;
 
 // --8<-- [start:bounded_trait]
 /// Largest piece `write` takes, the bound is read from this const.
 pub const MAX_PIECE: usize = 8;
+/// Longest label: a typed limit, which names its unit.
+pub const MAX_LABEL: Bytes<u16> = Bytes::new(6);
 
 #[ww_api_root]
 #[effect(edit)]
@@ -20,7 +23,7 @@ trait Bounded {
     fn piece(piece: Piece<'i>) -> u32;
     /// No bound on the argument
     fn unbounded(data: RefVec<'i, u8>);
-    property!(rw label: MaxLen<&'i str, 6>);
+    property!(rw label: MaxLen<&'i str, { MAX_LABEL.get() as usize }>);
     stream!(chunks: MaxLen<RefVec<'i, u8>, 4>);
     sink!(blocks: MaxLen<RefVec<'i, u8>, 4>);
     /// Sends `len` bytes to `chunks`, returns whether that worked

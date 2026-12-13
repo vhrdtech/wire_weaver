@@ -19,8 +19,9 @@ fields, [[method]] arguments and returns, [[properties]], [[stream]] and [[sink]
 --8<-- "tests/bounded_api/src/lib.rs:bounded_trait"
 ```
 
-In a `#[ww_trait]`, `N` is an integer literal, `{literal}`, or the name of a `const` that is defined in the `lib.rs` of
-the [[API crate]]. In a plain `#[derive_shrink_wrap]` type it is any [[constant]] expression. A struct can hold a bounded
+In a `#[ww_trait]`, `N` is an integer literal or a `const`, imported ones included. A typed limit such as
+`Bytes<u16>` gives its number: `{ MAX_LABEL.get() as usize }`, or `as i64` in a `Range`. In a plain
+`#[derive_shrink_wrap]` type `N` is any [[constant]] expression. A struct can hold a bounded
 field too:
 
 ```rust

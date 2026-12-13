@@ -402,6 +402,7 @@ mod tests {
         let ApiItemKindOwned::Property { ty, .. } = &label.kind else {
             panic!("property");
         };
+        // read from `MAX_LABEL`, a `Bytes<u16>`
         assert_eq!(ty.human_name(false, &bundle).unwrap(), "MaxLen<String, 6>");
     }
 

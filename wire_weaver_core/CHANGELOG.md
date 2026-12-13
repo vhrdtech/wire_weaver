@@ -7,6 +7,7 @@
 
 ### Features
 
+- The crate walker reads `shrink_wrap::ArrayVec<T, N>` as a `MaxLen<Vec<T>, N>`, the same bytes (EVO-103).
 - A `MaxLen` bound, an array length or a const argument takes a typed const's number, `{ MAX_LEN.get() as usize }` (API-75).
 - `EnumSet<E>` in fields, arguments and properties; an enum deriving only `EnumSetType` needs no `ww_repr` (INT-27).
 - `char` in struct fields, method arguments and returns, properties and streams (INT-26).

@@ -56,7 +56,7 @@ pub(crate) fn level_names(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned)
     let t = &api_level.trait_name;
     let owned = observable_props(api_level)
         .iter()
-        .any(|p| p.ty.is_lifetime(api_bundle).unwrap());
+        .any(|p| api_bundle.is_lifetime(p.ty).unwrap());
     let suffix = if owned { "Owned" } else { "" };
     LevelNames {
         update: Ident::new(&format!("{t}Update{suffix}"), Span::call_site()),

@@ -42,7 +42,7 @@ pub fn args_structs(
             let ident = args_struct_ident(&item.ident, no_alloc);
             let is_lifetime = args
                 .iter()
-                .any(|arg| arg.ty.is_lifetime(api_bundle).unwrap());
+                .any(|arg| api_bundle.is_lifetime(&arg.ty).unwrap());
             // `ty_def` only ever keeps a real borrow around when rendering the alloc-free
             // (`no_alloc`) fields; with alloc available every field is converted to its owned,
             // lifetime-free form (see `user_ty_def`), regardless of `is_lifetime`.

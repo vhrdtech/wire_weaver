@@ -56,6 +56,7 @@ args_evolution = { layer = "runtime" }
 args_evolution_api = { layer = "runtime" }
 array_of_streams = { layer = "runtime" }
 array_of_streams_api = { layer = "runtime" }
+array_vec_api = { layer = "runtime", no_std = true }
 bench_supply = { layer = "runtime" }
 bench_supply_api = { layer = "runtime", no_std = true }
 bench_supply_py = { layer = "runtime" }

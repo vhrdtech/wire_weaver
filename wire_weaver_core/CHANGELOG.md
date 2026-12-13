@@ -60,6 +60,7 @@
 
 ### Fixes
 
+- Generated code names a struct with `ArrayVec` or `ArrayString` fields without a lifetime, as its source declares it (EVO-103).
 - Code generated into a library names no crate only a dev-dependency reaches: an alias instead, or a normal re-export (API-79).
 - Generated code names a type by its alias where the expansion's crates are out of reach: no `exact_units` dependency needed (API-45).
 - `global_paths = "compact"` compiles in a `serve_trait` server, whose not-found answer is an expression (SRV-53).

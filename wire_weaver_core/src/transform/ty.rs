@@ -525,6 +525,12 @@ fn convert_def(
         generics.lifetimes().next().is_some() && !derive_shrink_wrap_args(own_attrs, def_cx)?.owned;
     // where and under which name other crates find it (API-46), checked before its fields
     let (path, ident) = def_cx.public_name(&ty_name, scratch)?;
+    if generics.lifetimes().next().is_none() {
+        scratch.lifetime_free.insert((
+            def_cx.version().clone(),
+            ww_self::qualified_name(path.as_deref(), &ident),
+        ));
+    }
     scratch.types_in_progress.push(TypeInProgress {
         key,
         generic: !params.is_empty(),

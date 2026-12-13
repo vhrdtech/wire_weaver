@@ -235,6 +235,8 @@ pub struct CratePaths {
     nameable: BTreeSet<String>,
     /// The uses of type aliases the walk converted, in the order it converted them.
     aliases: Vec<AliasUse>,
+    /// Structs and enums whose source declares no lifetime, by crate and qualified name.
+    lifetime_free: HashSet<(FullVersionOwned, String)>,
 }
 
 /// A use of a public type alias the walk converted (API-45): what it expands to, and the path generated code names it
@@ -287,6 +289,7 @@ impl CratePaths {
     /// type aliases it converted.
     fn with_trait_modules(mut self, scratch: &Scratch) -> Self {
         self.aliases = scratch.alias_uses.clone();
+        self.lifetime_free = scratch.lifetime_free.clone();
         self.local_traits = scratch.local_traits.clone();
         self.trait_modules = scratch
             .trait_modules
@@ -324,6 +327,21 @@ impl CratePaths {
     /// The uses of public type aliases the walk converted ([AliasUse]).
     pub(crate) fn aliases(&self) -> &[AliasUse] {
         &self.aliases
+    }
+
+    /// Whether the source of the struct or enum `def` of `bundle` declares no lifetime, so generated code names it
+    /// without one whatever its fields are in the API model: owned bounded lists and strings (`ArrayVec<T, N>`,
+    /// `ArrayString<N>`) are a `MaxLen<Vec<T>, N>` and a `MaxLen<String, N>` there. False for any other type and for
+    /// paths built without a walk.
+    pub(crate) fn is_lifetime_free(&self, bundle: &ApiBundleOwned, def: &TypeOwned) -> bool {
+        let (crate_idx, name) = match def {
+            TypeOwned::Struct(s) => (s.crate_idx, s.qualified_name()),
+            TypeOwned::Enum(e) => (e.crate_idx, e.qualified_name()),
+            _ => return false,
+        };
+        bundle
+            .crate_version(crate_idx.0)
+            .is_ok_and(|version| self.lifetime_free.contains(&(version.clone(), name)))
     }
 
     /// Paths for the crates of `bundle` that `current`, the generating crate, doesn't depend on: through the root
@@ -805,6 +823,9 @@ pub(crate) struct Scratch {
     /// Definitions with a lifetime whose `#[derive_shrink_wrap(..)]` has no `owned`, so no `<Name>Owned` exists for
     /// code that keeps a value (a `keyed!` key, API-72).
     pub(crate) no_owned_form: HashSet<UNib32>,
+    /// Structs and enums whose source declares no lifetime, by crate and qualified name
+    /// ([CratePaths::is_lifetime_free]).
+    pub(crate) lifetime_free: HashSet<(FullVersionOwned, String)>,
     /// Every use of a public type alias converted so far, each once ([CratePaths::aliases]).
     pub(crate) alias_uses: Vec<AliasUse>,
 }

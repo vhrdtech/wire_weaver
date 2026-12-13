@@ -4219,7 +4219,7 @@ fn max_len_consts_recursive(
                     let args_struct = api_common::args_struct_ident(&item.ident, no_alloc);
                     let is_lifetime = args
                         .iter()
-                        .any(|arg| arg.ty.is_lifetime(api_bundle).unwrap());
+                        .any(|arg| api_bundle.is_lifetime(&arg.ty).unwrap());
                     let lifetime = maybe_quote(no_alloc && is_lifetime, quote! { <'static> });
                     quote! { <#mod_name::#args_struct #lifetime as wire_weaver::shrink_wrap::SerializeShrinkWrap>::MAX_SIZE }
                 };

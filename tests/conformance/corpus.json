@@ -353,6 +353,13 @@
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"}
     },
     {
+      "name": "vec.u16.five",
+      "type": "vec_u16",
+      "value": [1, 2, 3, 4, 5],
+      "bytes": "0100020003000400050005",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"}
+    },
+    {
       "name": "vec.array_vec",
       "type": "vec_u16",
       "value": [1, 65535],
@@ -416,6 +423,31 @@
       "type": "max_len_bytes",
       "value": [7, 8, 9],
       "bytes": "07080903"
+    },
+    {
+      "name": "array_vec.u16",
+      "type": "array_vec_u16",
+      "value": [1, 65535],
+      "bytes": "0100ffff02",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "ArrayVec<u16, 4> in the API (EVO-103): a MaxLen<Vec<u16>, 4>, the bytes of a list"
+    },
+    {
+      "name": "array_vec.u16.over_bound_bytes",
+      "type": "array_vec_u16",
+      "value": null,
+      "bytes": "0100020003000400050005",
+      "bytes_from": "vec.u16.five",
+      "direction": "reject",
+      "note": "the bytes of a list of 5: reading checks the bound"
+    },
+    {
+      "name": "array_vec.struct",
+      "type": "array_vec_struct",
+      "value": [[1, 2, 3], [4, 5, 6]],
+      "bytes": "0102030405060332",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "ArrayVec<Rgb, 2> in the API (EVO-103): a list of structs"
     },
     {
       "name": "option.none",
@@ -575,6 +607,14 @@
       "value": [1, 2, 3],
       "bytes": "010203",
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"}
+    },
+    {
+      "name": "struct.owned_bounded",
+      "type": "owned_bounded",
+      "value": {"codes": [4, 5], "name": "ab"},
+      "bytes": "0405616222",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a struct of ArrayVec and ArrayString fields (EVO-103): no lifetime, the bytes of a Vec and a String"
     },
     {
       "name": "struct.unit",

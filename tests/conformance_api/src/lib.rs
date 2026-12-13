@@ -55,6 +55,8 @@ trait Conformance {
     property!(rw vec_vec: RefVec<'i, RefVec<'i, u8>>);
     property!(rw max_len_str: MaxLen<&'i str, 4>);
     property!(rw max_len_bytes: MaxLen<RefVec<'i, u8>, 3>);
+    property!(rw array_vec_u16: ArrayVec<u16, 4>);
+    property!(rw array_vec_struct: ArrayVec<Rgb, 2>);
     // composites
     property!(rw option_u8: Option<u8>);
     property!(rw option_str: Option<&'i str>);
@@ -73,6 +75,7 @@ trait Conformance {
     property!(rw bytes_mid: BytesMid<'i>);
     property!(rw pair: Pair<'i>);
     property!(rw rgb: Rgb);
+    property!(rw owned_bounded: OwnedBounded);
     property!(rw marker: Marker);
     property!(rw sized: SizedPoint);
     property!(rw final_struct: FinalHeader<'i>);
@@ -309,6 +312,14 @@ pub struct Bits {
     pub byte: u8,
     pub wide: U10,
     pub last: bool,
+}
+
+/// Owned bounded lists and strings (`ArrayVec`, `ArrayString`, EVO-103): no lifetime and no allocator, the bytes of
+/// a `Vec` and a `String`.
+#[derive_shrink_wrap(borrowed, owned, derive(Debug, PartialEq, Clone, Default))]
+pub struct OwnedBounded {
+    pub codes: ArrayVec<u8, 3>,
+    pub name: ArrayString<4>,
 }
 
 /// A byte list that starts mid-byte, at the end: an empty one writes its length only, no alignment (SW-81).

@@ -14975,6 +14975,9 @@ check it.</p>
 highest sequence number, wherever it is. A cut write leaves an item that fails its <abbr title="cyclic redundancy check">CRC</abbr>. The store skips it a word at
 a time, and the item before it stays current. The figure of <a href="../settings_records/#going-around-the-pages">What the store writes</a>
 shows such a cut item at the end of page 2.</p>
+<p>The next item goes after the space that the header of the last one claims, also when that item was cut. Reading the
+flash alone can't tell where the free space starts: a word programmed with all ones reads like an erased one. The
+STM32G0 refuses to program it again, and on flash without <abbr title="error-correcting code">ECC</abbr> it can be the end of a record.</p>
 <p>Every page carries a sequence number in a header with its own <abbr title="cyclic redundancy check">CRC</abbr>, which says which page is current. A cut header
 write leaves a page that is not used, and that is erased again before it is.</p>
 <p>An erase is the dangerous step, because it destroys records. The store never erases a page that holds a current
@@ -14991,6 +14994,7 @@ guarantees above, and cut again while the store recovers. They do this for three
 <li>like the STM32H7: words of 32 bytes with <abbr title="error-correcting code">ECC</abbr>;</li>
 <li>like the STM32F4: words of 4 bytes, sectors of 16 KiB.</li>
 </ul>
+<p>The tests in <code>ww_settings/tests/store.rs</code> also cut a write between any two of its words.</p>
 <p>The simulated erase clears its bytes front to back, back to front, or at random, since a datasheet doesn't promise an
 order. <code>just test-power-cut</code> runs every step in a release build, except on the large STM32F4-like sectors, which it
 samples. <code>just test</code> runs a sample everywhere: the first and last 16 steps of each write and every 11<sup>th</sup>.</p>
@@ -15104,7 +15108,7 @@ sector erase doesn't promise.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797158867">wire_weaver 0.8.0 · 2269dac · built 2026-12-13 10:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797197637">wire_weaver 0.8.0 · 31a9fe1 · built 2026-12-13 21:33 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -40,6 +40,32 @@ The bound is checked in these ways:
 - **Visible in [[introspection]].** `ww_self` describes it as `Type::MaxLen { max_len, ty }`, so the [[dynamic client]] and
   the Python module check the bound too. Python raises `ValueError`.
 
+## Owned lists and strings without an allocator: `ArrayVec<T, N>` and `ArrayString<N>`
+
+A `RefVec` or a `&str` borrows from the buffer it was read from, and a `Vec` or a `String` needs an allocator. Some
+values must outlive the buffer on a device without an allocator, such as a keymap kept in RAM. For these,
+`shrink_wrap::ArrayVec<T, N>` holds up to `N` items inline, and `shrink_wrap::ArrayString<N>` holds up to `N` bytes of
+text. Both are in the prelude.
+
+```rust
+--8<-- "tests/array_vec_api/src/lib.rs:array_vec_struct"
+```
+
+An `ArrayVec<T, N>` has the bytes of a `MaxLen<Vec<T>, N>`, and an `ArrayString<N>` the bytes of a
+`MaxLen<String, N>`. The API model, snapshots, the evolution check, the [[dynamic client]], and Python see them as
+these types, so the checks above apply unchanged. Reading more than `N` items fails with `Error::MaxLenExceeded`. A
+struct whose fields are `ArrayVec` and `ArrayString` has no lifetime, so generated code names it as `Layer`, not
+`Layer<'i>`, on both ends.
+
+In a trait, `ArrayVec` can also be an argument, a return value, or a property type:
+
+```rust
+--8<-- "tests/array_vec_api/src/lib.rs:array_vec_trait"
+```
+
+A [[handler]] of a `no_alloc` [[server]] then takes and returns the zero-copy form, `MaxLen<RefVec<'_, Key>, 4>`, and a
+[[client]] on a host uses `MaxLen<Vec<Key>, 4>`. The bytes are the same.
+
 `MaxLen` bounds the length of one value. The number of [[resources]] in a resource [[array]], such as `stream!(adc[]: u16)`,
 is a different thing, see [arrays](../api/arrays.md).
 

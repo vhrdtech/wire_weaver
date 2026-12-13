@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `shrink_wrap::ArrayVec<T, N>` in APIs: snapshots, the evolution check, servers, clients and Python (EVO-103); see `wire_weaver_core`, `ww_self`.
 - Every program built on `wire_weaver_client` reaches a device another program's hub holds, by default (CLT-39); see `wire_weaver_client`.
 - A program that hosts the hub with `ww_hub` links no TLS stack and no bundled C (SRV-28, EVO-80); see `ww_hub`, `ww_snapshots`.
 - Lengths and bounds take a typed const, `{ MAX_LEN.get() as usize }` of a `Bytes<u16>` (API-75); see `wire_weaver_core`.

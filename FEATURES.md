@@ -1838,6 +1838,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   snapshots directory](docs/evolution/snapshots.md#the-index-of-a-snapshots-directory), tests `wire_weaver_core`
   `introspect`, `wire_weaver_evolution` `a_hand_copied_snapshot_fails_the_check_until_saved`,
   `every_snapshot_directory_has_a_current_index`.
+- ✅ **EVO-103 `shrink_wrap::ArrayVec<T, N>` in APIs** — The crate walker reads `ArrayVec<T, N>` as a
+  `MaxLen<Vec<T>, N>`, the same bytes, as it reads `ArrayString<N>` as a `MaxLen<String, N>`: snapshots, `ww api
+  check`, generated servers and clients, the dynamic client, and Python take it, and more than `N` items fail to read
+  with `MaxLenExceeded`. A struct or enum declared without a lifetime is named without one in generated code, also
+  when its fields are `ArrayVec` or `ArrayString`. [Owned lists and strings without an
+  allocator](docs/advanced/bounded_values.md#owned-lists-and-strings-without-an-allocator-arrayvect-n-and-arraystringn),
+  `tests/array_vec`, conformance cases `array_vec.*`, `struct.owned_bounded`.
 - ✅ **EVO-99 Settings records stored only on a stable wire line** — `#[derive(Settings)]` reads the wire version
   from the `Cargo.toml` of the crate it compiles in and refuses at compile time a group whose crate is on the design
   line `w0` or declares no wire version; the error names the crate, its version and its wire version, and points at

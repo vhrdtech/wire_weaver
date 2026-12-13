@@ -516,8 +516,8 @@ impl Resolver {
         self.read_errors.locked().clear();
     }
 
-    /// The snapshot of `version` in every source that has one, in chain order; only the first with `first`. A hit
-    /// in a source after the cache is copied into the cache.
+    /// The snapshot of `version` in every source that has one, in chain order; only the first with `first`, which is
+    /// copied into the cache when its source is after it.
     fn every_snapshot(
         &self,
         version: &FullVersionOwned,
@@ -547,7 +547,7 @@ impl Resolver {
                     for crate_dir in self.cargo_dirs(index, scan, version) {
                         let dir = Dir::of_crate(&crate_dir);
                         if let Some(snapshot) = self.read_snapshot(&dir, version) {
-                            if past_cache {
+                            if first && past_cache {
                                 self.store(&dir);
                             }
                             found.push((Origin::Cargo(crate_dir), snapshot.bundle));
@@ -601,10 +601,10 @@ impl Resolver {
         }
     }
 
-    /// Copies a crate's snapshots found outside the cache into it, so the next process finds them there.
+    /// Adds a crate's snapshots found outside the cache to it, so the next process finds them there.
     fn store(&self, from: &Dir) {
         let Some(cache) = self.cache() else { return };
-        match cache::store_crate(cache, from) {
+        match cache::add_crate(cache, from) {
             Ok(stored) => {
                 for (path, why) in &stored.refused {
                     warn!("{}: {why}", path.display());
@@ -870,7 +870,9 @@ impl std::fmt::Debug for Resolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shrink_wrap::ElementSize;
     use std::fs;
+    use ww_self::{FieldOwned, FieldsOwned, ItemStructOwned, TypeLocationOwned, TypeOwned};
     use ww_version::VersionOwned;
 
     fn bundle_of(crate_id: &str, trait_name: &str) -> ApiBundleOwned {
@@ -1114,6 +1116,128 @@ mod tests {
         let next = Resolver::new().with_cache(&cache_root);
         assert_eq!(next.snapshot(&version).unwrap().root.trait_name, "Fetched");
         assert_eq!(next.origin(&version), Some(Origin::Cache));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A crate in a git checkout of `home` with the snapshots of `bundles`, the first one's version its own.
+    fn checkout(home: &Path, rev: &str, bundles: &[&ApiBundleOwned]) {
+        let name = &bundles[0].ext_crates[0].crate_id;
+        let crate_dir = home.join("git/checkouts/deps-1234").join(rev).join(name);
+        fs::create_dir_all(&crate_dir).unwrap();
+        fs::write(
+            crate_dir.join("Cargo.toml"),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"{}\"\n",
+                file::triplet(&bundles[0].ext_crates[0].version)
+            ),
+        )
+        .unwrap();
+        for bundle in bundles {
+            write_snapshot(&crate_dir, bundle);
+        }
+    }
+
+    fn scan(home: &Path) -> CargoScan {
+        CargoScan {
+            workspace: None,
+            cargo_home: Some(home.to_path_buf()),
+            unlocked: true,
+        }
+    }
+
+    /// `struct <name> { field: <ty> }` of the bundle's first crate.
+    fn struct_of(name: &str, field: &str, ty: TypeOwned) -> TypeLocationOwned {
+        TypeLocationOwned::InLine {
+            ty: TypeOwned::Struct(ItemStructOwned {
+                instance_of: None,
+                size: ElementSize::Unsized,
+                crate_idx: 0.into(),
+                docs: vec![],
+                ident: name.to_owned(),
+                path: None,
+                generics: vec![],
+                fields: FieldsOwned::Named(vec![FieldOwned {
+                    docs: vec![],
+                    ident: Some(field.to_owned()),
+                    default: None,
+                    since: None,
+                    ty,
+                    slot: None,
+                    series_opaque: false,
+                }]),
+                sparse: false,
+                extra: None,
+            }),
+            crate_idx: 0.into(),
+        }
+    }
+
+    /// The crate `dep` with `struct Dep { <field>: bool }`.
+    fn dep_with(field: &str) -> ApiBundleOwned {
+        let mut dep = bundle_of("dep", "Root");
+        dep.types = vec![struct_of("Dep", field, TypeOwned::Bool)];
+        dep
+    }
+
+    /// A lookup by signature reads every checkout of the crate, other revisions of the version included: none
+    /// replaces the snapshot the cache has, or hosts would compute other signatures from then on.
+    #[test]
+    fn a_lookup_by_signature_leaves_the_cached_snapshot() {
+        let root = scratch("by_signature_cache");
+        let home = root.join("cargo_home");
+        let (cached, other) = (dep_with("cached"), dep_with("other"));
+        checkout(&home, "fffffff", &[&other]);
+        let cache = cache::snapshots_dir(&root.join("wire_weaver"));
+        fs::create_dir_all(cache.path()).unwrap();
+        let version = cached.ext_crates[0].clone();
+        let file = cache.file_path(&version);
+        fs::write(&file, file::render_ron(&cached).unwrap()).unwrap();
+        let before = fs::read(&file).unwrap();
+
+        let resolver = Resolver::new()
+            .with_cache(&root.join("wire_weaver"))
+            .with_cargo_scan(scan(&home));
+        let unknown = resolver.by_signature(Kind::Type, &version, "Dep", &[7; 16]);
+        assert!(unknown.unwrap().is_none());
+        let reference = signature::type_signatures(&other, 0, &signature::no_resolve)
+            .unwrap()
+            .reference(true);
+        let found = resolver.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(found.unwrap().is_some(), "found in the checkout");
+        assert!(
+            fs::read(&file).unwrap() == before,
+            "the cached file changed"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A crate copied into the cache for one of its versions leaves the other versions the cache has.
+    #[test]
+    fn a_crate_copied_into_the_cache_replaces_no_other_version() {
+        let root = scratch("copy_cache");
+        let home = root.join("cargo_home");
+        let wanted = {
+            let mut bundle = dep_with("wanted");
+            bundle.ext_crates[0].version = VersionOwned::new(0, 2, 0);
+            bundle
+        };
+        let (cached, other) = (dep_with("cached"), dep_with("other"));
+        checkout(&home, "fffffff", &[&wanted, &other]);
+        let cache = cache::snapshots_dir(&root.join("wire_weaver"));
+        fs::create_dir_all(cache.path()).unwrap();
+        let file = cache.file_path(&cached.ext_crates[0]);
+        fs::write(&file, file::render_ron(&cached).unwrap()).unwrap();
+        let before = fs::read(&file).unwrap();
+
+        let resolver = Resolver::new()
+            .with_cache(&root.join("wire_weaver"))
+            .with_cargo_scan(scan(&home));
+        assert!(resolver.snapshot(&wanted.ext_crates[0]).is_some());
+        assert!(cache.file_path(&wanted.ext_crates[0]).is_file());
+        assert!(
+            fs::read(&file).unwrap() == before,
+            "the cached file changed"
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 

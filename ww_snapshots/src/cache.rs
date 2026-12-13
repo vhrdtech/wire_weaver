@@ -12,8 +12,9 @@
 //! ```
 //!
 //! `snapshots/` is filled by codegen (the snapshots it skipped against), `ww api save` (the crate's own), `ww api
-//! cache` (every snapshot under a path) and a fetch that passed the checks. Every write is a whole file renamed into
-//! place, so a reader never sees a partial one; a file with the same bytes is left alone. What is read from here is
+//! cache` (every snapshot under a path) and a fetch that passed the checks. A lookup that finds a crate in a source
+//! after the cache adds what the cache lacks and replaces no readable snapshot. Every write is a whole file renamed
+//! into place, so a reader never sees a partial one; a file with the same bytes is left alone. What is read from here is
 //! untrusted and goes through the same checks as any other file ([crate::file]).
 
 use crate::dir::Dir;
@@ -71,6 +72,17 @@ pub fn store_snapshot(dir: &Dir, snapshot: &Snapshot) -> Result<bool> {
     )
 }
 
+/// Stores a checked snapshot a lookup found outside the cache, unless the cache has one of that crate version already.
+/// An unpublished crate has many revisions under one version: which of them the cache holds is for the builds that
+/// use it to say ([store_crate]), not for a lookup that passed another one. A file that can't be read (damaged, or of
+/// an older model format) is replaced.
+pub(crate) fn add_snapshot(cache: &Dir, snapshot: &Snapshot) -> Result<bool> {
+    if matches!(cache.snapshot(snapshot.version()), Ok(Some(_))) {
+        return Ok(false);
+    }
+    store_snapshot(cache, snapshot)
+}
+
 /// What [store_crate] did.
 #[derive(Debug, Default)]
 pub struct Stored {
@@ -85,8 +97,23 @@ pub struct Stored {
 }
 
 /// Copies every whole-crate snapshot of `from` (a crate's `api_snapshots/` or any directory in that layout) and the
-/// definitions in its `superseded/` and the bundles in its `bundles/` into `into`, each read and checked first.
+/// definitions in its `superseded/` and the bundles in its `bundles/` into `into`, each read and checked first. A
+/// snapshot replaces the one `into` has of that crate version: the last build decides.
 pub fn store_crate(into: &Dir, from: &Dir) -> Result<Stored> {
+    copy_crate(into, from, store_snapshot)
+}
+
+/// As [store_crate], for a crate a lookup found: a snapshot `cache` has already stays ([add_snapshot]).
+pub(crate) fn add_crate(cache: &Dir, from: &Dir) -> Result<Stored> {
+    copy_crate(cache, from, add_snapshot)
+}
+
+/// Copies the snapshots of `from` with `store`, and everything named by its content.
+fn copy_crate(
+    into: &Dir,
+    from: &Dir,
+    store: fn(&Dir, &Snapshot) -> Result<bool>,
+) -> Result<Stored> {
     let mut stored = Stored::default();
     for (version, path) in from.files()? {
         if same_bytes(&path, &into.file_path(&version)) {
@@ -94,7 +121,7 @@ pub fn store_crate(into: &Dir, from: &Dir) -> Result<Stored> {
         }
         match file::read(&path) {
             Ok(snapshot) => {
-                if store_snapshot(into, &snapshot)? {
+                if store(into, &snapshot)? {
                     stored.snapshots.push(version);
                 }
             }

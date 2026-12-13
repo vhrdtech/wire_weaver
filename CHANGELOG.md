@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A lookup by signature no longer replaces a cached snapshot with another revision of its crate (EVO-80); see `ww_snapshots`.
+
 ## [0.8.0] - 2026-12-13
 
 - `ww_connect_cli`: a device's command line asks which of several devices is meant, and times each connect phase (TOOL-42); see `ww_connect_cli`.

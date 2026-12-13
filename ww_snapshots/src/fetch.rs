@@ -230,10 +230,10 @@ impl Fetched {
             .cloned()
     }
 
-    /// Stores every file into the cache; a failure is named in the log, the files stay usable in this process.
+    /// Adds every file the cache lacks to it; a failure is named in the log, the files stay usable in this process.
     fn store(&self, cache: &Dir) {
         for snapshot in &self.snapshots {
-            if let Err(e) = cache::store_snapshot(cache, snapshot) {
+            if let Err(e) = cache::add_snapshot(cache, snapshot) {
                 warn!("storing a fetched snapshot: {e:#}");
             }
         }
@@ -498,6 +498,37 @@ mod tests {
         let mut gz = GzEncoder::new(Vec::new(), flate2::Compression::fast());
         gz.write_all(&tar).unwrap();
         gz.finish().unwrap()
+    }
+
+    /// A fetched archive has every version of its crate: the snapshots the cache has already stay.
+    #[test]
+    fn a_fetch_replaces_no_cached_snapshot() {
+        let root =
+            std::env::temp_dir().join(format!("ww_snapshots_fetch_test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let cache = cache::snapshots_dir(&root);
+        let snapshot = |docs: &str, version| {
+            let mut bundle = bundle_of("dep", version);
+            bundle.root.docs = vec![docs.to_owned()];
+            file::parse(&file::render_ron(&bundle).unwrap()).unwrap()
+        };
+        let cached = snapshot("cached", VersionOwned::new(0, 1, 0));
+        cache::store_snapshot(&cache, &cached).unwrap();
+        let wanted = snapshot("fetched", VersionOwned::new(0, 2, 0));
+        Fetched {
+            snapshots: vec![
+                snapshot("fetched", VersionOwned::new(0, 1, 0)),
+                wanted.clone(),
+            ],
+            superseded: vec![],
+            bundles: vec![],
+        }
+        .store(&cache);
+        for expected in [&cached, &wanted] {
+            let stored = cache.snapshot(expected.version()).unwrap().unwrap();
+            assert_eq!(stored.text, expected.text);
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

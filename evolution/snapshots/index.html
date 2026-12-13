@@ -15335,7 +15335,8 @@ source that has it wins.</p>
    as a checkout of <code>ww_stdlib</code> or a product's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crates</a>.</li>
 <li><strong>Cargo's sources on this machine.</strong> First comes the workspace that a <code>Cargo.lock</code> above the current
    directory names, with its members and <code>[patch]</code>es. Then come the registry crates and git checkouts that Cargo
-   fetched under <code>CARGO_HOME</code>. <code>ww_snapshots</code> copies a hit into the cache.</li>
+   fetched under <code>CARGO_HOME</code>. <code>ww_snapshots</code> adds a hit to the cache, and
+   replaces no snapshot the cache has.</li>
 <li><strong>A fetch.</strong> The crate's <code>.crate</code> archive from crates.io, else an archive of the GitHub repository
    <code>~/.wire_weaver/sources.toml</code> names for the crate. Only hosts fetch; the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> never does. A miss is
    remembered for a day. A program built on <code>wire_weaver_client</code> fetches only with its <code>snapshot_fetch</code> feature,
@@ -15366,6 +15367,8 @@ its old signature. <code>ww api save</code> keeps the <a aria-describedby="vz-ca
 and every source of the chain carries that directory along. The resolver looks there by signature, then in the
 <a href="../../nomicon/model_cache/">definition cache</a> of the host, then in the same version's snapshot in the other sources. See
 <a href="../../nomicon/checker_dependency_changes/#superseded-definitions-evo-68">superseded definitions</a>.</p>
+<p>A snapshot names the definitions of its dependencies by signature too, and the resolver follows those signatures. It
+finds a definition even when only the snapshot of a dependency is of another revision.</p>
 <h2 id="device-bundles">Device bundles<a class="headerlink" href="#device-bundles" title="Permanent link">&para;</a></h2>
 <p>The same chain finds the introspection data of a device that does not send it, by API hash. Each source keeps these
 bundles in a <code>bundles/</code> directory beside its snapshots: a crate in <code>api_snapshots/bundles/</code>, the cache in
@@ -15533,7 +15536,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797111789">wire_weaver 0.8.0 · 50d98c8 · built 2026-12-12 21:43 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797147349">wire_weaver 0.8.0 · e825e45 · built 2026-12-13 07:35 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-14
+
 - Counted and reliable streams open and resume by path, with positions, locally and from a client (CLT-88); see `wire_weaver`.
 
 ## [0.8.1] - 2026-12-14

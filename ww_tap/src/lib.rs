@@ -16,6 +16,11 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use wire_weaver::prelude::*;
+use wire_weaver::ww_version::WireVersion;
+
+/// The wire version of this crate's types, the line its `Cargo.toml` declares: what a producer of tracks of the tap
+/// states for them (`ww_tape` refuses a track whose crate states none).
+pub const WIRE: WireVersion = wire_weaver::ww_api::wire_version!();
 
 /// Direction, from the side that taps ([Session::side]): Tx is what it sends.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -422,6 +427,13 @@ mod tests {
         assert_eq!(v.version.major.0, n(env!("CARGO_PKG_VERSION_MAJOR")));
         assert_eq!(v.version.minor.0, n(env!("CARGO_PKG_VERSION_MINOR")));
         assert_eq!(v.version.patch.0, n(env!("CARGO_PKG_VERSION_PATCH")));
+    }
+
+    /// The constant is the line `Cargo.toml` declares, and a stable one: a tape may store the tap's records.
+    #[test]
+    fn wire_is_the_declared_stable_line() {
+        assert_eq!(WIRE, WireVersion::new(1, 0));
+        assert!(!WIRE.is_design_line());
     }
 
     #[test]

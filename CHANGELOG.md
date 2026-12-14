@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-14
+
 - A settings record ending in `0xff` bytes is no longer overwritten by the next write (STD-32); see `ww_settings`.
 - `shrink_wrap::ArrayVec<T, N>` in APIs: snapshots, the evolution check, servers, clients and Python (EVO-103); see `wire_weaver_core`, `ww_self`.
 - `ww_tap::WIRE`: the wire version of the tap's types, so tracks of a link capture state it for `ww_tape` 0.30 (TR-14); see `ww_tap`.

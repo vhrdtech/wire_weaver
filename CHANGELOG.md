@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-15
+
 - A count with a named unit writes as text with it (`"3 sample"`), so strict units reads back what it writes (INT-28); see `ww_json`.
 
 ## [0.9.0] - 2026-12-14

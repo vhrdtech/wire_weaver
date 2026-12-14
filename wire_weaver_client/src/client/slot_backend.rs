@@ -3,9 +3,10 @@
 //! mounts. Requests by path go out as raw calls, reads, writes, stream opens and sinks of the Commander.
 
 use crate::client::keyed::as_ref;
-use crate::client::prepared_stream_open::RawOpenResult;
+use crate::client::positioned::Second;
+use crate::client::prepared_stream_open::{PreparedStreamOpen, RawOpenResult, StreamHandle};
 use crate::client::sink::byte_units;
-use crate::{Commander, ConnectionState, Error, MountView, Stream};
+use crate::{Commander, ConnectionState, Error, MountView, PositionedStream, Stream};
 use futures_lite::StreamExt;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -175,23 +176,46 @@ async fn request(
             PathAnswer::Bytes(Vec::new())
         }
         PathOp::Open(args) => {
-            let fallible = plain_stream_fallible(cmd, path)?;
-            let mut open = cmd
-                .prepare_stream_open::<RawOpenResult, Stream<TailBytesOwned>>(at, None, Ok(args))
-                .with_call_context(cx);
-            open.raw_fallible = fallible;
-            let (opened, stream) = open.call().await?;
-            if fallible && BufReader::new(&opened.0).read_bool() != Ok(true) {
-                return Ok(PathAnswer::Bytes(opened.0));
+            let (delivery, fallible) = match stream_at(cmd, path)? {
+                Some(at) => (at.positioned, at.fallible),
+                None => (None, false),
+            };
+            match delivery {
+                None => {
+                    let open = cmd.prepare_stream_open(at, None, Ok(args));
+                    match open_raw::<Stream<TailBytesOwned>>(open, cx, fallible).await? {
+                        Ok((opened, stream)) => PathAnswer::Stream {
+                            opened,
+                            items: Box::pin(
+                                stream
+                                    .into_item_stream()
+                                    .map(|item| item.map(|bytes| bytes.0)),
+                            ),
+                        },
+                        Err(refused) => PathAnswer::Bytes(refused),
+                    }
+                }
+                Some(delivery) => {
+                    let open = cmd.prepare_stream_open(at, Some(delivery), Ok(args));
+                    match open_raw(open, cx, fallible).await? {
+                        Ok((opened, stream)) => positioned(opened, stream),
+                        Err(refused) => PathAnswer::Bytes(refused),
+                    }
+                }
             }
-            PathAnswer::Stream {
-                opened: opened.0,
-                items: Box::pin(
-                    stream
-                        .into_item_stream()
-                        .map(|item| item.map(|bytes| bytes.0)),
-                ),
-            }
+        }
+        PathOp::Resume(cursor) => {
+            let Some(delivery) = stream_at(cmd, path)?.and_then(|at| at.positioned) else {
+                return Err(call::Error::unimplemented(format!(
+                    "the item at the path {path:?} isn't known as a counted or reliable stream, so it isn't resumed"
+                )));
+            };
+            let stream = cmd
+                .prepare_stream_resume::<TailBytesOwned, Second>(at, delivery, cursor.into())
+                .with_call_context(cx)
+                .call()
+                .await?;
+            positioned(Vec::new(), stream)
         }
         PathOp::Sink(items) => {
             sink(cmd, at, path, items).await?;
@@ -241,28 +265,70 @@ fn is_bytes(api: Option<&ApiBundleOwned>, ty: &TypeOwned) -> bool {
     api.is_some_and(|api| ty.is_byte_slice(api).unwrap_or(false))
 }
 
-/// Whether the plain stream at `path` has a stream function returning a `Result`, whose `Err` leaves it closed;
-/// `false` when the API isn't known. Counted and reliable streams are refused: their items come with positions.
-fn plain_stream_fallible(cmd: &Commander, path: &[u32]) -> Result<bool, call::Error> {
+/// Opens a stream with its function's result as sent: the result's bytes and the stream, or the bytes of the `Err`
+/// that left it closed (`fallible`: the function returns a `Result`).
+async fn open_raw<S: StreamHandle>(
+    open: PreparedStreamOpen<RawOpenResult, S>,
+    cx: &CallContext,
+    fallible: bool,
+) -> Result<Result<(Vec<u8>, S), Vec<u8>>, call::Error> {
+    let mut open = open.with_call_context(cx);
+    open.raw_fallible = fallible;
+    let (opened, stream) = open.call().await?;
+    if fallible && BufReader::new(&opened.0).read_bool() != Ok(true) {
+        return Ok(Err(opened.0));
+    }
+    Ok(Ok((opened.0, stream)))
+}
+
+/// The answer of an opened or resumed counted or reliable stream.
+fn positioned(opened: Vec<u8>, stream: PositionedStream<TailBytesOwned>) -> PathAnswer {
+    let items = stream
+        .into_item_stream()
+        .map(|item| item.and_then(|item| item.try_map(|bytes| Ok(bytes.0))));
+    PathAnswer::Positioned {
+        opened,
+        items: Box::pin(items),
+    }
+}
+
+/// What opening a stream by path needs of its item in the API's model.
+struct StreamAt {
+    /// The delivery of a counted or reliable stream, `None` for a plain one.
+    positioned: Option<Delivery>,
+    /// Its stream function returns a `Result`, whose `Err` leaves it closed.
+    fallible: bool,
+}
+
+/// The stream at `path`; `None` when the API isn't known or has no stream there. A batched counted or reliable
+/// stream is refused: its events hold batches, not items.
+fn stream_at(cmd: &Commander, path: &[u32]) -> Result<Option<StreamAt>, call::Error> {
     let Some(api) = cmd.api() else {
-        return Ok(false);
+        return Ok(None);
     };
     let Some(item) = item_at(&api, path) else {
-        return Ok(false);
+        return Ok(None);
     };
-    if item.kind.delivery().is_some_and(|d| d != Delivery::Plain) {
-        // TODO(CLT-88): counted and reliable streams by path, with their positions
+    let Some(stream) = item.kind.as_stream_fn() else {
+        return Ok(None);
+    };
+    let positioned = match stream.delivery {
+        Delivery::Plain => None,
+        delivery @ (Delivery::Counted | Delivery::Reliable) => Some(delivery),
+    };
+    if positioned.is_some() && stream.batched.is_some() {
+        // TODO(CLT-89): batched streams by path, item by item
         return Err(call::Error::unimplemented(format!(
-            "`{}` is a counted or reliable stream, which a request by path doesn't open",
+            "`{}` is a batched stream, which a request by path doesn't open",
             item.ident
         )));
     }
-    let ApiItemKindOwned::StreamFn {
-        return_ty: Some(ty),
-        ..
-    } = &item.kind
-    else {
-        return Ok(false);
-    };
-    Ok(matches!(ty.get_in_line(&api), Ok(TypeOwned::Result { .. })))
+    let fallible = matches!(
+        stream.return_ty.map(|ty| ty.get_in_line(&api)),
+        Some(Ok(TypeOwned::Result { .. }))
+    );
+    Ok(Some(StreamAt {
+        positioned,
+        fallible,
+    }))
 }

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Counted and reliable streams open and resume by path, with positions, locally and from a client (CLT-88); see `wire_weaver`.
+
 ## [0.8.1] - 2026-12-14
 
 - A settings record ending in `0xff` bytes is no longer overwritten by the next write (STD-32); see `ww_settings`.

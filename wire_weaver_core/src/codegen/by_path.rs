@@ -7,8 +7,8 @@
 //! Every level reached gets a function `__<root>_by_path_<n>`, generic over its trait's implementor, and a module
 //! with the structs of its methods' arguments, the same ones a server decodes. A sink takes its items as their
 //! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view.
-//! Counted and reliable streams (CLT-88) and batched streams (CLT-89) answer `Unimplemented`, as do observing and
-//! the presence changes of a slot, which have no path operation.
+//! A counted or reliable stream opens with its items' positions and resumes from a cursor (CLT-88). Batched streams
+//! (CLT-89) answer `Unimplemented`, as do observing and the presence changes of a slot, which have no path operation.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::{args_struct_ident, args_structs};
 use crate::codegen::local_trait::{
@@ -82,7 +82,7 @@ pub(crate) fn gen_by_path(
     let root_fn = fn_name(0);
     let doc = format!(
         " Any implementor of [{root}] reached by path with the bytes of arguments and values (CLT-90): methods, \
-         property reads and writes, plain streams, sinks, valid indices, `keyed!` companions and requests into mount slots, \
+         property reads and writes, streams, sinks, valid indices, `keyed!` companions and requests into mount slots, \
          as `wire_weaver::by_path::ByPath`. Wrap an `Authorized` implementor to have the hook asked."
     );
     ts.extend(quote! {
@@ -351,8 +351,8 @@ impl Gen<'_> {
             }
             ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
                 let stream = item.kind.as_stream_fn().expect("a stream");
-                // positions (CLT-88) and batches (CLT-89) have no place in a `PathAnswer`
-                if stream.delivery != Delivery::Plain || stream.batched.is_some() {
+                // batches (CLT-89) have no place in a `PathAnswer`
+                if stream.batched.is_some() {
                     return Ok(None);
                 }
                 let Some(f) = self.fn_of(item, LocalFnKind::Stream) else {
@@ -362,6 +362,18 @@ impl Gen<'_> {
                 let (decode, names) = self.args(item, f, stream.args);
                 let call =
                     quote! { #trait_path::#ident(ww_level, cx, #(#index,)* #(#names),*).await? };
+                // a counted or reliable stream's items come with positions
+                let (variant, encode): (_, fn(TokenStream) -> TokenStream) = match stream.delivery {
+                    Delivery::Plain => (
+                        quote! { PathAnswer::Stream },
+                        |items| quote! { bp::encode_items(#items, ::core::convert::identity) },
+                    ),
+                    Delivery::Counted | Delivery::Reliable => (
+                        quote! { PathAnswer::Positioned },
+                        |items| quote! { bp::encode_positioned(#items) },
+                    ),
+                };
+                let items = encode(quote! { items });
                 let answer = match stream.return_ty.map(|t| t.get_in_line(api_bundle)) {
                     Some(Ok(TypeOwned::Result { ok_ty, err_ty })) => {
                         let ok_ty =
@@ -370,21 +382,31 @@ impl Gen<'_> {
                             ty_def(api_bundle, err_ty, true, TyPos::Arg).expect("the trait has it");
                         quote! {
                             match #call {
-                                Ok((opened, items)) => PathAnswer::Stream {
+                                Ok((opened, items)) => #variant {
                                     opened: bp::encode(&Result::<#ok_ty, #err_ty>::Ok(opened))?,
-                                    items: bp::encode_items(items, ::core::convert::identity),
+                                    items: #items,
                                 },
                                 Err(e) => PathAnswer::Bytes(bp::encode(&Result::<#ok_ty, #err_ty>::Err(e))?),
                             }
                         }
                     }
-                    _ => quote! {
-                        PathAnswer::Stream {
-                            opened: ::std::vec::Vec::new(),
-                            items: bp::encode_items(#call, ::core::convert::identity),
-                        }
-                    },
+                    _ => {
+                        let items = encode(call);
+                        quote! { #variant { opened: ::std::vec::Vec::new(), items: #items } }
+                    }
                 };
+                let resume = self.fn_of(item, LocalFnKind::StreamResume).map(|f| {
+                    let ident = &f.ident;
+                    let items = encode(
+                        quote! { #trait_path::#ident(ww_level, cx, #(#index,)* cursor).await? },
+                    );
+                    quote! {
+                        PathOp::Resume(cursor) => {
+                            bp::ends(path, rest)?;
+                            Ok(#variant { opened: ::std::vec::Vec::new(), items: #items })
+                        }
+                    }
+                });
                 quote! {
                     #valid
                     #split
@@ -394,6 +416,7 @@ impl Gen<'_> {
                             #decode
                             Ok(#answer)
                         }
+                        #resume
                         op => Err(bp::not_done(&op, path)),
                     }
                 }

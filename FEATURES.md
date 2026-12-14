@@ -1071,7 +1071,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`by_path::ByPath`). `mounts!` arrays get `<array>_valid_indices`, the keyed functions and `<array>_by`. Backends:
   a `Commander`, the client's `MountView`, and `MountCell`, which a program fills and empties. Behind `Authorized` the
   view asks the hook with the mounted API's items and effects, as SRV-79's front does. Counted and reliable streams by
-  path are CLT-88, slot handlers of `serve_trait` SRV-96. Pointers:
+  path came with CLT-88; slot handlers of `serve_trait` are SRV-96. Pointers:
   [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/mounts` (`local_trait`).
 - ✅ **CLT-94 A device chosen by its API** · `v0.5` — A generated client takes only a USB device that reports its API,
   whatever else has the same VID:PID. Several matches are `Error::AmbiguousDeviceChoice` with each device once, and
@@ -1081,11 +1081,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   multi-request's items print a typed detail's doc line, decoded with the device bundle's (or a mounted bundle's)
   detail type; `wire_weaver::call::CallError` carries the rendered text (`CommonCall`). `ww api tree` names the
   type, Python's `RemoteError.common` holds the value. Pointers: `tests/common_detail`.
-- 📋 **CLT-88 Counted and reliable streams by path** — `ByPath` opens plain streams only; a counted or reliable one
-  is refused `Unimplemented`. Done looks like `PathOp::Open` answering positions and a resume cursor, as
-  `PositionedStream` has them, for mount slot views and the dispatch by path.
+- ✅ **CLT-88 Counted and reliable streams by path** — `PathOp::Open` of a counted or reliable stream answers
+  `PathAnswer::Positioned`: the session, values at their positions and gaps, values as bytes. `PathOp::Resume` and
+  `SlotView::resume` continue it from a cursor. The same from `PlantByPath`, a `Commander` and a mount slot's view;
+  batched streams are CLT-89. Pointers: [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/serve_trait`
+  (`feed_tests`).
 - ✅ **CLT-90 Local trait by path with bytes** — The API crate of a root trait `Plant` gets `PlantByPath<T>`, a
-  `by_path::ByPath` over any implementor, `Authorized` included: methods, property reads and writes, plain streams,
+  `by_path::ByPath` over any implementor, `Authorized` included: methods, property reads and writes, streams,
   sinks (each item as its bytes), valid indices, `keyed!` companions and requests into mount slots, with the bytes
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:

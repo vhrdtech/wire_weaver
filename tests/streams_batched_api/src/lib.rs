@@ -83,7 +83,7 @@ mod local {
     wire_weaver::ww_codegen!(crate::StreamsBatched, local_trait = "Batched",);
 }
 #[cfg(feature = "local")]
-pub use local::{Batched, BatchedDyn};
+pub use local::{Batched, BatchedByPath, BatchedDyn};
 
 /// The batched streams in an optional trait (API-54): a server leaving it out has no polled streams to send for.
 #[ww_api_root]

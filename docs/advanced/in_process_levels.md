@@ -97,11 +97,11 @@ about the slot:
 | `presence(cx)` | whether a backend is mounted, and which API it serves |
 | `presence_changes(cx)` | an `ItemStream` of the presence now and after each change |
 | `api(cx)` | the mounted API's model, `None` while nothing is mounted or the model is unknown |
-| `request(cx, path, op)` | a call, read, write, stream open, or sink at `path` in the mounted API |
+| `request(cx, path, op)` | a call, read, write, stream open or resume, or sink at `path` in the mounted API |
 
 Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
-the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, `open`, and
-`sink` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
+the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, `open`,
+`resume`, and `sink` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the TV process mounts:
 
 ```rust
@@ -135,8 +135,10 @@ The program mounts a backend whenever it has one, and the view follows:
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_mount"
 ```
 
-A request by path opens only plain streams. Counted and reliable streams are refused with `ErrorKind::Unimplemented`,
-because their items come with positions. A server that serves a trait ([Serving a trait](serve_trait.md)) leaves a
+`open` answers a plain stream's items as `PathAnswer::Stream`. A [[counted stream]] or a [[reliable stream]] answers
+`PathAnswer::Positioned`. Its items are the `Positioned` items of the typed call, with their values as bytes. The
+session comes first, then values at their positions and gaps. `resume(cx, path, cursor)` continues such a stream from a
+[[cursor]]. Batched streams are refused with `ErrorKind::Unimplemented`. A server that serves a trait ([Serving a trait](serve_trait.md)) leaves a
 slot's handlers, `get_<slot>_presence` and `<slot>_request`, to the program.
 
 ## The whole API by path
@@ -160,6 +162,8 @@ and encodes the answer as the wire carries it:
 | a property, `PathOp::Read` | its value |
 | a property, `PathOp::Write` | empty; `Result<(), E>` for a property with an error type `E` |
 | a plain stream, `PathOp::Open` | its items, and its stream function's result as `opened` (an `Err` as plain bytes) |
+| a counted or reliable stream, `PathOp::Open` | the same, with each item's position, as `PathAnswer::Positioned` |
+| a counted or reliable stream, `PathOp::Resume` | its items from the cursor on, with their positions; `opened` is empty |
 | a sink, `PathOp::Sink` | empty, once the sink closed; each item is its bytes, a byte slice's item the bytes themselves |
 | an array's id, `PathOp::Read` | its valid indices |
 | a `keyed!` companion | `index_of`, `key`, and `keys` by their ids under the companion |
@@ -167,8 +171,8 @@ and encodes the answer as the wire carries it:
 
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
 `with_api` gives the wrapper the API's model, which `ByPath::api` answers. A sink's item that doesn't decode ends the
-sink with an `ErrorKind::Internal` error, after the items before it. Items that the local trait leaves out, such as
-counted streams, answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
+sink with an `ErrorKind::Internal` error, after the items before it. Batched streams and items that the
+local trait leaves out answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
 of a device answers a property's write error as an `ErrorKind::Internal` error, without the error's bytes.
 
 ## Where to go next

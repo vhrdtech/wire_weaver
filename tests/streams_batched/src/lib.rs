@@ -496,6 +496,28 @@ mod tests {
         }
     }
 
+    /// By path a batched counted stream is refused, by the client and by the trait's dispatch: its events hold
+    /// batches, not items (CLT-89).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn batched_streams_by_path_are_refused() {
+        use wire_weaver::by_path::{ByPath, PathOp};
+        use wire_weaver::call::ErrorKind;
+
+        let device = start("streams_batched/by_path");
+        let client = connect(&device).await;
+        let cmd = client.cmd.clone();
+        let api = cmd.api().expect("the API is known");
+        let mut items = api.root.items.iter();
+        let counted = items.find(|i| i.ident == "counted").expect("an item").id.0;
+        let local = streams_batched_api::BatchedByPath::new(client);
+        let cx = wire_weaver::CallContext::local();
+        let backends: [&dyn ByPath; 2] = [&cmd, &local];
+        for backend in backends {
+            let opened = backend.request(&cx, &[counted], PathOp::Open(vec![])).await;
+            assert_eq!(opened.unwrap_err().kind(), ErrorKind::Unimplemented);
+        }
+    }
+
     /// `batched(time = DeviceMillis<u16>)` (API-61): the device's u16 ms clock wraps every 65.5 s, the host hands
     /// out the full point, a `DeviceMillis<u64>`.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

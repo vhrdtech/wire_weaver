@@ -521,3 +521,40 @@ fn the_clock_codec_writes_times_as_clock_text() {
     // the default codec is unchanged
     assert_eq!(to_json(&value, ty, bundle).unwrap(), json!("1500 µs"));
 }
+
+/// A codec with strict units refuses a number without its unit for every quantity with a symbol (INT-28).
+#[test]
+fn strict_units_refuse_a_number_without_its_unit() {
+    let b = quantities();
+    let strict = Codec::new(b).strict_units();
+    let refused = |name: &str, json: serde_json::Value| {
+        let e = strict.from_json(&json, property(b, name)).unwrap_err();
+        assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{name}: {e}");
+        e.to_string()
+    };
+    assert_eq!(
+        refused("voltage", json!(5)),
+        "value: `5` is a number without its unit: write it with one, e.g. `5 V`"
+    );
+    assert_eq!(
+        refused("uptime", json!("15")),
+        "value: `15` is a number without its unit: write it with one, e.g. `15 µs`"
+    );
+    assert!(refused("board_temp", json!("25")).ends_with("e.g. `25 °C`"));
+    assert!(refused("buffer", json!(4)).ends_with("e.g. `4 KiB`"));
+    // with the unit, as before; a ratio's number alone is the ratio itself
+    let ty = property(b, "voltage");
+    assert_eq!(
+        strict
+            .to_json(&strict.from_json(&json!("3.3 V"), ty).unwrap(), ty)
+            .unwrap(),
+        json!("3.3 V")
+    );
+    let ty = property(b, "duty");
+    assert_eq!(
+        strict
+            .to_json(&strict.from_json(&json!(0.5), ty).unwrap(), ty)
+            .unwrap(),
+        json!("0.5")
+    );
+}

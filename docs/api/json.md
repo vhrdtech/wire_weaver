@@ -105,6 +105,21 @@ Input takes the same text, or the text in any prefix or unit of the same quantit
 
 A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in.
 
+### Units required
+
+In a file a person writes, such as a settings level, a plain number is a trap: `handshake = 5` reads as 5 s today and as 5 ms once the field's scale changes. A codec made with `Codec::new(bundle).strict_units()` refuses a plain number, or a string holding only a number, for every quantity whose unit has a symbol. The error names the unit expected:
+
+```text
+settings.session.handshake: `5` is a number without its unit: write it with one, e.g. `5 s`
+```
+
+The rest works as in the default codec:
+
+- A ratio has no symbol, so its plain number is the ratio itself: `0.5` is 50 %.
+- Text with a unit and clock text read as before.
+- The output is unchanged, so the codec reads back what it writes.
+- Its schemas say that a plain number is not accepted.
+
 A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i32` or `f32`. A value read back is the same quantity, possibly with another number type than the device sent.
 
 ### Clock text
@@ -183,6 +198,8 @@ let base = codec.from_toml(&built_in_doc.as_item(), ty)?;   // the type's Defaul
 let level: DocumentMut = text.parse()?;
 let settings = codec.decode_onto(&base, &level, ty)?;       // each level onto the one before
 ```
+
+A program that reads settings levels a person edits makes its codec with [`.strict_units()`](#units-required), so that every quantity carries its unit: `handshake = "5 s"`, `invite_lifetime = "1 d"`.
 
 `decode_onto(base, table, ty)` sets only the keys the table holds and keeps every other field of `base`. A key naming a nested struct, or a `Some` option of one, goes onto that field key by key; any other key replaces the field. A caller's built-in level is the type's `Default` encoded to a value. Each level's table goes onto the result of the one before, so field defaults need not enter the API model. `to_toml` gives the full table.
 

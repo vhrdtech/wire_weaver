@@ -294,6 +294,35 @@ fn clock_schemas_follow_the_codec() {
 }
 
 #[test]
+fn strict_unit_schemas_follow_the_codec() {
+    let b = quantities();
+    let strict = Codec::new(b).strict_units();
+    let description = |codec: &Codec, name: &str| {
+        codec.type_schema(property(b, name)).unwrap()["description"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    for name in ["timeout", "voltage", "buffer"] {
+        let text = description(&strict, name);
+        assert!(
+            text.contains("plain number is not accepted"),
+            "{name}: {text}"
+        );
+        let text = description(&Codec::new(b), name);
+        assert!(!text.contains("not accepted"), "{name}: {text}");
+    }
+    // a ratio has no symbol to write: its number alone is the ratio itself
+    for name in ["duty", "luma"] {
+        let text = description(&strict, name);
+        assert!(
+            text.contains("plain number is the ratio itself"),
+            "{name}: {text}"
+        );
+    }
+}
+
+#[test]
 fn the_unit_is_an_empty_list() {
     let bundle = conformance();
     let unit = ww_self::TypeOwned::Tuple(vec![]);

@@ -265,6 +265,62 @@ fn a_time_between_two_steps_is_refused() {
     assert!(fail("[session]\nhandshake = \"5 Hz\"").contains("expected a quantity in Second"));
 }
 
+/// A settings reader with strict units refuses a number without its unit, naming the unit (INT-28); the default
+/// codec reads it as the stored number.
+#[test]
+fn strict_units_refuse_a_number_without_its_unit() {
+    let base = built_in();
+    let strict = Codec::new(settings_bundle())
+        .strict_units()
+        .root("settings");
+    let decode = |codec: &Codec, text: &str| {
+        let level: DocumentMut = text.parse().unwrap();
+        codec.decode_onto(&base, &level, settings_ty())
+    };
+    for (level, message) in [
+        (
+            "[session]\nhandshake = 5",
+            "settings.session.handshake: `5` is a number without its unit: write it with one, e.g. `5 s`",
+        ),
+        (
+            "[session]\nhandshake = \"5\"",
+            "settings.session.handshake: `5` is a number without its unit: write it with one, e.g. `5 s`",
+        ),
+        (
+            "[audio]\nwindow = 250",
+            "settings.audio.window: `250` is a number without its unit: write it with one, e.g. `250 ms`",
+        ),
+        (
+            "[audio.limits]\nitems = 3",
+            "settings.audio.limits.items: `3` is a number without its unit: write it with one, e.g. `3 item`",
+        ),
+    ] {
+        let e = decode(&strict, level).unwrap_err();
+        assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+        assert_eq!(e.to_string(), message);
+    }
+    // text with a unit and clock text read as before; a ratio has no symbol, its number alone is the ratio itself
+    let value = decode(
+        &strict,
+        "[session]\nhandshake = \"0:07\"\nidle = \"1 h\"\n[audio]\nduty = 0.25",
+    )
+    .unwrap();
+    let out = document(&value);
+    for line in [
+        "handshake = \"7 s\"",
+        "idle = \"60 min\"",
+        "duty = \"25 %\"",
+    ] {
+        assert!(out.contains(line), "{line} in {out}");
+    }
+    // the default codec reads a number alone as the stored number
+    let lax = Codec::new(settings_bundle());
+    let value = decode(&lax, "[session]\nhandshake = 5\n[audio]\nwindow = 250").unwrap();
+    let out = document(&value);
+    assert!(out.contains("handshake = \"5 s\""), "{out}");
+    assert!(out.contains("window = \"250 ms\""), "{out}");
+}
+
 #[test]
 fn decode_onto_keeps_untouched_keys() {
     let base = built_in();

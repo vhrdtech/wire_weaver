@@ -166,6 +166,8 @@ struct Builder<'a> {
     scaled: bool,
     /// Quantities of seconds written as clock text ([Codec::clock]).
     clock: bool,
+    /// Quantities read only as text with their unit ([Codec::strict_units]).
+    strict_units: bool,
     defs: Map<String, J>,
     /// `type_idx` -> its key in `$defs`.
     keys: std::collections::HashMap<u32, String>,
@@ -183,6 +185,7 @@ impl<'a> Builder<'a> {
             bundle: codec.bundle(),
             scaled: codec.is_scaled(),
             clock: codec.is_clock(),
+            strict_units: codec.is_strict_units(),
             defs: Map::new(),
             keys: Default::default(),
         })
@@ -306,7 +309,7 @@ impl<'a> Builder<'a> {
             };
             let mut schema = json!({
                 "type": "string",
-                "description": format!("The linear value of a code, written as text with its unit (in {}){written}; a plain number is the code itself.", unit_text(&unit)),
+                "description": format!("The linear value of a code, written as text with its unit (in {}){written}; {}.", unit_text(&unit), self.plain_number(&coded.linear.unit.symbol(), "the code itself")),
                 "x-quantity": "coded",
                 "x-unit": unit,
             });
@@ -339,9 +342,12 @@ impl<'a> Builder<'a> {
                 None => format!("written as text with its unit: `5 {symbol}`, in whole {symbol}"),
             };
             let description = format!(
-                "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. A plain number is taken as {symbol}.{}",
+                "A quantity of {}, {written} (stored as {}){range}. Any unit and prefix that converts exactly is accepted too. {}.{}",
                 fixed.unit.name(),
                 fixed.storage.name(),
+                capitalized(
+                    &self.plain_number(&fixed.unit.symbol(), &format!("taken as {symbol}"))
+                ),
                 self.clock_note(&fixed.unit.symbol()),
             );
             if example.is_some() {
@@ -366,7 +372,7 @@ impl<'a> Builder<'a> {
             let symbol = unit.symbol();
             let mut schema = json!({
                 "type": "string",
-                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. A plain number is in {symbol} itself.{}", unit.name(), self.clock_note(&symbol)),
+                "description": format!("A quantity in {} ({symbol}), written as text with its unit and any prefix: `5 {symbol}`. {}.{}", unit.name(), capitalized(&self.plain_number(&symbol, &format!("in {symbol} itself"))), self.clock_note(&symbol)),
                 "x-quantity": "quantity",
                 "x-unit": symbol,
             });
@@ -810,6 +816,16 @@ fn int_schema(min: i128, max: i128) -> J {
 }
 
 impl Builder<'_> {
+    /// What a plain number is for a quantity in `symbol`, lowercase: `what` by default; with [Codec::strict_units]
+    /// refused, or the ratio itself for a ratio, which has no symbol to write.
+    fn plain_number(&self, symbol: &str, what: &str) -> String {
+        match (self.strict_units, symbol.is_empty()) {
+            (false, _) => format!("a plain number is {what}"),
+            (true, false) => "a plain number is not accepted: the unit is written with it".into(),
+            (true, true) => "a plain number is the ratio itself".into(),
+        }
+    }
+
     /// What a quantity of seconds also reads (INT-25), and writes with [Codec::clock]: clock text.
     fn clock_note(&self, symbol: &str) -> String {
         match (symbol == "s", self.clock) {
@@ -826,6 +842,15 @@ impl Builder<'_> {
     fn writes_clock(&self, symbol: &str) -> bool {
         self.clock && symbol == "s"
     }
+}
+
+/// `text` with its first letter in capitals, to start a sentence.
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

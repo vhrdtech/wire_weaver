@@ -20,7 +20,7 @@
 //! | `Option<T>`                      | `null` or `T`                                                                |
 //! | `Result<T, E>`                   | `{"Ok": T}` or `{"Err": E}`                                                  |
 //! | `Range`, `RangeInclusive`        | `[start, end]`                                                               |
-//! | `ww_si` quantity, `AnyQuantity`, `Fixed`, `Point`, `Coded` | text with the unit, `"5 ms"`; input also takes a quantity in any unit that converts exactly, or the stored number |
+//! | `ww_si` quantity, `AnyQuantity`, `Fixed`, `Point`, `Coded` | text with the unit, `"5 ms"`; input also takes a quantity in any unit that converts exactly, or the stored number (not with [Codec::strict_units]) |
 //! | `Index`, `IndexFrom1`, `Seq`     | the number, as for any integer                                               |
 //!
 //! Output is deterministic. Input is strict: an unknown field, a value of another kind and a number that does not
@@ -35,7 +35,7 @@ use shrink_wrap::{INib32, Nibble, UNib32, UVlq32, UVlq64};
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType as B, NumericValue as N};
 use ww_quantity::{
     DynCount, DynQuantity, coded_of, fixed_of, is_any_quantity, is_quantity, parse_point_in,
-    parse_quantity_in, stored_number, unit_of,
+    parse_quantity_in, point_of, stored_number, unit_of,
 };
 use ww_self::{
     ApiBundleOwned, ArgumentOwned, FieldOwned, FieldsOwned, FieldsValueOwned, ItemEnumOwned,
@@ -60,6 +60,7 @@ pub struct Codec<'a> {
     raw: bool,
     scaled: bool,
     clock: bool,
+    strict_units: bool,
 }
 
 impl<'a> Codec<'a> {
@@ -71,6 +72,7 @@ impl<'a> Codec<'a> {
             raw: false,
             scaled: false,
             clock: false,
+            strict_units: false,
         }
     }
 
@@ -99,6 +101,17 @@ impl<'a> Codec<'a> {
     /// schemas of such a codec ([Codec::type_schema]) say so.
     pub fn clock(mut self) -> Self {
         self.clock = true;
+        self
+    }
+
+    /// Quantities read only as text with their unit (INT-28): a plain number, `5` or `"5"`, is refused for a `Fixed`,
+    /// `Coded`, `Point` or `Quantity<U>`, naming the unit expected (`5 s`), where the default codec reads it as the
+    /// stored number or the number in the unit itself. A ratio has no symbol, so a plain number is the ratio itself
+    /// (`0.5` is 50 %). Clock text is read as before. For files a person writes, such as settings, where `handshake =
+    /// 5` must not silently mean 5 s or 5 ms. Output is unchanged, so what this codec writes reads back. The schemas
+    /// of such a codec say so.
+    pub fn strict_units(mut self) -> Self {
+        self.strict_units = true;
         self
     }
 
@@ -174,6 +187,7 @@ impl<'a> Codec<'a> {
             bundle: self.bundle,
             path: self.path(),
             raw: self.raw,
+            strict_units: self.strict_units,
             form,
         }
     }
@@ -234,6 +248,11 @@ impl<'a> Codec<'a> {
     /// Whether quantities of seconds are written as clock text.
     pub(crate) fn is_clock(&self) -> bool {
         self.clock
+    }
+
+    /// Whether quantities are read only as text with their unit.
+    pub(crate) fn is_strict_units(&self) -> bool {
+        self.strict_units
     }
 
     /// The path errors start with.
@@ -544,6 +563,8 @@ struct De<'a> {
     bundle: &'a ApiBundleOwned,
     path: JsonPath,
     raw: bool,
+    /// Quantities only as text with their unit ([Codec::strict_units]).
+    strict_units: bool,
     form: Form,
 }
 
@@ -1210,8 +1231,19 @@ impl De<'_> {
         let (Doc::Int(_) | Doc::Float(_) | Doc::String(_)) = j else {
             return Err(expected());
         };
-        // a number alone: what the type stores, or for a `Quantity<U>` the number in the unit itself
-        if let Some(text) = stored_text(j) {
+        // a number alone: what the type stores, or for a `Quantity<U>` the number in the unit itself; with strict units
+        // only a ratio's, which has no symbol to write
+        if let Some(text) = stored_text(j)
+            && self.strict_units
+            && let Some(example) = unit_example(ty, bundle)
+        {
+            return Err(quantity(format!(
+                "`{text}` is a number without its unit: write it with one, e.g. `{text} {example}`"
+            )));
+        }
+        if let Some(text) = stored_text(j)
+            && !self.strict_units
+        {
             if let Some(value) = stored_number(&text, ty, bundle) {
                 return value.map_err(quantity);
             }
@@ -1221,8 +1253,14 @@ impl De<'_> {
                     .map_err(quantity);
             }
         }
+        let number_text;
         let text = match j {
             Doc::String(text) => text.as_str(),
+            // with strict units only a ratio's number gets here: the ratio itself, read as text in its unit
+            number if self.strict_units && !is_any_quantity(ty, bundle) => {
+                number_text = stored_text(number).unwrap_or_default();
+                &number_text
+            }
             number => {
                 let number = stored_text(number).unwrap_or_default();
                 return Err(quantity(format!(
@@ -1258,6 +1296,21 @@ impl De<'_> {
             .and_then(|q| q.to_value(ty, bundle))
             .map_err(quantity)
     }
+}
+
+/// The unit and prefix a quantity of `ty` is written in, for the error of a number without one (`ms`, `°C`); `None`
+/// for a ratio, whose number alone is the ratio itself, and for an `AnyQuantity`, which has no unit of its own.
+fn unit_example(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<String> {
+    let symbol = if let Some((origin, _)) = point_of(ty, bundle) {
+        return Some(origin.symbol);
+    } else if let Some(fixed) = fixed_of(ty, bundle) {
+        (!fixed.unit.symbol().is_empty()).then(|| fixed.symbol())
+    } else if let Some(coded) = coded_of(ty, bundle) {
+        (!coded.linear.unit.symbol().is_empty()).then(|| coded.linear.symbol())
+    } else {
+        unit_of(ty, bundle).map(|u| u.symbol())
+    };
+    symbol.filter(|s| !s.is_empty())
 }
 
 /// The name of the enum of a set, for errors.

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A JSON or TOML codec can require the unit with every quantity, for settings files (INT-28); see `ww_json`.
 - Quantities read from text in any unit of their quantity that converts exactly, `"1 d"` into hours (INT-29); see `ww_quantity`, `ww_json`.
 
 ## [0.8.2] - 2026-12-14

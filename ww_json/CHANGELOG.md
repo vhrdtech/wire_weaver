@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Codec::strict_units` refuses a quantity written as a plain number, naming the unit expected; its schemas say so (INT-28).
 - A quantity reads in any unit of its quantity that converts exactly: `"1 d"` into `Hours<u16>`; `"90 s"` into minutes is refused (INT-29).
 - An `EnumSet<E>` is a list of variant names, `<unknown N>` for a newer variant's bit (INT-27).
 - A `char` is a string of one character; another length is `ErrorKind::Length` (INT-26).

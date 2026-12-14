@@ -7,5 +7,5 @@ trait MediaBox media_box_api@0.1.0
 └─ 4 #[effect(edit)] rw property input: IndexFrom1<Item, u8, Range<1, 4>> observable
 
 5 resources, 0 traits, 19 types, 12698 bytes full, 635 bytes sent
-crates: media_box_api@0.1.0, ww_version@0.2.0, ww_api@0.8.2, ww_keyed@0.1.0, exact_units@0.1.1
-api hash: 0032488e107abbb8
+crates: media_box_api@0.1.0, ww_version@0.2.0, ww_api@0.9.1, ww_keyed@0.1.0, exact_units@0.1.1
+api hash: f60789e8c1a99b98

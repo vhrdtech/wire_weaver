@@ -16,7 +16,7 @@
 //! | `Option<T>` | `anyOf` `null` and `T` |
 //! | `Result<T, E>` | `oneOf` `{"Ok": T}` and `{"Err": E}` |
 //! | `ww_si` quantity, `Fixed`, `Point`, `AnyQuantity`, `Coded` | `{"type": "string"}` with `x-unit`, `x-min`, `x-max` and a description; `x-scaled` where a [scaled](crate::Codec::scaled) codec writes it in another prefix |
-//! | `Index`, `IndexFrom1`, `Seq` | an integer |
+//! | `Index`, `IndexFrom1`, `Seq` | a string with its `Of`'s symbol where it names one (`"3 sample"`); else an integer |
 //!
 //! Struct and enum definitions are `$defs` referenced with `$ref` (also what makes a recursive type finite); doc
 //! comments are `description`s. Every schema is self-contained: it carries the `$defs` it refers to. A schema may
@@ -25,7 +25,7 @@
 
 use serde_json::{Map, Value as J, json};
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType as B, NumericValue};
-use ww_quantity::{coded_of, fixed_of, is_any_quantity, point_of, unit_of};
+use ww_quantity::{coded_of, count_of, fixed_of, is_any_quantity, point_of, unit_of};
 use ww_self::units::{Bound, NumBounds, Wrapper, wrapper_of};
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ArgumentOwned, FieldOwned, FieldsOwned,
@@ -399,6 +399,7 @@ impl<'a> Builder<'a> {
             Some(Wrapper::Index {
                 storage, bounds, ..
             }) => Ok(Some(self.count(
+                ty,
                 storage,
                 Some(bounds),
                 0,
@@ -407,12 +408,14 @@ impl<'a> Builder<'a> {
             Some(Wrapper::IndexFrom1 {
                 storage, bounds, ..
             }) => Ok(Some(self.count(
+                ty,
                 storage,
                 Some(bounds),
                 1,
                 "A number counted from 1, never 0",
             )?)),
             Some(Wrapper::Seq { storage, .. }) => Ok(Some(self.count(
+                ty,
                 storage,
                 None,
                 0,
@@ -422,8 +425,12 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// A count ([ww_quantity::count_of]): a number, with bounds taken from `storage`, `bounds` and `floor`; where
+    /// its `Of` names a unit, text with that symbol instead, since the codec always writes one (P2401#14dec-2328) —
+    /// [Codec::strict_units] requires it, written in `description` as for any other quantity.
     fn count(
         &mut self,
+        ty: &TypeOwned,
         storage: &TypeOwned,
         bounds: Option<&TypeOwned>,
         floor: i128,
@@ -443,6 +450,19 @@ impl<'a> Builder<'a> {
         }
         if let Some(Bound::Int(m)) = bounds.max {
             max = max.min(m);
+        }
+        if let Some(symbol) = count_of(ty, self.bundle).and_then(|of| of.named_symbol()) {
+            let what = what.to_ascii_lowercase();
+            return Ok(json!({
+                "type": "string",
+                "description": format!(
+                    "{}, written as text with its unit: `1 {symbol}` (from {min} to {max}). {}",
+                    capitalized(&what),
+                    self.plain_number(&symbol, "taken in its unit"),
+                ),
+                "x-quantity": "count",
+                "x-unit": symbol,
+            }));
         }
         let mut schema = int_schema(min, max);
         if let J::Object(o) = &mut schema {

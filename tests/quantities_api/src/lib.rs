@@ -96,6 +96,9 @@ trait Quantities {
     property!(rw sample: Index<Sample, u32>);
     /// The last frame's sequence number
     property!(rw frame: Seq<Frame, u16>);
+    /// A count of widgets, a marker with no `unit!` of its own: always the plain number, with or without
+    /// [ww_json]'s strict units, since there is no symbol to require (P2401#14dec-2328)
+    property!(rw widgets: Index<Widget, u16>);
     /// mV times mA, as `Fixed * Fixed` gives it (STD-83): one step is 1 µW, the scale `Product<Milli, Milli>`
     property!(ro power: Fixed<Watt, Product<Milli, Milli>, i32>);
     /// mV per µA, as `Fixed / Fixed` gives it (STD-83): one step is 1 kV/A, the scale `Quotient<Milli, Micro>`
@@ -147,6 +150,11 @@ ww_si::origin! {
     pub struct Shaft { unit: Degree, symbol: "° from index", offset: Offset::ZERO, reference: IndexPulse }
 }
 // --8<-- [end:reference]
+
+/// A counting marker with no `unit!`: hand-written, or from a bundle older than INT-13 (`widgets`,
+/// P2401#14dec-2328)
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Widget;
 
 // --8<-- [start:own_units]
 ww_si::unit! {

@@ -1693,8 +1693,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **INT-28 Strict units in ww_json** — `Codec::strict_units()` refuses a plain number, or a string holding only a
   number, for a quantity whose unit has a symbol, and names the unit expected (`` `5` is a number without its unit:
   write it with one, e.g. `5 s` ``). For files a person writes, such as settings levels. A ratio's plain number is the
-  ratio itself; clock text and the output are unchanged; the codec's schemas say a plain number is not accepted. Tests
-  `ww_json` (`toml`, `quantities`, `schema`: `strict_*`); [JSON and TOML for any API](docs/api/json.md#units-required).
+  ratio itself; clock text and the output are unchanged; the codec's schemas say a plain number is not accepted. A
+  count (`Index`, `IndexFrom1`, `Seq`) whose `Of` names a unit is the same: always written with its symbol (`3
+  sample`, not only under strict), so a settings file the codec writes reads back under strict too
+  (P2401#14dec-2328); a count with no named `Of` has no symbol to require and stays a plain number either way; the
+  non-strict reader still takes a named count's old plain form. Tests `ww_json` (`toml`, `quantities`, `schema`:
+  `strict_*`, `counts_write_their_named_unit`); [JSON and TOML for any API](docs/api/json.md#units-required).
 - ✅ **INT-29 Quantity text in another unit of its quantity** — Text input of a quantity (`ww_json`, the dynamic
   client, Python) takes any unit of the same quantity, not only prefixes of its own: `"1 d"` into `Hours<u16>` is 24 h,
   `"2 min"` into `Secs<u16>` is 120 s. The write converts exactly or refuses with the reason (`"90 s"` is no whole

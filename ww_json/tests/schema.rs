@@ -172,13 +172,29 @@ fn quantities_name_their_unit_and_bounds() {
     assert_eq!(schema_of(b, "board_temp")["x-quantity"], "point");
     assert_eq!(schema_of(b, "board_temp")["x-unit"], "°C");
     assert_eq!(schema_of(b, "sensor")["x-quantity"], "any");
-    // counts are numbers, with their bounds
+    // a count with a named unit writes text with it, like any other quantity (P2401#14dec-2328)
     let input = schema_of(b, "input");
-    assert_eq!(
-        (input["minimum"].clone(), input["maximum"].clone()),
-        (json!(1), json!(4))
+    assert_eq!(input["type"], "string");
+    assert_eq!(input["x-quantity"], "count");
+    assert_eq!(input["x-unit"], "item");
+    assert!(
+        input["description"].as_str().unwrap().contains("1 item"),
+        "{input}"
     );
-    assert_eq!(schema_of(b, "frame")["maximum"], 65535);
+    assert!(
+        input["description"].as_str().unwrap().contains("1 to 4"),
+        "{input}"
+    );
+    let frame = schema_of(b, "frame");
+    assert_eq!(frame["type"], "string");
+    assert_eq!(frame["x-unit"], "frame");
+    // a count with no named unit stays a plain number, with its bounds
+    let widgets = schema_of(b, "widgets");
+    assert_eq!(widgets["type"], "integer");
+    assert_eq!(
+        (widgets["minimum"].clone(), widgets["maximum"].clone()),
+        (json!(0), json!(65535))
+    );
 }
 
 #[test]
@@ -320,6 +336,16 @@ fn strict_unit_schemas_follow_the_codec() {
             "{name}: {text}"
         );
     }
+    // a count with a named unit, the same as any other quantity (P2401#14dec-2328)
+    let text = description(&strict, "sample");
+    assert!(text.contains("plain number is not accepted"), "{text}");
+    let text = description(&Codec::new(b), "sample");
+    assert!(!text.contains("not accepted"), "{text}");
+    // no unit to require: strict leaves a plain count alone
+    assert_eq!(
+        description(&strict, "widgets"),
+        description(&Codec::new(b), "widgets")
+    );
 }
 
 #[test]

@@ -6,6 +6,9 @@
 
 - `DynQuantity` shows a unit refusing its prefix as `Fixed` does: `90 °`, not `9000 c°` (CLT-54).
 - `parse_quantity` without a unit reads `5`, `5 %` or `3 ppm` as a ratio, the form a ratio is written in (INT-21).
+- `DynUnit::named_symbol` and `count_of`: whether a count's `Of` has a unit worth writing (`None` for
+  `DynUnit::Unknown` and a ratio's empty symbol), for `ww_json`'s count round trip under strict units
+  (P2401#14dec-2328).
 
 ### Features
 

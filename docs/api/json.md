@@ -72,7 +72,7 @@ Unlike a device's `WW_SELF_BYTES`, nothing is left out. Dependency types, such a
 | `Result<T, E>` | `{"Ok": T}` or `{"Err": E}` |
 | `Range`, `RangeInclusive` | `[start, end]` |
 | `Quantity`, `AnyQuantity`, `Fixed`, `Point`, `Coded` | text with its unit, `"5 ms"` |
-| `Index`, `IndexFrom1`, `Seq` | the number |
+| `Index`, `IndexFrom1`, `Seq` | the number; text with its unit where `Of` names one, `"3 sample"` |
 
 Output is deterministic: the same value is the same text. Input is strict: an unknown field, a value of another kind and a number that does not fit are errors.
 
@@ -105,6 +105,8 @@ Input takes the same text, or the text in any prefix or unit of the same quantit
 
 A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in.
 
+An `Index`, `IndexFrom1` or `Seq` counts an `Of` (STD-61's counting units: `Sample`, `Frame`, `Packet`, ...); where `Of` names a unit, the codec writes it the same way, text with that symbol (`"3 sample"`), not only the number. A marker with no `unit!` of its own (hand-written, or from a bundle older than INT-13) has no symbol to write and stays a plain number either way. Input still takes the plain number for either kind, except under [strict units](#units-required).
+
 ### Units required
 
 In a file a person writes, such as a settings level, a plain number is a trap: `handshake = 5` reads as 5 s today and as 5 ms once the field's scale changes. A codec made with `Codec::new(bundle).strict_units()` refuses a plain number, or a string holding only a number, for every quantity whose unit has a symbol. The error names the unit expected:
@@ -119,6 +121,9 @@ The rest works as in the default codec:
 - Text with a unit and clock text read as before.
 - The output is unchanged, so the codec reads back what it writes.
 - Its schemas say that a plain number is not accepted.
+- A count (`Index`, `IndexFrom1`, `Seq`) whose `Of` names a unit is the same trap, and the same refusal: the default
+  codec already writes it with the unit (`"3 sample"`), so strict only closes the input side. A count with no
+  named `Of` has no symbol to require and stays a plain number under strict too.
 
 A `ww_si::Quantity<U>` stores any number type, and the codec reads text as an `i32` or `f32`. A value read back is the same quantity, possibly with another number type than the device sent.
 

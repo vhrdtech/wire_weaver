@@ -156,6 +156,17 @@ impl DynUnit {
         self.to_string()
     }
 
+    /// [Self::symbol], `None` for a marker with no name to write: [DynUnit::Unknown] (hand-written, or from a
+    /// bundle of before INT-13) and a unit whose symbol is empty (a ratio). A count whose `Of` is such a marker has
+    /// no unit text (`3 sample` vs. a plain `3`, P2401#14dec-2328).
+    pub fn named_symbol(&self) -> Option<String> {
+        if matches!(self, DynUnit::Unknown { .. }) {
+            return None;
+        }
+        let symbol = self.symbol();
+        (!symbol.is_empty()).then_some(symbol)
+    }
+
     /// The dimension: SI base-unit exponents and distinguished bases, `None` when a part of the unit is an unknown
     /// marker.
     pub fn dim(&self) -> Option<DimOwned> {
@@ -1706,6 +1717,16 @@ pub fn unit_of(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<DynUnit> {
         return None;
     }
     Some(unit(u, bundle, 0))
+}
+
+/// The `Of` unit of `ty`, an `exact_units::Index`, `IndexFrom1` or `Seq` ([DynCount::of]): what it counts. `None`
+/// for any other type.
+pub fn count_of(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<DynUnit> {
+    let of = match wrapper_of(ty, bundle)? {
+        Wrapper::Index { of, .. } | Wrapper::IndexFrom1 { of, .. } | Wrapper::Seq { of, .. } => of,
+        Wrapper::Fixed { .. } | Wrapper::Coded { .. } | Wrapper::Point { .. } => return None,
+    };
+    Some(unit(of, bundle, 0))
 }
 
 /// Whether `ty` is a `ww_si::Quantity<U>`, see [unit_of], a `ww_si::AnyQuantity`, an `exact_units::Fixed` or a

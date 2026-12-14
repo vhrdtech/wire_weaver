@@ -21,7 +21,7 @@
 //! | `Result<T, E>`                   | `{"Ok": T}` or `{"Err": E}`                                                  |
 //! | `Range`, `RangeInclusive`        | `[start, end]`                                                               |
 //! | `ww_si` quantity, `AnyQuantity`, `Fixed`, `Point`, `Coded` | text with the unit, `"5 ms"`; input also takes a quantity in any unit that converts exactly, or the stored number (not with [Codec::strict_units]) |
-//! | `Index`, `IndexFrom1`, `Seq`     | the number, as for any integer                                               |
+//! | `Index`, `IndexFrom1`, `Seq`     | the number; with its unit where `Of` names one, `"3 sample"` ([Codec::strict_units] requires it then) |
 //!
 //! Output is deterministic. Input is strict: an unknown field, a value of another kind and a number that does not
 //! fit are errors naming the [JsonPath] of the failing value.
@@ -34,8 +34,8 @@ use serde_json::Value as J;
 use shrink_wrap::{INib32, Nibble, UNib32, UVlq32, UVlq64};
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType as B, NumericValue as N};
 use ww_quantity::{
-    DynCount, DynQuantity, coded_of, fixed_of, is_any_quantity, is_quantity, parse_point_in,
-    parse_quantity_in, point_of, stored_number, unit_of,
+    DynCount, DynQuantity, DynUnit, coded_of, count_of, fixed_of, is_any_quantity, is_quantity,
+    parse_point_in, parse_quantity_in, point_of, stored_number, unit_of,
 };
 use ww_self::{
     ApiBundleOwned, ArgumentOwned, FieldOwned, FieldsOwned, FieldsValueOwned, ItemEnumOwned,
@@ -377,8 +377,15 @@ impl Ser<'_> {
         if !self.raw
             && let Some(count) = DynCount::from_value(value, ty, bundle)
         {
-            return numeric_doc(&count.value)
-                .ok_or_else(|| self.err(ErrorKind::Unsupported(format!("{count}"))));
+            let unsupported = || self.err(ErrorKind::Unsupported(format!("{count}")));
+            let doc = numeric_doc(&count.value).ok_or_else(unsupported)?;
+            return Ok(match count.of.named_symbol() {
+                Some(symbol) => Doc::String(format!(
+                    "{} {symbol}",
+                    doc_number_text(&doc).ok_or_else(unsupported)?
+                )),
+                None => doc,
+            });
         }
         match (value, ty) {
             (_, TypeOwned::MaxLen { ty: inner, .. }) | (_, TypeOwned::Box(inner)) => {
@@ -557,6 +564,16 @@ fn quantity_doc(q: &DynQuantity, scaled: bool, clock: bool) -> Doc {
     })
 }
 
+/// `doc`'s number as plain text (`"3"`, `"340282366920938463463374607431768211455"`), for a count written with its
+/// unit: `None` for a [Doc] a count's number never is.
+fn doc_number_text(doc: &Doc) -> Option<String> {
+    match doc {
+        Doc::Int(i) => Some(i.to_string()),
+        Doc::String(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ doc -> value
 
 struct De<'a> {
@@ -665,10 +682,9 @@ impl De<'_> {
             return self.quantity(j, ty);
         }
         if !self.raw
-            && let Some(text) = stored_text(j)
-            && let Some(value) = stored_number(&text, ty, bundle)
+            && let Some(of) = count_of(ty, bundle)
         {
-            return value.map_err(|e| self.err(ErrorKind::Quantity(e)));
+            return self.count(j, ty, &of);
         }
         let name = || type_name(ty, bundle);
         Ok(match ty {
@@ -1294,6 +1310,46 @@ impl De<'_> {
         }
         parse_quantity_in(text, unit.as_ref(), scale.as_ref())
             .and_then(|q| q.to_value(ty, bundle))
+            .map_err(quantity)
+    }
+
+    /// A count (`Index`, `IndexFrom1`, `Seq`): the stored number alone, or, where `of` names a unit, text with its
+    /// symbol (`"3 sample"`, counted from P2401#14dec-2328). With [Codec::strict_units] a named `of` requires the
+    /// text form, the same trap a plain quantity is (INT-28); a count whose `of` has no name
+    /// ([DynUnit::named_symbol]) stays plain either way, and the non-strict reader keeps taking a plain number of a
+    /// named one too, for a file written before this (old files).
+    fn count(&self, j: &Doc, ty: &TypeOwned, of: &DynUnit) -> Result<ValueOwned> {
+        let bundle = self.bundle;
+        let quantity = |e: String| self.err(ErrorKind::Quantity(e));
+        let symbol = of.named_symbol();
+        if let (Doc::String(text), Some(symbol)) = (j, &symbol)
+            && let Some(number) = text.trim().strip_suffix(symbol.as_str())
+            && !number.trim_end().is_empty()
+        {
+            return stored_number(number.trim_end(), ty, bundle)
+                .unwrap_or_else(|| unreachable!("ty is a count type"))
+                .map_err(quantity);
+        }
+        let Some(text) = stored_text(j) else {
+            return Err(self.wrong(
+                j,
+                &match &symbol {
+                    Some(symbol) => {
+                        format!("a count as text with its unit (`1 {symbol}`) or a number")
+                    }
+                    None => "a number".into(),
+                },
+            ));
+        };
+        if let Some(symbol) = &symbol
+            && self.strict_units
+        {
+            return Err(quantity(format!(
+                "`{text}` is a number without its unit: write it with one, e.g. `{text} {symbol}`"
+            )));
+        }
+        stored_number(&text, ty, bundle)
+            .unwrap_or_else(|| unreachable!("ty is a count type"))
             .map_err(quantity)
     }
 }

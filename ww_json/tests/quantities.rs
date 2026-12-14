@@ -116,19 +116,73 @@ fn quantity_of_a_unit_takes_its_unit_or_a_number_of_it() {
     assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
 }
 
+/// `Index`, `IndexFrom1` and `Seq` write with their `Of`'s symbol where it names one (P2401#14dec-2328); a marker
+/// with no `unit!` of its own stays the plain number.
 #[test]
-fn counts_are_numbers() {
+fn counts_write_their_named_unit() {
     assert_eq!(
         read(
             "input",
             ww_si::IndexFrom1::<ww_si::units::Item, u8, ww_si::Range<1, 4>>::try_new(3).unwrap()
         ),
-        json!(3)
+        json!("3 item")
+    );
+    assert_eq!(
+        read(
+            "sample",
+            ww_si::Index::<ww_si::units::Sample, u32>::from(7u32)
+        ),
+        json!("7 sample")
+    );
+    assert_eq!(
+        read("frame", ww_si::Seq::<ww_si::units::Frame, u16>::from(9u16)),
+        json!("9 frame")
+    );
+    // `widgets`'s `Of` has no `unit!`: any zero-sized marker gives the same bytes, `()` included
+    assert_eq!(
+        read("widgets", ww_si::Index::<(), u16>::from(5u16)),
+        json!(5)
+    );
+    // the non-strict reader still reads a plain number too, for a file written before this (old files)
+    assert_eq!(
+        write("input", json!(3)).unwrap(),
+        bytes(ww_si::IndexFrom1::<ww_si::units::Item, u8, ww_si::Range<1, 4>>::try_new(3).unwrap())
     );
     let e = write("input", json!(0)).unwrap_err();
     assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
     let e = write("input", json!(5)).unwrap_err();
     assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
+}
+
+/// A round trip under strict units (INT-28) for every unit kind: a quantity, a count with a named unit, a plain
+/// count and a ratio.
+#[test]
+fn strict_units_round_trip_every_unit_kind() {
+    let b = quantities();
+    let strict = Codec::new(b).strict_units();
+    let round_trip = |name: &str, json: serde_json::Value| {
+        let ty = property(b, name);
+        let value = strict
+            .from_json(&json, ty)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(strict.to_json(&value, ty).unwrap(), json, "{name}");
+    };
+    // a quantity, written with its unit
+    round_trip("voltage", json!("3300 mV"));
+    // a count with a named unit, written with its unit
+    round_trip("sample", json!("7 sample"));
+    // a plain count, no unit to require
+    round_trip("widgets", json!(5));
+    // a ratio: its number alone is the ratio itself, no symbol to require
+    round_trip("duty", json!("0.5"));
+    // strict refuses a count's named unit left out, same as a quantity's (INT-28)
+    let e = strict
+        .from_json(&json!(7), property(b, "sample"))
+        .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "value: `7` is a number without its unit: write it with one, e.g. `7 sample`"
+    );
 }
 
 #[test]

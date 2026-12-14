@@ -22,3 +22,7 @@
 
 - The unit `()`'s schema is an empty list without `prefixItems`, which draft 2020-12 requires non-empty; `Result<(), E>` validates (INT-15).
 - A quantity past `i64` written as text reads back: `"18446744073709551615 µs"` into a `Fixed` of `u64`.
+- A count (`Index`, `IndexFrom1`, `Seq`) whose `Of` names a unit writes with its symbol (`"3 sample"`), not a plain
+  number: a settings file the codec writes now reads back under `Codec::strict_units`, the same as any other
+  quantity. A count with no named `Of` stays plain; the non-strict reader still reads a named count's old plain
+  form; the schema is text with the unit for a named count, an integer otherwise (P2401#14dec-2328, INT-28).

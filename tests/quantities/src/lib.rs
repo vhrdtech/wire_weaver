@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod tests {
-    use quantities_api::{BoardTemp, DegreePerSecond, Mdps70, Rpm, Shaft};
+    use quantities_api::{BoardTemp, DegreePerSecond, Mdps70, Rpm, Shaft, Widget};
     use std::fmt::Write as _;
     use std::sync::{Arc, Mutex};
     use tests_common::TestDevice;
@@ -91,6 +91,7 @@ mod tests {
         input: Input,
         sample: Index<Sample, u32>,
         frame: Seq<Frame, u16>,
+        widgets: Index<Widget, u16>,
         voice: Voice,
         luma: Luma,
     }
@@ -143,6 +144,7 @@ mod tests {
             input: Input::try_new(2).unwrap(),
             sample: Index::new(1000),
             frame: Seq::new(41),
+            widgets: Index::new(5),
             // the largest positive sample, 8031
             voice: Voice::from_raw(0x80),
             // nominal white, 10 000 cd/m² exactly
@@ -587,6 +589,22 @@ mod tests {
                 _cx: &mut Context<'_, impl BlockingEventOut>,
             ) -> GetResult<Seq<Frame, u16>, CommonError<'_>> {
                 GetResult::Value(self.values.lock().unwrap().frame)
+            }
+
+            fn set_widgets(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                value: Index<Widget, u16>,
+            ) -> SetResult<CommonError<'_>> {
+                self.values.lock().unwrap().widgets = value;
+                SetResult::Set
+            }
+
+            fn get_widgets(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<Index<Widget, u16>, CommonError<'_>> {
+                GetResult::Value(self.values.lock().unwrap().widgets)
             }
 
             fn get_power(

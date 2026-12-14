@@ -69,6 +69,11 @@ fn input_converts_exactly_through_the_units() {
     assert_eq!(write("timeout", json!("0.005 s")).unwrap(), five_ms);
     assert_eq!(write("timeout", json!("5000 µs")).unwrap(), five_ms);
     assert_eq!(write("timeout", json!("5000 us")).unwrap(), five_ms);
+    // another unit of the quantity (INT-29)
+    assert_eq!(
+        write("timeout", json!("1 min")).unwrap(),
+        bytes(Fixed::<Second, Milli, u16>::new(60_000))
+    );
     // the plain stored number, as Python accepts it
     assert_eq!(write("timeout", json!(5)).unwrap(), five_ms);
     assert_eq!(write("timeout", json!("5")).unwrap(), five_ms);

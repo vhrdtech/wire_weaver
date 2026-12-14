@@ -158,6 +158,12 @@ strict = false
 [swear]
 tokens = ["ha", "he"]
 enabled = true
+
+[session]
+handshake = "5 s"
+idle = "30 min"
+invite_lifetime = "24 h"
+retention = "90 d"
 "#;
 
 fn built_in() -> ValueOwned {
@@ -194,6 +200,69 @@ fn quantities_read_in_any_exact_unit() {
     let out = document(&value);
     assert!(out.contains("window = \"250 ms\""), "{out}");
     assert!(out.contains("rate = \"16 kHz\""), "{out}");
+}
+
+/// A time reads in any of s, min, h and d where it converts exactly, and is written in the field's own unit
+/// (INT-29).
+#[test]
+fn times_read_across_seconds_minutes_hours_and_days() {
+    let base = built_in();
+    let level: DocumentMut = r#"
+[session]
+handshake = "2 min"
+idle = "2 h"
+invite_lifetime = "1 d"
+retention = "4320 h"
+"#
+    .parse()
+    .unwrap();
+    let value = decode_onto(&base, &level, settings_ty(), settings_bundle()).unwrap();
+    let out = document(&value);
+    for line in [
+        "handshake = \"120 s\"",
+        "idle = \"120 min\"",
+        "invite_lifetime = \"24 h\"",
+        "retention = \"180 d\"",
+    ] {
+        assert!(out.contains(line), "{line} in {out}");
+    }
+}
+
+/// A `Quantity<U>` takes another unit of its quantity, converted into `U` (INT-29).
+#[test]
+fn quantity_takes_another_unit_of_its_quantity() {
+    assert_eq!(
+        round_trip("quantity_angle", "\"90.0 °\""),
+        "v = \"1.5707963267948966 rad\"\n"
+    );
+    assert!(
+        error("quantity_angle", "\"90 °\"")
+            .to_string()
+            .contains("the factor has a power of π"),
+    );
+}
+
+/// A time that is no whole number of the field's unit is refused, saying why.
+#[test]
+fn a_time_between_two_steps_is_refused() {
+    let base = built_in();
+    let codec = Codec::new(settings_bundle()).root("settings");
+    let fail = |text: &str| {
+        let level: DocumentMut = text.parse().unwrap();
+        codec
+            .decode_onto(&base, &level, settings_ty())
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        fail("[session]\nidle = \"90 s\""),
+        "settings.session.idle: 90 s can't be written into Fixed<Minute, One, u16, Unbounded>: not a whole number of min"
+    );
+    assert_eq!(
+        fail("[session]\ninvite_lifetime = \"36 h\"\nretention = \"36 h\""),
+        "settings.session.retention: 36 h can't be written into Fixed<Day, One, u16, Unbounded>: not a whole number of d"
+    );
+    assert!(fail("[session]\nhandshake = \"5 Hz\"").contains("expected a quantity in Second"));
 }
 
 #[test]

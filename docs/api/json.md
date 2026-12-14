@@ -90,15 +90,17 @@ The same goes for `i128`, `u128` and a `Fixed` of `u64` (a timestamp in µs). Fl
 
 A quantity is written as text in the field's own unit and scale, exactly: `"5 ms"` for a `Fixed<Second, Milli, u16>`, `"4 KiB"`, `"3300 mV"`. A scale without a symbol is its factor, `"2048·33/40960 V"`. A `Point` is shown in its [[origin]], `"25 °C"`, `"90.25 °"`.
 
-Input takes the same text, or the text in any unit that converts exactly:
+Input takes the same text, or the text in any prefix or unit of the same quantity that converts exactly. A time reads in seconds, minutes, hours, or days: `"1 d"` into `Hours<u16>` is 24 h, and `"2 min"` into `Secs<u16>` is 120 s. The quantity is the unit's kind, not only its dimension, so a becquerel is never read as a hertz and a radian never as a ratio:
 
 ```json
 "0.005 s"     → "5 ms"
 "5000 µs"     → "5 ms"
+"1 min"       → "60000 ms"
 "298.15 K"    → "25 °C"   (board_temp, raw / 256 + 25 °C)
 "1.5 µs"      → error: 1.5 µs can't be written into Fixed<Second, Milli, u16, Unbounded>: not a whole number of ms
 "5 V"         → error: `5 V`: expected a quantity in Second (s), e.g. `1 s` or with a prefix
 "6 s"         → error: 6 s can't be written into Fixed<Second, Milli, u16, Range<1, 5000>>: 6000 is out of 1..=5000
+"90 s"        → error: 90 s can't be written into Fixed<Minute, One, u16, Unbounded>: not a whole number of min
 ```
 
 A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in.

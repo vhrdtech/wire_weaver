@@ -1690,6 +1690,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   exactly into its scale (a fraction the scale cannot hold is refused, never rounded); `ww_json::clock_text` writes
   it, and so does a codec made with `Codec::clock()` for every time it writes; the schema says the forms. Tests `ww_json` (`quantities`, `schema`); [JSON and TOML for any
   API](docs/api/json.md#clock-text).
+- ✅ **INT-29 Quantity text in another unit of its quantity** — Text input of a quantity (`ww_json`, the dynamic
+  client, Python) takes any unit of the same quantity, not only prefixes of its own: `"1 d"` into `Hours<u16>` is 24 h,
+  `"2 min"` into `Secs<u16>` is 120 s. The write converts exactly or refuses with the reason (`"90 s"` is no whole
+  number of minutes). The kind counts, not only the dimension: a becquerel is no hertz, a radian no ratio
+  (`ww_quantity::same_quantity`). Tests `ww_quantity` (`text_in_another_unit_of_the_quantity`), `ww_json` (`toml`,
+  `quantities`); [JSON and TOML for any API](docs/api/json.md#quantities).
 - 📋 **INT-23 Bundles from the firmware ELF** — The build keeps the bundle in a non-allocated `.ww_self` section of the
   ELF; `ww api bundle add ELF` and `ww api bundle keep` put it into the cache or a crate's `api_snapshots/bundles/`.
 - 📋 **INT-24 Bundle mirror** — An online mirror of bundles by hash, the last source of the chain. Publishing to it and

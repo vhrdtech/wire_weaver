@@ -32,7 +32,9 @@ use ww_self::{
     ItemStructOwned, MarkerDefOwned, OriginDefOwned, TypeOwned, ValueOwned,
 };
 use ww_si::exact_units::codec::CodecDefOwned;
-use ww_si::exact_units::{BaseSource, MarkerId, MarkerIdOwned, Rounding, UnitDefOwned};
+use ww_si::exact_units::{
+    BaseSource, MarkerId, MarkerIdOwned, QuantityExpr, Rounding, UnitDefOwned,
+};
 use ww_si::tree::{self, Tree};
 use ww_si::{AnyQuantity, AnyQuantityOwned, Magnitude, Offset, SIExpr, SIExprOwned, UnitTable};
 pub use ww_si::{Dim, DimOwned, MAX_UNIT_DEPTH, Prefix, UnitExpr};
@@ -633,11 +635,14 @@ impl DynQuantity {
             ));
         };
         if unit != self.unit {
-            return Err(format!(
-                "a quantity in {} where one in {} is expected",
-                self.unit.name(),
-                unit.name()
-            ));
+            if !same_quantity(&self.unit, &unit) {
+                return Err(format!(
+                    "a quantity in {} where one in {} is expected",
+                    self.unit.name(),
+                    unit.name()
+                ));
+            }
+            return self.convert(&unit)?.to_value(ty, bundle);
         }
         // the unit is only in the type (`PhantomData`): every `Quantity<U>` has the same bytes
         let bytes = ww_si::Quantity::<ww_si::units::Ratio>::from_parts(prefix, value)
@@ -951,34 +956,26 @@ pub fn parse_quantity_in(
     let symbol = symbol.replace('*', "·");
     let value = number_value(number).ok_or_else(|| format!("`{text}`: expected a number first"))?;
     let (prefix, unit) = match unit {
-        Some(unit) => {
-            let prefix = prefix_before(&symbol, &unit.symbol(), scale).ok_or_else(|| {
+        Some(unit) => match prefix_before(&symbol, &unit.symbol(), scale) {
+            Some(prefix) => (prefix, unit.clone()),
+            // another unit of the same quantity, `1 d` where hours are expected: kept as written, a write into a
+            // type converts it exactly or refuses it (`90 s` is no whole number of minutes)
+            None => named_unit(&symbol, |u| same_quantity(u, unit)).ok_or_else(|| {
                 format!(
                     "`{text}`: expected a quantity in {} ({}), e.g. `1 {}` or with a prefix",
                     unit.name(),
                     unit.symbol(),
                     unit.symbol()
                 )
-            })?;
-            (prefix, unit.clone())
-        }
+            })?,
+        },
         // a ratio is written as a number alone or with `%`, `‰`, `ppm` or `ppb` (INT-21): read back the same
         None if symbol.is_empty() || ratio_prefix(&symbol).is_some() => {
             let ratio = DynUnit::from_name("Ratio").expect("ww_si lists Ratio");
             let prefix = ratio_prefix(&symbol).unwrap_or(DynPrefix::UNIT);
             (prefix, ratio)
         }
-        None => ww_si::units::ALL
-            .iter()
-            .filter_map(|expr| match expr {
-                UnitExpr::Named(def) if !def.names.symbol.is_empty() => {
-                    prefix_before(&symbol, def.names.symbol, None)
-                        .map(|p| (p, DynUnit::Known(expr)))
-                }
-                _ => None,
-            })
-            // `mV` is milli volt, not a unit called `mV`: the unit without a prefix wins, then the longest symbol
-            .max_by_key(|(p, u)| (*p == DynPrefix::UNIT, u.symbol().len()))
+        None => named_unit(&symbol, |_| true)
             .ok_or_else(|| format!("`{text}`: no unit of ww_si has the symbol `{symbol}`"))?,
     };
     Ok(DynQuantity {
@@ -988,6 +985,46 @@ pub fn parse_quantity_in(
         storage: None,
         origin: None,
     })
+}
+
+/// The named unit of `ww_si` and its prefix that `symbol` is, among the units `accept` takes: the unit without a
+/// prefix wins (`mV` is milli volt, not a unit called `mV`), then the longest symbol.
+fn named_unit(symbol: &str, accept: impl Fn(&DynUnit) -> bool) -> Option<(DynPrefix, DynUnit)> {
+    ww_si::units::ALL
+        .iter()
+        .filter_map(|expr| match expr {
+            UnitExpr::Named(def) if !def.names.symbol.is_empty() => {
+                prefix_before(symbol, def.names.symbol, None).map(|p| (p, DynUnit::Known(expr)))
+            }
+            _ => None,
+        })
+        .filter(|(_, u)| accept(u))
+        .max_by_key(|(p, u)| (*p == DynPrefix::UNIT, u.symbol().len()))
+}
+
+/// Whether `a` and `b` measure the same quantity, so a value in one is a value in the other: the same dimension, and
+/// by `exact_units`' kinds a minute is a time like a second, a becquerel no hertz, a radian no ratio. A unit whose
+/// kind `ww_si`'s table doesn't resolve (a device's own quantity) is the same only as itself.
+pub fn same_quantity(a: &DynUnit, b: &DynUnit) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Some(dim_a), Some(dim_b)) = (a.dim(), b.dim()) else {
+        return false;
+    };
+    if dim_a != dim_b {
+        return false;
+    }
+    kind(a, &dim_a).same(kind(b, &dim_b), &ww_si::units::TABLE) == Some(true)
+}
+
+/// The quantity `unit` measures: a named unit's own, its dimension's for a product, a quotient or a power.
+fn kind<'a>(unit: &'a DynUnit, dim: &'a DimOwned) -> QuantityExpr<'a> {
+    match unit {
+        DynUnit::Known(UnitExpr::Named(def)) => def.quantity_expr(),
+        DynUnit::Named(def) => def.as_def().quantity_expr(),
+        _ => QuantityExpr::Derived(dim.as_dim()),
+    }
 }
 
 /// The prefix a ratio's `symbol` stands for: a ratio has no symbol of its own, its prefixes are written as `%`, `‰`,
@@ -1482,10 +1519,25 @@ pub fn parse_point_in(
             .zip(Magnitude::checked_pow10(exp))
             .map(|(m, p)| Offset::ratio(m, 1).mul(p))
             .ok_or_else(|| refuse("the number is past what an exact offset holds".into()))?;
-        let scale = q
+        let mut scale = q
             .prefix
             .magnitude()
             .ok_or_else(|| refuse("a scale from a newer version".into()))?;
+        // another unit of the coordinate's quantity: its factor to the coordinate's unit, exactly
+        if q.unit != fixed.unit {
+            scale = q
+                .unit
+                .magnitude()
+                .zip(fixed.unit.magnitude())
+                .and_then(|(from, to)| scale.checked_mul(from).ok()?.checked_div(to).ok())
+                .ok_or_else(|| {
+                    refuse(format!(
+                        "{} has no exact factor to {}",
+                        q.unit.name(),
+                        fixed.unit.name()
+                    ))
+                })?;
+        }
         let stored_scale = fixed
             .prefix
             .magnitude()
@@ -1831,6 +1883,38 @@ mod tests {
             parse_quantity("1.5", Some(&ratio)).unwrap().value,
             NumericValue::F32(1.5)
         );
+    }
+
+    /// Text in another unit of the expected one's quantity reads in the unit written; a write converts it (INT-29).
+    #[test]
+    fn text_in_another_unit_of_the_quantity() {
+        let unit = |name: &str| DynUnit::from_name(name).unwrap();
+        let read = |text: &str, expected: &str| {
+            let q = parse_quantity(text, Some(&unit(expected))).unwrap();
+            (q.value, q.unit.symbol())
+        };
+        assert_eq!(read("1 d", "Hour"), (NumericValue::I32(1), "d".into()));
+        assert_eq!(
+            read("2 min", "Second"),
+            (NumericValue::I32(2), "min".into())
+        );
+        assert_eq!(read("90 s", "Minute"), (NumericValue::I32(90), "s".into()));
+        // the expected unit's own symbol and prefixes first: `ms` is milli second, not a unit `ms`
+        assert_eq!(read("5 ms", "Second").1, "s");
+        // another dimension, or the same dimension in another kind, is refused naming the expected unit
+        for (text, expected) in [("5 V", "Second"), ("5 Bq", "Hertz"), ("5 rad", "Ratio")] {
+            let err = parse_quantity(text, Some(&unit(expected))).unwrap_err();
+            assert!(
+                err.contains(&format!("expected a quantity in {expected}")),
+                "{err}"
+            );
+        }
+        assert!(same_quantity(&unit("Day"), &unit("Second")));
+        assert!(same_quantity(
+            &unit("Per<Meter, Second>"),
+            &unit("MilePerHour")
+        ));
+        assert!(!same_quantity(&unit("Hertz"), &unit("Becquerel")));
     }
     use ww_si::{Quantity, Unit};
 

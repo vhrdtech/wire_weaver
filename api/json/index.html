@@ -15309,7 +15309,7 @@
 </tr>
 <tr>
 <td><code>Index</code>, <code>IndexFrom1</code>, <code>Seq</code></td>
-<td>the number</td>
+<td>the number; text with its unit where <code>Of</code> names one, <code>"3 sample"</code></td>
 </tr>
 </tbody>
 </table>
@@ -15332,6 +15332,7 @@
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="s2">&quot;90 s&quot;</span><span class="w">        </span><span class="err">→</span><span class="w"> </span><span class="err">error</span><span class="p">:</span><span class="w"> </span><span class="mi">90</span><span class="w"> </span><span class="err">s</span><span class="w"> </span><span class="err">ca</span><span class="kc">n</span><span class="err">&#39;</span><span class="kc">t</span><span class="w"> </span><span class="err">be</span><span class="w"> </span><span class="err">wri</span><span class="kc">tten</span><span class="w"> </span><span class="err">i</span><span class="kc">nt</span><span class="err">o</span><span class="w"> </span><span class="err">Fixed&lt;Mi</span><span class="kc">nute</span><span class="p">,</span><span class="w"> </span><span class="err">O</span><span class="kc">ne</span><span class="p">,</span><span class="w"> </span><span class="err">u</span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="err">U</span><span class="kc">n</span><span class="err">bou</span><span class="kc">n</span><span class="err">ded&gt;</span><span class="p">:</span><span class="w"> </span><span class="kc">n</span><span class="err">o</span><span class="kc">t</span><span class="w"> </span><span class="err">a</span><span class="w"> </span><span class="err">whole</span><span class="w"> </span><span class="kc">nu</span><span class="err">mber</span><span class="w"> </span><span class="err">o</span><span class="kc">f</span><span class="w"> </span><span class="err">mi</span><span class="kc">n</span>
 </span></code></pre></div>
 <p>A plain number is the stored number of a <code>Fixed</code>, <code>Index</code> or <code>Seq</code>, as Python accepts it: <code>5</code> into <code>Fixed&lt;Second, Milli, u16&gt;</code> is 5 ms. For a <code>ww_si::Quantity&lt;U&gt;</code>, it is the number in the unit itself. A <code>Point</code> takes no plain number, since it could be the raw or the shown one. An <code>AnyQuantity</code> has no unit to read one in.</p>
+<p>An <code>Index</code>, <code>IndexFrom1</code> or <code>Seq</code> counts an <code>Of</code> (STD-61's counting units: <code>Sample</code>, <code>Frame</code>, <code>Packet</code>, ...); where <code>Of</code> names a unit, the codec writes it the same way, text with that symbol (<code>"3 sample"</code>), not only the number. A marker with no <code>unit!</code> of its own (hand-written, or from a bundle older than INT-13) has no symbol to write and stays a plain number either way. Input still takes the plain number for either kind, except under <a href="#units-required">strict units</a>.</p>
 <h3 id="units-required">Units required<a class="headerlink" href="#units-required" title="Permanent link">&para;</a></h3>
 <p>In a file a person writes, such as a settings level, a plain number is a trap: <code>handshake = 5</code> reads as 5 s today and as 5 ms once the field's scale changes. A codec made with <code>Codec::new(bundle).strict_units()</code> refuses a plain number, or a string holding only a number, for every quantity whose unit has a symbol. The error names the unit expected:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>settings.session.handshake: `5` is a number without its unit: write it with one, e.g. `5 s`
@@ -15342,6 +15343,9 @@
 <li>Text with a unit and clock text read as before.</li>
 <li>The output is unchanged, so the codec reads back what it writes.</li>
 <li>Its schemas say that a plain number is not accepted.</li>
+<li>A count (<code>Index</code>, <code>IndexFrom1</code>, <code>Seq</code>) whose <code>Of</code> names a unit is the same trap, and the same refusal: the default
+  codec already writes it with the unit (<code>"3 sample"</code>), so strict only closes the input side. A count with no
+  named <code>Of</code> has no symbol to require and stays a plain number under strict too.</li>
 </ul>
 <p>A <code>ww_si::Quantity&lt;U&gt;</code> stores any number type, and the codec reads text as an <code>i32</code> or <code>f32</code>. A value read back is the same quantity, possibly with another number type than the device sent.</p>
 <h3 id="clock-text">Clock text<a class="headerlink" href="#clock-text" title="Permanent link">&para;</a></h3>
@@ -15613,7 +15617,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797261835">wire_weaver 0.9.0 · 9bd9490 · built 2026-12-14 15:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

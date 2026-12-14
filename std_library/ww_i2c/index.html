@@ -15470,7 +15470,7 @@ device itself must do several operations without releasing the bus in between (r
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="sd">/// Every transfer starts with a start condition and the address, and ends with a stop; inside one call each</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="sd">/// operation starts with a repeated start and the address again (see `I2c::i2c_transaction`). A device never frees</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="sd">/// a stuck bus on its own: it answers [`I2cError::BusStuck`], and the host decides to call `I2c::i2c_wiggle_clock`.</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="cp">#[ww_trait(local = </span><span class="s">&quot;I2cLocal&quot;</span><span class="cp">)]</span>
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="cp">#[claim(exclusive)]</span>
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2c</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="sd">/// What this adapter supports: modes, frequencies, IO levels, buffer sizes, 10-bit addresses, pull-ups.</span>
@@ -15789,7 +15789,7 @@ ones, so they see no more delay than one watch read.</p>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="sd">/// runs a watch read only when no host transaction is waiting, so host calls are spliced in between autonomous</span>
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="sd">/// ones and see no more delay than one watch read. A watch to an address under a `delay_after` waits like any</span>
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="sd">/// transfer. Results go out on the `changes` stream.</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="cp">#[ww_trait(local = </span><span class="s">&quot;I2cWatchLocal&quot;</span><span class="cp">)]</span>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2cWatch</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">/// Results the watches report, in the order they were read. A counted stream, unit: result; the head&#39;s time is</span>
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="sd">/// when the read started, and the host learns exactly how many results the device dropped.</span>
@@ -15875,7 +15875,7 @@ transfers too. <code>I2cMonitor</code> is for devices that only sniff and implem
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">///</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="sd">/// The same as [`I2cMode::MonitorOnly`] (or the `monitor` flag of [`I2cMode::Master`], to watch the adapter&#39;s own</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="sd">/// transfers too), for devices that only sniff and implement no `I2c`.</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="cp">#[ww_trait(local = </span><span class="s">&quot;I2cMonitorLocal&quot;</span><span class="cp">)]</span>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">I2cMonitor</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="sd">/// One record per transaction, in bus order. Opening starts monitoring, closing stops it. `io_level` as in</span>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">/// [`I2cConfig::io_level`]; the adapter&#39;s pull-ups stay as they are (the watched bus has its own). A counted</span>
@@ -16444,7 +16444,7 @@ timer.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797231512">wire_weaver 0.8.1 · 5d94339 · built 2026-12-14 06:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797252150">wire_weaver 0.8.2 · 8e00266 · built 2026-12-14 12:42 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

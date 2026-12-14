@@ -111,6 +111,45 @@ impl<T, Tf> Positioned<T, Tf> {
             value,
         }
     }
+
+    /// The same item with its value turned by `f`; gaps and changes of session as they are.
+    ///
+    /// # Errors
+    ///
+    /// The error of `f`.
+    pub fn try_map<U, E>(self, f: impl FnOnce(T) -> Result<U, E>) -> Result<Positioned<U, Tf>, E> {
+        Ok(match self {
+            Positioned::Session(session) => Positioned::Session(session),
+            Positioned::Item {
+                pos,
+                units,
+                t,
+                clock_epoch,
+                run,
+                value,
+            } => Positioned::Item {
+                pos,
+                units,
+                t,
+                clock_epoch,
+                run,
+                value: f(value)?,
+            },
+            Positioned::Gap {
+                run,
+                at,
+                units,
+                cause,
+            } => Positioned::Gap {
+                run,
+                at,
+                units,
+                cause,
+            },
+            Positioned::BackfillDone => Positioned::BackfillDone,
+            Positioned::Disconnected => Positioned::Disconnected,
+        })
+    }
 }
 
 /// Device time of an item, re-exported for generated code.

@@ -12,6 +12,7 @@ use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::call::{ErrorKind, item_source};
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
+use wire_weaver::stream::Cursor;
 use wire_weaver::{CallContext, ValidIndicesOwned};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned};
 
@@ -100,6 +101,8 @@ async fn got(answer: PathAnswer) -> Got {
         PathAnswer::Stream { opened, items } => {
             Got::Stream(opened, items.map(Result::unwrap).collect().await)
         }
+        // counted and reliable streams are in feed_tests
+        answer => panic!("unexpected {answer:?}"),
     }
 }
 
@@ -265,6 +268,14 @@ async fn by_path_answers_what_the_wire_answers() {
     // what no item takes
     let refused = local.request(cx, &ping, PathOp::Read).await.unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::Unimplemented);
+    // a plain stream has no positions to resume from
+    let ticks = path(&api, &["unit", "#1", "ticks"]);
+    let cursor = Cursor { session: 1, pos: 0 };
+    let backends: [&dyn ByPath; 2] = [&local, remote];
+    for backend in backends {
+        let resumed = backend.request(cx, &ticks, PathOp::Resume(cursor)).await;
+        assert_eq!(resumed.unwrap_err().kind(), ErrorKind::Unimplemented);
+    }
     let beyond = local
         .request(cx, &path(&api, &["unit", "#9", "id"]), PathOp::Call(vec![]))
         .await;

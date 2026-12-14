@@ -25,6 +25,7 @@ use crate::authorize::{
 };
 use crate::by_path::{ByPath, PathAnswer, PathOp, sink_payload_kind};
 use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
+use crate::stream::{Cursor, Positioned};
 
 /// What fills a mount slot: an API reached by path ([ByPath]) that says whether it is there.
 pub trait MountBackend: ByPath {
@@ -332,8 +333,9 @@ impl<'a> SlotView<'a> {
         Ok(())
     }
 
-    /// Opens the plain stream at `path` with the bytes of its arguments: the bytes of its stream function's result
-    /// with its items' when it opened, the result's alone when it didn't.
+    /// Opens the stream at `path` with the bytes of its arguments: the bytes of its stream function's result with its
+    /// items' when it opened (with their positions for a counted or reliable stream), the result's alone when it
+    /// didn't.
     ///
     /// # Errors
     ///
@@ -345,6 +347,23 @@ impl<'a> SlotView<'a> {
         args: Vec<u8>,
     ) -> Result<PathAnswer, Error> {
         self.request(cx, path, PathOp::Open(args)).await
+    }
+
+    /// Continues the counted or reliable stream at `path` from `cursor` (CLT-88): its items with their positions, the
+    /// session first.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::request].
+    pub async fn resume(
+        &self,
+        cx: &CallContext,
+        path: &[u32],
+        cursor: Cursor,
+    ) -> Result<ItemStream<Positioned<Vec<u8>>>, Error> {
+        self.request(cx, path, PathOp::Resume(cursor))
+            .await?
+            .into_positioned()
     }
 
     /// Writes `items`, each as its bytes, to the sink at `path`, and returns once the sink closed.

@@ -18,6 +18,7 @@ use ww_self::{ApiBundleOwned, ApiItemOwned};
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
 use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemSource, ItemStream};
+use crate::stream::{Cursor, Positioned};
 
 /// What a request by path does, with its bytes.
 pub enum PathOp {
@@ -27,9 +28,12 @@ pub enum PathOp {
     Read,
     /// Writes the bytes of a value to the property at the path.
     Write(Vec<u8>),
-    /// Opens the plain stream at the path, with the bytes of its stream function's arguments (none for a bare
-    /// `stream!`).
+    /// Opens the stream at the path, with the bytes of its stream function's arguments (none for a bare `stream!`):
+    /// a plain one answers [PathAnswer::Stream], a counted or reliable one [PathAnswer::Positioned].
     Open(Vec<u8>),
+    /// Continues the counted or reliable stream at the path from a cursor, with the arguments its session was opened
+    /// with: answers [PathAnswer::Positioned] (CLT-88).
+    Resume(Cursor),
     /// Writes items, each as its bytes, to the sink at the path: opens it, sends them in order and closes it once
     /// they end. Answers empty bytes when the sink closed.
     Sink(ItemSource<Vec<u8>>),
@@ -42,17 +46,19 @@ impl core::fmt::Debug for PathOp {
             PathOp::Read => f.write_str("Read"),
             PathOp::Write(value) => f.debug_tuple("Write").field(value).finish(),
             PathOp::Open(args) => f.debug_tuple("Open").field(args).finish(),
+            PathOp::Resume(cursor) => f.debug_tuple("Resume").field(cursor).finish(),
             PathOp::Sink(_) => f.debug_tuple("Sink").finish_non_exhaustive(),
         }
     }
 }
 
 impl PathOp {
-    /// The bytes it carries and what they are, as an authorization hook sees them: none for a read, and none for a
-    /// sink's open, whose items are asked one by one.
+    /// The bytes it carries and what they are, as an authorization hook sees them: empty arguments for a resume, none
+    /// for a read, and none for a sink's open, whose items are asked one by one.
     pub fn payload(&self) -> Option<(PayloadKind, &[u8])> {
         match self {
             PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
+            PathOp::Resume(_) => Some((PayloadKind::Args, &[])),
             PathOp::Write(value) => Some((PayloadKind::Value, value)),
             PathOp::Read | PathOp::Sink(_) => None,
         }
@@ -70,7 +76,7 @@ impl PathOp {
             PathOp::Read => Access::Read,
             PathOp::Write(_) => Access::Write,
             // a sink's open, as a server asks it; each item is then asked as a write
-            PathOp::Open(_) | PathOp::Sink(_) => Access::Stream,
+            PathOp::Open(_) | PathOp::Resume(_) | PathOp::Sink(_) => Access::Stream,
         }
     }
 }
@@ -80,12 +86,22 @@ pub enum PathAnswer {
     /// A call's return value or a read's value; empty for a write and for a method that returns nothing. Also the
     /// result of a stream function that didn't open its stream (an `Err`).
     Bytes(Vec<u8>),
-    /// An opened stream.
+    /// An opened plain stream.
     Stream {
         /// The bytes of its stream function's result, empty for a function without one and for a `stream!`.
         opened: Vec<u8>,
         /// Its items, each as its bytes.
         items: ItemStream<Vec<u8>>,
+    },
+    /// An opened or resumed counted or reliable stream (CLT-88).
+    Positioned {
+        /// The bytes of its stream function's result, empty for a function without one, for a `stream!` and for a
+        /// resume.
+        opened: Vec<u8>,
+        /// Its items, values as their bytes: first the [Session](crate::stream::Session), then values at their
+        /// positions and gaps. A session and the position after the last value taken are the [Cursor] of a later
+        /// [PathOp::Resume].
+        items: ItemStream<Positioned<Vec<u8>>>,
     },
 }
 
@@ -95,6 +111,10 @@ impl core::fmt::Debug for PathAnswer {
             PathAnswer::Bytes(bytes) => f.debug_tuple("Bytes").field(bytes).finish(),
             PathAnswer::Stream { opened, .. } => f
                 .debug_struct("Stream")
+                .field("opened", opened)
+                .finish_non_exhaustive(),
+            PathAnswer::Positioned { opened, .. } => f
+                .debug_struct("Positioned")
                 .field("opened", opened)
                 .finish_non_exhaustive(),
         }
@@ -110,22 +130,42 @@ impl PathAnswer {
     pub fn into_bytes(self) -> Result<Vec<u8>, Error> {
         match self {
             PathAnswer::Bytes(bytes) => Ok(bytes),
-            PathAnswer::Stream { .. } => Err(Error::internal(
+            PathAnswer::Stream { .. } | PathAnswer::Positioned { .. } => Err(Error::internal(
                 "a stream answered where a value was expected",
             )),
         }
     }
 
-    /// The items of an opened stream; an error for a value.
+    /// The items of an opened plain stream; an error for a value or a stream with positions.
     ///
     /// # Errors
     ///
-    /// [ErrorKind::Internal] when the answer is a value.
+    /// [ErrorKind::Internal] when the answer is anything else.
     pub fn into_stream(self) -> Result<ItemStream<Vec<u8>>, Error> {
         match self {
             PathAnswer::Stream { items, .. } => Ok(items),
             PathAnswer::Bytes(_) => Err(Error::internal(
                 "a value answered where a stream was expected",
+            )),
+            PathAnswer::Positioned { .. } => Err(Error::internal(
+                "a counted or reliable stream answered where a plain one was expected",
+            )),
+        }
+    }
+
+    /// The items of an opened or resumed counted or reliable stream; an error for a value or a plain stream.
+    ///
+    /// # Errors
+    ///
+    /// [ErrorKind::Internal] when the answer is anything else.
+    pub fn into_positioned(self) -> Result<ItemStream<Positioned<Vec<u8>>>, Error> {
+        match self {
+            PathAnswer::Positioned { items, .. } => Ok(items),
+            PathAnswer::Bytes(_) => Err(Error::internal(
+                "a value answered where a stream was expected",
+            )),
+            PathAnswer::Stream { .. } => Err(Error::internal(
+                "a plain stream answered where a counted or reliable one was expected",
             )),
         }
     }
@@ -188,6 +228,7 @@ pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
         PathOp::Read => "read",
         PathOp::Write(_) => "written",
         PathOp::Open(_) => "opened",
+        PathOp::Resume(_) => "resumed",
         PathOp::Sink(_) => "written as a sink",
     };
     Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))
@@ -257,26 +298,44 @@ where
     T: Send + 'static,
     U: SerializeShrinkWrapOwned + 'static,
 {
-    Box::pin(EncodeItems { items, f })
+    Box::pin(MapItems {
+        items,
+        map: move |item| encode(&f(item)),
+    })
 }
 
-struct EncodeItems<T, U> {
+/// The items of a counted or reliable stream with their values as bytes (CLT-88).
+pub fn encode_positioned<T>(items: ItemStream<Positioned<T>>) -> ItemStream<Positioned<Vec<u8>>>
+where
+    T: SerializeShrinkWrapOwned + Send + 'static,
+{
+    Box::pin(MapItems {
+        items,
+        map: |item: Positioned<T>| item.try_map(|value| encode(&value)),
+    })
+}
+
+/// Each item of `items` turned by `map`, whose error is the item's.
+struct MapItems<T, F> {
     items: ItemStream<T>,
-    f: fn(T) -> U,
+    map: F,
 }
 
-impl<T, U: SerializeShrinkWrapOwned> futures_core::Stream for EncodeItems<T, U> {
-    type Item = Result<Vec<u8>, Error>;
+impl<T, U, F> futures_core::Stream for MapItems<T, F>
+where
+    F: FnMut(T) -> Result<U, Error> + Unpin,
+{
+    type Item = Result<U, Error>;
 
     fn poll_next(
         mut self: core::pin::Pin<&mut Self>,
         cx: &mut core::task::Context<'_>,
     ) -> core::task::Poll<Option<Self::Item>> {
-        let f = self.f;
-        self.items
+        let this = &mut *self;
+        this.items
             .as_mut()
             .poll_next(cx)
-            .map(|item| item.map(|item| item.and_then(|item| encode(&f(item)))))
+            .map(|item| item.map(|item| item.and_then(&mut this.map)))
     }
 }
 

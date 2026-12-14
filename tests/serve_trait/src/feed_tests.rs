@@ -1,17 +1,21 @@
 use crate::feed::{LocalFeed, SESSION, client, server};
-use futures_lite::StreamExt;
-use serve_trait_feed_api::{Change, Feed, FeedByPath, FeedError, Job, Step};
+use futures_lite::{StreamExt, stream};
+use serve_trait_feed_api::{Change, Feed, FeedByPath, FeedDyn, FeedError, Job, Step};
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use wire_weaver::CallContext;
 use wire_weaver::authorize::{Access, Authorize, Authorized, PayloadKind, Resource, Verdict};
-use wire_weaver::by_path::{ByPath, PathOp};
-use wire_weaver::call::{ErrorKind, ItemStream};
-use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
+use wire_weaver::call::{BoxFuture, Error, ItemStream, item_stream};
+use wire_weaver::prelude::*;
+use wire_weaver::slot::{MountBackend, SlotView};
 use wire_weaver::stream::{Cursor, Positioned, Run, Session};
+use wire_weaver::ww_api::mount::MountPresenceOwned;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::{Connection, Server};
+use ww_self::ApiBundleOwned;
+use ww_self::compressed::bundle_bytes;
 
 /// `feed` served on `path` until the sender is dropped, and a client connected to it.
 async fn served(path: &str, feed: Arc<LocalFeed>) -> (client::Client, oneshot::Sender<()>) {
@@ -275,20 +279,176 @@ async fn authorized_streams_ask_what_a_server_asks() {
     );
 }
 
-/// By path, a counted or a reliable stream is refused `Unimplemented`: a `PathAnswer` has no place for positions
-/// (CLT-88).
+/// The arguments of `progress`.
+#[derive_shrink_wrap(owned)]
+struct ProgressArgs {
+    job: Job,
+}
+
+/// A feed reached by path through a slot's view, whose items this decodes: every typed check of a [Feed] runs on it.
+struct OverSlot {
+    view: SlotView<'static>,
+    api: Arc<ApiBundleOwned>,
+}
+
+impl OverSlot {
+    fn new(feed: impl ByPath + 'static) -> Self {
+        let bytes = bundle_bytes(&server::api_impl::WW_SELF_BYTES).expect("unpacks");
+        let api = ApiBundleOwned::from_ww_bytes_owned(&bytes).expect("decodes");
+        OverSlot {
+            view: SlotView::new(Arc::new(Slot(feed))),
+            api: Arc::new(api),
+        }
+    }
+
+    fn path(&self, name: &str) -> [u32; 1] {
+        let mut items = self.api.root.items.iter();
+        [items.find(|i| i.ident == name).expect("an item").id.0]
+    }
+}
+
+/// `items` with their values decoded.
+fn decoded<T: DeserializeShrinkWrapOwned + Send + 'static>(
+    items: ItemStream<Positioned<Vec<u8>>>,
+) -> ItemStream<Positioned<T>> {
+    item_stream(items.map(|item| {
+        item?
+            .try_map(|bytes| T::from_ww_bytes_owned(&bytes))
+            .map_err(|e| Error::internal(format!("{e:?}")))
+    }))
+}
+
+impl Feed for OverSlot {
+    async fn changes(&self, cx: &CallContext) -> Result<ItemStream<Positioned<Change>>, Error> {
+        let answer = self.view.open(cx, &self.path("changes"), vec![]).await?;
+        assert!(format!("{answer:?}").starts_with("Positioned"));
+        Ok(decoded(answer.into_positioned()?))
+    }
+
+    async fn changes_resume(
+        &self,
+        cx: &CallContext,
+        cursor: Cursor,
+    ) -> Result<ItemStream<Positioned<Change>>, Error> {
+        let path = self.path("changes");
+        Ok(decoded(self.view.resume(cx, &path, cursor).await?))
+    }
+
+    async fn progress(
+        &self,
+        cx: &CallContext,
+        job: Job,
+    ) -> Result<Result<(Job, ItemStream<Positioned<Step>>), FeedError>, Error> {
+        let args = ProgressArgs { job }.to_ww_bytes_owned().expect("encodes");
+        let (opened, items) = match self.view.open(cx, &self.path("progress"), args).await? {
+            PathAnswer::Positioned { opened, items } => (opened, Some(items)),
+            PathAnswer::Bytes(opened) => (opened, None),
+            answer => panic!("unexpected {answer:?}"),
+        };
+        let opened = Result::<Job, FeedError>::from_ww_bytes_owned(&opened).expect("decodes");
+        Ok(opened.map(|job| (job, decoded(items.expect("an `Ok` comes with items")))))
+    }
+
+    async fn progress_resume(
+        &self,
+        cx: &CallContext,
+        cursor: Cursor,
+    ) -> Result<ItemStream<Positioned<Step>>, Error> {
+        let path = self.path("progress");
+        Ok(decoded(self.view.resume(cx, &path, cursor).await?))
+    }
+}
+
+/// A slot with a feed in it; its presence is never read here.
+struct Slot<B>(B);
+
+impl<B: ByPath> ByPath for Slot<B> {
+    fn api(&self) -> Option<Arc<ApiBundleOwned>> {
+        self.0.api()
+    }
+
+    fn request<'a>(
+        &'a self,
+        cx: &'a CallContext,
+        path: &'a [u32],
+        op: PathOp,
+    ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+        self.0.request(cx, path, op)
+    }
+}
+
+impl<B: ByPath> MountBackend for Slot<B> {
+    fn presence(&self) -> MountPresenceOwned {
+        MountPresenceOwned::Absent
+    }
+
+    fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
+        item_stream(stream::pending())
+    }
+}
+
+/// `feed` by path, the test keeping its own handle of it.
+fn by_path(feed: &Arc<LocalFeed>) -> impl ByPath + use<> {
+    let feed: Arc<dyn FeedDyn> = feed.clone();
+    FeedByPath::new(feed)
+}
+
+/// By path a counted stream gives the positions, the session and the resume that the typed calls give, locally and
+/// over the wire (CLT-88).
 #[tokio::test]
-async fn by_path_refuses_counted_and_reliable_streams() {
-    let bytes = ww_self::compressed::bundle_bytes(&server::api_impl::WW_SELF_BYTES).unwrap();
-    let api = ww_self::ApiBundleOwned::from_ww_bytes_owned(&bytes).unwrap();
-    let local = FeedByPath::new(LocalFeed::default());
-    let cx = &CallContext::local();
-    for name in ["changes", "progress"] {
-        let item = api.root.items.iter().find(|i| i.ident == name).unwrap();
-        let refused = local
-            .request(cx, &[item.id.0], PathOp::Open(vec![]))
-            .await
-            .unwrap_err();
-        assert_eq!(refused.kind(), ErrorKind::Unimplemented, "{name}");
+async fn a_counted_stream_by_path_resumes_from_its_cursor() {
+    let feed = Arc::new(LocalFeed::default());
+    feed.push(Change(0));
+    feed.push(Change(1));
+    resume_changes(&OverSlot::new(by_path(&feed)), &feed).await;
+
+    let feed = Arc::new(LocalFeed::default());
+    feed.push(Change(0));
+    feed.push(Change(1));
+    let (client, _stop) = served("serve_trait_feed_path_counted", feed.clone()).await;
+    resume_changes(&OverSlot::new(client.cmd.clone()), &feed).await;
+}
+
+/// By path a reliable stream answers its function's result, the `Err` without items, and resumes (CLT-88).
+#[tokio::test]
+async fn a_reliable_stream_by_path_answers_and_resumes() {
+    job_progress(&OverSlot::new(FeedByPath::new(LocalFeed::default()))).await;
+
+    let feed = Arc::new(LocalFeed::default());
+    let (client, _stop) = served("serve_trait_feed_path_reliable", feed).await;
+    job_progress(&OverSlot::new(client.cmd.clone())).await;
+}
+
+/// An open and a resume by path ask the hook what the typed calls ask it (CLT-88).
+#[tokio::test]
+async fn streams_by_path_ask_what_typed_streams_ask() {
+    let typed = Arc::new(Recorder::default());
+    open_and_resume(&Authorized::new(LocalFeed::default(), typed.clone())).await;
+    let by_path = Arc::new(Recorder::default());
+    let feed = Authorized::new(LocalFeed::default(), by_path.clone());
+    open_and_resume(&OverSlot::new(FeedByPath::new(feed))).await;
+    let asked = |recorder: &Recorder| recorder.0.lock().expect("not poisoned").clone();
+    assert_eq!(asked(&typed), asked(&by_path));
+    assert_eq!(asked(&typed).len(), 2);
+}
+
+/// A stream with positions refuses what is neither its open nor its resume, and a longer path.
+#[tokio::test]
+async fn a_counted_stream_by_path_refuses_other_requests() {
+    let feed = Arc::new(LocalFeed::default());
+    let (client, _stop) = served("serve_trait_feed_path_refused", feed.clone()).await;
+    let cursor = Cursor {
+        session: SESSION,
+        pos: 0,
+    };
+    for over in [
+        OverSlot::new(by_path(&feed)),
+        OverSlot::new(client.cmd.clone()),
+    ] {
+        let cx = cx();
+        let path = over.path("changes");
+        assert!(over.view.write(&cx, &path, vec![]).await.is_err());
+        let longer = [path[0], 0];
+        assert!(over.view.resume(&cx, &longer, cursor).await.is_err());
     }
 }

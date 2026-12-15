@@ -25,6 +25,7 @@
 
 ### Fixes
 
+- `move_to_hub()` and `move_to_direct()` return once the `RouteChanged` event is sent, not just before it (CLT-97).
 - The "another revision" warning compares the device with the client's own API, not with the snapshots on this machine (EVO-9).
 - `Error::AmbiguousDeviceChoice` lists each device once in the order found: serial, label, API and version, USB path (CLT-94).
 - `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).
@@ -44,6 +45,8 @@
 
 ### Features
 
+- `Commander::move_to_direct()` takes a USB device's live link back from the hub on Linux, calls in flight answered (CLT-98).
+- `UsbSimControl::wait_claims_waiting` waits until a number of claims wait for their answer (CLT-98).
 - `ConnectionEvent::RouteChanged` tells when a live handover or reconnect moves the link to or from the hub (CLT-97).
 - `Commander::move_to_hub()` hands a directly held device to the hub, live where possible, keeping the client; errors are `MoveError` (CLT-97).
 - `Commander::move_to_direct()` takes a hub-held device into this program, `GapReason::MovedFromHub`; refused with `MoveError::InUse` (CLT-97).

@@ -55,6 +55,13 @@ pub(crate) enum TxInput {
     /// [MessageTx::handover_requested](crate::event_loop::transport::MessageTx::handover_requested)): let go of it
     /// as `disconnect().keep_streams()` does, exiting with [EventLoopExitReason::HandedToHub].
     HandToHub,
+    /// The link was given to the program behind the ww hub's tunnel (CLT-98, [Command::GiveBack]): exit without a
+    /// `Disconnect`, the device's link is that program's now.
+    #[cfg_attr(
+        not(feature = "hub"),
+        expect(dead_code, reason = "only used with the `hub` feature")
+    )]
+    GaveBack,
 }
 
 pub(crate) enum TxOutput {
@@ -238,7 +245,22 @@ pub(crate) struct TxCore {
     route: Option<std::sync::Arc<tokio::sync::watch::Sender<bool>>>,
     /// [Command::MoveToHub]s waiting for the move, answered by [Self::moved]
     moves: Vec<tokio::sync::oneshot::Sender<HubMove>>,
+    /// [Command::GiveBack] waiting for the tx task, [Self::take_give_back]
+    #[cfg(feature = "hub")]
+    give_back: Option<GiveBackDone>,
+    /// [Command::MoveToDirect] waiting for the tx task, [Self::take_move_to_direct]
+    #[cfg(feature = "hub")]
+    move_to_direct: Option<Box<MoveToDirect>>,
+    /// Since [Self::taken_back], until rx answers [ToTx::Rekeyed]: [ToTx::Freed] names tunnel seqs, not the device's
+    rekeying: bool,
 }
+
+/// Where [Command::GiveBack] is answered.
+#[cfg(feature = "hub")]
+pub(crate) type GiveBackDone =
+    tokio::sync::oneshot::Sender<Result<crate::event_loop::command::GaveBack, String>>;
+#[cfg(feature = "hub")]
+use crate::event_loop::live_back::{DirectMove, MoveToDirect};
 
 /// What [TxCore::link_part] gives for the link residual (CLT-44).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -339,6 +361,11 @@ impl TxCore {
             paused_ping_in: None,
             route: None,
             moves: Vec::new(),
+            #[cfg(feature = "hub")]
+            give_back: None,
+            #[cfg(feature = "hub")]
+            move_to_direct: None,
+            rekeying: false,
         }
     }
 
@@ -409,6 +436,89 @@ impl TxCore {
         }
     }
 
+    /// The [Command::GiveBack] waiting, for the tx task to give the link away (CLT-98).
+    #[cfg(feature = "hub")]
+    pub fn take_give_back(&mut self) -> Option<GiveBackDone> {
+        self.give_back.take()
+    }
+
+    /// The [Command::MoveToDirect] waiting, for the tx task to take the link back from the hub (CLT-98).
+    #[cfg(feature = "hub")]
+    pub fn take_move_to_direct(&mut self) -> Option<Box<MoveToDirect>> {
+        self.move_to_direct.take()
+    }
+
+    /// The paused link goes on directly to the device, over a medium that took the ww hub's link over (CLT-98): the
+    /// hub's token, seqs in flight and limits; requests waiting under tunnel seqs wait under the device's (`map`:
+    /// tunnel seq to device seq). Held requests go out now.
+    #[cfg(feature = "hub")]
+    pub fn taken_back(
+        &mut self,
+        now: Instant,
+        link: &crate::adopt::LinkResidualOwned,
+        device_info: ww_link::DeviceInfoOwned,
+        map: std::collections::HashMap<SeqTy, SeqTy>,
+    ) {
+        assert!(
+            self.phase == Phase::Paused,
+            "a link is taken back while paused only"
+        );
+        info!(
+            "took the live link back from the ww hub (token {:#x})",
+            link.token
+        );
+        self.token = link.token;
+        self.device_info = link.device_info.clone();
+        self.frame_accumulation_time =
+            Duration::from_micros(u64::from(device_info.packet_accumulation_time_us));
+        self.device_max_message_len = device_info.dev_max_message_len as usize;
+        self.request_context = device_info.request_context;
+        self.next_seq = link.next_seq.clamp(1, self.max_seq.max(1));
+        self.in_flight = link.in_flight.iter().copied().collect();
+        self.full_only = link
+            .full_only
+            .iter()
+            .map(|t| (t.id, t.major, t.minor))
+            .collect();
+        self.phase = Phase::Up;
+        self.paused_ping_in = None;
+        self.next_ping_at = Some(now + Duration::from_millis(link.ping_in_ms.into()));
+        if let Some(route) = &self.route {
+            route.send_replace(false);
+        }
+        let mapped: std::collections::HashSet<SeqTy> = map.values().copied().collect();
+        let late = link
+            .in_flight
+            .iter()
+            .copied()
+            .filter(|s| !mapped.contains(s))
+            .collect();
+        self.rekeying = true;
+        self.output
+            .push_back(TxOutput::ToRx(ToRx::TakenBack(Box::new(
+                super::TakenBack {
+                    token: link.token,
+                    device_info,
+                    last_rx_ago: Duration::from_millis(link.last_rx_ms_ago.into()),
+                    map,
+                    late,
+                },
+            ))));
+        self.release_held(now);
+    }
+
+    /// The first request waiting for a free seq takes one (or waits again, first), the rest keep waiting behind it.
+    fn send_waiting(&mut self, now: Instant) {
+        if self.phase != Phase::Up {
+            return;
+        }
+        let mut waiting = std::mem::take(&mut self.waiting_for_seq);
+        if let Some((bytes, done_tx, hook)) = waiting.pop_front() {
+            self.on_send_message(now, bytes, done_tx, hook);
+        }
+        self.waiting_for_seq.extend(waiting);
+    }
+
     /// The paused link's state, for the link residual (CLT-44).
     #[cfg_attr(
         not(feature = "hub"),
@@ -477,6 +587,13 @@ impl TxCore {
                 self.events.disconnected("handed to the ww hub", true);
                 self.phase = Phase::Exited;
                 Ok(Flow::Exit(EventLoopExitReason::HandedToHub))
+            }
+            TxInput::GaveBack => {
+                info!("gave the live link to the program behind the ww hub's tunnel");
+                self.events
+                    .disconnected("given to the program behind the tunnel", false);
+                self.phase = Phase::Exited;
+                Ok(Flow::Exit(EventLoopExitReason::GivenBack))
             }
             TxInput::HandToHub => {
                 info!(
@@ -677,6 +794,26 @@ impl TxCore {
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
             Command::Route(route) => self.route = Some(route),
+            #[cfg(feature = "hub")]
+            Command::GiveBack { done_tx } => {
+                if self.phase != Phase::Up || self.give_back.is_some() {
+                    _ = done_tx.send(Err(format!("the link is {:?}", self.phase)));
+                } else {
+                    self.give_back = Some(done_tx);
+                }
+            }
+            #[cfg(feature = "hub")]
+            Command::MoveToDirect(m) => {
+                if self.route.as_ref().is_some_and(|r| !*r.borrow()) {
+                    _ = m.done_tx.send(DirectMove::Already);
+                } else if self.phase != Phase::Up || self.move_to_direct.is_some() {
+                    _ = m
+                        .done_tx
+                        .send(DirectMove::NotLive(format!("the link is {:?}", self.phase)));
+                } else {
+                    self.move_to_direct = Some(m);
+                }
+            }
             Command::MoveToHub { done_tx } => {
                 if self.route.as_ref().is_some_and(|r| *r.borrow()) {
                     _ = done_tx.send(HubMove::Live);
@@ -1096,17 +1233,16 @@ impl TxCore {
                     .push_back(TxOutput::ResolveAbsolute(paths.clone(), retry)),
                 None => _ = retry.done_tx.send(Err(Error::RemoteError(retry.error))),
             },
+            // a tunnel's seq freed before rx moved to the device's: the device's are in flight as the hub left them
+            ToTx::Freed(_) if self.rekeying => {}
             ToTx::Freed(seq) => {
                 self.in_flight.remove(&seq);
                 self.forget_answered_detached();
-                if self.phase == Phase::Up {
-                    // the first waiting one takes the seq (or waits again, first), the rest keep waiting behind it
-                    let mut waiting = std::mem::take(&mut self.waiting_for_seq);
-                    if let Some((bytes, done_tx, hook)) = waiting.pop_front() {
-                        self.on_send_message(now, bytes, done_tx, hook);
-                    }
-                    self.waiting_for_seq.extend(waiting);
-                }
+                self.send_waiting(now);
+            }
+            ToTx::Rekeyed => {
+                self.rekeying = false;
+                self.send_waiting(now);
             }
             ToTx::PeerGone(result) => {
                 debug!("rx side is gone, exiting");

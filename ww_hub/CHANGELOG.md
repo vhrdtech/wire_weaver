@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Claims::give_live` drains the caller's tunnel, pauses the device's link and gives it back live (CLT-98).
 - `Claims::give` closes a device and ends the caller's tunnels as moved, refusing while other programs use it (CLT-97).
 
 ### Breaking

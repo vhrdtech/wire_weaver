@@ -73,36 +73,23 @@ impl Commander {
             return Err(MoveError::NotConnected);
         }
         match done_rx.await {
-            // the keeper publishes the new route right after the link went over
-            Ok(HubMove::Live) => match &*state
-                .wait_for(|s| {
-                    !matches!(
-                        s,
-                        ConnectionState::Connected {
-                            route: Route::Direct,
-                            ..
-                        }
-                    )
-                })
-                .await
-                .map_err(|e| MoveError::Lost(e.to_string()))?
-            {
-                ConnectionState::Connected { .. } => Ok(()),
-                _ => Err(MoveError::Lost("the link went after the move".into())),
-            },
+            // the keeper tells the new route once the link went over
+            Ok(HubMove::Live) => routed(&mut events, &mut state, Route::Hub, false).await,
             Ok(HubMove::Kept) => Err(MoveError::Stayed(
                 "the ww hub didn't take the device".into(),
             )),
             // let go of: the keeper reconnects through the hub; or the loop ended first, the keeper tells how
             Ok(HubMove::Released) | Err(_) => {
-                reconnected(&mut events, &mut state, Route::Hub).await
+                routed(&mut events, &mut state, Route::Hub, true).await
             }
         }
     }
 
     /// Takes the device this program reaches through the ww hub into its own process and goes on directly, keeping
-    /// this client and its streams (CLT-97). The hub closes the device, and the client opens it again and resumes its
-    /// streams, as after a reconnect; calls in flight fail with [Error::Disconnected](crate::Error::Disconnected).
+    /// this client and its streams (CLT-97). On Linux a USB device's live link comes over without a gap (CLT-98): calls
+    /// in flight are answered, streams and observers go on, the device sees nothing. Otherwise the hub closes the
+    /// device, and the client opens it again and resumes its streams, as after a reconnect; calls in flight fail with
+    /// [Error::Disconnected](crate::Error::Disconnected).
     ///
     /// Returns once the link goes directly to the device, at once when it does already. Refused with
     /// [MoveError::InUse], naming them, while other programs use the device through the hub.
@@ -129,18 +116,106 @@ impl Commander {
         })?;
         // before the move: its events are all seen
         let mut events = reconnect.events.subscribe();
+        #[cfg(feature = "hub")]
+        if let Some(moved) = self
+            .move_back_live(reconnect.config(), &key, &mut events, &mut state)
+            .await
+        {
+            return moved;
+        }
         let given = give(reconnect.config(), &key).await?;
-        let moved = reconnected(&mut events, &mut state, Route::Direct).await;
+        let moved = routed(&mut events, &mut state, Route::Direct, true).await;
         // the claim kept other programs from reopening it through the hub meanwhile
         given.release().await;
         moved
     }
 }
 
+#[cfg(feature = "hub")]
+impl Commander {
+    /// [Commander::move_to_direct] with the hub's live link (CLT-98); `None` when it can't go over live, nothing
+    /// changed: the device then moves by release and reopen.
+    async fn move_back_live(
+        &self,
+        config: &crate::config::ValidatedConfig,
+        key: &str,
+        events: &mut broadcast::Receiver<ConnectionEvent>,
+        state: &mut watch::Receiver<ConnectionState>,
+    ) -> Option<Result<(), MoveError>> {
+        use crate::event_loop::live_back::{DirectMove, GiveLive, MoveToDirect};
+
+        if std::env::var(crate::hub::LIVE_HANDOVER_ENV).is_ok_and(|v| v == "off") {
+            return None;
+        }
+        let direct = direct_target(config, key).await?;
+        let hub = match connect_hub(config).await {
+            Ok(hub) => std::sync::Arc::new(hub),
+            Err(e) => return Some(Err(e)),
+        };
+        let (done_tx, done_rx) = oneshot::channel();
+        let give = GiveLive {
+            hub: hub.clone(),
+            key: key.to_owned(),
+            direct,
+        };
+        let command = Command::MoveToDirect(Box::new(MoveToDirect { give, done_tx }));
+        // the event loop ended: the keeper reconnects, or the plain move says why it can't
+        self.cmd_tx().send(command).await.ok()?;
+        let (claim, moved) = match done_rx.await.ok()? {
+            DirectMove::Live { claim } => {
+                (claim, routed(events, state, Route::Direct, false).await)
+            }
+            DirectMove::Already => return Some(Ok(())),
+            DirectMove::NotLive(why) => {
+                tracing::debug!("{key}: not moving the live link ({why}), moving the device");
+                return None;
+            }
+            DirectMove::Refused(e) => return Some(Err(give_error(key, *e))),
+            DirectMove::Lost { claim, why } => {
+                tracing::info!(
+                    "{key}: the live link didn't come over ({why}), reconnecting directly"
+                );
+                (claim, routed(events, state, Route::Direct, true).await)
+            }
+        };
+        // the claim kept other programs from reopening it through the hub meanwhile
+        Given { hub, id: claim }.release().await;
+        Some(moved)
+    }
+}
+
+/// How this program opens the device `key` it reaches through the hub as `config` says, to take its live link back
+/// (CLT-98); `None` for a device of a medium that can't.
+#[cfg(feature = "hub")]
+async fn direct_target(
+    config: &crate::config::ValidatedConfig,
+    key: &str,
+) -> Option<crate::event_loop::live_back::Direct> {
+    use crate::config::ConfigPiece;
+    use crate::event_loop::live_back::Direct;
+
+    let sim = config.pieces.iter().rev().find_map(|p| match p {
+        ConfigPiece::UsbSimPath { path } => Some(std::path::PathBuf::from(path)),
+        _ => None,
+    });
+    if let Some(path) = sim {
+        return (crate::usb_sim::key_for(&path) == key).then(|| Direct::UsbSim {
+            path,
+            config: Box::new(config.clone()),
+        });
+    }
+    #[cfg(feature = "usb")]
+    if key.starts_with("usb:") {
+        let target = crate::usb::direct_target(config).await?;
+        return (crate::usb::hub_key(&target.info) == key).then(|| Direct::Usb(Box::new(target)));
+    }
+    None
+}
+
 /// The hub's claim on a device it gave this program, released once the program holds it.
 #[cfg(feature = "hub")]
 struct Given {
-    hub: crate::hub::HubClient,
+    hub: std::sync::Arc<crate::hub::HubClient>,
     id: u32,
 }
 
@@ -154,13 +229,26 @@ impl Given {
     }
 }
 
-/// Asks the hub the config reached it at to give the device `key` to this program, as the same client its tunnel
-/// is, so that the tunnel doesn't count as another program's.
+/// Asks the hub the config reached it at to give the device `key` to this program.
 #[cfg(feature = "hub")]
 async fn give(config: &crate::config::ValidatedConfig, key: &str) -> Result<Given, MoveError> {
-    use crate::CallError;
+    let hub = connect_hub(config).await?;
+    match hub.claims().give(key.to_owned()).call().await {
+        Ok(id) => Ok(Given {
+            hub: std::sync::Arc::new(hub),
+            id,
+        }),
+        Err(e) => Err(give_error(key, e)),
+    }
+}
+
+/// The hub the config reached it at, connected as the same client the tunnel is, so that the tunnel doesn't count as
+/// another program's.
+#[cfg(feature = "hub")]
+async fn connect_hub(
+    config: &crate::config::ValidatedConfig,
+) -> Result<crate::hub::HubClient, MoveError> {
     use crate::config::ConfigPiece;
-    use ww_hub_api::GiveErrorOwned;
 
     let Some(meta) = &config.client_meta else {
         return Err(MoveError::Stayed(
@@ -172,7 +260,7 @@ async fn give(config: &crate::config::ValidatedConfig, key: &str) -> Result<Give
         ConfigPiece::HubApi { path } | ConfigPiece::HubDevice { path, .. } => Some(path.clone()),
         _ => None,
     });
-    let hub = crate::hub::HubClient::config(|c| {
+    crate::hub::HubClient::config(|c| {
         let c = match at.clone().flatten() {
             Some(path) => c.hub_api_at(path),
             None => c.hub_api(),
@@ -181,27 +269,35 @@ async fn give(config: &crate::config::ValidatedConfig, key: &str) -> Result<Give
     })
     .connect()
     .await
-    .map_err(|e| MoveError::Stayed(format!("connecting to the ww hub: {e}")))?;
-    match hub.claims().give(key.to_owned()).call().await {
-        Ok(id) => Ok(Given { hub, id }),
-        Err(CallError::Device(GiveErrorOwned::InUse { clients })) => Err(MoveError::InUse(
+    .map_err(|e| MoveError::Stayed(format!("connecting to the ww hub: {e}")))
+}
+
+/// Why the hub didn't give the device `key`.
+#[cfg(feature = "hub")]
+fn give_error(key: &str, e: crate::CallError<ww_hub_api::GiveErrorOwned>) -> MoveError {
+    use crate::CallError;
+    use ww_hub_api::GiveErrorOwned;
+
+    match e {
+        CallError::Device(GiveErrorOwned::InUse { clients }) => MoveError::InUse(
             clients
                 .iter()
                 .map(crate::hub::describe_client)
                 .collect::<Vec<_>>()
                 .join(", "),
+        ),
+        CallError::Device(GiveErrorOwned::Claimed { claim }) => MoveError::Stayed(format!(
+            "{key} is claimed by {}",
+            crate::hub::describe_claim(&claim)
         )),
-        Err(CallError::Device(GiveErrorOwned::Claimed { claim })) => Err(MoveError::Stayed(
-            format!("{key} is claimed by {}", crate::hub::describe_claim(&claim)),
-        )),
-        Err(CallError::Device(GiveErrorOwned::NotOpen)) => Err(MoveError::Stayed(format!(
-            "the ww hub doesn't hold {key} open"
-        ))),
-        Err(e) if e.is_unimplemented() => Err(MoveError::Stayed(
+        CallError::Device(GiveErrorOwned::NotOpen) => {
+            MoveError::Stayed(format!("the ww hub doesn't hold {key} open"))
+        }
+        e if e.is_unimplemented() => MoveError::Stayed(
             "the running ww hub can't give devices out yet: `ww hub stop` it, or let it go idle"
                 .into(),
-        )),
-        Err(e) => Err(MoveError::Stayed(format!("the ww hub: {key}: {e:?}"))),
+        ),
+        e => MoveError::Stayed(format!("the ww hub: {key}: {e:?}")),
     }
 }
 
@@ -236,11 +332,13 @@ async fn hub_running() -> Result<(), MoveError> {
     ))
 }
 
-/// Waits for the reconnect after the device was let go of: by `route`, or not.
-async fn reconnected(
+/// Waits until the keeper told the route `to` ([ConnectionEvent::RouteChanged]), after a reconnect when `reconnect`
+/// (the device was let go of): the caller has seen those events once this returns. The route told before isn't `to`.
+async fn routed(
     events: &mut broadcast::Receiver<ConnectionEvent>,
     state: &mut watch::Receiver<ConnectionState>,
     to: Route,
+    reconnect: bool,
 ) -> Result<(), MoveError> {
     let route_now = |state: &watch::Receiver<ConnectionState>| match &*state.borrow() {
         ConnectionState::Connected { route, .. } if *route == to => Ok(()),
@@ -254,10 +352,16 @@ async fn reconnected(
         ConnectionState::Disconnected => Err(MoveError::Lost("not reconnecting".into())),
         ConnectionState::Connecting { .. } => Err(MoveError::Lost("still connecting".into())),
     };
-    loop {
+    // the keeper tells the route right after the reconnect, in its own event
+    let (mut reconnected, mut told) = (!reconnect, false);
+    while !(reconnected && told) {
         tokio::select! {
             event = events.recv() => match event {
-                Ok(ConnectionEvent::Reconnected { .. }) => return route_now(state),
+                Ok(ConnectionEvent::Reconnected { .. }) => {
+                    route_now(state)?;
+                    reconnected = true;
+                }
+                Ok(ConnectionEvent::RouteChanged { route }) if route == to => told = true,
                 Ok(ConnectionEvent::GaveUp { error }) => return Err(MoveError::Lost(error)),
                 Ok(ConnectionEvent::Disconnected { reason, reconnecting: false }) => {
                     return Err(MoveError::Lost(reason.to_string()));
@@ -281,4 +385,5 @@ async fn reconnected(
             }
         }
     }
+    Ok(())
 }

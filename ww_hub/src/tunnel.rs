@@ -37,6 +37,8 @@ type Item = (u8, Vec<u8>, bool);
 pub(crate) struct TunnelQueue {
     inner: Mutex<QueueInner>,
     notify: Notify,
+    /// Messages read from the client and handed to the device so far, for a live move back (CLT-98)
+    handed: tokio::sync::watch::Sender<u64>,
 }
 
 #[derive(Default)]
@@ -55,6 +57,7 @@ impl TunnelQueue {
         Arc::new(TunnelQueue {
             inner: Mutex::new(QueueInner::default()),
             notify: Notify::new(),
+            handed: tokio::sync::watch::Sender::new(0),
         })
     }
 
@@ -98,6 +101,11 @@ impl TunnelQueue {
         inner.why = Some(why);
         drop(inner);
         self.notify.notify_one();
+    }
+
+    /// Counts the messages read from the client and handed to the device: each of them is in the device's event loop.
+    pub(crate) fn handed(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.handed.subscribe()
     }
 
     /// Stream events dropped so far.
@@ -241,6 +249,7 @@ pub(crate) async fn serve(
                         // the device's event loop is gone; its task closes the queue
                         debug!("ww hub: tunnel {id}: device gone");
                     }
+                    queue.handed.send_modify(|n| *n += 1);
                 }
                 Err(e) => {
                     debug!("ww hub: tunnel {id} ({peer:?}) closed: {e}");

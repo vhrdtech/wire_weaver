@@ -153,8 +153,9 @@ goes on holding it directly.
 ## Moving a device back into the program
 
 The reverse move takes a device that the program reaches through the [[hub]] into its own process. A GUI does this
-when the user closed the tools that used the device next to it, for example. `Commander::move_to_direct()` asks the hub
-to give the device to the program:
+when the user closed the tools that used the device next to it, for example. On Linux, a USB device's live link comes
+back, as in a [live handover](#live-handover) in reverse. Elsewhere, and when the live move can't go ahead,
+`Commander::move_to_direct()` asks the hub to give the device to the program by release and reopen:
 
 1. The hub refuses when another program has a tunnel to the device, and names those programs. The device stays in the
    hub.
@@ -179,6 +180,37 @@ other programs use the device through the ww hub: other pid 4711 (Cli)
 The move needs a connection that can open the device itself: a USB device, a simulated one, or an exclusive device on a
 [[local socket]]. A connection made with `ClientConfig::hub_device(key)` names the device only by its hub key, so it
 can't move the device back.
+
+### Live move back
+
+The live move back takes over the hub's link to the device: the device sees no reconnect, the program's calls in
+flight are answered once, and its [[streams|stream]] and [[observed|observe]] levels go on. The program sees one
+`RouteChanged { route: Route::Direct }` event, with no `Disconnected` or `Reconnected`. It runs for a USB device or a
+simulated one, on Linux:
+
+1. **Pause.** The program's [[event loop]] holds new requests and sends what it has to the tunnel. It counts the
+   messages it wrote to the tunnel.
+2. **Ask.** The program calls the hub's `Claims::give_live` with the device key and that count. The hub refuses as
+   `Claims::give` does, and also when the program has more than one tunnel to the device.
+3. **Drain.** The hub waits until its tunnel forwarded all the messages the program wrote. Then its event loop pauses
+   the device's link, lets go of the USB interface, and ends.
+4. **Answer.** The hub answers with the link and medium residual, and with the device seq of each of the program's
+   requests in flight. It closes the tunnel with the reason "moved" and keeps a lent [[claim]] on the device.
+5. **Read.** The program reads the tunnel to its end: answers the hub forwarded before it paused arrive first.
+6. **Open.** The program opens the device from the medium residual and takes over the hub's token and seqs. What waits
+   for an answer under a tunnel seq now waits under the device seq. A request the hub answered by itself fails with
+   `Error::Disconnected`.
+7. **Resume.** The program sends the requests it held, observes its levels again, and releases the claim.
+
+| What happens | Result |
+|---|---|
+| The hub refuses the live move: an older hub, a second tunnel of the program, a busy link | the device moves back by release and reopen |
+| The hub refuses the move itself | the call fails as above, and the program goes on through the hub |
+| The program can't open the device after the hub let go of it | the program reconnects directly, as after a lost link |
+
+The live move back needs a hub with the same minor version of `wire_weaver_client` as the program, since the residual
+is that crate's internal state. With `WW_LIVE_HANDOVER=off` in the program's environment, the device moves back by
+release and reopen.
 
 ## Version skew
 

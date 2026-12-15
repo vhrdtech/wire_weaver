@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Claims::give_live(key, written)` gives a device's live link back with its requests in flight, `GiveError::NotLive` otherwise (CLT-98).
 - `Claims::give(key)` lends a device to the caller's own program, refused with `GiveError::InUse` naming others (CLT-97).
 
 ### Documentation

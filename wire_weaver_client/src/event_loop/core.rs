@@ -49,6 +49,8 @@ use crate::tap::ClientTap;
 use ww_client_server::PathKindOwned;
 use ww_tap::{Dir, Tap};
 
+#[cfg(feature = "hub")]
+pub(crate) use rx::TakenBack;
 pub(crate) use rx::{RxCore, RxInput, RxOutput, RxPart};
 #[cfg(feature = "hub")]
 pub(crate) use tx::TxPart;
@@ -72,6 +74,8 @@ pub(crate) enum ToTx {
     LinkReady,
     /// Request with this seq completed, timed out or was cancelled.
     Freed(SeqTy),
+    /// [ToRx::TakenBack] is done: [ToTx::Freed] names device seqs again.
+    Rekeyed,
     /// A request without a reply (seq 0), e.g., a stream's `Ack`: sent only while the link is up.
     Send(Vec<u8>),
     /// The device answered `TraitNotFound` to a request with a `GlobalCompact` path: send it again with its
@@ -159,6 +163,14 @@ pub(crate) enum ToRx {
         forwards: Vec<(SeqTy, u64)>,
         forward_timeout: Duration,
     },
+    /// The link goes on directly to the device, taken back from the ww hub live (CLT-98, [TxCore::taken_back]): the
+    /// hub's link under its token, requests waiting under tunnel seqs moved to device seqs. Answered with
+    /// [ToTx::Rekeyed].
+    #[cfg_attr(
+        not(feature = "hub"),
+        expect(dead_code, reason = "only used with the `hub` feature")
+    )]
+    TakenBack(Box<rx::TakenBack>),
     /// Tx exits on [Command::DisconnectKeepStreams]: counted and reliable streams stay open for a resume on the next
     /// connection ([crate::Commander::resume_streams]).
     KeepStreams,
@@ -397,6 +409,23 @@ async fn tx_task<T: Transport>(
                 tokio::time::sleep(EXIT_LINGER).await;
             }
             break result;
+        }
+
+        // a live move of the device between the hub and the program behind its tunnel (CLT-98)
+        #[cfg(feature = "hub")]
+        if let Some(done) = core.take_give_back() {
+            if super::live_back::give_back(&mut core, &mut msg_tx, &to_rx, &rx_ctl, &mut tap, done)
+                .await
+            {
+                core.handle(now(), TxInput::GaveBack);
+            }
+            continue;
+        }
+        #[cfg(feature = "hub")]
+        if let Some(m) = core.take_move_to_direct() {
+            super::live_back::take_back(&mut core, &mut msg_tx, &to_rx, &rx_ctl, &mut tap, *m)
+                .await;
+            continue;
         }
 
         let deadline = core.poll_timeout();
@@ -678,7 +707,14 @@ fn on_ctl(
                 );
             }
         }
-        RxCtl::Part(to) => _ = to.send(core.link_part(now())),
+        RxCtl::Part(to) => {
+            // what tx said before the pause (requests it sent) is in the part too
+            let now = now();
+            while let Ok(msg) = from_tx.try_recv() {
+                core.handle(now, RxInput::FromTx(msg));
+            }
+            _ = to.send(core.link_part(now));
+        }
     }
 }
 

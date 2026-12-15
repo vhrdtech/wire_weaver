@@ -73,29 +73,14 @@ impl Commander {
             return Err(MoveError::NotConnected);
         }
         match done_rx.await {
-            // the keeper publishes the new route right after the link went over
-            Ok(HubMove::Live) => match &*state
-                .wait_for(|s| {
-                    !matches!(
-                        s,
-                        ConnectionState::Connected {
-                            route: Route::Direct,
-                            ..
-                        }
-                    )
-                })
-                .await
-                .map_err(|e| MoveError::Lost(e.to_string()))?
-            {
-                ConnectionState::Connected { .. } => Ok(()),
-                _ => Err(MoveError::Lost("the link went after the move".into())),
-            },
+            // the keeper tells the new route once the link went over
+            Ok(HubMove::Live) => routed(&mut events, &mut state, Route::Hub, false).await,
             Ok(HubMove::Kept) => Err(MoveError::Stayed(
                 "the ww hub didn't take the device".into(),
             )),
             // let go of: the keeper reconnects through the hub; or the loop ended first, the keeper tells how
             Ok(HubMove::Released) | Err(_) => {
-                reconnected(&mut events, &mut state, Route::Hub).await
+                routed(&mut events, &mut state, Route::Hub, true).await
             }
         }
     }
@@ -139,7 +124,7 @@ impl Commander {
             return moved;
         }
         let given = give(reconnect.config(), &key).await?;
-        let moved = reconnected(&mut events, &mut state, Route::Direct).await;
+        let moved = routed(&mut events, &mut state, Route::Direct, true).await;
         // the claim kept other programs from reopening it through the hub meanwhile
         given.release().await;
         moved
@@ -177,7 +162,9 @@ impl Commander {
         // the event loop ended: the keeper reconnects, or the plain move says why it can't
         self.cmd_tx().send(command).await.ok()?;
         let (claim, moved) = match done_rx.await.ok()? {
-            DirectMove::Live { claim } => (claim, routed_directly(state).await),
+            DirectMove::Live { claim } => {
+                (claim, routed(events, state, Route::Direct, false).await)
+            }
             DirectMove::Already => return Some(Ok(())),
             DirectMove::NotLive(why) => {
                 tracing::debug!("{key}: not moving the live link ({why}), moving the device");
@@ -188,7 +175,7 @@ impl Commander {
                 tracing::info!(
                     "{key}: the live link didn't come over ({why}), reconnecting directly"
                 );
-                (claim, reconnected(events, state, Route::Direct).await)
+                (claim, routed(events, state, Route::Direct, true).await)
             }
         };
         // the claim kept other programs from reopening it through the hub meanwhile
@@ -223,27 +210,6 @@ async fn direct_target(
         return (crate::usb::hub_key(&target.info) == key).then(|| Direct::Usb(Box::new(target)));
     }
     None
-}
-
-/// Waits until the keeper published the direct route of a live link taken back.
-#[cfg(feature = "hub")]
-async fn routed_directly(state: &mut watch::Receiver<ConnectionState>) -> Result<(), MoveError> {
-    let routed = state
-        .wait_for(|s| {
-            !matches!(
-                s,
-                ConnectionState::Connected {
-                    route: Route::Hub,
-                    ..
-                }
-            )
-        })
-        .await
-        .map_err(|e| MoveError::Lost(e.to_string()))?;
-    match &*routed {
-        ConnectionState::Connected { .. } => Ok(()),
-        _ => Err(MoveError::Lost("the link went after the move".into())),
-    }
 }
 
 /// The hub's claim on a device it gave this program, released once the program holds it.
@@ -366,11 +332,13 @@ async fn hub_running() -> Result<(), MoveError> {
     ))
 }
 
-/// Waits for the reconnect after the device was let go of: by `route`, or not.
-async fn reconnected(
+/// Waits until the keeper told the route `to` ([ConnectionEvent::RouteChanged]), after a reconnect when `reconnect`
+/// (the device was let go of): the caller has seen those events once this returns. The route told before isn't `to`.
+async fn routed(
     events: &mut broadcast::Receiver<ConnectionEvent>,
     state: &mut watch::Receiver<ConnectionState>,
     to: Route,
+    reconnect: bool,
 ) -> Result<(), MoveError> {
     let route_now = |state: &watch::Receiver<ConnectionState>| match &*state.borrow() {
         ConnectionState::Connected { route, .. } if *route == to => Ok(()),
@@ -384,10 +352,16 @@ async fn reconnected(
         ConnectionState::Disconnected => Err(MoveError::Lost("not reconnecting".into())),
         ConnectionState::Connecting { .. } => Err(MoveError::Lost("still connecting".into())),
     };
-    loop {
+    // the keeper tells the route right after the reconnect, in its own event
+    let (mut reconnected, mut told) = (!reconnect, false);
+    while !(reconnected && told) {
         tokio::select! {
             event = events.recv() => match event {
-                Ok(ConnectionEvent::Reconnected { .. }) => return route_now(state),
+                Ok(ConnectionEvent::Reconnected { .. }) => {
+                    route_now(state)?;
+                    reconnected = true;
+                }
+                Ok(ConnectionEvent::RouteChanged { route }) if route == to => told = true,
                 Ok(ConnectionEvent::GaveUp { error }) => return Err(MoveError::Lost(error)),
                 Ok(ConnectionEvent::Disconnected { reason, reconnecting: false }) => {
                     return Err(MoveError::Lost(reason.to_string()));
@@ -411,4 +385,5 @@ async fn reconnected(
             }
         }
     }
+    Ok(())
 }

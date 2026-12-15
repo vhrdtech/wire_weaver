@@ -25,6 +25,7 @@
 
 ### Fixes
 
+- `move_to_hub()` and `move_to_direct()` return once the `RouteChanged` event is sent, not just before it (CLT-97).
 - The "another revision" warning compares the device with the client's own API, not with the snapshots on this machine (EVO-9).
 - `Error::AmbiguousDeviceChoice` lists each device once in the order found: serial, label, API and version, USB path (CLT-94).
 - `PreparedDisconnect::asynch` (`Commander::disconnect().asynch()`) waits for the clock steering task to end, so a runtime dropped right after no longer panics in a worker (CLT-46).

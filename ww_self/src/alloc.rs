@@ -228,6 +228,49 @@ impl<'a> StreamFnRef<'a> {
             }
         })
     }
+
+    /// What one item of this stream is as a request by path gives it (CLT-89): `ty` when it isn't batched or its
+    /// batches are untimed; for a timed batched stream its `Timed<T, Tm>` with the time widened to the full count, a
+    /// `u64` of `Tm`'s steps. Errors on a timed stream whose `batch_item_ty` isn't a `Timed` struct with a `t` field,
+    /// and on a form of batching from a future `ww_self` this one doesn't know.
+    pub fn path_item_ty(&self, bundle: &ApiBundleOwned) -> Result<TypeOwned> {
+        match self.batched {
+            None | Some(Batching::Untimed) => return Ok(self.ty.clone()),
+            Some(Batching::Timed) => {}
+            Some(Batching::SharedClock) => {
+                bail!("a stream with the batching of properties (SharedClock)")
+            }
+            Some(Batching::Unknown(_)) => {
+                bail!("a form of batching this ww_self doesn't know, update it")
+            }
+        }
+        let timed = self
+            .batch_item_ty
+            .ok_or_else(|| anyhow!("a batched timed stream without batch_item_ty"))?;
+        // a bundle that didn't go through `generics::prepare` keeps `Timed<T, Tm>` an instance of its definition
+        let instance = |type_idx: u32, args: &[GenericArgOwned]| {
+            crate::generics::substitute(bundle, type_idx, args)
+        };
+        let timed = match timed {
+            TypeOwned::Instance { type_idx, args } => instance(type_idx.0, args)?,
+            _ => match timed.get_in_line(bundle)? {
+                TypeOwned::Instance { type_idx, args } => instance(type_idx.0, args)?,
+                in_line => in_line.clone(),
+            },
+        };
+        let TypeOwned::Struct(mut timed) = timed else {
+            bail!("a batched timed stream whose batch_item_ty isn't a Timed<T, Tm> struct");
+        };
+        let FieldsOwned::Named(fields) = &mut timed.fields else {
+            bail!("a batched timed stream whose Timed<T, Tm> has no named fields");
+        };
+        let t = fields
+            .iter_mut()
+            .find(|field| field.ident.as_deref() == Some("t"))
+            .ok_or_else(|| anyhow!("a batched timed stream whose Timed<T, Tm> has no `t` field"))?;
+        t.ty = TypeOwned::NumericAny(NumericAnyTypeOwned::Base(NumericBaseType::U64));
+        Ok(TypeOwned::Struct(timed))
+    }
 }
 
 impl ApiBundleOwned {

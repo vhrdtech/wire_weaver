@@ -510,7 +510,18 @@ mod tests {
         let cmd = client.cmd.clone();
         let api = cmd.api().expect("the API is known");
         let mut items = api.root.items.iter();
-        let counted = items.find(|i| i.ident == "counted").expect("an item").id.0;
+        let counted = items.find(|i| i.ident == "counted").expect("an item");
+        let entry_ty = counted
+            .kind
+            .as_stream_fn()
+            .unwrap()
+            .path_item_ty(&api)
+            .unwrap();
+        let counted = counted.id.0;
+        // an untimed batched stream's entry is its item type
+        let frames = api.root.items.iter().find(|i| i.ident == "frames").unwrap();
+        let frames = frames.kind.as_stream_fn().unwrap();
+        assert_eq!(&frames.path_item_ty(&api).unwrap(), frames.ty);
         let client = std::sync::Arc::new(client);
         let trait_side: std::sync::Arc<dyn streams_batched_api::BatchedDyn> = client.clone();
         let local = streams_batched_api::BatchedByPath::new(trait_side);
@@ -536,8 +547,23 @@ mod tests {
                     panic!("backend {backend}: an item, not {item:?}");
                 };
                 assert_eq!((pos, t, run), (session.live_from + k, None, Run::Live));
+                // the model tells what the entry is: the stream's `Timed` with the full time
+                let dynamic =
+                    wire_weaver::ww_self::ValueOwned::des_shrink_wrap_dyn(&value, &entry_ty, &api)
+                        .unwrap();
                 let value =
                     Timed::<Sample, DeviceMicros<u64>>::from_ww_bytes_owned(&value).unwrap();
+                let wire_weaver::ww_self::ValueOwned::Struct {
+                    fields: wire_weaver::ww_self::FieldsValueOwned::Named(fields),
+                } = dynamic
+                else {
+                    panic!("backend {backend}: a struct, not {dynamic:?}");
+                };
+                assert_eq!(fields[0].0, "t");
+                assert_eq!(
+                    fields[0].1,
+                    wire_weaver::ww_self::ValueOwned::Numeric(value.t.raw().into())
+                );
                 assert_eq!(Some(value.t), t_of(100, k));
                 // the device counts its samples on across both opens
                 assert_eq!(value.value.value as u64, 3 * backend as u64 + k);
@@ -675,6 +701,31 @@ mod tests {
                 other => panic!("expected a Bool, got {other:?}"),
             };
             (number, ok)
+        }
+
+        /// An entry by path decodes with `path_item_ty` whether or not the bundle went through
+        /// `generics::prepare`: without it `Timed<Sample, Tm>` is still an instance of its definition (CLT-89).
+        #[test]
+        fn an_entry_type_takes_its_arguments_in_any_bundle() {
+            use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned as _;
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../streams_batched_api");
+            let loaded =
+                wire_weaver_core::load(&path, Some("StreamsBatched".into()), false).unwrap();
+            let entry = wire_weaver::stream::Timed::new(t_of(0, 2).unwrap(), Sample { value: -7 });
+            let bytes = entry.to_ww_bytes_owned().unwrap();
+            for bundle in [loaded, (*bundle()).clone()] {
+                let stream = bundle
+                    .root
+                    .items
+                    .iter()
+                    .find(|i| i.ident == "plain")
+                    .unwrap();
+                let stream = stream.kind.as_stream_fn().unwrap();
+                let ty = stream.path_item_ty(&bundle).unwrap();
+                let value = ValueOwned::des_shrink_wrap_dyn(&bytes, &ty, &bundle).unwrap();
+                assert_eq!(field(&value, "t"), &num(N::U64(80)));
+                assert_eq!(sample_value(field(&value, "value")), -7);
+            }
         }
 
         /// Plain batched timed stream (`DynStream`): items and a whole batch, the device clock wraps mid-stream,

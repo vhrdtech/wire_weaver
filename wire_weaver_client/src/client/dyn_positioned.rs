@@ -7,10 +7,9 @@ use std::time::{Duration, Instant};
 
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_self::{
-    ApiBundleOwned, Batching, FieldsOwned, FieldsValueOwned, NumericBaseType, StreamFnRef,
-    TypeOwned, ValueOwned,
+    ApiBundleOwned, Batching, FieldsOwned, FieldsValueOwned, StreamFnRef, TypeOwned, ValueOwned,
 };
-use ww_si::ww_numeric::{NumericAnyTypeOwned, NumericValue};
+use ww_si::ww_numeric::NumericValue;
 
 use crate::client::batch::Unpack;
 use crate::client::device_time::DeviceTime;
@@ -188,33 +187,7 @@ impl EntryBytes {
         else {
             return Ok(None);
         };
-        let batch_item_ty = match stream.batch_item_ty {
-            Some(ty) => Some(ty.get_in_line(&api).map_err(other)?),
-            None => None,
-        };
-        let full = TypeOwned::NumericAny(NumericAnyTypeOwned::Base(NumericBaseType::U64));
-        let entry_ty = match (&batching.second_ty, batch_item_ty) {
-            (None, _) => stream.ty.clone(),
-            (Some(_), Some(TypeOwned::Struct(timed))) => {
-                let mut timed = timed.clone();
-                let FieldsOwned::Named(fields) = &mut timed.fields else {
-                    return Err(Error::Other(
-                        "batched timed stream: Timed<T> has no named fields".into(),
-                    ));
-                };
-                let t = fields.iter_mut().find(|f| f.ident.as_deref() == Some("t"));
-                t.ok_or_else(|| {
-                    Error::Other("batched timed stream: Timed<T> has no 't' field".into())
-                })?
-                .ty = full;
-                TypeOwned::Struct(timed)
-            }
-            (Some(_), other) => {
-                return Err(Error::Other(format!(
-                    "batched timed stream: expected a Timed<T, Tm>, got {other:?}"
-                )));
-            }
-        };
+        let entry_ty = stream.path_item_ty(&api).map_err(other)?;
         Ok(Some(EntryBytes {
             api,
             batching,

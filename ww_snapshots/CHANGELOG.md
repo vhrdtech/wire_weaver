@@ -27,6 +27,7 @@
 
 ### Features
 
+- Reads snapshots of model formats 0.11.0 to 0.13.0, which have no short name (API-81).
 - Reads snapshots of model formats 0.12.0 and older beside 0.13.0, which has `EnumSet` (INT-27).
 - Reads snapshots of model formats 0.11.0 and older beside 0.12.0, which has `char` (INT-26).
 - Reads snapshots of model formats 0.10.0 and older beside 0.11.0 (SRV-98).

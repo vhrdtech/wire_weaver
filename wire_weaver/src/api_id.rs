@@ -1,10 +1,12 @@
 //! API identity string: which API a device implements, readable without opening the device.
 //!
-//! Format: `ww:<crate>@<version> h=<hash>[ l=<label>]`, for example:
-//! `ww:blinky_api@0.1.0 h=042c28cc0c9da99b l=Kitchen lamp`.
+//! Format: `ww:<crate>@<version> h=<hash>[ n=<short name>][ l=<label>]`, for example:
+//! `ww:blinky_api@0.1.0 h=042c28cc0c9da99b n=blinky l=Kitchen lamp`.
 //!
 //! * `<crate>@<version>` - API crate name and SemVer version (`FullVersion` of the API root).
 //! * `h=` - first 8 bytes of the API hash without docs (`ApiHashPair::no_docs`), lower-case hex.
+//! * `n=` - optional short product name of the API root (`#[ww_api_root(short_name = "pw")]`, API-81), lower-case
+//!   letters and digits ([ww_self::short_name::check]); [parse] drops one that breaks these rules.
 //! * `l=` - optional user label, always the last field, extends to the end of the string and may contain anything.
 //!
 //! Fields are separated by a single space, unknown `key=value` fields are ignored by [parse], so that more of them
@@ -23,6 +25,7 @@ pub const HASH_LEN: usize = 8;
 
 const PREFIX: &[u8] = b"ww:";
 const HASH_KEY: &[u8] = b" h=";
+const SHORT_NAME_KEY: &[u8] = b" n=";
 const LABEL_KEY: &[u8] = b" l=";
 
 /// Parsed API identity string.
@@ -32,10 +35,12 @@ pub struct ApiId<'i> {
     pub version: Version<'i>,
     /// First [HASH_LEN] bytes of the API hash without docs.
     pub hash: Option<[u8; HASH_LEN]>,
+    /// The device's short product name (API-81), checked with [ww_self::short_name::check].
+    pub short_name: Option<&'i str>,
     pub label: Option<&'i str>,
 }
 
-/// Creates API identity string in const context, evaluates to `&'static str`.
+/// Creates API identity string in const context, evaluates to `&'static str`. A third argument is the short name.
 ///
 /// ```
 /// use wire_weaver::ww_version::{FullVersion, Version};
@@ -43,14 +48,23 @@ pub struct ApiId<'i> {
 /// const HASH: [u8; 8] = [0x04, 0x2c, 0x28, 0xcc, 0x0c, 0x9d, 0xa9, 0x9b];
 /// const ID: &str = wire_weaver::api_id_string!(API, HASH);
 /// assert_eq!(ID, "ww:blinky_api@0.1.0 h=042c28cc0c9da99b");
+/// const NAMED: &str = wire_weaver::api_id_string!(API, HASH, "blinky");
+/// assert_eq!(NAMED, "ww:blinky_api@0.1.0 h=042c28cc0c9da99b n=blinky");
 /// ```
 ///
-/// Fails to compile if the result is longer than [USB_STRING_MAX_CHARS].
+/// Fails to compile if the result is longer than [USB_STRING_MAX_CHARS] or the short name breaks
+/// [ww_self::short_name::check].
 #[macro_export]
 macro_rules! api_id_string {
-    ($full_version:expr, $hash:expr) => {{
-        const LEN: usize = $crate::api_id::encoded_len(&$full_version, &$hash);
-        const BYTES: [u8; LEN] = $crate::api_id::encode::<LEN>(&$full_version, &$hash);
+    ($full_version:expr, $hash:expr) => {
+        $crate::api_id_string!(@ $full_version, $hash, None)
+    };
+    ($full_version:expr, $hash:expr, $short_name:expr) => {
+        $crate::api_id_string!(@ $full_version, $hash, Some($short_name))
+    };
+    (@ $full_version:expr, $hash:expr, $short_name:expr) => {{
+        const LEN: usize = $crate::api_id::encoded_len(&$full_version, &$hash, $short_name);
+        const BYTES: [u8; LEN] = $crate::api_id::encode::<LEN>(&$full_version, &$hash, $short_name);
         const ID: &str = match core::str::from_utf8(&BYTES) {
             Ok(s) => s,
             Err(_) => panic!("API id string is not UTF-8"),
@@ -60,10 +74,22 @@ macro_rules! api_id_string {
 }
 
 /// Length of the string produced by [encode].
-pub const fn encoded_len(api: &FullVersion<'_>, hash: &[u8]) -> usize {
+///
+/// # Panics
+///
+/// If the string is longer than [USB_STRING_MAX_CHARS] or `short_name` breaks [ww_self::short_name::check]: a
+/// compile error in const context.
+pub const fn encoded_len(api: &FullVersion<'_>, hash: &[u8], short_name: Option<&str>) -> usize {
     let mut len = PREFIX.len() + api.crate_id.len() + 1 + version_len(&api.version);
     if !hash.is_empty() {
         len += HASH_KEY.len() + 2 * min(hash.len(), HASH_LEN);
+    }
+    if let Some(short_name) = short_name {
+        assert!(
+            ww_self::short_name::check(short_name).is_ok(),
+            "a short name has 1 to 16 lower-case letters and digits, a letter first"
+        );
+        len += SHORT_NAME_KEY.len() + short_name.len();
     }
     assert!(
         len <= USB_STRING_MAX_CHARS,
@@ -74,7 +100,11 @@ pub const fn encoded_len(api: &FullVersion<'_>, hash: &[u8]) -> usize {
 
 /// Writes API identity string in const context, `N` must be equal to [encoded_len], prefer to use
 /// [api_id_string!](crate::api_id_string) instead.
-pub const fn encode<const N: usize>(api: &FullVersion<'_>, hash: &[u8]) -> [u8; N] {
+pub const fn encode<const N: usize>(
+    api: &FullVersion<'_>,
+    hash: &[u8],
+    short_name: Option<&str>,
+) -> [u8; N] {
     let mut buf = [0u8; N];
     let mut pos = copy(&mut buf, 0, PREFIX);
     pos = copy(&mut buf, pos, api.crate_id.as_bytes());
@@ -102,6 +132,10 @@ pub const fn encode<const N: usize>(api: &FullVersion<'_>, hash: &[u8]) -> [u8; 
             pos += 2;
             i += 1;
         }
+    }
+    if let Some(short_name) = short_name {
+        pos = copy(&mut buf, pos, SHORT_NAME_KEY);
+        pos = copy(&mut buf, pos, short_name.as_bytes());
     }
     assert!(pos == N, "wrong API id string length");
     buf
@@ -151,6 +185,7 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
     }
     let version = parse_version(version)?;
     let mut hash = None;
+    let mut short_name = None;
     let mut label = None;
     while !fields.is_empty() {
         if let Some(l) = fields.strip_prefix("l=") {
@@ -160,6 +195,8 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
         let (field, rest) = fields.split_once(' ').unwrap_or((fields, ""));
         if let Some(h) = field.strip_prefix("h=") {
             hash = parse_hash(h);
+        } else if let Some(n) = field.strip_prefix("n=") {
+            short_name = ww_self::short_name::check(n).is_ok().then_some(n);
         }
         fields = rest;
     }
@@ -167,6 +204,7 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
         crate_id,
         version,
         hash,
+        short_name,
         label,
     })
 }
@@ -281,6 +319,7 @@ mod tests {
                 crate_id: "blinky_api",
                 version: Version::new(0, 1, 0),
                 hash: Some(HASH),
+                short_name: None,
                 label: None
             }
         );
@@ -335,6 +374,30 @@ mod tests {
 
         let mut buf = [0u8; 10];
         assert_eq!(with_label(ID, &label, &mut buf), "");
+    }
+
+    #[test]
+    fn short_name() {
+        const API: FullVersion = FullVersion::new("portwright_api", Version::new(0, 2, 0));
+        const ID: &str = crate::api_id_string!(API, HASH, "pw");
+        assert_eq!(ID, "ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw");
+        let parsed = parse(ID).unwrap();
+        assert_eq!(parsed.short_name, Some("pw"));
+        assert_eq!(parsed.hash, Some(HASH));
+
+        let mut buf = [0u8; 128];
+        let labelled = with_label(ID, "bench n=xx", &mut buf);
+        let parsed = parse(labelled).unwrap();
+        assert_eq!(parsed.short_name, Some("pw"));
+        assert_eq!(parsed.label, Some("bench n=xx"));
+
+        // a device's string is untrusted: a name breaking the rules is dropped, the rest still reads
+        for bad in ["P-W", "p_w", "0pw", "", "abcdefghijklmnopq"] {
+            let id = format!("ww:a@1.2.3 h=042c28cc0c9da99b n={bad}");
+            let parsed = parse(&id).unwrap();
+            assert_eq!(parsed.short_name, None, "{bad}");
+            assert_eq!(parsed.hash, Some(HASH));
+        }
     }
 
     #[test]

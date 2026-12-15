@@ -5,7 +5,10 @@ use super::{
     },
     settings_group,
     ty::{convert_named_def, is_phantom_data},
-    util::{collect_docs, get_wire_attr, use_tree_globs, use_tree_names, use_tree_path_to},
+    util::{
+        collect_docs, get_short_name_attr, get_wire_attr, use_tree_globs, use_tree_names,
+        use_tree_path_to,
+    },
 };
 use anyhow::{Context, Result, anyhow};
 use shrink_wrap::UNib32;
@@ -151,7 +154,7 @@ pub(crate) fn load_crate_in(
             None => entry.wire,
         };
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, items, (wire, root.detail), settings))
+        Ok((entry, items, (wire, root.detail, root.short_name), settings))
     })?;
 
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
@@ -228,6 +231,7 @@ pub(crate) fn load_root_in(
         scratch.root = Some((entry.version().clone(), wire));
         let trait_idx = convert_trait(item_trait, &root_cx, scratch)?;
         let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
+        let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
         let item = ApiItemOwned {
             id: UNib32(0),
             kind: ApiItemKindOwned::Trait {
@@ -244,7 +248,7 @@ pub(crate) fn load_root_in(
         };
         // every root's file has the crate's settings groups: they are stored by firmware of any line
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, item, (wire, detail), settings))
+        Ok((entry, item, (wire, detail, short_name), settings))
     })?;
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
     snapshot_bundle(scratch, docs, vec![item], wire, settings, false)
@@ -285,7 +289,7 @@ fn snapshot_bundle(
     scratch: &mut Scratch,
     docs: Vec<String>,
     items: Vec<ApiItemOwned>,
-    (wire, detail): (Option<WireVersion>, Option<TypeOwned>),
+    (wire, detail, short_name): (Option<WireVersion>, Option<TypeOwned>, Option<String>),
     settings: Vec<SettingsGroupOwned>,
     keep_own_types: bool,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
@@ -320,6 +324,7 @@ fn snapshot_bundle(
         settings: (!settings.is_empty()).then_some(settings),
         moved_types: (!moved_types.is_empty()).then_some(moved_types),
         detail,
+        short_name,
     };
     let notes = SourceNotes {
         hints,
@@ -343,12 +348,13 @@ fn snapshot_bundle(
     Ok((bundle, notes))
 }
 
-/// What the `#[ww_api_root(..)]` of a whole-crate snapshot's root says: its wire version with the trait's name, and
-/// its common-error detail type (API-80).
+/// What the `#[ww_api_root(..)]` of a whole-crate snapshot's root says: its wire version with the trait's name, its
+/// common-error detail type (API-80) and its short name (API-81).
 #[derive(Default)]
 struct SnapshotRoot {
     wire: Option<(WireVersion, String)>,
     detail: Option<TypeOwned>,
+    short_name: Option<String>,
 }
 
 /// The trait, or types, `item` of `cx` (the crate root or a module) puts into a snapshot: a `#[ww_trait]`/
@@ -384,6 +390,16 @@ fn convert_snapshot_item(
                     .context(cx.err_context());
                 }
                 root.detail = Some(detail);
+            }
+            if let Some(short_name) = get_short_name_attr(&item_trait.attrs, cx)? {
+                if root.short_name.is_some() {
+                    return Err(anyhow!(
+                        "more than one #[ww_api_root(short_name = ..)] in the crate: a crate with several roots has \
+                         a snapshot per root (`[package.metadata.wire_weaver.roots]`, EVO-37)"
+                    ))
+                    .context(cx.err_context());
+                }
+                root.short_name = Some(short_name);
             }
             items.push(ApiItemOwned {
                 id: UNib32(items.len() as u32),

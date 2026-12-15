@@ -21,6 +21,7 @@
 
 ### Features
 
+- The device registry fills `DeviceEntry::short_name` from a USB device's API id (API-81).
 - A call of an `#[effect(read)]` method passes another program's exclusive or shared claim, as a read (API-58).
 - Serves its API on `wire_weaver_server` (SRV-67): streams flow while calls run, deadline and cancel honored, exit tells clients why.
 

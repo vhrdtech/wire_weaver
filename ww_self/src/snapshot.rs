@@ -38,6 +38,9 @@ pub fn encode_in_format(bundle: &ApiBundleOwned, format: &VersionTriplet) -> Res
     if bundle.detail.is_some() {
         bail!("a bundle of model format before 0.8.0 has no common-error detail type");
     }
+    if bundle.short_name.is_some() {
+        bail!("a bundle of model format before 0.8.0 has no short name");
+    }
     ApiBundleV0_7Owned {
         magic: bundle.magic,
         ww_self_version: bundle.ww_self_version,

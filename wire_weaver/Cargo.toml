@@ -26,7 +26,6 @@ std = [
     "ww_api/std",
     "ww_version/std",
     "ww_trace_context/std",
-    "dep:ww_self",
     "ww_self/std",
     "dep:ww_si",
     "critical-section/std",
@@ -62,8 +61,9 @@ shrink_wrap = { workspace = true, default-features = false }
 ww_api = { workspace = true, default-features = false }
 # a request's payload as ww_json text in the authorization hook (json)
 ww_json = { workspace = true, optional = true }
-# the API model's metadata and effects of the items an authorization hook sees (authorize, std only)
-ww_self = { workspace = true, optional = true }
+# the short name rules of an API id string (api_id); with `std` the API model's metadata and effects of the items an
+# authorization hook sees (authorize)
+ww_self = { workspace = true }
 # the device time of a positioned stream item (stream::Positioned, std only)
 ww_si = { workspace = true, optional = true, features = ["time"] }
 ww_trace_context = { workspace = true, default-features = false }

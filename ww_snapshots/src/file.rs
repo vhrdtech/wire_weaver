@@ -168,26 +168,28 @@ pub fn parse(text: &str) -> Result<Snapshot> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 9] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 10] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71, EVO-87, EVO-97, STD-138
+        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81
         &[
             ("MetaOwned", "effects"),
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71, EVO-87, EVO-97, STD-138
+        // API-71, EVO-87, EVO-97, STD-138, API-81
         &[
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
     // SRV-76 added a variant, `ApiItemKind::Mount`, and no field
@@ -197,42 +199,60 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 9] = [
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
-    // EVO-87, EVO-97, STD-138
+    // EVO-87, EVO-97, STD-138, API-81
     (
         VersionTriplet::new(0, 7, 0),
         &[
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
-    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138
+    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81
     (
         VersionTriplet::new(0, 8, 0),
         &[
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
-    // EVO-97, STD-138
+    // EVO-97, STD-138, API-81
     (
         VersionTriplet::new(0, 9, 0),
         &[
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
         ],
     ),
-    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138
+    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81
     (
         VersionTriplet::new(0, 10, 0),
-        &[("ApiBundleOwned", "detail")],
+        &[
+            ("ApiBundleOwned", "detail"),
+            ("ApiBundleOwned", "short_name"),
+        ],
     ),
-    // INT-26 added a variant, `Type::Char` (with `Value::Char`), and no field
-    (VersionTriplet::new(0, 11, 0), &[]),
-    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`), and no field
-    (VersionTriplet::new(0, 12, 0), &[]),
+    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81
+    (
+        VersionTriplet::new(0, 11, 0),
+        &[("ApiBundleOwned", "short_name")],
+    ),
+    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81
+    (
+        VersionTriplet::new(0, 12, 0),
+        &[("ApiBundleOwned", "short_name")],
+    ),
+    // API-81
+    (
+        VersionTriplet::new(0, 13, 0),
+        &[("ApiBundleOwned", "short_name")],
+    ),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a
@@ -425,6 +445,7 @@ mod tests {
             settings: None,
             moved_types: None,
             detail: None,
+            short_name: None,
         };
         let text = render_ron(&bundle).unwrap();
         let read = parse(&text).unwrap();
@@ -467,6 +488,7 @@ mod tests {
             settings: None,
             moved_types: None,
             detail: None,
+            short_name: None,
         };
         let text = render_ron(&bundle).unwrap();
         assert_eq!(check_format(&text).unwrap(), VersionTriplet::new(0, 4, 0));

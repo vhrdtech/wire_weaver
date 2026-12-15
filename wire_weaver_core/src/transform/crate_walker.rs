@@ -9,7 +9,8 @@ use super::meta::{MetaSite, get_meta};
 use super::stamps::{self, Reads};
 use super::ty::convert_ty;
 use super::util::{
-    UseLeaf, collect_docs, get_root_args, get_wire_attr, use_tree_leaves, use_tree_path_to,
+    UseLeaf, collect_docs, get_root_args, get_short_name_attr, get_wire_attr, use_tree_leaves,
+    use_tree_path_to,
 };
 use anyhow::{Context, Result, anyhow};
 use cargo_toml::{Dependency, DepsSet, Inheritable, Manifest};
@@ -548,33 +549,38 @@ fn load_inner(
     root: Option<String>,
     scratch: &mut Scratch,
 ) -> Result<ApiBundleOwned> {
-    let (entry, root_cx, trait_name, wire, meta, items, detail) = scratch.walk(|scratch| {
-        let entry = CrateContext::load_from_manifest(manifest.clone(), features.clone(), scratch)?;
-        let (root_cx, trait_name) = find_root(&entry, root.as_deref(), scratch)?;
-        let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
-        let wire = if item_trait
-            .attrs
-            .iter()
-            .any(|a| a.path().is_ident("ww_api_root"))
-        {
-            root_wire(
-                get_wire_attr(&item_trait.attrs, &root_cx)?,
-                &root_cx,
-                &trait_name,
-                scratch,
-            )?
-        } else {
-            // a `#[ww_trait]` loaded as the root of its own client is on its crate's line
-            root_cx.wire
-        };
-        // `#[since]` of the root crate's items names a revision of this root's line (EVO-37)
-        scratch.root = Some((entry.version.clone(), wire));
-        scratch.note_trait(&root_cx, item_trait)?;
-        let meta = get_meta(&item_trait.attrs, MetaSite::Trait, &root_cx)?;
-        let items = convert_api_items(item_trait, meta.as_ref(), &root_cx, scratch)?;
-        let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
-        Ok((entry, root_cx, trait_name, wire, meta, items, detail))
-    })?;
+    let (entry, root_cx, trait_name, wire, meta, items, detail, short_name) =
+        scratch.walk(|scratch| {
+            let entry =
+                CrateContext::load_from_manifest(manifest.clone(), features.clone(), scratch)?;
+            let (root_cx, trait_name) = find_root(&entry, root.as_deref(), scratch)?;
+            let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
+            let wire = if item_trait
+                .attrs
+                .iter()
+                .any(|a| a.path().is_ident("ww_api_root"))
+            {
+                root_wire(
+                    get_wire_attr(&item_trait.attrs, &root_cx)?,
+                    &root_cx,
+                    &trait_name,
+                    scratch,
+                )?
+            } else {
+                // a `#[ww_trait]` loaded as the root of its own client is on its crate's line
+                root_cx.wire
+            };
+            // `#[since]` of the root crate's items names a revision of this root's line (EVO-37)
+            scratch.root = Some((entry.version.clone(), wire));
+            scratch.note_trait(&root_cx, item_trait)?;
+            let meta = get_meta(&item_trait.attrs, MetaSite::Trait, &root_cx)?;
+            let items = convert_api_items(item_trait, meta.as_ref(), &root_cx, scratch)?;
+            let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
+            let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
+            Ok((
+                entry, root_cx, trait_name, wire, meta, items, detail, short_name,
+            ))
+        })?;
     let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
 
     let root = ApiLevelOwned {
@@ -598,6 +604,7 @@ fn load_inner(
         settings: None,
         moved_types: None,
         detail,
+        short_name,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -1171,6 +1178,7 @@ impl ApiBundleScratch {
             settings: None,
             moved_types: None,
             detail: None,
+            short_name: None,
         }
     }
 

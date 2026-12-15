@@ -204,6 +204,8 @@ shared_handlers = { layer = "runtime" }
 shared_handlers_api = { layer = "runtime" }
 shared_sub_level = { layer = "runtime" }
 shared_sub_level_api = { layer = "runtime", no_std = true }
+short_name = { layer = "runtime" }
+short_name_api = { layer = "runtime" }
 shrink_wrap_c = { layer = "runtime", unsafe = true }
 skipped_dep_api = { layer = "runtime", no_std = true }
 source_bundle_api = { layer = "runtime", no_std = true }

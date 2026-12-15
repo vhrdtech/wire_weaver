@@ -314,6 +314,10 @@ pub struct DeviceEntry<'i> {
     /// Truncated API hash without docs, `None` if not reported.
     #[default = None]
     pub api_hash: Option<&'i str>,
+    /// The device's short product name (`pw`, API-81) from its API, `None` if the API declares none or the device
+    /// doesn't say. Lower-case letters and digits only: apps name devices from it with a number, `pw0`.
+    #[default = None]
+    pub short_name: Option<&'i str>,
 }
 
 /// See [DeviceEntry::state].

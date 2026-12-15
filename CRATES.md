@@ -215,6 +215,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`shared_handlers_api`](tests/shared_handlers_api) | runtime | Test API of SRV-65 (shared handlers): shared and exclusive items in levels, arrays, a keyed array and a global trait. |
 | [`shared_sub_level`](tests/shared_sub_level) | runtime | Tests of one sub-level client shared by two wire lines (CLT-68) |
 | [`shared_sub_level_api`](tests/shared_sub_level_api) | runtime | Two wire lines of one API (EVO-37) reaching the same sub-traits at different places, for tests/shared_sub_level (CLT-68). |
+| [`short_name`](tests/short_name) | runtime | Tests a device's short product name (API-81) in its API id string and its introspection data |
+| [`short_name_api`](tests/short_name_api) | runtime | A device's short product name (API-81), declared by its API root |
 | [`shrink_wrap_c`](shrink_wrap_c) | runtime | Builds the shrink_wrap C99 runtime and checks it against the Rust crate (SW-43). |
 | [`skipped_dep_api`](tests/skipped_dep_api) | runtime | Test traits whose definitions an API using them leaves out against this crate's snapshot: used by wire_weaver_core's snapshot and definition cache tests instead of ww_uart and ww_gpio (R7). |
 | [`skipped_root_api`](tests/skipped_root_api) | runtime | Test API root made only of skipped_dep_api's traits: used by wire_weaver_core's snapshot and definition cache tests instead of uart_api and all_gpio_api (R7). |

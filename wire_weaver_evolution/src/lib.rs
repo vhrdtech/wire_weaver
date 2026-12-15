@@ -562,6 +562,7 @@ fn compare_with(
     };
     checker.compare_wire();
     checker.compare_detail();
+    checker.compare_short_name();
     checker.compare_traits();
     checker.compare_types();
     checker.compare_settings();
@@ -1714,6 +1715,20 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The device's short product name (API-81), listed when it changes: no wire break, though apps that name devices
+    /// from it (`pw0`) name them differently.
+    fn compare_short_name(&mut self) {
+        let path = "short name";
+        match (&self.old.short_name, &self.new.short_name) {
+            (None, Some(new)) => self.compatible.push(format!("{path} `{new}` declared")),
+            (Some(old), None) => self.compatible.push(format!("{path} `{old}` removed")),
+            (Some(old), Some(new)) if old != new => {
+                self.compatible.push(format!("{path} `{old}` -> `{new}`"))
+            }
+            _ => {}
+        }
+    }
+
     /// Dependency crates (by crate id) whose wire version moved (EVO-26, EVO-27): to another line, a new wire line of
     /// this crate too, even where no trait or type compared found the break; to a newer revision of the same line, a
     /// new revision, as what this crate's devices carry grew. A dependency that declares none on either side is
@@ -2015,6 +2030,7 @@ mod tests {
     mod older_format;
     mod root_cause;
     mod settings;
+    mod short_name;
     mod superseded;
     mod trait_identity;
     mod transparent;

@@ -2,6 +2,7 @@
 
 ### Features
 
+- `short_name::check`, `ShortNameError`: the rules of a short name, `a-z0-9`, a letter first, 16 at most (API-81).
 - `TypeOwned::is_lifetime_where` takes the structs and enums known to have no lifetime, whatever their fields (EVO-103).
 - `ValueOwned::doc_message` renders a nested enum field by its own doc line (CLT-93).
 
@@ -35,6 +36,7 @@
 
 ### Breaking
 
+- Model format 0.14.0: `ApiBundle` gains `short_name`, the device's short product name (API-81).
 - Model 0.13.0: `Type::EnumSet` and `Value::EnumSet`, a set's mask; `enum_set` names its variants (INT-27).
 - Model 0.12.0: `Type::Char` and `Value::Char`, `char` in the model; exhaustive matches need the arms (INT-26).
 - Model 0.11.0: `Type::RawUnsized`, `Value::Raw`, `ApiBundle::detail`; exhaustive matches need the arms (SRV-98).

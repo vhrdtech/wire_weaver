@@ -7,6 +7,7 @@
 
 ### Features
 
+- `#[ww_api_root(short_name = "pw")]` declares the device's short name; `API_ID` carries it as `n=pw` (API-81).
 - `<Root>ByPath<T>` opens and resumes counted and reliable streams, items with their positions (CLT-88).
 - The crate walker reads `shrink_wrap::ArrayVec<T, N>` as a `MaxLen<Vec<T>, N>`, the same bytes (EVO-103).
 - A `MaxLen` bound, an array length or a const argument takes a typed const's number, `{ MAX_LEN.get() as usize }` (API-75).

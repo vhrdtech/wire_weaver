@@ -3,6 +3,7 @@
 ### Breaking
 
 - `ConnectionState::Connected` has a `route: Route` field, `Direct` or `Hub` (CLT-97).
+- `ApiInfo` has a `short_name` field, from a USB device's API id; `From<&ApiId>` builds it (API-81).
 - The `hub` feature is on by default: `connect()` goes through a hub holding the device, unless `WW_HUB=off` or `HubMode::Direct` (CLT-39).
 - A generated client takes only a USB device of its API: one reporting another API no longer matches by VID:PID (CLT-94).
 - Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).

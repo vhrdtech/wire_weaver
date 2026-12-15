@@ -56,6 +56,7 @@ fn model_named(api: FullVersion<'_>) -> Vec<u8> {
         settings: None,
         moved_types: None,
         detail: None,
+        short_name: None,
     };
     let mut buf = [0u8; 256];
     bundle.to_ww_bytes(&mut buf).unwrap().to_vec()
@@ -627,6 +628,7 @@ fn model_with(
         settings: None,
         moved_types: None,
         detail: None,
+        short_name: None,
     };
     let mut buf = vec![0u8; 4096];
     let len = bundle.to_ww_bytes(&mut buf).unwrap().len();

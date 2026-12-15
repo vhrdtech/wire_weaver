@@ -72,6 +72,7 @@
 
 ### Features
 
+- Declaring, changing or removing a root's short name is listed as compatible (API-81).
 - `EnumSet<E>`: a variant added at the end is compatible; removing, reordering or inserting one breaks (INT-27).
 - A change to or from `char` breaks, also to or from a `UNib32` of the same bytes (INT-26).
 - Compares `Type::RawUnsized` (SRV-98).

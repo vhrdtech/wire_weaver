@@ -172,6 +172,25 @@ place](../evolution/rules_api.md#moving-a-resource-across-a-line-break) has the 
 Structs, enums and unit markers take `#[moved_from(old_crate::path::Name)]` too, naming the crate and path a type had
 before it moved or was renamed ([Moving or renaming a type](../evolution/rules_api.md#moving-or-renaming-a-type)).
 
+## The device's short name
+
+An application that lists devices of one product names them with a short word and a number: `pw0` and `pw1` for two
+Portwright boards. The API root declares that word, the device's short name, so every host uses the same one:
+
+```rust
+--8<-- "tests/short_name_api/src/lib.rs:root"
+```
+
+A short name has 1 to 16 characters. It uses lower-case letters and digits only and starts with a letter, so `pw0`
+reads as the name and a number. A name such as `p-w`, `pw_2`, or `PW` is a compile error. The short name is optional,
+and an application without one falls back to the product's name.
+
+A [[client]] reads the short name from the device's introspection data (`ApiBundle::short_name`). A USB device also
+carries it in its API id, so a host knows it before opening the device ([The device's identity in
+strings](../advanced/usb_inside.md#the-devices-identity-in-strings)). The hub's device list passes it on in
+`DeviceEntry::short_name`. The short name is not part of the wire, and declaring, changing, or removing it is
+compatible.
+
 ## In rustdoc
 
 `#[ww_trait]` and `#[ww_api_root]` turn the trait into a Rust trait of the same name and visibility. It holds every

@@ -1421,6 +1421,55 @@ pub(crate) mod tests {
         }
     }
 
+    /// `#[ww_api_root(short_name = "pw")]` (API-81): a string of `a-z` and `0-9`, a letter first, into the bundle's
+    /// `short_name`; refused when it is no short name or given twice.
+    #[test]
+    fn root_args_short_name() {
+        use crate::transform::parse_root_args;
+        let parse = |s: &str| parse_root_args(s.parse().unwrap());
+        let args = parse(r#"wire = "w1.0", short_name = "pw""#).unwrap();
+        assert_eq!(args.short_name.as_deref(), Some("pw"));
+        for (src, expected) in [
+            (
+                r#"short_name = "p-w""#,
+                "lower-case letters and digits only",
+            ),
+            (
+                r#"short_name = "p_w""#,
+                "lower-case letters and digits only",
+            ),
+            (r#"short_name = "PW""#, "lower-case letters and digits only"),
+            (r#"short_name = "0pw""#, "starts with a letter"),
+            (r#"short_name = """#, "is not empty"),
+            (r#"short_name = "abcdefghijklmnopq""#, "at most 16"),
+            ("short_name = pw", "expected a string"),
+            (
+                r#"short_name = "a", short_name = "b""#,
+                "`short_name` given twice",
+            ),
+        ] {
+            let e = parse(src).err().unwrap().to_string();
+            assert!(e.contains(expected), "{src}: {e}");
+        }
+
+        let src = |attr: &str| {
+            format!(
+                "#[ww_api_root(wire = \"w1.0\"{attr})] #[effect(edit)] pub trait Api {{ fn a(); }}"
+            )
+        };
+        let bundle = load_src("short_name", &src(r#", short_name = "pw""#)).unwrap();
+        assert_eq!(bundle.short_name.as_deref(), Some("pw"));
+        assert_eq!(
+            load_src("short_name_none", &src("")).unwrap().short_name,
+            None
+        );
+        let e = format!(
+            "{:?}",
+            load_src("short_name_bad", &src(r#", short_name = "p_w""#)).unwrap_err()
+        );
+        assert!(e.contains("lower-case letters and digits only"), "{e}");
+    }
+
     /// `#[ww_api_root(detail = ..)]` in the walker (API-80): an evolvable enum or struct lands in the bundle's
     /// `detail`; a sized type or one that is not an enum or a struct is refused.
     #[test]

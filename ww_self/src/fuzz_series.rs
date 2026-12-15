@@ -402,6 +402,7 @@ pub fn bundle_of(types: Vec<TypeOwned>, items: Vec<crate::ApiItemOwned>) -> ApiB
         settings: None,
         moved_types: None,
         detail: None,
+        short_name: None,
     };
     crate::generics::prepare(&mut bundle).expect("a valid bundle");
     bundle

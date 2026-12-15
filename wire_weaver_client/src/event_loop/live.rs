@@ -128,11 +128,11 @@ mod with_hub {
 
     use crate::tap::ClientTap;
     use tokio::sync::{mpsc, oneshot};
-    use tracing::{debug, info, warn};
+    use tracing::{info, warn};
     use ww_tap::{Dir, Tap};
 
     use super::{Outcome, RxCtl};
-    use crate::adopt::{HandoverOwned, LinkResidualOwned, TraitIdOwned};
+    use crate::adopt::{HandoverOwned, LinkResidualOwned, MediumResidualOwned, TraitIdOwned};
     use crate::event_loop::core::{RxPart, ToRx, TxCore, TxOutput, TxPart, now};
     use crate::event_loop::medium::{self, MediumRx, MediumTx};
     use crate::event_loop::transport::MessageTx;
@@ -159,46 +159,19 @@ mod with_hub {
             }
         };
         let started = Instant::now();
-        if !core.pause(now()) {
-            debug!("{key}: the link can't be paused now (not up, or a loopback test runs)");
-            return Outcome::Release;
-        }
-        if let Err(e) = write_outputs(core, tx, to_rx, tap).await {
-            warn!("{key}: pausing the link: {e}");
-            return Outcome::Release;
-        }
-        let (lend_tx, lend_rx) = oneshot::channel();
-        if rx_ctl.send(RxCtl::Lend(lend_tx)).is_err() {
-            core.resume(now());
-            return Outcome::Release;
-        }
-        let Ok(mut rx) = lend_rx.await else {
-            core.resume(now());
-            return Outcome::Release;
-        };
-        let give_back = |rx: MediumRx| _ = rx_ctl.send(RxCtl::Return(Box::new(rx)));
-        let paused = match medium::pause(tx, &mut rx).await {
+        let paused = match pause_link(core, tx, to_rx, rx_ctl, tap).await {
             Ok(paused) => paused,
             Err(e) => {
-                // the medium broke on the way: whatever the next read says ends the link
-                warn!("{key}: pausing the medium: {e}");
-                give_back(rx);
-                core.resume(now());
+                info!("{key}: {e}, releasing the device instead");
                 return Outcome::Release;
             }
         };
-        let (part_tx, part_rx) = oneshot::channel();
-        _ = rx_ctl.send(RxCtl::Feed(paused.messages));
-        _ = rx_ctl.send(RxCtl::Part(part_tx));
-        let Ok(rx_part) = part_rx.await else {
-            give_back(rx);
-            core.resume(now());
-            return Outcome::Release;
-        };
+        let mut rx = paused.rx;
+        let give_back = |rx: MediumRx| _ = rx_ctl.send(RxCtl::Return(Box::new(rx)));
         let handover = HandoverOwned {
             client_version: crate::adopt::CLIENT_VERSION.into(),
             key: paused.key,
-            link: link_residual(core.link_part(), rx_part),
+            link: link_residual(core.link_part(), paused.part),
             medium: paused.medium,
         };
         let in_flight = handover.link.in_flight.len();
@@ -282,8 +255,72 @@ mod with_hub {
         Outcome::Switched
     }
 
+    /// A link paused with its medium, see [pause_link].
+    pub(crate) struct PausedLink {
+        /// The rx half, lent by the rx task: [RxCtl::Return] gives it back
+        pub rx: MediumRx,
+        /// The device's key in the hub
+        pub key: String,
+        /// What the medium leaves for the one that takes the link over
+        pub medium: MediumResidualOwned,
+        /// The rx core's part of the link residual, the messages the medium completed while it paused fed in first
+        pub part: RxPart,
+    }
+
+    /// Pauses the link and the medium in the slot (steps 2 of the [module docs](super), shared with CLT-98's move
+    /// back): the tx core holds new requests and pings, what it had goes out, the rx task lends its half, the medium
+    /// sends every OUT transfer and reaps IN, and what came in is dispatched. On an error the link goes on, unless the
+    /// medium broke: then the next read ends it.
+    pub(crate) async fn pause_link(
+        core: &mut TxCore,
+        tx: &mut MediumTx,
+        to_rx: &mpsc::UnboundedSender<ToRx>,
+        rx_ctl: &mpsc::UnboundedSender<RxCtl>,
+        tap: &mut Option<ClientTap>,
+    ) -> Result<PausedLink, String> {
+        if !core.pause(now()) {
+            return Err("the link can't be paused now (not up, or a loopback test runs)".into());
+        }
+        write_outputs(core, tx, to_rx, tap)
+            .await
+            .map_err(|e| format!("pausing the link: {e}"))?;
+        let (lend_tx, lend_rx) = oneshot::channel();
+        let lent = match rx_ctl.send(RxCtl::Lend(lend_tx)) {
+            Ok(()) => lend_rx.await.ok(),
+            Err(_) => None,
+        };
+        let Some(mut rx) = lent else {
+            core.resume(now());
+            return Err("the rx task is gone".into());
+        };
+        let paused = match medium::pause(tx, &mut rx).await {
+            Ok(paused) => paused,
+            Err(e) => {
+                _ = rx_ctl.send(RxCtl::Return(Box::new(rx)));
+                core.resume(now());
+                return Err(format!("pausing the medium: {e}"));
+            }
+        };
+        let (part_tx, part_rx) = oneshot::channel();
+        _ = rx_ctl.send(RxCtl::Feed(paused.messages));
+        _ = rx_ctl.send(RxCtl::Part(part_tx));
+        match part_rx.await {
+            Ok(part) => Ok(PausedLink {
+                rx,
+                key: paused.key,
+                medium: paused.medium,
+                part,
+            }),
+            Err(e) => {
+                _ = rx_ctl.send(RxCtl::Return(Box::new(rx)));
+                core.resume(now());
+                Err(format!("the rx task is gone: {e}"))
+            }
+        }
+    }
+
     /// The link's residual, from the parts of the paused cores: nothing of the medium.
-    fn link_residual(tx: TxPart, rx: RxPart) -> LinkResidualOwned {
+    pub(crate) fn link_residual(tx: TxPart, rx: RxPart) -> LinkResidualOwned {
         let ms = |d: std::time::Duration| d.as_millis().min(u32::MAX as u128) as u32;
         LinkResidualOwned {
             token: tx.token,
@@ -304,7 +341,7 @@ mod with_hub {
     }
 
     /// Writes what the paused core still had for the medium.
-    async fn write_outputs<Tx: MessageTx>(
+    pub(crate) async fn write_outputs<Tx: MessageTx>(
         core: &mut TxCore,
         tx: &mut Tx,
         to_rx: &mpsc::UnboundedSender<ToRx>,

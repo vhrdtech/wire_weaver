@@ -1,8 +1,8 @@
 //! Live link handover (CLT-44) between processes: `hub_dev hold-usb` holds a simulated USB device (served by this
 //! process on a local socket, `usbsim:`) directly, with calls in flight all the time and a counted stream; this
 //! process wants the device too. The holder hands its live link to the hub and goes on through it: no call fails, no
-//! tick is lost, doubled or out of order, and the device's link never goes down or sets up again. The hub is `hub_dev`
-//! too, started by whoever needs it.
+//! tick is lost, doubled or out of order, and the device's link never goes down or sets up again; its connection's
+//! route turns to the hub (CLT-97). The hub is `hub_dev` too, started by whoever needs it.
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader};
@@ -209,6 +209,12 @@ async fn a_holder_hands_its_live_link_to_the_hub() {
     assert_eq!(client.add(20, 22).call().await.unwrap(), 42);
 
     let mut lines = holder.until_containing("handed the live link to the ww hub in ");
+    lines.extend(holder.until_containing("route "));
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("route Hub Hub"),
+        "the route event, with the state's route"
+    );
     let (after, more) = holder.advance(before, 200, 20);
     lines.extend(more);
     let handed = lines

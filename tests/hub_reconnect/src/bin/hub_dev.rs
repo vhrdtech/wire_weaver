@@ -4,7 +4,8 @@
 //! - `hub_dev stop`: asks the running hub to exit
 //! - `hub_dev hold <socket> <kind>`: holds the device served on `<socket>` directly (`ipc_exclusive`), as a program
 //!   of client kind `<kind>` (`Cli`, `Gui`, ...), calling it every 10 ms; prints `holding`, then what happens to the
-//!   connection: `disconnected <reason>`, `reconnected <gap in µs> <streams resumed>`, `ok after reconnect` (CLT-43)
+//!   connection: `disconnected <reason>`, `reconnected <gap in µs> <streams resumed>`, `ok after reconnect` (CLT-43),
+//!   `route <route> <route in the connection state>` (CLT-97)
 //! - `hub_dev hold-usb <socket> <kind>`: holds the simulated USB device on `<socket>` directly (`usb_sim_path`) with
 //!   20 to 40 calls in flight all the time (a batch of 20 sent while the one before is answered) and a counted stream the device feeds; prints `holding`, the connection events
 //!   as `hold` does, and every 50 ms `state <calls ok> <calls failed> <slowest batch µs> <ticks> <ticks out of
@@ -49,6 +50,7 @@ async fn hold_device(socket: &str, kind: &str) -> Result<(), String> {
     .await
     .map_err(|e| format!("{e:#}"))?;
     let mut events = client.cmd.connection_events();
+    let state = connection_state(&client);
     // a counted stream, resumed through the hub after a handover
     let _ticks = client.ticks().call().await.map_err(|e| format!("{e:?}"))?;
     let say = |line: String| {
@@ -67,6 +69,7 @@ async fn hold_device(socket: &str, kind: &str) -> Result<(), String> {
                     after_reconnect = true;
                     say(format!("reconnected {} {resumed}", gap.as_micros()));
                 }
+                ConnectionEvent::RouteChanged { route } => say(route_line(route, &state)),
                 _ => {}
             }
         }
@@ -97,6 +100,7 @@ async fn hold_usb(socket: &str, kind: &str) -> Result<(), String> {
     .await
     .map_err(|e| format!("{e:#}"))?;
     let mut events = client.cmd.connection_events();
+    let state = connection_state(&client);
     let mut ticks = client.ticks().call().await.map_err(|e| format!("{e:?}"))?;
     let (ok, failed, slowest) = (
         Arc::new(AtomicU32::new(0)),
@@ -136,13 +140,19 @@ async fn hold_usb(socket: &str, kind: &str) -> Result<(), String> {
                     a += 1;
                     match client.add(a, 1000).send().await {
                         Ok(p) => pending.push((a, p)),
-                        Err(_) => _ = failed.fetch_add(1, Ordering::Relaxed),
+                        Err(e) => {
+                            eprintln!("add({a}) not sent: {e:?}");
+                            failed.fetch_add(1, Ordering::Relaxed);
+                        }
                     }
                 }
                 for (a, p) in std::mem::replace(&mut before, pending) {
                     match p.reply().await {
                         Ok(v) if v == a + 1000 => _ = ok.fetch_add(1, Ordering::Relaxed),
-                        _ => _ = failed.fetch_add(1, Ordering::Relaxed),
+                        other => {
+                            eprintln!("add({a}) failed: {other:?}");
+                            failed.fetch_add(1, Ordering::Relaxed);
+                        }
                     }
                 }
                 slowest.fetch_max(started.elapsed().as_micros() as u64, Ordering::Relaxed);
@@ -164,6 +174,7 @@ async fn hold_usb(socket: &str, kind: &str) -> Result<(), String> {
                 ConnectionEvent::Reconnected { gap, resumed, .. } => {
                     say(format!("reconnected {} {resumed}", gap.as_micros()))
                 }
+                ConnectionEvent::RouteChanged { route } => say(route_line(route, &state)),
                 _ => {}
             }
         }
@@ -176,6 +187,28 @@ async fn hold_usb(socket: &str, kind: &str) -> Result<(), String> {
             out_of_order.load(Ordering::Relaxed)
         ));
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+fn connection_state(
+    client: &hub_reconnect::client::Client,
+) -> tokio::sync::watch::Receiver<wire_weaver_client::ConnectionState> {
+    client
+        .cmd
+        .connection_state()
+        .expect("an async connect has a connection state")
+}
+
+/// `route <route> <route in the state>`: the event, then the route the connection state has.
+fn route_line(
+    route: wire_weaver_client::Route,
+    state: &tokio::sync::watch::Receiver<wire_weaver_client::ConnectionState>,
+) -> String {
+    match &*state.borrow() {
+        wire_weaver_client::ConnectionState::Connected { route: now, .. } => {
+            format!("route {route:?} {now:?}")
+        }
+        other => format!("route {route:?} {other:?}"),
     }
 }
 

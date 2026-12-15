@@ -61,6 +61,10 @@ pub enum Command {
     /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
     /// path, its common error carries it.
     DetailRenderers(Arc<crate::detail::DetailRenderers>),
+    /// Whether the link goes through the ww hub, for [Commander::connection_state](crate::Commander::connection_state):
+    /// sent before [Command::Connect] on every connect of a connection with a keeper. The event loop sets it when a
+    /// live handover moves the link to the hub or back (CLT-44, CLT-97).
+    Route(Arc<tokio::sync::watch::Sender<bool>>),
 
     /// Send ww_client_server Request to a remote device
     SendMessage {
@@ -229,6 +233,7 @@ impl Command {
             | Command::Adopt { .. }
             | Command::GlobalPaths(_)
             | Command::DetailRenderers(_)
+            | Command::Route(_)
             | Command::StopAttempt
             | Command::Ping
             | Command::RegisterTracer { .. }
@@ -377,8 +382,6 @@ pub struct EventLoopResidual {
     /// (Only if not exiting on error)
     pub connected_tx: Option<oneshot::Sender<ConnectionInfo>>,
     pub result: anyhow::Result<EventLoopExitReason>,
-    /// The link went on through the ww hub on the way (a live handover, CLT-44): a loss is reconnected through it
-    pub via_hub: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]

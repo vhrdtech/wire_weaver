@@ -234,8 +234,8 @@ pub(crate) struct TxCore {
         allow(dead_code, reason = "only used with the `hub` feature")
     )]
     paused_ping_in: Option<Duration>,
-    /// [Self::relink]: the link goes through the ww hub now
-    via_hub: bool,
+    /// [Command::Route]: set by [Self::relink], the link goes through the ww hub now
+    route: Option<std::sync::Arc<tokio::sync::watch::Sender<bool>>>,
 }
 
 /// What [TxCore::link_part] gives for the link residual (CLT-44).
@@ -335,7 +335,7 @@ impl TxCore {
             loopback_held: None,
             adopt: None,
             paused_ping_in: None,
-            via_hub: false,
+            route: None,
         }
     }
 
@@ -384,7 +384,9 @@ impl TxCore {
             return;
         }
         self.paused_ping_in = None;
-        self.via_hub = true;
+        if let Some(route) = &self.route {
+            route.send_replace(true);
+        }
         self.token = super::new_setup_token();
         self.output
             .push_back(TxOutput::ToRx(ToRx::Relink { token: self.token }));
@@ -535,7 +537,6 @@ impl TxCore {
                 cmd_rx,
                 connected_tx,
                 result,
-                via_hub: self.via_hub,
             },
         )
     }
@@ -660,6 +661,7 @@ impl TxCore {
             }
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
+            Command::Route(route) => self.route = Some(route),
             Command::SendMessage {
                 bytes,
                 done_tx,

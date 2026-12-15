@@ -93,6 +93,24 @@ pub enum ConnectionEvent {
     /// The client stopped trying: no reconnect within the give-up time, a device with another API, versions the hub
     /// doesn't serve. The waiting streams end; connect a new client to go on.
     GaveUp { error: String },
+    /// The link goes another way now (CLT-97): moved to the ww hub or back to this program, live or after a
+    /// reconnect. Sent after [Self::Reconnected] when the reconnect changed the route.
+    RouteChanged { route: Route },
+}
+
+/// How a connection reaches its device (CLT-97).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// This program holds the device.
+    Direct,
+    /// Through the ww hub, which holds the device.
+    Hub,
+}
+
+impl Route {
+    pub(crate) fn via_hub(via_hub: bool) -> Self {
+        if via_hub { Route::Hub } else { Route::Direct }
+    }
 }
 
 /// Where a connection is now, see [Commander::connection_state](crate::Commander::connection_state): what
@@ -102,8 +120,8 @@ pub enum ConnectionEvent {
 pub enum ConnectionState {
     /// Not connected, and trying: attempt `attempt` runs or waits for its turn (0 before the first one).
     Connecting { attempt: u32 },
-    /// Connected to the device at `address` (as `DeviceInfo::location` names it).
-    Connected { address: String },
+    /// Connected to the device at `address` (as `DeviceInfo::location` names it), by `route`.
+    Connected { address: String, route: Route },
     /// Not connected, and not trying: the link went on a connection that doesn't reconnect by itself, `disconnect()`
     /// was asked for, or the client gave up ([ConnectionEvent::GaveUp]).
     Disconnected,

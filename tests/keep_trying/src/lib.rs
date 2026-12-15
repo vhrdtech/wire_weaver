@@ -16,7 +16,7 @@ pub(crate) mod tests {
     use wire_weaver::prelude::*;
     use wire_weaver_client::observe::{ObserveEvent, periodic as every};
     use wire_weaver_client::{
-        Backoff, ConnectionEvent, ConnectionState, Error, GapReason, KeepTrying, RetryNow,
+        Backoff, ConnectionEvent, ConnectionState, Error, GapReason, KeepTrying, RetryNow, Route,
     };
     use ww_si::Fixed;
     use ww_si::prefix::One;
@@ -225,7 +225,8 @@ pub(crate) mod tests {
             assert_eq!(
                 *state.borrow(),
                 ConnectionState::Connected {
-                    address: format!("in_process {PATH}")
+                    address: format!("in_process {PATH}"),
+                    route: Route::Direct,
                 }
             );
             assert_eq!(

@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `ConnectionState::Connected` has a `route: Route` field, `Direct` or `Hub` (CLT-97).
 - The `hub` feature is on by default: `connect()` goes through a hub holding the device, unless `WW_HUB=off` or `HubMode::Direct` (CLT-39).
 - A generated client takes only a USB device of its API: one reporting another API no longer matches by VID:PID (CLT-94).
 - Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).
@@ -37,6 +38,8 @@
 - A README, crate-level docs, a comment on every cargo feature, and a fixed broken doc link in the `in_process` module docs.
 
 ### Features
+
+- `ConnectionEvent::RouteChanged` tells when a live handover or reconnect moves the link to or from the hub (CLT-97).
 
 - `device_list::DeviceList` lists every reachable device (hub, USB, probes, LAN, in-process) with reach and state; `watch()` streams changes (CLT-96).
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).

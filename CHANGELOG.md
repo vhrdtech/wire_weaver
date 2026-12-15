@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - One list of every device a program reaches, with its changes; `ww list` uses it (CLT-96); see `wire_weaver_client`, `wire_weaver_cli`.
+- A connection's state names its route, direct or through the hub, with an event when it changes (CLT-97); see `wire_weaver_client`.
 
 ## [0.9.1] - 2026-12-15
 

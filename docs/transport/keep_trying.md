@@ -112,10 +112,12 @@ not an `AttemptFailed`; the new one comes as `Connecting { attempt }` with the n
 | `Disconnected { reason, reconnecting }` | the link went, `GapReason` says why |
 | `Reconnected { gap, attempts, resumed }` | connected again, `resumed` streams and levels went on |
 | `GaveUp { error }` | no more attempts |
+| `RouteChanged { route }` | the link goes another way now, `Route::Direct` or `Route::Hub` (a live handover, or a reconnect that took another way) |
 
 `Commander::connection_state()` is a `watch` of where the [[connection]] is now. It suits an app that shows the
 state rather than following every change, and it can't miss the first ones. The state is
-`ConnectionState::Connecting { attempt }`, `Connected { address }` or `Disconnected` (not trying).
+`ConnectionState::Connecting { attempt }`, `Connected { address, route }` or `Disconnected` (not trying). `route` says
+whether this program holds the device (`Route::Direct`) or reaches it through the [[hub]] (`Route::Hub`).
 
 ## The device's API
 

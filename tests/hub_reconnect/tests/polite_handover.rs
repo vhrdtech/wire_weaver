@@ -131,6 +131,11 @@ async fn a_command_line_holder_hands_the_device_to_the_hub() {
     let (gap_us, resumed) = reconnected["reconnected ".len()..].split_once(' ').unwrap();
     let gap_us: u64 = gap_us.parse().unwrap();
     assert_eq!(resumed, "1", "the holder's stream goes on through the hub");
+    assert_eq!(
+        holder.wait_for("route "),
+        "route Hub Hub",
+        "the reconnect changed the route (CLT-97)"
+    );
     holder.wait_for("ok after reconnect");
     // the release-and-reopen baseline for CLT-44's live link handover
     eprintln!(

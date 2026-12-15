@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use tokio::sync::Notify;
 use wire_weaver_client::discovery::{self, Discovery, FoundServer, MdnsOptions, Select};
-use wire_weaver_client::{Backoff, ConnectionEvent, ConnectionState, KeepTrying};
+use wire_weaver_client::{Backoff, ConnectionEvent, ConnectionState, KeepTrying, Route};
 use ww_dns_sd::{Advertiser, InstanceId, InstanceName, MdnsResponder, ServiceRecord, Txt};
 
 use crate::tests::client::Client;
@@ -155,7 +155,8 @@ async fn a_discovered_server_is_followed_to_its_new_address() {
             assert_eq!(
                 *state.borrow(),
                 ConnectionState::Connected {
-                    address: format!("ws ws://{second}:{port}/ww")
+                    address: format!("ws ws://{second}:{port}/ww"),
+                    route: Route::Direct,
                 }
             );
             let read = client.read_ticks().read().await.expect("calls go through");

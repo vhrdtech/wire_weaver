@@ -85,7 +85,8 @@ USB board it was 9.7 ms median, and every call in flight or made during the paus
 On Linux, a direct holder asked to hand its USB device to the [[hub]] hands over its live link instead of closing it.
 The hub goes on with the same link, and the device sees no reconnect: no new link setup, no `Disconnect`. The holder
 goes on through a tunnel to the hub with the same seqs. Its calls in flight are answered once and its
-[[streams|stream]] go on. The program sees no `ConnectionEvent` at all, only a pause of a few milliseconds.
+[[streams|stream]] go on. The program sees a pause of a few milliseconds and one `ConnectionEvent::RouteChanged {
+route: Route::Hub }`, with no `Disconnected` or `Reconnected`; `ConnectionState::Connected` names the new route.
 
 <figure class="vz-figure" markdown="0">
 --8<-- "docs/figures/handover.svg"
@@ -125,7 +126,7 @@ holder's environment, the handover is the release and reopen above.
 | The holder goes during or after the commit | after 5 s without its tunnel, its requests are dropped and its streams closed |
 
 On a full-speed USB board with 20 calls in flight all the time, a live handover took 16.7 ms median. No call failed,
-and the holder saw no `ConnectionEvent`. The same board by release and reopen lost 104 to 2068 calls per run.
+and the holder saw no `Disconnected` or `Reconnected`. The same board by release and reopen lost 104 to 2068 calls per run.
 
 ## Version skew
 

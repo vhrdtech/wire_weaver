@@ -7,7 +7,7 @@ use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::commander::{DeviceFacts, WeakCommander};
 use crate::event_loop::transport::Selected;
 use crate::{
-    Backoff, Commander, ConnectionEvent, ConnectionState, GapReason, RetryNow, WwClient,
+    Backoff, Commander, ConnectionEvent, ConnectionState, GapReason, RetryNow, Route, WwClient,
     config::{ClientConfig, IntrospectBundle, ValidatedConfig},
     device_info::DeviceApiInfo,
     event_loop::command::{Command, EventLoopResidual},
@@ -101,16 +101,12 @@ impl<T: WwClient> PreparedConnection<T> {
                 .try_send(cmd)
                 .map_err(|_| crate::Error::EventLoopNotRunning)?;
         }
-        let mut channel = Channel::new(cmd_rx);
+        let route = Arc::new(watch::channel(false).0);
+        let mut channel = Channel::new(cmd_rx).with_route(route.clone());
         let attempt = connect_to(&config, &cmd_tx, &mut channel).await;
         let device_api_info = attempt.result?;
         let residual_rx = channel.running();
-        let reconnect = Reconnect::new(
-            config.clone(),
-            residual_rx,
-            attempt.via_hub,
-            attempt.address,
-        );
+        let reconnect = Reconnect::new(config.clone(), residual_rx, route, attempt.address);
         let supervise = config.hub_reconnect.is_some();
         #[cfg(feature = "clock_sync")]
         let clock = ClockStart::new(&config, attempt.key, reconnect.via_hub.clone());
@@ -333,8 +329,6 @@ impl PendingClock {
 pub(crate) struct Attempt {
     /// The device's API, or why the attempt failed.
     pub(crate) result: Result<DeviceApiInfo>,
-    /// The device was reached through the ww hub
-    pub(crate) via_hub: bool,
     /// The device's key as the holders registry and the hub name it (`usb:..`, `rtt:..`), `None` on other transports
     #[cfg_attr(
         not(feature = "clock_sync"),
@@ -353,7 +347,6 @@ impl Attempt {
     fn failed(e: Error) -> Self {
         Attempt {
             result: Err(e),
-            via_hub: false,
             key: None,
             address: String::new(),
             opened: None,
@@ -396,6 +389,8 @@ pub(crate) struct Channel {
     unsent: VecDeque<Command>,
     /// The residual of the event loop started on the channel, with the channel, once it exits
     residual: Option<oneshot::Receiver<EventLoopResidual>>,
+    /// The connection's route, set by each attempt and given to its event loop ([Command::Route])
+    route: Option<Arc<watch::Sender<bool>>>,
 }
 
 impl Channel {
@@ -404,7 +399,14 @@ impl Channel {
             cmd_rx: Some(cmd_rx),
             unsent: VecDeque::new(),
             residual: None,
+            route: None,
         }
+    }
+
+    /// Attempts on this channel tell `route` whether their link goes through the hub.
+    fn with_route(mut self, route: Arc<watch::Sender<bool>>) -> Self {
+        self.route = Some(route);
+        self
     }
 
     /// The residual of the loop a connected attempt left running.
@@ -564,6 +566,8 @@ async fn connect_one(
                 // a link through the hub that goes is reconnected by the keeper, its streams wait for it (CLT-40), as
                 // does every link of a keep-trying connection (CLT-75)
                 let keep = config.keeps_trying || (via_hub && config.hub_reconnect.is_some());
+                // before the event loop runs, which moves it on a live handover; a failed attempt leaves it as it was
+                let route_before = channel.route.as_ref().map(|r| r.send_replace(via_hub));
                 let key = device_key(&iface_kind, &info, config);
                 let result = try_connect(cmd_tx, handle, config, channel, keep)
                     .instrument(debug_span!(spans::LINK))
@@ -579,9 +583,12 @@ async fn connect_one(
                     info.location.clone_from(&won.location);
                 }
                 let address = info.location.clone();
+                if let (Err(_), Some(route), Some(before)) = (&result, &channel.route, route_before)
+                {
+                    route.send_replace(before);
+                }
                 return Attempt {
                     result: result.map_err(|e| connect_failed(info, e)),
-                    via_hub,
                     key,
                     address,
                     opened: won.map(|w| w.address),
@@ -603,12 +610,14 @@ pub(crate) struct Reconnect {
     pub(crate) events: broadcast::Sender<ConnectionEvent>,
     /// [Commander::connection_state]
     pub(crate) state: watch::Receiver<ConnectionState>,
-    /// The link (the last one, while none runs) goes through the ww hub; changes with a reconnect
+    /// The link (the last one, while none runs) goes through the ww hub; changes with a reconnect or a live move
     #[cfg_attr(
         not(feature = "clock_sync"),
         allow(dead_code, reason = "only used with the `clock_sync` feature")
     )]
     pub(crate) via_hub: watch::Receiver<bool>,
+    /// The sender of [Self::via_hub], for the event loops of reconnects asked for by hand
+    route: Arc<watch::Sender<bool>>,
 }
 
 /// From [Reconnect] to its [Keeper].
@@ -619,7 +628,6 @@ enum Ctl {
     /// the address when it connected
     Running {
         residual: oneshot::Receiver<EventLoopResidual>,
-        via_hub: bool,
         connected: Option<String>,
     },
     /// The attempt failed before an event loop took the channel: here it is back
@@ -685,14 +693,15 @@ impl Reconnect {
     fn new(
         config: ValidatedConfig,
         residual: oneshot::Receiver<EventLoopResidual>,
-        via_hub: bool,
+        via_hub: Arc<watch::Sender<bool>>,
         address: String,
     ) -> Arc<Self> {
+        let route = Route::via_hub(*via_hub.borrow());
         Self::start(
             config,
             Keeping::Running(residual),
             via_hub,
-            ConnectionState::Connected { address },
+            ConnectionState::Connected { address, route },
             None,
         )
     }
@@ -703,7 +712,7 @@ impl Reconnect {
         Self::start(
             config,
             Keeping::Stopped(cmd_rx),
-            false,
+            Arc::new(watch::channel(false).0),
             ConnectionState::Connecting { attempt: 0 },
             Some(gap),
         )
@@ -712,13 +721,13 @@ impl Reconnect {
     fn start(
         config: ValidatedConfig,
         keeping: Keeping,
-        via_hub: bool,
+        via_hub: Arc<watch::Sender<bool>>,
         state: ConnectionState,
         gap: Option<Gap>,
     ) -> Arc<Self> {
         let (ctl, ctl_rx) = mpsc::unbounded_channel();
         let (events, _) = broadcast::channel(EVENTS_QUEUE_LEN);
-        let (via_hub, via_hub_rx) = watch::channel(via_hub);
+        let via_hub_rx = via_hub.subscribe();
         let (state, state_rx) = watch::channel(state);
         let keeper = Keeper {
             ctl: ctl_rx,
@@ -726,7 +735,9 @@ impl Reconnect {
             events: events.clone(),
             state,
             commander: None,
-            via_hub,
+            route: Route::via_hub(*via_hub.borrow()),
+            moved: via_hub.subscribe(),
+            via_hub: via_hub.clone(),
             gap,
             #[cfg(feature = "clock_sync")]
             clock: None,
@@ -738,6 +749,7 @@ impl Reconnect {
             events,
             state: state_rx,
             via_hub: via_hub_rx,
+            route: via_hub,
         })
     }
 
@@ -773,18 +785,14 @@ impl Reconnect {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.ctl.send(Ctl::Take(reply_tx)).map_err(|_| lost())?;
         let cmd_rx = reply_rx.await.map_err(|_| lost())??;
-        let mut channel = Channel::new(cmd_rx);
+        let mut channel = Channel::new(cmd_rx).with_route(self.route.clone());
         let Attempt {
-            result,
-            via_hub,
-            address,
-            ..
+            result, address, ..
         } = connect_to(&self.config, cmd_tx, &mut channel).await;
         let (next, answer) = match result {
             Ok(info) => (
                 Ctl::Running {
                     residual: channel.running(),
-                    via_hub,
                     connected: Some(address),
                 },
                 Ok(info),
@@ -794,7 +802,6 @@ impl Reconnect {
                     Keeping::Stopped(cmd_rx) => Ctl::Back(cmd_rx),
                     Keeping::Running(residual) => Ctl::Running {
                         residual,
-                        via_hub,
                         connected: None,
                     },
                     Keeping::Taken | Keeping::Lost => Ctl::Lost,
@@ -823,8 +830,13 @@ struct Keeper {
     events: broadcast::Sender<ConnectionEvent>,
     state: watch::Sender<ConnectionState>,
     commander: Option<Box<WeakCommander>>,
-    /// The running (or last) event loop's link goes through the hub, see [Reconnect::via_hub]
-    via_hub: watch::Sender<bool>,
+    /// The running (or last) event loop's link goes through the hub, see [Reconnect::via_hub]: set by each attempt,
+    /// and by the event loop when a live handover moves the link
+    via_hub: Arc<watch::Sender<bool>>,
+    /// Sees the event loop move the link
+    moved: watch::Receiver<bool>,
+    /// The route last told in [ConnectionState::Connected]
+    route: Route,
     gap: Option<Gap>,
     /// Started on a keep-trying connection's first connect
     #[cfg(feature = "clock_sync")]
@@ -840,14 +852,15 @@ impl Keeper {
                     biased;
                     r = &mut residual => match r {
                         Ok(residual) => {
-                            if residual.via_hub {
-                                self.via_hub.send_replace(true);
-                            }
                             self.exited(&residual.result);
                             Keeping::Stopped(residual.cmd_rx)
                         }
                         // the loop is gone without its channel
                         Err(_) => Keeping::Lost,
+                    },
+                    Ok(()) = self.moved.changed() => {
+                        self.route_now();
+                        Keeping::Running(residual)
                     },
                     c = self.ctl.recv() => match c {
                         Some(Ctl::Take(reply)) => {
@@ -916,13 +929,10 @@ impl Keeper {
                     }
                     Some(Ctl::Running {
                         residual,
-                        via_hub,
                         connected,
                     }) => {
-                        self.via_hub.send_replace(via_hub);
                         if let Some(address) = connected {
-                            self.state
-                                .send_replace(ConnectionState::Connected { address });
+                            self.connected(address);
                         }
                         Keeping::Running(residual)
                     }
@@ -1074,7 +1084,7 @@ impl Keeper {
         if config.keeps_trying {
             _ = self.events.send(ConnectionEvent::Connecting { attempt });
         }
-        let mut channel = Channel::new(cmd_rx);
+        let mut channel = Channel::new(cmd_rx).with_route(self.via_hub.clone());
         let cmd_tx = commander.cmd_tx().clone();
         let interrupted = tokio::select! {
             // first: an attempt that is done counts
@@ -1083,10 +1093,7 @@ impl Keeper {
             interrupt = self.during_attempt() => Err(interrupt),
         };
         let Attempt {
-            result,
-            via_hub,
-            address,
-            ..
+            result, address, ..
         } = match interrupted {
             Ok(attempt) => attempt,
             Err(Interrupt::Closed) => {
@@ -1111,7 +1118,6 @@ impl Keeper {
         let e = match result {
             Ok(info) => {
                 let residual = channel.running();
-                self.via_hub.send_replace(via_hub);
                 return if commander.has_learned() {
                     self.reconnected(commander, info, address).await;
                     Keeping::Running(residual)
@@ -1198,13 +1204,48 @@ impl Keeper {
         };
         let (attempts, gap) = (gap.attempts, gap.since.elapsed());
         info!("reconnected to {address} after {gap:?}, {attempts} attempts, {resumed} resumed");
+        let route = Route::via_hub(*self.via_hub.borrow());
         self.state
-            .send_replace(ConnectionState::Connected { address });
+            .send_replace(ConnectionState::Connected { address, route });
         _ = self.events.send(ConnectionEvent::Reconnected {
             gap,
             attempts,
             resumed,
         });
+        self.route_now();
+    }
+
+    /// Connected at `address` without a gap (a reconnect asked for by hand).
+    fn connected(&mut self, address: String) {
+        let route = Route::via_hub(*self.via_hub.borrow());
+        self.state
+            .send_replace(ConnectionState::Connected { address, route });
+        self.route_now();
+    }
+
+    /// Tells the route the link takes now when it differs from the one told before: in the state while connected,
+    /// and as [ConnectionEvent::RouteChanged].
+    fn route_now(&mut self) {
+        let route = Route::via_hub(*self.moved.borrow_and_update());
+        if route == self.route {
+            return;
+        }
+        self.route = route;
+        self.state.send_if_modified(|state| match state {
+            ConnectionState::Connected { route: r, .. } => {
+                *r = route;
+                true
+            }
+            _ => false,
+        });
+        info!(
+            "the link goes {} now",
+            match route {
+                Route::Direct => "directly to the device",
+                Route::Hub => "through the ww hub",
+            }
+        );
+        _ = self.events.send(ConnectionEvent::RouteChanged { route });
     }
 
     /// A keep-trying connection's first connect (CLT-75): the Commander learns the device's API, as `connect()`
@@ -1222,9 +1263,13 @@ impl Keeper {
             clock.run(&commander);
         }
         info!("connected to {address} after {attempts} attempts");
+        let route = Route::via_hub(*self.via_hub.borrow());
         self.state.send_replace(ConnectionState::Connected {
             address: address.clone(),
+            route,
         });
+        self.route = route;
+        self.moved.mark_unchanged();
         _ = self
             .events
             .send(ConnectionEvent::Connected { address, attempts });
@@ -1478,6 +1523,9 @@ async fn try_connect(
     channel
         .unsent
         .push_back(Command::DetailRenderers(config.detail_renderers.clone()));
+    if let Some(route) = &channel.route {
+        channel.unsent.push_back(Command::Route(route.clone()));
+    }
     channel.unsent.push_back(Command::Connect {
         handle,
         client_version: config.client_version.clone(),

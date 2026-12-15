@@ -1271,6 +1271,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   and the file takes new fields such as CLT-41's metadata without a format change. See
   `wire_weaver_client::holders`, `docs/advanced/hub_claims.md`; tested with a real second holder, killed to
   simulate a crash.
+- ✅ **CLT-96 Every reachable device in one list** · `v0.5.x` — `device_list::DeviceList::list()` gives every device a
+  program reaches: the hub's registry when a hub runs, then the devices found directly (USB, debug probes, the LAN,
+  devices served in the process, holders' lock files). Each entry has its key, `Reach` (hub, direct, both) and
+  `DeviceState`; `watch()` follows hotplug, hub, LAN and in-process changes. `ww list` uses it. See
+  `docs/advanced/hub_sharing.md#every-device-in-one-list`; tested in `tests/hub_reconnect` (`device_list`).
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
   call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
   `tests/methods` (`call_while_disconnected_fails_at_once`).

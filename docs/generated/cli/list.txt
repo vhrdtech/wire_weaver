@@ -12,7 +12,7 @@ Options:
           One device per line, without table formatting
 
       --direct
-          Enumerate USB here even when a hub runs (which lists from its own cache and shows who holds what)
+          Only what this PC finds itself (USB, holders' lock files), without asking a running hub
 
       --probes
           List debug probes for --rtt (also when --rtt is given), with who holds each

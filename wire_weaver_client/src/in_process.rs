@@ -56,7 +56,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use anyhow::bail;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
@@ -113,6 +113,17 @@ struct UsbPacket {
 
 // spirit-level: allow(static-interior-mutability) the process-wide namespace of device paths, as a bus is for real devices
 static DEVICES: LazyLock<Mutex<HashMap<String, Registered>>> = LazyLock::new(Default::default);
+// spirit-level: allow(static-interior-mutability) bumped with every change of DEVICES, for the device list's watch (CLT-96)
+static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::Sender::new(0));
+
+/// Changes with every device registered or unregistered here.
+pub(crate) fn changes() -> watch::Receiver<u64> {
+    CHANGES.subscribe()
+}
+
+fn changed() {
+    CHANGES.send_modify(|n| *n = n.wrapping_add(1));
+}
 
 /// Register a device under `path` and return its message halves for [ww_device::Server]. A device already registered
 /// under the same path is replaced, its connected host (if any) stays connected to it until either side drops.
@@ -152,6 +163,7 @@ fn register(
             medium,
         },
     );
+    changed();
     (connections_tx, connections)
 }
 
@@ -163,6 +175,8 @@ fn unregister(path: &str, connections_tx: &mpsc::UnboundedSender<Connection>) {
         .is_some_and(|r| r.connections.same_channel(connections_tx))
     {
         devices.remove(path);
+        drop(devices);
+        changed();
     }
 }
 

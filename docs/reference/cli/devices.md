@@ -26,14 +26,21 @@ connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:
 
 Only the devices that fit the [device selection](../../advanced/choosing_a_device.md#the-filters) are shown, so
 `ww list` is also the way to check what a set of filters, or a `ww.toml`, selects. When some of the filters come from
-`ww.toml`, a note on standard error says so. While a [ww hub](hub.md) runs, the command asks it instead of USB.
+`ww.toml`, a note on standard error says so.
+
+While a [ww hub](hub.md) runs, the command asks it first and then adds the devices that the hub doesn't see. A
+`STATE` column appears when a device isn't free: open in the hub, held by a program, or lent. `--direct` leaves the
+hub out. A program gets the same list from code, see
+[Every device in one list](../../advanced/hub_sharing.md#every-device-in-one-list).
 
 `--plain` prints one device per line with `key=value` fields and no table:
 
 ```ww
 $ ww list --plain
-usb 003-1 c0de:cafe "VHRD" "WireWeaver Generic" serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7
+usb 003-1 c0de:cafe "VHRD" "WireWeaver Generic" serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7 via=both state="open (hub)"
 ```
+
+`via` tells how the device is reached (`hub`, `direct`, or `both`), and `state` is the `STATE` column's text.
 
 `--probes` lists the [[debug probes]] for [`--rtt`](../../advanced/other_connections.md#through-a-debug-probe), with the
 program that holds each one:

@@ -2,6 +2,7 @@
 
 ### Features
 
+- `ww list` merges the hub's registry with directly found devices, with a `STATE` column and `via=`/`state=` in `--plain` (CLT-96).
 - An `EnumSet<E>` value prints as a list of variant names, `[A, D]` (INT-27).
 - A `char` value prints as a Rust literal, `'a'` (INT-26).
 - `ww api tree` shows the root's common-error detail type with its variants (CLT-93).

@@ -94,7 +94,7 @@ impl Mode {
 }
 
 /// Who holds a device, read back from its lock file's content.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Holder {
     pub pid: u32,
     /// Process name, e.g. `pw` (the file name of [`std::env::current_exe`]).

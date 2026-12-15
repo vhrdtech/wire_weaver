@@ -18,6 +18,7 @@ mod config;
 mod connection_event;
 mod detail;
 mod device_info;
+pub mod device_list;
 pub mod envelope;
 mod error;
 mod error_list;

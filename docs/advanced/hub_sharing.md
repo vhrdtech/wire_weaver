@@ -163,6 +163,31 @@ Run while the sweep holds bus 0, it prints:
 --8<-- "docs/generated/shared_bench/viewer.txt"
 ```
 
+## Every device in one list
+
+A program that lets its user pick a device needs every device it can reach. Some are held by the [[hub]], some are
+plugged in, some are servers on the LAN, and some are served in the program itself. `DeviceList` in
+`wire_weaver_client::device_list` gathers them with one call. When a hub runs, its registry comes first, and the devices
+the hub doesn't see are found directly. Without a hub, the direct sources alone make the list. A list never starts a hub
+and never opens a device.
+
+Each entry, a `ListedDevice`, carries the device's key as the hub and the lock files know it, and what is known without
+opening the device. Its `reach` tells how the program reaches the device: through the hub, directly, or both. Its
+`state` tells who has the device: nobody, the hub, another program (named from its lock file), or a program the hub lent
+it to.
+
+`list()` returns the list as it is now. `watch()` returns a `DeviceWatch`, which keeps the list current: `next()` waits
+for the next change (`Added`, `Changed`, or `Removed`), and `devices()` is the list after the changes so far. The watch
+follows USB hotplug, the hub's events, the LAN, and the devices served in the program as they happen. Lock files and
+debug probes report no changes, so the watch also looks again every 2 seconds (`rescan`). This test leaves out the USB
+devices and debug probes of the PC it runs on, and a device served in the test shows up:
+
+```rust
+--8<-- "tests/hub_reconnect/tests/device_list.rs:watch"
+```
+
+[`ww list`](../reference/cli/devices.md#ww-list) prints the same list.
+
 ## Servers on a PC
 
 A [[server]] is generated for firmware by default, with `no_alloc = true`. Its [[handlers|handler]] take

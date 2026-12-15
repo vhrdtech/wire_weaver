@@ -3,10 +3,10 @@ use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::untrusted::{Untrusted, escape};
 use anyhow::{Result, bail};
 use clap::{Args, FromArgMatches};
-use console::measure_text_width;
 use tracing::level_filters::LevelFilter;
 use wire_weaver_client::DeviceInfo;
-use ww_hub_api::{DeviceEntryOwned, DeviceStateOwned};
+use wire_weaver_client::device_list::{DeviceList, DeviceState, ListedDevice, Reach};
+use wire_weaver_client::holders::Holder;
 
 #[derive(Args)]
 pub(crate) struct ListArgs {
@@ -18,7 +18,7 @@ pub(crate) struct ListArgs {
     #[arg(long)]
     plain: bool,
 
-    /// Enumerate USB here even when a hub runs (which lists from its own cache and shows who holds what)
+    /// Only what this PC finds itself (USB, holders' lock files), without asking a running hub
     #[arg(long)]
     direct: bool,
 
@@ -36,24 +36,22 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     if args.probes || selection.rtt().is_some() {
         return list_probes(args.plain);
     }
-    // a running hub has the list already (devices it holds too), without touching USB; filters, `--all` and
-    // `--direct` need the real thing
-    if !args.all
-        && !args.direct
-        && selection.settings.is_empty()
-        && let Some(hub) = crate::cmd::hub::connect_hub().await?
-    {
-        let entries = hub.registry().devices().call().await?;
-        return print_hub_list(&entries, args.plain);
+    // probes have their own view (`--probes`): no API before connecting
+    let mut sources = DeviceList::new().no_rtt();
+    if args.direct {
+        sources = sources.no_hub();
     }
-    let devices = if args.all {
-        wire_weaver_client::list_all_usb_devices().await?
-    } else {
-        wire_weaver_client::list_usb_devices().await?
-    };
+    if args.all {
+        sources = sources.all_usb();
+    }
     let config = selection.client_config();
-    let mut devices: Vec<_> = devices.into_iter().filter(|d| config.matches(d)).collect();
-    devices.sort_by(|a, b| a.location.cmp(&b.location));
+    let mut devices: Vec<_> = sources
+        .list()
+        .await?
+        .into_iter()
+        .filter(|d| config.matches(&d.info))
+        .collect();
+    devices.sort_by(|a, b| a.info.location.cmp(&b.info.location));
 
     if selection.uses_file() {
         eprintln!("Filtering by {selection}, use --no-config to ignore ww.toml");
@@ -63,37 +61,12 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
         return Ok(());
     }
     if args.plain {
-        for device in devices {
-            // DeviceInfo's own Display interleaves our literal text (quotes, `serial=`, ..) with the device's own
-            // manufacturer/product/serial/label strings; escaping the whole rendered line is safe here (and
-            // simpler than picking the fields apart again) because this line never carries our own colour codes
-            println!("{}", Untrusted(&device.to_string()));
+        for device in &devices {
+            println!("{}", plain_line(device));
         }
     } else {
         print_table(&devices);
     }
-    Ok(())
-}
-
-/// The hub's registry in the layout of [print_table], with the device's state as a last column.
-fn print_hub_list(entries: &[DeviceEntryOwned], plain: bool) -> Result<()> {
-    if entries.is_empty() {
-        eprintln!("No matching devices found");
-        return Ok(());
-    }
-    if plain {
-        for e in entries {
-            println!("{}", hub_list_plain_line(e));
-        }
-        return Ok(());
-    }
-    let rows = entries.iter().map(hub_list_row).collect();
-    crate::cmd::hub::print_table(
-        &[
-            "LOCATION", "PRODUCT", "SERIAL", "API", "HASH", "LABEL", "STATE",
-        ],
-        rows,
-    );
     Ok(())
 }
 
@@ -140,36 +113,25 @@ fn list_probes(plain: bool) -> Result<()> {
     Ok(())
 }
 
-/// One `ww list --plain` line of the hub's registry, with every device/hub-supplied field escaped (TOOL-19):
-/// `location`/`key` carry the raw USB serial too, `product` and `label` are free text.
-fn hub_list_plain_line(e: &DeviceEntryOwned) -> String {
+/// One `ww list --plain` line: the device's fields, how it is reached and its state. Every device/hub-supplied
+/// field is escaped (TOOL-19): `location` carries the raw USB serial too, `product` and `label` are free text.
+fn plain_line(d: &ListedDevice) -> String {
+    // DeviceInfo's own Display interleaves literal text (quotes, `serial=`, ..) with the device's own strings;
+    // escaping the whole rendered line is safe because this line never carries colour codes
     format!(
-        "{} \"{}\" serial={} api={} label=\"{}\"",
-        escape(e.location.as_deref().unwrap_or(&e.key)),
-        escape(&e.product),
-        escape(&e.serial),
-        escape(e.api.as_deref().unwrap_or("")),
-        escape(e.label.as_deref().unwrap_or(""))
+        "{} via={} state=\"{}\"",
+        Untrusted(&d.info.to_string()),
+        reach_text(d.reach),
+        state_text(&d.state)
     )
 }
 
-/// One table row of the hub's registry, same escaping as [hub_list_plain_line].
-fn hub_list_row(e: &DeviceEntryOwned) -> Vec<String> {
-    vec![
-        escape(e.location.as_deref().unwrap_or(&e.key)).into_owned(),
-        escape(&e.product).into_owned(),
-        escape(&e.serial).into_owned(),
-        e.api
-            .as_deref()
-            .map(|a| escape(a).into_owned())
-            .unwrap_or_default(),
-        e.api_hash.clone().unwrap_or_default(),
-        e.label
-            .as_deref()
-            .map(|l| escape(l).into_owned())
-            .unwrap_or_default(),
-        state_text(&e.state),
-    ]
+fn reach_text(reach: Reach) -> &'static str {
+    match reach {
+        Reach::Hub => "hub",
+        Reach::Direct => "direct",
+        Reach::Both => "both",
+    }
 }
 
 /// `lent by ww (pid 7): probe-rs reset`: who lent the device out of the hub (SRV-32) and what for.
@@ -185,45 +147,52 @@ pub(crate) fn lent_text(claim: &ww_hub_api::ClaimEntryOwned) -> String {
     text
 }
 
-fn state_text(state: &DeviceStateOwned) -> String {
+/// The STATE column: `free`, `open (hub)`, `held by g0b1re (pid 4242)`, ...; the holder's strings escaped.
+fn state_text(state: &DeviceState) -> String {
+    let by = |h: &Holder| format!("{} (pid {})", escape(&h.program), h.pid);
     match state {
-        DeviceStateOwned::Absent => "absent".into(),
-        DeviceStateOwned::Present => "free".into(),
-        DeviceStateOwned::Open => "open (hub)".into(),
-        DeviceStateOwned::HeldElsewhere { holder } => {
-            format!("held by {} (pid {})", escape(&holder.program), holder.pid)
+        DeviceState::Absent => "absent".into(),
+        DeviceState::Present => "free".into(),
+        DeviceState::Open => "open (hub)".into(),
+        DeviceState::Held(holder) => format!("held by {}", by(holder)),
+        DeviceState::Faulted(why) => format!("faulted: {}", escape(why)),
+        DeviceState::Lent { holder, purpose } if purpose.is_empty() => {
+            format!("lent by {}", by(holder))
         }
-        DeviceStateOwned::Faulted { why } => format!("faulted: {}", escape(why)),
-        DeviceStateOwned::Lent { claim } => lent_text(claim),
-        DeviceStateOwned::Unknown(_) => "unknown".into(),
+        DeviceState::Lent { holder, purpose } => {
+            format!("lent by {}: {}", by(holder), escape(purpose))
+        }
+        _ => "unknown".into(),
     }
 }
 
-fn print_table(devices: &[DeviceInfo]) {
-    let header = ["LOCATION", "PRODUCT", "SERIAL", "API", "HASH", "LABEL"];
-    let rows: Vec<[String; 6]> = devices.iter().map(device_row).collect();
-    let mut widths = header.map(measure_text_width);
-    for row in &rows {
-        for (w, cell) in widths.iter_mut().zip(row) {
-            *w = (*w).max(measure_text_width(cell));
-        }
-    }
-    let print_row = |cells: &[&str]| {
-        let line = cells
-            .iter()
-            .zip(widths)
-            .map(|(cell, w)| format!("{cell}{}", " ".repeat(w - measure_text_width(cell))))
-            .collect::<Vec<_>>()
-            .join("  ");
-        println!("{}", line.trim_end());
-    };
-    print_row(&header);
-    for row in &rows {
-        print_row(&row.each_ref().map(String::as_str));
-    }
+/// The devices as a table.
+fn print_table(devices: &[ListedDevice]) {
+    let (header, rows) = table(devices);
+    crate::cmd::hub::print_table(&header, rows);
 }
 
-/// One table row of a directly-enumerated USB device, `location`/`product`/`serials`/`label` escaped (TOOL-19).
+/// The header and rows of the table: the STATE column only when a device isn't free.
+fn table(devices: &[ListedDevice]) -> (Vec<&'static str>, Vec<Vec<String>>) {
+    let with_state = devices.iter().any(|d| d.state != DeviceState::Present);
+    let mut header = vec!["LOCATION", "PRODUCT", "SERIAL", "API", "HASH", "LABEL"];
+    if with_state {
+        header.push("STATE");
+    }
+    let rows = devices
+        .iter()
+        .map(|d| {
+            let mut row = device_row(&d.info).to_vec();
+            if with_state {
+                row.push(state_text(&d.state));
+            }
+            row
+        })
+        .collect();
+    (header, rows)
+}
+
+/// One table row of a device, `location`/`product`/`serials`/`label` escaped (TOOL-19).
 fn device_row(d: &DeviceInfo) -> [String; 6] {
     let (api, hash) = match &d.api {
         Some(api) => (
@@ -268,25 +237,75 @@ mod tests {
         assert!(!row[1].contains('\x1b'));
     }
 
-    /// The hub registry's plain line escapes the same way, product and label both (TOOL-19).
-    #[test]
-    fn hub_list_plain_line_escapes_product_and_label() {
-        let e = DeviceEntryOwned {
+    fn holder(program: &str) -> Holder {
+        Holder {
+            pid: 42,
+            program: program.into(),
+            exe: String::new(),
+            mode: wire_weaver_client::holders::Mode::Direct,
+            since: std::time::UNIX_EPOCH,
+            ww_version: String::new(),
+            kind: String::new(),
+            user: String::new(),
+            host: String::new(),
+            label: String::new(),
+            purpose: String::new(),
+            instance_id: 0,
+            handover: String::new(),
+        }
+    }
+
+    fn device(product: &str, label: &str, state: DeviceState) -> ListedDevice {
+        ListedDevice {
             key: "usb:c0de:cafe:0B135A01".into(),
-            location: Some("usb 3-1.2 c0de:cafe".into()),
-            product: "\x1b]0;evil\x07Widget".into(),
-            serial: "0B135A01".into(),
-            api: None,
-            api_hash: None,
-            label: Some("left\u{202e}bench".into()),
-            state: DeviceStateOwned::Present,
+            transport: wire_weaver_client::device_list::Transport::Usb,
+            reach: Reach::Direct,
+            state,
             tunnels: 0,
-        };
-        let line = hub_list_plain_line(&e);
-        assert!(line.contains("\\u{1b}]0;evil\\u{7}Widget"));
-        assert!(line.contains("left\\u{202e}bench"));
+            info: DeviceInfo {
+                location: "usb 3-1.2 c0de:cafe".into(),
+                manufacturer: "Acme".into(),
+                product: product.into(),
+                serials: vec!["0B135A01".into()],
+                user_label: label.into(),
+                api: None,
+                usb: None,
+            },
+            urls: Vec::new(),
+        }
+    }
+
+    /// The plain line escapes the same way, product and label both, and the holder's program in the state
+    /// (TOOL-19).
+    #[test]
+    fn plain_line_escapes_product_label_and_holder() {
+        let d = device(
+            "\x1b]0;evil\x07Widget",
+            "left\u{202e}bench",
+            DeviceState::Held(Box::new(holder("\x1b[2Jprog"))),
+        );
+        let line = plain_line(&d);
+        assert!(line.contains("\\u{1b}]0;evil\\u{7}Widget"), "{line}");
+        assert!(line.contains("left\\u{202e}bench"), "{line}");
+        assert!(line.contains("held by \\u{1b}[2Jprog (pid 42)"), "{line}");
+        assert!(line.contains(" via=direct "), "{line}");
         assert!(!line.contains('\x1b'));
         assert!(!line.contains('\u{202e}'));
+    }
+
+    /// Free devices alone: no STATE column; one held device adds it, with who holds it.
+    #[test]
+    fn table_shows_state_when_a_device_is_not_free() {
+        let free = device("Widget", "", DeviceState::Present);
+        let (header, rows) = table(std::slice::from_ref(&free));
+        assert_eq!(header.last(), Some(&"LABEL"));
+        assert_eq!(rows[0].len(), 6);
+
+        let held = device("Widget", "", DeviceState::Held(Box::new(holder("scope"))));
+        let (header, rows) = table(&[free, held]);
+        assert_eq!(header.last(), Some(&"STATE"));
+        assert_eq!(rows[0][6], "free");
+        assert_eq!(rows[1][6], "held by scope (pid 42)");
     }
 }
 

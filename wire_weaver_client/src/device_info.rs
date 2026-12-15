@@ -7,7 +7,7 @@ use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 use crate::config::{ConfigPiece, ConfigPieceDiscriminants};
 
 /// Device information available without opening it (e.g., from USB string descriptors).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     /// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.
     pub location: String,
@@ -39,7 +39,7 @@ impl UsbLocation {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiInfo {
     /// API crate name
     pub gid: String,

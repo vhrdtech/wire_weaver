@@ -44,8 +44,9 @@ usb 003-1 c0de:cafe  Nucleo G0B1RE blinky  21002200175036344B333720  blinky_api@
 Filters can be combined: `--api blinky_api@^0.1` (name with an optional SemVer requirement), `--label <label>`,
 `--product <substring>`, `--serial <substring>`, `--usb-path 003-1`, ... `--all` also lists devices without an API
 id, and `--plain` prints one line per device for scripts. See [Choosing a device](../advanced/choosing_a_device.md) for all
-filters, and [A project's `ww.toml`](../advanced/ww_toml.md) for keeping the selection. From code, `wire_weaver_client::list_usb_devices()` gives the same
-list.
+filters, and [A project's `ww.toml`](../advanced/ww_toml.md) for keeping the selection. From code, `DeviceList` gives the same
+list ([Every device in one list](../advanced/hub_sharing.md#every-device-in-one-list)), and
+`wire_weaver_client::list_usb_devices()` the USB devices alone.
 
 ## Device side
 

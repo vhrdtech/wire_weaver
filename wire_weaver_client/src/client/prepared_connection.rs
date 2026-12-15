@@ -672,6 +672,8 @@ struct Gap {
     backoff: Duration,
     /// Without a link until then: give up; `None`: never. Moved on while the device is lent.
     give_up_at: Option<Instant>,
+    /// The link was handed to the hub (CLT-43, CLT-97): reached through the hub again, whatever the hub mode
+    to_hub: bool,
 }
 
 impl Gap {
@@ -684,6 +686,7 @@ impl Gap {
             next_at: now,
             backoff: backoff.first,
             give_up_at: give_up.map(|g| now + g),
+            to_hub: false,
         }
     }
 }
@@ -757,6 +760,11 @@ impl Reconnect {
     /// through the hub (CLT-40, [ClientConfig::hub_reconnect]), any link of a keep-trying connection (CLT-75).
     fn supervise(&self, commander: WeakCommander) {
         _ = self.ctl.send(Ctl::Supervise(Box::new(commander)));
+    }
+
+    /// A link that goes is connected again by itself (the keeper has a Commander to resume, and a give-up time).
+    pub(crate) fn reconnects(&self) -> bool {
+        self.config.keeps_trying || self.config.hub_reconnect.is_some()
     }
 
     /// See [Commander::retry_now].
@@ -1034,7 +1042,9 @@ impl Keeper {
             if reconnecting { ", reconnecting" } else { "" }
         );
         if reconnecting && let Some(give_up) = self.give_up_after() {
-            self.gap = Some(Gap::new(self.backoff(), give_up));
+            let mut gap = Gap::new(self.backoff(), give_up);
+            gap.to_hub = reason == GapReason::HandedToHub;
+            self.gap = Some(gap);
         }
         self.state.send_replace(match self.gap {
             Some(_) => ConnectionState::Connecting { attempt: 0 },
@@ -1075,10 +1085,16 @@ impl Keeper {
         gap.attempts += 1;
         let attempt = gap.attempts;
         let mut config = self.config.clone();
-        // the device was in the hub: it is reached through a hub again, one is started if none runs
-        if !config.keeps_trying && config.hub_mode == crate::hub::HubMode::Auto {
-            config.hub_mode = crate::hub::HubMode::Prefer;
-        }
+        // the device was in the hub: it is reached through a hub again, one is started if none runs; a device handed
+        // to the hub is held there, a direct open would find it taken
+        config.hub_mode = {
+            use crate::hub::HubMode;
+            match config.hub_mode {
+                HubMode::Auto | HubMode::Direct if gap.to_hub => HubMode::Prefer,
+                HubMode::Auto if !config.keeps_trying => HubMode::Prefer,
+                mode => mode,
+            }
+        };
         self.state
             .send_replace(ConnectionState::Connecting { attempt });
         if config.keeps_trying {

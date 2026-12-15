@@ -128,6 +128,27 @@ holder's environment, the handover is the release and reopen above.
 On a full-speed USB board with 20 calls in flight all the time, a live handover took 16.7 ms median. No call failed,
 and the holder saw no `Disconnected` or `Reconnected`. The same board by release and reopen lost 104 to 2068 calls per run.
 
+## Moving a device to the hub
+
+A program can hand the device it holds directly to the [[hub]] itself, without another program asking. A GUI does
+this when the user wants a command line tool next to it, for example. `Commander::move_to_hub()` starts the hub when
+none runs and hands the device over the same way: live where the device and the OS allow it, by release and reopen
+otherwise. The program keeps its client and its [[streams|stream]].
+
+```rust
+--8<-- "tests/hub_reconnect/tests/device_move.rs:move_to_hub"
+```
+
+The move needs no `ClientConfig::allow_handover`, since the program asks for it itself. It needs a connection that can
+reconnect through the hub: one made with `connect()`, not `connect_blocking()`. It works with `HubMode::Direct` too:
+that mode decides how the program connects, not where it may move its device later.
+
+The call returns once the link goes through the hub, and at once when it does already. A live move shows one
+`RouteChanged { route: Route::Hub }` event, and its calls in flight are answered. A move by release and reopen shows
+`Disconnected { reason: GapReason::HandedToHub }`, `Reconnected` and `RouteChanged`, and its calls in flight fail with
+`Error::Disconnected`. When the hub doesn't take the device, the call fails with `MoveError::Stayed` and the program
+goes on holding it directly.
+
 ## Version skew
 
 Programs on one PC are built at different times, with different WireWeaver releases, and share one [[hub]]. Three

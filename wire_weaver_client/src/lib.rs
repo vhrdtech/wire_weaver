@@ -19,6 +19,7 @@ mod connection_event;
 mod detail;
 mod device_info;
 pub mod device_list;
+mod device_move;
 pub mod envelope;
 mod error;
 mod error_list;
@@ -81,6 +82,7 @@ pub use config::{ClientApi, ClientConfig, ClientLine, DEFAULT_HUB_GIVE_UP, UrlSo
 pub use connection_event::{ConnectionEvent, ConnectionState, GapReason, RetryNow, Route};
 pub use detail::{CommonReply, DetailRenderer, DetailValue};
 pub use device_info::{ApiInfo, DeviceApiInfo, DeviceInfo, MessageLimit, UsbLocation};
+pub use device_move::MoveError;
 pub use event_loop::commander::Commander;
 pub use keep_trying::{Backoff, KeepTrying};
 pub use selection::choice_lines;

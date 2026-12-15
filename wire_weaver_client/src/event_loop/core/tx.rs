@@ -15,8 +15,8 @@ use crate::DEFAULT_MAX_MESSAGE_LEN;
 use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::{
-    Adopted, Command, EventLoopExitReason, EventLoopResidual, LoopbackParams, StreamOpenHook,
-    TestProgress,
+    Adopted, Command, EventLoopExitReason, EventLoopResidual, HubMove, LoopbackParams,
+    StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::transport::LinkSetupPacing;
@@ -236,6 +236,8 @@ pub(crate) struct TxCore {
     paused_ping_in: Option<Duration>,
     /// [Command::Route]: set by [Self::relink], the link goes through the ww hub now
     route: Option<std::sync::Arc<tokio::sync::watch::Sender<bool>>>,
+    /// [Command::MoveToHub]s waiting for the move, answered by [Self::moved]
+    moves: Vec<tokio::sync::oneshot::Sender<HubMove>>,
 }
 
 /// What [TxCore::link_part] gives for the link residual (CLT-44).
@@ -336,6 +338,7 @@ impl TxCore {
             adopt: None,
             paused_ping_in: None,
             route: None,
+            moves: Vec::new(),
         }
     }
 
@@ -392,6 +395,18 @@ impl TxCore {
             .push_back(TxOutput::ToRx(ToRx::Relink { token: self.token }));
         self.phase = Phase::Connecting;
         _ = self.on_transport_up(now);
+    }
+
+    /// A [Command::MoveToHub] waits: the tx task hands the link to the hub as if another program asked.
+    pub fn move_asked(&self) -> bool {
+        !self.moves.is_empty()
+    }
+
+    /// Answers the [Command::MoveToHub]s waiting: a handover, asked for by them or by another program, went `how`.
+    pub fn moved(&mut self, how: HubMove) {
+        for done_tx in self.moves.drain(..) {
+            _ = done_tx.send(how);
+        }
     }
 
     /// The paused link's state, for the link residual (CLT-44).
@@ -662,6 +677,13 @@ impl TxCore {
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
             Command::Route(route) => self.route = Some(route),
+            Command::MoveToHub { done_tx } => {
+                if self.route.as_ref().is_some_and(|r| *r.borrow()) {
+                    _ = done_tx.send(HubMove::Live);
+                } else {
+                    self.moves.push(done_tx);
+                }
+            }
             Command::SendMessage {
                 bytes,
                 done_tx,

@@ -26,8 +26,9 @@ pub enum GapReason {
     Lent,
     /// The other side ended the link for this reason.
     Disconnect(DisconnectReason),
-    /// Another program asked for the device this program held directly, and it handed the device to the ww hub
-    /// (CLT-43, [ClientConfig::allow_handover](crate::ClientConfig::allow_handover)): it reconnects through the hub.
+    /// This program handed the device it held directly to the ww hub: another program asked for it (CLT-43,
+    /// [ClientConfig::allow_handover](crate::ClientConfig::allow_handover)), or this one moved it
+    /// ([Commander::move_to_hub](crate::Commander::move_to_hub), CLT-97). It reconnects through the hub.
     HandedToHub,
 }
 
@@ -47,9 +48,7 @@ impl std::fmt::Display for GapReason {
             GapReason::Lost(why) => write!(f, "link lost: {why}"),
             GapReason::HubHandover => f.write_str("the ww hub handed over to a newer one"),
             GapReason::Lent => f.write_str("the ww hub lent the device to another program"),
-            GapReason::HandedToHub => {
-                f.write_str("handed the device to the ww hub for another program")
-            }
+            GapReason::HandedToHub => f.write_str("handed the device to the ww hub"),
             GapReason::Disconnect(reason) => {
                 write!(f, "disconnected by the other side: {reason:?}")
             }

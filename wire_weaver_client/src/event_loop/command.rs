@@ -65,6 +65,9 @@ pub enum Command {
     /// sent before [Command::Connect] on every connect of a connection with a keeper. The event loop sets it when a
     /// live handover moves the link to the hub or back (CLT-44, CLT-97).
     Route(Arc<tokio::sync::watch::Sender<bool>>),
+    /// Move the link to the ww hub ([Commander::move_to_hub](crate::Commander::move_to_hub), CLT-97): handed over
+    /// live where the medium can (CLT-44), let go of otherwise, as when another program asks (CLT-43).
+    MoveToHub { done_tx: oneshot::Sender<HubMove> },
 
     /// Send ww_client_server Request to a remote device
     SendMessage {
@@ -234,12 +237,24 @@ impl Command {
             | Command::GlobalPaths(_)
             | Command::DetailRenderers(_)
             | Command::Route(_)
+            | Command::MoveToHub { .. }
             | Command::StopAttempt
             | Command::Ping
             | Command::RegisterTracer { .. }
             | Command::SetTap { .. } => {}
         }
     }
+}
+
+/// How a [Command::MoveToHub] went.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum HubMove {
+    /// The hub goes on with the live link, this program through a tunnel to it.
+    Live,
+    /// The event loop let go of the device: the keeper reconnects through the hub.
+    Released,
+    /// The hub didn't take the device: it stays here, the link goes on directly.
+    Kept,
 }
 
 /// A live link another program held, for [Command::Adopt].

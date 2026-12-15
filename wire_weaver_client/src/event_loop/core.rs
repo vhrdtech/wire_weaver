@@ -40,6 +40,7 @@ use ww_link::DeviceInfoOwned;
 use crate::SeqTy;
 use crate::event_loop::command::Command;
 use crate::event_loop::command::EventLoopExitReason;
+use crate::event_loop::command::HubMove;
 use crate::event_loop::command::StreamOpenHook;
 use crate::event_loop::medium::{MediumRx, MediumTx};
 use crate::event_loop::rx_dispatcher::{ResponseSender, StreamUpdateSender};
@@ -408,8 +409,11 @@ async fn tx_task<T: Transport>(
         };
         // a live handover waits for its hub connection (CLT-44): asked once
         let connecting_hub = connecting.is_pending();
+        // or this program's own move to the hub (CLT-97), on any medium
+        let moving = core.move_asked();
         let handover = async {
             match msg_tx.as_mut() {
+                Some(_) if !connecting_hub && moving => {}
                 Some(tx) if !connecting_hub => tx.handover_requested().await,
                 _ => std::future::pending().await,
             }
@@ -423,6 +427,7 @@ async fn tx_task<T: Transport>(
                 // a medium that can go live hands its link over once the hub is connected, the others release
                 let live = msg_tx.as_ref().is_some_and(MediumTx::live);
                 if !(live && connecting.start()) {
+                    core.moved(HubMove::Released);
                     core.handle(now(), TxInput::HandToHub);
                 }
             },
@@ -436,9 +441,16 @@ async fn tx_task<T: Transport>(
                         None => Outcome::Release,
                     };
                     match outcome {
-                        Outcome::Switched | Outcome::Kept => {}
-                        Outcome::Release => core.handle(now(), TxInput::HandToHub),
-                        Outcome::HandedOff => core.handle(now(), TxInput::HandedOff),
+                        Outcome::Switched => core.moved(HubMove::Live),
+                        Outcome::Kept => core.moved(HubMove::Kept),
+                        Outcome::Release => {
+                            core.moved(HubMove::Released);
+                            core.handle(now(), TxInput::HandToHub)
+                        }
+                        Outcome::HandedOff => {
+                            core.moved(HubMove::Released);
+                            core.handle(now(), TxInput::HandedOff)
+                        }
                     }
                 }
                 #[cfg(not(feature = "hub"))]

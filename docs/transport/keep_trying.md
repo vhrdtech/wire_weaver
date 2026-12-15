@@ -118,6 +118,7 @@ not an `AttemptFailed`; the new one comes as `Connecting { attempt }` with the n
 state rather than following every change, and it can't miss the first ones. The state is
 `ConnectionState::Connecting { attempt }`, `Connected { address, route }` or `Disconnected` (not trying). `route` says
 whether this program holds the device (`Route::Direct`) or reaches it through the [[hub]] (`Route::Hub`).
+`Commander::move_to_hub()` changes it on request ([moving a device to the hub](../advanced/hub_handover.md#moving-a-device-to-the-hub)).
 
 ## The device's API
 

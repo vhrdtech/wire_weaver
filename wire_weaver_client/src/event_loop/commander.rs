@@ -1078,6 +1078,11 @@ impl Commander {
         self.device_api_info()
     }
 
+    /// The keeper of the connection, `None` for one made by `connect_blocking()`.
+    pub(crate) fn reconnect_handle(&self) -> Option<&Arc<Reconnect>> {
+        self.reconnect.as_ref()
+    }
+
     pub(crate) fn set_reconnect(&mut self, reconnect: Arc<Reconnect>) {
         self.reconnect = Some(reconnect);
     }

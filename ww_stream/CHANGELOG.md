@@ -19,6 +19,7 @@
 
 ### Features
 
+- `batch::MaxAgeBounds`: the clamp of a host's max age ask, shared by `Batched` and served batched streams (CLT-89).
 - `observe::ObserveTable::is_observed`: whether a property's slot observes in any mode (CLT-58).
 - `totals::TotalsTx` and `TotalsRx` (API-70): both ends of a running-totals sink, `no_std`, with stats on merged and lost changes.
 - `observe::ElementTable<S, D>` (API-63): the observe table of one element of a trait level under resource arrays, with its index chain and `ElementState` (`Free`, `Observed`, `Ended`); `new` / `init_all` in place, `settle`, `release`, `budget`. `observe::element_for` takes the table observing an element or a free one, `mark_element_changed` marks a property of one element, `end_elements` ends the elements under a removed one, `observe::Element` reaches a table of any size by its number.

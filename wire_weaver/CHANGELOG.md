@@ -7,6 +7,7 @@
 
 ### Features
 
+- `Positioned::try_map_timed`: an item's time and value converted together (CLT-89).
 - `PathOp::Open` opens counted and reliable streams with positions; `PathOp::Resume`, `SlotView::resume` continue them (CLT-88).
 - `PathAnswer::into_positioned`, `Positioned::try_map`: the positioned items of an answer, and their values converted (CLT-88).
 - Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).

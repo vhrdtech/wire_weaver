@@ -51,7 +51,8 @@ pub use cells::{CellsReader, CellsSource, LevelRowCells, Read, RowCells, RowWrit
 pub use level::{Columns, LevelRow, MAX_COLUMNS, RowsEncoded, RowsSource, column_bits};
 pub use outbox::{LevelBatch, OUTBOX_ENTRY_HEADER, Outbox, OutboxEntry, OutboxPush};
 pub use stream::{
-    Batched, BatchedError, BatchedPoll, DEFAULT_MAX_AGE_US, MAX_MAX_AGE_US, MIN_MAX_AGE_US, Plain,
+    Batched, BatchedError, BatchedPoll, DEFAULT_MAX_AGE_US, MAX_MAX_AGE_US, MIN_MAX_AGE_US,
+    MaxAgeBounds, Plain,
 };
 /// The item of a timed batched stream and what its time can be, re-exported for generated code.
 pub use ww_si::{TimePoint, TimeStep, Timed};

@@ -16,14 +16,16 @@ use std::rc::{self, Rc};
 use std::sync::{Arc, Mutex, Weak};
 use std::task::{Context, Poll, Waker};
 
-use futures_util::stream::Stream;
+use futures_util::stream::{Stream, StreamExt};
 use wire_weaver::call::Error as CallError;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
 use wire_weaver::stream::{Positioned, Session};
 use ww_client_server::StreamSideband;
 use ww_client_server::stream::StreamHead;
+use ww_device::Instant;
 use ww_stream::sink::SinkCredit;
 
+use crate::batch::{BatchSeal, Batches};
 use crate::outbox::Outbox;
 use crate::positioned::{Heads, Position};
 use crate::sink::{SinkLimits, SinkPumpOf, SinkSession, SinkSource};
@@ -117,9 +119,23 @@ pub trait PumpSetOps {
     /// Start the pumps added since the last call.
     fn start_added(&self);
 
-    /// Move the items that are ready into `outbox` while it has room; `buf` is where they are serialized. True if
-    /// one was queued.
-    fn poll_into(&self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool;
+    /// Move the items that are ready at `now` into `outbox` while it has room; `buf` is where they are serialized.
+    fn poll_into(
+        &self,
+        cx: &mut Context<'_>,
+        outbox: &Outbox,
+        buf: &mut [u8],
+        now: Instant,
+    ) -> Pumped;
+}
+
+/// What a [PumpSetOps::poll_into] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pumped {
+    /// An event was queued.
+    pub queued: bool,
+    /// When a pump wants to be polled again with no new item: the age its open batch is sent at.
+    pub wake: Option<Instant>,
 }
 
 /// The pumps of a connection with [Pumps].
@@ -144,6 +160,8 @@ struct Inner<P: ?Sized, S: ?Sized> {
     sinks: Vec<(PumpId, Box<S>)>,
     /// Where each positioned pump is (CLT-77), kept after its items end until it is removed.
     positions: Vec<(PumpId, Arc<Mutex<Position>>)>,
+    /// How each batched pump seals its batches (CLT-89), kept as long as its position.
+    seals: Vec<(PumpId, BatchSeal)>,
 }
 
 impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
@@ -156,6 +174,7 @@ impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
             watcher: None,
             sinks: Vec::new(),
             positions: Vec::new(),
+            seals: Vec::new(),
         }
     }
 }
@@ -253,11 +272,89 @@ impl Pumps {
         inner.positions.push((id, position));
     }
 
+    /// Send the items of a plain batched stream from a local trait (CLT-89), packed into batches as `seal` says
+    /// ([batch](crate::batch)), each batch's event serialized by `ser` (the generated
+    /// `stream_data_ser().<name>_batch(items, buf)`), `end`'s event when they end, as [add_ending](Self::add_ending).
+    /// A pump `id` already has is replaced.
+    pub fn add_batched<W, S, F, E>(
+        &self,
+        id: PumpId,
+        items: S,
+        seal: BatchSeal,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        W: Send + 'static,
+        S: Stream<Item = W> + Send + 'static,
+        F: FnMut(&[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let items = items.map(|item| (None, item));
+        let pump: Box<dyn Pump + Send> = Box::new(Batches::new(
+            Box::pin(items) as Pin<Box<dyn Stream<Item = (Option<StreamHead>, W)> + Send>>,
+            seal,
+            move |_: Option<&StreamHead>, items: &[W], buf: &mut [u8]| ser(items, buf),
+            end,
+        ));
+        locked(&inner).add(id, pump);
+    }
+
+    /// Send the items of a counted or reliable batched stream from a local trait (CLT-89), opened or resumed in
+    /// `session`: packed into batches as `seal` says ([batch](crate::batch)), each batch with its head, serialized
+    /// by `ser` (the generated `stream_data_ser().<name>_batch(head, items, buf)`), `end`'s event when they end.
+    /// [position](Self::position) follows them, as for [add_positioned](Self::add_positioned). A pump `id` already
+    /// has is replaced.
+    pub fn add_positioned_batched<W, S, F, E>(
+        &self,
+        id: PumpId,
+        session: &Session,
+        items: S,
+        seal: BatchSeal,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        W: Send + 'static,
+        S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + Send + 'static,
+        F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let position = Arc::new(Mutex::new(Position::of_session(session)));
+        let heads = Heads::new(items, position.clone()).map(|(head, item)| (Some(head), item));
+        let pump: Box<dyn Pump + Send> = Box::new(Batches::new(
+            Box::pin(heads) as Pin<Box<dyn Stream<Item = (Option<StreamHead>, W)> + Send>>,
+            seal,
+            move |head: Option<&StreamHead>, items: &[W], buf: &mut [u8]| {
+                ser(
+                    head.expect("a positioned stream's items have heads"),
+                    items,
+                    buf,
+                )
+            },
+            end,
+        ));
+        let mut inner = locked(&inner);
+        inner.add(id.clone(), pump);
+        inner.seals.push((id.clone(), seal));
+        inner.positions.push((id, position));
+    }
+
     /// Where the positioned pump `id` is, None if there is none.
     pub fn position(&self, id: &PumpId) -> Option<Position> {
         self.0
             .upgrade()
             .and_then(|inner| locked(&inner).position(id))
+    }
+
+    /// How the positioned batched pump `id` seals its batches (CLT-89), None if there is none: what a `Resend`'s
+    /// new items are sealed by.
+    pub fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
+        self.0.upgrade().and_then(|inner| locked(&inner).seal(id))
     }
 
     /// The watches with an item since the last call, each once, in the order their first item came.
@@ -406,11 +503,83 @@ impl LocalPumps {
         inner.positions.push((id, position));
     }
 
+    /// Send the items of a plain batched stream, as [Pumps::add_batched] does, from a stream that need not be
+    /// `Send`.
+    pub fn add_batched<W, S, F, E>(
+        &self,
+        id: PumpId,
+        items: S,
+        seal: BatchSeal,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        W: 'static,
+        S: Stream<Item = W> + 'static,
+        F: FnMut(&[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let items = items.map(|item| (None, item));
+        let pump: Box<dyn Pump> = Box::new(Batches::new(
+            Box::pin(items) as Pin<Box<dyn Stream<Item = (Option<StreamHead>, W)>>>,
+            seal,
+            move |_: Option<&StreamHead>, items: &[W], buf: &mut [u8]| ser(items, buf),
+            end,
+        ));
+        inner.borrow_mut().add(id, pump);
+    }
+
+    /// Send the items of a counted or reliable batched stream, as [Pumps::add_positioned_batched] does, from a
+    /// stream that need not be `Send`.
+    pub fn add_positioned_batched<W, S, F, E>(
+        &self,
+        id: PumpId,
+        session: &Session,
+        items: S,
+        seal: BatchSeal,
+        mut ser: F,
+        end: Option<E>,
+    ) where
+        W: 'static,
+        S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + 'static,
+        F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let position = Arc::new(Mutex::new(Position::of_session(session)));
+        let heads = Heads::new(items, position.clone()).map(|(head, item)| (Some(head), item));
+        let pump: Box<dyn Pump> = Box::new(Batches::new(
+            Box::pin(heads) as Pin<Box<dyn Stream<Item = (Option<StreamHead>, W)>>>,
+            seal,
+            move |head: Option<&StreamHead>, items: &[W], buf: &mut [u8]| {
+                ser(
+                    head.expect("a positioned stream's items have heads"),
+                    items,
+                    buf,
+                )
+            },
+            end,
+        ));
+        let mut inner = inner.borrow_mut();
+        inner.add(id.clone(), pump);
+        inner.seals.push((id.clone(), seal));
+        inner.positions.push((id, position));
+    }
+
     /// Where the positioned pump `id` is, as [Pumps::position] says.
     pub fn position(&self, id: &PumpId) -> Option<Position> {
         self.0
             .upgrade()
             .and_then(|inner| inner.borrow().position(id))
+    }
+
+    /// How the positioned batched pump `id` seals its batches, as [Pumps::seal] says.
+    pub fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
+        self.0.upgrade().and_then(|inner| inner.borrow().seal(id))
     }
 
     /// The watches with an item since the last call, as [Pumps::take_changed] gives them.
@@ -506,8 +675,14 @@ impl PumpSetOps for PumpSet {
         locked(&self.0).start_added();
     }
 
-    fn poll_into(&self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool {
-        locked(&self.0).poll_into(cx, outbox, buf)
+    fn poll_into(
+        &self,
+        cx: &mut Context<'_>,
+        outbox: &Outbox,
+        buf: &mut [u8],
+        now: Instant,
+    ) -> Pumped {
+        locked(&self.0).poll_into(cx, outbox, buf, now)
     }
 }
 
@@ -516,8 +691,14 @@ impl PumpSetOps for LocalPumpSet {
         self.0.borrow_mut().start_added();
     }
 
-    fn poll_into(&self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool {
-        self.0.borrow_mut().poll_into(cx, outbox, buf)
+    fn poll_into(
+        &self,
+        cx: &mut Context<'_>,
+        outbox: &Outbox,
+        buf: &mut [u8],
+        now: Instant,
+    ) -> Pumped {
+        self.0.borrow_mut().poll_into(cx, outbox, buf, now)
     }
 }
 
@@ -532,6 +713,11 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         self.running.retain(|(i, _)| i != id);
         self.changed.retain(|i| i != id);
         self.positions.retain(|(i, _)| i != id);
+        self.seals.retain(|(i, _)| i != id);
+    }
+
+    fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
+        self.seals.iter().find(|(i, _)| i == id).map(|(_, seal)| *seal)
     }
 
     fn position(&self, id: &PumpId) -> Option<Position> {
@@ -561,14 +747,20 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         }
     }
 
-    fn poll_into(&mut self, cx: &mut Context<'_>, outbox: &Outbox, buf: &mut [u8]) -> bool {
+    fn poll_into(
+        &mut self,
+        cx: &mut Context<'_>,
+        outbox: &Outbox,
+        buf: &mut [u8],
+        now: Instant,
+    ) -> Pumped {
         self.connection = Some(cx.waker().clone());
         let mut queued = false;
         let mut ended = false;
         let (changed, watcher) = (&mut self.changed, &mut self.watcher);
         self.running.retain_mut(|(id, pump)| {
             while outbox.has_room() {
-                match pump.poll_event(cx, buf) {
+                match pump.poll_event(cx, buf, now) {
                     Poll::Ready(Some(Polled::Event(Ok(len)))) => {
                         queued |= outbox.try_push(&buf[..len], false);
                     }
@@ -595,7 +787,12 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         if ended {
             self.forget_idle_sinks();
         }
-        queued
+        let wake = self
+            .running
+            .iter()
+            .filter_map(|(_, pump)| pump.wake())
+            .min();
+        Pumped { queued, wake }
     }
 
     /// Forget the sinks without a session or an open credit session.
@@ -660,7 +857,7 @@ fn debug_counts(
 }
 
 /// What a pump's next item came to.
-enum Polled {
+pub(crate) enum Polled {
     /// An event serialized into the buffer: its length.
     Event(Result<usize, ShrinkWrapError>),
     /// A watch's item: nothing to send, the pump's id changed.
@@ -687,9 +884,19 @@ impl<T: 'static> AnySink for SinkSession<T> {
 }
 
 /// A pump with its item type hidden.
-trait Pump {
-    /// The next item: serialized into `buf`, or a watch's change.
-    fn poll_event(&mut self, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<Option<Polled>>;
+pub(crate) trait Pump {
+    /// The next item at `now`: serialized into `buf`, or a watch's change.
+    fn poll_event(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+        now: Instant,
+    ) -> Poll<Option<Polled>>;
+
+    /// When the pump wants to be polled again even without a new item.
+    fn wake(&self) -> Option<Instant> {
+        None
+    }
 }
 
 /// The end event of a pump that has none.
@@ -709,7 +916,12 @@ where
     F: FnMut(&T, &mut [u8]) -> Result<usize, ShrinkWrapError>,
     E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
-    fn poll_event(&mut self, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<Option<Polled>> {
+    fn poll_event(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+        _now: Instant,
+    ) -> Poll<Option<Polled>> {
         if let Some(items) = self.items.as_mut() {
             match items.as_mut().poll_next(cx) {
                 Poll::Ready(Some(item)) => {
@@ -731,7 +943,12 @@ struct Watch<S> {
 }
 
 impl<S: Stream + ?Sized> Pump for Watch<Pin<Box<S>>> {
-    fn poll_event(&mut self, cx: &mut Context<'_>, _buf: &mut [u8]) -> Poll<Option<Polled>> {
+    fn poll_event(
+        &mut self,
+        cx: &mut Context<'_>,
+        _buf: &mut [u8],
+        _now: Instant,
+    ) -> Poll<Option<Polled>> {
         loop {
             match self.items.as_mut().poll_next(cx) {
                 Poll::Ready(Some(_)) if !self.opened => self.opened = true,

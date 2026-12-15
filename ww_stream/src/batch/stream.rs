@@ -31,17 +31,52 @@ pub const MAX_MAX_AGE_US: u32 = 10_000_000;
 pub struct Batched<S, T: SeriesStore, const N: usize, Src = Batcher<T, N>> {
     pub stream: S,
     pub batcher: Src,
-    max_age: MaxAge,
+    max_age: MaxAgeBounds,
+    granted: u32,
     _item: PhantomData<fn(T)>,
 }
 
-/// Bounds and the granted value of a batched stream's max age, µs.
-#[derive(Debug, Clone, Copy)]
-struct MaxAge {
+/// The bounds of a batched stream's max age, µs: the least and most a host gets, and what it gets when it asks
+/// for none. The one place a host's ask is clamped, for a device's [Batched] and a server's batches alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MaxAgeBounds {
     min: u32,
     default: u32,
     max: u32,
-    granted: u32,
+}
+
+impl MaxAgeBounds {
+    /// [MIN_MAX_AGE_US], [DEFAULT_MAX_AGE_US] and [MAX_MAX_AGE_US].
+    pub const DEFAULT: Self = MaxAgeBounds {
+        min: MIN_MAX_AGE_US,
+        default: DEFAULT_MAX_AGE_US,
+        max: MAX_MAX_AGE_US,
+    };
+
+    /// Bounds from `min_us` to `max_us`, `default_us` when the host asks for none; `min` is at least 1, `max` at
+    /// least `min`, the default between them.
+    pub const fn new(min_us: u32, default_us: u32, max_us: u32) -> Self {
+        let min = if min_us == 0 { 1 } else { min_us };
+        let max = if max_us < min { min } else { max_us };
+        let default = if default_us < min {
+            min
+        } else if default_us > max {
+            max
+        } else {
+            default_us
+        };
+        MaxAgeBounds { min, default, max }
+    }
+
+    /// What a host asking for batches at most `requested` µs old (`None`: the default) gets.
+    pub const fn grant(&self, requested: Option<u32>) -> u32 {
+        match requested {
+            None => self.default,
+            Some(r) if r < self.min => self.min,
+            Some(r) if r > self.max => self.max,
+            Some(r) => r,
+        }
+    }
 }
 
 /// Delivery state of a plain batched stream: batches are sent while a host has it open, dropped (and counted as
@@ -90,13 +125,6 @@ pub enum BatchedError<E> {
     Store(E),
 }
 
-const DEFAULT_BOUNDS: MaxAge = MaxAge {
-    min: MIN_MAX_AGE_US,
-    default: DEFAULT_MAX_AGE_US,
-    max: MAX_MAX_AGE_US,
-    granted: DEFAULT_MAX_AGE_US,
-};
-
 impl<S, T, const N: usize, P> Batched<S, T, N, Batcher<T, N, P>>
 where
     T: SeriesStore + for<'a> SeriesColumns<'a>,
@@ -107,7 +135,8 @@ where
         Batched {
             stream,
             batcher: Batcher::new(policy),
-            max_age: DEFAULT_BOUNDS,
+            max_age: MaxAgeBounds::DEFAULT,
+            granted: DEFAULT_MAX_AGE_US,
             _item: PhantomData,
         }
     }
@@ -141,7 +170,8 @@ where
         Batched {
             stream,
             batcher: consumer,
-            max_age: DEFAULT_BOUNDS,
+            max_age: MaxAgeBounds::DEFAULT,
+            granted: DEFAULT_MAX_AGE_US,
             _item: PhantomData,
         }
     }
@@ -155,29 +185,21 @@ where
     /// Bounds of the max age a host may ask for, and what it gets when it asks for none, µs
     /// ([MIN_MAX_AGE_US], [DEFAULT_MAX_AGE_US], [MAX_MAX_AGE_US] otherwise). `min` is at least 1.
     pub fn with_max_age(mut self, min_us: u32, default_us: u32, max_us: u32) -> Self {
-        let min = min_us.max(1);
-        let max = max_us.max(min);
-        let default = default_us.clamp(min, max);
-        self.max_age = MaxAge {
-            min,
-            default,
-            max,
-            granted: default,
-        };
+        self.max_age = MaxAgeBounds::new(min_us, default_us, max_us);
+        self.granted = self.max_age.grant(None);
         self
     }
 
     /// A host opened (or resumed) the stream asking for batches at most `requested` µs old (`None`: the default):
     /// the age within the bounds, which the poll seals batches at from now on and the host is told.
     pub fn grant_max_age(&mut self, requested: Option<u32>) -> u32 {
-        let m = &mut self.max_age;
-        m.granted = requested.map_or(m.default, |r| r.clamp(m.min, m.max));
-        m.granted
+        self.granted = self.max_age.grant(requested);
+        self.granted
     }
 
     /// The max age granted last, µs: a batch is sealed and sent once its first item is this old.
     pub fn max_age_us(&self) -> u32 {
-        self.max_age.granted
+        self.granted
     }
 
     /// The consumer half.

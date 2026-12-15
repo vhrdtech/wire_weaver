@@ -35,6 +35,7 @@
 
 mod authorize;
 mod backend;
+pub mod batch;
 pub mod byte_stream;
 mod connection;
 mod fanout;

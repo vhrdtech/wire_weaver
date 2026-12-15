@@ -118,6 +118,19 @@ impl<T, Tf> Positioned<T, Tf> {
     ///
     /// The error of `f`.
     pub fn try_map<U, E>(self, f: impl FnOnce(T) -> Result<U, E>) -> Result<Positioned<U, Tf>, E> {
+        self.try_map_timed(|t, value| Ok((t, f(value)?)))
+    }
+
+    /// The same item with its time and value turned by `f`: a timed batched stream's time moved into its value
+    /// (CLT-89); gaps and changes of session as they are.
+    ///
+    /// # Errors
+    ///
+    /// The error of `f`.
+    pub fn try_map_timed<U, Tu, E>(
+        self,
+        f: impl FnOnce(Option<Tf>, T) -> Result<(Option<Tu>, U), E>,
+    ) -> Result<Positioned<U, Tu>, E> {
         Ok(match self {
             Positioned::Session(session) => Positioned::Session(session),
             Positioned::Item {
@@ -127,14 +140,17 @@ impl<T, Tf> Positioned<T, Tf> {
                 clock_epoch,
                 run,
                 value,
-            } => Positioned::Item {
-                pos,
-                units,
-                t,
-                clock_epoch,
-                run,
-                value: f(value)?,
-            },
+            } => {
+                let (t, value) = f(t, value)?;
+                Positioned::Item {
+                    pos,
+                    units,
+                    t,
+                    clock_epoch,
+                    run,
+                    value,
+                }
+            }
             Positioned::Gap {
                 run,
                 at,

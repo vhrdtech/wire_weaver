@@ -4,6 +4,7 @@
 
 ### Features
 
+- `batch` module, `Pumps::add_batched`, `add_positioned_batched`, `Serves::batch_limits`: batched streams served from a local trait (CLT-89).
 - `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
 - `sink` module, `ServesSinks`, `Pumps::sink`, `start_sink`: a sink session run as a pump, read as an item source (CLT-76).
 - `Pumps::add_positioned`, `position` and `positioned`: counted and reliable streams served from a local trait (CLT-77).

@@ -251,6 +251,8 @@ enum Step {
     /// A message came; false when reading failed.
     Message(bool),
     Timeout,
+    /// A pump's open batch got old enough to send: the next wait polls the pumps at the new time.
+    PumpDue,
     Stage(Stage),
 }
 
@@ -338,6 +340,9 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         });
         let (outbox, life, known, pumps) = (self.outbox, self.life, self.stage, self.pumps);
         let pump_buffer = &mut self.pump_buffer;
+        // when a pump's open batch is due without another item, and the timer of that time
+        let mut pump_wake = None;
+        let mut pump_timer = pin!(None);
         poll_fn(|cx| {
             let stage = life.watch(cx);
             if stage > known {
@@ -348,8 +353,18 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             {
                 return Poll::Ready(Step::Done(done));
             }
-            if pumps.poll_into(cx, outbox, pump_buffer) || !outbox.is_empty() {
+            let pumped = pumps.poll_into(cx, outbox, pump_buffer, clock.now());
+            if pumped.queued || !outbox.is_empty() {
                 return Poll::Ready(Step::Events);
+            }
+            if pumped.wake != pump_wake {
+                pump_wake = pumped.wake;
+                pump_timer.set(pumped.wake.map(|at| clock.wait_until(at)));
+            }
+            if let Some(due) = pump_timer.as_mut().as_pin_mut()
+                && due.poll(cx).is_ready()
+            {
+                return Poll::Ready(Step::PumpDue);
             }
             if read && let Poll::Ready(r) = message.as_mut().poll(cx) {
                 return Poll::Ready(Step::Message(r.is_ok()));
@@ -395,6 +410,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             Step::Message(false) => self.link.on_transport_down(),
             Step::Message(true) => self.on_message(now).await,
             Step::Timeout => self.link.handle_timeout(now),
+            Step::PumpDue => {}
             Step::Stage(stage) => {
                 self.stage = stage;
                 if stage == Stage::Abort {
@@ -647,8 +663,9 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     /// `Event::Handover`).
     async fn disconnect(&mut self) {
         let (pumps, outbox, buf) = (self.pumps, self.outbox, &mut self.pump_buffer);
+        let now = self.clock.now();
         poll_fn(|cx| {
-            pumps.poll_into(cx, outbox, buf);
+            pumps.poll_into(cx, outbox, buf, now);
             Poll::Ready(())
         })
         .await;

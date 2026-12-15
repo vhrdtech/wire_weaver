@@ -39,6 +39,7 @@
 
 ### Features
 
+- The `Commander` opens and resumes batched streams by path: each entry of a batch, a timed one as `Timed<T, Tm::Full>` (CLT-89).
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).
 - `PreparedConnection::client_config()`: a program lists the devices its generated client would take (CLT-94).
 - `connect_spans` has `SCAN`, `ROUTE` and `HANDSHAKE`: listing devices, asking the hub, link setup (CLT-79).

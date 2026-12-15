@@ -496,12 +496,14 @@ mod tests {
         }
     }
 
-    /// By path a batched counted stream is refused, by the client and by the trait's dispatch: its events hold
-    /// batches, not items (CLT-89).
+    /// By path a batched counted stream gives the entries of a device's batches one by one, each as its `Timed`
+    /// value with the full time, from the client and from the trait's dispatch (CLT-89).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn batched_streams_by_path_are_refused() {
+    async fn batched_streams_by_path_give_each_entry() {
+        use futures_lite::StreamExt;
         use wire_weaver::by_path::{ByPath, PathOp};
-        use wire_weaver::call::ErrorKind;
+        use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
+        use wire_weaver::stream::{Positioned, Run, Timed};
 
         let device = start("streams_batched/by_path");
         let client = connect(&device).await;
@@ -509,12 +511,37 @@ mod tests {
         let api = cmd.api().expect("the API is known");
         let mut items = api.root.items.iter();
         let counted = items.find(|i| i.ident == "counted").expect("an item").id.0;
-        let local = streams_batched_api::BatchedByPath::new(client);
+        let client = std::sync::Arc::new(client);
+        let trait_side: std::sync::Arc<dyn streams_batched_api::BatchedDyn> = client.clone();
+        let local = streams_batched_api::BatchedByPath::new(trait_side);
         let cx = wire_weaver::CallContext::local();
         let backends: [&dyn ByPath; 2] = [&cmd, &local];
-        for backend in backends {
-            let opened = backend.request(&cx, &[counted], PathOp::Open(vec![])).await;
-            assert_eq!(opened.unwrap_err().kind(), ErrorKind::Unimplemented);
+        // a connection has a stream open once: one backend after the other
+        for (backend, by_path) in backends.into_iter().enumerate() {
+            let answer = by_path.request(&cx, &[counted], PathOp::Open(vec![])).await;
+            let mut items = answer.unwrap().into_positioned().unwrap();
+            let first = tokio::time::timeout(WAIT, items.next()).await.unwrap();
+            let Some(Ok(Positioned::Session(session))) = first else {
+                panic!("backend {backend}: a session, not {first:?}");
+            };
+            client.produce(3, 100).call().await.unwrap();
+            client.flush().call().await.unwrap();
+            for k in 0..3u64 {
+                let item = tokio::time::timeout(WAIT, items.next()).await.unwrap();
+                let item = item.expect("open").expect("no error");
+                let Positioned::Item {
+                    pos, t, run, value, ..
+                } = item
+                else {
+                    panic!("backend {backend}: an item, not {item:?}");
+                };
+                assert_eq!((pos, t, run), (session.live_from + k, None, Run::Live));
+                let value =
+                    Timed::<Sample, DeviceMicros<u64>>::from_ww_bytes_owned(&value).unwrap();
+                assert_eq!(Some(value.t), t_of(100, k));
+                // the device counts its samples on across both opens
+                assert_eq!(value.value.value as u64, 3 * backend as u64 + k);
+            }
         }
     }
 

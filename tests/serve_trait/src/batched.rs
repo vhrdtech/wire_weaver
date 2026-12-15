@@ -8,7 +8,7 @@ use streams_batched_api::{Batched, Frame, Sample, SampleError};
 use tokio::sync::watch;
 use wire_weaver::CallContext;
 use wire_weaver::call::{Error, ItemStream, item_stream};
-use wire_weaver::stream::{Cursor, Positioned, Run, Session, Timed};
+use wire_weaver::stream::{Cause, Cursor, Positioned, Run, Session, Timed};
 use wire_weaver::ww_api::ww_error::{CommonErrorOwned, DetailOwned};
 use ww_si::origins::{DeviceMicros, DeviceMillis};
 
@@ -17,9 +17,9 @@ use super::locked;
 /// The session of the counted streams: one for the implementation's whole life, it keeps every item.
 pub const SESSION: u32 = 3;
 
-/// Items in order, the position of each its index.
+/// Items in order, the position of each its index; a lost one is `None`.
 struct Log<T> {
-    items: Mutex<Vec<T>>,
+    items: Mutex<Vec<Option<T>>>,
     /// How many items there are, for the streams waiting for the next one.
     count: watch::Sender<u64>,
 }
@@ -32,7 +32,7 @@ impl<T: Clone + Send + 'static> Log<T> {
         })
     }
 
-    fn push(&self, item: T) {
+    fn push(&self, item: Option<T>) {
         let mut items = locked(&self.items);
         items.push(item);
         self.count.send_replace(items.len() as u64);
@@ -42,8 +42,9 @@ impl<T: Clone + Send + 'static> Log<T> {
         locked(&self.items).len() as u64
     }
 
-    /// The items from position `from` on with their positions: the kept ones, then each new one.
-    fn from(self: &Arc<Self>, from: u64) -> impl Stream<Item = (u64, T)> + Send + 'static {
+    /// The items from position `from` on with their positions, `None` where one was lost: the kept ones, then each
+    /// new one.
+    fn from(self: &Arc<Self>, from: u64) -> impl Stream<Item = (u64, Option<T>)> + Send + 'static {
         let state = (self.clone(), self.count.subscribe(), from);
         stream::unfold(state, |(log, mut count, pos)| async move {
             loop {
@@ -57,18 +58,28 @@ impl<T: Clone + Send + 'static> Log<T> {
     }
 
     /// The items of `session` as `Positioned` ones, each made by `item` from its run, position and kept item: the
-    /// session, the kept ones from where it resumes as backfill, then each new one.
-    fn positioned<U: Send + 'static>(
+    /// session, the kept ones from where it resumes as backfill, then each new one; a lost one is a gap.
+    fn positioned<U: Send + 'static, Tf: Send + 'static>(
         self: &Arc<Self>,
         session: Session,
-        item: impl Fn(Run, u64, T) -> Positioned<U, DeviceMicros<u64>> + Send + Sync + 'static,
-    ) -> ItemStream<Positioned<U, DeviceMicros<u64>>> {
+        item: impl Fn(Run, u64, T) -> Positioned<U, Tf> + Send + Sync + 'static,
+    ) -> ItemStream<Positioned<U, Tf>> {
         let live_from = session.live_from;
         let start = session.resume_from.unwrap_or(live_from);
         let item = Arc::new(item);
         let to_item = move |run: Run| {
             let item = item.clone();
-            move |(pos, value)| Ok(item(run, pos, value))
+            move |(pos, value)| {
+                Ok(match value {
+                    Some(value) => item(run, pos, value),
+                    None => Positioned::Gap {
+                        run,
+                        at: pos,
+                        units: 1,
+                        cause: Cause::Device,
+                    },
+                })
+            }
         };
         let backfill = (start < live_from).then(|| {
             let kept = self.from(start).take((live_from - start) as usize);
@@ -121,17 +132,22 @@ impl Default for LocalBatched {
 impl LocalBatched {
     /// A sample of `value` at `t` into `plain`, `counted` and `reliable`.
     pub fn push_sample(&self, t: DeviceMicros<u64>, value: i32) {
-        self.samples.push((t, Sample { value }));
+        self.samples.push(Some((t, Sample { value })));
+    }
+
+    /// A sample lost: a gap of one unit in `counted` and `reliable`, nothing in `plain`.
+    pub fn lose_sample(&self) {
+        self.samples.push(None);
     }
 
     /// A frame into `frames`.
     pub fn push_frame(&self, frame: Frame) {
-        self.frames.push(frame);
+        self.frames.push(Some(frame));
     }
 
     /// A sample of `value` at `t` into `slow`.
     pub fn push_slow(&self, t: DeviceMillis<u64>, value: i32) {
-        self.slow.push((t, Sample { value }));
+        self.slow.push(Some((t, Sample { value })));
     }
 
     /// The samples of `session` of a reliable stream with `gain`, their values times it.
@@ -171,6 +187,18 @@ fn timed_item<T>(
     }
 }
 
+/// An item of one unit at `pos`, without a time.
+fn untimed_item<T>(run: Run, pos: u64, value: T) -> Positioned<T> {
+    Positioned::Item {
+        pos,
+        units: 1,
+        t: None,
+        clock_epoch: None,
+        run,
+        value,
+    }
+}
+
 /// The session number of a reliable stream with `gain`: a resume carries no arguments, its cursor names the gain.
 fn gain_session(gain: i32) -> u32 {
     gain.unsigned_abs() + SESSION
@@ -182,9 +210,9 @@ impl Batched for LocalBatched {
         _cx: &CallContext,
     ) -> Result<ItemStream<Timed<Sample, DeviceMicros<u64>>>, Error> {
         let items = self.samples.from(self.samples.len());
-        Ok(item_stream(
-            items.map(|(_, (t, sample))| Ok(Timed::new(t, sample))),
-        ))
+        Ok(item_stream(items.filter_map(|(_, item)| {
+            item.map(|(t, sample)| Ok(Timed::new(t, sample)))
+        })))
     }
 
     async fn counted(
@@ -229,20 +257,7 @@ impl Batched for LocalBatched {
 
     async fn frames(&self, _cx: &CallContext) -> Result<ItemStream<Positioned<Frame>>, Error> {
         let session = Session::new(SESSION, self.frames.len());
-        let live_from = session.live_from;
-        let items = self.frames.from(live_from).map(|(pos, value)| {
-            Ok(Positioned::Item {
-                pos,
-                units: 1,
-                t: None,
-                clock_epoch: None,
-                run: Run::Live,
-                value,
-            })
-        });
-        Ok(item_stream(
-            stream::once(Ok(Positioned::Session(session))).chain(items),
-        ))
+        Ok(self.frames.positioned(session, untimed_item))
     }
 
     async fn frames_resume(
@@ -250,8 +265,8 @@ impl Batched for LocalBatched {
         _cx: &CallContext,
         cursor: Cursor,
     ) -> Result<ItemStream<Positioned<Frame>>, Error> {
-        self.frames.resumed(cursor, SESSION)?;
-        self.frames(_cx).await
+        let session = self.frames.resumed(cursor, SESSION)?;
+        Ok(self.frames.positioned(session, untimed_item))
     }
 
     async fn slow(
@@ -259,9 +274,9 @@ impl Batched for LocalBatched {
         _cx: &CallContext,
     ) -> Result<ItemStream<Timed<Sample, DeviceMillis<u64>>>, Error> {
         let items = self.slow.from(self.slow.len());
-        Ok(item_stream(
-            items.map(|(_, (t, sample))| Ok(Timed::new(t, sample))),
-        ))
+        Ok(item_stream(items.filter_map(|(_, item)| {
+            item.map(|(t, sample)| Ok(Timed::new(t, sample)))
+        })))
     }
 
     async fn produce_slow(

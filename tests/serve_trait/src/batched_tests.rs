@@ -2,16 +2,20 @@ use crate::batched::{LocalBatched, SESSION, client, server};
 use futures_lite::StreamExt;
 use std::sync::Arc;
 use std::time::Duration;
-use streams_batched_api::{Batched, Frame, Sample, SampleError};
+use streams_batched_api::{Batched, BatchedByPath, BatchedDyn, Frame, Sample, SampleError};
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 use wire_weaver::CallContext;
+use wire_weaver::by_path::{ByPath, PathOp};
 use wire_weaver::call::ItemStream;
+use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use wire_weaver::stream::{Cursor, Positioned, Run, Timed};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::batch::BatchLimits;
 use wire_weaver_server::in_process::InProcessListener;
 use wire_weaver_server::{Connection, Server};
+use ww_self::ApiBundleOwned;
+use ww_self::compressed::bundle_bytes;
 use ww_si::origins::{DeviceMicros, DeviceMillis};
 
 /// The max age a host gets without asking: what seals a batch that doesn't fill.
@@ -141,11 +145,7 @@ async fn a_full_batch_goes_out_at_once_and_the_rest_at_its_age() {
     }
     for i in 0..4 {
         let (item, at) = next_at(&mut items).await;
-        assert_eq!(
-            item.value,
-            sample(i),
-            "item {i}"
-        );
+        assert_eq!(item.value, sample(i), "item {i}");
         let expected = if i < 3 { Duration::ZERO } else { MAX_AGE };
         assert_eq!(at - start, expected, "item {i}");
     }
@@ -319,5 +319,137 @@ async fn a_stream_timed_in_ms_keeps_its_times() {
                 sample(i32::try_from(i).expect("small"))
             )
         );
+    }
+}
+
+/// The path of the item `name` of the API.
+fn path(name: &str) -> [u32; 1] {
+    let bytes = bundle_bytes(&server::api_impl::WW_SELF_BYTES).expect("unpacks");
+    let api = ApiBundleOwned::from_ww_bytes_owned(&bytes).expect("decodes");
+    let mut items = api.root.items.iter();
+    [items.find(|i| i.ident == name).expect("an item").id.0]
+}
+
+/// What an item by path says, its value decoded as `T`.
+#[derive(Debug, PartialEq)]
+enum Entry<T> {
+    Session,
+    Item(u64, T),
+    Gap { at: u64, units: u64 },
+}
+
+async fn next_entry<T: DeserializeShrinkWrapOwned>(
+    items: &mut ItemStream<Positioned<Vec<u8>>>,
+) -> Entry<T> {
+    match items.next().await.expect("an item").expect("no error") {
+        Positioned::Session(_) => Entry::Session,
+        Positioned::Item {
+            pos,
+            t: None,
+            value,
+            ..
+        } => Entry::Item(pos, T::from_ww_bytes_owned(&value).expect("decodes")),
+        Positioned::Gap { at, units, .. } => Entry::Gap { at, units },
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// Batched streams by path give each entry on its own, a timed one as its `Timed` value: 0 and 1, a lost sample,
+/// 3, one batch over the wire.
+async fn entries_by_path(over: &impl ByPath, batched: &LocalBatched) {
+    let cx = cx();
+    let (plain, counted) = (path("plain"), path("counted"));
+    let plain = over.request(&cx, &plain, PathOp::Open(vec![])).await;
+    let mut plain = plain.expect("opened").into_stream().expect("a stream");
+    let counted = over.request(&cx, &counted, PathOp::Open(vec![])).await;
+    let counted = counted.expect("opened");
+    let mut counted = counted.into_positioned().expect("positioned");
+    assert_eq!(
+        next_entry::<Timed<Sample, DeviceMicros<u64>>>(&mut counted).await,
+        Entry::Session
+    );
+    batched.push_sample(us(10), 0);
+    batched.push_sample(us(20), 1);
+    batched.lose_sample();
+    batched.push_sample(us(40), 3);
+    for (t, value) in [(10, 0), (20, 1), (40, 3)] {
+        let bytes = plain.next().await.expect("an item").expect("no error");
+        let item =
+            Timed::<Sample, DeviceMicros<u64>>::from_ww_bytes_owned(&bytes).expect("decodes");
+        assert_eq!(item, Timed::new(us(t), sample(value)));
+    }
+    let item = |pos, t, value| Entry::Item(pos, Timed::new(us(t), sample(value)));
+    let expected = [
+        item(0, 10, 0),
+        item(1, 20, 1),
+        Entry::Gap { at: 2, units: 1 },
+        item(3, 40, 3),
+    ];
+    for expected in expected {
+        assert_eq!(next_entry(&mut counted).await, expected);
+    }
+}
+
+/// By path a batched stream gives the entries of its batches one by one, each with its time, plain and counted,
+/// locally and over the wire (CLT-89).
+#[tokio::test(start_paused = true)]
+async fn batched_streams_by_path_give_each_entry_with_its_time() {
+    let batched = Arc::new(LocalBatched::default());
+    let local: Arc<dyn BatchedDyn> = batched.clone();
+    entries_by_path(&BatchedByPath::new(local), &batched).await;
+
+    let batched = Arc::new(LocalBatched::default());
+    let (client, _stop) = served(
+        "serve_trait/batched_path",
+        batched.clone(),
+        BatchLimits::DEFAULT,
+    )
+    .await;
+    entries_by_path(&client.cmd, &batched).await;
+}
+
+/// By path an untimed batched stream gives its entries as they are, and resumes from its cursor (CLT-89).
+#[tokio::test(start_paused = true)]
+async fn an_untimed_batched_stream_by_path_resumes() {
+    let batched = Arc::new(LocalBatched::default());
+    let (client, _stop) = served(
+        "serve_trait/batched_path_frames",
+        batched.clone(),
+        BatchLimits::DEFAULT,
+    )
+    .await;
+    let local: Arc<dyn BatchedDyn> = batched.clone();
+    let local = BatchedByPath::new(local);
+    let frames = [
+        Frame {
+            number: 9,
+            ok: true,
+        },
+        Frame {
+            number: 4,
+            ok: false,
+        },
+    ];
+    for frame in frames {
+        batched.push_frame(frame);
+    }
+    let cursor = Cursor {
+        session: SESSION,
+        pos: 0,
+    };
+    let backends: [&dyn ByPath; 2] = [&local, &client.cmd];
+    for over in backends {
+        let cx = cx();
+        let resumed = over
+            .request(&cx, &path("frames"), PathOp::Resume(cursor))
+            .await;
+        let mut items = resumed
+            .expect("resumed")
+            .into_positioned()
+            .expect("positioned");
+        assert_eq!(next_entry::<Frame>(&mut items).await, Entry::Session);
+        for (pos, frame) in frames.into_iter().enumerate() {
+            assert_eq!(next_entry(&mut items).await, Entry::Item(pos as u64, frame));
+        }
     }
 }

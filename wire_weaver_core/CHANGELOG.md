@@ -8,6 +8,7 @@
 
 ### Features
 
+- `<Root>ByPath<T>` opens and resumes batched streams: items one by one, a timed one as its `Timed` value (CLT-89).
 - `serve_trait` serves batched streams: the trait's items go out in batches, sealed by `Serves::batch_limits` (CLT-89).
 - Batched streams get a `<name>_batch` serializer: one event carrying a batch of items (CLT-89).
 - `<Root>ByPath<T>` opens and resumes counted and reliable streams, items with their positions (CLT-88).

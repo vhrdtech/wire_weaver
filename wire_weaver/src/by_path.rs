@@ -18,7 +18,7 @@ use ww_self::{ApiBundleOwned, ApiItemOwned};
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
 use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemSource, ItemStream};
-use crate::stream::{Cursor, Positioned};
+use crate::stream::{Cursor, Positioned, Timed};
 
 /// What a request by path does, with its bytes.
 pub enum PathOp {
@@ -312,6 +312,27 @@ where
     Box::pin(MapItems {
         items,
         map: |item: Positioned<T>| item.try_map(|value| encode(&value)),
+    })
+}
+
+/// The items of a counted or reliable timed batched stream, each value the bytes of its `Timed` value, time and
+/// value, as one item of its batches (CLT-89).
+pub fn encode_positioned_timed<T, Tf>(
+    items: ItemStream<Positioned<T, Tf>>,
+) -> ItemStream<Positioned<Vec<u8>>>
+where
+    T: Send + 'static,
+    Tf: Send + 'static,
+    Timed<T, Tf>: SerializeShrinkWrapOwned,
+{
+    Box::pin(MapItems {
+        items,
+        map: |item: Positioned<T, Tf>| {
+            item.try_map_timed(|t, value| {
+                let t = t.ok_or_else(|| Error::internal("a timed batched item without its time"))?;
+                Ok((None, encode(&Timed::new(t, value))?))
+            })
+        },
     })
 }
 

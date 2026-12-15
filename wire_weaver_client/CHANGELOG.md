@@ -2,7 +2,6 @@
 
 ### Breaking
 
-- `Unpack::unpack` returns `StreamError`, keeping why a batch didn't decode; implementations change their error type (CLT-89).
 - The `hub` feature is on by default: `connect()` goes through a hub holding the device, unless `WW_HUB=off` or `HubMode::Direct` (CLT-39).
 - A generated client takes only a USB device of its API: one reporting another API no longer matches by VID:PID (CLT-94).
 - Items of `multi_read`, `multi_call`, `multi_write` and their `CallPath::output` are `Result<T, Error>`, not `ErrorOwned` (CLT-93).
@@ -17,6 +16,10 @@
 - `tap::decode`, `tap::stats`, `tap::Decoder` and the other decoder types moved to `ww_tap_decoder` (vhrdtech/ww_tools); `tap` keeps `Tap` and `TapSource` (TR-14).
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.
 - `tap` no longer re-exports `Recorder`, `RecorderConfig`, `RecorderLink`, `Subscription`, `Chunk` and `Layers`, and `TapSource` has no `From<Recorder>`: give `TapSource::new` a `Tap` (TOOL-14).
+
+### Changed
+
+- **Breaking:** `Unpack::unpack` returns `Result<_, StreamError>`, not `ShrinkWrapError`; implementations and callers handle `StreamError` (CLT-89).
 
 ### Fixes
 

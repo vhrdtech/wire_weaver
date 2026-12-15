@@ -74,7 +74,8 @@ struct Bus {
     configured: watch::Sender<bool>,
     /// [UsbSimControl::hold_claims]
     claims_held: watch::Sender<bool>,
-    claims_waiting: std::sync::atomic::AtomicUsize,
+    /// [UsbSimControl::claims_waiting]
+    claims_waiting: watch::Sender<usize>,
     /// [UsbSimControl::claims_dropped]
     claims_dropped: std::sync::atomic::AtomicUsize,
 }
@@ -95,9 +96,16 @@ impl UsbSimControl {
 
     /// Claims waiting for their answer, see [Self::hold_claims].
     pub fn claims_waiting(&self) -> usize {
-        self.0
-            .claims_waiting
-            .load(std::sync::atomic::Ordering::Relaxed)
+        *self.0.claims_waiting.borrow()
+    }
+
+    /// Waits until at least `count` claims wait for their answer, see [Self::hold_claims].
+    pub async fn wait_claims_waiting(&self, count: usize) {
+        let mut waiting = self.0.claims_waiting.subscribe();
+        waiting
+            .wait_for(|n| *n >= count)
+            .await
+            .expect("the bus keeps the sender");
     }
 
     /// Claims that ended unanswered because their host went while they waited.
@@ -165,7 +173,7 @@ pub fn device_framed<F: UsbFramingProtocol>(
         changed: watch::channel(0).0,
         configured: watch::channel(false).0,
         claims_held: watch::channel(false).0,
-        claims_waiting: Default::default(),
+        claims_waiting: watch::channel(0).0,
         claims_dropped: Default::default(),
     });
     let (out_tx, out_rx) = mpsc::unbounded_channel();
@@ -272,8 +280,7 @@ async fn serve_host(
                 reader.consume();
                 let mut held = bus.claims_held.subscribe();
                 if *held.borrow() {
-                    bus.claims_waiting
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    bus.claims_waiting.send_modify(|n| *n += 1);
                     // a host that goes while it waits never gets the interface; a message it sends meanwhile
                     // stays buffered for after the answer
                     let gone = tokio::select! {
@@ -283,8 +290,7 @@ async fn serve_host(
                     if !gone {
                         let _ = held.wait_for(|h| !*h).await;
                     }
-                    bus.claims_waiting
-                        .fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+                    bus.claims_waiting.send_modify(|n| *n -= 1);
                     if gone {
                         bus.claims_dropped
                             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);

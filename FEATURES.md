@@ -2778,11 +2778,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
-- 🐛 **TEST-41 Live handover tests fail calls under load** — `tests/hub_reconnect` `live_handover.rs`
+- 🐛 **TEST-41 Hub tests fail calls under load** — `tests/hub_reconnect` `live_handover.rs`
   `a_holder_hands_its_live_link_to_the_hub` failed 2 of 3 runs at load average 18: the hub took 1.1-3.1 s to
   start, and meanwhile 11-16 of the holder's `add` calls ended in `Err(Timeout)`, before the handover itself (21
   requests in flight, done in 29-40 ms). `the_hub_dying_in_the_commit_leaves_the_holder_going_on` and
   `answers_waiting_in_the_device_reach_the_holder` failed the same way in a parallel run; all pass 8/8 at load 14.
+  At load 35, `device_move.rs` `an_app_moves_its_device_to_the_hub_by_release_and_reopen` and
+  `an_app_cant_move_a_device_back_that_another_program_uses` failed as well. An `emit` call and a stream resume
+  through a hub started 0.1 s before ran past the 1 s default request timeout.
   The outcome depends on the wall clock. Done means finding what stalls the holder's calls while the hub starts, and
   the tests passing under `--stress-count` with the CPU loaded.
 - 📋 **TEST-38 Shape cases of a `Series`** — A `Series<T>` field is written as columns with their own layout, so the

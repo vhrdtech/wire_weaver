@@ -48,10 +48,12 @@ needs no `udev` rule either.
 | Manufacturer | The vendor's name. |
 | Product | A description, for example `Nucleo G0B1RE blinky`. |
 | Serial number | A number unique to the board, for example the MCU's unique id. |
-| WireWeaver interface | The API id: `ww:<crate>@<version> h=<hash>[ l=<label>]`. |
+| WireWeaver interface | The API id: `ww:<crate>@<version> h=<hash>[ n=<short name>][ l=<label>]`. |
 
 An API id reads, for example, `ww:blinky_api@0.1.0 h=042c28cc0c9da99b l=Nucleo on the desk`. `h=` is the first
-8 bytes of the API's hash without its doc comments, the same hash that link setup compares. `l=` is the device's
+8 bytes of the API's hash without its doc comments, the same hash that link setup compares. `n=` is the device's
+[[short name]], when its API root declares one ([The device's short name](../api/traits.md#the-devices-short-name)).
+A host drops a short name that breaks its rules. `l=` is the device's
 [[label]], a name its owner gives it. The label is optional and always last, so it may hold any text, spaces
 included. A host ignores `key=value` fields it doesn't know, so a later version can add more.
 

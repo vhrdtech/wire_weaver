@@ -165,6 +165,12 @@ handlers and the client's side. The checker treats the type in three ways:
 * Removing the type breaks the [[API crate]], but keeps the wire. The handlers' error types change, and client
   code that decodes the detail no longer compiles.
 
+## The short name
+
+An API root may declare the device's [[short name]]: `#[ww_api_root(short_name = "pw")]`. No request or reply
+carries it, so declaring, changing, or removing it is compatible. The checker lists each of these changes among the
+compatible ones, since applications that name devices from it show other names afterwards.
+
 ## Choices of one firmware image
 
 Some choices belong to a [[firmware image]] and not to its API, such as building without [[observed]] samples. Two

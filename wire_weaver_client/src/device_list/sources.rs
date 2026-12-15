@@ -1,6 +1,8 @@
 //! What each source of a [DeviceList] finds (CLT-96).
 
-use super::{DeviceList, DeviceState, ListError, ListedDevice, Reach, Transport, merge};
+#[cfg(feature = "dns_sd")]
+use super::merge;
+use super::{DeviceList, DeviceState, ListError, ListedDevice, Reach, Transport};
 use crate::DeviceInfo;
 use crate::holders::Holder;
 

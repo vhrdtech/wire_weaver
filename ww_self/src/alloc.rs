@@ -247,10 +247,20 @@ impl<'a> StreamFnRef<'a> {
         let timed = self
             .batch_item_ty
             .ok_or_else(|| anyhow!("a batched timed stream without batch_item_ty"))?;
-        let TypeOwned::Struct(timed) = timed.get_in_line(bundle)? else {
+        // a bundle that didn't go through `generics::prepare` keeps `Timed<T, Tm>` an instance of its definition
+        let instance = |type_idx: u32, args: &[GenericArgOwned]| {
+            crate::generics::substitute(bundle, type_idx, args)
+        };
+        let timed = match timed {
+            TypeOwned::Instance { type_idx, args } => instance(type_idx.0, args)?,
+            _ => match timed.get_in_line(bundle)? {
+                TypeOwned::Instance { type_idx, args } => instance(type_idx.0, args)?,
+                in_line => in_line.clone(),
+            },
+        };
+        let TypeOwned::Struct(mut timed) = timed else {
             bail!("a batched timed stream whose batch_item_ty isn't a Timed<T, Tm> struct");
         };
-        let mut timed = timed.clone();
         let FieldsOwned::Named(fields) = &mut timed.fields else {
             bail!("a batched timed stream whose Timed<T, Tm> has no named fields");
         };

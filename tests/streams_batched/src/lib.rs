@@ -511,7 +511,12 @@ mod tests {
         let api = cmd.api().expect("the API is known");
         let mut items = api.root.items.iter();
         let counted = items.find(|i| i.ident == "counted").expect("an item");
-        let entry_ty = counted.kind.as_stream_fn().unwrap().path_item_ty(&api).unwrap();
+        let entry_ty = counted
+            .kind
+            .as_stream_fn()
+            .unwrap()
+            .path_item_ty(&api)
+            .unwrap();
         let counted = counted.id.0;
         // an untimed batched stream's entry is its item type
         let frames = api.root.items.iter().find(|i| i.ident == "frames").unwrap();
@@ -696,6 +701,31 @@ mod tests {
                 other => panic!("expected a Bool, got {other:?}"),
             };
             (number, ok)
+        }
+
+        /// An entry by path decodes with `path_item_ty` whether or not the bundle went through
+        /// `generics::prepare`: without it `Timed<Sample, Tm>` is still an instance of its definition (CLT-89).
+        #[test]
+        fn an_entry_type_takes_its_arguments_in_any_bundle() {
+            use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned as _;
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../streams_batched_api");
+            let loaded =
+                wire_weaver_core::load(&path, Some("StreamsBatched".into()), false).unwrap();
+            let entry = wire_weaver::stream::Timed::new(t_of(0, 2).unwrap(), Sample { value: -7 });
+            let bytes = entry.to_ww_bytes_owned().unwrap();
+            for bundle in [loaded, (*bundle()).clone()] {
+                let stream = bundle
+                    .root
+                    .items
+                    .iter()
+                    .find(|i| i.ident == "plain")
+                    .unwrap();
+                let stream = stream.kind.as_stream_fn().unwrap();
+                let ty = stream.path_item_ty(&bundle).unwrap();
+                let value = ValueOwned::des_shrink_wrap_dyn(&bytes, &ty, &bundle).unwrap();
+                assert_eq!(field(&value, "t"), &num(N::U64(80)));
+                assert_eq!(sample_value(field(&value, "value")), -7);
+            }
         }
 
         /// Plain batched timed stream (`DynStream`): items and a whole batch, the device clock wraps mid-stream,

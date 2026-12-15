@@ -68,6 +68,16 @@ pub enum Command {
     /// Move the link to the ww hub ([Commander::move_to_hub](crate::Commander::move_to_hub), CLT-97): handed over
     /// live where the medium can (CLT-44), let go of otherwise, as when another program asks (CLT-43).
     MoveToHub { done_tx: oneshot::Sender<HubMove> },
+    /// Take the device this link reaches through the ww hub into this process with its live link
+    /// ([Commander::move_to_direct](crate::Commander::move_to_direct), CLT-98).
+    #[cfg(feature = "hub")]
+    MoveToDirect(Box<crate::event_loop::live_back::MoveToDirect>),
+    /// Give this live link to the program behind the hub's only tunnel to the device (the hub's side of CLT-98):
+    /// pause it, let go of the device and answer the paused link's state; or answer why it can't, the link going on.
+    #[cfg(feature = "hub")]
+    GiveBack {
+        done_tx: oneshot::Sender<Result<GaveBack, String>>,
+    },
 
     /// Send ww_client_server Request to a remote device
     SendMessage {
@@ -225,6 +235,16 @@ impl Command {
             Command::LoopbackTest { progress_tx, .. } => {
                 _ = progress_tx.send(TestProgress::FatalError("not connected".into()));
             }
+            #[cfg(feature = "hub")]
+            Command::GiveBack { done_tx } => _ = done_tx.send(Err("not connected".into())),
+            #[cfg(feature = "hub")]
+            Command::MoveToDirect(m) => {
+                _ = m
+                    .done_tx
+                    .send(crate::event_loop::live_back::DirectMove::NotLive(
+                        "not connected".into(),
+                    ))
+            }
             // dropped: a registration's sender closes, so its waiter sees the event loop gone
             Command::OnStreamEvent { .. }
             | Command::ObserveRoute { .. }
@@ -244,6 +264,16 @@ impl Command {
             | Command::SetTap { .. } => {}
         }
     }
+}
+
+/// [Command::GiveBack]'s answer: the paused link, and the forwarded requests still in flight on it.
+#[cfg(feature = "hub")]
+#[derive(Debug)]
+pub struct GaveBack {
+    /// The link's and the medium's residual
+    pub handover: crate::adopt::HandoverOwned,
+    /// Forwarded requests the device hasn't answered yet: device seq and tag
+    pub forwards: Vec<(SeqTy, u64)>,
 }
 
 /// How a [Command::MoveToHub] went.
@@ -409,6 +439,8 @@ pub enum EventLoopExitReason {
     /// Another program asked this direct holder to hand the device to the ww hub (CLT-43): streams are kept, the
     /// client reconnects through the hub.
     HandedToHub,
+    /// This hub's link was given to the program behind its tunnel (CLT-98): the device is that program's now.
+    GivenBack,
 }
 
 const _: () = {

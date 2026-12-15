@@ -136,6 +136,47 @@ pub trait Claims {
     /// Returns the claim's id: the caller releases it once it holds the device.
     #[effect(edit, reset)]
     fn give(key: &'i str) -> Result<u32, GiveError<'i>>;
+
+    /// Gives the device `key` to the calling program with its live link (CLT-98, `Commander::move_to_direct`): the
+    /// device sees no reconnect. The caller paused its only tunnel to the device after writing `written` messages
+    /// to it. The hub forwards them all, pauses its own link, closes the tunnel with
+    /// `ww_byte_stream::DISCONNECT_MOVED` and answers the link's state. Refused as [Claims::give] is, and with
+    /// [GiveError::NotLive] when the link can't go over live: the caller then uses [Claims::give].
+    #[effect(edit, reset)]
+    fn give_live(
+        key: &'i str,
+        written: Fixed<Message, One, u64>,
+    ) -> Result<GivenBack<'i>, GiveError<'i>>;
+}
+
+ww_si::unit! {
+    /// A whole message of a link, counted.
+    pub struct Message = "message", base;
+}
+
+/// A device's live link the hub gave back, see [Claims::give_live].
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct GivenBack<'i> {
+    /// The claim on the device: the caller releases it once it holds the device.
+    pub claim: u32,
+    /// The paused link (`wire_weaver_client::adopt::HandoverOwned`: the link residual and the medium residual,
+    /// internal state of the same `wire_weaver_client` major.minor).
+    pub handover: RefVec<'i, u8>,
+    /// The caller's requests the device has not answered yet.
+    pub in_flight: RefVec<'i, SeqMap>,
+}
+
+/// One request in flight, see [GivenBack::in_flight].
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct SeqMap {
+    /// The request's seq on the device's link (a raw protocol field).
+    pub device: UNib32,
+    /// The request's seq on the caller's tunnel (a raw protocol field).
+    pub tunnel: UNib32,
 }
 
 /// Clock sync of the hub's devices (SRV-31): the hub steers every device it holds open that serves
@@ -454,6 +495,8 @@ pub enum GiveError<'i> {
     },
     /// Another program holds a claim on the device
     Claimed { claim: ClaimEntry<'i> },
+    /// [Claims::give_live] only: the link can't go over live (why); [Claims::give] still can
+    NotLive { why: &'i str },
 }
 
 ww_api::api_error!(GiveError<'i>);

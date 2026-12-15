@@ -1393,17 +1393,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   by release and reopen elsewhere. `Commander::move_to_direct()` takes the device back by release and reopen through
   the hub's `Claims::give`, refused with `MoveError::InUse` naming the other programs. See
   `docs/advanced/hub_handover.md#moving-a-device-back-into-the-program`, `tests/hub_reconnect` `device_move.rs`.
-- 📋 **CLT-98 Live move of a device back from the hub** · `v0.5.x` — `Commander::move_to_direct()` releases and
-  reopens the device (CLT-97), so its calls in flight fail with `Error::Disconnected`. Done looks like CLT-44 in
-  reverse on Linux: the program pauses its tunnel link and asks the hub to give the link back, naming how many
-  messages it wrote to the tunnel. The hub waits until it has forwarded them all, pauses its own link to the device
-  and answers with the link and medium residual (`HandoverOwned`) and a map from device seqs to the tunnel seqs of
-  the requests in flight. It then lets go of the device and closes the tunnel. The program reads the tunnel to its
-  end, opens the device from the medium residual, takes over the hub's token, seqs and requests in flight, rekeys
-  its waiters by the map, and fails requests the hub answered by itself. A medium that can't pause falls back to
-  CLT-97's release and reopen. Test: `usb_sim` between processes with calls in flight answered, a counted stream
-  kept and the device's link up once. Estimate: about 700 lines in `wire_weaver_client`'s event loop, `ww_hub` and
-  `ww_hub_api`.
+- ✅ **CLT-98 Live move of a device back from the hub** · `v0.5.x` — On Linux, `Commander::move_to_direct()` takes
+  a USB device's live link back from the hub: the device sees no reconnect, calls in flight are answered once, and
+  streams and observed levels go on, with one `RouteChanged` event. The hub's `Claims::give_live` drains the
+  program's tunnel, pauses its link and answers with the residual and the seqs of the program's requests in flight.
+  A refused live move falls back to CLT-97's release and reopen; a device lost after the hub let go is reconnected
+  directly. See `docs/advanced/hub_handover.md#live-move-back`, `tests/hub_reconnect` `device_move.rs`.
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

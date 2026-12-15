@@ -147,6 +147,8 @@ pub use ww_version;
 
 pub mod internal {
     pub use crate::device_info::ConnectionInfo;
+    #[cfg(feature = "hub")]
+    pub use crate::event_loop::command::GaveBack;
     pub use crate::event_loop::command::{
         Adopted, Command, ForwardSink, Forwarded, LoopbackParams, TestProgress,
     };

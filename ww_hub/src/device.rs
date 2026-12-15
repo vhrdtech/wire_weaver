@@ -41,6 +41,9 @@ const FORWARD_TIMEOUT: Duration = Duration::from_secs(600);
 /// How long a lend waits for the device's event loop to let the device go.
 const LEND_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// How long a live move back (CLT-98) waits for the tunnel to forward what its program wrote before it paused.
+const GIVE_BACK_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// The hub itself as the requester of an introspection fetch (for claims): no tunnel has this id.
 const HUB_ITSELF: u32 = u32::MAX;
 
@@ -78,6 +81,14 @@ pub(crate) enum ToDevice {
         done: oneshot::Sender<claims::Lend>,
         why: Closing,
     },
+    /// Give the device's live link to the program behind tunnel `tunnel` (CLT-98, `Claims::give_live`), once the
+    /// tunnel forwarded the `written` messages its program wrote: the event loop pauses and lets go of the device, the
+    /// tunnels close, the task ends. Or why it can't, the device going on.
+    GiveBack {
+        tunnel: u32,
+        written: u64,
+        done: oneshot::Sender<Result<GivenLink, String>>,
+    },
     /// The ids of the device's tunnels, those that joined before this included
     Tunnels {
         reply: oneshot::Sender<Vec<u32>>,
@@ -92,6 +103,28 @@ pub(crate) enum ToDevice {
     ),
     /// This capture of the device ended: its taps come off, unless another capture took its place since
     Untap(Arc<dyn crate::HostCapture>),
+}
+
+/// A live link given back, see [ToDevice::GiveBack].
+pub(crate) struct GivenLink {
+    /// `HandoverOwned`, encoded
+    pub(crate) handover: Vec<u8>,
+    /// The tunnel's requests the device hasn't answered yet
+    pub(crate) in_flight: Vec<ww_hub_api::SeqMap>,
+}
+
+/// The answer to [ToDevice::GiveBack] once the device's task ended.
+fn given_link(
+    gave: wire_weaver_client::internal::GaveBack,
+    in_flight: Vec<ww_hub_api::SeqMap>,
+) -> Result<GivenLink, String> {
+    gave.handover
+        .encode()
+        .map(|handover| GivenLink {
+            handover,
+            in_flight,
+        })
+        .map_err(|e| format!("encoding the link: {e}"))
 }
 
 /// One slot per device key: whoever opens or closes the device holds it, so a tunnel joins either the running task or
@@ -761,6 +794,8 @@ impl Task {
         let mut keep = false;
         // lent out (SRV-32): who waits for the device to be closed
         let mut lend = None;
+        // given back live (CLT-98): to whom, and the event loop's answer
+        let mut given = None;
         loop {
             // a steered device lingers longer (SRV-31), maybe forever
             let linger = self.hub.linger_for(&self.key);
@@ -782,6 +817,19 @@ impl Task {
                         rx.close();
                         lend = Some((done, why));
                         break;
+                    }
+                    if let ToDevice::GiveBack { tunnel, written, done } = msg {
+                        match self.give_back(tunnel, written).await {
+                            Ok(gave) => {
+                                // the hub takes the handle out of the slot once answered
+                                released = true;
+                                rx.close();
+                                given = Some((done, tunnel, gave));
+                                break;
+                            }
+                            Err(why) => _ = done.send(Err(why)),
+                        }
+                        continue;
                     }
                     let mut state = self.device.state.lock().await;
                     let r = state.on_message(msg);
@@ -837,9 +885,17 @@ impl Task {
             *guard = None;
             rx.close();
         }
-        let why = lend.as_ref().map(|(_, why)| *why);
+        let why = match given {
+            Some(_) => Some(Closing::Moved),
+            None => lend.as_ref().map(|(_, why)| *why),
+        };
+        // answers the event loop routed before it gave the link: the program reads them before the tunnel's end
+        let in_flight = match &given {
+            Some((_, tunnel, gave)) => self.routed(&mut sink, *tunnel, &gave.forwards).await,
+            None => vec![],
+        };
         // a move closes the device first: its program opens it when its tunnel closes
-        if why == Some(Closing::Moved) {
+        if why == Some(Closing::Moved) && given.is_none() {
             self.let_go().await;
         }
         let close = |queue: &TunnelQueue| match why {
@@ -851,11 +907,17 @@ impl Task {
                 ToDevice::Join { queue, .. } => close(&queue),
                 // a lend that came after another close: the device is closed
                 ToDevice::Lend { done, .. } => _ = done.send(claims::Lend::default()),
+                ToDevice::GiveBack { done, .. } => _ = done.send(Err("the device closed".into())),
                 _ => {}
             }
         }
         for queue in self.device.state.lock().await.tunnels.values() {
             close(queue);
+        }
+        if let Some((done, _, gave)) = given {
+            self.hub.device_closed(&self.key);
+            _ = done.send(given_link(gave, in_flight));
+            return;
         }
         if let Some((done, why)) = lend {
             if why == Closing::Lent {
@@ -867,6 +929,63 @@ impl Task {
             return;
         }
         self.hub.device_closed(&self.key);
+    }
+
+    /// Routes the answers the event loop received before it gave the link (CLT-98), so the program reads them before
+    /// its tunnel's end, and gives which of `forwards` are tunnel `tunnel`'s.
+    async fn routed(
+        &self,
+        sink: &mut mpsc::UnboundedReceiver<Forwarded>,
+        tunnel: u32,
+        forwards: &[(u32, u64)],
+    ) -> Vec<ww_hub_api::SeqMap> {
+        let mut state = self.device.state.lock().await;
+        while let Ok(fwd) = sink.try_recv() {
+            state.on_forwarded(fwd);
+        }
+        state.in_flight_of(tunnel, forwards)
+    }
+
+    /// Gives the live link (CLT-98) once tunnel `tunnel` forwarded the `written` messages its program wrote: the
+    /// event loop pauses, lets go of the device and exits.
+    async fn give_back(
+        &self,
+        tunnel: u32,
+        written: u64,
+    ) -> Result<wire_weaver_client::internal::GaveBack, String> {
+        let state = self.device.state.lock().await;
+        let queue = state.tunnels.get(&tunnel).cloned();
+        let fetching = matches!(state.introspect, Introspect::Fetching { .. });
+        drop(state);
+        let Some(queue) = queue else {
+            return Err(format!("no tunnel {tunnel}"));
+        };
+        if fetching {
+            return Err("the device's introspection data is on its way".into());
+        }
+        let mut handed = queue.handed();
+        let waited =
+            tokio::time::timeout(GIVE_BACK_READ_TIMEOUT, handed.wait_for(|n| *n >= written))
+                .await
+                .map(|r| r.map(drop));
+        match waited {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Err(format!("the tunnel closed: {e}")),
+            Err(e) => {
+                return Err(format!(
+                    "the tunnel read {} of {written} messages: {e}",
+                    *handed.borrow()
+                ));
+            }
+        }
+        let (done_tx, gave) = oneshot::channel();
+        self.device
+            .cmd
+            .send(Command::GiveBack { done_tx })
+            .await
+            .map_err(|e| format!("the device's event loop is gone: {e}"))?;
+        gave.await
+            .map_err(|e| format!("the device's event loop is gone: {e}"))?
     }
 
     /// Ends the device's event loop and waits until it let the device go, for another program to open it.
@@ -898,6 +1017,7 @@ impl State {
             ToDevice::Open => {}
             // taken by the task itself
             ToDevice::Lend { done, .. } => _ = done.send(claims::Lend::default()),
+            ToDevice::GiveBack { done, .. } => _ = done.send(Err("taken by the task".into())),
             ToDevice::Tunnels { reply } => _ = reply.send(self.tunnels.keys().copied().collect()),
             ToDevice::Bundle { reply } => match &self.introspect {
                 Introspect::Cached(_) => {
@@ -1227,6 +1347,28 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Which of `forwards` (device seq, tag), the event loop's requests in flight, are tunnel `tunnel`'s, by the
+    /// seq it sent them with (CLT-98).
+    fn in_flight_of(&self, tunnel: u32, forwards: &[(u32, u64)]) -> Vec<ww_hub_api::SeqMap> {
+        forwards
+            .iter()
+            .filter_map(|(device, tag)| {
+                let seq = match tag & DIRECT != 0 {
+                    true => (((tag >> 32) as u32 & 0x7FFF_FFFF) == tunnel).then_some(*tag as u32),
+                    false => self
+                        .pending
+                        .get(tag)
+                        .filter(|p| p.tunnel == tunnel && !matches!(p.purpose, Purpose::Introspect))
+                        .map(|p| p.seq),
+                }?;
+                Some(ww_hub_api::SeqMap {
+                    device: UNib32(*device),
+                    tunnel: UNib32(seq),
+                })
+            })
+            .collect()
     }
 
     fn reply(&mut self, tag: u64, event: Vec<u8>, last: bool) {

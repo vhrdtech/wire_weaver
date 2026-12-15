@@ -44,6 +44,7 @@
 
 ### Features
 
+- `Commander::move_to_direct()` takes a USB device's live link back from the hub on Linux, calls in flight answered (CLT-98).
 - `UsbSimControl::wait_claims_waiting` waits until a number of claims wait for their answer (CLT-98).
 - `ConnectionEvent::RouteChanged` tells when a live handover or reconnect moves the link to or from the hub (CLT-97).
 - `Commander::move_to_hub()` hands a directly held device to the hub, live where possible, keeping the client; errors are `MoveError` (CLT-97).

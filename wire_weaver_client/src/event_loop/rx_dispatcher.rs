@@ -264,6 +264,55 @@ impl RxDispatcher {
             .collect()
     }
 
+    /// Forwarded requests waiting for their answer: seq and tag (CLT-98, a live move back from the hub).
+    pub fn forward_tags(&self) -> Vec<(SeqTy, u64)> {
+        let mut tags: Vec<_> = self
+            .forwards
+            .iter()
+            .map(|(seq, (tag, ..))| (*seq, *tag))
+            .collect();
+        tags.sort_unstable();
+        tags
+    }
+
+    /// The link goes on directly to the device, taken back from the ww hub live (CLT-98): what waits for a request
+    /// under its tunnel seq waits under the device seq `map` gives for it. A request the map has no device seq for
+    /// was answered through the tunnel or never reached the device: its caller gets
+    /// [Error::Disconnected]. `late` are device seqs in flight for nobody here: freed after a late answer or
+    /// [LATE_REPLY_WINDOW].
+    pub fn rekey(&mut self, now: Instant, map: &HashMap<SeqTy, SeqTy>, late: &[SeqTy]) {
+        fn moved<V>(
+            from: &mut HashMap<SeqTy, V>,
+            map: &HashMap<SeqTy, SeqTy>,
+        ) -> HashMap<SeqTy, V> {
+            from.drain()
+                .filter_map(|(seq, v)| map.get(&seq).map(|device| (*device, v)))
+                .collect()
+        }
+        let mut waiting = HashMap::new();
+        for (seq, (mut done_tx, timeout_at, release_at)) in self.response_map.drain() {
+            match map.get(&seq) {
+                Some(device) => _ = waiting.insert(*device, (done_tx, timeout_at, release_at)),
+                None => _ = done_tx.send(Err(Error::Disconnected)),
+            }
+        }
+        self.response_map = waiting;
+        self.stream_opens = moved(&mut self.stream_opens, map);
+        self.full_retries = moved(&mut self.full_retries, map);
+        self.details = moved(&mut self.details, map);
+        self.timed_out = moved(&mut self.timed_out, map);
+        for seq in late {
+            self.timed_out.insert(*seq, now + LATE_REPLY_WINDOW);
+        }
+        self.cancels = self
+            .cancels
+            .iter()
+            .filter_map(|s| map.get(s).copied())
+            .collect();
+        // tunnel seqs: the device's seqs in flight are the tx side's now
+        self.freed.clear();
+    }
+
     /// Seq numbers that became reusable since the last call.
     pub fn take_freed(&mut self) -> Vec<SeqTy> {
         std::mem::take(&mut self.freed)

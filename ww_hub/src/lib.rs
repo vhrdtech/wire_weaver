@@ -1064,21 +1064,94 @@ impl Hub {
         id: u32,
         key: String,
     ) -> Result<u32, Box<ww_hub_api::GiveErrorOwned>> {
-        use ww_hub_api::GiveErrorOwned;
         let slot = self.device_slot(&key);
         // held until the device's task has the lend: no tunnel joins meanwhile
         let mut guard = slot.lock().await;
-        let Some(handle) = guard.as_ref() else {
-            return Err(GiveErrorOwned::NotOpen.into());
-        };
-        let (reply, tunnels) = tokio::sync::oneshot::channel();
-        if handle.tx.send(device::ToDevice::Tunnels { reply }).is_err() {
-            return Err(GiveErrorOwned::NotOpen.into());
-        }
         // spirit-level: allow(lock-held-across) the slot's async lock keeps tunnels from joining while the task answers; it answers from memory
-        let Ok(tunnels) = tunnels.await else {
-            return Err(GiveErrorOwned::NotOpen.into());
+        let tunnels = tunnels_of(guard.as_ref()).await?;
+        let claim_id = self.claim_to_move(id, &key, &tunnels)?;
+        let handle = guard.take();
+        drop(guard);
+        if let Some(handle) = handle {
+            let (done, closed) = tokio::sync::oneshot::channel();
+            if handle
+                .tx
+                .send(device::ToDevice::Lend {
+                    done,
+                    why: tunnel::Closing::Moved,
+                })
+                .is_ok()
+            {
+                // the task ends either way: closed, or gone with the device
+                _ = closed.await;
+            }
+        }
+        self.moved(id, key, claim_id);
+        Ok(claim_id)
+    }
+
+    /// `Claims::give_live` of client `id` (CLT-98): [Hub::give] with the device's live link, once the device's task
+    /// forwarded the `written` messages of the client's only tunnel to it. Refused with `NotLive` when the link can't
+    /// go over live, the device kept open.
+    pub(crate) async fn give_live(
+        self: &Arc<Self>,
+        id: u32,
+        key: String,
+        written: u64,
+    ) -> Result<ww_hub_api::GivenBackOwned, Box<ww_hub_api::GiveErrorOwned>> {
+        use ww_hub_api::GiveErrorOwned;
+        let slot = self.device_slot(&key);
+        // held until the device's task answered: no tunnel joins meanwhile
+        let mut guard = slot.lock().await;
+        // spirit-level: allow(lock-held-across) the slot's async lock keeps tunnels from joining while the task gives the link; it answers within its own timeouts
+        let tunnels = tunnels_of(guard.as_ref()).await?;
+        let claim_id = self.claim_to_move(id, &key, &tunnels)?;
+        let not_live = |why: String| {
+            if let Err(e) = self.release(id, claim_id) {
+                warn!("ww hub: releasing claim {claim_id} of a move that stayed: {e:?}");
+            }
+            Box::new(GiveErrorOwned::NotLive { why })
         };
+        let [tunnel] = tunnels[..] else {
+            return Err(not_live(format!(
+                "the program has {} tunnels to the device, not one",
+                tunnels.len()
+            )));
+        };
+        let Some(handle) = guard.as_ref() else {
+            return Err(not_live("the device closed".into()));
+        };
+        let (done, given) = tokio::sync::oneshot::channel();
+        _ = handle.tx.send(device::ToDevice::GiveBack {
+            tunnel,
+            written,
+            done,
+        });
+        let given = match given.await {
+            Ok(Ok(given)) => given,
+            Ok(Err(why)) => return Err(not_live(why)),
+            Err(_) => return Err(not_live("the device closed".into())),
+        };
+        // the task ended: the device is the program's
+        drop(guard.take());
+        drop(guard);
+        self.moved(id, key, claim_id);
+        Ok(ww_hub_api::GivenBackOwned {
+            claim: claim_id,
+            handover: given.handover,
+            in_flight: given.in_flight,
+        })
+    }
+
+    /// The claim of client `id` that moves device `key` into its program, refused while another program has one of
+    /// `tunnels` to it (CLT-97).
+    fn claim_to_move(
+        self: &Arc<Self>,
+        id: u32,
+        key: &str,
+        tunnels: &[u32],
+    ) -> Result<u32, Box<ww_hub_api::GiveErrorOwned>> {
+        use ww_hub_api::GiveErrorOwned;
         let (claimed, expired) = {
             let mut state = self.state.locked();
             let owner = owner_of(&state, id);
@@ -1092,7 +1165,7 @@ impl Hub {
             }
             let expired = state.claims.expire(Instant::now());
             let new = claims::NewClaim {
-                key: key.clone(),
+                key: key.to_owned(),
                 path: vec![],
                 resource: claims::Resource::root(),
                 purpose: "moving it into its own process".to_owned(),
@@ -1114,23 +1187,12 @@ impl Hub {
             _ => GiveErrorOwned::NotOpen,
         })?;
         self.claims_changed();
-        let handle = guard.take();
-        drop(guard);
-        if let Some(handle) = handle {
-            let (done, closed) = tokio::sync::oneshot::channel();
-            if handle
-                .tx
-                .send(device::ToDevice::Lend {
-                    done,
-                    why: tunnel::Closing::Moved,
-                })
-                .is_ok()
-            {
-                // the task ends either way: closed, or gone with the device
-                _ = closed.await;
-            }
-        }
-        // returned, the device stays closed: the program holds it directly by then
+        Ok(claim_id)
+    }
+
+    /// Device `key` moved into the program of client `id` under claim `claim_id`: returned, the device stays closed,
+    /// the program holds it directly by then.
+    fn moved(self: &Arc<Self>, id: u32, key: String, claim_id: u32) {
         self.state
             .locked()
             .claims
@@ -1142,7 +1204,6 @@ impl Hub {
         });
         self.events
             .send(ww_hub_api::EventOwned::Lent { key, id: claim_id });
-        Ok(claim_id)
     }
 
     /// The claim device `key` is lent out with, as `in use by ..` text.
@@ -1512,6 +1573,24 @@ impl Drop for ConnectionGuard {
         state.connections -= 1;
         state.last_active = Instant::now();
     }
+}
+
+/// The ids of the tunnels to the open device `handle`, or `NotOpen`.
+async fn tunnels_of(
+    handle: Option<&device::DeviceHandle>,
+) -> Result<Vec<u32>, Box<ww_hub_api::GiveErrorOwned>> {
+    use ww_hub_api::GiveErrorOwned;
+    let Some(handle) = handle else {
+        return Err(GiveErrorOwned::NotOpen.into());
+    };
+    let (reply, tunnels) = tokio::sync::oneshot::channel();
+    if handle.tx.send(device::ToDevice::Tunnels { reply }).is_err() {
+        return Err(GiveErrorOwned::NotOpen.into());
+    }
+    let Ok(tunnels) = tunnels.await else {
+        return Err(GiveErrorOwned::NotOpen.into());
+    };
+    Ok(tunnels)
 }
 
 #[cfg(test)]

@@ -6,6 +6,8 @@ pub(crate) mod core;
 pub(crate) mod event_queue;
 mod fine_timer;
 pub(crate) mod live;
+#[cfg(feature = "hub")]
+pub(crate) mod live_back;
 pub(crate) mod medium;
 pub(crate) mod rx_dispatcher;
 #[cfg_attr(

@@ -53,7 +53,8 @@ pub const SERVE_ENV: &str = "WW_HUB_SERVE";
 /// (`ww_hub::Bound::take_over`).
 pub const HANDOVER_ENV: &str = "WW_HUB_HANDOVER";
 /// `off`: a direct holder asked to hand its device to the hub releases it and reconnects through the hub (CLT-43)
-/// instead of handing over its live link (CLT-44), e.g. where the live handover misbehaves on a USB controller.
+/// instead of handing over its live link (CLT-44), e.g. where the live handover misbehaves on a USB controller. A
+/// program moving its device back from the hub then does so by release and reopen too (CLT-97, not CLT-98).
 pub const LIVE_HANDOVER_ENV: &str = "WW_LIVE_HANDOVER";
 /// A hub executable prints its hub version and exits when started with this argument.
 pub const VERSION_ARG: &str = "--hub-version";

@@ -15,6 +15,7 @@ use ww_link::{DisconnectReason, Kind, Message, Role};
 
 use super::{GENERATIONS, ToRx, ToTx, compact_to_full, host_hello, is_due};
 use crate::Error;
+use crate::SeqTy;
 use crate::client::prepared_connection::spans;
 use crate::device_info::{ConnectionInfo, DeviceApiInfo};
 use crate::event_loop::command::EventLoopExitReason;
@@ -86,6 +87,18 @@ pub(crate) struct RxCore {
     relinking: bool,
 }
 
+/// [ToRx::TakenBack]: the ww hub's link to the device goes on here (CLT-98).
+#[derive(Debug)]
+pub(crate) struct TakenBack {
+    pub token: u64,
+    pub device_info: ww_link::DeviceInfoOwned,
+    pub last_rx_ago: Duration,
+    /// Tunnel seq to device seq, of the requests the device has yet to answer
+    pub map: std::collections::HashMap<SeqTy, SeqTy>,
+    /// Device seqs in flight for nobody here
+    pub late: Vec<SeqTy>,
+}
+
 /// What [RxCore::link_part] gives for the link residual (CLT-44).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RxPart {
@@ -94,6 +107,8 @@ pub(crate) struct RxPart {
     pub streams: Vec<Vec<u32>>,
     /// The `Observe` request of each observed level, as last sent
     pub observed: Vec<Vec<u8>>,
+    /// Forwarded requests waiting for their answer: seq and tag (CLT-98)
+    pub forwards: Vec<(SeqTy, u64)>,
 }
 
 impl Default for RxCore {
@@ -134,6 +149,7 @@ impl RxCore {
                 .unwrap_or_default(),
             streams: self.dispatcher.open_stream_paths(),
             observed: self.dispatcher.observe_requests(),
+            forwards: self.dispatcher.forward_tags(),
         }
     }
 
@@ -188,6 +204,29 @@ impl RxCore {
     /// Pending connection reporter, if the connection was never established. For [super::TxCore::into_residual].
     pub fn into_connected_tx(self) -> Option<oneshot::Sender<ConnectionInfo>> {
         self.connected_tx
+    }
+
+    /// The device's API as an adopted link's `DeviceInfo` says, applied to the dispatcher (CLT-44, CLT-98).
+    fn adopt_info(&mut self, device_info: &ww_link::DeviceInfoOwned) -> DeviceApiInfo {
+        let info = DeviceApiInfo {
+            link_version: compact_to_full(&device_info.dev_link_version),
+            max_message_size: device_info.dev_max_message_len as usize,
+            host_max_message_size: self.host_max_message_len,
+            api_model_version: compact_to_full(&device_info.api_model_version),
+            user_api_version: device_info.user_api_version.clone(),
+            user_api_hash: device_info.hash.clone(),
+            user_api_wire: device_info.user_api_wire,
+            generations: GENERATIONS,
+            accumulation_time: Duration::from_micros(
+                device_info.packet_accumulation_time_us.into(),
+            ),
+            image_facts: device_info.image_facts,
+            request_context: device_info.request_context,
+        };
+        self.dispatcher.request_context = info.request_context;
+        self.dispatcher.message_limit = Some(info.message_limit());
+        self.device_api_info = Some(info.clone());
+        info
     }
 
     // Inputs
@@ -280,25 +319,8 @@ impl RxCore {
                 forwards,
                 forward_timeout,
             } => {
-                let info = DeviceApiInfo {
-                    link_version: compact_to_full(&device_info.dev_link_version),
-                    max_message_size: device_info.dev_max_message_len as usize,
-                    host_max_message_size: self.host_max_message_len,
-                    api_model_version: compact_to_full(&device_info.api_model_version),
-                    user_api_version: device_info.user_api_version.clone(),
-                    user_api_hash: device_info.hash.clone(),
-                    user_api_wire: device_info.user_api_wire,
-                    generations: GENERATIONS,
-                    accumulation_time: Duration::from_micros(
-                        device_info.packet_accumulation_time_us.into(),
-                    ),
-                    image_facts: device_info.image_facts,
-                    request_context: device_info.request_context,
-                };
-                self.dispatcher.request_context = info.request_context;
+                let info = self.adopt_info(&device_info);
                 info!("adopted a live link to {:?}", info.user_api_version);
-                self.dispatcher.message_limit = Some(info.message_limit());
-                self.device_api_info = Some(info.clone());
                 self.token_seen = true;
                 self.info_seen = true;
                 self.phase = Phase::Up;
@@ -309,6 +331,26 @@ impl RxCore {
                         .expect_forward(now, seq, tag, forward_timeout);
                 }
                 self.answer_connect(Ok(info));
+            }
+            ToRx::TakenBack(back) => {
+                let info = self.adopt_info(&back.device_info);
+                info!(
+                    "took the live link to {:?} back from the ww hub",
+                    info.user_api_version
+                );
+                self.token = back.token;
+                self.token_seen = true;
+                self.info_seen = true;
+                self.relinking = false;
+                self.phase = Phase::Up;
+                self.last_rx_at = Some(now.checked_sub(back.last_rx_ago).unwrap_or(now));
+                self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
+                self.dispatcher.rekey(now, &back.map, &back.late);
+                self.output.push_back(RxOutput::ToTx(ToTx::Rekeyed));
+                // the device has the hub's observe settings: this program's go again
+                for request in self.dispatcher.observe_requests() {
+                    self.output.push_back(RxOutput::ToTx(ToTx::Send(request)));
+                }
             }
             ToRx::Stop(err) => {
                 debug!("tx side is gone, exiting");

@@ -206,6 +206,21 @@ pub(crate) async fn try_connect(
     start_event_loop(c, nusb_info, info, route, cmd_rx, true)
 }
 
+/// The device `c` selects, to open directly once the ww hub gave its live link back (CLT-98); `None` when none or
+/// several match.
+#[cfg(feature = "hub")]
+pub(crate) async fn direct_target(c: &ValidatedConfig) -> Option<UsbTarget> {
+    let devices = nusb::list_devices().await.ok()?;
+    let (info, _) = select_matching(c, devices).ok()?.ok()?;
+    Some(UsbTarget {
+        info,
+        meta: c.client_meta.clone(),
+        mode: c.holder_mode,
+        // the program's link is supervised: it reconnects by itself
+        handover: c.handover_offer(true),
+    })
+}
+
 pub(crate) fn try_connect_blocking(
     c: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,

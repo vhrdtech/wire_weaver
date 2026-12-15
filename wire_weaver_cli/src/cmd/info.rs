@@ -241,7 +241,13 @@ mod tests {
         let facts = EffectsFacts::of(&bundle);
         assert_eq!(
             facts.effects["reset"],
-            ["handover", "shutdown", "claims.lend", "claims.give"]
+            [
+                "handover",
+                "shutdown",
+                "claims.lend",
+                "claims.give",
+                "claims.give_live"
+            ]
         );
         assert_eq!(facts.effects["persist"], ["captures.save"]);
         assert!(facts.effects["edit"].contains(&"sync.linger".to_owned()));

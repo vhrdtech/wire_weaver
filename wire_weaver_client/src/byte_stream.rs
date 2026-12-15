@@ -235,7 +235,7 @@ fn halves(
     max_message_len: usize,
 ) -> (ByteTx, ByteRx) {
     (
-        ByteTx(MessageWriter::new(tx), claim.clone()),
+        ByteTx(MessageWriter::new(tx), claim.clone(), 0),
         // + kind byte, messages above what the host advertised in LinkSetup are an error anyway
         ByteRx(MessageReader::new(rx, max_message_len), claim),
     )
@@ -534,12 +534,24 @@ fn own_generations() -> ww_byte_stream::Generations {
     }
 }
 
-/// The claim is shared by both halves: released once both closed the stream.
-pub(crate) struct ByteTx(MessageWriter<BoxWrite>, SharedClaim);
+/// The claim is shared by both halves: released once both closed the stream. Counts the messages written.
+pub(crate) struct ByteTx(MessageWriter<BoxWrite>, SharedClaim, u64);
+
+impl ByteTx {
+    /// Messages written so far: the ww hub reads as many from its tunnel before it gives the link back (CLT-98).
+    #[cfg_attr(
+        not(feature = "hub"),
+        expect(dead_code, reason = "only used with the `hub` feature")
+    )]
+    pub(crate) fn written(&self) -> u64 {
+        self.2
+    }
+}
 
 impl MessageTx for ByteTx {
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
         self.0.push(kind, message);
+        self.2 += 1;
         Ok(())
     }
 

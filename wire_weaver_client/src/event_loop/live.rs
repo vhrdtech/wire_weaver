@@ -34,7 +34,7 @@ use tokio::sync::oneshot;
 use super::core::RxPart;
 use super::medium::MediumRx;
 #[cfg(feature = "hub")]
-pub(crate) use with_hub::hand_over;
+pub(crate) use with_hub::{hand_over, link_residual, pause_link, write_outputs};
 
 /// What the tx task asks of the rx task while it hands the link over.
 #[cfg_attr(

@@ -216,6 +216,17 @@ macro_rules! media {
     };
 }
 
+#[cfg(feature = "hub")]
+impl MediumTx {
+    /// Messages written so far to a ww hub tunnel (CLT-98); `None` for a medium that is no tunnel.
+    pub(crate) fn tunnel_written(&self) -> Option<u64> {
+        match self {
+            MediumTx::Bytes(bytes) => Some(bytes.written()),
+            _ => None,
+        }
+    }
+}
+
 media! {
     #[cfg(feature = "usb")]
     Usb(crate::usb::NusbTx, crate::usb::NusbRx, crate::usb::NusbTransport),

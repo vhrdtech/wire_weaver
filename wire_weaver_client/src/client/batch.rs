@@ -2,10 +2,11 @@
 //! ([PositionedStream](crate::PositionedStream), [Stream](crate::Stream)) give one item per entry, each with its own
 //! device time, or whole batches ([Batch]).
 
+use crate::StreamError;
 use crate::client::device_time::DeviceTime;
 use tracing::warn;
+use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::series::{SeriesColumns, SeriesOwned};
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, Error as ShrinkWrapError};
 use ww_si::exact_units::units;
 use ww_si::{Fixed, FixedScale, Linear, Origin, Point, Second, TimePoint, TimeUnwrapper, Timed};
 use ww_stream::Run;
@@ -64,7 +65,7 @@ item_time_point!(u64 i64);
 /// gives one to the stream handle when the stream is batched.
 pub trait Unpack<T, Tf>: Send + Sync {
     /// The items of one event, with times unwrapped.
-    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Tf>>, ShrinkWrapError>;
+    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Tf>>, StreamError>;
 
     /// The device's clock may have restarted (a reconnect, a new clock epoch): the next time starts the count again.
     fn restart(&mut self);
@@ -107,7 +108,7 @@ where
     Tm: TimePoint + Send + 'static,
     Timed<T, Tm>: for<'i> SeriesColumns<'i>,
 {
-    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Tm::Full>>, ShrinkWrapError> {
+    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Tm::Full>>, StreamError> {
         Ok(SeriesOwned::<Timed<T, Tm>>::from_ww_bytes_owned(bytes)?
             .into_inner()
             .into_iter()
@@ -140,7 +141,7 @@ where
     T: Send + 'static,
     T: for<'i> SeriesColumns<'i>,
 {
-    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Second>>, ShrinkWrapError> {
+    fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Second>>, StreamError> {
         Ok(SeriesOwned::<T>::from_ww_bytes_owned(bytes)?
             .into_inner()
             .into_iter()
@@ -201,10 +202,7 @@ impl<T, Tf: ItemTime> Unpacker<T, Tf> {
     }
 
     /// The items of one event of a batched stream, with times unwrapped.
-    pub(crate) fn unpack(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<Vec<BatchItem<T, Tf>>, ShrinkWrapError> {
+    pub(crate) fn unpack(&mut self, bytes: &[u8]) -> Result<Vec<BatchItem<T, Tf>>, StreamError> {
         self.unpack
             .as_mut()
             .expect("a batched stream")

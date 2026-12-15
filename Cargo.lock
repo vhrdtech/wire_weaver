@@ -4281,6 +4281,7 @@ dependencies = [
  "serve_trait_feed_api",
  "serve_trait_gauge_api",
  "serve_trait_levels_api",
+ "streams_batched_api",
  "tests_common",
  "tokio",
  "wire_weaver",
@@ -4290,6 +4291,7 @@ dependencies = [
  "ww_device",
  "ww_keyed",
  "ww_self",
+ "ww_si",
  "ww_stream",
 ]
 

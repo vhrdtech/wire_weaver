@@ -4,9 +4,12 @@
 
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
+- A `serve_trait` server drops its hand-written batched stream handlers: they are generated now (CLT-89).
 
 ### Features
 
+- `serve_trait` serves batched streams: the trait's items go out in batches, sealed by `Serves::batch_limits` (CLT-89).
+- Batched streams get a `<name>_batch` serializer: one event carrying a batch of items (CLT-89).
 - `<Root>ByPath<T>` opens and resumes counted and reliable streams, items with their positions (CLT-88).
 - The crate walker reads `shrink_wrap::ArrayVec<T, N>` as a `MaxLen<Vec<T>, N>`, the same bytes (EVO-103).
 - A `MaxLen` bound, an array length or a const argument takes a typed const's number, `{ MAX_LEN.get() as usize }` (API-75).

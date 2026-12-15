@@ -221,9 +221,10 @@ pub struct GenServerConfigRaw {
     /// opened when a host starts observing), and `observe_request` is async with the request's call context: what
     /// `serve_trait` generates (CLT-58). The server's `Serves::pumps` holds the watches. Needs `use_async`.
     pub observe_watches: bool,
-    /// Counted and reliable streams the local traits express are opened, resumed, closed, given sideband and read
-    /// by handlers (`<name>`, `resume_<name>`, `close_<name>`, `sideband_<name>`, `status_<name>`) instead of
-    /// through a `stream_<name>()` state: what `serve_trait` generates (CLT-77). Needs `use_async`.
+    /// Counted, reliable and batched streams the local traits express are opened, resumed, closed, given sideband
+    /// and read by handlers (`<name>`, `resume_<name>`, `close_<name>`, `sideband_<name>`, `status_<name>`, and a
+    /// batched stream's `max_age_<name>`) instead of through a `stream_<name>()` state: what `serve_trait`
+    /// generates (CLT-77, CLT-89). Needs `use_async`.
     pub positioned_stream_handlers: bool,
 }
 
@@ -914,8 +915,6 @@ struct PolledStream {
     path: Vec<u32>,
     delivery: Delivery,
     batched: bool,
-    /// Served by a local trait's handlers when they are generated (CLT-77)
-    positioned: bool,
 }
 
 /// `observe_samples = false` (SRV-56) generates no batches: an argument that sizes or places them is a contradiction.
@@ -940,7 +939,7 @@ fn no_samples_errors(
 
 /// Streams of the API `poll_streams` sends for, or an error message for one it can't send.
 /// Items left out in this combination of `omit_if` conditions (`active`, see [Omissions::cfg_combinations]) and their
-/// streams are skipped.
+/// streams are skipped, and so are streams a local trait's handlers serve when `trait_handlers` (CLT-77, CLT-89).
 #[allow(
     clippy::too_many_arguments,
     reason = "the arguments are independent inputs, a parameter struct would only rename them"
@@ -954,6 +953,7 @@ fn polled_streams_recursive(
     names: &mut Vec<String>,
     path: &mut Vec<u32>,
     under_array: bool,
+    trait_handlers: bool,
     out: &mut Vec<Result<PolledStream, String>>,
 ) {
     let omitted = omissions.omitted_in(names, active);
@@ -967,7 +967,13 @@ fn polled_streams_recursive(
             ApiItemKindOwned::StreamFn {
                 delivery, batched, ..
             } if *delivery == Delivery::Reliable || batched.is_some() => {
-                if under_array || is_array {
+                let served = item
+                    .kind
+                    .as_stream_fn()
+                    .is_some_and(|stream| trait_served(api_bundle, trait_handlers, &stream));
+                if served {
+                    // the connection's pumps send it
+                } else if under_array || is_array {
                     let what = if batched.is_some() {
                         "batched"
                     } else {
@@ -979,17 +985,12 @@ fn polled_streams_recursive(
                     )));
                 } else {
                     let ident = Ident::new(&item.ident, Span::call_site());
-                    let positioned = item
-                        .kind
-                        .as_stream_fn()
-                        .is_some_and(|stream| trait_positioned(api_bundle, true, &stream));
                     out.push(Ok(PolledStream {
                         ident: add_prefix(prefix, &ident),
                         dotted: dotted(names, &item.ident),
                         path: path.clone(),
                         delivery: *delivery,
                         batched: batched.is_some(),
-                        positioned,
                     }));
                 }
             }
@@ -1009,6 +1010,7 @@ fn polled_streams_recursive(
                     names,
                     path,
                     under_array || is_array,
+                    trait_handlers,
                     out,
                 );
                 names.pop();
@@ -1027,12 +1029,12 @@ fn polled_streams_recursive(
 ///
 /// With `omit_if` conditions that leave out polled streams (or the traits holding them), one `poll_streams` per
 /// combination of the conditions, each under its `#[cfg(..)]`, with the same signature. Streams a local trait's
-/// handlers serve (`positioned`, CLT-77) go through the connection's pumps instead.
+/// handlers serve (`trait_handlers`, CLT-77, CLT-89) go through the connection's pumps instead.
 fn poll_streams(
     api_bundle: &CodegenBundle,
     omissions: &Omissions,
     handlers: Handlers<'_>,
-    positioned: bool,
+    trait_handlers: bool,
 ) -> TokenStream {
     let mut errors: Vec<String> = vec![];
     let mut combinations = vec![];
@@ -1047,9 +1049,9 @@ fn poll_streams(
             &mut vec![],
             &mut vec![],
             false,
+            trait_handlers,
             &mut streams,
         );
-        streams.retain(|s| !matches!(s, Ok(s) if positioned && s.positioned));
         let mut ok = vec![];
         for s in streams {
             match s {
@@ -3409,9 +3411,9 @@ fn handle_stream_fn(
             },
         ),
     };
-    // a counted or reliable stream a local trait expresses: everything goes to handlers (CLT-77)
-    if trait_positioned(api_bundle, cx.positioned_stream_handlers, &stream) {
-        return trait_positioned_dispatch(
+    // a counted, reliable or batched stream a local trait expresses: everything goes to handlers (CLT-77, CLT-89)
+    if trait_served(api_bundle, cx.positioned_stream_handlers, &stream) {
+        return trait_served_dispatch(
             cx,
             ident,
             &idx,
@@ -3426,6 +3428,8 @@ fn handle_stream_fn(
                 ser_output: &ser_output,
                 closed_opened: &closed_opened,
             },
+            delivery,
+            batched,
         );
     }
     let open = if cx.no_alloc && delivery == Delivery::Plain && !batched {
@@ -3632,7 +3636,7 @@ fn handle_stream_fn(
     }
 }
 
-/// What the open of a counted or reliable stream served by handlers needs from [handle_stream_fn].
+/// What the open of a stream served by a local trait's handlers needs from [handle_stream_fn].
 struct PositionedOpen<'a> {
     args_des: TokenStream,
     args_list: TokenStream,
@@ -3646,24 +3650,27 @@ struct PositionedOpen<'a> {
 }
 
 /// Whether `stream` is served by a local trait's handlers when `on` ([GenServerConfigRaw::positioned_stream_handlers]):
-/// counted or reliable, not batched (CLT-89), opened with nothing or a `Result` (CLT-77).
-fn trait_positioned(api_bundle: &CodegenBundle, on: bool, stream: &StreamFnRef<'_>) -> bool {
+/// counted, reliable (CLT-77) or batched (CLT-89), opened with nothing or a `Result`.
+fn trait_served(api_bundle: &CodegenBundle, on: bool, stream: &StreamFnRef<'_>) -> bool {
     let returns = stream.return_ty.map(|ty| ty.get_in_line(api_bundle));
-    on && stream.delivery != Delivery::Plain
-        && stream.batched.is_none()
+    on && (stream.delivery != Delivery::Plain || stream.batched.is_some())
         && matches!(returns, None | Some(Ok(TypeOwned::Result { .. })))
 }
 
-/// The dispatch of a counted or reliable stream whose handlers forward to a local trait (CLT-77,
-/// [GenServerConfigRaw::positioned_stream_handlers]): `<name>` opens it and returns the session with the output,
-/// `resume_<name>` resumes it from the host's cursor, `close_<name>` and `sideband_<name>` as for a plain stream,
-/// `status_<name>` reads it. No `stream_<name>()` state: the handlers keep the position.
-fn trait_positioned_dispatch(
+/// The dispatch of a counted, reliable or batched stream whose handlers forward to a local trait (CLT-77, CLT-89,
+/// [GenServerConfigRaw::positioned_stream_handlers]). `<name>` opens it and returns the session with the output (only
+/// the output for a plain stream), `resume_<name>` resumes it from the host's cursor, `close_<name>` and
+/// `sideband_<name>` as for a plain stream, `status_<name>` reads it. A batched stream's `max_age_<name>` grants the
+/// host's max age first, which the open and the resume get. No `stream_<name>()` state: the handlers keep the
+/// position.
+fn trait_served_dispatch(
     cx: &ApiServerCGContext<'_>,
     ident: &Ident,
     idx: &TokenStream,
     prefixed_ident: &Ident,
     open: PositionedOpen<'_>,
+    delivery: Delivery,
+    batched: bool,
 ) -> TokenStream {
     let PositionedOpen {
         args_des,
@@ -3679,9 +3686,34 @@ fn trait_positioned_dispatch(
     let es_resume = item_err_seq("stream", "RESUME");
     let es_ser = item_err_seq("stream", "OPENED");
     let named = |prefix: &str| Ident::new(&format!("{prefix}_{prefixed_ident}"), ident.span());
-    let open_call = cx.call(ident, quote! { self.#prefixed_ident(cx, #idx #args_list) });
+    // a batched stream's handlers get the max age granted to the host's ask
+    let (max_age_arg, max_age, grant, with_granted) = if batched {
+        let max_age_fn = named("max_age");
+        let grant_call = cx.call(
+            ident,
+            quote! {
+                self.#max_age_fn(max_age.as_ref().map(|a| ww_client_server::ww_si::Micros::new(a.get().0)))
+            },
+        );
+        (
+            quote! { max_age, },
+            quote! { max_age, },
+            quote! { let max_age: ww_client_server::ww_si::Micros<u32> = #grant_call; },
+            quote! {
+                .with_max_age(Some(ww_client_server::ww_si::Micros::new(
+                    wire_weaver::shrink_wrap::UNib32(max_age.get()),
+                )))
+            },
+        )
+    } else {
+        (quote! {}, quote! {}, quote! {}, quote! {})
+    };
+    let open_call = cx.call(
+        ident,
+        quote! { self.#prefixed_ident(cx, #idx #max_age #args_list) },
+    );
     let resume_fn = named("resume");
-    let resume_call = cx.call(ident, quote! { self.#resume_fn(cx, #idx cursor) });
+    let resume_call = cx.call(ident, quote! { self.#resume_fn(cx, #idx #max_age cursor) });
     let close_fn = named("close");
     let close_call = cx.call(ident, quote! { self.#close_fn(cx, #idx) });
     let sideband_fn = named("sideband");
@@ -3756,17 +3788,46 @@ fn trait_positioned_dispatch(
         }
     };
     let es = item_err_seq("", "KIND_NOT_TAKEN");
+    let close = quote! {
+        RequestKind::StreamSideband { sideband: StreamSideband::Close } => {
+            #close_call;
+            WrAction::Acknowledged
+        }
+    };
+    if delivery == Delivery::Plain {
+        // a plain batched stream: no session, no position
+        return quote! {
+            match &request.kind {
+                RequestKind::StreamOpen { resume: None, #max_age_arg #maybe_args } => {
+                    #args_des
+                    #grant
+                    match #open_call {
+                        RpcResult::Ready(output) => {
+                            #take_output
+                            let opened = #closed_opened #with_granted;
+                            #reply_open
+                        }
+                        #open_not_ready
+                    }
+                }
+                #close
+                #sideband
+                _ => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }
+            }
+        };
+    }
     quote! {
         match &request.kind {
-            RequestKind::StreamOpen { resume: None, #maybe_args } => {
+            RequestKind::StreamOpen { resume: None, #max_age_arg #maybe_args } => {
                 #args_des
+                #grant
                 match #open_call {
                     RpcResult::Ready((session, output)) => {
                         let session: Option<wire_weaver::stream::Session> = session;
                         #take_output
                         // no session: the open was refused, the stream stays closed
                         let opened = match &session {
-                            Some(session) => ww_client_server::stream::StreamOpened::of_session(session),
+                            Some(session) => ww_client_server::stream::StreamOpened::of_session(session) #with_granted,
                             None => #closed_opened,
                         };
                         #reply_open
@@ -3774,21 +3835,19 @@ fn trait_positioned_dispatch(
                     #open_not_ready
                 }
             }
-            RequestKind::StreamOpen { resume: Some(cursor), .. } => {
+            RequestKind::StreamOpen { resume: Some(cursor), #max_age_arg .. } => {
                 let cursor = wire_weaver::stream::Cursor::from(*cursor);
+                #grant
                 match #resume_call {
                     RpcResult::Ready(session) => {
                         let session: wire_weaver::stream::Session = session;
-                        let opened = ww_client_server::stream::StreamOpened::of_session(&session);
+                        let opened = ww_client_server::stream::StreamOpened::of_session(&session) #with_granted;
                         #reply_resumed
                     }
                     #resume_not_ready
                 }
             }
-            RequestKind::StreamSideband { sideband: StreamSideband::Close } => {
-                #close_call;
-                WrAction::Acknowledged
-            }
+            #close
             #sideband
             #status
             _ => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }

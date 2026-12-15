@@ -334,12 +334,15 @@ pub mod client {
     }
 }
 
+pub mod batched;
 pub mod feed;
 pub mod levels;
 pub mod not_send;
 
 #[cfg(test)]
 mod alias_tests;
+#[cfg(test)]
+mod batched_tests;
 #[cfg(test)]
 mod by_path_tests;
 #[cfg(test)]

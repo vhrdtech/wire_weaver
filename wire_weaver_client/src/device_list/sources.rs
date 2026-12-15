@@ -37,6 +37,15 @@ pub(super) struct Direct {
 
 /// Every device the direct sources find, and the lock files' holders.
 pub(super) async fn direct(list: &DeviceList) -> Result<Direct, ListError> {
+    #[cfg_attr(
+        not(any(
+            feature = "usb",
+            feature = "rtt",
+            feature = "in_process",
+            feature = "dns_sd"
+        )),
+        expect(unused_mut, reason = "every source that adds to it is off")
+    )]
     let mut found: Vec<ListedDevice> = Vec::new();
     #[cfg(feature = "usb")]
     {
@@ -157,8 +166,9 @@ mod hub {
         ClientEntryOwned, DeviceEntryOwned, DeviceStateOwned, EventOwned, HolderOwned,
     };
 
-    use super::{DeviceList, DeviceState, ListedDevice, Reach, Transport, entry, merge};
+    use super::{DeviceList, DeviceState, ListedDevice, Reach, Transport, entry};
     use crate::device_list::HubSource;
+    use crate::device_list::merge;
     use crate::holders::{Holder, Mode};
 
     pub(in crate::device_list) type Hub = crate::hub::HubClient;

@@ -113,7 +113,7 @@ struct UsbPacket {
 
 // spirit-level: allow(static-interior-mutability) the process-wide namespace of device paths, as a bus is for real devices
 static DEVICES: LazyLock<Mutex<HashMap<String, Registered>>> = LazyLock::new(Default::default);
-// spirit-level: allow(static-interior-mutability) bumped with every change of DEVICES, for the device list's watch (CLT-96)
+/// Bumped with every change of [DEVICES], for the device list's watch (CLT-96).
 static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::Sender::new(0));
 
 /// Changes with every device registered or unregistered here.

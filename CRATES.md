@@ -137,7 +137,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`hub_api`](tests/hub_api) | runtime | Test API of tests/hub: a device several clients share through the ww hub (SRV-29), with resources one of them can claim |
 | [`hub_pytest_device`](tests/hub_pytest_device) | runtime | Hosts the ww hub and in-process test devices for wire_weaver_py's pytest tests (TOOL-18), no real hardware needed |
 | [`hub_pytest_device_api`](tests/hub_pytest_device_api) | runtime | Test API root for hub_pytest_device (TOOL-18): one shared counter property read and written through the ww hub |
-| [`hub_reconnect`](tests/hub_reconnect) | runtime | Tests of clients reconnecting when their ww hub goes (CLT-40) and hub handover (SRV-30) |
+| [`hub_reconnect`](tests/hub_reconnect) | runtime | Tests of clients reconnecting when their ww hub goes (CLT-40), hub handover (SRV-30) and the device list (CLT-96) |
 | [`hub_reconnect_api`](tests/hub_reconnect_api) | runtime | API of the hub reconnect tests (CLT-40, SRV-30): calls to count, and a counted stream to resume |
 | [`hub_routing`](tests/hub_routing) | runtime | Tests of starting and finding the ww hub from client processes (CLT-39) |
 | [`introspect_by_hash`](tests/introspect_by_hash) | runtime | Devices with introspection off (INT-22): hosts find the bundle by API hash in an embedded set, a crate's api_snapshots/bundles/ or the cache |

@@ -329,7 +329,8 @@ where
         items,
         map: |item: Positioned<T, Tf>| {
             item.try_map_timed(|t, value| {
-                let t = t.ok_or_else(|| Error::internal("a timed batched item without its time"))?;
+                let t =
+                    t.ok_or_else(|| Error::internal("a timed batched item without its time"))?;
                 Ok((None, encode(&Timed::new(t, value))?))
             })
         },

@@ -717,7 +717,10 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
     }
 
     fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
-        self.seals.iter().find(|(i, _)| i == id).map(|(_, seal)| *seal)
+        self.seals
+            .iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, seal)| *seal)
     }
 
     fn position(&self, id: &PumpId) -> Option<Position> {

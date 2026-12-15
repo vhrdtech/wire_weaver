@@ -122,7 +122,7 @@ pub enum Transport {
     Rtt,
     /// A device served by another process on a local socket.
     LocalSocket,
-    /// A device served in this process ([crate::in_process]).
+    /// A device served in this process (`in_process` module, feature `in_process`).
     InProcess,
     /// A WebSocket server found on the LAN.
     Lan,
@@ -189,7 +189,7 @@ impl Default for DeviceList {
 
 impl DeviceList {
     /// Every source: the user's hub when it runs, WireWeaver USB devices, debug probes, devices served in this
-    /// process and the holders' lock files. The LAN needs a [Self::lan].
+    /// process and the holders' lock files. The LAN needs `lan()` (feature `dns_sd`).
     pub fn new() -> Self {
         DeviceList {
             hub: HubSource::Running,

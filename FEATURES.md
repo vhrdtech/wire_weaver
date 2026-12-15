@@ -1056,8 +1056,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   in resource and keyed arrays (CLT-58). See
   `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
   [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
-    - Counted, reliable and batched streams are in the trait (CLT-77); `serve_trait` doesn't serve batched ones yet
-      (CLT-89).
+    - Counted, reliable and batched streams are in the trait (CLT-77), and `serve_trait` serves them (CLT-89).
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
@@ -1084,8 +1083,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-88 Counted and reliable streams by path** — `PathOp::Open` of a counted or reliable stream answers
   `PathAnswer::Positioned`: the session, values at their positions and gaps, values as bytes. `PathOp::Resume` and
   `SlotView::resume` continue it from a cursor. The same from `PlantByPath`, a `Commander` and a mount slot's view;
-  batched streams are CLT-89. Pointers: [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/serve_trait`
+  batched streams item by item (CLT-89). Pointers: [docs](docs/advanced/in_process_levels.md#mount-slots), `tests/serve_trait`
   (`feed_tests`).
+- ✅ **CLT-89 Batched streams served from a local trait** — `serve_trait` generates the handlers of batched streams:
+  the trait's items go out in batches as a device's batcher packs them, sealed when full, at the host's max age or
+  at a gap, by `Serves::batch_limits`. By path, the trait's dispatch and a `Commander` give the items one by one, a
+  timed one as its `Timed` value. Pointers: [docs](docs/advanced/serve_trait.md#batched-streams), `tests/serve_trait`
+  (`batched_tests`).
 - ✅ **CLT-90 Local trait by path with bytes** — The API crate of a root trait `Plant` gets `PlantByPath<T>`, a
   `by_path::ByPath` over any implementor, `Authorized` included: methods, property reads and writes, streams,
   sinks (each item as its bytes), valid indices, `keyed!` companions and requests into mount slots, with the bytes
@@ -1139,10 +1143,6 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-74 Python module as a library and a wheel** · `v0.5` — `wire_weaver_py` is a library crate that fills the
   `wire_weaver._wire_weaver` module, and the wheel is the `cdylib` crate `wire_weaver_wheel` in vhrdtech/ww_tools.
   [Docs](docs/python.md#installation).
-- 📋 **CLT-89 Batched streams served from a local trait** — `serve_trait` generates no handlers for a batched
-  stream, so a server writes them by hand. Done is the trait's items encoded into batches (series, times, positions)
-  by the generated handlers, as a device's batcher does, and answered by path (`ByPath` refuses them
-  `Unimplemented`), with a test in `tests/serve_trait`.
 - 📋 **CLT-86 Local trait on a shared sub-level client** — `impl_local_trait` doesn't implement a level's trait on a
   client whose level is a shared sub-level client (CLT-68), so a call site generic over the trait can't reach that
   level through the client. Done means the shared client implements the level's trait as the other level structs do,

@@ -110,13 +110,34 @@ to the service, and it implements `ServesSinks` besides `Serves`:
 - **A new session.** The host's next open ends the previous source and calls the function again. A plain sink also
   starts again at its first write after a close.
 
+## Batched streams
+
+A batched stream is in the trait as its items, one at a time ([The same API in process](in_process.md)). The
+generated handlers pack them into batches, as a device's batcher does, and send each batch as one event. A batch
+goes out when it is full, when its first item is as old as the max age the host asked for, before a gap in the
+positions, and when the items end. The host's ask is clamped to what the server allows. The server sets both
+limits in `Serves::batch_limits`, which returns `BatchLimits::DEFAULT` unless it is overridden:
+
+```rust
+--8<-- "tests/serve_trait/src/batched.rs:batch_limits"
+```
+
+Items that come less than the max age apart go out together, sent when the first of them is as old as the max age:
+
+```rust
+--8<-- "tests/serve_trait/src/batched_tests.rs:sealed_by_age"
+```
+
+A request by path gives a batched stream's items one by one, whether it reaches the trait or a device. Each timed
+item is the bytes of its `Timed` value, the time with the value.
+
 ## What `serve_trait` sets
 
 `serve_trait` sets the [[handlers]]' shape itself: `use_async = true`, [[owned]] arguments (`no_alloc = false`), calls and
 reads shared (`receiver_model = "_=shared"`), immediate [[methods]], and getters and setters. Leave out those arguments.
 
-Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) and batched streams
-(CLT-89) are handlers written by hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
+Items the trait leaves out ([What the trait leaves out](in_process.md#what-the-trait-leaves-out)) are handlers written
+by hand beside the generated ones, in another `impl DoorLockServer` block. `ww api scaffold --alloc --use-async
 --receiver-model "_=shared"` prints their signatures. A [[mount]] slot's handlers, `get_<slot>_presence` and
 `<slot>_request`, are written by hand too ([Mount slots](in_process_levels.md#mount-slots)). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.

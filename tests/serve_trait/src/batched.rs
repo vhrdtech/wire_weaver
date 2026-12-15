@@ -343,6 +343,7 @@ pub mod server {
         }
     }
 
+    // --8<-- [start:batch_limits]
     impl Serves for Server {
         type Service = LocalBatched;
         type Pumps = Pumps;
@@ -359,6 +360,7 @@ pub mod server {
             self.limits
         }
     }
+    // --8<-- [end:batch_limits]
 
     impl Backend for Server {}
 

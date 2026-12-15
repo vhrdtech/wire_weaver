@@ -41,6 +41,7 @@ The program hears about it from `Commander::connection_events()`, which a
 | `HubHandover` | the hub handed over to a newer one |
 | `Lent` | the hub lent the device to another program |
 | `HandedToHub` | this program handed a device it held directly to the hub |
+| `MovedFromHub` | this program moved the device from the hub into its own process |
 | `Disconnect(reason)` | the hub or the device ended the link for another reason |
 
 Measured on Linux (`tests/hub_reconnect`, `kill.rs`), with calls in flight all the time and a [[counted stream]] open,
@@ -148,6 +149,36 @@ The call returns once the link goes through the hub, and at once when it does al
 `Disconnected { reason: GapReason::HandedToHub }`, `Reconnected` and `RouteChanged`, and its calls in flight fail with
 `Error::Disconnected`. When the hub doesn't take the device, the call fails with `MoveError::Stayed` and the program
 goes on holding it directly.
+
+## Moving a device back into the program
+
+The reverse move takes a device that the program reaches through the [[hub]] into its own process. A GUI does this
+when the user closed the tools that used the device next to it, for example. `Commander::move_to_direct()` asks the hub
+to give the device to the program:
+
+1. The hub refuses when another program has a tunnel to the device, and names those programs. The device stays in the
+   hub.
+2. It takes a lent [[claim]] on the device, so that no other program opens the device through the hub during the move.
+3. It closes the device, then ends the program's tunnel with the reason "moved".
+4. The program's [[client]] opens the device directly and resumes its [[streams|stream]], as after a reconnect.
+5. The call returns once the link goes directly to the device, and releases the claim.
+
+```rust
+--8<-- "tests/hub_reconnect/tests/device_move.rs:move_to_direct"
+```
+
+The program sees `Disconnected { reason: GapReason::MovedFromHub }`, `Reconnected`, and `RouteChanged { route:
+Route::Direct }`, and its calls in flight fail with `Error::Disconnected`. The call returns at once when the link goes
+directly already. A move that another program blocks fails with `MoveError::InUse`, and the program goes on through the
+hub:
+
+```text
+other programs use the device through the ww hub: other pid 4711 (Cli)
+```
+
+The move needs a connection that can open the device itself: a USB device, a simulated one, or an exclusive device on a
+[[local socket]]. A connection made with `ClientConfig::hub_device(key)` names the device only by its hub key, so it
+can't move the device back.
 
 ## Version skew
 

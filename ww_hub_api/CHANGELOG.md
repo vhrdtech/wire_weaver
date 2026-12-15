@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `Claims::give(key)` lends a device to the caller's own program, refused with `GiveError::InUse` naming others (CLT-97).
+
 ### Documentation
 
 - A README, crate-level docs, and a comment on the `std` feature.

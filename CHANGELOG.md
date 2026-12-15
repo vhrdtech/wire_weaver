@@ -14,6 +14,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - One list of every device a program reaches, with its changes; `ww list` uses it (CLT-96); see `wire_weaver_client`, `wire_weaver_cli`.
 - A connection's state names its route, direct or through the hub, with an event when it changes (CLT-97); see `wire_weaver_client`.
 - An app moves its directly held device to the hub and keeps its client and streams (CLT-97); see `wire_weaver_client`.
+- An app moves a hub-held device back into its own process, refused while others use it (CLT-97); see `wire_weaver_client`, `ww_hub`, `ww_hub_api`.
 
 ## [0.9.1] - 2026-12-15
 

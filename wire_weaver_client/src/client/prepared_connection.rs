@@ -106,7 +106,13 @@ impl<T: WwClient> PreparedConnection<T> {
         let attempt = connect_to(&config, &cmd_tx, &mut channel).await;
         let device_api_info = attempt.result?;
         let residual_rx = channel.running();
-        let reconnect = Reconnect::new(config.clone(), residual_rx, route, attempt.address);
+        let reconnect = Reconnect::new(
+            config.clone(),
+            residual_rx,
+            route,
+            attempt.address,
+            attempt.key.clone(),
+        );
         let supervise = config.hub_reconnect.is_some();
         #[cfg(feature = "clock_sync")]
         let clock = ClockStart::new(&config, attempt.key, reconnect.via_hub.clone());
@@ -329,11 +335,8 @@ impl PendingClock {
 pub(crate) struct Attempt {
     /// The device's API, or why the attempt failed.
     pub(crate) result: Result<DeviceApiInfo>,
-    /// The device's key as the holders registry and the hub name it (`usb:..`, `rtt:..`), `None` on other transports
-    #[cfg_attr(
-        not(feature = "clock_sync"),
-        allow(dead_code, reason = "only used with the `clock_sync` feature")
-    )]
+    /// The device's key as the holders registry and the hub name it (`usb:..`, `rtt:..`, `ipc:..`, `usbsim:..`),
+    /// `None` on other transports
     pub(crate) key: Option<String>,
     /// Where the device was reached, as [DeviceInfo::location](crate::DeviceInfo::location) names it: the address
     /// that won the race of several (CLT-80); empty when nothing was selected
@@ -363,6 +366,8 @@ fn device_key(
     use crate::config::ConfigPiece;
     match kind {
         InterfaceKind::Usb => crate::hub::key_of(info),
+        #[cfg(feature = "local_socket")]
+        InterfaceKind::Ipc => crate::local_socket::hub_key(config),
         InterfaceKind::Rtt => {
             let chip = config.pieces.iter().rev().find_map(|p| match p {
                 ConfigPiece::Rtt { target, .. } => Some(target.as_str()),
@@ -618,6 +623,8 @@ pub(crate) struct Reconnect {
     pub(crate) via_hub: watch::Receiver<bool>,
     /// The sender of [Self::via_hub], for the event loops of reconnects asked for by hand
     route: Arc<watch::Sender<bool>>,
+    /// The device's key (see [Attempt::key]) as of the last connect
+    key: watch::Receiver<Option<String>>,
 }
 
 /// From [Reconnect] to its [Keeper].
@@ -625,10 +632,10 @@ enum Ctl {
     /// Hand the command channel over for a connection attempt, if no event loop runs on it
     Take(oneshot::Sender<Result<mpsc::Receiver<Command>, crate::Error>>),
     /// The attempt started an event loop on the channel, its residual comes through this receiver; `connected` names
-    /// the address when it connected
+    /// the address and the device's key when it connected
     Running {
         residual: oneshot::Receiver<EventLoopResidual>,
-        connected: Option<String>,
+        connected: Option<(String, Option<String>)>,
     },
     /// The attempt failed before an event loop took the channel: here it is back
     Back(mpsc::Receiver<Command>),
@@ -672,8 +679,8 @@ struct Gap {
     backoff: Duration,
     /// Without a link until then: give up; `None`: never. Moved on while the device is lent.
     give_up_at: Option<Instant>,
-    /// The link was handed to the hub (CLT-43, CLT-97): reached through the hub again, whatever the hub mode
-    to_hub: bool,
+    /// The link was moved (CLT-43, CLT-97): reached this way again, whatever the hub mode
+    moving: Option<Route>,
 }
 
 impl Gap {
@@ -686,7 +693,7 @@ impl Gap {
             next_at: now,
             backoff: backoff.first,
             give_up_at: give_up.map(|g| now + g),
-            to_hub: false,
+            moving: None,
         }
     }
 }
@@ -698,13 +705,14 @@ impl Reconnect {
         residual: oneshot::Receiver<EventLoopResidual>,
         via_hub: Arc<watch::Sender<bool>>,
         address: String,
+        key: Option<String>,
     ) -> Arc<Self> {
         let route = Route::via_hub(*via_hub.borrow());
         Self::start(
             config,
             Keeping::Running(residual),
             via_hub,
-            ConnectionState::Connected { address, route },
+            (ConnectionState::Connected { address, route }, key),
             None,
         )
     }
@@ -716,7 +724,7 @@ impl Reconnect {
             config,
             Keeping::Stopped(cmd_rx),
             Arc::new(watch::channel(false).0),
-            ConnectionState::Connecting { attempt: 0 },
+            (ConnectionState::Connecting { attempt: 0 }, None),
             Some(gap),
         )
     }
@@ -725,13 +733,14 @@ impl Reconnect {
         config: ValidatedConfig,
         keeping: Keeping,
         via_hub: Arc<watch::Sender<bool>>,
-        state: ConnectionState,
+        (state, key): (ConnectionState, Option<String>),
         gap: Option<Gap>,
     ) -> Arc<Self> {
         let (ctl, ctl_rx) = mpsc::unbounded_channel();
         let (events, _) = broadcast::channel(EVENTS_QUEUE_LEN);
         let via_hub_rx = via_hub.subscribe();
         let (state, state_rx) = watch::channel(state);
+        let (key, key_rx) = watch::channel(key);
         let keeper = Keeper {
             ctl: ctl_rx,
             config: config.clone(),
@@ -741,6 +750,7 @@ impl Reconnect {
             route: Route::via_hub(*via_hub.borrow()),
             moved: via_hub.subscribe(),
             via_hub: via_hub.clone(),
+            key,
             gap,
             #[cfg(feature = "clock_sync")]
             clock: None,
@@ -753,7 +763,13 @@ impl Reconnect {
             state: state_rx,
             via_hub: via_hub_rx,
             route: via_hub,
+            key: key_rx,
         })
+    }
+
+    /// The device's key as the hub names it, as of the last connect; `None` on transports without one.
+    pub(crate) fn device_key(&self) -> Option<String> {
+        self.key.borrow().clone()
     }
 
     /// From now on, a link that goes is connected again by the keeper, which resumes `commander`'s streams: a link
@@ -795,13 +811,16 @@ impl Reconnect {
         let cmd_rx = reply_rx.await.map_err(|_| lost())??;
         let mut channel = Channel::new(cmd_rx).with_route(self.route.clone());
         let Attempt {
-            result, address, ..
+            result,
+            address,
+            key,
+            ..
         } = connect_to(&self.config, cmd_tx, &mut channel).await;
         let (next, answer) = match result {
             Ok(info) => (
                 Ctl::Running {
                     residual: channel.running(),
-                    connected: Some(address),
+                    connected: Some((address, key)),
                 },
                 Ok(info),
             ),
@@ -845,6 +864,8 @@ struct Keeper {
     moved: watch::Receiver<bool>,
     /// The route last told in [ConnectionState::Connected]
     route: Route,
+    /// [Reconnect::device_key]
+    key: watch::Sender<Option<String>>,
     gap: Option<Gap>,
     /// Started on a keep-trying connection's first connect
     #[cfg(feature = "clock_sync")]
@@ -939,7 +960,8 @@ impl Keeper {
                         residual,
                         connected,
                     }) => {
-                        if let Some(address) = connected {
+                        if let Some((address, key)) = connected {
+                            self.key.send_replace(key);
                             self.connected(address);
                         }
                         Keeping::Running(residual)
@@ -1043,7 +1065,11 @@ impl Keeper {
         );
         if reconnecting && let Some(give_up) = self.give_up_after() {
             let mut gap = Gap::new(self.backoff(), give_up);
-            gap.to_hub = reason == GapReason::HandedToHub;
+            gap.moving = match reason {
+                GapReason::HandedToHub => Some(Route::Hub),
+                GapReason::MovedFromHub => Some(Route::Direct),
+                _ => None,
+            };
             self.gap = Some(gap);
         }
         self.state.send_replace(match self.gap {
@@ -1086,13 +1112,14 @@ impl Keeper {
         let attempt = gap.attempts;
         let mut config = self.config.clone();
         // the device was in the hub: it is reached through a hub again, one is started if none runs; a device handed
-        // to the hub is held there, a direct open would find it taken
+        // to the hub is held there, a direct open would find it taken. One moved out of the hub is opened directly.
         config.hub_mode = {
             use crate::hub::HubMode;
-            match config.hub_mode {
-                HubMode::Auto | HubMode::Direct if gap.to_hub => HubMode::Prefer,
-                HubMode::Auto if !config.keeps_trying => HubMode::Prefer,
-                mode => mode,
+            match (config.hub_mode, gap.moving) {
+                (_, Some(Route::Direct)) => HubMode::Direct,
+                (HubMode::Auto | HubMode::Direct, Some(Route::Hub)) => HubMode::Prefer,
+                (HubMode::Auto, _) if !config.keeps_trying => HubMode::Prefer,
+                (mode, _) => mode,
             }
         };
         self.state
@@ -1109,7 +1136,10 @@ impl Keeper {
             interrupt = self.during_attempt() => Err(interrupt),
         };
         let Attempt {
-            result, address, ..
+            result,
+            address,
+            key,
+            ..
         } = match interrupted {
             Ok(attempt) => attempt,
             Err(Interrupt::Closed) => {
@@ -1134,6 +1164,7 @@ impl Keeper {
         let e = match result {
             Ok(info) => {
                 let residual = channel.running();
+                self.key.send_replace(key);
                 return if commander.has_learned() {
                     self.reconnected(commander, info, address).await;
                     Keeping::Running(residual)

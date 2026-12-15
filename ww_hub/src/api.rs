@@ -18,9 +18,9 @@ use wire_weaver_server::opened::{OpenedListener, OpenedSender};
 use wire_weaver_server::{Connection, Limits, PumpId, Pumps};
 use ww_hub_api::{
     AdoptErrorOwned, CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned,
-    ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, HandoverError,
-    HubInfoOwned, HubStatusOwned, MAX_WATCHES, Pressure, RamMax, ReleaseError, SaveInfoOwned,
-    SyncEntryOwned, TakeErrorOwned, WatchId,
+    ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, GiveErrorOwned,
+    HandoverError, HubInfoOwned, HubStatusOwned, MAX_WATCHES, Pressure, RamMax, ReleaseError,
+    SaveInfoOwned, SyncEntryOwned, TakeErrorOwned, WatchId,
 };
 
 use crate::Hub;
@@ -297,6 +297,19 @@ mod server {
             let (hub, id) = (self.hub.clone(), self.id);
             RpcResult::Ready(
                 to_end(async move { hub.lend(id, key, purpose, ttl_s).await })
+                    .await
+                    .map_err(|e| wire_weaver::Error::Api(*e)),
+            )
+        }
+
+        async fn claims_give(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+        ) -> RpcResult<Result<u32, wire_weaver::Error<'_, GiveErrorOwned>>> {
+            let (hub, id) = (self.hub.clone(), self.id);
+            RpcResult::Ready(
+                to_end(async move { hub.give(id, key).await })
                     .await
                     .map_err(|e| wire_weaver::Error::Api(*e)),
             )

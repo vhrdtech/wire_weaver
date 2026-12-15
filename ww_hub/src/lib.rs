@@ -1019,7 +1019,10 @@ impl Hub {
         let lend = match handle {
             Some(handle) => {
                 let (done, closed) = tokio::sync::oneshot::channel();
-                match handle.tx.send(device::ToDevice::Lend { done }) {
+                match handle.tx.send(device::ToDevice::Lend {
+                    done,
+                    why: tunnel::Closing::Lent,
+                }) {
                     Ok(()) => closed.await.unwrap_or_default(),
                     // its task ends by itself (the device is gone)
                     Err(_) => claims::Lend::default(),
@@ -1051,6 +1054,94 @@ impl Hub {
                 let _ = self.send_to_device(&key, msg).await;
             }
         }
+        Ok(claim_id)
+    }
+
+    /// `Claims::give` of client `id` (CLT-97): a lend to the client's own program, refused while another program has
+    /// a tunnel to the device. The device is closed before the tunnels, and not opened again when the claim goes.
+    pub(crate) async fn give(
+        self: &Arc<Self>,
+        id: u32,
+        key: String,
+    ) -> Result<u32, Box<ww_hub_api::GiveErrorOwned>> {
+        use ww_hub_api::GiveErrorOwned;
+        let slot = self.device_slot(&key);
+        // held until the device's task has the lend: no tunnel joins meanwhile
+        let mut guard = slot.lock().await;
+        let Some(handle) = guard.as_ref() else {
+            return Err(GiveErrorOwned::NotOpen.into());
+        };
+        let (reply, tunnels) = tokio::sync::oneshot::channel();
+        if handle.tx.send(device::ToDevice::Tunnels { reply }).is_err() {
+            return Err(GiveErrorOwned::NotOpen.into());
+        }
+        // spirit-level: allow(lock-held-across) the slot's async lock keeps tunnels from joining while the task answers; it answers from memory
+        let Ok(tunnels) = tunnels.await else {
+            return Err(GiveErrorOwned::NotOpen.into());
+        };
+        let (claimed, expired) = {
+            let mut state = self.state.locked();
+            let owner = owner_of(&state, id);
+            let others: Vec<_> = tunnels
+                .iter()
+                .filter(|t| owner_of(&state, **t) != owner)
+                .map(|t| client_entry(&state, *t))
+                .collect();
+            if !others.is_empty() {
+                return Err(GiveErrorOwned::InUse { clients: others }.into());
+            }
+            let expired = state.claims.expire(Instant::now());
+            let new = claims::NewClaim {
+                key: key.clone(),
+                path: vec![],
+                resource: claims::Resource::root(),
+                purpose: "moving it into its own process".to_owned(),
+                owner,
+                holder: client_entry(&state, id),
+                ttl_s: None,
+                lend: true,
+            };
+            let claimed = state
+                .claims
+                .claim(new, Instant::now(), unix_ms())
+                .map(|c| c.id);
+            (claimed, expired)
+        };
+        self.claims_released(&expired);
+        let claim_id = claimed.map_err(|e| match *e {
+            ww_hub_api::ClaimErrorOwned::InUse { claim }
+            | ww_hub_api::ClaimErrorOwned::Overlap { claim } => GiveErrorOwned::Claimed { claim },
+            _ => GiveErrorOwned::NotOpen,
+        })?;
+        self.claims_changed();
+        let handle = guard.take();
+        drop(guard);
+        if let Some(handle) = handle {
+            let (done, closed) = tokio::sync::oneshot::channel();
+            if handle
+                .tx
+                .send(device::ToDevice::Lend {
+                    done,
+                    why: tunnel::Closing::Moved,
+                })
+                .is_ok()
+            {
+                // the task ends either way: closed, or gone with the device
+                _ = closed.await;
+            }
+        }
+        // returned, the device stays closed: the program holds it directly by then
+        self.state
+            .locked()
+            .claims
+            .set_lend(claim_id, claims::Lend::default());
+        info!("ww hub: client {id} moves {key} into its own process (claim {claim_id})");
+        self.events.send(ww_hub_api::EventOwned::Claimed {
+            key: key.clone(),
+            id: claim_id,
+        });
+        self.events
+            .send(ww_hub_api::EventOwned::Lent { key, id: claim_id });
         Ok(claim_id)
     }
 

@@ -18,7 +18,7 @@ pub mod ws;
 
 pub use framing::{MessageReader, MessageWriter};
 pub use preamble::{
-    Answer, AnswerError, DISCONNECT_LENT, Generations, MAGIC, MAX_KEY_LEN, MAX_TRAILER_LEN,
-    PREAMBLE_VERSION, Preamble, PreambleError, Status, TAG_ADOPT, TAG_API_MODEL_VERSION,
-    TAG_GENERATIONS, TAG_LINK_VERSION, Target, Version,
+    Answer, AnswerError, DISCONNECT_LENT, DISCONNECT_MOVED, Generations, MAGIC, MAX_KEY_LEN,
+    MAX_TRAILER_LEN, PREAMBLE_VERSION, Preamble, PreambleError, Status, TAG_ADOPT,
+    TAG_API_MODEL_VERSION, TAG_GENERATIONS, TAG_LINK_VERSION, Target, Version,
 };

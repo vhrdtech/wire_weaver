@@ -1,7 +1,8 @@
 //! An app moves the device it holds directly to the ww hub (CLT-97), as a `Gui` program, which refuses handovers
 //! other programs ask for: a simulated USB device's live link goes over (CLT-44), a device on a local socket is let go
 //! of and reopened by the hub (CLT-43). Either way the client stays, its calls are answered once and its counted
-//! stream goes on. The hub is `hub_dev`, started by the move.
+//! stream goes on. It moves the device back into its own process the same way, refused while another program uses
+//! it through the hub. The hub is `hub_dev`, started by the move.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -9,7 +10,8 @@ use std::time::Duration;
 use hub_reconnect::client::Client;
 use wire_weaver_client::hub::HubClient;
 use wire_weaver_client::{
-    ClientKind, ClientMeta, ConnectionEvent, ConnectionState, GapReason, PositionedStream, Route,
+    ClientKind, ClientMeta, ConnectionEvent, ConnectionState, GapReason, MoveError,
+    PositionedStream, Route,
 };
 use ww_hub_api::DeviceStateOwned;
 
@@ -217,6 +219,119 @@ async fn an_app_moves_its_device_to_the_hub_by_release_and_reopen() {
         "nobody holds it directly any more"
     );
 
+    drop(client);
+    stop_hub().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every event `events` has now.
+fn drain(events: &mut tokio::sync::broadcast::Receiver<ConnectionEvent>) -> Vec<ConnectionEvent> {
+    let mut seen = vec![];
+    while let Ok(e) = events.try_recv() {
+        seen.push(e);
+    }
+    seen
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_app_moves_its_device_back_from_the_hub() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let Some(dir) = setup("an_app_moves_its_device_back_from_the_hub", "back") else {
+        return;
+    };
+    let socket = dir.join("dev.sock");
+    let (_device, seen) = hub_reconnect::start_device_ipc(&socket);
+    let key = format!("ipc:{}", socket.display());
+    let client = connect_ipc(&socket).await;
+    let mut ticks = client.ticks().call().await.unwrap();
+    let mut next = 0;
+    ticks_go_on(&client, &mut ticks, &mut next, 5).await;
+    client.cmd.move_to_hub().await.unwrap();
+    ticks_go_on(&client, &mut ticks, &mut next, 5).await;
+    let mut events = client.cmd.connection_events();
+
+    // --8<-- [start:move_to_direct]
+    client.cmd.move_to_direct().await.unwrap();
+    // --8<-- [end:move_to_direct]
+    assert_eq!(route(&client), Some(Route::Direct));
+    let seen_events = drain(&mut events);
+    assert!(
+        matches!(
+            seen_events.as_slice(),
+            [
+                ConnectionEvent::Disconnected {
+                    reason: GapReason::MovedFromHub,
+                    reconnecting: true
+                },
+                ConnectionEvent::Reconnected { resumed: 1, .. },
+                ConnectionEvent::RouteChanged {
+                    route: Route::Direct
+                },
+            ]
+        ),
+        "{seen_events:#?}"
+    );
+    // the same stream, counted on from where it was
+    ticks_go_on(&client, &mut ticks, &mut next, 5).await;
+    assert_eq!(client.add(1, 1000).call().await.unwrap(), 1001);
+    assert_eq!(adds_once(&seen), [1]);
+    let held = wire_weaver_client::holders::holder_of(&key).expect("held directly");
+    assert_eq!(held.mode, wire_weaver_client::holders::Mode::Direct);
+    // directly already: nothing to do
+    client.cmd.move_to_direct().await.unwrap();
+
+    drop(client);
+    stop_hub().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_app_cant_move_a_device_back_that_another_program_uses() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let Some(dir) = setup(
+        "an_app_cant_move_a_device_back_that_another_program_uses",
+        "in-use",
+    ) else {
+        return;
+    };
+    let socket = dir.join("dev.sock");
+    let (_device, _seen) = hub_reconnect::start_device_ipc(&socket);
+    let key = format!("ipc:{}", socket.display());
+    let client = connect_ipc(&socket).await;
+    let mut ticks = client.ticks().call().await.unwrap();
+    let mut next = 0;
+    client.cmd.move_to_hub().await.unwrap();
+    // a second program, through the hub that holds the device now
+    let other = Client::config(|c| {
+        c.hub_device(key.clone())
+            .resolver(tests_common::resolver())
+            .client_meta(ClientMeta::new().kind(ClientKind::Cli).program("other"))
+    })
+    .connect()
+    .await
+    .unwrap();
+    assert_eq!(hub_entry(&key).await.tunnels, 2);
+    let mut events = client.cmd.connection_events();
+
+    let refused = client.cmd.move_to_direct().await.unwrap_err();
+    let MoveError::InUse(who) = &refused else {
+        panic!("refused as in use: {refused:?}");
+    };
+    assert!(who.contains("other"), "names the other program: {who}");
+    assert!(who.contains("Cli"), "names its kind: {who}");
+    assert!(
+        !who.contains("mover"),
+        "its own tunnel isn't another program's: {who}"
+    );
+    // nothing moved: both go on through the hub
+    assert_eq!(route(&client), Some(Route::Hub));
+    assert!(drain(&mut events).is_empty(), "no gap");
+    ticks_go_on(&client, &mut ticks, &mut next, 5).await;
+    assert_eq!(other.add(2, 40).call().await.unwrap(), 42);
+    let entry = hub_entry(&key).await;
+    assert_eq!((entry.state, entry.tunnels), (DeviceStateOwned::Open, 2));
+
+    drop(other);
     drop(client);
     stop_hub().await;
     let _ = std::fs::remove_dir_all(&dir);

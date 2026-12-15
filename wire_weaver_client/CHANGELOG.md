@@ -41,6 +41,8 @@
 
 - `ConnectionEvent::RouteChanged` tells when a live handover or reconnect moves the link to or from the hub (CLT-97).
 - `Commander::move_to_hub()` hands a directly held device to the hub, live where possible, keeping the client; errors are `MoveError` (CLT-97).
+- `Commander::move_to_direct()` takes a hub-held device into this program, `GapReason::MovedFromHub`; refused with `MoveError::InUse` (CLT-97).
+- `hub::describe_client` names a hub client as `rePort pid 4711 (Gui)` (CLT-97).
 
 - `device_list::DeviceList` lists every reachable device (hub, USB, probes, LAN, in-process) with reach and state; `watch()` streams changes (CLT-96).
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).

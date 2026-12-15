@@ -30,7 +30,7 @@ mod start;
 #[cfg(feature = "hub")]
 pub use client::HubClient;
 #[cfg(feature = "hub")]
-pub use exclusive::{Exclusive, Lend, describe_claim};
+pub use exclusive::{Exclusive, Lend, describe_claim, describe_client};
 #[cfg(feature = "hub")]
 pub use opens::{Opens, record_open};
 #[cfg(feature = "hub")]

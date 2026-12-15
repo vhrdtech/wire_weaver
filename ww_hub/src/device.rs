@@ -31,7 +31,7 @@ use ww_device::ww_link::Kind;
 use crate::Hub;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
-use crate::tunnel::{DeviceLinkInfo, TunnelQueue};
+use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
 /// A forwarded request whose answer doesn't come for this long is given up (its seq freed on the device): longer
@@ -71,10 +71,16 @@ pub(crate) enum ToDevice {
     Close,
     /// Nothing: sent to have the device opened (a lent one returned)
     Open,
-    /// Lent to a program outside the hub (SRV-32): close the tunnels saying so, close the device, then answer how
-    /// the hub held it
+    /// Lent to a program outside the hub (SRV-32), or moved into the process of the program behind the tunnels
+    /// (CLT-97): close the tunnels and the device, the tunnels told `why`, then answer how the hub held it. A lend
+    /// closes the tunnels first, a move the device first, so its program opens it as soon as it hears.
     Lend {
         done: oneshot::Sender<claims::Lend>,
+        why: Closing,
+    },
+    /// The ids of the device's tunnels, those that joined before this included
+    Tunnels {
+        reply: oneshot::Sender<Vec<u32>>,
     },
     /// Whether the device is steered changed (SRV-31): its linger is looked at again
     Recheck,
@@ -770,11 +776,11 @@ impl Task {
             tokio::select! {
                 msg = rx.recv() => {
                     let Some(msg) = msg else { break };
-                    if let ToDevice::Lend { done } = msg {
+                    if let ToDevice::Lend { done, why } = msg {
                         // the hub took the handle out of the slot already
                         released = true;
                         rx.close();
-                        lend = Some(done);
+                        lend = Some((done, why));
                         break;
                     }
                     let mut state = self.device.state.lock().await;
@@ -831,40 +837,52 @@ impl Task {
             *guard = None;
             rx.close();
         }
+        let why = lend.as_ref().map(|(_, why)| *why);
+        // a move closes the device first: its program opens it when its tunnel closes
+        if why == Some(Closing::Moved) {
+            self.let_go().await;
+        }
+        let close = |queue: &TunnelQueue| match why {
+            Some(why) => queue.close_for(why),
+            None => queue.close(),
+        };
         while let Ok(msg) = rx.try_recv() {
             match msg {
-                ToDevice::Join { queue, .. } if lend.is_some() => queue.close_lent(),
-                ToDevice::Join { queue, .. } => queue.close(),
+                ToDevice::Join { queue, .. } => close(&queue),
                 // a lend that came after another close: the device is closed
-                ToDevice::Lend { done } => _ = done.send(claims::Lend::default()),
+                ToDevice::Lend { done, .. } => _ = done.send(claims::Lend::default()),
                 _ => {}
             }
         }
         for queue in self.device.state.lock().await.tunnels.values() {
-            match lend.is_some() {
-                true => queue.close_lent(),
-                false => queue.close(),
-            }
+            close(queue);
         }
-        if let Some(done) = lend {
-            // the other program opens the device right after: wait until the event loop let it go
-            let (cmd, closed) =
-                Command::disconnect_and_exit(wire_weaver::DisconnectReason::RequestByUser);
-            if self.device.cmd.send(cmd).await.is_ok()
-                && tokio::time::timeout(LEND_CLOSE_TIMEOUT, closed)
-                    .await
-                    .is_err()
-            {
-                warn!(
-                    "ww hub: {} not closed within {LEND_CLOSE_TIMEOUT:?} for its lend",
-                    self.key
-                );
+        if let Some((done, why)) = lend {
+            if why == Closing::Lent {
+                // the other program opens the device right after
+                self.let_go().await;
             }
             self.hub.device_closed(&self.key);
             let _ = done.send(claims::Lend { reopen: true, keep });
             return;
         }
         self.hub.device_closed(&self.key);
+    }
+
+    /// Ends the device's event loop and waits until it let the device go, for another program to open it.
+    async fn let_go(&self) {
+        let (cmd, closed) =
+            Command::disconnect_and_exit(wire_weaver::DisconnectReason::RequestByUser);
+        if self.device.cmd.send(cmd).await.is_ok()
+            && tokio::time::timeout(LEND_CLOSE_TIMEOUT, closed)
+                .await
+                .is_err()
+        {
+            warn!(
+                "ww hub: {} not closed within {LEND_CLOSE_TIMEOUT:?} for its lend",
+                self.key
+            );
+        }
     }
 }
 
@@ -879,7 +897,8 @@ impl State {
             ToDevice::Keep => self.keep = true,
             ToDevice::Open => {}
             // taken by the task itself
-            ToDevice::Lend { done } => _ = done.send(claims::Lend::default()),
+            ToDevice::Lend { done, .. } => _ = done.send(claims::Lend::default()),
+            ToDevice::Tunnels { reply } => _ = reply.send(self.tunnels.keys().copied().collect()),
             ToDevice::Bundle { reply } => match &self.introspect {
                 Introspect::Cached(_) => {
                     let _ = reply.send(self.bundle());

@@ -10,6 +10,9 @@ use wire_weaver::DisconnectReason;
 /// `DisconnectReason::Other(DISCONNECT_LENT)`: the hub closes a tunnel to a device it lent to another program
 /// (SRV-32, `ww_byte_stream::DISCONNECT_LENT`).
 const DISCONNECT_LENT: u8 = 1;
+/// `DisconnectReason::Other(DISCONNECT_MOVED)`: the hub closes the tunnels of a program that moves the device into
+/// its own process (CLT-97, `ww_byte_stream::DISCONNECT_MOVED`).
+const DISCONNECT_MOVED: u8 = 2;
 /// Preamble answer status of a hub that lent the device to another program (SRV-32, `ww_byte_stream::Status::Lent`).
 pub(crate) const STATUS_LENT: u8 = 5;
 
@@ -30,6 +33,9 @@ pub enum GapReason {
     /// [ClientConfig::allow_handover](crate::ClientConfig::allow_handover)), or this one moved it
     /// ([Commander::move_to_hub](crate::Commander::move_to_hub), CLT-97). It reconnects through the hub.
     HandedToHub,
+    /// This program moved the device it reached through the ww hub into its own process
+    /// ([Commander::move_to_direct](crate::Commander::move_to_direct), CLT-97): it reconnects directly.
+    MovedFromHub,
 }
 
 impl GapReason {
@@ -37,6 +43,7 @@ impl GapReason {
         match reason {
             DisconnectReason::HubHandover => GapReason::HubHandover,
             DisconnectReason::Other(DISCONNECT_LENT) => GapReason::Lent,
+            DisconnectReason::Other(DISCONNECT_MOVED) => GapReason::MovedFromHub,
             other => GapReason::Disconnect(other),
         }
     }
@@ -49,6 +56,9 @@ impl std::fmt::Display for GapReason {
             GapReason::HubHandover => f.write_str("the ww hub handed over to a newer one"),
             GapReason::Lent => f.write_str("the ww hub lent the device to another program"),
             GapReason::HandedToHub => f.write_str("handed the device to the ww hub"),
+            GapReason::MovedFromHub => {
+                f.write_str("moved the device from the ww hub into this program")
+            }
             GapReason::Disconnect(reason) => {
                 write!(f, "disconnected by the other side: {reason:?}")
             }
@@ -149,6 +159,7 @@ mod same_numbers {
     #[test]
     fn lent_numbers_are_the_hubs() {
         assert_eq!(super::DISCONNECT_LENT, ww_byte_stream::DISCONNECT_LENT);
+        assert_eq!(super::DISCONNECT_MOVED, ww_byte_stream::DISCONNECT_MOVED);
         assert_eq!(super::STATUS_LENT, ww_byte_stream::Status::Lent.to_u8());
     }
 }

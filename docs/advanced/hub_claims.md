@@ -158,6 +158,10 @@ ww hub lend 204B319B5431 -- probe-rs reset --probe 1366:0105 --chip STM32G0B1RET
 
 The hub closed the device 7 ms after the ask and had it open again 3 ms after the return.
 
+A program that reaches a device through the hub can also take it into its own process for good, with
+`Commander::move_to_direct()`. That is a lend to the program itself, which the hub refuses while other programs use the
+device. [Handover](hub_handover.md#moving-a-device-back-into-the-program) describes it.
+
 ## Limits
 
 - A [[claim]] names its [[resource]] by ids, not by name: `bus_path` above writes the path by hand. A path by item names

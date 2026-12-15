@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use anyhow::{Context, bail};
-use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, DeviceStateOwned};
+use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceStateOwned};
 
 use super::{HubClient, ensure_running, hub_running};
 use crate::{CallError, ClientMeta};
@@ -157,18 +157,27 @@ fn claim_error(key: &str, e: CallError<ClaimErrorOwned>) -> anyhow::Error {
 
 /// `pw pid 4711 (flashing B135 #4), lent` as the claim says.
 pub fn describe_claim(claim: &ClaimEntryOwned) -> String {
-    let h = &claim.holder;
-    let mut s = match (h.program.is_empty(), h.pid) {
-        (true, 0) => format!("client {}", h.id),
-        (true, pid) => format!("pid {pid}"),
-        (false, 0) => h.program.clone(),
-        (false, pid) => format!("{} pid {pid}", h.program),
-    };
+    let mut s = describe_client(&claim.holder);
     if !claim.purpose.is_empty() {
         s += &format!(" ({})", claim.purpose);
     }
     if claim.lent {
         s += ", lent";
+    }
+    s
+}
+
+/// `pw pid 4711` for a client of the hub, `pid 4711` or `client 7` when it sent less, with its kind when it sent one:
+/// `rePort pid 4711 (Gui)`.
+pub fn describe_client(client: &ClientEntryOwned) -> String {
+    let mut s = match (client.program.is_empty(), client.pid) {
+        (true, 0) => format!("client {}", client.id),
+        (true, pid) => format!("pid {pid}"),
+        (false, 0) => client.program.clone(),
+        (false, pid) => format!("{} pid {pid}", client.program),
+    };
+    if !client.kind.is_empty() {
+        s += &format!(" ({})", client.kind);
     }
     s
 }

@@ -46,8 +46,8 @@ struct QueueInner {
     dropped: u64,
     /// The device is gone: the client gets `Disconnect` once the items are out
     closed: bool,
-    /// ... because it is lent out (SRV-32): the `Disconnect` says so
-    lent: bool,
+    /// Why the device closed, when the `Disconnect` says so
+    why: Option<Closing>,
 }
 
 impl TunnelQueue {
@@ -91,12 +91,11 @@ impl TunnelQueue {
         self.notify.notify_one();
     }
 
-    /// [Self::close], the device lent to a program outside the hub: the client's `Disconnect` carries
-    /// [ww_byte_stream::DISCONNECT_LENT].
-    pub(crate) fn close_lent(&self) {
+    /// [Self::close], saying `why` in the client's `Disconnect`.
+    pub(crate) fn close_for(&self, why: Closing) {
         let mut inner = self.inner.locked();
         inner.closed = true;
-        inner.lent = true;
+        inner.why = Some(why);
         drop(inner);
         self.notify.notify_one();
     }
@@ -111,12 +110,22 @@ impl TunnelQueue {
         let mut inner = self.inner.locked();
         inner.data_bytes = 0;
         let items = inner.items.drain(..).collect();
-        let closed = inner.closed.then_some(match inner.lent {
-            true => DisconnectReason::Other(ww_byte_stream::DISCONNECT_LENT),
-            false => DisconnectReason::RequestByUser,
+        let closed = inner.closed.then_some(match inner.why {
+            Some(Closing::Lent) => DisconnectReason::Other(ww_byte_stream::DISCONNECT_LENT),
+            Some(Closing::Moved) => DisconnectReason::Other(ww_byte_stream::DISCONNECT_MOVED),
+            None => DisconnectReason::RequestByUser,
         });
         (items, closed)
     }
+}
+
+/// Why the hub closes a device for one program, which its tunnels' `Disconnect` says.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Closing {
+    /// Lent to a program outside the hub (SRV-32, `Claims::lend`)
+    Lent,
+    /// Moved into the process of the program behind the tunnels (CLT-97, `Claims::give`)
+    Moved,
 }
 
 /// The device's link versions and hash, as its `DeviceInfo` says, for a client's link endpoint.
@@ -249,11 +258,11 @@ pub(crate) async fn serve(
                 }
                 if let Some(reason) = closed {
                     device_gone = true;
-                    // lent (SRV-32) says so; else the hub may be handing over (SRV-30): the client reconnects
-                    // to the next one
+                    // lent (SRV-32) or moved (CLT-97) says so; else the hub may be handing over (SRV-30): the
+                    // client reconnects to the next one
                     link.disconnect(match reason {
                         DisconnectReason::RequestByUser => hub.closing_reason(),
-                        lent => lent,
+                        why => why,
                     });
                 }
             },
@@ -319,10 +328,16 @@ mod tests {
         q.close();
         assert_eq!(q.take().1, Some(DisconnectReason::RequestByUser));
         let q = TunnelQueue::new();
-        q.close_lent();
+        q.close_for(Closing::Lent);
         assert_eq!(
             q.take().1,
             Some(DisconnectReason::Other(ww_byte_stream::DISCONNECT_LENT))
+        );
+        let q = TunnelQueue::new();
+        q.close_for(Closing::Moved);
+        assert_eq!(
+            q.take().1,
+            Some(DisconnectReason::Other(ww_byte_stream::DISCONNECT_MOVED))
         );
     }
 }

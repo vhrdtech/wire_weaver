@@ -1385,8 +1385,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ConnectionState::Connected` names the route (`Route::Direct`, `Route::Hub`) and `ConnectionEvent::RouteChanged`
   tells a change, live (CLT-44) or by a reconnect (tested in `tests/hub_reconnect` `live_handover.rs`,
   `polite_handover.rs`). `Commander::move_to_hub()` hands the device over without `allow_handover`, live on Linux,
-  by release and reopen elsewhere (`device_move.rs`). Open: `Commander::move_to_direct()` refusing while other
-  programs use the device, live on Linux with in-flight seqs remapped, by release and reopen elsewhere.
+  by release and reopen elsewhere (`device_move.rs`). `Commander::move_to_direct()` takes the device back by release
+  and reopen through the hub's `Claims::give`, refused with `MoveError::InUse` naming the other programs. Open: the
+  move back live on Linux, the hub handing back its paused link with in-flight seqs remapped.
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

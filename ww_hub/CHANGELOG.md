@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `Claims::give` closes a device and ends the caller's tunnels as moved, refusing while other programs use it (CLT-97).
+
 ### Breaking
 
 - A program hosting the hub links no TLS stack; it fetches snapshots only with `wire_weaver_client`'s `snapshot_fetch` on (SRV-28).

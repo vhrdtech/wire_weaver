@@ -128,6 +128,14 @@ pub trait Claims {
     /// closed, so the other program can open it right after.
     #[effect(edit, reset)]
     fn lend(key: &'i str, purpose: &'i str, ttl_s: Option<u32>) -> Result<u32, ClaimError<'i>>;
+
+    /// Gives the device `key` to the calling program to hold directly (CLT-97, `Commander::move_to_direct`). It is a
+    /// [Claims::lend] to the caller itself, refused while another program uses the device through the hub. The hub
+    /// closes the device first, then the caller's tunnels with `ww_byte_stream::DISCONNECT_MOVED`, so the caller
+    /// opens it at once. The device stays closed until the claim goes, and the hub doesn't open it again then.
+    /// Returns the claim's id: the caller releases it once it holds the device.
+    #[effect(edit, reset)]
+    fn give(key: &'i str) -> Result<u32, GiveError<'i>>;
 }
 
 /// Clock sync of the hub's devices (SRV-31): the hub steers every device it holds open that serves
@@ -430,6 +438,23 @@ pub enum ClaimError<'i> {
 ww_api::api_error!(ClaimError<'i>);
 #[cfg(feature = "std")]
 ww_api::api_error!(ClaimErrorOwned);
+
+/// Why [Claims::give] failed.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq), ww_repr = unib32)]
+pub enum GiveError<'i> {
+    /// The hub doesn't hold the device open
+    NotOpen,
+    /// Other programs use the device through the hub: moving it would cut them off
+    InUse {
+        clients: RefVec<'i, ClientEntry<'i>>,
+    },
+    /// Another program holds a claim on the device
+    Claimed { claim: ClaimEntry<'i> },
+}
+
+ww_api::api_error!(GiveError<'i>);
+#[cfg(feature = "std")]
+ww_api::api_error!(GiveErrorOwned);
 
 /// Why [Claims::release] failed.
 #[derive_shrink_wrap(

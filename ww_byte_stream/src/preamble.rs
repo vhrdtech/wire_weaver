@@ -317,6 +317,11 @@ impl Preamble {
 /// [Status::Lent].
 pub const DISCONNECT_LENT: u8 = 1;
 
+/// `DisconnectReason::Other(DISCONNECT_MOVED)`: the hub closes a device's tunnels with it when the program behind them
+/// moves the device into its own process (`ww_hub_api::Claims::give`, CLT-97). The hub has closed the device by
+/// then, so the program opens it directly at once.
+pub const DISCONNECT_MOVED: u8 = 2;
+
 /// The hub's answer to a [Preamble].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Status {

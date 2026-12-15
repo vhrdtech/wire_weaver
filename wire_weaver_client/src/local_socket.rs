@@ -5,7 +5,7 @@
 //! A byte stream like any other (`byte_stream`): the connection starts with the preamble naming the device,
 //! the hub or a service, then carries length-prefixed [ww_link] messages.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::bail;
 use tokio::sync::mpsc;
@@ -80,6 +80,18 @@ pub(crate) async fn try_connect(
     let mut tunnel = open(&path, target).await.map_err(OpenError::into_error)?;
     tunnel.claim = claim;
     started(cmd_rx, &path.display().to_string(), tunnel, via_hub)
+}
+
+/// The key the hub and the holders registry name the config's device on a local socket by, when this program can
+/// open it itself: a simulated USB device or an `ipc_exclusive` one. `None` for a device more hosts may share, and for
+/// one reached only through the hub by its key.
+pub(crate) fn hub_key(c: &ValidatedConfig) -> Option<String> {
+    c.pieces.iter().rev().find_map(|p| match p {
+        ConfigPiece::UsbSimPath { path } => Some(Some(crate::usb_sim::key_for(Path::new(path)))),
+        ConfigPiece::IpcPath { path } => Some(c.ipc_exclusive.then(|| format!("ipc:{path}"))),
+        ConfigPiece::HubDevice { .. } | ConfigPiece::HubApi { .. } => Some(None),
+        _ => None,
+    })?
 }
 
 /// Starts the event loop for an opened tunnel.

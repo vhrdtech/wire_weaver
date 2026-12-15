@@ -109,6 +109,25 @@ impl ClientMeta {
         self.instance_id
     }
 
+    /// The meta `resolved` came from, with its instance id: a second connection of the same client shows up as it.
+    #[cfg_attr(
+        not(feature = "hub"),
+        expect(dead_code, reason = "only connections to the ww hub take it")
+    )]
+    pub(crate) fn from_resolved(resolved: &ClientMetaOwned) -> Self {
+        ClientMeta {
+            program: Some(resolved.program.clone()),
+            app_version: Some(resolved.app_version.clone()),
+            label: Some(resolved.label.clone()),
+            kind: Some(resolved.kind),
+            purpose: resolved.purpose.clone(),
+            user: Some(resolved.user.clone()),
+            host: Some(resolved.host.clone()),
+            pid: Some(resolved.pid),
+            instance_id: resolved.instance_id,
+        }
+    }
+
     /// The meta to send: set fields as they are, the rest detected (once per process), all cut to
     /// [MAX_NAME_BYTES] and friends.
     pub fn resolve(&self) -> ClientMetaOwned {

@@ -15142,11 +15142,19 @@ not an <code>AttemptFailed</code>; the new one comes as <code>Connecting { attem
 <td><code>GaveUp { error }</code></td>
 <td>no more attempts</td>
 </tr>
+<tr>
+<td><code>RouteChanged { route }</code></td>
+<td>the link goes another way now, <code>Route::Direct</code> or <code>Route::Hub</code> (a live handover, or a reconnect that took another way)</td>
+</tr>
 </tbody>
 </table>
 <p><code>Commander::connection_state()</code> is a <code>watch</code> of where the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> is now. It suits an app that shows the
 state rather than following every change, and it can't miss the first ones. The state is
-<code>ConnectionState::Connecting { attempt }</code>, <code>Connected { address }</code> or <code>Disconnected</code> (not trying).</p>
+<code>ConnectionState::Connecting { attempt }</code>, <code>Connected { address, route }</code> or <code>Disconnected</code> (not trying). <code>route</code> says
+whether this program holds the device (<code>Route::Direct</code>) or reaches it through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> (<code>Route::Hub</code>).
+<code>Commander::move_to_hub()</code> and <code>Commander::move_to_direct()</code> change it on request, as
+<a href="../../advanced/hub_handover/#moving-a-device-to-the-hub">moving a device to the hub</a> and
+<a href="../../advanced/hub_handover/#moving-a-device-back-into-the-program">moving a device back into the program</a> describe.</p>
 <h2 id="the-devices-api">The device's API<a class="headerlink" href="#the-devices-api" title="Permanent link">&para;</a></h2>
 <p>Until the first connect, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> assumes the device runs the client's own API. A client that speaks several
 <a aria-describedby="vz-card-term-wire-line-4335fe" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-line-4335fe" href="/glossary/#term-wire-line">wire lines</a> (<a href="../../evolution/multi_line_host/">EVO-28</a>) assumes its first one. The first connect learns
@@ -15296,7 +15304,7 @@ everything. A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

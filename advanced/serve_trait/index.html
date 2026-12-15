@@ -6276,6 +6276,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#batched-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Batched streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-serve_trait-sets" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14800,6 +14811,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#batched-streams" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Batched streams
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-serve_trait-sets" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15229,11 +15251,70 @@ to the service, and it implements <code>ServesSinks</code> besides <code>Serves<
 <li><strong>A new session.</strong> The host's next open ends the previous source and calls the function again. A plain sink also
   starts again at its first write after a close.</li>
 </ul>
+<h2 id="batched-streams">Batched streams<a class="headerlink" href="#batched-streams" title="Permanent link">&para;</a></h2>
+<p>A batched stream is in the trait as its items, one at a time (<a href="../in_process/">The same API in process</a>). The
+generated handlers pack them into batches, as a device's batcher does, and send each batch as one event. A batch
+goes out when it is full, when its first item is as old as the max age the host asked for, before a gap in the
+positions, and when the items end. The host's ask is clamped to what the server allows. The server sets both
+limits in <code>Serves::batch_limits</code>, which returns <code>BatchLimits::DEFAULT</code> unless it is overridden:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Serves</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Server</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">type</span><span class="w"> </span><span class="nc">Service</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalBatched</span><span class="p">;</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">type</span><span class="w"> </span><span class="nc">Pumps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Pumps</span><span class="p">;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">service</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">LocalBatched</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">batched</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pumps</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Pumps</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">pumps</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">batch_limits</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">BatchLimits</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">limits</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Items that come less than the max age apart go out together, sent when the first of them is as old as the max age:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="cp">#[tokio::test(start_paused = true)]</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">items_under_max_age_apart_come_as_one_batch_sealed_by_its_age</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">batched</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LocalBatched</span><span class="p">::</span><span class="nf">default</span><span class="p">());</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="n">_stop</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">served</span><span class="p">(</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="s">&quot;serve_trait/batched_age&quot;</span><span class="p">,</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="n">batched</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">        </span><span class="nc">BatchLimits</span><span class="p">::</span><span class="no">DEFAULT</span><span class="p">,</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="p">)</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Batched</span><span class="p">::</span><span class="nf">plain</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="nf">cx</span><span class="p">()).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;opened&quot;</span><span class="p">);</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Instant</span><span class="p">::</span><span class="nf">now</span><span class="p">();</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="c1">// 0, 30, 60 and 90 ms after the open</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">4</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">            </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="nf">sleep</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="mi">30</span><span class="p">)).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">        </span><span class="n">batched</span><span class="p">.</span><span class="nf">push_sample</span><span class="p">(</span><span class="nf">us</span><span class="p">(</span><span class="mi">1_000</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">30_000</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span><span class="p">),</span><span class="w"> </span><span class="kt">i32</span><span class="p">::</span><span class="nf">try_from</span><span class="p">(</span><span class="n">i</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;small&quot;</span><span class="p">));</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">4</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">at</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">next_at</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">items</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">            </span><span class="n">item</span><span class="p">,</span>
+</span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">            </span><span class="nc">Timed</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="w">                </span><span class="nf">us</span><span class="p">(</span><span class="mi">1_000</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">30_000</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span><span class="p">),</span>
+</span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w">                </span><span class="nf">sample</span><span class="p">(</span><span class="kt">i32</span><span class="p">::</span><span class="nf">try_from</span><span class="p">(</span><span class="n">i</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;small&quot;</span><span class="p">))</span>
+</span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w">            </span><span class="p">),</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w">            </span><span class="s">&quot;item {i}&quot;</span>
+</span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">        </span><span class="p">);</span>
+</span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">        </span><span class="c1">// all in the batch the first item opened, sent when it got as old as the max age</span>
+</span><span id="__span-5-30"><a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">at</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="no">MAX_AGE</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;item {i} came at the batch&#39;s age&quot;</span><span class="p">);</span>
+</span><span id="__span-5-31"><a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-32"><a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A request by path gives a batched stream's items one by one, whether it reaches the trait or a device. Each timed
+item is the bytes of its <code>Timed</code> value, the time with the value.</p>
 <h2 id="what-serve_trait-sets">What <code>serve_trait</code> sets<a class="headerlink" href="#what-serve_trait-sets" title="Permanent link">&para;</a></h2>
 <p><code>serve_trait</code> sets the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>' shape itself: <code>use_async = true</code>, <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">owned</a> arguments (<code>no_alloc = false</code>), calls and
 reads shared (<code>receiver_model = "_=shared"</code>), immediate <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">methods</a>, and getters and setters. Leave out those arguments.</p>
-<p>Items the trait leaves out (<a href="../in_process/#what-the-trait-leaves-out">What the trait leaves out</a>) and batched streams
-(CLT-89) are handlers written by hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
+<p>Items the trait leaves out (<a href="../in_process/#what-the-trait-leaves-out">What the trait leaves out</a>) are handlers written
+by hand beside the generated ones, in another <code>impl DoorLockServer</code> block. <code>ww api scaffold --alloc --use-async
 --receiver-model "_=shared"</code> prints their signatures. A <a aria-describedby="vz-card-term-mount-72c584" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-72c584" href="/glossary/#term-mount">mount</a> slot's handlers, <code>get_&lt;slot&gt;_presence</code> and
 <code>&lt;slot&gt;_request</code>, are written by hand too (<a href="../in_process_levels/#mount-slots">Mount slots</a>). Firmware keeps its hand-written handlers, since the trait's
 owned types and boxed futures don't fit it.</p>
@@ -15335,7 +15416,7 @@ owned types and boxed futures don't fit it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

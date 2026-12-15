@@ -14991,8 +14991,9 @@ The program can let its user choose one and connect again with <code>ClientConfi
 <p>Filters can be combined: <code>--api blinky_api@^0.1</code> (name with an optional SemVer requirement), <code>--label &lt;label&gt;</code>,
 <code>--product &lt;substring&gt;</code>, <code>--serial &lt;substring&gt;</code>, <code>--usb-path 003-1</code>, ... <code>--all</code> also lists devices without an API
 id, and <code>--plain</code> prints one line per device for scripts. See <a href="../../advanced/choosing_a_device/">Choosing a device</a> for all
-filters, and <a href="../../advanced/ww_toml/">A project's <code>ww.toml</code></a> for keeping the selection. From code, <code>wire_weaver_client::list_usb_devices()</code> gives the same
-list.</p>
+filters, and <a href="../../advanced/ww_toml/">A project's <code>ww.toml</code></a> for keeping the selection. From code, <code>DeviceList</code> gives the same
+list (<a href="../../advanced/hub_sharing/#every-device-in-one-list">Every device in one list</a>), and
+<code>wire_weaver_client::list_usb_devices()</code> the USB devices alone.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_usb_embassy</code> (in the <code>mcu/</code> workspace) puts the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on top of any
 <a href="https://docs.rs/embassy-usb">embassy-usb</a> driver. <code>usb_init()</code> returns the USB device to run and the server, each
@@ -15147,7 +15148,7 @@ reconnection.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

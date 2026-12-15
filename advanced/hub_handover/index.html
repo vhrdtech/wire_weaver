@@ -8654,6 +8654,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#moving-a-device-to-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a device to the hub
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-a-device-back-into-the-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a device back into the program
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#version-skew" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14787,6 +14809,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#moving-a-device-to-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a device to the hub
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-a-device-back-into-the-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving a device back into the program
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#version-skew" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15036,6 +15080,10 @@ by <code>connect()</code> or by <code>hub_device</code>, connects again by itsel
 <td>this program handed a device it held directly to the hub</td>
 </tr>
 <tr>
+<td><code>MovedFromHub</code></td>
+<td>this program moved the device from the hub into its own process</td>
+</tr>
+<tr>
 <td><code>Disconnect(reason)</code></td>
 <td>the hub or the device ended the link for another reason</td>
 </tr>
@@ -15077,7 +15125,8 @@ USB board it was 9.7 ms median, and every call in flight or made during the paus
 <p>On Linux, a direct holder asked to hand its USB device to the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> hands over its live link instead of closing it.
 The hub goes on with the same link, and the device sees no reconnect: no new link setup, no <code>Disconnect</code>. The holder
 goes on through a tunnel to the hub with the same seqs. Its calls in flight are answered once and its
-<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> go on. The program sees no <code>ConnectionEvent</code> at all, only a pause of a few milliseconds.</p>
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> go on. The program sees a pause of a few milliseconds and one <code>ConnectionEvent::RouteChanged {
+route: Route::Hub }</code>, with no <code>Disconnected</code> or <code>Reconnected</code>; <code>ConnectionState::Connected</code> names the new route.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-labelledby="handover-title handover-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="handover-title">A live link handed from a direct holder to the hub</title>
@@ -15176,7 +15225,50 @@ holder's environment, the handover is the release and reopen above.</p>
 </tbody>
 </table>
 <p>On a full-speed USB board with 20 calls in flight all the time, a live handover took 16.7 ms median. No call failed,
-and the holder saw no <code>ConnectionEvent</code>. The same board by release and reopen lost 104 to 2068 calls per run.</p>
+and the holder saw no <code>Disconnected</code> or <code>Reconnected</code>. The same board by release and reopen lost 104 to 2068 calls per run.</p>
+<h2 id="moving-a-device-to-the-hub">Moving a device to the hub<a class="headerlink" href="#moving-a-device-to-the-hub" title="Permanent link">&para;</a></h2>
+<p>A program can hand the device it holds directly to the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> itself, without another program asking. A <abbr title="graphical user interface">GUI</abbr> does
+this when the user wants a command line tool next to it, for example. <code>Commander::move_to_hub()</code> starts the hub when
+none runs and hands the device over the same way: live where the device and the OS allow it, by release and reopen
+otherwise. The program keeps its client and its <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// calls in flight while the link goes over</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">pending</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[];</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">for</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">1</span><span class="o">..=</span><span class="mi">20</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="n">pending</span><span class="p">.</span><span class="nf">push</span><span class="p">((</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="p">.</span><span class="nf">add</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="mi">1000</span><span class="p">).</span><span class="nf">send</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">client</span><span class="p">.</span><span class="n">cmd</span><span class="p">.</span><span class="nf">move_to_hub</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p>The move needs no <code>ClientConfig::allow_handover</code>, since the program asks for it itself. It needs a connection that can
+reconnect through the hub: one made with <code>connect()</code>, not <code>connect_blocking()</code>. It works with <code>HubMode::Direct</code> too:
+that mode decides how the program connects, not where it may move its device later.</p>
+<p>The call returns once the link goes through the hub, and at once when it does already. A live move shows one
+<code>RouteChanged { route: Route::Hub }</code> event, and its calls in flight are answered. A move by release and reopen shows
+<code>Disconnected { reason: GapReason::HandedToHub }</code>, <code>Reconnected</code> and <code>RouteChanged</code>, and its calls in flight fail with
+<code>Error::Disconnected</code>. When the hub doesn't take the device, the call fails with <code>MoveError::Stayed</code> and the program
+goes on holding it directly.</p>
+<h2 id="moving-a-device-back-into-the-program">Moving a device back into the program<a class="headerlink" href="#moving-a-device-back-into-the-program" title="Permanent link">&para;</a></h2>
+<p>The reverse move takes a device that the program reaches through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> into its own process. A <abbr title="graphical user interface">GUI</abbr> does this
+when the user closed the tools that used the device next to it, for example. <code>Commander::move_to_direct()</code> asks the hub
+to give the device to the program:</p>
+<ol>
+<li>The hub refuses when another program has a tunnel to the device, and names those programs. The device stays in the
+   hub.</li>
+<li>It takes a lent <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> on the device, so that no other program opens the device through the hub during the move.</li>
+<li>It closes the device, then ends the program's tunnel with the reason "moved".</li>
+<li>The program's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> opens the device directly and resumes its <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, as after a reconnect.</li>
+<li>The call returns once the link goes directly to the device, and releases the claim.</li>
+</ol>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">client</span><span class="p">.</span><span class="n">cmd</span><span class="p">.</span><span class="nf">move_to_direct</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p>The program sees <code>Disconnected { reason: GapReason::MovedFromHub }</code>, <code>Reconnected</code>, and <code>RouteChanged { route:
+Route::Direct }</code>, and its calls in flight fail with <code>Error::Disconnected</code>. The call returns at once when the link goes
+directly already. A move that another program blocks fails with <code>MoveError::InUse</code>, and the program goes on through the
+hub:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>other programs use the device through the ww hub: other pid 4711 (Cli)
+</span></code></pre></div>
+<p>The move needs a connection that can open the device itself: a USB device, a simulated one, or an exclusive device on a
+<a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>. A connection made with <code>ClientConfig::hub_device(key)</code> names the device only by its hub key, so it
+can't move the device back.</p>
 <h2 id="version-skew">Version skew<a class="headerlink" href="#version-skew" title="Permanent link">&para;</a></h2>
 <p>Programs on one PC are built at different times, with different WireWeaver releases, and share one <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>. Three
 layers keep that working, each under the <a href="../../evolution/crate_layers/#the-hub-and-version-skew">evolution rules</a>:</p>
@@ -15193,9 +15285,9 @@ layers keep that working, each under the <a href="../../evolution/crate_layers/#
 </ol>
 <p>A hub that doesn't serve a program's versions answers status 4. The program's <code>connect()</code> fails with
 <code>Error::HubRefused</code>, naming both sides and what to do:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>…/hub.sock: the ww hub 0.6.0 doesn&#39;t serve this program&#39;s ww_link 0.5.0 and ww_client_server 0.2.0: rebuild this
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>program with WireWeaver 0.6.0 or newer (it is built with 0.5.0), or stop the hub (`ww hub stop`) and connect directly
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>with WW_HUB=off while it is stopped (ww hub 0.6.0)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>…/hub.sock: the ww hub 0.6.0 doesn&#39;t serve this program&#39;s ww_link 0.5.0 and ww_client_server 0.2.0: rebuild this
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>program with WireWeaver 0.6.0 or newer (it is built with 0.5.0), or stop the hub (`ww hub stop`) and connect directly
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>with WW_HUB=off while it is stopped (ww hub 0.6.0)
 </span></code></pre></div>
 <p>The program doesn't fall back to opening the device directly then: the hub holds it, so the open would only find it
 busy.</p>
@@ -15219,7 +15311,7 @@ third hub. A hub that can't hand over answers <code>Unimplemented</code>: the ne
   isn't WireWeaver.</li>
 <li><a href="../hub_captures/">Captures and who holds a device</a>: the lock files a holder writes, and who connects.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-handover-ebaa26" role="tooltip"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-handover-ebaa26" role="tooltip"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-device-key-8fb874" role="tooltip"><strong>device key</strong>: The string the hub and the lock files name a device by, such as <code>usb:c0de:cafe:&lt;serial&gt;</code> or <code>ipc:&lt;socket path&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-backoff-bdd533" role="tooltip"><strong>backoff</strong>: The wait between two connection attempts, doubled after each failure up to a limit, so that a long outage doesn't flood the network.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-line-4335fe" role="tooltip"><strong>wire line</strong>: A series of API versions that can talk to each other; a breaking change starts a new line, and a host may speak several.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-client-meta-0b6b3f" role="tooltip"><strong>client meta</strong>: What a client says about itself in link setup: program, kind, pid, user, host, purpose and an instance id; for people, never a permission.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div></div>
 
 
 
@@ -15312,7 +15404,7 @@ third hub. A hub that can't hand over answers <code>Unimplemented</code>: the ne
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

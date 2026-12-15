@@ -14910,11 +14910,16 @@ connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:</p
 </ul>
 <p>Only the devices that fit the <a href="../../../advanced/choosing_a_device/#the-filters">device selection</a> are shown, so
 <code>ww list</code> is also the way to check what a set of filters, or a <code>ww.toml</code>, selects. When some of the filters come from
-<code>ww.toml</code>, a note on standard error says so. While a <a href="../hub/">ww hub</a> runs, the command asks it instead of USB.</p>
+<code>ww.toml</code>, a note on standard error says so.</p>
+<p>While a <a href="../hub/">ww hub</a> runs, the command asks it first and then adds the devices that the hub doesn't see. A
+<code>STATE</code> column appears when a device isn't free: open in the hub, held by a program, or lent. <code>--direct</code> leaves the
+hub out. A program gets the same list from code, see
+<a href="../../../advanced/hub_sharing/#every-device-in-one-list">Every device in one list</a>.</p>
 <p><code>--plain</code> prints one device per line with <code>key=value</code> fields and no table:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">list</span> <span class="na">--plain</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>usb <span class="m">003</span>-<span class="m">1</span> c0de:cafe <span class="s">&quot;VHRD&quot;</span> <span class="s">&quot;WireWeaver Generic&quot;</span> serial=<span class="m">09000</span>F000251313438333634 api=<span class="nn">all_gpio_api</span><span class="p">@</span><span class="m">0.1.0</span> hash=<span class="mh">5ff989a95162d4d7</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>usb <span class="m">003</span>-<span class="m">1</span> c0de:cafe <span class="s">&quot;VHRD&quot;</span> <span class="s">&quot;WireWeaver Generic&quot;</span> serial=<span class="m">09000</span>F000251313438333634 api=<span class="nn">all_gpio_api</span><span class="p">@</span><span class="m">0.1.0</span> hash=<span class="mh">5ff989a95162d4d7</span> via=both state=<span class="s">&quot;open (hub)&quot;</span>
 </span></code></pre></div>
+<p><code>via</code> tells how the device is reached (<code>hub</code>, <code>direct</code>, or <code>both</code>), and <code>state</code> is the <code>STATE</code> column's text.</p>
 <p><code>--probes</code> lists the <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probes</a> for <a href="../../../advanced/other_connections/#through-a-debug-probe"><code>--rtt</code></a>, with the
 program that holds each one:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">list</span> <span class="na">--probes</span>
@@ -14937,7 +14942,7 @@ it.</p>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>          One device per line, without table formatting
 </span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>      --direct
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>          Enumerate USB here even when a hub runs (which lists from its own cache and shows who holds what)
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>          Only what this PC finds itself (USB, holders&#39; lock files), without asking a running hub
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>
 </span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>      --probes
 </span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>          List debug probes for --rtt (also when --rtt is given), with who holds each
@@ -14980,7 +14985,7 @@ example, with the doc comments left out, looks like this:</p>
 </span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
 </span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="m">10</span> resources, <span class="m">1</span> traits, <span class="m">12</span> types, <span class="m">8124</span> bytes full, <span class="m">301</span> bytes sent
 </span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.1.1</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>api hash: <span class="mh">a44fdfa83a3be2c1</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>api hash: <span class="mh">a4dd2d7b20438463</span>
 </span></code></pre></div>
 <p>In a tree, <code>impl name[]: crate::Trait</code> is a nested trait, and <code>[]</code> marks an array of them. A property shows its access
 (<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether it is observable. A <code>stream</code> runs from the device to the host, and a <code>sink</code>
@@ -15177,7 +15182,7 @@ method's <code>Err</code> is printed as an error, with exit code 1:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

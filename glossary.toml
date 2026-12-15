@@ -774,6 +774,12 @@ short = "The wire format of WireWeaver: dense down to single bits, readable with
 chapter = "../basic/types_on_the_wire/"
 
 [[term]]
+name = "short name"
+forms = ["short names"]
+short = "A short word for a device's product, such as `pw`, declared with `#[ww_api_root(short_name = \"pw\")]`; applications name devices from it with a number, `pw0`, `pw1`."
+chapter = "../api/traits/#the-devices-short-name"
+
+[[term]]
 name = "sideband"
 short = "A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals."
 chapter = "../nomicon/sideband/"

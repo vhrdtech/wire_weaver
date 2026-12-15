@@ -4487,6 +4487,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-devices-short-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The device's short name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-rustdoc" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14832,6 +14843,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-devices-short-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The device's short name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#in-rustdoc" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15155,22 +15177,41 @@ dependency's source (<code>wire_weaver_core::load_dep</code>, <code>dependency_d
 place</a> has the rules.</p>
 <p>Structs, enums and unit markers take <code>#[moved_from(old_crate::path::Name)]</code> too, naming the crate and path a type had
 before it moved or was renamed (<a href="../../evolution/rules_api/#moving-or-renaming-a-type">Moving or renaming a type</a>).</p>
+<h2 id="the-devices-short-name">The device's short name<a class="headerlink" href="#the-devices-short-name" title="Permanent link">&para;</a></h2>
+<p>An application that lists devices of one product names them with a short word and a number: <code>pw0</code> and <code>pw1</code> for two
+Portwright boards. The API root declares that word, the device's short name, so every host uses the same one:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// A port switch.</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="cp">#[ww_api_root(short_name = </span><span class="s">&quot;pw&quot;</span><span class="cp">)]</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Portwright</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="sd">/// Blinks the switch&#39;s LED once, to find it on the bench.</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">identify</span><span class="p">();</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A short name has 1 to 16 characters. It uses lower-case letters and digits only and starts with a letter, so <code>pw0</code>
+reads as the name and a number. A name such as <code>p-w</code>, <code>pw_2</code>, or <code>PW</code> is a compile error. The short name is optional,
+and an application without one falls back to the product's name.</p>
+<p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> reads the short name from the device's introspection data (<code>ApiBundle::short_name</code>). A USB device also
+carries it in its API id, so a host knows it before opening the device (<a href="../../advanced/usb_inside/#the-devices-identity-in-strings">The device's identity in
+strings</a>). The hub's device list passes it on in
+<code>DeviceEntry::short_name</code>. The short name is not part of the wire, and declaring, changing, or removing it is
+compatible.</p>
 <h2 id="in-rustdoc">In rustdoc<a class="headerlink" href="#in-rustdoc" title="Permanent link">&para;</a></h2>
 <p><code>#[ww_trait]</code> and <code>#[ww_api_root]</code> turn the trait into a Rust trait of the same name and visibility. It holds every
 resource and its doc comment, so an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>'s documentation on docs.rs or from <code>cargo doc</code> shows the whole API.
 <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">Methods</a> keep their signature. The other <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resources</a> become functions that return a marker type from
 <code>ww_api::api_doc</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Uart</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">rx</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Stream</span><span class="o">&lt;</span><span class="nc">RxChunk</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// stream!(rx: RxChunk&lt;&#39;i&gt;);</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">tx</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Sink</span><span class="o">&lt;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="p">;</span><span class="w">                            </span><span class="c1">// sink!(tx: [u8]);</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="nc">UartConfig</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">UartConfig</span><span class="p">,</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Bank</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pin</span><span class="p">(</span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="nc">UNib32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Pin</span><span class="p">;</span><span class="w">                </span><span class="c1">// ww_impl!(pin[]: Pin);</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">}</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Pin</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pull</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Property</span><span class="o">&lt;</span><span class="nc">Pull</span><span class="p">,</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// property!(rw pull: Pull, Error);</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Uart</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">rx</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Stream</span><span class="o">&lt;</span><span class="nc">RxChunk</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// stream!(rx: RxChunk&lt;&#39;i&gt;);</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">tx</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Sink</span><span class="o">&lt;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="p">;</span><span class="w">                            </span><span class="c1">// sink!(tx: [u8]);</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="nc">UartConfig</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">UartConfig</span><span class="p">,</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">}</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Bank</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pin</span><span class="p">(</span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="nc">UNib32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Pin</span><span class="p">;</span><span class="w">                </span><span class="c1">// ww_impl!(pin[]: Pin);</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p">}</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Pin</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">pull</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Property</span><span class="o">&lt;</span><span class="nc">Pull</span><span class="p">,</span><span class="w"> </span><span class="nc">Error</span><span class="o">&gt;</span><span class="p">;</span><span class="w">               </span><span class="c1">// property!(rw pull: Pull, Error);</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The macro adds the access mode, <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> index, flow control, <code>#[since]</code> and <code>#[moved_from]</code> as the last paragraph of
 each resource's docs. <code>reserved!</code> doesn't show up. Nothing implements the trait, since <code>ww_codegen!</code> generates the
@@ -15276,7 +15317,7 @@ be <code>pub</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797277464">wire_weaver 0.9.1 · 75ad880 · built 2026-12-14 19:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797325985">wire_weaver 0.9.1 · 01cea17 · built 2026-12-15 09:13 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

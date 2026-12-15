@@ -2766,6 +2766,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
+- 🐛 **TEST-41 Live handover tests fail calls under load** — `tests/hub_reconnect` `live_handover.rs`
+  `a_holder_hands_its_live_link_to_the_hub` failed 2 of 3 runs at load average 18: the hub took 1.1-3.1 s to
+  start, and meanwhile 11-16 of the holder's `add` calls ended in `Err(Timeout)`, before the handover itself (21
+  requests in flight, done in 29-40 ms). `the_hub_dying_in_the_commit_leaves_the_holder_going_on` and
+  `answers_waiting_in_the_device_reach_the_holder` failed the same way in a parallel run; all pass 8/8 at load 14.
+  The outcome depends on the wall clock. Done means finding what stalls the holder's calls while the hub starts, and
+  the tests passing under `--stress-count` with the CPU loaded.
 - 📋 **TEST-38 Shape cases of a `Series`** — A `Series<T>` field is written as columns with their own layout, so the
   shape table of TEST-37 doesn't cover it. It carries a gap in `FIELD_KIND_GAPS`. Done means shape cases of its own:
   empty, one and many items; aligned and mid-byte; last and followed by a bool.

@@ -278,6 +278,7 @@ mod tests {
             serial: "0B135A01".into(),
             api: None,
             api_hash: None,
+            short_name: None,
             label: Some("left\u{202e}bench".into()),
             state: DeviceStateOwned::Present,
             tunnels: 0,

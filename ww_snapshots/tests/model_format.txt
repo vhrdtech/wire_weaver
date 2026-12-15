@@ -1,4 +1,4 @@
-ww_self model format 0.13.0
+ww_self model format 0.14.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -95,6 +95,12 @@ ApiBundleOwned: Struct(
                 TypeName(
                     "TypeOwned",
                 ),
+            ),
+        },
+        Named {
+            name: "short_name",
+            value: Option(
+                Str,
             ),
         },
     ],

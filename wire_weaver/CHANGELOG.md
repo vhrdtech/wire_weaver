@@ -2,11 +2,13 @@
 
 ### Breaking
 
+- `api_id::encoded_len` and `encode` take the short name; `ApiId` has a `short_name` field (API-81).
 - `PathOp::Resume` and `PathAnswer::Positioned` are new variants: add arms to exhaustive matches (CLT-88).
 - `call::CallError::Common` holds a `CommonCall`; `call::Error::common` takes `impl Into<CommonCall>` (CLT-93).
 
 ### Features
 
+- `api_id_string!` takes an optional short name; `api_id::parse` reads `n=` and drops a name breaking the rules (API-81).
 - `PathOp::Open` opens counted and reliable streams with positions; `PathOp::Resume`, `SlotView::resume` continue them (CLT-88).
 - `PathAnswer::into_positioned`, `Positioned::try_map`: the positioned items of an answer, and their values converted (CLT-88).
 - Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).

@@ -147,6 +147,15 @@ pub(crate) fn get_wire_attr(
     Ok(get_root_args(attrs, current_crate)?.wire)
 }
 
+/// `short_name = "pw"` of `#[ww_api_root(short_name = "pw")]` (API-81): `None` when the trait has no `#[ww_api_root]`
+/// or no `short_name`.
+pub(crate) fn get_short_name_attr(
+    attrs: &[Attribute],
+    current_crate: &CrateContext,
+) -> Result<Option<String>> {
+    Ok(get_root_args(attrs, current_crate)?.short_name)
+}
+
 /// The arguments of `#[ww_api_root(..)]`, shared with the `ww_api_root` macro.
 #[derive(Default)]
 pub struct RootArgs {
@@ -155,18 +164,22 @@ pub struct RootArgs {
     /// `detail = Type`: the type of the typed details of the device's common errors (API-80), an evolvable
     /// (`Unsized`) enum or struct without a lifetime parameter.
     pub detail: Option<syn::Type>,
+    /// `short_name = "pw"`: the device's short product name (API-81), checked by [ww_self::short_name::check].
+    pub short_name: Option<String>,
 }
 
-const ROOT_ARGS: &str = "#[ww_api_root] takes `wire = \"w<line>.<revision>\"` (test crates) and `detail = Type` (API-80)";
+const ROOT_ARGS: &str = "#[ww_api_root] takes `wire = \"w<line>.<revision>\"` (test crates), `detail = Type` (API-80) \
+                         and `short_name = \"pw\"` (API-81)";
 
-/// Parses the arguments of `#[ww_api_root(wire = "w2.3", detail = Holder)]`; refuses a detail type with a lifetime
-/// (borrowed and owned forms of a detail are the same type).
+/// Parses the arguments of `#[ww_api_root(wire = "w2.3", detail = Holder, short_name = "pw")]`; refuses a detail type
+/// with a lifetime (borrowed and owned forms of a detail are the same type) and a text that is no short name.
 pub fn parse_root_args(tokens: proc_macro2::TokenStream) -> syn::Result<RootArgs> {
     if tokens.is_empty() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
-            "expected `wire = \"w<line>.<revision>\"` or `detail = Type`; outside tests the wire version lives in \
-             Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare `#[ww_api_root]` (EVO-31)",
+            "expected `wire = \"w<line>.<revision>\"`, `detail = Type` or `short_name = \"pw\"`; outside tests the \
+             wire version lives in Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare \
+             `#[ww_api_root]` (EVO-31)",
         ));
     }
     syn::parse::Parser::parse2(parse_root_args_inner, tokens)
@@ -204,7 +217,17 @@ fn parse_root_args_inner(input: ParseStream) -> syn::Result<RootArgs> {
                 }
                 args.detail = Some(ty);
             }
-            "wire" | "detail" => {
+            "short_name" if args.short_name.is_none() => {
+                let lit_str: syn::LitStr = input.parse().map_err(|e| {
+                    syn::Error::new(e.span(), "expected a string: `short_name = \"pw\"`")
+                })?;
+                let name = lit_str.value();
+                ww_self::short_name::check(&name).map_err(|e| {
+                    syn::Error::new_spanned(&lit_str, format!("short_name = \"{name}\": {e}"))
+                })?;
+                args.short_name = Some(name);
+            }
+            "wire" | "detail" | "short_name" => {
                 return Err(syn::Error::new_spanned(
                     &name,
                     format!("`{name}` given twice"),

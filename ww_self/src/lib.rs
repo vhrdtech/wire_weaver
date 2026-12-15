@@ -62,6 +62,7 @@ pub use series::{DecodedSeries, FieldsKind, SeriesColumn, VariantColumns};
 mod series_write;
 #[cfg(feature = "std")]
 pub use series_write::ENCODE_MAX_VALUES;
+pub mod short_name;
 #[cfg(feature = "std")]
 pub mod signature;
 #[cfg(feature = "std")]
@@ -94,7 +95,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 13, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 14, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -148,6 +149,11 @@ pub struct ApiBundle<'i> {
     /// declares none (only text details) and in a bundle made before.
     #[default = None]
     pub detail: Option<Type<'i>>,
+    /// The device's short product name (`#[ww_api_root(short_name = "pw")]`, API-81), lower-case letters and digits
+    /// ([short_name::check]): apps name devices from it with a number, `pw0`. `None` when the API declares none and
+    /// in a bundle made before.
+    #[default = None]
+    pub short_name: Option<&'i str>,
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.
     // pub toggle_doc_hash: ApiHash<'i>,
 }

@@ -209,6 +209,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `typed::<Holder>()`, and the checker treats declaring, changing and removing the type by its own rules. The
   dynamic client, `ww` and Python do too (CLT-93). Test pair `tests/common_detail_api`, `tests/common_detail`;
   [rules](docs/evolution/rules_api.md#the-common-error-detail-type).
+- ✅ **API-81 A device's short product name** — `#[ww_api_root(short_name = "pw")]` declares the word applications
+  name devices by (`pw0`, `pw1`): 1 to 16 of `a-z0-9`, a letter first, checked at compile time. Clients read it from
+  introspection (`ApiBundle::short_name`), hosts from the USB API id (`n=pw`, `ApiInfo::short_name`) and the hub's
+  `DeviceEntry::short_name`; the checker lists changes as compatible. Test pair `tests/short_name_api`,
+  `tests/short_name`; [docs](docs/api/traits.md#the-devices-short-name).
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
   names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the

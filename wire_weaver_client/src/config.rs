@@ -1756,6 +1756,7 @@ mod tests {
                 gid: gid.into(),
                 version: semver::Version::parse(version).unwrap(),
                 signature: ww_version::ApiHashOwned { hash: vec![] },
+                short_name: None,
             }),
             usb: Some(crate::UsbLocation {
                 bus_id: "1".into(),

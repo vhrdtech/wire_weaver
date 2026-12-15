@@ -8,6 +8,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use futures_lite::StreamExt;
 use tracing::debug;
+use wire_weaver_client::DeviceInfo;
 use wire_weaver_client::holders::{self, DeviceRef, Holder};
 use ww_hub_api::{DeviceEntryOwned, DeviceStateOwned, EventOwned, HolderOwned};
 
@@ -27,32 +28,9 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
         .unwrap_or_default();
     let mut entries = BTreeMap::new();
     for d in &usb {
-        let Some(loc) = &d.usb else { continue };
-        let serial = d.serials.first().map(String::as_str).unwrap_or("");
-        let key = holders::key_for(DeviceRef::Usb {
-            vid: loc.vid,
-            pid: loc.pid,
-            serial,
-            iface: None,
-        });
-        entries.insert(
-            key.clone(),
-            DeviceEntryOwned {
-                key,
-                product: d.product.clone(),
-                serial: serial.to_string(),
-                api: d.api.as_ref().map(|a| format!("{}@{}", a.gid, a.version)),
-                state: DeviceStateOwned::Present,
-                tunnels: 0,
-                location: Some(d.location.clone()),
-                label: Some(d.user_label.clone()).filter(|l| !l.is_empty()),
-                api_hash: d
-                    .api
-                    .as_ref()
-                    .filter(|a| !a.signature.hash.is_empty())
-                    .map(|a| a.signature.to_string()),
-            },
-        );
+        if let Some((key, entry)) = usb_entry(d) {
+            entries.insert(key, entry);
+        }
     }
     for (key, holder) in held {
         // a holder's key carries the interface number (`usb:..:<serial>:<iface>`), enumeration doesn't
@@ -79,6 +57,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         location: None,
                         label: None,
                         api_hash: None,
+                        short_name: None,
                     },
                 );
             }
@@ -109,6 +88,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         location: None,
                         label: None,
                         api_hash: None,
+                        short_name: None,
                     },
                 );
             }
@@ -143,12 +123,43 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         location: None,
                         label: None,
                         api_hash: None,
+                        short_name: None,
                     },
                 );
             }
         }
     }
     entries.into_values().collect()
+}
+
+/// The registry's entry of a USB device plugged in, not opened, by its key: what enumeration tells, with the API,
+/// its hash and short name from the WireWeaver interface string. `None` for a device without a USB location.
+fn usb_entry(d: &DeviceInfo) -> Option<(String, DeviceEntryOwned)> {
+    let loc = d.usb.as_ref()?;
+    let serial = d.serials.first().map(String::as_str).unwrap_or("");
+    let key = holders::key_for(DeviceRef::Usb {
+        vid: loc.vid,
+        pid: loc.pid,
+        serial,
+        iface: None,
+    });
+    let entry = DeviceEntryOwned {
+        key: key.clone(),
+        product: d.product.clone(),
+        serial: serial.to_string(),
+        api: d.api.as_ref().map(|a| format!("{}@{}", a.gid, a.version)),
+        state: DeviceStateOwned::Present,
+        tunnels: 0,
+        location: Some(d.location.clone()),
+        label: Some(d.user_label.clone()).filter(|l| !l.is_empty()),
+        api_hash: d
+            .api
+            .as_ref()
+            .filter(|a| !a.signature.hash.is_empty())
+            .map(|a| a.signature.to_string()),
+        short_name: d.api.as_ref().and_then(|a| a.short_name.clone()),
+    };
+    Some((key, entry))
 }
 
 pub(crate) fn holder_owned(h: &Holder) -> HolderOwned {
@@ -214,5 +225,43 @@ pub(crate) async fn watch(hub: Arc<Hub>) {
             }
         }
         known = now;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wire_weaver_client::{ApiInfo, UsbLocation};
+
+    /// A device's interface string names its short name (API-81): the registry's entry carries it, with the API and
+    /// its hash, and a device whose string has none has none.
+    #[test]
+    fn usb_entry_carries_the_short_name() {
+        let device = |api_id: &str| DeviceInfo {
+            location: "usb 3-1.2 c0de:cafe".into(),
+            manufacturer: "Acme".into(),
+            product: "Portwright".into(),
+            serials: vec!["0B135A01".into()],
+            user_label: String::new(),
+            api: wire_weaver::api_id::parse(api_id)
+                .as_ref()
+                .map(ApiInfo::from),
+            usb: Some(UsbLocation {
+                bus_id: "3".into(),
+                port_chain: vec![1, 2],
+                vid: 0xc0de,
+                pid: 0xcafe,
+            }),
+        };
+        let named = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw");
+        let (key, entry) = usb_entry(&named).unwrap();
+        assert_eq!(key, entry.key);
+        assert_eq!(entry.short_name.as_deref(), Some("pw"));
+        assert_eq!(entry.api.as_deref(), Some("portwright_api@0.2.0"));
+        assert_eq!(entry.api_hash.as_deref(), Some("042c28cc0c9da99b"));
+        assert_eq!(entry.product, "Portwright");
+
+        let unnamed = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b");
+        assert_eq!(usb_entry(&unnamed).unwrap().1.short_name, None);
     }
 }

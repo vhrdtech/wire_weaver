@@ -66,12 +66,17 @@ pub(crate) fn introspect(
     // at module level, so that tests and tools see the bytes too, also of a device that doesn't send them (a host
     // seeds its cache with them); flash holds them only where the arm uses them
     let tracked = track_files(&tracked);
+    // `n=<short name>` of the API root, API-81
+    let short_name = api_bundle
+        .short_name
+        .as_deref()
+        .map(|name| quote! { , #name });
     let api_hash = quote! {
         #tracked
         #bytes_consts
         #hash_consts
-        /// API identity string (`ww:<crate>@<version> h=<hash>`), see [wire_weaver::api_id].
-        pub const API_ID: &str = wire_weaver::api_id_string!(#crate_name::#full_gid, API_HASH_NO_DOCS);
+        /// API identity string (`ww:<crate>@<version> h=<hash>[ n=<short name>]`), see [wire_weaver::api_id].
+        pub const API_ID: &str = wire_weaver::api_id_string!(#crate_name::#full_gid, API_HASH_NO_DOCS #short_name);
 
         pub fn api_hash() -> wire_weaver::ww_version::ApiHashPair<'static> {
             use wire_weaver::ww_version::ApiHash;

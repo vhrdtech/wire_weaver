@@ -46,11 +46,13 @@ pub struct ApiInfo {
     pub version: Version,
     /// Truncated API hash without docs, empty if not reported.
     pub signature: ApiHashOwned,
+    /// The device's short product name (`pw`, API-81), `None` if the API declares none or the device doesn't say.
+    pub short_name: Option<String>,
 }
 
-impl ApiInfo {
-    #[cfg(feature = "usb")]
-    fn from_api_id(id: &wire_weaver::api_id::ApiId<'_>) -> Self {
+/// What an API identity string says ([wire_weaver::api_id]): a USB device's interface string.
+impl From<&wire_weaver::api_id::ApiId<'_>> for ApiInfo {
+    fn from(id: &wire_weaver::api_id::ApiId<'_>) -> Self {
         let v = &id.version;
         let version = Version {
             major: v.major.0 as u64,
@@ -71,6 +73,7 @@ impl ApiInfo {
             signature: ApiHashOwned {
                 hash: id.hash.map(|h| h.to_vec()).unwrap_or_default(),
             },
+            short_name: id.short_name.map(str::to_owned),
         }
     }
 }
@@ -89,6 +92,9 @@ impl std::fmt::Display for DeviceInfo {
             write!(f, " api={}@{}", api.gid, api.version)?;
             if !api.signature.hash.is_empty() {
                 write!(f, " hash={}", api.signature)?;
+            }
+            if let Some(short_name) = &api.short_name {
+                write!(f, " short={short_name}")?;
             }
         }
         if !self.user_label.is_empty() {
@@ -266,7 +272,7 @@ impl From<&nusb::DeviceInfo> for DeviceInfo {
                 .and_then(|id| id.label)
                 .unwrap_or_default()
                 .to_string(),
-            api: api_id.as_ref().map(ApiInfo::from_api_id),
+            api: api_id.as_ref().map(ApiInfo::from),
             usb: Some(usb),
         }
     }

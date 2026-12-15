@@ -2025,6 +2025,7 @@ dependencies = [
  "exact_units",
  "shrink_wrap",
  "ww_api 0.9.1",
+ "ww_self 0.3.0",
  "ww_trace_context",
  "ww_version",
 ]

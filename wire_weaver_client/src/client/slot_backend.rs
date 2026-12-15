@@ -2,9 +2,12 @@
 //! ([MountView]) are [MountBackend]s, so a local implementation fills its slot with a device or with what a device
 //! mounts. Requests by path go out as raw calls, reads, writes, stream opens and sinks of the Commander.
 
+use crate::client::dyn_positioned::EntryBytes;
 use crate::client::keyed::as_ref;
 use crate::client::positioned::Second;
-use crate::client::prepared_stream_open::{PreparedStreamOpen, RawOpenResult, StreamHandle};
+use crate::client::prepared_stream_open::{
+    PreparedStreamOpen, RawOpenResult, StreamHandle, StreamOpenResult,
+};
 use crate::client::sink::byte_units;
 use crate::{Commander, ConnectionState, Error, MountView, PositionedStream, Stream};
 use futures_lite::StreamExt;
@@ -176,13 +179,15 @@ async fn request(
             PathAnswer::Bytes(Vec::new())
         }
         PathOp::Open(args) => {
-            let (delivery, fallible) = match stream_at(cmd, path)? {
-                Some(at) => (at.positioned, at.fallible),
-                None => (None, false),
-            };
-            match delivery {
+            let mut stream = stream_at(cmd, path)?.unwrap_or(StreamAt {
+                positioned: None,
+                fallible: false,
+                entries: None,
+            });
+            let fallible = stream.fallible;
+            match stream.positioned {
                 None => {
-                    let open = cmd.prepare_stream_open(at, None, Ok(args));
+                    let open = stream.unbatched(cmd.prepare_stream_open(at, None, Ok(args)));
                     match open_raw::<Stream<TailBytesOwned>>(open, cx, fallible).await? {
                         Ok((opened, stream)) => PathAnswer::Stream {
                             opened,
@@ -196,7 +201,8 @@ async fn request(
                     }
                 }
                 Some(delivery) => {
-                    let open = cmd.prepare_stream_open(at, Some(delivery), Ok(args));
+                    let open =
+                        stream.unbatched(cmd.prepare_stream_open(at, Some(delivery), Ok(args)));
                     match open_raw(open, cx, fallible).await? {
                         Ok((opened, stream)) => positioned(opened, stream),
                         Err(refused) => PathAnswer::Bytes(refused),
@@ -205,13 +211,19 @@ async fn request(
             }
         }
         PathOp::Resume(cursor) => {
-            let Some(delivery) = stream_at(cmd, path)?.and_then(|at| at.positioned) else {
+            let Some((delivery, mut stream)) =
+                stream_at(cmd, path)?.and_then(|stream| Some((stream.positioned?, stream)))
+            else {
                 return Err(call::Error::unimplemented(format!(
                     "the item at the path {path:?} isn't known as a counted or reliable stream, so it isn't resumed"
                 )));
             };
-            let stream = cmd
-                .prepare_stream_resume::<TailBytesOwned, Second>(at, delivery, cursor.into())
+            let stream = stream
+                .unbatched(cmd.prepare_stream_resume::<TailBytesOwned, Second>(
+                    at,
+                    delivery,
+                    cursor.into(),
+                ))
                 .with_call_context(cx)
                 .call()
                 .await?;
@@ -298,10 +310,24 @@ struct StreamAt {
     positioned: Option<Delivery>,
     /// Its stream function returns a `Result`, whose `Err` leaves it closed.
     fallible: bool,
+    /// A batched stream's entries one by one (CLT-89), `None` for one that isn't batched.
+    entries: Option<EntryBytes>,
 }
 
-/// The stream at `path`; `None` when the API isn't known or has no stream there. A batched counted or reliable
-/// stream is refused: its events hold batches, not items.
+impl StreamAt {
+    /// `open` giving one item per entry of a batch when the stream is batched.
+    fn unbatched<R: StreamOpenResult, S: StreamHandle<Item = TailBytesOwned, Time = Second>>(
+        &mut self,
+        open: PreparedStreamOpen<R, S>,
+    ) -> PreparedStreamOpen<R, S> {
+        match self.entries.take() {
+            Some(entries) => open.batched(Box::new(entries)),
+            None => open,
+        }
+    }
+}
+
+/// The stream at `path`; `None` when the API isn't known or has no stream there.
 fn stream_at(cmd: &Commander, path: &[u32]) -> Result<Option<StreamAt>, call::Error> {
     let Some(api) = cmd.api() else {
         return Ok(None);
@@ -316,13 +342,8 @@ fn stream_at(cmd: &Commander, path: &[u32]) -> Result<Option<StreamAt>, call::Er
         Delivery::Plain => None,
         delivery @ (Delivery::Counted | Delivery::Reliable) => Some(delivery),
     };
-    if positioned.is_some() && stream.batched.is_some() {
-        // TODO(CLT-89): batched streams by path, item by item
-        return Err(call::Error::unimplemented(format!(
-            "`{}` is a batched stream, which a request by path doesn't open",
-            item.ident
-        )));
-    }
+    let entries = EntryBytes::new(api.clone(), &stream)
+        .map_err(|e| call::Error::internal(format!("`{}`: {e}", item.ident)))?;
     let fallible = matches!(
         stream.return_ty.map(|ty| ty.get_in_line(&api)),
         Some(Ok(TypeOwned::Result { .. }))
@@ -330,5 +351,6 @@ fn stream_at(cmd: &Commander, path: &[u32]) -> Result<Option<StreamAt>, call::Er
     Ok(Some(StreamAt {
         positioned,
         fallible,
+        entries,
     }))
 }

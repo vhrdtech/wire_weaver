@@ -6,8 +6,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-use ww_self::{ApiBundleOwned, Batching, FieldsOwned, FieldsValueOwned, TypeOwned, ValueOwned};
+use ww_self::{
+    ApiBundleOwned, Batching, FieldsOwned, FieldsValueOwned, NumericBaseType, StreamFnRef,
+    TypeOwned, ValueOwned,
+};
+use ww_si::ww_numeric::{NumericAnyTypeOwned, NumericValue};
 
+use crate::client::batch::Unpack;
 use crate::client::device_time::DeviceTime;
 use crate::client::dynamic::decode_item;
 use crate::{
@@ -159,6 +164,124 @@ impl DynBatching {
                 })
             })
             .collect()
+    }
+}
+
+/// The entries of a batched stream's events one by one as bytes (CLT-89): each `T` untimed, or for a timed stream its
+/// `Timed<T, Tm::Full>` with the time unwrapped, the bytes a local trait's item has. What a request by path gives.
+pub(crate) struct EntryBytes {
+    api: Arc<ApiBundleOwned>,
+    batching: DynBatching,
+    /// `T`, or `Timed<T, u64>`: the full time point is its `u64` count in `Tm`'s step.
+    entry_ty: TypeOwned,
+}
+
+impl EntryBytes {
+    /// The entries of `stream`'s batches, `None` when it isn't batched.
+    pub(crate) fn new(
+        api: Arc<ApiBundleOwned>,
+        stream: &StreamFnRef<'_>,
+    ) -> Result<Option<Self>, Error> {
+        let other = |e: anyhow::Error| Error::Other(format!("batched stream: {e:#}"));
+        let Some(batching) =
+            DynBatching::new(stream.batched, stream.wire_item_ty().map_err(other)?, &api)?
+        else {
+            return Ok(None);
+        };
+        let batch_item_ty = match stream.batch_item_ty {
+            Some(ty) => Some(ty.get_in_line(&api).map_err(other)?),
+            None => None,
+        };
+        let full = TypeOwned::NumericAny(NumericAnyTypeOwned::Base(NumericBaseType::U64));
+        let entry_ty = match (&batching.second_ty, batch_item_ty) {
+            (None, _) => stream.ty.clone(),
+            (Some(_), Some(TypeOwned::Struct(timed))) => {
+                let mut timed = timed.clone();
+                let FieldsOwned::Named(fields) = &mut timed.fields else {
+                    return Err(Error::Other(
+                        "batched timed stream: Timed<T> has no named fields".into(),
+                    ));
+                };
+                let t = fields.iter_mut().find(|f| f.ident.as_deref() == Some("t"));
+                t.ok_or_else(|| {
+                    Error::Other("batched timed stream: Timed<T> has no 't' field".into())
+                })?
+                .ty = full;
+                TypeOwned::Struct(timed)
+            }
+            (Some(_), other) => {
+                return Err(Error::Other(format!(
+                    "batched timed stream: expected a Timed<T, Tm>, got {other:?}"
+                )));
+            }
+        };
+        Ok(Some(EntryBytes {
+            api,
+            batching,
+            entry_ty,
+        }))
+    }
+
+    /// The bytes of the entry `item`, its time back in it.
+    fn entry(&self, item: BatchItem<ValueOwned>) -> Result<Vec<u8>, StreamError> {
+        let other = |e: String| StreamError::Other(Error::Other(format!("batched stream: {e}")));
+        if let ValueOwned::Opaque(opaque) = &item.value {
+            return Err(other(format!(
+                "`{}` has no definition here, its batches aren't split",
+                opaque.type_name
+            )));
+        }
+        let value = match item.t {
+            None => item.value,
+            Some(t) => {
+                let NumericValue::U64(count) = t.value else {
+                    return Err(other(format!("the time {t:?} isn't a full count")));
+                };
+                ValueOwned::Struct {
+                    fields: FieldsValueOwned::Named(vec![
+                        (
+                            "t".to_owned(),
+                            ValueOwned::Numeric(NumericValue::U64(count)),
+                        ),
+                        ("value".to_owned(), item.value),
+                    ]),
+                }
+            }
+        };
+        value
+            .ser_shrink_wrap_dyn(&self.entry_ty, &self.api)
+            .map_err(|e| other(format!("{e:#}")))
+    }
+}
+
+impl Unpack<TailBytesOwned, Second> for EntryBytes {
+    fn unpack(
+        &mut self,
+        bytes: &[u8],
+    ) -> Result<Vec<BatchItem<TailBytesOwned, Second>>, StreamError> {
+        let api = self.api.clone();
+        self.batching
+            .decode(bytes, &api)?
+            .into_iter()
+            .map(|item| {
+                Ok(BatchItem {
+                    t: None,
+                    value: TailBytesOwned(self.entry(item)?),
+                })
+            })
+            .collect()
+    }
+
+    fn restart(&mut self) {
+        self.batching.restart();
+    }
+
+    fn fork(&self) -> Box<dyn Unpack<TailBytesOwned, Second>> {
+        Box::new(EntryBytes {
+            api: self.api.clone(),
+            batching: self.batching.fork(),
+            entry_ty: self.entry_ty.clone(),
+        })
     }
 }
 

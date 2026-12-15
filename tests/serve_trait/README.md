@@ -6,3 +6,6 @@
 "serve_trait_api::Served")` with no handler written by hand and served on `wire_weaver_server`. The tests check that
 calls of one connection overlap, that a write waits for the calls before it and holds the reads after it, how the
 trait's errors reach the client, and that a stream function's items flow through a pump.
+
+`batched` serves the batched streams of `streams_batched_api` from its local trait `Batched` (CLT-89): items packed
+into batches, sealed when full or at the host's max age, on tokio's paused clock.

@@ -19,6 +19,10 @@
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.
 - `tap` no longer re-exports `Recorder`, `RecorderConfig`, `RecorderLink`, `Subscription`, `Chunk` and `Layers`, and `TapSource` has no `From<Recorder>`: give `TapSource::new` a `Tap` (TOOL-14).
 
+### Changed
+
+- **Breaking:** `Unpack::unpack` returns `Result<_, StreamError>`, not `ShrinkWrapError`; implementations and callers handle `StreamError` (CLT-89).
+
 ### Fixes
 
 - The "another revision" warning compares the device with the client's own API, not with the snapshots on this machine (EVO-9).
@@ -46,6 +50,7 @@
 - `hub::describe_client` names a hub client as `rePort pid 4711 (Gui)` (CLT-97).
 
 - `device_list::DeviceList` lists every reachable device (hub, USB, probes, LAN, in-process) with reach and state; `watch()` streams changes (CLT-96).
+- The `Commander` opens and resumes batched streams by path: each entry of a batch, a timed one as `Timed<T, Tm::Full>` (CLT-89).
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).
 - `PreparedConnection::client_config()`: a program lists the devices its generated client would take (CLT-94).
 - `connect_spans` has `SCAN`, `ROUTE` and `HANDSHAKE`: listing devices, asking the hub, link setup (CLT-79).

@@ -8,7 +8,8 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use ww_self::{
-    ApiItemKindOwned, ApiLevelOwned, Batching, Delivery, Multiplicity, PropertyAccess, TypeOwned,
+    ApiItemKindOwned, ApiLevelOwned, Batching, Delivery, Multiplicity, PropertyAccess, StreamFnRef,
+    TypeOwned,
 };
 
 /// `value.to_ww_bytes(buf)`: the value on its own, as the host reads it from an event's tail; an owned one (a
@@ -184,6 +185,14 @@ fn stream_ser_level(
                 batching,
                 no_alloc,
                 is_array,
+            ));
+            methods_ts.extend(batch_event_ser_method(
+                bundle,
+                item.ident.as_str(),
+                &stream,
+                no_alloc,
+                &maybe_index_arg,
+                &let_index_chain,
             ));
             continue;
         }
@@ -677,6 +686,75 @@ fn batched_ser_methods(
                 "batched stream {ident}: a form of batching this wire_weaver doesn't know, update it"
             );
             quote! { compile_error!(#e); }
+        }
+    }
+}
+
+/// `<name>_batch` of a batched stream (CLT-89): the event of one batch of items, encoded as a device's batcher
+/// encodes them (`ww_stream::batch::DEFAULT_POLICY`); a counted or reliable stream's with the batch's head. What a
+/// server sends the items of a local trait's batched stream with. Nothing for an item type a batch can't hold
+/// ([batched_ser_methods] refuses it).
+fn batch_event_ser_method(
+    bundle: &CodegenBundle,
+    ident: &str,
+    stream: &StreamFnRef<'_>,
+    no_alloc: bool,
+    maybe_index_arg: &TokenStream,
+    let_index_chain: &TokenStream,
+) -> TokenStream {
+    if bundle.is_lifetime(stream.ty).unwrap() || stream.ty.is_byte_slice(bundle).unwrap() {
+        return quote! {};
+    }
+    let value_ty = ty_def(bundle, stream.ty, !no_alloc, TyPos::Def).unwrap();
+    let item_ty = match (stream.batched, stream.batch_time_ty()) {
+        (Some(Batching::Timed), Some(time_ty)) => {
+            let time_ty = ty_def(bundle, time_ty, !no_alloc, TyPos::Def).unwrap();
+            quote! { ww_stream::batch::Timed<#value_ty, #time_ty> }
+        }
+        (Some(Batching::Untimed), _) => value_ty,
+        // refused with an error by batched_ser_methods
+        _ => return quote! {},
+    };
+    let batch = Ident::new(&format!("{ident}_batch"), Span::call_site());
+    let write = quote! {
+        |buf: &mut [u8]| {
+            wire_weaver::shrink_wrap::series::Series::with_policy(items, ww_stream::batch::DEFAULT_POLICY)
+                .to_ww_bytes(buf)
+                .map(|bytes| bytes.len())
+        }
+    };
+    if stream.delivery == Delivery::Plain {
+        let doc =
+            format!("Serialize a StreamData event of `{ident}` carrying `items` as one batch.");
+        quote! {
+            #[doc = #doc]
+            pub fn #batch<'a>(
+                &self,
+                #maybe_index_arg
+                items: &[#item_ty],
+                scratch: &'a mut [u8],
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                #let_index_chain
+                ww_client_server::stream::ser_stream_data_event(scratch, &index_chain, #write)
+            }
+        }
+    } else {
+        let doc = format!(
+            "Serialize a StreamItem event of `{ident}` carrying `items` as one batch, `head` its position and \
+             `units` its item count."
+        );
+        quote! {
+            #[doc = #doc]
+            pub fn #batch<'a>(
+                &self,
+                #maybe_index_arg
+                head: &ww_client_server::stream::StreamHead,
+                items: &[#item_ty],
+                scratch: &'a mut [u8],
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                #let_index_chain
+                ww_client_server::stream::ser_stream_item_event(scratch, &index_chain, head, #write)
+            }
         }
     }
 }

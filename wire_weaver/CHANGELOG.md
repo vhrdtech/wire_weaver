@@ -9,6 +9,8 @@
 ### Features
 
 - `api_id_string!` takes an optional short name; `api_id::parse` reads `n=` and drops a name breaking the rules (API-81).
+- `by_path::encode_positioned_timed`: a timed batched stream's items by path, each its `Timed` value (CLT-89).
+- `Positioned::try_map_timed`: an item's time and value converted together (CLT-89).
 - `PathOp::Open` opens counted and reliable streams with positions; `PathOp::Resume`, `SlotView::resume` continue them (CLT-88).
 - `PathAnswer::into_positioned`, `Positioned::try_map`: the positioned items of an answer, and their values converted (CLT-88).
 - Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).

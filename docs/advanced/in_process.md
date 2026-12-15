@@ -214,7 +214,8 @@ continues live:
 The [[client]] gives the same items from its own stream handle, and a [[server]] generated from the trait serves them
 ([Serving a trait](serve_trait.md#what-the-generated-handlers-do)). A batched stream is in the trait as its items:
 a plain one as its values, or as `Timed` values with their time when it is timed, and a counted or reliable one as
-`Positioned` items. A server generated from the trait leaves a batched stream's handlers to you (CLT-89).
+`Positioned` items. A server generated from the trait packs them into batches
+([Batched streams](serve_trait.md#batched-streams)).
 
 ## Picking at run time: trait objects
 

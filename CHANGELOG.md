@@ -16,6 +16,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - An app moves its directly held device to the hub and keeps its client and streams (CLT-97); see `wire_weaver_client`.
 - An app moves a hub-held device back into its own process, refused while others use it (CLT-97); see `wire_weaver_client`, `ww_hub`, `ww_hub_api`.
 - A device's API declares a short product name, read through introspection, the USB API id and the hub (API-81).
+- A server generated from a local trait serves batched streams; by path they give items one by one (CLT-89); see `wire_weaver_core`, `wire_weaver_server`, `wire_weaver_client`.
 
 ## [0.9.1] - 2026-12-15
 

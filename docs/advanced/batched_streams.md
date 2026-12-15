@@ -97,6 +97,10 @@ batch at once:
 `recv()` of its first items, returns the rest. The [[dynamic client]] and Python have the same two ways, Python with
 numpy columns ([Streams from Python](python_streams.md)), and `ww stream PATH --batches` prints whole batches.
 
+A program on the host that serves the API from its [[local trait]] batches the same way: the trait gives one item at
+a time, and the [[server]] generated from it packs them into batches ([Batched streams](serve_trait.md#batched-streams)).
+A request by path gives the items one by one, whichever side serves them.
+
 ## Changing a stream to batched
 
 Adding or removing `batched`, or switching between [[timed]] and untimed, changes the [[stream]]'s item type on the wire:

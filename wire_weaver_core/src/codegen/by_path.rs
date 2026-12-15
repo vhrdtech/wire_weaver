@@ -7,8 +7,9 @@
 //! Every level reached gets a function `__<root>_by_path_<n>`, generic over its trait's implementor, and a module
 //! with the structs of its methods' arguments, the same ones a server decodes. A sink takes its items as their
 //! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view.
-//! A counted or reliable stream opens with its items' positions and resumes from a cursor (CLT-88). Batched streams
-//! (CLT-89) answer `Unimplemented`, as do observing and the presence changes of a slot, which have no path operation.
+//! A counted or reliable stream opens with its items' positions and resumes from a cursor (CLT-88). A batched stream
+//! gives its items one by one, a timed one each as its `Timed` value (CLT-89). Observing and the presence changes of
+//! a slot have no path operation and answer `Unimplemented`.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::{args_struct_ident, args_structs};
 use crate::codegen::local_trait::{
@@ -18,7 +19,7 @@ use crate::codegen::ty_def::{TyPos, ty_def};
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::quote;
-use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Delivery, TypeOwned};
+use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Batching, Delivery, TypeOwned};
 
 /// One level to dispatch: its local trait and what it has.
 struct Reached<'b> {
@@ -351,10 +352,6 @@ impl Gen<'_> {
             }
             ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
                 let stream = item.kind.as_stream_fn().expect("a stream");
-                // batches (CLT-89) have no place in a `PathAnswer`
-                if stream.batched.is_some() {
-                    return Ok(None);
-                }
                 let Some(f) = self.fn_of(item, LocalFnKind::Stream) else {
                     return Ok(None);
                 };
@@ -362,16 +359,19 @@ impl Gen<'_> {
                 let (decode, names) = self.args(item, f, stream.args);
                 let call =
                     quote! { #trait_path::#ident(ww_level, cx, #(#index,)* #(#names),*).await? };
-                // a counted or reliable stream's items come with positions
-                let (variant, encode): (_, fn(TokenStream) -> TokenStream) = match stream.delivery {
-                    Delivery::Plain => (
-                        quote! { PathAnswer::Stream },
-                        |items| quote! { bp::encode_items(#items, ::core::convert::identity) },
-                    ),
-                    Delivery::Counted | Delivery::Reliable => (
-                        quote! { PathAnswer::Positioned },
-                        |items| quote! { bp::encode_positioned(#items) },
-                    ),
+                // a counted or reliable stream's items come with positions; a timed batched stream's item is its
+                // `Timed` value, time and value, one by one as the batches carry them (CLT-89)
+                let timed = stream.batched == Some(Batching::Timed);
+                let variant = match stream.delivery {
+                    Delivery::Plain => quote! { PathAnswer::Stream },
+                    Delivery::Counted | Delivery::Reliable => quote! { PathAnswer::Positioned },
+                };
+                let encode = |items: TokenStream| match (stream.delivery, timed) {
+                    (Delivery::Plain, _) => {
+                        quote! { bp::encode_items(#items, ::core::convert::identity) }
+                    }
+                    (_, false) => quote! { bp::encode_positioned(#items) },
+                    (_, true) => quote! { bp::encode_positioned_timed(#items) },
                 };
                 let items = encode(quote! { items });
                 let answer = match stream.return_ty.map(|t| t.get_in_line(api_bundle)) {

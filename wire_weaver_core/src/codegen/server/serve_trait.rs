@@ -9,9 +9,11 @@
 //! trait's item stream as a pump of the connection, named by the stream and the element's indices, whose end closes
 //! the client's stream; the client's close removes it. A counted or reliable stream's items come with positions
 //! (CLT-77): its open and resume answer with the session the trait's first item names, a `Resend` resumes it again,
-//! its status says where the pump is. A sink's session is a call reading its items, run as a pump (CLT-76): its
-//! server implements `wire_weaver_server::ServesSinks` too. Items the traits leave out, and batched streams, are
-//! handlers written by hand beside the generated ones.
+//! its status says where the pump is. A batched stream's items go out in batches (CLT-89), packed as a device's
+//! batcher packs them: its `max_age_<name>` grants the host's max age by `Serves::batch_limits`, which seals the
+//! batches. A sink's session is a call reading its items, run as a pump (CLT-76): its server implements
+//! `wire_weaver_server::ServesSinks` too. Items the traits leave out are handlers written by hand beside the
+//! generated ones.
 //!
 //! `level_forwards` is the per-level part: the path from the service to a level and the call of each of its
 //! functions, for any wrapper that forwards to a local implementation.
@@ -401,12 +403,17 @@ fn handler(
         }
         LocalFnKind::Stream => {
             let stream = item.kind.as_stream_fn().expect("a stream");
-            if stream.batched.is_some() {
-                // TODO(CLT-89): encode a trait's items into batches; until then written by hand
-                return quote! {};
-            }
+            let batched = stream.batched.map(|_| Batched {
+                time: stream
+                    .batch_time_ty()
+                    .map(|tm| ty_def(api_bundle, tm, true, TyPos::Arg).expect("the trait has it")),
+            });
             if stream.delivery == Delivery::Plain {
-                stream_handlers(api_bundle, level, f, cx_ty, stream.return_ty, None)
+                let wire = match &batched {
+                    Some(batched) => StreamWire::Batched(batched),
+                    None => StreamWire::Items(None),
+                };
+                stream_handlers(api_bundle, level, f, cx_ty, stream.return_ty, wire)
             } else {
                 let resume = level
                     .local
@@ -414,7 +421,15 @@ fn handler(
                     .iter()
                     .find(|g| g.kind == LocalFnKind::StreamResume && g.item == f.item)
                     .expect("a counted or reliable stream has its resume");
-                positioned_handlers(api_bundle, level, f, resume, cx_ty, stream.return_ty)
+                positioned_handlers(
+                    api_bundle,
+                    level,
+                    f,
+                    resume,
+                    cx_ty,
+                    stream.return_ty,
+                    batched.as_ref(),
+                )
             }
         }
         // with its stream's handlers
@@ -540,7 +555,14 @@ fn keyed_handler(
                     }
                 }
             });
-            stream_handlers(api_bundle, level, f, cx_ty, None, to_wire)
+            stream_handlers(
+                api_bundle,
+                level,
+                f,
+                cx_ty,
+                None,
+                StreamWire::Items(to_wire),
+            )
         }
     }
 }
@@ -596,10 +618,41 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
+/// A batched stream's form (CLT-89): its items go to the connection's pump in batches, sealed as
+/// `Serves::batch_limits` and the max age granted to the host say.
+struct Batched {
+    /// The stream's `Tm` when it is timed: the trait's items carry its full point, the wire its low bits.
+    time: Option<TokenStream>,
+}
+
+impl Batched {
+    /// `max_age_<name>`: the max age granted to the host's ask, which the open and the resume then get.
+    fn max_age_handler(&self, name: &str) -> TokenStream {
+        let max_age = Ident::new(&format!("max_age_{name}"), Span::call_site());
+        quote! {
+            async fn #max_age(
+                &self,
+                ask: Option<ww_client_server::ww_si::Micros<u32>>,
+            ) -> ww_client_server::ww_si::Micros<u32> {
+                wire_weaver_server::Serves::batch_limits(self).grant(ask)
+            }
+        }
+    }
+}
+
+/// The argument of a batched stream's open and resume: the max age granted to the host (CLT-89).
+fn max_age_arg(batched: Option<&Batched>) -> TokenStream {
+    match batched {
+        Some(_) => quote! { max_age: ww_client_server::ww_si::Micros<u32>, },
+        None => quote! {},
+    }
+}
+
 /// The handlers of a counted or reliable stream (CLT-77) returning `return_ty` on its open: the open calls the trait's
 /// `<name>`, the resume its `<name>_resume`, each answering with the session the items start with and adding them as
 /// the connection's positioned pump; a `Resend` asks `<name>_resume` again from where the host wants; the close
-/// removes the pump, the status reads where it is.
+/// removes the pump, the status reads where it is. A `batched` stream's items go out in batches (CLT-89), sealed
+/// by the max age its open or resume got, a `Resend`'s by the pump's.
 fn positioned_handlers(
     api_bundle: &CodegenBundle,
     level: &LevelForwards<'_>,
@@ -607,6 +660,7 @@ fn positioned_handlers(
     resume: &LocalFn,
     cx_ty: &TokenStream,
     return_ty: Option<&TypeOwned>,
+    batched: Option<&Batched>,
 ) -> TokenStream {
     let item = &level.local.level.items[f.item];
     let own = f.index.is_some();
@@ -626,26 +680,60 @@ fn positioned_handlers(
     let chain = level.chain_def(own);
     let service = quote! { wire_weaver_server::Serves::service(self) };
     let pumps = quote! { wire_weaver_server::Serves::pumps(self) };
+    let end_event = quote! {
+        Some(move |buf: &mut [u8]| {
+            #ser
+                .#end(#own_index ww_client_server::StreamSideband::Close, buf)
+                .map(<[u8]>::len)
+        })
+    };
     // the items after their session, as the connection's pump; their end closes the client's stream
-    let add = quote! {
-        let ser = #ser;
-        #pumps.add_positioned(
-            #pump_id,
-            &session,
-            items,
-            move |head, item, buf| ser.#item_ident(#own_index head, item, buf).map(<[u8]>::len),
-            Some(move |buf: &mut [u8]| {
-                #ser
-                    .#end(#own_index ww_client_server::StreamSideband::Close, buf)
-                    .map(<[u8]>::len)
-            }),
-        );
+    let add = match batched {
+        None => quote! {
+            let ser = #ser;
+            #pumps.add_positioned(
+                #pump_id,
+                &session,
+                items,
+                move |head, item, buf| ser.#item_ident(#own_index head, item, buf).map(<[u8]>::len),
+                #end_event,
+            );
+        },
+        Some(batched) => {
+            let batch = Ident::new(&format!("{}_batch", item.ident), Span::call_site());
+            let items = match &batched.time {
+                Some(tm) => quote! { wire_weaver_server::batch::timed_items::<_, #tm, _>(items) },
+                None => quote! { items },
+            };
+            quote! {
+                let ser = #ser;
+                #pumps.add_positioned_batched(
+                    #pump_id,
+                    &session,
+                    #items,
+                    seal,
+                    move |head, items, buf| ser.#batch(#own_index head, items, buf).map(<[u8]>::len),
+                    #end_event,
+                );
+            }
+        }
+    };
+    // the seal of an open's or a resume's batches: the max age granted to the host
+    let (max_age_arg, grant_seal, resend_seal, max_age_handler) = match batched {
+        Some(batched) => (
+            max_age_arg(Some(batched)),
+            quote! { let seal = wire_weaver_server::Serves::batch_limits(self).seal(max_age); },
+            quote! { let seal = #pumps.seal(&#pump_id)?; },
+            batched.max_age_handler(&name),
+        ),
+        None => (quote! {}, quote! {}, quote! {}, quote! {}),
     };
     let failed = quote! { wire_weaver::RpcResult::Failed(wire_weaver::Failure::from(e)) };
     let reach = level.reach(service.clone(), &failed);
     let call = level.call(f, quote! { cx.call() }, &failed);
     let started = |answer: TokenStream| {
-        quote! {
+        quote! {{
+            #grant_seal
             match wire_weaver_server::positioned::first_session(items).await {
                 Ok((session, items)) => {
                     #add
@@ -653,7 +741,7 @@ fn positioned_handlers(
                 }
                 Err(e) => #failed,
             }
-        }
+        }}
     };
     let (output, open) = match return_ty {
         None => {
@@ -696,10 +784,13 @@ fn positioned_handlers(
     let resend_reach = level.reach(service, &no_answer);
     let resend_call = level.call(resume, quote! { cx.call() }, &no_answer);
     quote! {
+        #max_age_handler
+
         async fn #ident(
             &mut self,
             cx: #cx_ty,
             #chain
+            #max_age_arg
             #(#arg_defs),*
         ) -> wire_weaver::RpcResult<(Option<wire_weaver::stream::Session>, #output)> {
             #open
@@ -709,6 +800,7 @@ fn positioned_handlers(
             &mut self,
             cx: #cx_ty,
             #chain
+            #max_age_arg
             cursor: wire_weaver::stream::Cursor,
         ) -> wire_weaver::RpcResult<wire_weaver::stream::Session> {
             let resumed = { #reach #resume_call };
@@ -733,6 +825,7 @@ fn positioned_handlers(
                 return None;
             };
             let cursor = #pumps.position(&#pump_id)?.resend_from(from.0);
+            #resend_seal
             let resumed = { #resend_reach #resend_call };
             if let Ok(items) = resumed
                 && let Ok((session, items)) = wire_weaver_server::positioned::first_session(items).await
@@ -880,18 +973,34 @@ fn sink_handlers(
     }
 }
 
+/// How a plain stream's items reach the wire.
+enum StreamWire<'a> {
+    /// One event each, turned into the wire's form by the function when there is one (a `keys` stream's).
+    Items(Option<TokenStream>),
+    /// In batches (CLT-89).
+    Batched(&'a Batched),
+}
+
 /// The open, close and sideband handlers of a plain stream returning `return_ty` on its open, or of a `keys`
-/// stream: the open adds the trait's items as the connection's pump, until their first error, each turned into the
-/// wire's form by `to_wire`, and their end sends the stream's `Close`; the close removes it.
+/// stream: the open adds the trait's items as the connection's pump, until their first error, sent as `wire` says,
+/// and their end sends the stream's `Close`; the close removes it. A batched stream's open gets the max age granted
+/// to the host, and seals its batches by it.
 fn stream_handlers(
     api_bundle: &CodegenBundle,
     level: &LevelForwards<'_>,
     f: &LocalFn,
     cx_ty: &TokenStream,
     return_ty: Option<&TypeOwned>,
-    to_wire: Option<TokenStream>,
+    wire: StreamWire<'_>,
 ) -> TokenStream {
     let item = &level.local.level.items[f.item];
+    let to_wire = match &wire {
+        StreamWire::Items(to_wire) => to_wire.clone(),
+        StreamWire::Batched(batched) => batched
+            .time
+            .as_ref()
+            .map(|tm| quote! { wire_weaver_server::batch::timed_plain::<_, #tm> }),
+    };
     let items = match to_wire {
         Some(to_wire) => quote! { wire_weaver::forward::until_error_map(items, #to_wire) },
         None => quote! { wire_weaver::forward::until_error(items) },
@@ -917,19 +1026,44 @@ fn stream_handlers(
     let reach = level.reach(service, &fail);
     let call = level.call(f, quote! { cx.call() }, &fail);
     // the stream's end closes the client's stream too
-    let pump = quote! {
-        let ser = #ser;
-        wire_weaver_server::Serves::pumps(self).add_ending(
-            #pump_id,
-            #items,
-            move |item, buf| ser.#item_ident(#own_index item, buf).map(<[u8]>::len),
-            Some(move |buf: &mut [u8]| {
-                #ser
-                    .#end(#own_index ww_client_server::StreamSideband::Close, buf)
-                    .map(<[u8]>::len)
-            }),
-        );
+    let end_event = quote! {
+        Some(move |buf: &mut [u8]| {
+            #ser
+                .#end(#own_index ww_client_server::StreamSideband::Close, buf)
+                .map(<[u8]>::len)
+        })
     };
+    let batched = match wire {
+        StreamWire::Batched(batched) => Some(batched),
+        StreamWire::Items(_) => None,
+    };
+    let pump = match batched {
+        None => quote! {
+            let ser = #ser;
+            wire_weaver_server::Serves::pumps(self).add_ending(
+                #pump_id,
+                #items,
+                move |item, buf| ser.#item_ident(#own_index item, buf).map(<[u8]>::len),
+                #end_event,
+            );
+        },
+        Some(_) => {
+            let batch = Ident::new(&format!("{}_batch", item.ident), Span::call_site());
+            quote! {
+                let ser = #ser;
+                let seal = wire_weaver_server::Serves::batch_limits(self).seal(max_age);
+                wire_weaver_server::Serves::pumps(self).add_batched(
+                    #pump_id,
+                    #items,
+                    seal,
+                    move |items, buf| ser.#batch(#own_index items, buf).map(<[u8]>::len),
+                    #end_event,
+                );
+            }
+        }
+    };
+    let max_age_arg = max_age_arg(batched);
+    let max_age_handler = batched.map(|b| b.max_age_handler(&name));
     let (output, open) = match return_ty {
         None => (
             quote! { () },
@@ -967,7 +1101,15 @@ fn stream_handlers(
         quote! { #chain }
     };
     quote! {
-        async fn #ident(&mut self, cx: #cx_ty, #chain #(#arg_defs),*) -> wire_weaver::RpcResult<#output> {
+        #max_age_handler
+
+        async fn #ident(
+            &mut self,
+            cx: #cx_ty,
+            #chain
+            #max_age_arg
+            #(#arg_defs),*
+        ) -> wire_weaver::RpcResult<#output> {
             #open
         }
 

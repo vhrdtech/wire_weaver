@@ -1,6 +1,7 @@
 //! What a server generated with `ww_codegen!(.., serve_trait = "..")` forwards to (SRV-49).
 
 use crate::PumpHandle;
+use crate::batch::BatchLimits;
 use crate::sink::SinkLimits;
 
 /// A server whose handlers forward to the API's local trait: `ww_codegen!(api :: Api for Server, server = true,
@@ -44,6 +45,11 @@ pub trait Serves {
 
     /// The connection's pumps.
     fn pumps(&self) -> &Self::Pumps;
+
+    /// How the batched streams' items are batched (CLT-89), [BatchLimits::DEFAULT] if not overridden.
+    fn batch_limits(&self) -> BatchLimits {
+        BatchLimits::DEFAULT
+    }
 }
 
 /// A [Serves] server of an API with sinks (CLT-76): a sink's session runs the trait's function while requests come

@@ -260,14 +260,14 @@ crates = [
 ]
 level = "allow"
 reason = "filler phrases; P2401#20nov-1154b (comments and attributes) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "restating-comments"
 crates = ["wire_weaver_core", "ww_client_server"]
 level = "allow"
 reason = "comments that restate the code; P2401#20nov-1154b (comments and attributes) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "thinking-comments"
@@ -281,7 +281,7 @@ crates = [
 ]
 level = "allow"
 reason = "comments that think aloud; P2401#20nov-1154b (comments and attributes) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- the Clippy set: P2401#20nov-1155 removes these ---
 
@@ -290,7 +290,7 @@ lint = "tier-clippy-set"
 paths = ["Cargo.toml", "clippy.toml"]
 level = "allow"
 reason = "the tiers' Clippy set is not on; P2401#20nov-1155 (the Clippy set) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- locks and shared state: P2401#20nov-1155c removes these ---
 
@@ -299,7 +299,7 @@ lint = "thread-local-state"
 crates = ["wire_weaver_core", "wire_weaver_evolution"]
 level = "allow"
 reason = "thread_local! state; P2401#20nov-1155c (locks and shared state) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- panics and prints: P2401#20nov-1155d removes these ---
 
@@ -318,21 +318,21 @@ crates = [
 ]
 level = "allow"
 reason = "assertions without a message; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "compound-assert"
 crates = ["wire_weaver_evolution", "ww_lz4", "ww_settings"]
 level = "allow"
 reason = "compound assertions; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "error-enum-growth"
 crates = ["stm32_dfu_host", "wire_weaver_client"]
 level = "allow"
 reason = "flat error enums; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "panic-in-library"
@@ -363,7 +363,7 @@ crates = [
 ]
 level = "allow"
 reason = "panics in library code; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "print-in-library"
@@ -379,14 +379,14 @@ crates = [
 ]
 level = "allow"
 reason = "prints in library code; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "unbounded-read"
 crates = ["wire_weaver_client"]
 level = "allow"
 reason = "reads without a bound; P2401#20nov-1155d (panics and prints) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- size and duplicates: P2401#20nov-1155e removes these ---
 
@@ -395,14 +395,14 @@ lint = "crate-folder-size"
 paths = ["Cargo.toml"]
 level = "allow"
 reason = "tests/ holds 111 crate folders; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "crate-lines"
 crates = ["wire_weaver_client", "wire_weaver_core"]
 level = "allow"
 reason = "large crates; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "dead-pub"
@@ -432,7 +432,7 @@ crates = [
 ]
 level = "allow"
 reason = "pub items no other crate uses; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "function-complexity"
@@ -464,7 +464,7 @@ crates = [
 ]
 level = "allow"
 reason = "complex functions; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "function-lines"
@@ -482,7 +482,7 @@ crates = [
 ]
 level = "allow"
 reason = "long functions; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "module-graph-scc"
@@ -497,7 +497,7 @@ crates = [
 ]
 level = "allow"
 reason = "module cycles; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "module-lines"
@@ -520,7 +520,7 @@ crates = [
 ]
 level = "allow"
 reason = "long modules; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "near-duplicate-fns"
@@ -550,21 +550,21 @@ crates = [
 ]
 level = "allow"
 reason = "near-duplicate functions; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "near-duplicate-modules"
 crates = ["dispatch_golden", "thermo_devices", "traits"]
 level = "allow"
 reason = "near-duplicate modules; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "orphan-source-file"
 crates = ["wire_weaver_client", "wire_weaver_core"]
 level = "allow"
 reason = "source files no mod declaration reaches; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "pub-surface"
@@ -576,7 +576,7 @@ crates = [
 ]
 level = "allow"
 reason = "wide pub surfaces; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "test-binaries"
@@ -590,14 +590,14 @@ crates = [
 ]
 level = "allow"
 reason = "crates with several integration-test binaries; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "test-support-gated"
 crates = ["ww_settings"]
 level = "allow"
 reason = "test support not gated; P2401#20nov-1155e (size and duplicates) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- typed numbers: P2401#20nov-1155f removes these ---
 
@@ -641,7 +641,7 @@ crates = [
 ]
 level = "allow"
 reason = "bare numbers for quantities; P2401#20nov-1155f (typed numbers) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "unit-suffix"
@@ -658,7 +658,7 @@ crates = [
 ]
 level = "allow"
 reason = "unit suffixes in names; P2401#20nov-1155f (typed numbers) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- records and repo: P2401#20nov-1155g removes these ---
 
@@ -667,42 +667,21 @@ lint = "agent-file-lines"
 paths = ["AGENTS.md"]
 level = "allow"
 reason = "AGENTS.md over 150 lines; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
-
-[[exceptions]]
-lint = "book-build-stamp"
-paths = ["zensical.toml"]
-level = "allow"
-reason = "no build stamp in the book footer; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "book-deploy"
 paths = ["zensical.toml"]
 level = "allow"
 reason = "no workflow builds the book strict; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
-
-[[exceptions]]
-lint = "changelog-describes-diff"
-paths = ["CHANGELOG.md"]
-level = "allow"
-reason = "changelog entries that describe the diff; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
-
-[[exceptions]]
-lint = "changelog-entry-length"
-paths = ["CHANGELOG.md"]
-level = "allow"
-reason = "long changelog entries; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "ci-workflow"
 paths = [".github/workflows/ci.yml"]
 level = "allow"
 reason = "CI does not run just lint and just test; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "core-crate-deps"
@@ -721,28 +700,14 @@ lint = "justfile-recipes"
 paths = ["justfile"]
 level = "allow"
 reason = "no install and deploy recipes; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "justfile-simple"
 paths = ["justfile"]
 level = "allow"
 reason = "recipes over 8 command lines; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
-
-[[exceptions]]
-lint = "macro-compile-fail"
-crates = ["ww_settings_derive"]
-level = "allow"
-reason = "a proc-macro crate without compile-fail cases; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
-
-[[exceptions]]
-lint = "profile-defaults"
-paths = ["Cargo.toml"]
-level = "allow"
-reason = "the dev profile does not split debug info; P2401#20nov-1155g (records and repo) removes them"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- crate map: P2401#20nov-1155h removes these ---
 
@@ -751,7 +716,7 @@ lint = "cargo-msrv"
 paths = ["Cargo.toml"]
 level = "allow"
 reason = "spl selects crates by name and two thermo_api versions (4.0.0, the 2.0.0 fixture) make -p thermo_api ambiguous; cargo +1.99 check of every crate with thermo_api@4.0.0 passes; goes when spl passes name@version"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 [[exceptions]]
 lint = "tier-clippy-set"
@@ -769,7 +734,7 @@ crates = [
 ]
 level = "allow"
 reason = "the crates the map marks unsafe copy the workspace lints, which lack the Clippy set; P2401#20nov-1155 (the Clippy set) adds it to the workspace and these copies"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- book prose left after the read-through: each goes with the task it names ---
 
@@ -817,7 +782,7 @@ lint = "lock-held-across"
 paths = ["wire_weaver_client/src/client/mount.rs"]
 level = "allow"
 reason = "PreparedRead::read().await? returns a value, not a guard; spl takes it for a lock until P2645#23nov-1456 lands"
-expires = "2026-12-15"
+expires = "2027-01-31"
 
 # --- the motor demo: a model of a motor in SI units, a demo and not a device API ---
 

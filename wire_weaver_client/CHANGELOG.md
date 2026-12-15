@@ -50,6 +50,7 @@
 - `hub::describe_client` names a hub client as `rePort pid 4711 (Gui)` (CLT-97).
 
 - `device_list::DeviceList` lists every reachable device (hub, USB, probes, LAN, in-process) with reach and state; `watch()` streams changes (CLT-96).
+- `device_list::DeviceList` entries name the device's short name, from the hub's entry or the USB API id (API-81).
 - The `Commander` opens and resumes batched streams by path: each entry of a batch, a timed one as `Timed<T, Tm::Full>` (CLT-89).
 - `ClientConfig::only(&DeviceInfo)` narrows a config to a device chosen from `AmbiguousDeviceChoice`; `choice_lines` shows the choices (CLT-94).
 - `PreparedConnection::client_config()`: a program lists the devices its generated client would take (CLT-94).

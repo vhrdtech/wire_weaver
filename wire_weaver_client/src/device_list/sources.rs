@@ -96,7 +96,7 @@ pub(super) async fn direct(list: &DeviceList) -> Result<Direct, ListError> {
         for s in discovery.servers().iter() {
             let mut d = entry(format!("lan:{}", s.instance()));
             d.info.product = s.instance().to_owned();
-            d.info.api = s.api().and_then(|api| merge::api_info(api, None));
+            d.info.api = s.api().and_then(|api| merge::api_info(api, None, None));
             d.urls = s.websocket_urls();
             if let Some(url) = d.urls.first() {
                 d.info.location.clone_from(url);
@@ -270,7 +270,7 @@ mod hub {
         d.info.api = e
             .api
             .as_deref()
-            .and_then(|api| merge::api_info(api, e.api_hash.as_deref()));
+            .and_then(|api| merge::api_info(api, e.api_hash.as_deref(), e.short_name.as_deref()));
         d
     }
 
@@ -332,6 +332,31 @@ mod hub {
             purpose: String::new(),
             instance_id: c.instance_id,
             handover: String::new(),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// A hub entry's short name lists with the device's API.
+        #[test]
+        fn a_hub_entry_lists_with_its_short_name() {
+            let d = listed(DeviceEntryOwned {
+                key: "usb:c0de:cafe:A1".into(),
+                product: "Power board".into(),
+                serial: "A1".into(),
+                api: Some("pw_api@0.1.0".into()),
+                state: DeviceStateOwned::Open,
+                tunnels: 1,
+                location: None,
+                label: None,
+                api_hash: Some("0a1b".into()),
+                short_name: Some("pw".into()),
+            });
+            let api = d.info.api.expect("the entry names its API");
+            assert_eq!(api.short_name.as_deref(), Some("pw"));
+            assert_eq!(api.gid, "pw_api");
         }
     }
 }

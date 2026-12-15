@@ -93,8 +93,13 @@ fn fill(hub: &mut ListedDevice, direct: &ListedDevice) {
     }
     match (&mut h.api, &d.api) {
         (None, Some(api)) => h.api = Some(api.clone()),
-        (Some(ha), Some(da)) if ha.signature.hash.is_empty() && ha.gid == da.gid => {
-            ha.signature.clone_from(&da.signature);
+        (Some(ha), Some(da)) if ha.gid == da.gid => {
+            if ha.signature.hash.is_empty() {
+                ha.signature.clone_from(&da.signature);
+            }
+            if ha.short_name.is_none() {
+                ha.short_name.clone_from(&da.short_name);
+            }
         }
         _ => {}
     }
@@ -106,8 +111,8 @@ fn fill(hub: &mut ListedDevice, direct: &ListedDevice) {
     }
 }
 
-/// `crate@version` as the hub and the LAN announce an API, with its truncated hash in hex; `None` when it doesn't
-/// parse.
+/// `crate@version` as the hub and the LAN announce an API, with its truncated hash in hex and its short name (`None`
+/// where the source has none); `None` when it doesn't parse.
 #[cfg_attr(
     not(any(feature = "hub", feature = "dns_sd")),
     expect(
@@ -115,7 +120,7 @@ fn fill(hub: &mut ListedDevice, direct: &ListedDevice) {
         reason = "only the hub's and the LAN's entries name an API in text"
     )
 )]
-pub(super) fn api_info(api: &str, hash: Option<&str>) -> Option<ApiInfo> {
+pub(super) fn api_info(api: &str, hash: Option<&str>, short_name: Option<&str>) -> Option<ApiInfo> {
     let (gid, version) = api.rsplit_once('@')?;
     Some(ApiInfo {
         gid: gid.to_owned(),
@@ -123,6 +128,7 @@ pub(super) fn api_info(api: &str, hash: Option<&str>) -> Option<ApiInfo> {
         signature: ApiHashOwned {
             hash: hash.and_then(|h| hex::decode(h).ok()).unwrap_or_default(),
         },
+        short_name: short_name.map(str::to_owned),
     })
 }
 
@@ -296,13 +302,27 @@ mod tests {
 
     #[test]
     fn api_strings_parse() {
-        let api = api_info("blinky_api@0.1.2", Some("0a1b")).expect("parses");
+        let api = api_info("blinky_api@0.1.2", Some("0a1b"), Some("pw")).expect("parses");
         assert_eq!(
             (api.gid.as_str(), api.version.to_string()),
             ("blinky_api", "0.1.2".into())
         );
         assert_eq!(api.signature.hash, [0x0a, 0x1b]);
-        assert!(api_info("blinky_api", None).is_none());
-        assert!(api_info("blinky_api@x", None).is_none());
+        assert_eq!(api.short_name.as_deref(), Some("pw"));
+        assert!(api_info("blinky_api", None, None).is_none());
+        assert!(api_info("blinky_api@x", None, None).is_none());
+    }
+
+    /// A hub entry without a short name takes the one the device's USB API id names, for the same API.
+    #[test]
+    fn short_name_from_the_direct_entry() {
+        let mut hub = device("usb:c0de:cafe:A1", Reach::Hub, DeviceState::Open);
+        hub.info.api = api_info("blinky_api@0.1.2", None, None);
+        let mut usb = device("usb:c0de:cafe:A1", Reach::Direct, DeviceState::Present);
+        usb.info.api = api_info("blinky_api@0.1.2", Some("0a1b"), Some("pw"));
+        let merged = merge(Some(vec![hub]), direct(vec![usb], vec![]));
+        let api = merged[0].info.api.as_ref().expect("an API");
+        assert_eq!(api.short_name.as_deref(), Some("pw"));
+        assert_eq!(api.signature.hash, [0x0a, 0x1b]);
     }
 }

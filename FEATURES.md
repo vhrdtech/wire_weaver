@@ -1380,14 +1380,25 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   board fails 104-2068 calls per run. Open: a usbmon trace of one handover showing no `Ci`/`Co` control transfers in
   the window. It needs root: `sudo modprobe usbmon`, then
   `sudo cat /sys/kernel/debug/usb/usbmon/1u > /tmp/usbmon-1u.txt` while `live_bench` hands over the rePort on bus 1.
-- 🚧 **CLT-97 Moving a device to the hub and back** · `v0.5.x` — An app moves the device it holds directly to the hub,
-  and one it reaches through the hub back into its own process, keeping its client and streams. Done:
+- ✅ **CLT-97 Moving a device to the hub and back** · `v0.5.x` — An app moves the device it holds directly to the hub,
+  and one it reaches through the hub back into its own process, keeping its client and streams.
   `ConnectionState::Connected` names the route (`Route::Direct`, `Route::Hub`) and `ConnectionEvent::RouteChanged`
   tells a change, live (CLT-44) or by a reconnect (tested in `tests/hub_reconnect` `live_handover.rs`,
   `polite_handover.rs`). `Commander::move_to_hub()` hands the device over without `allow_handover`, live on Linux,
-  by release and reopen elsewhere (`device_move.rs`). `Commander::move_to_direct()` takes the device back by release
-  and reopen through the hub's `Claims::give`, refused with `MoveError::InUse` naming the other programs. Open: the
-  move back live on Linux, the hub handing back its paused link with in-flight seqs remapped.
+  by release and reopen elsewhere. `Commander::move_to_direct()` takes the device back by release and reopen through
+  the hub's `Claims::give`, refused with `MoveError::InUse` naming the other programs. See
+  `docs/advanced/hub_handover.md#moving-a-device-back-into-the-program`, `tests/hub_reconnect` `device_move.rs`.
+- 📋 **CLT-98 Live move of a device back from the hub** · `v0.5.x` — `Commander::move_to_direct()` releases and
+  reopens the device (CLT-97), so its calls in flight fail with `Error::Disconnected`. Done looks like CLT-44 in
+  reverse on Linux: the program pauses its tunnel link and asks the hub to give the link back, naming how many
+  messages it wrote to the tunnel. The hub waits until it has forwarded them all, pauses its own link to the device
+  and answers with the link and medium residual (`HandoverOwned`) and a map from device seqs to the tunnel seqs of
+  the requests in flight. It then lets go of the device and closes the tunnel. The program reads the tunnel to its
+  end, opens the device from the medium residual, takes over the hub's token, seqs and requests in flight, rekeys
+  its waiters by the map, and fails requests the hub answered by itself. A medium that can't pause falls back to
+  CLT-97's release and reopen. Test: `usb_sim` between processes with calls in flight answered, a counted stream
+  kept and the device's link up once. Estimate: about 700 lines in `wire_weaver_client`'s event loop, `ww_hub` and
+  `ww_hub_api`.
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

@@ -13,6 +13,7 @@ mod tests {
     use std::time::Duration;
 
     use futures_util::StreamExt;
+    use host_server_api::{NOTE_LEN, NoteOwned};
     use tokio::sync::{Notify, oneshot};
     use tokio::task::JoinHandle;
     use wire_weaver::prelude::*;
@@ -167,6 +168,8 @@ mod tests {
 
     /// The pump of the `news` stream.
     const NEWS: PumpId = PumpId::new(1);
+    /// The pump of the `notes` stream.
+    const NOTES: PumpId = PumpId::new(2);
 
     impl wire_weaver_server::Backend for Backend {
         /// A write to `mode` by any client.
@@ -299,6 +302,32 @@ mod tests {
 
         async fn close_news(&mut self, _cx: &mut Context<'_, impl EventOut>) {
             self.pumps.remove(NEWS);
+        }
+
+        async fn notes(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
+            let note = NoteOwned {
+                body: vec![7; NOTE_LEN],
+                n: 1,
+            };
+            self.pumps
+                .add(NOTES, futures_util::stream::iter([note]), |item, buf| {
+                    api_impl::stream_data_ser()
+                        .notes(item, buf)
+                        .map(<[u8]>::len)
+                });
+            Ready(())
+        }
+
+        async fn close_notes(&mut self, _cx: &mut Context<'_, impl EventOut>) {
+            self.pumps.remove(NOTES);
+        }
+
+        async fn sideband_notes(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            _sideband: ww_client_server::StreamSideband,
+        ) -> Option<ww_client_server::StreamSideband> {
+            None
         }
 
         async fn sideband_news(
@@ -952,6 +981,43 @@ mod tests {
         assert_eq!(too_big.limit.get() as usize, MESSAGE_LEN_MAX);
         // the connection goes on
         assert_eq!(client.echo(1).call().await.unwrap(), 1);
+    }
+
+    /// An item whose list passes 65_535 bytes reaches the client whole: a server with an allocator writes it with
+    /// `u32` lengths, whatever `BufWriter` holds.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stream_item_with_a_list_past_64_kib_arrives() {
+        const LINK_LEN: usize = 256 * 1024;
+        let path = "host_server/notes";
+        let _bench = Bench::start_on(InProcessListener::new(path, LINK_LEN), path, small());
+        let client = Client::config(|c| {
+            c.in_process_path(path.to_owned())
+                .resolver(tests_common::resolver())
+                .link_setup_timeout(SOON)
+                .max_message_len(LINK_LEN)
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let mut notes = client.notes().call().await.unwrap();
+        let note = soon("the note", notes.recv()).await.unwrap();
+        assert_eq!((note.body.len(), note.body[0], note.n), (NOTE_LEN, 7, 1));
+    }
+
+    /// A note under 64 KiB is written as `BufWriter::ser_owned` wrote it: the same bytes on the wire.
+    #[test]
+    fn a_stream_item_under_64_kib_keeps_its_bytes() {
+        for len in [0, 1, 300, 65_000] {
+            let note = NoteOwned {
+                body: vec![7; len],
+                n: 3,
+            };
+            let mut buf = vec![0; 2 * NOTE_LEN];
+            let mut wr = BufWriter::new(&mut buf);
+            wr.ser_owned(&note).unwrap();
+            let before = wr.finish_and_take().unwrap().to_vec();
+            assert_eq!(note.to_ww_bytes_owned().unwrap(), before, "{len} bytes");
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

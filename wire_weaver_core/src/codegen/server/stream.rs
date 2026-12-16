@@ -13,15 +13,21 @@ use ww_self::{
 };
 
 /// `value.to_ww_bytes(buf)`: the value on its own, as the host reads it from an event's tail; an owned one (a
-/// `no_alloc = false` server, API-21) through `BufWriter::ser_owned`, the same bytes.
+/// `no_alloc = false` server, API-21) written whole by `BufWriterOwned` and copied into `buf`, the same bytes. Its
+/// lengths are `u32` there: through `BufWriter::ser_owned` they wait in `BufWriter`'s `u16` slots, and a value
+/// whose list or string passes 65_535 bytes failed to encode at any size of `buf`.
 fn to_ww_bytes(no_alloc: bool, buf: TokenStream) -> TokenStream {
     if no_alloc {
         quote! { value.to_ww_bytes(#buf) }
     } else {
         quote! {
             {
-                let mut wr = BufWriter::new(#buf);
-                wr.ser_owned(value).and_then(|_| wr.finish_and_take())
+                let buf: &mut [u8] = #buf;
+                wire_weaver::shrink_wrap::SerializeShrinkWrapOwned::to_ww_bytes_owned(value).and_then(|bytes| {
+                    let out = buf.get_mut(..bytes.len()).ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
+                    out.copy_from_slice(&bytes);
+                    Ok(&*out)
+                })
             }
         }
     }

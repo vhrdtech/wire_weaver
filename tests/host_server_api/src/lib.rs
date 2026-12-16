@@ -30,6 +30,18 @@ trait HostServer {
     stream!(numbers: u32);
     /// What the service tells every client that listens
     stream!(news: u32);
+    /// One note of `NOTE_LEN` bytes, longer than a `u16` length holds
+    stream!(notes: Note<'i>);
     /// One value for all clients: a write by one reaches the observers among the others
     property!(rw+observe mode: u8);
+}
+
+/// The length of the note on `notes`: past 65_535 bytes.
+pub const NOTE_LEN: usize = 70_000;
+
+/// A note: its bytes, with a length of their own as a field before the last, and its number.
+#[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone))]
+pub struct Note<'i> {
+    pub body: RefVec<'i, u8>,
+    pub n: u8,
 }

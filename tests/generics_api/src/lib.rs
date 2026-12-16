@@ -3,7 +3,7 @@
 //! properties and stream items. Type aliases (API-45), plain and generic, as a method argument and return value, a
 //! property and inside `Timed`, named like its unit marker in a module (ww_si 0.2 layout, API-46). A parameter
 //! default through an associated type (API-65): exact_units' `Niched<V, N, T = <V as RawValue>::Raw>` with `T`
-//! left out and written out.
+//! left out and written out. A value held as the bytes it was written with, `Verbatim<T>` (EVO-104).
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use core::marker::PhantomData;
@@ -36,6 +36,25 @@ trait Generics {
         n: Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>, u8>,
     ) -> Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>>;
     // --8<-- [end:niched]
+    /// The sum of the bytes the record was written with
+    fn checksum(record: Record<'i>) -> u32;
+}
+
+/// What a [`Record`] holds the bytes of
+#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Clone))]
+pub struct Entry<'i> {
+    pub text: &'i str,
+}
+
+pub type EntryBytes<'i> = Verbatim<'i, Entry<'i>>;
+#[cfg(feature = "std")]
+pub type EntryBytesOwned = VerbatimOwned<EntryOwned>;
+
+/// An entry as its writer wrote it (EVO-104)
+#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, PartialEq, Clone))]
+pub struct Record<'i> {
+    pub id: u8,
+    pub entry: EntryBytes<'i>,
 }
 
 /// A value of the unit `U`, a stand-in for `ww_si::Quantity<U>`: the unit is only in the type

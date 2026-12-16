@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `Verbatim<T>` keeps a hashed or signed value as the bytes it was written with (EVO-104); see `ww_api`, `wire_weaver_core`.
 - One list of every device a program reaches, with its changes; `ww list` uses it (CLT-96); see `wire_weaver_client`, `wire_weaver_cli`.
 - A connection's state names its route, direct or through the hub, with an event when it changes (CLT-97); see `wire_weaver_client`.
 - An app moves its directly held device to the hub and keeps its client and streams (CLT-97); see `wire_weaver_client`.

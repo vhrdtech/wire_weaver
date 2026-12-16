@@ -6,7 +6,10 @@
 
 #[cfg(test)]
 mod tests {
-    use generics_api::{Outer, Pair, Quantity, Reading, Sample, TaggedOwned, Volt, Window};
+    use generics_api::{
+        EntryBytesOwned, Outer, Pair, Quantity, Reading, RecordOwned, Sample, TaggedOwned, Volt,
+        Window,
+    };
     use std::path::Path;
     use std::sync::{Arc, Mutex};
     use tests_common::TestDevice;
@@ -35,7 +38,7 @@ mod tests {
 
     mod server {
         use super::*;
-        use generics_api::Tagged;
+        use generics_api::{Record, Tagged};
         use tests_common::TestProcessEvents;
         use wire_weaver::{GetResult, SetResult};
 
@@ -218,6 +221,14 @@ mod tests {
                 n: Niched<Fixed<Ratio, One, u8, Range<0, 100>>, Null<0xFF>, u8>,
             ) -> RpcResult<Niched8> {
                 Ready(n)
+            }
+
+            fn checksum(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                record: Record<'_>,
+            ) -> RpcResult<u32> {
+                Ready(record.entry.bytes().iter().map(|&b| b as u32).sum())
             }
 
             fn close_readings(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {}
@@ -758,5 +769,36 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(r, Some(named(vec![("value", num(NumericValue::I32(-8)))])));
+    }
+
+    /// EVO-104: an entry of a newer writer, with a field this build doesn't know, reaches the handler byte for byte.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn verbatim_field_arrives_as_written() {
+        #[derive_shrink_wrap(owned)]
+        struct NewerEntry<'i> {
+            text: &'i str,
+            level: u8,
+        }
+        let newer = NewerEntryOwned {
+            text: "abc".into(),
+            level: 200,
+        };
+        let bytes = newer.to_ww_bytes_owned().unwrap();
+        let sum = bytes.iter().map(|&b| b as u32).sum::<u32>();
+        let entry = EntryBytesOwned::from_bytes(bytes);
+        assert_eq!(entry.read().unwrap().text, "abc");
+
+        let (device, _data) = start("generics/verbatim");
+        let client = connect(&device).await;
+        let record = RecordOwned { id: 1, entry };
+        assert_eq!(client.checksum(record).call().await.unwrap(), sum);
+
+        // the model has the entry, not raw bytes
+        assert_eq!(
+            item_ty(&bundle(), 12)
+                .human_definition(&bundle(), true)
+                .unwrap(),
+            "struct generics_api::Record {id: u8, entry: struct generics_api::Entry {text: String}}"
+        );
     }
 }

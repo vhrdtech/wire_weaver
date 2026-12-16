@@ -835,6 +835,8 @@ pub(crate) struct Scratch {
     pub(crate) lifetime_free: HashSet<(FullVersionOwned, String)>,
     /// Every use of a public type alias converted so far, each once ([CratePaths::aliases]).
     pub(crate) alias_uses: Vec<AliasUse>,
+    /// How many `ww_api::Verbatim<T>` were converted to their `T` so far (EVO-104).
+    pub(crate) verbatim_uses: usize,
 }
 
 /// Whether no `#[cfg(..)]` of `attrs` is known to be false for a crate built with `features`.

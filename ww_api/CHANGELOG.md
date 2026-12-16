@@ -16,6 +16,7 @@
 
 ### Features
 
+- `Verbatim<T>` and `VerbatimOwned<T>`: a value kept as the bytes it was written with, read on demand (EVO-104).
 - Feature `enumset`: `EnumSet<E>` in API types, through shrink_wrap's `enum_set` (INT-27).
 - The prelude exports `moved_from`, the attribute naming where a struct or enum was before it moved (EVO-97).
 - `snapshot_set!` (not in the prelude): the snapshots of the build's lock as a `ww_snapshots::Set` (EVO-90).

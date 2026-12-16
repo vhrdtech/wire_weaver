@@ -349,6 +349,30 @@ fn is_raw_detail(crate_name: &str, ident: &syn::Ident) -> bool {
         && (ident == "RawDetail" || ident == "RawDetailOwned")
 }
 
+/// `ww_api::Verbatim<T>` (EVO-104): the bytes of a `T` as written, one wire shape with `T`, so the model has `T`.
+fn is_verbatim(crate_name: &str, ident: &syn::Ident) -> bool {
+    crate_name == "ww_api" && (ident == "Verbatim" || ident == "VerbatimOwned")
+}
+
+/// The `T` of a `Verbatim<T>`. Only inside a struct or an enum: for an argument, a property or an item, generated
+/// code names the type the model has, and would decode and encode the value again.
+fn convert_verbatim(
+    segment: &PathSegment,
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+) -> Result<TypeOwned> {
+    if scratch.types_in_progress.is_empty() {
+        return Err(anyhow!(
+            "{} goes into a field of a struct or an enum: here generated code would encode its value again",
+            segment.ident
+        )
+        .context(current_crate.err_context()));
+    }
+    scratch.verbatim_uses += 1;
+    let inner_ty = get_inner_angle_bracketed_ty(segment, current_crate)?;
+    convert_ty(inner_ty, current_crate, scratch)
+}
+
 fn convert_user_ty(
     segment: &PathSegment,
     def_cx: &CrateContext,
@@ -371,6 +395,9 @@ fn convert_user_ty(
     };
     if is_raw_detail(def_cx.crate_name(), ident) {
         return Ok(TypeOwned::RawUnsized);
+    }
+    if is_verbatim(def_cx.crate_name(), ident) {
+        return convert_verbatim(segment, current_crate, scratch);
     }
     if let Item::Struct(item_struct) = item
         && is_generic_codec(&item_struct.attrs)
@@ -432,12 +459,16 @@ fn convert_alias(
     let saved_scope = std::mem::take(&mut scratch.generic_scope);
     let saved_bounds =
         std::mem::replace(&mut scratch.trait_bounds, param_bounds(&item_type.generics));
+    let verbatim_uses = scratch.verbatim_uses;
     let ty = convert_ty(&item_type.ty, def_cx, scratch);
     scratch.trait_bounds = saved_bounds;
     scratch.generic_scope = saved_scope;
     scratch.alias_args = saved_alias_args;
     let ty = ty.with_context(|| format!("type alias {ident}"))?;
-    note_alias_use(&ty, def_cx, item_type, args, scratch);
+    // an alias of a `Verbatim<T>` is a `T` in the model only, it can't name a `T` in Rust
+    if scratch.verbatim_uses == verbatim_uses {
+        note_alias_use(&ty, def_cx, item_type, args, scratch);
+    }
     Ok(ty)
 }
 
@@ -2413,6 +2444,59 @@ mod alias_tests {
             format!("{e:#}").contains("const parameter N is used as a type"),
             "{e:#}"
         );
+    }
+}
+
+#[cfg(test)]
+mod verbatim_tests {
+    use crate::transform::api::tests::load_src_with;
+    use crate::transform::keyed::tests::deps;
+    use shrink_wrap::SerializeShrinkWrapOwned;
+    use ww_self::ApiBundleOwned;
+
+    /// An API whose log holds its change as `change`, in a crate with `methods` beside it.
+    fn api(name: &str, change: &str, methods: &str) -> anyhow::Result<ApiBundleOwned> {
+        let lib_rs = format!(
+            "use ww_api::prelude::*;
+             #[ww_api_root(wire = \"w1.0\")]
+             #[effect(edit)]
+             pub trait Api {{ fn page() -> Page<'i>; {methods} }}
+             #[derive_shrink_wrap(owned)] pub struct Page<'i> {{ changes: RefVec<'i, Logged<'i>> }}
+             #[derive_shrink_wrap(owned)] pub struct Logged<'i> {{ seq: u32, change: {change} }}
+             #[derive_shrink_wrap(owned)] pub struct Change<'i> {{ what: &'i str }}
+             pub type ChangeBytes<'i> = Verbatim<'i, Change<'i>>;
+             pub type ChangeBytesOwned = VerbatimOwned<ChangeOwned>;"
+        );
+        load_src_with(name, &deps(false), &lib_rs)
+    }
+
+    #[test]
+    fn verbatim_is_its_value_in_the_model() {
+        let model = |name, change| api(name, change, "").unwrap().to_ww_bytes_owned().unwrap();
+        let plain = model("verbatim_plain", "Change<'i>");
+        for (name, change) in [
+            ("verbatim_alias", "ChangeBytes<'i>"),
+            ("verbatim_direct", "ww_api::Verbatim<'i, Change<'i>>"),
+        ] {
+            assert_eq!(model(name, change), plain, "{change}");
+        }
+    }
+
+    #[test]
+    fn verbatim_outside_a_field_is_an_error() {
+        for (name, method) in [
+            ("verbatim_argument", "fn add(change: ChangeBytes<'i>);"),
+            (
+                "verbatim_property",
+                "property!(ro last: Verbatim<'i, Change<'i>>);",
+            ),
+        ] {
+            let e = api(name, "Change<'i>", method).unwrap_err();
+            assert!(
+                format!("{e:#}").contains("Verbatim goes into a field of a struct or an enum"),
+                "{e:#}"
+            );
+        }
     }
 }
 

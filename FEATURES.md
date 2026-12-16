@@ -1886,6 +1886,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   when its fields are `ArrayVec` or `ArrayString`. [Owned lists and strings without an
   allocator](docs/advanced/bounded_values.md#owned-lists-and-strings-without-an-allocator-arrayvect-n-and-arraystringn),
   `tests/array_vec`, conformance cases `array_vec.*`, `struct.owned_bounded`.
+- ✅ **EVO-104 `Verbatim<T>`, a value kept as written** — `ww_api::Verbatim<'i, T>` and `VerbatimOwned<T>` hold the
+  bytes of an `Unsized` `T` and decode them on `read()`, so a hashed or signed record is checked, stored and passed on
+  as received. The same wire shape as `T`: the crate walker reads it as `T`, so snapshots, API hashes and the evolution
+  check see `T`, and no conformance case is new. Only in a field of a struct or an enum; a `T` that is not `Unsized`
+  doesn't compile. [Hashed and signed records](docs/evolution/rules.md#hashed-and-signed-records), tests
+  `ww_api/tests/verbatim.rs`, `wire_weaver_evolution/src/tests/verbatim.rs`, `tests/generics`
+  (`verbatim_field_arrives_as_written`).
 - ✅ **EVO-99 Settings records stored only on a stable wire line** — `#[derive(Settings)]` reads the wire version
   from the `Cargo.toml` of the crate it compiles in and refuses at compile time a group whose crate is on the design
   line `w0` or declares no wire version; the error names the crate, its version and its wire version, and points at

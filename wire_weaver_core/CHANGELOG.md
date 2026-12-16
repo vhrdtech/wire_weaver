@@ -8,6 +8,7 @@
 
 ### Features
 
+- The crate walker reads a `ww_api::Verbatim<T>` field as its `T` (EVO-104).
 - `#[ww_api_root(short_name = "pw")]` declares the device's short name; `API_ID` carries it as `n=pw` (API-81).
 - `<Root>ByPath<T>` opens and resumes batched streams: items one by one, a timed one as its `Timed` value (CLT-89).
 - `serve_trait` serves batched streams: the trait's items go out in batches, sealed by `Serves::batch_limits` (CLT-89).

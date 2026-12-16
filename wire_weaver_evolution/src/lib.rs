@@ -2034,6 +2034,7 @@ mod tests {
     mod superseded;
     mod trait_identity;
     mod transparent;
+    mod verbatim;
     mod wire_lines;
     mod ww_si_fixed;
 

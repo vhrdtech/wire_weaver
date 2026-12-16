@@ -171,6 +171,38 @@ A set is a type of its own, so a change between `EnumSet<E>` and `E`, or a numbe
 enum used only in sets is checked by these rules, not by the rules of an enum: it needs no `#[future_version]`
 variant.
 
+## Hashed and signed records
+
+A record that is hashed or signed travels and is stored as the bytes its writer wrote. It is never encoded again to
+check it.
+
+A change these rules allow still changes what a value encodes to. Suppose a log keeps the hash of each change, and a
+new version appends a field to the change. A newer reader decodes an old change and gives the field its default. When
+it encodes that value, the field is in the bytes, so their hash is another one and a sound record looks damaged. An
+older reader has the same trouble with a newer record, because it skips the field it doesn't know. The checker can't
+warn about this, since both versions read each other's values correctly.
+
+[`ww_api::Verbatim`] holds the bytes of a `T` as written and decodes them when you call `read()`. Writing it puts the
+same bytes back. The type below keeps the change that a hash covers:
+
+```rust
+--8<-- "ww_api/tests/verbatim.rs:verbatim"
+```
+
+The derive names the owned type of a field `ChangeBytes<'i>` `ChangeBytesOwned`, so a `T` with a lifetime needs the
+pair of aliases. The rules for such a field are:
+
+* On the wire and in a [[snapshot]] the field is a `Change`. Replacing `Change` by `Verbatim<Change>`, or back, changes
+  no byte, and the checker compares the fields of `Change` as before.
+* Take the hash or the signature over `bytes()`, and store and pass on the `Verbatim` itself. Only the writer of a new
+  record calls `encode()`.
+* `T` must be an unsized type, because only such a value has a size of its own to cut it out by. Any other type doesn't
+  compile.
+* `Verbatim` goes into a field of a struct or an enum. As an argument or a property on its own it is an error, because
+  generated code there would decode the value and encode it again.
+
+When the hash covers more than one field, put them in one unsized struct and hold that struct as a `Verbatim`.
+
 ## Not decided yet
 
 Two changes of a return type are open questions rather than rules. One is `T` to a struct that contains `T`, other

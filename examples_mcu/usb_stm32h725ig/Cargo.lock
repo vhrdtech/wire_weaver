@@ -206,6 +206,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "convert_case"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1af709f1f33454bf52eadfc8c78b3b9ef9cb26fb54d16dc9cd9a7299f899fd1b"
+dependencies = [
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "cordyceps"
 version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2037,7 +2046,7 @@ source = "git+https://github.com/vhrdtech/wire_weaver#efc0cc242d14f9806725b01ea3
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case",
+ "convert_case 0.11.0",
  "exact_units",
  "hex",
  "proc-macro2",
@@ -2060,7 +2069,7 @@ version = "0.9.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case",
+ "convert_case 0.12.0",
  "exact_units",
  "proc-macro2",
  "quote",
@@ -2082,7 +2091,7 @@ version = "0.6.0"
 source = "git+https://github.com/vhrdtech/wire_weaver#efc0cc242d14f9806725b01ea32907dd5521f993"
 dependencies = [
  "anyhow",
- "convert_case",
+ "convert_case 0.11.0",
  "darling 0.24.0",
  "pathsearch",
  "proc-macro-crate",
@@ -2100,7 +2109,7 @@ version = "0.9.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case",
+ "convert_case 0.12.0",
  "darling 0.24.0",
  "pathsearch",
  "proc-macro2",
@@ -2208,7 +2217,7 @@ name = "ww_global"
 version = "0.2.0"
 source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
 dependencies = [
- "convert_case",
+ "convert_case 0.11.0",
  "serde_json",
  "ww_version",
 ]

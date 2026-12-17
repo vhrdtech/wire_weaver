@@ -20,6 +20,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A device's API declares a short product name, read through introspection, the USB API id and the hub (API-81).
 - Local trait servers serve batched streams; by path they give items one by one (CLT-89); see `wire_weaver_core`, `wire_weaver_server`, `wire_weaver_client`.
 - Servers with an allocator send stream items whose list or string passes 64 KiB (API-21); see `wire_weaver_core`.
+- `convert_case` dependency raised 0.11 to 0.12; see `wire_weaver_core`, `wire_weaver_derive`.
 
 ## [0.9.1] - 2026-12-15
 

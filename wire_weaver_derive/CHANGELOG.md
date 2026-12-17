@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Changed
+
+- `convert_case` dependency raised 0.11 to 0.12, matching `egui_tabular`'s `tabular_derive`.
+
 ### Features
 
 - `#[ww_api_root(detail = Type)]` names the device's common-error detail type; refused with a lifetime or when sized (API-80).

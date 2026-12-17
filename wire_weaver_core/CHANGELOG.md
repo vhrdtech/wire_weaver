@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Changed
+
+- `convert_case` dependency raised 0.11 to 0.12, matching `egui_tabular`'s `tabular_derive`.
+
 ### Breaking
 
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).

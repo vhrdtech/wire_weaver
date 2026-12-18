@@ -1004,6 +1004,11 @@ impl CargoSources {
     /// `git/checkouts/<repo>-<hash>/<short rev>/` ([git_checkout_dir_name]), or its `-shallow` twin: the one checkout
     /// Cargo builds `url` at `rev` from. A repository fetched under two URLs has two checkouts, and Cargo compiles
     /// from the one of the URL the lock names.
+    ///
+    /// A lock that names an annotated tag's object (`cargo update --precise` given a tag) has its checkout named
+    /// after that object where the lock was written, but after the tag's commit in a Cargo home that fetches it
+    /// anew. That commit is not known here, so the error asks for a lock that names the commit.
+    // TODO(API-82): peel the tag in Cargo's git database instead.
     fn git_checkout(&self, url: &str, rev: &str) -> Result<PathBuf> {
         let checkouts = self.cargo_home()?.join("git").join("checkouts");
         let name = git_checkout_dir_name(url);
@@ -1032,7 +1037,8 @@ impl CargoSources {
             }
         }
         Err(anyhow!(
-            "no checkout of {url} at {rev} in {}/{name}/: run `cargo fetch` first",
+            "no checkout of {url} at {rev} in {}/{name}/: run `cargo fetch` first. If {rev} is a tag, \
+             lock its commit: `cargo update -p PACKAGE --precise COMMIT`",
             checkouts.display()
         ))
     }
@@ -1409,6 +1415,27 @@ mod tests {
         assert!(is_checkout_of("base-d39ac3f38ae5ecd4-shallow", "base"));
         assert!(!is_checkout_of("base-ext-d39ac3f38ae5ecd4", "base"));
         assert!(!is_checkout_of("base-1111", "base"));
+    }
+
+    /// A lock written with `--precise TAG` names the tag's object; a fresh Cargo home names the checkout after the
+    /// tag's commit (wire_weaver's tag v0.10.1 is object 5bb19fd on commit b4920ef).
+    #[test]
+    fn a_locked_tag_object_without_its_checkout_asks_for_the_commit() {
+        let home = std::env::temp_dir().join(format!("ww_tag_lock_{}", std::process::id()));
+        let url = "https://github.com/vhrdtech/wire_weaver";
+        let repo = home.join("git/checkouts").join(git_checkout_dir_name(url));
+        fs::create_dir_all(repo.join("b4920ef")).unwrap();
+        let sources = CargoSources {
+            cargo_home: Some(home.clone()),
+            ..Default::default()
+        };
+        let err = sources
+            .git_checkout(url, "5bb19fde5137b82b29ea065977435698f5a68e98")
+            .unwrap_err();
+        let found = sources.git_checkout(url, "b4920efa7e654df0b61eabd14bf40a8e32ad0af9");
+        fs::remove_dir_all(&home).unwrap();
+        assert!(err.to_string().contains("lock its commit"), "{err}");
+        assert_eq!(found.unwrap(), repo.join("b4920ef"));
     }
 
     #[test]

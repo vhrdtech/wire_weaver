@@ -214,6 +214,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   introspection (`ApiBundle::short_name`), hosts from the USB API id (`n=pw`, `ApiInfo::short_name`) and the hub's
   `DeviceEntry::short_name`; the checker lists changes as compatible. Test pair `tests/short_name_api`,
   `tests/short_name`; [docs](docs/api/traits.md#the-devices-short-name).
+- 🐛 **API-82 A lock that names a tag object** — `cargo update --precise TAG` locks a git dependency at the annotated
+  tag's object, not its commit. Cargo names the checkout after that object where the lock was written, but after the
+  commit in a Cargo home that fetches it anew (a new PC, CI). The walker matches checkouts by the locked revision only,
+  so there every `#[ww_trait]` and `source_bundle!` fails with "no checkout of". The error now asks for a lock that
+  names the commit (`ww_snapshots/src/cargo.rs`, `git_checkout`; test
+  `a_locked_tag_object_without_its_checkout_asks_for_the_commit`). Open: peel the tag in Cargo's git database.
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
   names the library. Done: the walker takes the macro's target root (call-site file and `CARGO_CRATE_NAME`, or the

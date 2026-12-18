@@ -8,6 +8,7 @@
 //!   snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb   device bundles by API hash ([crate::bundles]): codegen,
 //!                                            downloads from devices, and what a source after the cache had
 //!   snapshots/missing/<crate>_<x>_<y>_<z>    a fetch found nothing; its time says when to try again
+//!   snapshots/cargo_checkouts.txt            the packages of Cargo's finished git checkouts ([crate::cargo::Fetched])
 //!   sources.toml                             offline, and the git repository of a crate the fetch may use
 //! ```
 //!
@@ -32,6 +33,9 @@ pub const SNAPSHOTS_SUBDIR: &str = "snapshots";
 
 /// `snapshots/missing/`.
 pub const MISSING_SUBDIR: &str = "missing";
+
+/// The index of Cargo's finished git checkouts under `snapshots/` ([crate::cargo::Fetched::scan_indexed]).
+pub const CARGO_CHECKOUTS_FILE: &str = crate::checkout_index::FILE_NAME;
 
 /// `sources.toml` under the cache root.
 pub const SOURCES_FILE: &str = "sources.toml";

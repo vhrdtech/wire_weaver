@@ -183,7 +183,9 @@ source that has it wins.
 4. **Cargo's sources on this machine.** First comes the workspace that a `Cargo.lock` above the current
    directory names, with its members and `[patch]`es. Then come the registry crates and git checkouts that Cargo
    fetched under `CARGO_HOME`. `ww_snapshots` adds a hit to the cache, and
-   replaces no snapshot the cache has.
+   replaces no snapshot the cache has. The packages of each git checkout Cargo finished are read once and kept in
+   `~/.wire_weaver/snapshots/cargo_checkouts.txt`, so a lookup that finds nothing costs milliseconds instead of a
+   read of every manifest under `CARGO_HOME`.
 5. **A fetch.** The crate's `.crate` archive from crates.io, else an archive of the GitHub repository
    `~/.wire_weaver/sources.toml` names for the crate. Only hosts fetch; the [[evolution checker]] never does. A miss is
    remembered for a day. A program built on `wire_weaver_client` fetches only with its `snapshot_fetch` feature,

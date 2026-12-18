@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- A miss in Cargo's git checkouts reads their packages from `snapshots/cargo_checkouts.txt`: 13 ms instead of 0.6-4 s (EVO-80).
 - The `fetch` feature names `ring` as its TLS provider: a newer `ureq` no longer brings `aws-lc-sys`, C built with cmake (EVO-80).
 - A lookup adds snapshots the cache lacks and replaces none: one by signature put another checkout's revision there (EVO-80).
 - Outside a build, `CargoSources` resolves a crate walked in a dependency's checkout by the lock of the workspace at hand (new field `workspace`, the current directory's by default), not the checkout's own; the evolution checker failed on a fresh `CARGO_HOME` (API-14).

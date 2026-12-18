@@ -6,6 +6,7 @@
 //! which is where its `api_snapshots/` are.
 
 use crate::cargo_config;
+use crate::checkout_index::{CheckoutIndex, Entry};
 use crate::limits::{
     CARGO_DIRS_SCANNED_MAX, CARGO_LOCK_BYTES_MAX, CARGO_TREE_DIRS_MAX, CHECKOUT_LOCKS_MAX,
 };
@@ -1126,25 +1127,59 @@ pub struct Fetched {
 impl Fetched {
     /// Lists `cargo_home`'s registry indexes and reads the manifests of its git checkouts.
     pub fn scan(cargo_home: &Path) -> Self {
+        Self::scan_indexed(cargo_home, None)
+    }
+
+    /// [Self::scan], with the packages of the checkouts Cargo finished kept in `index` (a file, see
+    /// [crate::cache]): a finished checkout's manifests are read once, by the first scan that meets it.
+    pub fn scan_indexed(cargo_home: &Path, index: Option<&Path>) -> Self {
         let mut budget = CARGO_DIRS_SCANNED_MAX;
         let registry_indexes = list_dirs(&cargo_home.join("registry").join("src"), &mut budget);
+        let mut known = index.map(CheckoutIndex::load).unwrap_or_default();
         let mut checkout_packages: HashMap<(String, semver::Version), Vec<PathBuf>> =
             HashMap::new();
-        for repo in list_dirs(&cargo_home.join("git").join("checkouts"), &mut budget) {
+        let checkouts_root = cargo_home.join("git").join("checkouts");
+        let mut seen = vec![];
+        for repo in list_dirs(&checkouts_root, &mut budget) {
             for checkout in list_dirs(&repo, &mut budget) {
-                let mut tree = CARGO_TREE_DIRS_MAX.min(budget);
-                let before = tree;
-                let packages = packages_under(&checkout, &mut tree).unwrap_or_default();
-                budget -= before - tree;
-                for package in packages {
-                    if let Some(version) = package.version {
-                        checkout_packages
-                            .entry((package.name, version))
-                            .or_default()
-                            .push(package.dir);
+                let entries = match known.get(&checkout) {
+                    Some(entries) => entries.to_vec(),
+                    None => {
+                        let mut tree = CARGO_TREE_DIRS_MAX.min(budget);
+                        let before = tree;
+                        let packages = packages_under(&checkout, &mut tree).unwrap_or_default();
+                        budget -= before - tree;
+                        let entries: Vec<Entry> = packages
+                            .into_iter()
+                            .filter_map(|p| {
+                                let dir = p.dir.strip_prefix(&checkout).ok()?.to_path_buf();
+                                Some((p.name, p.version?, dir))
+                            })
+                            .collect();
+                        // a tree cut short by the budget is not kept: the next scan reads it whole
+                        if tree > 0 {
+                            known.insert(&checkout, entries.clone());
+                        }
+                        entries
                     }
+                };
+                for (name, version, dir) in entries {
+                    let dir = if dir.as_os_str().is_empty() {
+                        checkout.clone()
+                    } else {
+                        checkout.join(dir)
+                    };
+                    checkout_packages
+                        .entry((name, version))
+                        .or_default()
+                        .push(dir);
                 }
+                seen.push(checkout);
             }
+        }
+        if let Some(index) = index {
+            known.retain_seen(&checkouts_root, &seen);
+            known.save(index);
         }
         Fetched {
             registry_indexes,
@@ -1564,5 +1599,92 @@ mod tests {
         fs::remove_dir_all(&home).unwrap();
         assert_eq!(found, vec![registry, checkout.join("dep_api")]);
         assert!(none.is_empty());
+    }
+
+    /// A miss scans Cargo's checkouts in every process; with the index, a finished checkout (`.cargo-ok`) is read
+    /// once per host, an unfinished one each time, a new one when it appears and a removed one is forgotten.
+    #[test]
+    fn finished_checkouts_are_read_once_through_the_index() {
+        let home = std::env::temp_dir().join(format!("ww_checkout_index_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let write = |path: PathBuf, contents: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, contents).unwrap();
+        };
+        let manifest = |name: &str, version: &str| {
+            format!("[package]\nname = \"{name}\"\nversion = \"{version}\"\n")
+        };
+        let v = |minor| semver::Version::new(0, minor, 0);
+        let index = home.join("wire_weaver/snapshots/cargo_checkouts.txt");
+        let finished = home.join("git/checkouts/deps-1234/abcdef0");
+        write(finished.join(".cargo-ok"), "");
+        write(
+            finished.join("dep_api/Cargo.toml"),
+            &manifest("dep_api", "0.2.0"),
+        );
+        let unfinished = home.join("git/checkouts/other-5678/0123456");
+        write(unfinished.join("Cargo.toml"), &manifest("other", "0.1.0"));
+        let scan = || Fetched::scan_indexed(&home, Some(&index));
+
+        let first = scan();
+        assert_eq!(first.find("dep_api", &v(2)), vec![finished.join("dep_api")]);
+        assert_eq!(first.find("other", &v(1)), vec![unfinished.clone()]);
+        // Cargo never changes a finished checkout: a change shows that it was not read again
+        write(
+            finished.join("dep_api/Cargo.toml"),
+            &manifest("dep_api", "0.3.0"),
+        );
+        write(unfinished.join("Cargo.toml"), &manifest("other", "0.2.0"));
+        let added = home.join("git/checkouts/deps-1234/fedcba9");
+        write(added.join(".cargo-ok"), "");
+        write(added.join("Cargo.toml"), &manifest("added_api", "0.1.0"));
+        let second = scan();
+        assert_eq!(
+            second.find("dep_api", &v(2)),
+            vec![finished.join("dep_api")]
+        );
+        assert!(second.find("dep_api", &v(3)).is_empty());
+        assert_eq!(second.find("other", &v(2)), vec![unfinished.clone()]);
+        assert_eq!(second.find("added_api", &v(1)), vec![added.clone()]);
+
+        fs::remove_dir_all(&finished).unwrap();
+        let third = scan();
+        let text = fs::read_to_string(&index).unwrap();
+        fs::remove_dir_all(&home).unwrap();
+        assert!(third.find("dep_api", &v(2)).is_empty());
+        assert!(!text.contains("abcdef0"), "{text}");
+        assert!(
+            text.contains("fedcba9") && !text.contains("0123456"),
+            "{text}"
+        );
+    }
+
+    /// An index entry leaving its checkout is not taken: the checkout is read again.
+    #[test]
+    fn an_index_entry_outside_its_checkout_is_ignored() {
+        let home =
+            std::env::temp_dir().join(format!("ww_checkout_index_out_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let checkout = home.join("git/checkouts/deps-1234/abcdef0");
+        fs::create_dir_all(&checkout).unwrap();
+        fs::write(checkout.join(".cargo-ok"), "").unwrap();
+        fs::write(
+            checkout.join("Cargo.toml"),
+            "[package]\nname = \"dep_api\"\nversion = \"0.2.0\"\n",
+        )
+        .unwrap();
+        let index = home.join("cargo_checkouts.txt");
+        fs::write(
+            &index,
+            format!(
+                "ww-cargo-checkouts 1\ncheckout\t{}\npackage\tdep_api\t0.2.0\t../../elsewhere\n",
+                checkout.display()
+            ),
+        )
+        .unwrap();
+        let found = Fetched::scan_indexed(&home, Some(&index))
+            .find("dep_api", &semver::Version::new(0, 2, 0));
+        fs::remove_dir_all(&home).unwrap();
+        assert_eq!(found, vec![checkout]);
     }
 }

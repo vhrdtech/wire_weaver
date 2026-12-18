@@ -643,7 +643,12 @@ impl Resolver {
         if let Some(fetched) = self.fetched.locked().get(&index) {
             return fetched.clone();
         }
-        let fetched = Arc::new(cargo::Fetched::scan(home));
+        let index_file = self.cache_root.as_ref().map(|root| {
+            cache::snapshots_dir(root)
+                .path()
+                .join(cache::CARGO_CHECKOUTS_FILE)
+        });
+        let fetched = Arc::new(cargo::Fetched::scan_indexed(home, index_file.as_deref()));
         self.fetched
             .locked()
             .entry(index)

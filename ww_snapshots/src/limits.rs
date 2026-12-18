@@ -34,6 +34,10 @@ pub const RON_RECURSION_LIMIT: usize = 256;
 /// Directories looked into under `CARGO_HOME` for one lookup without a lock ([crate::cargo::scan_fetched]).
 pub const CARGO_DIRS_SCANNED_MAX: usize = 65_536;
 
+/// The index of Cargo's checkouts in the cache (`snapshots/cargo_checkouts.txt`): about 50 bytes a package, 1.3 MB
+/// for a host with 400 checkouts.
+pub const CARGO_INDEX_BYTES_MAX: u64 = 16 << 20;
+
 /// Directories looked into in one source tree (a git checkout, a workspace) for its packages, nearest first.
 pub const CARGO_TREE_DIRS_MAX: usize = 8192;
 

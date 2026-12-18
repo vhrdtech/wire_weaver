@@ -33,6 +33,7 @@ pub mod bundles;
 pub mod cache;
 pub mod cargo;
 mod cargo_config;
+mod checkout_index;
 pub mod dir;
 #[cfg(feature = "fetch")]
 pub mod fetch;

@@ -1740,12 +1740,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_snapshots::Resolver` finds a snapshot by crate name and version: in sets embedded at build time, directories the
   caller names, the cache `~/.wire_weaver/snapshots/`, Cargo's sources on disk, and last a fetch from crates.io or the
   crate's repository (hosts only, `WW_OFFLINE=1` turns it off; `wire_weaver_client`'s `snapshot_fetch` feature, off by
-  default, the only one that links TLS). Every file is checked and bounded, and a definition is
-  put back only when its shape signature matches what the device sent; a value with no definition anywhere is
-  `ww_self::Value::Opaque`, printed by `ww` with a hint and refused when sent. `just save-snapshots` saves `ww_global`,
-  `ww_tap` and `ww_stdlib/*` in place; exact_units keeps its snapshot in its own repository. Docs
+  default, the only one that links TLS). The packages of Cargo's finished git checkouts are kept in the cache
+  (`snapshots/cargo_checkouts.txt`), so a miss reads no manifest twice. Every file is checked and bounded, and a
+  definition is put back only when its shape signature matches what the device sent; a value with no definition
+  anywhere is `ww_self::Value::Opaque`, printed by `ww` with a hint and refused when sent. `just save-snapshots`
+  saves `ww_global`, `ww_tap` and `ww_stdlib/*` in place; exact_units keeps its snapshot in its own repository. Docs
   `docs/evolution/snapshots.md`; tests `ww_snapshots`, `tests/stdlib_evolution` (`snapshots_can_be_inlined`,
-  `superseded_definitions_load`, `signatures_from_before_marker_definitions`), `wire_weaver_client` `compat`, `ww_self`
+  `superseded_definitions_load`, `signatures_from_before_marker_definitions`), `ww_snapshots`
+  `finished_checkouts_are_read_once_through_the_index`, `wire_weaver_client` `compat`, `ww_self`
   `generics::instance_of_skipped_definition_stays`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in

@@ -226,7 +226,7 @@ impl<T: WwClient> PreparedConnection<T> {
         let config = self.config.validate()?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         let expected = expected_device(&config);
-        let mut commander = create_commander_inner(config.clone(), cmd_tx, expected);
+        let mut commander = create_commander_inner(config.clone(), cmd_tx, expected)?;
         commander.resolve_api_match()?;
         commander.expect_learned();
         let mut config = config;
@@ -1628,7 +1628,7 @@ fn create_commander_inner(
     config: ValidatedConfig,
     cmd_tx: mpsc::Sender<Command>,
     device_api_info: DeviceApiInfo,
-) -> Commander {
+) -> Result<Commander, crate::Error> {
     let mut commander = Commander::new(cmd_tx);
     commander.set_local_timeout(config.default_timeout);
     commander.set_default_priority(config.default_priority);
@@ -1650,12 +1650,12 @@ fn create_commander_inner(
         None => config.introspect_client,
     };
     if let Some(introspect_client) = introspect_client {
-        commander.set_client_introspect(introspect_client);
+        commander.set_client_introspect(introspect_client.wait()?);
     }
     // the connected device's API is exactly the client's: no need to download it or look for a cached one
     let facts = commander.facts_of(device_api_info);
     commander.publish(facts);
-    commander
+    Ok(commander)
 }
 
 /// NOTE: keep in sync with [create_commander_blocking]
@@ -1664,7 +1664,7 @@ pub(crate) async fn create_commander(
     cmd_tx: mpsc::Sender<Command>,
     device_api_info: DeviceApiInfo,
 ) -> Result<Commander, crate::Error> {
-    let commander = create_commander_inner(config, cmd_tx, device_api_info.clone());
+    let commander = create_commander_inner(config, cmd_tx, device_api_info.clone())?;
     let facts = learn_facts(&commander, device_api_info).await?;
     commander.publish(facts);
     Ok(commander)
@@ -1676,7 +1676,7 @@ fn create_commander_blocking(
     cmd_tx: mpsc::Sender<Command>,
     device_api_info: DeviceApiInfo,
 ) -> Result<Commander, crate::Error> {
-    let commander = create_commander_inner(config, cmd_tx, device_api_info.clone());
+    let commander = create_commander_inner(config, cmd_tx, device_api_info.clone())?;
     let mut facts = commander.facts_of(device_api_info);
     let mut no_introspection = false;
     let mut checked = None;

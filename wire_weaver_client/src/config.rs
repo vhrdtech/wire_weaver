@@ -1,4 +1,8 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use anyhow::{Result, bail};
 use semver::VersionReq;
@@ -198,9 +202,9 @@ pub(crate) struct ValidatedConfig {
     pub(crate) stream_compression: bool,
     /// Milliseconds, saturating, see [ClientConfig::link_setup_timeout]
     pub(crate) link_setup_timeout_ms: Option<std::num::NonZeroU32>,
-    pub(crate) introspect_client: Option<IntrospectBundle>,
+    pub(crate) introspect_client: Option<ClientBundle>,
     /// [ClientConfig::speaks]: the introspection data of the lines after the first one
-    pub(crate) other_introspect: Vec<(WireVersion, IntrospectBundle)>,
+    pub(crate) other_introspect: Vec<(WireVersion, ClientBundle)>,
     pub(crate) traits_only: bool,
     /// [ClientConfig::resolver], else [Resolver::global]
     pub(crate) resolver: &'static Resolver,
@@ -527,6 +531,61 @@ impl From<nusb::DeviceInfo> for ClientConfig {
     }
 }
 
+/// A generated client's own introspection data ([IntrospectBundle::from_client]), loaded on a thread of its own
+/// while the connect finds, opens and links to the device: decoding its learned record takes a millisecond or more,
+/// as long as all of that. [Self::wait] takes the result.
+#[derive(Clone)]
+pub(crate) struct ClientBundle {
+    pub(crate) api_hash: ApiHashPairOwned,
+    loading: Arc<Mutex<Loading>>,
+}
+
+enum Loading {
+    Running(std::thread::JoinHandle<Result<IntrospectBundle>>),
+    /// The bundle, or the error's text: one result for every clone of the config
+    Done(std::result::Result<IntrospectBundle, String>),
+}
+
+impl ClientBundle {
+    fn start(
+        ww_self_bytes: Vec<u8>,
+        api_hash: ApiHashPairOwned,
+        detail: Option<DetailRenderer>,
+        resolver: &'static Resolver,
+    ) -> Self {
+        let hash = api_hash.clone();
+        let load = move || IntrospectBundle::from_client(&ww_self_bytes, hash, detail, resolver);
+        let loading = match std::thread::Builder::new()
+            .name("ww-client-bundle".into())
+            .spawn(load)
+        {
+            Ok(thread) => Loading::Running(thread),
+            Err(e) => Loading::Done(Err(format!("no thread to load the client API: {e}"))),
+        };
+        ClientBundle {
+            api_hash,
+            loading: Arc::new(Mutex::new(loading)),
+        }
+    }
+
+    /// The loaded bundle, waiting for the thread if it is still at work.
+    pub(crate) fn wait(&self) -> std::result::Result<IntrospectBundle, crate::Error> {
+        let mut loading = self
+            .loading
+            .lock()
+            .map_err(|_| crate::Error::Other("the client API's load panicked".into()))?;
+        let done = match std::mem::replace(&mut *loading, Loading::Done(Err(String::new()))) {
+            Loading::Running(thread) => match thread.join() {
+                Ok(loaded) => loaded.map_err(|e| format!("{e:#}")),
+                Err(_) => Err("the client API's load panicked".into()),
+            },
+            Loading::Done(done) => done,
+        };
+        *loading = Loading::Done(done.clone());
+        done.map_err(crate::Error::Other)
+    }
+}
+
 impl ClientConfig {
     pub fn new() -> Self {
         Default::default()
@@ -536,14 +595,12 @@ impl ClientConfig {
         let s = self;
         let resolver = s.resolver.unwrap_or_else(Resolver::global);
         let introspect_client = match s.introspect_client {
-            Some((ww_self_bytes, api_hash)) if !s.traits_only => {
-                Some(IntrospectBundle::from_client(
-                    &ww_self_bytes,
-                    api_hash,
-                    s.detail_renderer.clone(),
-                    resolver,
-                )?)
-            }
+            Some((ww_self_bytes, api_hash)) if !s.traits_only => Some(ClientBundle::start(
+                ww_self_bytes,
+                api_hash,
+                s.detail_renderer.clone(),
+                resolver,
+            )),
             _ => None,
         };
         let max_seq = s.max_seq.unwrap_or(crate::DEFAULT_MAX_SEQ);
@@ -594,12 +651,12 @@ impl ClientConfig {
                     .push((line.version.version, line.wire));
                 other_introspect.push((
                     line.wire,
-                    IntrospectBundle::from_client(
-                        line.ww_self_bytes,
+                    ClientBundle::start(
+                        line.ww_self_bytes.to_vec(),
                         line.api_hash,
                         line.detail,
                         resolver,
-                    )?,
+                    ),
                 ));
             }
         }

@@ -28,6 +28,7 @@ use crate::{
 };
 use std::collections::HashMap;
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -91,8 +92,9 @@ pub struct Commander {
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
-    /// Shared by all clones, the one that drops last disconnects, see the `Drop` impl.
-    last_clone: Arc<()>,
+    /// Shared by all clones: the one that drops last disconnects, see the `Drop` impl, unless this is true: the event
+    /// loop was stopped by [Commander::disconnect] (`asynch` or `blocking`) and has not run again since.
+    clones: Arc<AtomicBool>,
     /// The thread of the current-thread tokio runtime this Commander was made on, which runs its event loop: a drop
     /// there can't wait for the loop, see the `Drop` impl.
     loop_thread: Option<std::thread::ThreadId>,
@@ -165,7 +167,7 @@ impl WeakTransport {
 #[derive(Clone)]
 pub(crate) struct WeakCommander {
     cmd_tx: mpsc::WeakSender<Command>,
-    last_clone: Weak<()>,
+    clones: Weak<AtomicBool>,
     loop_thread: Option<std::thread::ThreadId>,
     base_path: Option<Vec<ResourceIndex>>,
     prefix: Arc<[ResourceIndex]>,
@@ -193,7 +195,7 @@ impl WeakCommander {
     pub(crate) fn upgrade(&self) -> Option<Commander> {
         Some(Commander {
             transport_cmd_tx: self.cmd_tx.upgrade()?,
-            last_clone: self.last_clone.upgrade()?,
+            clones: self.clones.upgrade()?,
             loop_thread: self.loop_thread,
             base_path: self.base_path.clone(),
             prefix: self.prefix.clone(),
@@ -363,7 +365,7 @@ impl Commander {
             keys: KeyCaches::default(),
             observes: ObserveRegistry::default(),
             reconnect: None,
-            last_clone: Arc::new(()),
+            clones: Arc::new(AtomicBool::new(false)),
             loop_thread: current_thread_runtime(),
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
@@ -650,6 +652,8 @@ impl Commander {
         self.clear_const_cache();
         self.keys.clear();
         let info = reconnect.run(&self.transport_cmd_tx).await?;
+        // an event loop runs again
+        self.clones.store(false, Ordering::SeqCst);
         self.note_docs_updated(&info);
         if let Err(e) = learn_again(self, info).await {
             // the link just came up on the wrong API: leave the Commander disconnected, not stuck on a connection
@@ -680,6 +684,8 @@ impl Commander {
         self.clear_const_cache();
         self.keys.clear();
         let info = reconnect.run(&self.transport_cmd_tx).await?;
+        // an event loop runs again
+        self.clones.store(false, Ordering::SeqCst);
         self.note_docs_updated(&info);
         let info = match learn_again(self, info.clone()).await {
             Ok(()) => {
@@ -1171,7 +1177,7 @@ impl Commander {
             observes: ObserveRegistry::default(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
-            last_clone: self.last_clone.clone(),
+            clones: self.clones.clone(),
             loop_thread: self.loop_thread,
             // the device's clock is the link's
             #[cfg(feature = "clock_sync")]
@@ -1190,7 +1196,7 @@ impl Commander {
     pub(crate) fn downgrade(&self) -> WeakCommander {
         WeakCommander {
             cmd_tx: self.transport_cmd_tx.downgrade(),
-            last_clone: Arc::downgrade(&self.last_clone),
+            clones: Arc::downgrade(&self.clones),
             loop_thread: self.loop_thread,
             base_path: self.base_path.clone(),
             prefix: self.prefix.clone(),
@@ -1614,7 +1620,8 @@ impl Commander {
     pub fn disconnect(&self) -> PreparedDisconnect {
         // a reconnect through the same Commander (`keep_streams`) may find other firmware
         self.clear_const_cache();
-        let disconnect = PreparedDisconnect::new(self.transport_cmd_tx.clone());
+        let disconnect = PreparedDisconnect::new(self.transport_cmd_tx.clone())
+            .with_stopped(self.clones.clone());
         #[cfg(feature = "clock_sync")]
         let disconnect = disconnect.with_clock_sync(self.clock_sync.clone());
         disconnect
@@ -2472,7 +2479,11 @@ impl TransportCommander {
 impl Drop for Commander {
     fn drop(&mut self) {
         // A clone (a trait client of `ww info`, say) going away must not disconnect the others
-        if Arc::strong_count(&self.last_clone) > 1 {
+        if Arc::strong_count(&self.clones) > 1 {
+            return;
+        }
+        // disconnected already: the event loop is gone, a second disconnect would only wait for its channel to close
+        if self.clones.load(Ordering::SeqCst) {
             return;
         }
         let disconnect = self

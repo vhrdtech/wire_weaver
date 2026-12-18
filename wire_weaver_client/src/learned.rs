@@ -599,6 +599,54 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// A validated config loads the client's API on a thread of its own: waiting for it gives what loading it in
+    /// place gives, to every clone of the config, and a reconnect finds it loaded.
+    #[test]
+    fn the_client_api_loads_while_the_connect_goes_on() {
+        let root = scratch("background");
+        let api = api("learned_background", BLINKY);
+        let (in_place, _) = client(&root, &api);
+        let resolver: &'static Resolver = Box::leak(Box::new(Resolver::new().with_cache(&root)));
+        let config = crate::ClientConfig::new()
+            .introspect_client(&api.0, api.1.clone())
+            .resolver(resolver)
+            .validate()
+            .unwrap();
+        let loading = config
+            .introspect_client
+            .clone()
+            .expect("a generated client's API");
+        assert_eq!(loading.api_hash.no_docs.hash, api.1.no_docs.hash);
+        let loaded = loading.wait().unwrap();
+        assert_eq!(encoded(&loaded), encoded(&in_place));
+        let again = config.introspect_client.expect("a clone").wait().unwrap();
+        assert_eq!(encoded(&again), encoded(&in_place));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// Introspection data that doesn't decode fails the connect, as it did the config when it loaded in place; every
+    /// clone of the config fails the same.
+    #[test]
+    fn a_malformed_client_api_fails_at_the_wait() {
+        let root = scratch("malformed");
+        let resolver: &'static Resolver = Box::leak(Box::new(Resolver::new().with_cache(&root)));
+        let (_, hash) = api("learned_malformed", BLINKY);
+        let config = crate::ClientConfig::new()
+            .introspect_client(&[0xff; 3], hash)
+            .resolver(resolver)
+            .validate()
+            .unwrap();
+        let loading = config.introspect_client.expect("a generated client's API");
+        let first = loading.wait().expect_err("malformed").to_string();
+        assert_eq!(
+            loading.clone().wait().expect_err("still").to_string(),
+            first
+        );
+        if root.exists() {
+            fs::remove_dir_all(&root).unwrap();
+        }
+    }
+
     /// A device's record holds the comparison with the client's API, and is used only for that client and that
     /// device API.
     #[test]

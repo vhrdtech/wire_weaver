@@ -1407,9 +1407,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **CLT-100 Connect and a call through the hub in a few ms** — A one-shot CLI (connect, two reads, disconnect)
   took 27-35 ms against a keyboard the hub holds. `connect()` in `HubMode::Auto` reads the hub's lock file instead of
   connecting to the hub to ask its registry (11 ms to 0.4 ms), and disconnecting no longer sleeps 3 ms after the last
-  frame: closing the medium waits for it. Tests `hub::route::route_tests::auto_goes_through_the_hub_its_lock_file_names`,
-  `usb::event_loop::tests::disconnect_waits_on_no_timer`. Open: the per-call round trip through the hub, the cache
-  loads of check config and learn API.
+  frame: closing the medium waits for it. A Commander dropped after its own `disconnect()` sends nothing more (it
+  waited 1 ms for the stopped loop), and a generated client's own API loads on a thread while the connect scans, asks
+  the hub and links (1.4 ms). Connect 14 ms to 3 ms; `truekeys firmware` 6-7 ms wall. Tests
+  `hub::route::route_tests::auto_goes_through_the_hub_its_lock_file_names`,
+  `usb::event_loop::tests::disconnect_waits_on_no_timer`,
+  `client::prepared_disconnect::tests::commander_dropped_after_disconnect_sends_nothing`,
+  `learned::tests::the_client_api_loads_while_the_connect_goes_on`. Open: the device's learned record (1.4 ms, a third
+  of it shrink_wrap decoding a `Vec<u8>` byte by byte), the round trip of a call through the hub (1.3 ms).
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

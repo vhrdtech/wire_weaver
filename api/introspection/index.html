@@ -4796,6 +4796,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="API hashes and the cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#learned-apis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Learned APIs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14779,6 +14796,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="API hashes and the cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#learned-apis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Learned APIs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15043,6 +15077,18 @@ order as for <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz
 <p>The resolver opens the file named after the version the device reports first. When that crate is not the bundle's
 root crate, it lists the directory for the hash. Every read checks that the bytes hash to the name, so a file changed
 in place or under another name is refused, and the next source answers.</p>
+<h3 id="learned-apis">Learned APIs<a class="headerlink" href="#learned-apis" title="Permanent link">&para;</a></h3>
+<p>Learning an API takes more than reading its bundle: a client puts back the definitions the bundle skipped, checks
+them against their signatures, and compares a device's API with its own. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> keeps the result in
+<code>~/.wire_weaver/learned/</code>, one file per pair of its own API and the device's, keyed by both API hashes and the
+client's version. The next connect with the same hashes reads that file and skips the work: on a host with an Apple
+M1, learning a keyboard's API took 1.1-1.3 ms instead of 16 ms, and a generated client's own 1.5 ms instead of 14 ms.</p>
+<p>Only a complete result is kept: a bundle with a definition no source had is learned again on the next connect, when
+a snapshot may have arrived. The files are untrusted input, like the rest of the cache. Each has a header with a
+format number, the payload's length and its <abbr title="Secure Hash Algorithm">SHA</abbr>-256. A file over 40 MiB, of another format, with a wrong length or
+checksum, or holding another pair's result is ignored: the client learns the API in full and writes the file again.
+The bundle read from the file is checked against the API hash and its structure checked again, but its definitions
+are not checked against their signatures a second time, so a learned file is as trusted as the cache directory.</p>
 <h2 id="compressed-introspection-data">Compressed introspection data<a class="headerlink" href="#compressed-introspection-data" title="Permanent link">&para;</a></h2>
 <p><code>introspect_compression = "lz4"</code> keeps <code>WW_SELF_BYTES</code> compressed. The build compresses the bundle with <code>ww_lz4</code>'s
 encoder. The device only stores the bytes and sends them, and carries no decoder.</p>
@@ -15209,7 +15255,7 @@ Clients built before INT-16 don't check the magic: they fail to decode compresse
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797567731">wire_weaver 0.9.1 · 06248c7 · built 2026-12-18 04:22 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797595908">wire_weaver 0.10.0 · 855fecb · built 2026-12-18 12:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

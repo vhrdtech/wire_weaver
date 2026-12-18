@@ -15332,11 +15332,17 @@ source that has it wins.</p>
    unpublished crate that changed after you saved its snapshot therefore stays in-line.</li>
 <li><strong>The cache</strong>, <code>~/.wire_weaver/snapshots/</code>. Codegen and <code>ww api save</code> put the snapshots they used there, so every
    host on this machine understands a device built on it. <code>ww api cache PATH...</code> adds every crate under a path, such
-   as a checkout of <code>ww_stdlib</code> or a product's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crates</a>.</li>
+   as a checkout of <code>ww_stdlib</code> or a product's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crates</a>. The cache keeps them in binary form, a <code>.sws</code> file
+   per crate version: the shrink_wrap bytes behind a header with the model format, the length, the <abbr title="Rusty Object Notation">RON</abbr> file's hash
+   and a <abbr title="Secure Hash Algorithm">SHA</abbr>-256 over all of it. Reading one decodes the bytes instead of parsing <abbr title="Rusty Object Notation">RON</abbr>. A <code>.ron</code> file an older build
+   put there is read and rewritten as <code>.sws</code>, and a damaged file, or one of another model format, counts as missing
+   and is replaced.</li>
 <li><strong>Cargo's sources on this machine.</strong> First comes the workspace that a <code>Cargo.lock</code> above the current
    directory names, with its members and <code>[patch]</code>es. Then come the registry crates and git checkouts that Cargo
    fetched under <code>CARGO_HOME</code>. <code>ww_snapshots</code> adds a hit to the cache, and
-   replaces no snapshot the cache has.</li>
+   replaces no snapshot the cache has. The packages of each git checkout Cargo finished are read once and kept in
+   <code>~/.wire_weaver/snapshots/cargo_checkouts.txt</code>, so a lookup that finds nothing costs milliseconds instead of a
+   read of every manifest under <code>CARGO_HOME</code>.</li>
 <li><strong>A fetch.</strong> The crate's <code>.crate</code> archive from crates.io, else an archive of the GitHub repository
    <code>~/.wire_weaver/sources.toml</code> names for the crate. Only hosts fetch; the <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> never does. A miss is
    remembered for a day. A program built on <code>wire_weaver_client</code> fetches only with its <code>snapshot_fetch</code> feature,
@@ -15538,7 +15544,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797567731">wire_weaver 0.9.1 · 06248c7 · built 2026-12-18 04:22 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797595908">wire_weaver 0.10.0 · 855fecb · built 2026-12-18 12:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

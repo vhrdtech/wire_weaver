@@ -379,7 +379,8 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
 - After `perch release`, before the release lands: `just save-snapshots` for the new versions, `just book-outputs`
   (outputs print versions and sizes; a version number above 7 is one nibble longer on the wire), and every
   `Cargo.lock` outside the root workspace (`examples/*`, `examples_mcu/*`, `mcu/`, `fuzz/`, `ww_wasm/`,
-  `wire_weaver_tool/`) updated until `cargo metadata --locked` passes in its directory. Then the full `just test`.
+  `wire_weaver_tool/`) updated until `cargo metadata --locked` passes in its directory, then `just wasm-modules`
+  (the committed module images change with the lockfile; `just check` compares them). Then the full `just test`.
 - Dependencies and metadata live in the root workspace: crates inherit `authors`, `edition`, `license`, `repository`;
   every in-repo crate and every external crate used by more than one member is in `[workspace.dependencies]` and used as `dep.workspace = true`. A workspace entry with
   `default-features = false` makes members list the defaults they need (usually `["std"]`); the reverse doesn't work.

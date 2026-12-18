@@ -1,7 +1,9 @@
 //! A directory of snapshot files: a crate's `api_snapshots/`, the cache's `snapshots/`, or the same layout wherever
 //! else it is kept. Whole-crate snapshots at the top (`<crate>_<x>_<y>_<z>.ron`), the definitions in-place refreshes
 //! replaced in `superseded/` (EVO-68), per-root snapshots (`..@w2.1.ron`, EVO-38) ignored here: they serve a crate's
-//! own evolution checks, while bundles name skipped items by crate version.
+//! own evolution checks, while bundles name skipped items by crate version. The cache keeps its whole-crate snapshots
+//! in binary form (`<crate>_<x>_<y>_<z>.sws`, [crate::file::parse_binary]); a directory is read in either form, the
+//! binary one first.
 
 use crate::file::{self, Snapshot};
 use crate::limits::{SUPERSEDED_FILE_BYTES_MAX, SUPERSEDED_FILES_MAX};
@@ -43,9 +45,14 @@ impl Dir {
         self.path.is_dir()
     }
 
-    /// The path the snapshot of `version` has here, whether or not the file exists.
+    /// The path the snapshot of `version` has here as RON, whether or not the file exists.
     pub fn file_path(&self, version: &FullVersionOwned) -> PathBuf {
         self.path.join(file::file_name(version))
+    }
+
+    /// The path the snapshot of `version` has here in binary form, whether or not the file exists.
+    pub fn binary_path(&self, version: &FullVersionOwned) -> PathBuf {
+        self.path.join(file::binary_file_name(version))
     }
 
     /// The directory's index, `index.toml` ([crate::index]), whether or not the file exists.
@@ -73,12 +80,16 @@ impl Dir {
         crate::bundles::find(&self.bundles_dir(), version, hash)
     }
 
-    /// The checked snapshot of exactly `version`, `Ok(None)` when the directory has none.
+    /// The checked snapshot of exactly `version`, `Ok(None)` when the directory has none: the binary file when there
+    /// is one, else the RON one.
     pub fn snapshot(&self, version: &FullVersionOwned) -> Result<Option<Snapshot>> {
         if !file::is_plain_crate_name(&version.crate_id) {
             bail!("`{}` is not a crate name, refused", version.crate_id);
         }
-        file::read_if_exists(&self.file_path(version))
+        match file::read_if_exists(&self.binary_path(version))? {
+            Some(snapshot) => Ok(Some(snapshot)),
+            None => file::read_if_exists(&self.file_path(version)),
+        }
     }
 
     /// The canonical bundle of the `kind` named `name` of `version` that `reference` names, kept in `superseded/`
@@ -98,7 +109,8 @@ impl Dir {
         definition_cache::load(&dir, kind, version, name, reference)
     }
 
-    /// Every whole-crate snapshot file here, with the version its name says, sorted by name.
+    /// Every whole-crate snapshot file here, with the version its name says, sorted by name; of a version kept in
+    /// both forms, the binary file.
     pub fn files(&self) -> Result<Vec<(FullVersionOwned, PathBuf)>> {
         let entries = match fs::read_dir(&self.path) {
             Ok(entries) => entries,
@@ -109,10 +121,18 @@ impl Dir {
         for entry in entries {
             let entry = entry.with_context(|| self.path.display().to_string())?;
             let name = entry.file_name();
-            let Some(version) = name.to_str().and_then(file::parse_file_name) else {
+            let Some(name) = name.to_str() else {
                 continue;
             };
-            if entry.path().is_file() {
+            let (version, binary) = match file::parse_file_name(name) {
+                Some(version) => (version, false),
+                None => match file::parse_binary_file_name(name) {
+                    Some(version) => (version, true),
+                    None => continue,
+                },
+            };
+            // a version kept in both forms is listed once, as its binary file
+            if (binary || !self.binary_path(&version).is_file()) && entry.path().is_file() {
                 files.push((version, entry.path()));
             }
         }

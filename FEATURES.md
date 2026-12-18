@@ -1754,6 +1754,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `superseded_definitions_load`, `signatures_from_before_marker_definitions`), `ww_snapshots`
   `finished_checkouts_are_read_once_through_the_index`, `wire_weaver_client` `compat`, `ww_self`
   `generics::instance_of_skipped_definition_stays`.
+- ✅ **EVO-105 Cached snapshots in binary form** — The cache `~/.wire_weaver/snapshots/` keeps snapshots as `.sws`
+  files: model format, length, the RON header's hash and a SHA-256 over all of it, then the shrink_wrap bytes, so a
+  read is a decode instead of a RON parse (learning a keyboard's API with no learned record: 17 ms to 8.8 ms on an
+  M1). A `.ron` an older build put there is read and rewritten; committed `api_snapshots/` stay RON. A damaged or
+  other-format file counts as none and is replaced. See `docs/evolution/snapshots.md`, `ww_snapshots::file`
+  `parse_binary`, tests `a_ron_snapshot_in_the_cache_is_rewritten_in_binary_form`, `a_crate_is_copied_in_binary_form_once`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

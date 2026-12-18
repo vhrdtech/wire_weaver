@@ -7,10 +7,16 @@
 //! crate (`ext_crates[0]`) must be the one the file name says. What a file holds is matched definition by definition
 //! to the signature the device sent (see [crate::Resolver]), so these checks are about rejecting damaged files early
 //! with a message that names them, not the line of trust.
+//!
+//! The cache keeps its snapshots in binary form instead ([render_binary], [parse_binary]): a header with the model
+//! format, the length and SHA-256 of the shrink_wrap bytes, then the bytes, so reading one costs a decode instead of
+//! a RON parse. A binary file of another model format is refused like a damaged one, and the cache replaces it.
 
 use crate::limits::{RON_RECURSION_LIMIT, SNAPSHOT_FILE_BYTES_MAX};
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 use ww_self::ApiBundleOwned;
 use ww_self::snapshot;
@@ -19,14 +25,24 @@ use ww_version::{FullVersionOwned, VersionOwned, VersionTriplet, WireVersion};
 /// Extension of a snapshot file.
 pub const EXTENSION: &str = "ron";
 
+/// Extension of a snapshot file in binary form, as the cache keeps them.
+pub const BINARY_EXTENSION: &str = "sws";
+
+/// First bytes of a snapshot in binary form.
+const BINARY_MAGIC: [u8; 8] = *b"wwsnap\0\0";
+
+/// Magic, model format (three `u32`), payload length (`u32`), [Snapshot::saved_hash] and the payload's SHA-256.
+const BINARY_HEADER_LEN: usize = BINARY_MAGIC.len() + 12 + 4 + 32 + 32;
+
 /// A snapshot read from its text, checked.
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub bundle: ApiBundleOwned,
-    /// The shrink_wrap bytes the file stands for, which the header hashes.
+    /// The shrink_wrap bytes the file stands for, in this build's model format.
     pub bytes: Vec<u8>,
-    /// The file's text as it was.
-    pub text: String,
+    /// The SHA-256 the RON file's header names: of the bundle's bytes in the model format it was saved in. The binary
+    /// form keeps it, so a snapshot copied already is told by its header alone.
+    pub saved_hash: [u8; 32],
 }
 
 impl Snapshot {
@@ -42,10 +58,28 @@ pub fn file_name(version: &FullVersionOwned) -> String {
     format!("{}.{EXTENSION}", version.filename_friendly())
 }
 
+/// `ww_adc_0_3_0.sws`: the file name of the snapshot of `version` in binary form.
+pub fn binary_file_name(version: &FullVersionOwned) -> String {
+    format!("{}.{BINARY_EXTENSION}", version.filename_friendly())
+}
+
 /// The crate and version a snapshot file name names, `None` for any other name: a per-root snapshot
 /// (`api_0_1_0.wire_v2.Thermo@w2.1.ron`, EVO-38), a stray file, a name with path pieces in it.
 pub fn parse_file_name(name: &str) -> Option<FullVersionOwned> {
-    let stem = name.strip_suffix(".ron")?;
+    parse_stem(name.strip_suffix(".ron")?)
+}
+
+/// As [parse_file_name], for the name of a snapshot in binary form ([binary_file_name]).
+pub fn parse_binary_file_name(name: &str) -> Option<FullVersionOwned> {
+    parse_stem(name.strip_suffix(".sws")?)
+}
+
+/// The crate and version of [parse_file_name] or [parse_binary_file_name], whichever form `name` is of.
+fn parse_any_file_name(name: &str) -> Option<FullVersionOwned> {
+    parse_file_name(name).or_else(|| parse_binary_file_name(name))
+}
+
+fn parse_stem(stem: &str) -> Option<FullVersionOwned> {
     let mut parts = stem.rsplitn(4, '_');
     let patch = parts.next()?;
     let minor = parts.next()?;
@@ -89,12 +123,22 @@ pub fn read_if_exists(path: &Path) -> Result<Option<Snapshot>> {
             meta.len()
         );
     }
-    let text = fs::read_to_string(path).with_context(|| path.display().to_string())?;
-    let snapshot = parse(&text).with_context(|| path.display().to_string())?;
+    let binary = path.extension().is_some_and(|e| e == BINARY_EXTENSION);
+    let snapshot = if binary {
+        let mut bytes = Vec::with_capacity(meta.len() as usize);
+        fs::File::open(path)
+            .and_then(|f| f.take(SNAPSHOT_FILE_BYTES_MAX + 1).read_to_end(&mut bytes))
+            .with_context(|| path.display().to_string())?;
+        parse_binary(&bytes)
+    } else {
+        let text = fs::read_to_string(path).with_context(|| path.display().to_string())?;
+        parse(&text)
+    }
+    .with_context(|| path.display().to_string())?;
     let named = path
         .file_name()
         .and_then(|n| n.to_str())
-        .and_then(parse_file_name);
+        .and_then(parse_any_file_name);
     if let Some(named) = named
         && named != *snapshot.version()
     {
@@ -157,10 +201,121 @@ pub fn parse(text: &str) -> Result<Snapshot> {
     if bundle.ext_crates.is_empty() {
         bail!("no ext_crates[0], the snapshot's own crate");
     }
+    let saved_hash = hex::decode(saved)
+        .ok()
+        .and_then(|h| <[u8; 32]>::try_from(h).ok())
+        .ok_or_else(|| anyhow!("the header's hash `{saved}` is not a SHA-256"))?;
     Ok(Snapshot {
         bundle,
         bytes,
-        text: text.to_owned(),
+        saved_hash,
+    })
+}
+
+/// A checked snapshot in binary form: the header ([BINARY_MAGIC], this build's model format, the length of the
+/// shrink_wrap bytes, [Snapshot::saved_hash], and the SHA-256 of all of it and the bytes) and the bytes.
+pub fn render_binary(snapshot: &Snapshot) -> Vec<u8> {
+    let payload = &snapshot.bytes;
+    let mut out = Vec::with_capacity(BINARY_HEADER_LEN + payload.len());
+    out.extend_from_slice(&BINARY_MAGIC);
+    let format = ww_self::VERSION;
+    for n in [format.major.0, format.minor.0, format.patch.0] {
+        out.extend_from_slice(&n.to_le_bytes());
+    }
+    let len =
+        u32::try_from(payload.len()).expect("a checked snapshot is under SNAPSHOT_FILE_BYTES_MAX");
+    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&snapshot.saved_hash);
+    let sha = checksum(&out, payload);
+    out.extend_from_slice(&sha);
+    out.extend_from_slice(payload);
+    out
+}
+
+/// The SHA-256 of a binary snapshot's header up to it and of the bytes.
+fn checksum(header: &[u8], payload: &[u8]) -> [u8; 32] {
+    let mut sha = Sha256::new();
+    sha.update(header);
+    sha.update(payload);
+    sha.finalize().into()
+}
+
+/// Whether the binary file at `binary` is whole and was made from a RON file with the header of the one at `ron`: a
+/// snapshot copied into the cache already. Checked by length and SHA-256, neither file parsed.
+pub fn same_snapshot(ron: &Path, binary: &Path) -> bool {
+    let read = |path: &Path| -> Option<Vec<u8>> {
+        if fs::metadata(path).ok()?.len() > SNAPSHOT_FILE_BYTES_MAX {
+            return None;
+        }
+        fs::read(path).ok()
+    };
+    let Some(bytes) = read(binary) else {
+        return false;
+    };
+    let Ok(header) = binary_header(&bytes) else {
+        return false;
+    };
+    // read, not parsed: the RON parse is what the binary form saves
+    let Some(text) = read(ron).and_then(|t| String::from_utf8(t).ok()) else {
+        return false;
+    };
+    snapshot::saved_hash(&text).is_some_and(|saved| saved == hex::encode(header.saved_hash))
+}
+
+/// Checks a snapshot in binary form ([render_binary]): its header, then that the bytes decode to a bundle with its
+/// own crate. Another model format is refused: the bytes of a model this build doesn't have can't be read as its own.
+pub fn parse_binary(bytes: &[u8]) -> Result<Snapshot> {
+    let header = binary_header(bytes)?;
+    let payload = &bytes[BINARY_HEADER_LEN..];
+    let bundle = snapshot::decode(payload)?;
+    if bundle.ext_crates.is_empty() {
+        bail!("no ext_crates[0], the snapshot's own crate");
+    }
+    Ok(Snapshot {
+        bundle,
+        bytes: payload.to_vec(),
+        saved_hash: header.saved_hash,
+    })
+}
+
+/// What the header of a snapshot in binary form says, past the checks.
+struct BinaryHeader {
+    saved_hash: [u8; 32],
+}
+
+/// Checks the header of a snapshot in binary form and the bytes after it.
+fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
+    ensure!(
+        bytes.len() as u64 <= SNAPSHOT_FILE_BYTES_MAX,
+        "{} bytes, more than a snapshot can be ({SNAPSHOT_FILE_BYTES_MAX}), refused",
+        bytes.len()
+    );
+    let Some((header, payload)) = bytes.split_at_checked(BINARY_HEADER_LEN) else {
+        bail!("shorter than the header of a snapshot in binary form");
+    };
+    let (magic, rest) = header.split_at(BINARY_MAGIC.len());
+    ensure!(magic == BINARY_MAGIC, "not a snapshot in binary form");
+    let word = |at: usize| u32::from_le_bytes(rest[at..at + 4].try_into().expect("four bytes"));
+    let format = VersionTriplet::new(word(0), word(4), word(8));
+    ensure!(
+        format == ww_self::VERSION,
+        "in binary form of model format {}, this build reads {}: replaced on the next store",
+        format_triplet(&format),
+        format_triplet(&ww_self::VERSION)
+    );
+    ensure!(
+        word(12) as usize == payload.len(),
+        "the header says {} bytes, {} follow it: truncated or changed",
+        word(12),
+        payload.len()
+    );
+    let (saved_hash, sha) = rest[16..].split_at(32);
+    ensure!(
+        checksum(&header[..BINARY_HEADER_LEN - 32], payload) == sha,
+        "the bytes don't match the SHA-256 in the header: changed after they were written"
+    );
+    Ok(BinaryHeader {
+        saved_hash: saved_hash.try_into().expect("32 bytes"),
     })
 }
 
@@ -422,7 +577,99 @@ mod tests {
 
     #[test]
     fn a_rendered_snapshot_reads_back_and_a_changed_one_is_refused() {
-        let bundle = ApiBundleOwned {
+        let bundle = dep();
+        let text = render_ron(&bundle).unwrap();
+        let read = parse(&text).unwrap();
+        assert_eq!(read.bytes, snapshot::encode(&bundle).unwrap());
+        assert_eq!(read.version().crate_id, "dep");
+        assert_eq!(
+            snapshot::sha256_hex(&read.bytes),
+            snapshot::saved_hash(&text).unwrap()
+        );
+
+        let edited = text.replace("\"dep\"", "\"dap\"");
+        let e = parse(&edited).unwrap_err().to_string();
+        assert!(e.contains("the header says"), "{e}");
+        let e = parse("(magic: 1)").unwrap_err().to_string();
+        assert!(e.contains("header line"), "{e}");
+    }
+
+    #[test]
+    fn a_binary_snapshot_reads_back_and_a_damaged_one_is_refused() {
+        let snapshot = parse(&render_ron(&dep()).unwrap()).unwrap();
+        let good = render_binary(&snapshot);
+        let read = parse_binary(&good).unwrap();
+        assert_eq!(read.bytes, snapshot.bytes);
+        assert_eq!(read.version(), snapshot.version());
+
+        let changed = |at: usize| {
+            let mut bytes = good.clone();
+            bytes[at] ^= 1;
+            bytes
+        };
+        let mut longer = good.clone();
+        longer.push(0);
+        for (bytes, why) in [
+            (changed(good.len() - 1), "SHA-256"),
+            (changed(0), "not a snapshot in binary form"),
+            (changed(BINARY_MAGIC.len() + 4), "model format"),
+            (changed(BINARY_MAGIC.len() + 12), "truncated"),
+            (changed(BINARY_MAGIC.len() + 16), "SHA-256"),
+            (good[..good.len() - 1].to_vec(), "truncated"),
+            (longer, "truncated"),
+            (
+                good[..BINARY_HEADER_LEN - 1].to_vec(),
+                "shorter than the header",
+            ),
+            (vec![], "shorter than the header"),
+        ] {
+            let e = parse_binary(&bytes).unwrap_err().to_string();
+            assert!(e.contains(why), "{why}: {e}");
+        }
+    }
+
+    #[test]
+    fn a_binary_file_is_read_by_its_name() {
+        let dir = std::env::temp_dir().join(format!("ww_snapshots_binary_{}", std::process::id()));
+        if dir.exists() {
+            fs::remove_dir_all(&dir).unwrap();
+        }
+        fs::create_dir_all(&dir).unwrap();
+        let snapshot = parse(&render_ron(&dep()).unwrap()).unwrap();
+        let path = dir.join(binary_file_name(snapshot.version()));
+        assert_eq!(path.file_name().unwrap(), "dep_0_1_0.sws");
+        fs::write(&path, render_binary(&snapshot)).unwrap();
+        assert_eq!(read(&path).unwrap().bytes, snapshot.bytes);
+        let other = dir.join("dep_0_2_0.sws");
+        fs::rename(&path, &other).unwrap();
+        let e = read(&other).unwrap_err().to_string();
+        assert!(e.contains("named for dep 0.2.0"), "{e}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A RON snapshot and a binary one stand for the same bytes when their headers say so.
+    #[test]
+    fn same_snapshot_compares_headers() {
+        let dir = std::env::temp_dir().join(format!("ww_snapshots_same_{}", std::process::id()));
+        if dir.exists() {
+            fs::remove_dir_all(&dir).unwrap();
+        }
+        fs::create_dir_all(&dir).unwrap();
+        let mut other = dep();
+        other.root.docs = vec!["other".into()];
+        let (ron, other_ron, binary) = (dir.join("a.ron"), dir.join("b.ron"), dir.join("a.sws"));
+        let text = render_ron(&dep()).unwrap();
+        fs::write(&ron, &text).unwrap();
+        fs::write(&other_ron, render_ron(&other).unwrap()).unwrap();
+        fs::write(&binary, render_binary(&parse(&text).unwrap())).unwrap();
+        assert!(same_snapshot(&ron, &binary));
+        assert!(!same_snapshot(&other_ron, &binary));
+        assert!(!same_snapshot(&ron, &dir.join("none.sws")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn dep() -> ApiBundleOwned {
+        ApiBundleOwned {
             magic: ww_self::MAGIC,
             ww_self_version: ww_self::VERSION,
             root: ww_self::ApiLevelOwned {
@@ -446,21 +693,7 @@ mod tests {
             moved_types: None,
             detail: None,
             short_name: None,
-        };
-        let text = render_ron(&bundle).unwrap();
-        let read = parse(&text).unwrap();
-        assert_eq!(read.bytes, snapshot::encode(&bundle).unwrap());
-        assert_eq!(read.version().crate_id, "dep");
-        assert_eq!(
-            snapshot::sha256_hex(&read.bytes),
-            snapshot::saved_hash(&text).unwrap()
-        );
-
-        let edited = text.replace("\"dep\"", "\"dap\"");
-        let e = parse(&edited).unwrap_err().to_string();
-        assert!(e.contains("the header says"), "{e}");
-        let e = parse("(magic: 1)").unwrap_err().to_string();
-        assert!(e.contains("header line"), "{e}");
+        }
     }
 
     #[test]

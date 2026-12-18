@@ -6548,6 +6548,7 @@ dependencies = [
  "semver",
  "serde",
  "serde-reflection",
+ "sha2",
  "shrink_wrap",
  "tar",
  "toml",

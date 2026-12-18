@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-/// A whole-crate snapshot file (`<crate>_<x>_<y>_<z>.ron`). The largest one today, exact_units', is 604 KB.
+/// A whole-crate snapshot file (`<crate>_<x>_<y>_<z>.ron`, or `.sws` in binary form). The largest one today,
+/// exact_units', is 604 KB as RON.
 pub const SNAPSHOT_FILE_BYTES_MAX: u64 = 32 << 20;
 
 /// A superseded definition (`superseded/<...>.ww`): one canonical bundle, a few KB today.

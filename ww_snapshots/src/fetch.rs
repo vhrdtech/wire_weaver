@@ -541,7 +541,7 @@ mod tests {
         .store(&cache);
         for expected in [&cached, &wanted] {
             let stored = cache.snapshot(expected.version()).unwrap().unwrap();
-            assert_eq!(stored.text, expected.text);
+            assert_eq!(stored.bytes, expected.bytes);
         }
         std::fs::remove_dir_all(&root).unwrap();
     }

@@ -3,12 +3,14 @@
 //! ```text
 //! ~/.wire_weaver/
 //!   definitions/<...>.ww                     definition cache by signature (ww_self::definition_cache)
-//!   snapshots/<crate>_<x>_<y>_<z>.ron        whole-crate snapshots, byte for byte as `ww api save` wrote them
+//!   snapshots/<crate>_<x>_<y>_<z>.sws        whole-crate snapshots in binary form ([file::render_binary]); a `.ron`
+//!                                            an older build wrote is read and rewritten as one
 //!   snapshots/superseded/<...>.ww            kept definitions, named as in a crate's api_snapshots/superseded/
 //!   snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb   device bundles by API hash ([crate::bundles]): codegen,
 //!                                            downloads from devices, and what a source after the cache had
 //!   snapshots/missing/<crate>_<x>_<y>_<z>    a fetch found nothing; its time says when to try again
 //!   snapshots/cargo_checkouts.txt            the packages of Cargo's finished git checkouts ([crate::cargo::Fetched])
+//!   learned/<...>.swl                        checked results of learning an API (wire_weaver_client, CLT-99)
 //!   sources.toml                             offline, and the git repository of a crate the fetch may use
 //! ```
 //!
@@ -67,13 +69,27 @@ pub fn store_file(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<bool> {
     Ok(true)
 }
 
-/// Stores a checked snapshot in `dir` under its file name.
+/// Stores a checked snapshot in `dir` in binary form, under its file name.
 pub fn store_snapshot(dir: &Dir, snapshot: &Snapshot) -> Result<bool> {
     store_file(
         dir.path(),
-        &file::file_name(snapshot.version()),
-        snapshot.text.as_bytes(),
+        &file::binary_file_name(snapshot.version()),
+        &file::render_binary(snapshot),
     )
+}
+
+/// Rewrites the snapshot `cache` has as RON, read as `snapshot`, in binary form, and removes the RON file: the cache
+/// an older build filled is turned over as it is read.
+pub(crate) fn to_binary(cache: &Dir, snapshot: &Snapshot) -> Result<()> {
+    let version = snapshot.version();
+    store_snapshot(cache, snapshot)?;
+    let ron = cache.file_path(version);
+    match fs::remove_file(&ron) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(e).with_context(|| ron.display().to_string())
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Stores a checked snapshot a lookup found outside the cache, unless the cache has one of that crate version already.
@@ -120,7 +136,10 @@ fn copy_crate(
 ) -> Result<Stored> {
     let mut stored = Stored::default();
     for (version, path) in from.files()? {
-        if same_bytes(&path, &into.file_path(&version)) {
+        let same_name = path.file_name().map(|name| into.path().join(name));
+        if same_name.is_some_and(|there| same_bytes(&path, &there))
+            || file::same_snapshot(&path, &into.binary_path(&version))
+        {
             continue;
         }
         match file::read(&path) {
@@ -313,6 +332,32 @@ impl Sources {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A committed snapshot is copied into the cache in binary form once; the next copy reads its header, not the
+    /// RON, and stores nothing.
+    #[test]
+    fn a_crate_is_copied_in_binary_form_once() {
+        let into = std::env::temp_dir().join(format!("ww_cache_copy_once_{}", std::process::id()));
+        if into.exists() {
+            fs::remove_dir_all(&into).unwrap();
+        }
+        let into = Dir::new(into);
+        let from = Dir::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../ww_tap/api_snapshots"));
+        let (version, ron) = from.files().unwrap().remove(0);
+        let first = store_crate(&into, &from).unwrap();
+        assert_eq!(
+            first.snapshots,
+            std::slice::from_ref(&version),
+            "{:?}",
+            first.refused
+        );
+        assert!(into.binary_path(&version).is_file());
+        assert!(!into.file_path(&version).exists(), "no RON in the cache");
+        assert!(file::same_snapshot(&ron, &into.binary_path(&version)));
+        let again = store_crate(&into, &from).unwrap();
+        assert!(again.snapshots.is_empty(), "{again:?}");
+        fs::remove_dir_all(into.path()).unwrap();
+    }
 
     #[test]
     fn sources_file_reads_and_refuses_unknown_keys() {

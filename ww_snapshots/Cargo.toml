@@ -24,6 +24,7 @@ rustc-stable-hash.workspace = true
 rustls = { workspace = true, optional = true }
 semver.workspace = true
 serde = { workspace = true, features = ["std"] }
+sha2.workspace = true
 tar = { workspace = true, optional = true }
 toml.workspace = true
 tracing.workspace = true

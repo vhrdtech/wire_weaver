@@ -179,7 +179,11 @@ source that has it wins.
    unpublished crate that changed after you saved its snapshot therefore stays in-line.
 3. **The cache**, `~/.wire_weaver/snapshots/`. Codegen and `ww api save` put the snapshots they used there, so every
    host on this machine understands a device built on it. `ww api cache PATH...` adds every crate under a path, such
-   as a checkout of `ww_stdlib` or a product's [[API crates]].
+   as a checkout of `ww_stdlib` or a product's [[API crates]]. The cache keeps them in binary form, a `.sws` file
+   per crate version: the shrink_wrap bytes behind a header with the model format, the length, the RON file's hash
+   and a SHA-256 over all of it. Reading one decodes the bytes instead of parsing RON. A `.ron` file an older build
+   put there is read and rewritten as `.sws`, and a damaged file, or one of another model format, counts as missing
+   and is replaced.
 4. **Cargo's sources on this machine.** First comes the workspace that a `Cargo.lock` above the current
    directory names, with its members and `[patch]`es. Then come the registry crates and git checkouts that Cargo
    fetched under `CARGO_HOME`. `ww_snapshots` adds a hit to the cache, and

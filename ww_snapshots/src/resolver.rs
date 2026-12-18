@@ -545,6 +545,12 @@ impl Resolver {
                 Place::Dir(dir, is_cache) => {
                     past_cache |= is_cache;
                     if let Some(snapshot) = self.read_snapshot(dir, version) {
+                        if is_cache
+                            && !dir.binary_path(version).is_file()
+                            && let Err(e) = cache::to_binary(dir, &snapshot)
+                        {
+                            debug!("{}: {e:#}", dir.path().display());
+                        }
                         let origin = if is_cache {
                             Origin::Cache
                         } else {
@@ -595,9 +601,12 @@ impl Resolver {
     /// (EVO-82) is named in the log, remembered for [Self::read_error] and counts as none here too.
     fn read_snapshot(&self, dir: &Dir, version: &FullVersionOwned) -> Option<file::Snapshot> {
         // a file that exists counts also when it can't be read: replacing it must rebuild what refused it
-        let path = dir.file_path(version);
-        if file::is_plain_crate_name(&version.crate_id) && path.is_file() {
-            self.read_file(path);
+        if file::is_plain_crate_name(&version.crate_id) {
+            for path in [dir.binary_path(version), dir.file_path(version)] {
+                if path.is_file() {
+                    self.read_file(path);
+                }
+            }
         }
         match dir.snapshot(version) {
             Ok(found) => found,
@@ -1126,14 +1135,84 @@ mod tests {
         assert_eq!(resolver.origin(&version), Some(Origin::Cargo(crate_dir)));
         let cached = cache::snapshots_dir(&cache_root);
         assert!(
-            cached.file_path(&version).is_file(),
-            "copied into the cache"
+            cached.binary_path(&version).is_file(),
+            "copied into the cache in binary form"
         );
         // the next resolver finds it in the cache without Cargo's sources
         let next = Resolver::new().with_cache(&cache_root);
         assert_eq!(next.snapshot(&version).unwrap().root.trait_name, "Fetched");
         assert_eq!(next.origin(&version), Some(Origin::Cache));
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A cache an older build filled with RON is read and turned over to binary form.
+    #[test]
+    fn a_ron_snapshot_in_the_cache_is_rewritten_in_binary_form() {
+        let root = scratch("ron_cache");
+        let bundle = bundle_of("dep", "Cached");
+        let version = bundle.ext_crates[0].clone();
+        let cache = cache::snapshots_dir(&root);
+        fs::create_dir_all(cache.path()).unwrap();
+        fs::write(
+            cache.file_path(&version),
+            file::render_ron(&bundle).unwrap(),
+        )
+        .unwrap();
+
+        let resolver = Resolver::new().with_cache(&root);
+        assert_eq!(
+            resolver.snapshot(&version).unwrap().root.trait_name,
+            "Cached"
+        );
+        assert!(!cache.file_path(&version).exists(), "the RON file is gone");
+        let binary = fs::read(cache.binary_path(&version)).unwrap();
+        assert_eq!(binary, file::render_binary(&checked(&bundle)));
+        let next = Resolver::new().with_cache(&root);
+        assert_eq!(next.snapshot(&version).unwrap().root.trait_name, "Cached");
+        assert_eq!(next.origin(&version), Some(Origin::Cache));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A damaged binary snapshot in the cache counts as none, and the copy of a source after it replaces it.
+    #[test]
+    fn a_damaged_binary_snapshot_in_the_cache_is_replaced() {
+        let root = scratch("damaged_cache");
+        let home = root.join("cargo_home");
+        let bundle = bundle_of("dep", "Fetched");
+        let crate_dir = home.join("registry/src/index-abc/dep-0.1.0");
+        fs::create_dir_all(&crate_dir).unwrap();
+        fs::write(
+            crate_dir.join("Cargo.toml"),
+            "[package]\nname = \"dep\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        write_snapshot(&crate_dir, &bundle);
+        let version = bundle.ext_crates[0].clone();
+        let cache_root = root.join("wire_weaver");
+        let cache = cache::snapshots_dir(&cache_root);
+        let good = file::render_binary(&checked(&bundle));
+        fs::create_dir_all(cache.path()).unwrap();
+        fs::write(cache.binary_path(&version), &good[..good.len() - 1]).unwrap();
+
+        let resolver = Resolver::new()
+            .with_cache(&cache_root)
+            .with_cargo_scan(CargoScan {
+                workspace: None,
+                cargo_home: Some(home.clone()),
+                unlocked: true,
+            });
+        assert_eq!(
+            resolver.snapshot(&version).unwrap().root.trait_name,
+            "Fetched"
+        );
+        assert_eq!(resolver.origin(&version), Some(Origin::Cargo(crate_dir)));
+        assert_eq!(fs::read(cache.binary_path(&version)).unwrap(), good);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// `bundle` as a checked snapshot.
+    fn checked(bundle: &ApiBundleOwned) -> file::Snapshot {
+        file::parse(&file::render_ron(bundle).unwrap()).unwrap()
     }
 
     /// A crate in a git checkout of `home` with the snapshots of `bundles`, the first one's version its own.
@@ -1235,8 +1314,8 @@ mod tests {
         let cache = cache::snapshots_dir(&root.join("wire_weaver"));
         fs::create_dir_all(cache.path()).unwrap();
         let version = cached.ext_crates[0].clone();
-        let file = cache.file_path(&version);
-        fs::write(&file, file::render_ron(&cached).unwrap()).unwrap();
+        let file = cache.binary_path(&version);
+        cache::store_snapshot(&cache, &checked(&cached)).unwrap();
         let before = fs::read(&file).unwrap();
 
         let resolver = Resolver::new()
@@ -1270,15 +1349,15 @@ mod tests {
         checkout(&home, "fffffff", &[&wanted, &other]);
         let cache = cache::snapshots_dir(&root.join("wire_weaver"));
         fs::create_dir_all(cache.path()).unwrap();
-        let file = cache.file_path(&cached.ext_crates[0]);
-        fs::write(&file, file::render_ron(&cached).unwrap()).unwrap();
+        let file = cache.binary_path(&cached.ext_crates[0]);
+        cache::store_snapshot(&cache, &checked(&cached)).unwrap();
         let before = fs::read(&file).unwrap();
 
         let resolver = Resolver::new()
             .with_cache(&root.join("wire_weaver"))
             .with_cargo_scan(scan(&home));
         assert!(resolver.snapshot(&wanted.ext_crates[0]).is_some());
-        assert!(cache.file_path(&wanted.ext_crates[0]).is_file());
+        assert!(cache.binary_path(&wanted.ext_crates[0]).is_file());
         assert!(
             fs::read(&file).unwrap() == before,
             "the cached file changed"

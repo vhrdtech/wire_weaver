@@ -4,6 +4,8 @@
 
 ### Breaking
 
+- `Snapshot` has no `text` field and a new `saved_hash`: the cache keeps snapshots in binary form (EVO-105).
+
 - `Set::new` takes a third slice, the set's device bundles; pass `&[]` for none (INT-22).
 - In a build script `CargoSources` reads no `Cargo.lock` and fails with `rustc::LeavesBuildScript`, naming `snapshot_set!` (`rustc::BuildScript`, field `build_script`); `build::workspace_set`, `build::write_set` and `build::Written` are gone, a binary embeds its set with `ww_api::snapshot_set!()`. `RustcBuild::from_script_env` and `script_out_dir` are gone (API-14).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
@@ -27,6 +29,8 @@
 - `CargoSources` finds a `[patch]` in `.cargo/config.toml` of any directory above the workspace, as Cargo reads it; a sibling checkout patched from a parent folder had "no source".
 
 ### Features
+
+- The cache keeps snapshots as binary `.sws` files, read without a RON parse; `file::parse_binary`, `render_binary` (EVO-105).
 
 - `Resolver::inline_runs` counts the put-backs of skipped definitions, so a host can tell the work it skipped (CLT-99).
 - Reads snapshots of model formats 0.11.0 to 0.13.0, which have no short name (API-81).

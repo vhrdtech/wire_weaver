@@ -3551,6 +3551,7 @@ dependencies = [
  "rustc-stable-hash",
  "semver",
  "serde",
+ "sha2",
  "toml",
  "tracing",
  "ww_self",

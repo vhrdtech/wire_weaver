@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Learned-API loads read their byte lists in one copy (SW-92). See the `shrink_wrap` changelog.
+
 ## [0.10.1] - 2026-12-18
 
 - A connect through the hub and a disconnect take about 18 ms less (CLT-100); see `wire_weaver_client`.

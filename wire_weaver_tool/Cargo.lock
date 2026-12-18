@@ -3431,7 +3431,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -3542,7 +3542,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "anyhow",
  "elsa",

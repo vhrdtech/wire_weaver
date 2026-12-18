@@ -1,5 +1,7 @@
 //! The phases of a real connect, to a device in this process.
 
+mod learned;
+
 use std::collections::BTreeSet;
 
 use blinky::Blinky;

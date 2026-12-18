@@ -38,6 +38,7 @@ pub mod hub;
 pub mod local;
 /// Observing properties (CLT-28), see [client::observe](crate::observe)
 pub use client::observe;
+mod learned;
 mod local_registry;
 pub use local_registry::load_by_hash;
 mod selection;

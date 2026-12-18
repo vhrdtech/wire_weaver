@@ -1399,6 +1399,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   program's tunnel, pauses its link and answers with the residual and the seqs of the program's requests in flight.
   A refused live move falls back to CLT-97's release and reopen; a device lost after the hub let go is reconnected
   directly. See `docs/advanced/hub_handover.md#live-move-back`, `tests/hub_reconnect` `device_move.rs`.
+- ✅ **CLT-99 Learned APIs kept by API hash** — A client keeps the checked result of learning an API (definitions
+  put back, the device's API compared with its own) in `~/.wire_weaver/learned/`, keyed by the client's and the
+  device's API hashes, and a repeat connect loads it: 1.1-1.3 ms instead of 16 ms for a keyboard's API on an M1. A
+  file with a wrong checksum, length or format, over its size limit or of another pair is learned again and
+  rewritten. See `docs/api/introspection.md#learned-apis`, `wire_weaver_client::learned`.
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

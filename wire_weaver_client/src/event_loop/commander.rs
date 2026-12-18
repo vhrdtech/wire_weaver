@@ -255,6 +255,16 @@ impl DeviceFacts {
         &mut self,
         client: Option<&IntrospectBundle>,
     ) -> Result<(), Error> {
+        self.resolve_api_match_with(client, None)
+    }
+
+    /// [Self::resolve_api_match] that takes `checked`, the comparison of the same two APIs a learned record kept
+    /// ([crate::learned]), in place of comparing them again.
+    pub(crate) fn resolve_api_match_with(
+        &mut self,
+        client: Option<&IntrospectBundle>,
+        checked: Option<ApiCompat>,
+    ) -> Result<(), Error> {
         if let Some(device) = &self.device_introspect {
             match (self.connected_device.user_api_wire, device.api_bundle.wire) {
                 (Some(hello_wire), Some(bundle_wire)) if hello_wire != bundle_wire => {
@@ -275,7 +285,8 @@ impl DeviceFacts {
         self.api_match = if client.api_hash.no_docs == self.connected_device.user_api_hash.no_docs {
             ApiMatch::Identical
         } else if let Some(device) = &self.device_introspect {
-            let compat = ApiCompat::new(&client.api_bundle, &device.api_bundle);
+            let compat =
+                checked.unwrap_or_else(|| ApiCompat::new(&client.api_bundle, &device.api_bundle));
             let mismatches = compat.mismatches();
             if mismatches.is_empty() {
                 debug!(

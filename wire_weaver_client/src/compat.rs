@@ -20,6 +20,7 @@ use ww_self::visit::Visit;
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned};
 use ww_version::WireVersion;
 
+use crate::learned::{FlatNodeOwned, FlatSinceOwned, FlatVerdictOwned};
 use wire_weaver_evolution::compat::{Bounds, compare_items};
 
 /// How the device's API relates to the client's, decided once after connecting.
@@ -65,6 +66,57 @@ struct Node {
     since: Option<Since>,
     verdict: Verdict,
     children: HashMap<u32, Node>,
+}
+
+impl Node {
+    fn flat(&self, parent: Option<u32>, id: u32) -> FlatNodeOwned {
+        FlatNodeOwned {
+            parent,
+            id,
+            ident: self.ident.clone(),
+            is_array: self.is_array,
+            is_keys: self.is_keys,
+            is_property: self.is_property,
+            since: self.since.as_ref().map(|s| FlatSinceOwned {
+                since: s.since,
+                crate_id: s.crate_id.clone(),
+                root: s.root,
+                device_wire: s.device_wire,
+            }),
+            verdict: match &self.verdict {
+                Verdict::Compatible => FlatVerdictOwned::Compatible,
+                Verdict::Missing => FlatVerdictOwned::Missing,
+                Verdict::Omitted => FlatVerdictOwned::Omitted,
+                Verdict::Incompatible(reason) => FlatVerdictOwned::Incompatible {
+                    reason: reason.clone(),
+                },
+            },
+        }
+    }
+}
+
+impl From<FlatNodeOwned> for Node {
+    fn from(flat: FlatNodeOwned) -> Self {
+        Node {
+            ident: flat.ident,
+            is_array: flat.is_array,
+            is_keys: flat.is_keys,
+            is_property: flat.is_property,
+            since: flat.since.map(|s| Since {
+                since: s.since,
+                crate_id: s.crate_id,
+                root: s.root,
+                device_wire: s.device_wire,
+            }),
+            verdict: match flat.verdict {
+                FlatVerdictOwned::Compatible => Verdict::Compatible,
+                FlatVerdictOwned::Missing => Verdict::Missing,
+                FlatVerdictOwned::Omitted => Verdict::Omitted,
+                FlatVerdictOwned::Incompatible { reason } => Verdict::Incompatible(reason),
+            },
+            children: HashMap::new(),
+        }
+    }
 }
 
 /// Resource found at a request path, see [ApiCompat::resolve].
@@ -180,6 +232,55 @@ impl ApiCompat {
             level.insert(*last, node);
         }
         ApiCompat { root }
+    }
+
+    /// The tree as a list, parents before their children and siblings by id, for a learned record
+    /// ([crate::learned]).
+    pub(crate) fn to_flat(&self) -> Vec<FlatNodeOwned> {
+        let mut out = vec![];
+        let mut levels: Vec<(Option<u32>, &HashMap<u32, Node>)> = vec![(None, &self.root)];
+        while let Some((parent, level)) = levels.pop() {
+            let mut ids: Vec<u32> = level.keys().copied().collect();
+            ids.sort_unstable();
+            for id in ids {
+                let node = &level[&id];
+                let index = u32::try_from(out.len()).expect("an API has fewer than 2^32 resources");
+                out.push(node.flat(parent, id));
+                levels.push((Some(index), &node.children));
+            }
+        }
+        out
+    }
+
+    /// The tree [Self::to_flat] listed; `None` for a list it doesn't write: a parent after its child, or two
+    /// siblings of one id.
+    pub(crate) fn from_flat(flat: Vec<FlatNodeOwned>) -> Option<Self> {
+        let mut nodes = Vec::with_capacity(flat.len());
+        for (index, flat) in flat.into_iter().enumerate() {
+            if flat.parent.is_some_and(|parent| parent as usize >= index) {
+                return None;
+            }
+            nodes.push(Some((flat.parent, flat.id, Node::from(flat))));
+        }
+        let mut root = HashMap::new();
+        // children first: a parent is still in `nodes` when its children are put into it
+        for index in (0..nodes.len()).rev() {
+            let (parent, id, node) = nodes[index].take().expect("each node is taken once");
+            let level = match parent {
+                Some(parent) => {
+                    &mut nodes[parent as usize]
+                        .as_mut()
+                        .expect("a parent comes before its children")
+                        .2
+                        .children
+                }
+                None => &mut root,
+            };
+            if level.insert(id, node).is_some() {
+                return None;
+            }
+        }
+        Some(ApiCompat { root })
     }
 
     /// Find a resource by a request path (item ids interleaved with array indices, as sent to the device).
@@ -1085,7 +1186,7 @@ pub(crate) mod tests {
     }
 
     /// Device bundle with the `Subgroup` trait definition left out, as it would be when it's in a snapshot.
-    fn skip_subgroup(mut device: ApiBundleOwned) -> ApiBundleOwned {
+    pub(crate) fn skip_subgroup(mut device: ApiBundleOwned) -> ApiBundleOwned {
         let idx = device
             .traits
             .iter()

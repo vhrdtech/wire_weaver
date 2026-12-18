@@ -63,6 +63,21 @@ The resolver opens the file named after the version the device reports first. Wh
 root crate, it lists the directory for the hash. Every read checks that the bytes hash to the name, so a file changed
 in place or under another name is refused, and the next source answers.
 
+### Learned APIs
+
+Learning an API takes more than reading its bundle: a client puts back the definitions the bundle skipped, checks
+them against their signatures, and compares a device's API with its own. A [[client]] keeps the result in
+`~/.wire_weaver/learned/`, one file per pair of its own API and the device's, keyed by both API hashes and the
+client's version. The next connect with the same hashes reads that file and skips the work: on a host with an Apple
+M1, learning a keyboard's API took 1.1-1.3 ms instead of 16 ms, and a generated client's own 1.5 ms instead of 14 ms.
+
+Only a complete result is kept: a bundle with a definition no source had is learned again on the next connect, when
+a snapshot may have arrived. The files are untrusted input, like the rest of the cache. Each has a header with a
+format number, the payload's length and its SHA-256. A file over 40 MiB, of another format, with a wrong length or
+checksum, or holding another pair's result is ignored: the client learns the API in full and writes the file again.
+The bundle read from the file is checked against the API hash and its structure checked again, but its definitions
+are not checked against their signatures a second time, so a learned file is as trusted as the cache directory.
+
 ## Compressed introspection data
 
 `introspect_compression = "lz4"` keeps `WW_SELF_BYTES` compressed. The build compresses the bundle with `ww_lz4`'s

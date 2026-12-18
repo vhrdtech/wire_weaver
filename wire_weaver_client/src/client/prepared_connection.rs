@@ -2,10 +2,12 @@ use std::collections::VecDeque;
 use std::{any::Any, marker::PhantomData};
 
 use crate::client::introspect::ApiOf;
+use crate::compat::{ApiCompat, ApiMatch};
 use crate::config::InterfaceKind;
 use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::commander::{DeviceFacts, WeakCommander};
 use crate::event_loop::transport::Selected;
+use crate::learned;
 use crate::{
     Backoff, Commander, ConnectionEvent, ConnectionState, GapReason, RetryNow, Route, WwClient,
     config::{ClientConfig, IntrospectBundle, ValidatedConfig},
@@ -1677,12 +1679,22 @@ fn create_commander_blocking(
     let commander = create_commander_inner(config, cmd_tx, device_api_info.clone());
     let mut facts = commander.facts_of(device_api_info);
     let mut no_introspection = false;
+    let mut checked = None;
     if facts.device_introspect.is_none() && !commander.traits_only {
-        let sent = debug_span!(spans::INTROSPECT)
-            .in_scope(|| introspect(&commander, &facts.connected_device).get_as_sent_blocking());
-        no_introspection = take_sent(&commander, &mut facts, sent);
+        match learned_before(&commander, &facts) {
+            Some(hit) => {
+                facts.device_introspect = Some(hit.bundle);
+                checked = hit.compat;
+            }
+            None => {
+                let sent = debug_span!(spans::INTROSPECT).in_scope(|| {
+                    introspect(&commander, &facts.connected_device).get_as_sent_blocking()
+                });
+                no_introspection = take_sent(&commander, &mut facts, sent);
+            }
+        }
     }
-    let facts = finish_learning(&commander, facts, no_introspection)?;
+    let facts = finish_learning(&commander, facts, no_introspection, checked)?;
     commander.publish(facts);
     Ok(commander)
 }
@@ -1696,14 +1708,39 @@ async fn learn_facts(
 ) -> Result<DeviceFacts, crate::Error> {
     let mut facts = commander.facts_of(info);
     let mut no_introspection = false;
+    let mut checked = None;
     if facts.device_introspect.is_none() && !commander.traits_only {
-        let sent = introspect(commander, &facts.connected_device)
-            .get_as_sent()
-            .instrument(debug_span!(spans::INTROSPECT))
-            .await;
-        no_introspection = take_sent(commander, &mut facts, sent);
+        match learned_before(commander, &facts) {
+            Some(hit) => {
+                facts.device_introspect = Some(hit.bundle);
+                checked = hit.compat;
+            }
+            None => {
+                let sent = introspect(commander, &facts.connected_device)
+                    .get_as_sent()
+                    .instrument(debug_span!(spans::INTROSPECT))
+                    .await;
+                no_introspection = take_sent(commander, &mut facts, sent);
+            }
+        }
     }
-    finish_learning(commander, facts, no_introspection)
+    finish_learning(commander, facts, no_introspection, checked)
+}
+
+/// What a connect learned before of the device's API with this client, kept in the cache ([crate::learned]).
+fn learned_before(commander: &Commander, facts: &DeviceFacts) -> Option<learned::Hit> {
+    learned::load(
+        commander.resolver,
+        &facts.connected_device.user_api_hash,
+        device_of(commander),
+    )
+}
+
+/// A device's learned record, for `commander`'s client.
+fn device_of(commander: &Commander) -> learned::Whose<'_> {
+    learned::Whose::Device {
+        client: commander.client_introspect().map(|c| &c.api_hash),
+    }
 }
 
 /// The introspection data of the device `info` describes, through `commander`'s link.
@@ -1725,7 +1762,7 @@ fn take_sent(
 ) -> bool {
     match sent {
         Ok(Some((sent_api_bundle, sent_size))) => {
-            match IntrospectBundle::from_sent(
+            match IntrospectBundle::from_sent_to_keep(
                 sent_api_bundle,
                 facts.connected_device.user_api_hash.clone(),
                 sent_size,
@@ -1750,14 +1787,23 @@ fn take_sent(
     }
 }
 
-/// The global trait paths and the API match of `facts`, now that its introspection data is known.
+/// The global trait paths and the API match of `facts`, now that its introspection data is known; `checked`: the
+/// comparison a learned record kept. A fresh put-back is kept as a learned record.
 fn finish_learning(
     commander: &Commander,
     mut facts: DeviceFacts,
     no_introspection: bool,
+    checked: Option<ApiCompat>,
 ) -> Result<DeviceFacts, crate::Error> {
     attach_global_paths(commander, &facts, no_introspection);
-    facts.resolve_api_match(commander.client_introspect())?;
+    facts.resolve_api_match_with(commander.client_introspect(), checked)?;
+    if let Some(device) = &mut facts.device_introspect {
+        let compat = match &facts.api_match {
+            ApiMatch::Checked(compat) => Some(&**compat),
+            _ => None,
+        };
+        learned::store(commander.resolver, device, device_of(commander), compat);
+    }
     facts.learned = true;
     Ok(facts)
 }

@@ -4,10 +4,11 @@ use crate::Promise;
 use crate::Stream;
 use crate::config::IntrospectBundle;
 use crate::event_loop::commander::TransportCommander;
+use crate::learned;
 use crate::local_registry;
 use anyhow::{Context, Result, bail};
 use tracing::{debug, warn};
-use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use ww_client_server::PathKindOwned;
 use ww_self::ApiBundleOwned;
 use ww_self::inline::{FromCache, Inlined};
@@ -273,26 +274,54 @@ async fn inlined_blocking(
 /// skipped. Then checks the bundle and instantiates its generic types ([ww_self::generics::prepare]): introspection
 /// data comes from a device and is not trusted, a malformed one is an error.
 pub fn inline_known(bundle: &mut ApiBundleOwned, resolver: &Resolver) -> Result<()> {
-    inline_known_of(bundle, resolver, ApiOf::Device { client: None }).map(drop)
+    inline_known_of(bundle, resolver, ApiOf::Device { client: None }, false).map(drop)
 }
 
-/// [inline_known] of the API of `whose` side; returns the definitions another revision of a crate than the host's
-/// snapshot had.
+/// What [inline_known_of] put back.
+pub(crate) struct PutBack {
+    /// The definitions another revision of a crate than the host's snapshot had
+    pub(crate) from_cache: Vec<FromCache>,
+    /// What [crate::learned] keeps: asked for, and every skipped definition was put back
+    pub(crate) fresh: Option<learned::Fresh>,
+}
+
+/// [inline_known] of the API of `whose` side. `keep`: the put-back is kept as a learned record when complete.
 pub(crate) fn inline_known_of(
     bundle: &mut ApiBundleOwned,
     resolver: &Resolver,
     whose: ApiOf<'_>,
-) -> Result<Vec<FromCache>> {
+    keep: bool,
+) -> Result<PutBack> {
     let inlined = resolver.inline_skipped(bundle);
-    for warning in whose.warnings(&inlined) {
+    let warnings = whose.warnings(&inlined);
+    for warning in &warnings {
         warn!("{warning}");
     }
     // a build with other doc comments of a dependency: the same definition (EVO-69)
-    for docs_differ in &inlined.docs_differ {
-        tracing::info!("{whose} has {docs_differ}");
+    let infos: Vec<String> = inlined
+        .docs_differ
+        .iter()
+        .map(|docs_differ| format!("{whose} has {docs_differ}"))
+        .collect();
+    for info in &infos {
+        tracing::info!("{info}");
     }
+    let put_back = (keep && inlined.not_inlined.is_empty())
+        .then(|| bundle.to_ww_bytes_owned())
+        .and_then(|bytes| {
+            bytes
+                .inspect_err(|e| debug!("not keeping the learned API: {e:?}"))
+                .ok()
+        });
     ww_self::generics::prepare(bundle).context("malformed introspection data")?;
-    Ok(inlined.from_cache)
+    Ok(PutBack {
+        from_cache: inlined.from_cache,
+        fresh: put_back.map(|put_back| learned::Fresh {
+            put_back,
+            warnings,
+            infos,
+        }),
+    })
 }
 
 /// Whose introspection data definitions are put back into.

@@ -12,6 +12,7 @@ use anyhow::Result;
 use elsa::sync::FrozenMap;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use tracing::{debug, warn};
 use ww_self::ApiBundleOwned;
@@ -129,6 +130,8 @@ pub struct Resolver {
     fetched: Mutex<HashMap<usize, Arc<cargo::Fetched>>>,
     /// The snapshot and bundle files read from directories, [Self::files_read].
     files_read: Mutex<BTreeSet<PathBuf>>,
+    /// Calls of [Self::inline_skipped], [Self::inline_runs].
+    inline_runs: AtomicUsize,
 }
 
 impl Default for Resolver {
@@ -154,6 +157,7 @@ impl Resolver {
             cargo_dirs: Mutex::new(HashMap::new()),
             fetched: Mutex::new(HashMap::new()),
             files_read: Mutex::new(BTreeSet::new()),
+            inline_runs: AtomicUsize::new(0),
         }
     }
 
@@ -503,6 +507,12 @@ impl Resolver {
         self.files_read.locked().iter().cloned().collect()
     }
 
+    /// How many times [Self::inline_skipped] put definitions back: a host that keeps checked results can tell the
+    /// work it skipped.
+    pub fn inline_runs(&self) -> usize {
+        self.inline_runs.load(Ordering::Relaxed)
+    }
+
     fn read_file(&self, path: PathBuf) {
         self.files_read.locked().insert(path);
     }
@@ -838,6 +848,7 @@ impl Resolver {
     /// Puts the skipped definitions of `bundle` back from the snapshots this resolver finds, and by signature where a
     /// snapshot has a definition under another one ([ww_self::inline::inline_skipped_by_signature]).
     pub fn inline_skipped(&self, bundle: &mut ApiBundleOwned) -> Inlined {
+        self.inline_runs.fetch_add(1, Ordering::Relaxed);
         inline::inline_skipped_by_signature(
             bundle,
             &|v| self.snapshot(v),

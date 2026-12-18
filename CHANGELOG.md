@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A repeat connect loads a learned API from the cache in about 1 ms (CLT-99); see `wire_weaver_client`.
 - A client learning an API no longer scans Cargo's sources on each connect (EVO-97); see `wire_weaver_evolution`.
 - A snapshot lookup that finds nothing reads Cargo's checkouts from an index in the cache (EVO-80); see `ww_snapshots`.
 - A client learns a device's API from the cache in about half the time (EVO-80); see `ww_self`.

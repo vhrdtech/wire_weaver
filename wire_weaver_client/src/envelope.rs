@@ -907,7 +907,7 @@ pub fn global_trait(
         ))
         .or_insert_with(|| {
             let mut bundle = resolver.snapshot(version)?.clone();
-            inline_known_of(&mut bundle, resolver, ApiOf::Client).ok()?;
+            inline_known_of(&mut bundle, resolver, ApiOf::Client, false).ok()?;
             let idx = bundle.traits.iter().position(|t| {
                 matches!(
                     t,

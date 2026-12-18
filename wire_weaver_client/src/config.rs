@@ -12,6 +12,7 @@ use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
 use crate::client::introspect::{ApiOf, inline_known_of};
 use crate::client_meta::ClientMetaSetting;
 use crate::hub::{HubMode, OpenCounter};
+use crate::learned;
 use crate::{ClientMeta, DetailRenderer, DeviceInfo, SeqTy};
 
 /// [ClientConfig::hub_reconnect] by default: a connection through the hub gives up after this long without a link.
@@ -276,25 +277,36 @@ pub struct IntrospectBundle {
     pub(crate) from_cache: Arc<[FromCache]>,
     /// Renderer of the API's typed common-error details (API-80), a generated client's.
     pub(crate) detail: Option<DetailRenderer>,
+    /// What a fresh put-back leaves for a learned record ([crate::learned]), until it is written.
+    pub(crate) fresh: Option<Arc<learned::Fresh>>,
 }
 
 impl IntrospectBundle {
-    /// A generated client's own introspection data: as a device sends it, with known traits and types left out.
+    /// A generated client's own introspection data: as a device sends it, with known traits and types left out. A
+    /// learned record of it ([crate::learned]) is used when the cache has one, and written when it hasn't.
     pub(crate) fn from_client(
         ww_self_bytes: &[u8],
         api_hash: ApiHashPairOwned,
         detail: Option<DetailRenderer>,
         resolver: &Resolver,
     ) -> Result<Self> {
+        if let Some(hit) = learned::load(resolver, &api_hash, learned::Whose::Client) {
+            return Ok(IntrospectBundle {
+                detail,
+                ..hit.bundle
+            });
+        }
         let ww_self_bytes = ww_self::compressed::bundle_bytes(ww_self_bytes)?;
         let sent_api_bundle = ApiBundleOwned::from_ww_bytes_owned(&ww_self_bytes)?;
-        let bundle = IntrospectBundle::from_sent(
+        let mut bundle = IntrospectBundle::put_back(
             sent_api_bundle,
             api_hash,
             ww_self_bytes.len(),
             resolver,
             ApiOf::Client,
+            true,
         )?;
+        learned::store(resolver, &mut bundle, learned::Whose::Client, None);
         Ok(IntrospectBundle { detail, ..bundle })
     }
 
@@ -307,15 +319,38 @@ impl IntrospectBundle {
         resolver: &Resolver,
         whose: ApiOf<'_>,
     ) -> Result<Self> {
+        Self::put_back(sent_api_bundle, api_hash, sent_size, resolver, whose, false)
+    }
+
+    /// [Self::from_sent] that leaves what [crate::learned::store] keeps in [Self::fresh].
+    pub(crate) fn from_sent_to_keep(
+        sent_api_bundle: ApiBundleOwned,
+        api_hash: ApiHashPairOwned,
+        sent_size: usize,
+        resolver: &Resolver,
+        whose: ApiOf<'_>,
+    ) -> Result<Self> {
+        Self::put_back(sent_api_bundle, api_hash, sent_size, resolver, whose, true)
+    }
+
+    fn put_back(
+        sent_api_bundle: ApiBundleOwned,
+        api_hash: ApiHashPairOwned,
+        sent_size: usize,
+        resolver: &Resolver,
+        whose: ApiOf<'_>,
+        keep: bool,
+    ) -> Result<Self> {
         let mut api_bundle = sent_api_bundle.clone();
-        let from_cache = inline_known_of(&mut api_bundle, resolver, whose)?;
+        let put_back = inline_known_of(&mut api_bundle, resolver, whose, keep)?;
         Ok(IntrospectBundle {
             api_bundle: Arc::new(api_bundle),
             api_hash,
             sent_api_bundle: Arc::new(sent_api_bundle),
             sent_size,
-            from_cache: from_cache.into(),
+            from_cache: put_back.from_cache.into(),
             detail: None,
+            fresh: put_back.fresh.map(Arc::new),
         })
     }
 }

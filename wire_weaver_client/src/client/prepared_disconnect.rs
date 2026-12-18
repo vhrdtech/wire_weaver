@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tokio::sync::{mpsc, oneshot};
 use wire_weaver::DisconnectReason;
 
@@ -6,6 +9,8 @@ use crate::{Error, internal::Command};
 pub struct PreparedDisconnect {
     transport_cmd_tx: mpsc::Sender<Command>,
     reason: DisconnectReason,
+    /// Set once the event loop stopped, for the Commander's drop (see [Self::with_stopped])
+    stopped: Option<Arc<AtomicBool>>,
     /// The connection's clock steering, ended and joined by [Self::asynch]
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<std::sync::Arc<crate::clock_sync::auto::Shared>>,
@@ -17,8 +22,21 @@ impl PreparedDisconnect {
         Self {
             transport_cmd_tx,
             reason: DisconnectReason::RequestByUser,
+            stopped: None,
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
+        }
+    }
+
+    /// [Self::asynch] and [Self::blocking] set `stopped` once the event loop stopped.
+    pub(crate) fn with_stopped(mut self, stopped: Arc<AtomicBool>) -> Self {
+        self.stopped = Some(stopped);
+        self
+    }
+
+    fn stopped(&self) {
+        if let Some(stopped) = &self.stopped {
+            stopped.store(true, Ordering::SeqCst);
         }
     }
 
@@ -56,6 +74,7 @@ impl PreparedDisconnect {
             Ok(()) => rx.await.map_err(|_| Error::EventLoopNotRunning),
             Err(e) => Err(e),
         };
+        self.stopped();
         #[cfg(feature = "clock_sync")]
         if let Some(shared) = &self.clock_sync {
             shared.stop().await;
@@ -73,8 +92,9 @@ impl PreparedDisconnect {
                 reason: self.reason,
             })
             .map_err(|_| Error::EventLoopNotRunning)?;
-        rx.blocking_recv().map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
+        let released = rx.blocking_recv().map_err(|_| Error::EventLoopNotRunning);
+        self.stopped();
+        released
     }
 
     /// Send disconnect command to a device, stop the event loop and drop all remaining streams or requests, from a
@@ -158,10 +178,33 @@ impl PreparedDisconnect {
 
 #[cfg(all(test, feature = "clock_sync"))]
 mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
     use super::*;
+
+    /// A Commander dropped after its own disconnect has nothing left to stop: it sent a second disconnect and waited
+    /// until the stopped loop's channel closed, a millisecond and more at the end of every short program.
+    #[tokio::test]
+    async fn commander_dropped_after_disconnect_sends_nothing() {
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(4);
+        let commander = crate::Commander::new(cmd_tx);
+        // the event loop answers the disconnect and its channel stays, as it does for a later reconnect
+        let event_loop = tokio::spawn(async move {
+            match cmd_rx.recv().await {
+                Some(Command::DisconnectAndExit {
+                    disconnected_tx: Some(tx),
+                    ..
+                }) => _ = tx.send(()),
+                _ => panic!("expected a disconnect"),
+            }
+            cmd_rx
+        });
+        commander.disconnect().asynch().await.unwrap();
+        let mut cmd_rx = event_loop.await.unwrap();
+        drop(commander);
+        assert!(matches!(
+            cmd_rx.try_recv(),
+            Err(mpsc::error::TryRecvError::Disconnected)
+        ));
+    }
 
     /// Sets the flag when the future holding it is dropped.
     struct Gone(Arc<AtomicBool>);

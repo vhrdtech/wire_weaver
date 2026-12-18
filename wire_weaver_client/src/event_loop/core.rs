@@ -63,9 +63,6 @@ use super::live::{Connecting, RxCtl};
 /// Deadlines this close to `now` are considered due, to avoid spinning on tiny sleeps.
 const TIMER_TOLERANCE: Duration = Duration::from_micros(10);
 
-/// Give the last (Disconnect) transfer a chance to actually go out before transport is dropped.
-const EXIT_LINGER: Duration = Duration::from_millis(3);
-
 /// Rx → tx
 pub(crate) enum ToTx {
     /// DeviceInfo received and accepted, tx should reply with LinkSetup.
@@ -405,8 +402,8 @@ async fn tx_task<T: Transport>(
         }
         if let Some(result) = exit {
             if let Some(msg_tx) = msg_tx.as_mut() {
+                // the last (Disconnect) frame goes out; closing the medium below waits until it did
                 _ = msg_tx.flush().await;
-                tokio::time::sleep(EXIT_LINGER).await;
             }
             break result;
         }

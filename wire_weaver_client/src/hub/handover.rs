@@ -32,8 +32,12 @@ pub(crate) enum Asked {
 /// handover, if any. A holder without a socket (a build before CLT-43, or without `local_socket`) isn't asked: the
 /// open then fails as busy, naming it.
 pub(crate) fn direct_holder(key: &str) -> Option<Holder> {
-    holders::list()
-        .into_iter()
+    direct_holder_in(holders::list(), key)
+}
+
+/// [direct_holder] among `held`, as [holders::list] returns them.
+pub(crate) fn direct_holder_in(held: Vec<(String, Holder)>, key: &str) -> Option<Holder> {
+    held.into_iter()
         .find(|(k, h)| super::route::same_device(k, key) && h.mode == Mode::Direct)
         .map(|(_, h)| h)
         .filter(|h| !h.handover.is_empty())

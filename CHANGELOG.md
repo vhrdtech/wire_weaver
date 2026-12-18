@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A connect through the hub and a disconnect take about 18 ms less (CLT-100); see `wire_weaver_client`.
+
 ## [0.10.0] - 2026-12-18
 
 - The snapshot cache keeps snapshots in binary form, read without a RON parse (EVO-105); see `ww_snapshots`.

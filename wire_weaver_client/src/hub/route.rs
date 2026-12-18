@@ -2,9 +2,8 @@
 
 use tracing::{Instrument, debug, debug_span, info};
 use ww_byte_stream::Target;
-use ww_hub_api::DeviceStateOwned;
 
-use super::{HubClient, HubMode, MODE_ENV, ensure_running, handover, hub_running, record_open};
+use super::{HubMode, MODE_ENV, ensure_running, handover, record_open};
 use crate::ClientKind;
 use crate::client::prepared_connection::spans;
 use crate::config::ValidatedConfig;
@@ -32,8 +31,9 @@ impl std::fmt::Debug for Route {
 /// Picks the way to the device `key` (`usb:<vid>:<pid>:<serial>`, as the hub's registry names it) by
 /// [ValidatedConfig::hub_mode]:
 /// - `Direct`: directly, with a note when the hub holds it (the open then fails as busy, naming the hub).
-/// - `Auto`: through the hub when its registry says it holds the device, or when this open trips the open counter
-///   (then a hub is started if none runs); directly otherwise, and when the hub can't be had.
+/// - `Auto`: through the hub when it holds the device (its lock file, `mode = hub`, held by a live hub), or when this
+///   open trips the open counter (then a hub is started if none runs); directly otherwise, and when the hub can't be
+///   had.
 /// - `Prefer`: through the hub, started if needed; directly when none can start or it can't serve the device.
 /// - `Required`: through the hub, started if needed, or an error.
 ///
@@ -56,25 +56,28 @@ async fn pick_route(
     key: &str,
     count_opens: bool,
 ) -> anyhow::Result<Route> {
+    // the lock files, read once: who holds the device directly, or whether the hub does (files and OS locks, off
+    // the runtime's threads)
+    let held = tokio::task::spawn_blocking(holders::list)
+        .await
+        .unwrap_or_default();
+    let hub_holds = hub_holds(&held, key);
     if config.hub_mode != HubMode::Direct
-        && let Some(route) = ask_holder(config, key).await?
+        && let Some(route) = ask_holder(config, key, held).await?
     {
         return Ok(route);
     }
     let route = match config.hub_mode {
         HubMode::Direct => Route::Direct {
-            note: holders::list()
-                .into_iter()
-                .any(|(k, h)| same_device(&k, key) && h.mode == Mode::Hub)
-                .then(|| {
-                    format!(
-                        "the ww hub holds {key}, but this program connects directly ({MODE_ENV}=off or \
+            note: hub_holds.then(|| {
+                format!(
+                    "the ww hub holds {key}, but this program connects directly ({MODE_ENV}=off or \
                          HubMode::Direct)"
-                    )
-                }),
+                )
+            }),
         },
         HubMode::Auto => {
-            if hub_running() && registry_holds(key).await {
+            if hub_holds {
                 via_hub(key, HubMode::Auto, "the ww hub holds it").await?
             } else if !count_opens {
                 Route::Direct { note: None }
@@ -112,14 +115,13 @@ async fn pick_route(
 
 /// Another program holds `key` directly and listens for a polite handover (CLT-43): with a hub to hand it to, asks
 /// it. `None`: nobody to ask (or no hub), go on as without a holder (the open fails as busy, naming it).
-async fn ask_holder(config: &ValidatedConfig, key: &str) -> anyhow::Result<Option<Route>> {
-    let Some(holder) = tokio::task::spawn_blocking({
-        let key = key.to_string();
-        move || handover::direct_holder(&key)
-    })
-    .await
-    .ok()
-    .flatten() else {
+/// `held`: the lock files, as [holders::list] returns them.
+async fn ask_holder(
+    config: &ValidatedConfig,
+    key: &str,
+    held: Vec<(String, holders::Holder)>,
+) -> anyhow::Result<Option<Route>> {
+    let Some(holder) = handover::direct_holder_in(held, key) else {
         return Ok(None);
     };
     // a holder is only asked when there is a hub to take the device: it would lose it for nothing otherwise
@@ -192,30 +194,12 @@ async fn via_hub(key: &str, mode: HubMode, why: &str) -> anyhow::Result<Route> {
     }
 }
 
-/// Whether the running hub holds `key`: open by it, or held in its name (`mode = hub` in the lock file).
-async fn registry_holds(key: &str) -> bool {
-    let devices = async {
-        let socket = ensure_running(false).await?;
-        // boxed: connecting is what called us, a future can't contain itself
-        let hub =
-            Box::pin(HubClient::config(|c| c.hub_api_at(socket.display().to_string())).connect())
-                .await?;
-        anyhow::Ok(hub.registry().devices().call().await?)
-    };
-    match devices.await {
-        Ok(devices) => devices.iter().any(|d| {
-            same_device(&d.key, key)
-                && match &d.state {
-                    DeviceStateOwned::Open => true,
-                    DeviceStateOwned::HeldElsewhere { holder } => holder.mode == "hub",
-                    _ => false,
-                }
-        }),
-        Err(e) => {
-            debug!("ww hub: can't read its registry: {e:#}");
-            false
-        }
-    }
+/// Whether the hub holds `key` among `held` (the lock files): open by it, or held in its name. The lock is the hub's
+/// for as long as it holds the device, and a live process's (a dead one's lock file isn't listed), so no need to ask
+/// the hub, which takes a connection and a registry call.
+fn hub_holds(held: &[(String, holders::Holder)], key: &str) -> bool {
+    held.iter()
+        .any(|(k, h)| same_device(k, key) && h.mode == Mode::Hub)
 }
 
 /// A holder's key carries the interface number (`usb:..:<serial>:<iface>`), the registry's and ours don't.
@@ -314,6 +298,28 @@ mod route_tests {
             // the third shell-launched open wants the hub, finds none to start and goes direct
             let r = block_on(route(&c, "usb:c0de:cafe:2", true)).unwrap();
             assert!(matches!(r, Route::Direct { note: Some(_) }), "{r:?}");
+        });
+    }
+
+    /// The hub's lock file is enough to go through it: the hub isn't asked over its socket first.
+    #[test]
+    fn auto_goes_through_the_hub_its_lock_file_names() {
+        without_hub_exe(|| {
+            let c = config(HubMode::Auto);
+            let r = block_on(route(&c, "usb:c0de:cafe:5", false)).unwrap();
+            assert!(matches!(r, Route::Direct { note: None }), "{r:?}");
+            // as the hub holds a device it opened; no hub answers here, so the way through it ends in a note
+            let _held = holders::claim("usb:c0de:cafe:5:0", Mode::Hub).unwrap();
+            match block_on(route(&c, "usb:c0de:cafe:5", false)).unwrap() {
+                Route::Direct { note: Some(note) } => {
+                    assert!(note.contains("no ww hub executable"), "{note}")
+                }
+                other => panic!("expected the way through the hub, got {other:?}"),
+            }
+            // a direct holder isn't the hub
+            let _direct = holders::claim("usb:c0de:cafe:6:0", Mode::Direct).unwrap();
+            let r = block_on(route(&c, "usb:c0de:cafe:6", false)).unwrap();
+            assert!(matches!(r, Route::Direct { note: None }), "{r:?}");
         });
     }
 

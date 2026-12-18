@@ -186,7 +186,9 @@ pub fn trait_signatures<'a>(
     trait_idx: u32,
     resolve: Resolve<'a, '_>,
 ) -> Result<Signatures> {
-    signatures_of(&canonical_trait_bytes(bundle, trait_idx, resolve)?)
+    let mut canonical = Canonical::new(bundle, resolve);
+    canonical.trait_idx(trait_idx)?;
+    canonical.signatures()
 }
 
 /// Signatures of `bundle.types[type_idx]`.
@@ -197,7 +199,9 @@ pub fn type_signatures<'a>(
     type_idx: u32,
     resolve: Resolve<'a, '_>,
 ) -> Result<Signatures> {
-    signatures_of(&canonical_type_bytes(bundle, type_idx, resolve)?)
+    let mut canonical = Canonical::new(bundle, resolve);
+    canonical.type_idx(type_idx)?;
+    canonical.signatures()
 }
 
 /// Serialized canonical bundle of `bundle.traits[trait_idx]`, with docs, the bytes its signature with docs is the
@@ -231,13 +235,17 @@ pub fn signatures_of(canonical_bytes: &[u8]) -> Result<Signatures> {
     let mut bundle = CanonicalBundleOwned::from_ww_bytes_owned(canonical_bytes)
         .map_err(|e| anyhow!("reading a canonical bundle: {e:?}"))?;
     bundle.drop_docs();
-    let shape = bundle
-        .to_ww_bytes_owned()
-        .map_err(|e| anyhow!("serializing canonical bundle: {e:?}"))?;
+    let shape = serialize(&bundle)?;
     Ok(Signatures {
         shape: hash(&shape),
         with_docs: hash(canonical_bytes),
     })
+}
+
+fn serialize(bundle: &CanonicalBundleOwned) -> Result<Vec<u8>> {
+    bundle
+        .to_ww_bytes_owned()
+        .map_err(|e| anyhow!("serializing canonical bundle: {e:?}"))
 }
 
 fn hash(bytes: &[u8]) -> Vec<u8> {
@@ -370,12 +378,12 @@ impl<'a, 'r> Canonical<'a, 'r> {
             let TypeLocationOwned::InLine { ty, .. } = location else {
                 return false;
             };
-            let (crate_idx, qualified_name) = match ty {
-                TypeOwned::Struct(s) => (s.crate_idx, s.qualified_name()),
-                TypeOwned::Enum(e) => (e.crate_idx, e.qualified_name()),
+            let (crate_idx, named) = match ty {
+                TypeOwned::Struct(s) => (s.crate_idx, s.is_named(name)),
+                TypeOwned::Enum(e) => (e.crate_idx, e.is_named(name)),
                 _ => return false,
             };
-            qualified_name == *name
+            named
                 && other
                     .crate_version(crate_idx.0)
                     .is_ok_and(|v| v.crate_id == version.crate_id)
@@ -424,7 +432,24 @@ impl<'a, 'r> Canonical<'a, 'r> {
     }
 
     /// Remaps pending definitions (which can add more) and serializes the resulting bundle.
-    fn bytes(mut self) -> Result<Vec<u8>> {
+    fn bytes(self) -> Result<Vec<u8>> {
+        serialize(&self.bundle()?)
+    }
+
+    /// [signatures_of] the [Self::bytes], without reading them back: the bundle is serialized again with its docs
+    /// left out.
+    fn signatures(self) -> Result<Signatures> {
+        let mut bundle = self.bundle()?;
+        let with_docs = hash(&serialize(&bundle)?);
+        bundle.drop_docs();
+        Ok(Signatures {
+            shape: hash(&serialize(&bundle)?),
+            with_docs,
+        })
+    }
+
+    /// Remaps pending definitions (which can add more) into the canonical bundle.
+    fn bundle(mut self) -> Result<CanonicalBundleOwned> {
         while let Some(pending) = self.pending.pop_front() {
             match pending {
                 Pending::Type(new, src, mut location) => {
@@ -461,9 +486,7 @@ impl<'a, 'r> Canonical<'a, 'r> {
             root_omitted: None,
             wire: None,
         };
-        bundle
-            .to_ww_bytes_owned()
-            .map_err(|e| anyhow!("serializing canonical bundle: {e:?}"))
+        Ok(bundle)
     }
 
     fn remap(&mut self, idx: &mut UNib32, f: fn(&mut Self, u32) -> Result<u32>) {

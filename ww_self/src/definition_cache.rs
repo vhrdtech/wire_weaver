@@ -200,10 +200,10 @@ pub fn decode_with_signatures(
         Kind::Type => {
             matches!(
                 bundle.types.first(),
-                Some(TypeLocationOwned::InLine { ty: TypeOwned::Struct(s), .. }) if s.qualified_name() == name
+                Some(TypeLocationOwned::InLine { ty: TypeOwned::Struct(s), .. }) if s.is_named(name)
             ) || matches!(
                 bundle.types.first(),
-                Some(TypeLocationOwned::InLine { ty: TypeOwned::Enum(e), .. }) if e.qualified_name() == name
+                Some(TypeLocationOwned::InLine { ty: TypeOwned::Enum(e), .. }) if e.is_named(name)
             )
         }
     };

@@ -676,6 +676,36 @@ fn trait_key<'b>(
     Some((bundle.crate_version(crate_idx.0).ok()?, name))
 }
 
+/// Whether `location` in `bundle` is the user-defined type `name` of `version`, in-line or skipped: [type_key]
+/// without building the name, for lookups that walk every type of a bundle.
+fn is_type(
+    bundle: &ApiBundleOwned,
+    location: &TypeLocationOwned,
+    version: &FullVersionOwned,
+    name: &str,
+) -> bool {
+    let (crate_idx, named) = match location {
+        TypeLocationOwned::InLine {
+            ty: TypeOwned::Struct(s),
+            crate_idx,
+        } => (crate_idx, s.is_named(name)),
+        TypeLocationOwned::InLine {
+            ty: TypeOwned::Enum(e),
+            crate_idx,
+        } => (crate_idx, e.is_named(name)),
+        TypeLocationOwned::SkippedFullVersion {
+            crate_idx,
+            type_name,
+            ..
+        } => (crate_idx, type_name == name),
+        TypeLocationOwned::InLine { .. } => return false,
+    };
+    named
+        && bundle
+            .crate_version(crate_idx.0)
+            .is_ok_and(|v| v == version)
+}
+
 /// Index of the in-line definition of a type in `bundle`.
 pub fn find_type(bundle: &ApiBundleOwned, version: &FullVersionOwned, name: &str) -> Option<u32> {
     bundle
@@ -683,7 +713,7 @@ pub fn find_type(bundle: &ApiBundleOwned, version: &FullVersionOwned, name: &str
         .iter()
         .position(|location| {
             matches!(location, TypeLocationOwned::InLine { .. })
-                && type_key(bundle, location).is_some_and(|(v, n)| v == version && n == name)
+                && is_type(bundle, location, version, name)
         })
         .map(|idx| idx as u32)
 }
@@ -774,7 +804,7 @@ impl<'d, 'a, 'r> Import<'d, 'a, 'r> {
         if let Some(found) = dst
             .types
             .iter()
-            .position(|l| type_key(dst, l).is_some_and(|(v, n)| v == version && n == name))
+            .position(|l| is_type(dst, l, version, &name))
         {
             return Ok(found as u32);
         }

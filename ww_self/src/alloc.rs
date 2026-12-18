@@ -1128,10 +1128,31 @@ impl MarkerDefOwned {
     }
 }
 
+/// Whether `name` is the [qualified_name] of `path` and `ident`, compared without building it: lookups by name walk
+/// every definition of a snapshot (exact_units' has 600).
+pub fn is_qualified_name(path: Option<&[String]>, ident: &str, name: &str) -> bool {
+    let mut rest = name;
+    for module in path.unwrap_or_default() {
+        match rest
+            .strip_prefix(module.as_str())
+            .and_then(|r| r.strip_prefix("::"))
+        {
+            Some(after) => rest = after,
+            None => return false,
+        }
+    }
+    rest == ident
+}
+
 impl ItemStructOwned {
     /// `units::Volt`: [qualified_name] of this definition.
     pub fn qualified_name(&self) -> String {
         qualified_name(self.path.as_deref(), &self.ident)
+    }
+
+    /// Whether `name` is [Self::qualified_name], without building it.
+    pub fn is_named(&self, name: &str) -> bool {
+        is_qualified_name(self.path.as_deref(), &self.ident, name)
     }
 
     /// Returns true if this type contains a string, vector, or box at any depth.
@@ -1191,6 +1212,11 @@ impl ItemEnumOwned {
     /// `units::Volt`: [qualified_name] of this definition.
     pub fn qualified_name(&self) -> String {
         qualified_name(self.path.as_deref(), &self.ident)
+    }
+
+    /// Whether `name` is [Self::qualified_name], without building it.
+    pub fn is_named(&self, name: &str) -> bool {
+        is_qualified_name(self.path.as_deref(), &self.ident, name)
     }
 
     /// Returns true if this type contains a string, vector, or box at any depth.
@@ -1284,5 +1310,45 @@ impl ArgumentOwned {
                 series_opaque: false,
             })
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_qualified_name, qualified_name};
+
+    /// The comparison says what comparing with the built [qualified_name] says.
+    #[test]
+    fn is_qualified_name_agrees_with_qualified_name() {
+        let units = ["units".to_string()];
+        let nested = ["a".to_string(), "b".to_string()];
+        let cases: [(Option<&[String]>, &str); 4] = [
+            (None, "Volt"),
+            (Some(&[]), "Volt"),
+            (Some(&units), "Volt"),
+            (Some(&nested), "Volt"),
+        ];
+        let names = [
+            "Volt",
+            "units::Volt",
+            "a::b::Volt",
+            "unitsVolt",
+            "units:Volt",
+            "units::",
+            "units::Volts",
+            "a::Volt",
+            "b::a::Volt",
+            "",
+            "::Volt",
+        ];
+        for (path, ident) in cases {
+            for name in names {
+                assert_eq!(
+                    is_qualified_name(path, ident, name),
+                    qualified_name(path, ident) == name,
+                    "{path:?} {ident} vs {name}"
+                );
+            }
+        }
     }
 }

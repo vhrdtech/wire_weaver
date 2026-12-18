@@ -13,6 +13,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Learned-API loads read their byte lists in one copy (SW-92). See the `shrink_wrap` changelog.
 - A missing git checkout's error asks to lock a tag's commit, not the tag object (API-82).
+- A connect whose medium closes at once no longer hangs (CLT-30); see `wire_weaver_client`.
 
 ## [0.10.1] - 2026-12-18
 

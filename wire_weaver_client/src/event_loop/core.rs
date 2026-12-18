@@ -988,6 +988,42 @@ mod tests {
         assert!(format!("{e:#}").contains("before the hello"), "{e:#}");
     }
 
+    /// The medium ends before tx's [ToRx::TransportUp] reaches rx (a peer that closes at once): tx_task hands rx the
+    /// medium before it sends that message, rx exits on the read error, and the rx task takes what tx queued
+    /// before its exit and nothing after. The connect in that `TransportUp` is answered with the error, not left
+    /// unanswered in the residual.
+    #[test]
+    fn medium_ends_before_tx_says_it_is_up() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        let (connected_tx, mut connected_rx) = oneshot::channel();
+        p.tx.handle(now, TxInput::Command(connect_cmd(connected_tx)));
+        let mut to_rx = vec![];
+        while let Some(o) = p.tx.poll_output() {
+            if let TxOutput::ToRx(m) = o {
+                to_rx.push(m);
+            }
+        }
+        assert!(matches!(to_rx[..], [ToRx::TransportUp { .. }]));
+        p.rx.handle(
+            now,
+            RxInput::TransportError("closed by the other side".into()),
+        );
+        for m in to_rx {
+            p.rx.handle(now, RxInput::FromTx(m));
+        }
+        let mut rx_exited = false;
+        while let Some(o) = p.rx.poll_output() {
+            rx_exited |= matches!(o, RxOutput::Exit);
+        }
+        assert!(rx_exited, "rx exits on the read error");
+        let e = connected_rx.try_recv().unwrap().result.unwrap_err();
+        assert!(
+            format!("{e:#}").contains("closed by the other side"),
+            "{e:#}"
+        );
+    }
+
     /// A device of another generation answers with its hello alone: the host names the layer and says to update
     /// itself, and sends no LinkSetup.
     #[test]

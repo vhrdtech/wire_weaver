@@ -85,6 +85,8 @@ pub(crate) struct RxCore {
     disconnecting: bool,
     /// [ToRx::Relink]: link setup with the hub that adopted the device, the dispatcher is connected already
     relinking: bool,
+    /// Why this rx exited: a [ToRx::TransportUp] queued before tx learned of it gets this answer
+    exited: Option<String>,
 }
 
 /// [ToRx::TakenBack]: the ww hub's link to the device goes on here (CLT-98).
@@ -137,6 +139,7 @@ impl RxCore {
             keep_streams_on_loss: false,
             disconnecting: false,
             relinking: false,
+            exited: None,
         }
     }
 
@@ -289,6 +292,13 @@ impl RxCore {
                 link,
                 keep_streams_on_loss,
             } => {
+                self.connected_tx = connected_tx;
+                if let Some(why) = &self.exited {
+                    // the medium ended before tx said it was up: rx exited, nobody else answers this connect
+                    let e = anyhow!("{why}");
+                    self.answer_connect(Err(e));
+                    return;
+                }
                 self.events.set(link);
                 self.keep_streams_on_loss = keep_streams_on_loss;
                 self.phase = Phase::LinkSetup;
@@ -297,7 +307,6 @@ impl RxCore {
                 self.token = token;
                 self.token_seen = false;
                 self.info_seen = false;
-                self.connected_tx = connected_tx;
                 self.handshake = debug_span!(spans::HANDSHAKE);
                 self.last_rx_at = Some(now);
                 self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
@@ -664,9 +673,14 @@ impl RxCore {
         if self.phase == Phase::Up {
             self.dispatcher.handle_msg(DispatcherMessage::Disconnected);
         }
-        if let Err(e) = &result {
-            self.answer_connect(Err(anyhow!("{e}")));
+        let why = match &result {
+            Ok(r) => format!("the event loop exited: {r:?}"),
+            Err(e) => format!("{e}"),
+        };
+        if result.is_err() {
+            self.answer_connect(Err(anyhow!("{why}")));
         }
+        self.exited = Some(why);
         self.phase = Phase::Idle;
         self.token_seen = false;
         self.info_seen = false;

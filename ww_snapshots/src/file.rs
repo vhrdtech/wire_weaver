@@ -212,7 +212,7 @@ pub fn parse(text: &str) -> Result<Snapshot> {
     })
 }
 
-/// A checked snapshot in binary form: the header ([BINARY_MAGIC], this build's model format, the length of the
+/// A checked snapshot in binary form: the header (the magic `wwsnap`, this build's model format, the length of the
 /// shrink_wrap bytes, [Snapshot::saved_hash], and the SHA-256 of all of it and the bytes) and the bytes.
 pub fn render_binary(snapshot: &Snapshot) -> Vec<u8> {
     let payload = &snapshot.bytes;

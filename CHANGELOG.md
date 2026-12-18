@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
 - The snapshot cache keeps snapshots in binary form, read without a RON parse (EVO-105); see `ww_snapshots`.
 - A repeat connect loads a learned API from the cache in about 1 ms (CLT-99); see `wire_weaver_client`.
 - A client learning an API no longer scans Cargo's sources on each connect (EVO-97); see `wire_weaver_evolution`.

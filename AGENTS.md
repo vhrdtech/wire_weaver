@@ -368,9 +368,9 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   saying what and why, a bullet per crate or area. Work happens on a session branch, one commit
   per finished step with its changelogs. It lands on main when the user agrees; publishes, OTA and prod
   wait for the user.
-- Session commits and landings don't bump versions. A release (`perch release`, through `next`) is cut only when
-  Roman asks: users take wire_weaver by git, pinned in `Cargo.lock`, so a version only marks a point; no crates.io
-  publish without his ask. In a release, a changed crate gets its **minor** bumped (pre-1.0 the breaking
+- Session commits and landings don't bump versions. Releases follow the landing rules: a stretch of `next` that
+  reaches main gets one (`perch release` on `next` before the move). Users take wire_weaver by git, pinned in
+  `Cargo.lock`, so a version only marks a point; no crates.io publish without Roman's ask. In a release, a changed crate gets its **minor** bumped (pre-1.0 the breaking
   position), except wire-compatible additions to API crates (`*_api`), which bump patch; once per release cycle (skip it when the version is already above
   `cargo info --registry crates-io <crate>`); never-published crates and docs/CI-only changes stay. Crates with
   `version.workspace = true` share the root `[workspace.package]` version; path dependencies carry the version in the

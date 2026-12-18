@@ -3,7 +3,7 @@
 //! attribute it is another type (another marker means another quantity).
 
 use super::*;
-use crate::compat::tests::add_known;
+use crate::compat::tests::{add_known, take_lookups};
 
 fn ww_si_dep() -> String {
     let path = base_dir("ww_si");
@@ -101,6 +101,38 @@ fn newtypes_moved_to_another_crate_are_the_same_types() {
                 .any(|c| c.contains("ChangeId") && c.contains("moved (#[moved_from])")),
             "{:#?}",
             report.compatible
+        );
+    }
+}
+
+/// The moves of the two sides come from their own bundles and from the snapshots of the crates they depend on, never
+/// from a snapshot of their own crate: a client learning a device's API looked that one up on every connect, and
+/// with no source to have it, scanned all of Cargo's sources each time (0.6 s to 4.7 s on a host with no `Cargo.lock`
+/// in its current directory).
+#[test]
+fn moves_are_not_looked_up_in_the_compared_crates_snapshots() {
+    let (old_line, old_dep) = dep_crate("zy_records", &ids("", ""));
+    let (new_line, new_dep) = dep_crate("zy_passes", &ids("zy_records", ""));
+    add_known(old_dep);
+    add_known(new_dep);
+    let deps = format!("{old_line}{new_line}");
+    let old = load_with("0.1.0", &ids_api("zy_records"), &deps);
+    let new = load_with("0.1.0", &ids_api("zy_passes"), &deps);
+    take_lookups();
+    let report = compare(&old, &new).unwrap();
+    assert_eq!(report.change, Change::Compatible, "{report:#?}");
+    let looked_up = take_lookups();
+    let names: Vec<&str> = looked_up.iter().map(|v| v.crate_id.as_str()).collect();
+    assert!(
+        names.contains(&"zy_records") && names.contains(&"zy_passes"),
+        "the dependencies' moves are looked up: {names:?}"
+    );
+    for own in [&old.ext_crates[0], &new.ext_crates[0]] {
+        assert!(
+            !looked_up.contains(own),
+            "{} {:?} looked up: {names:?}",
+            own.crate_id,
+            own.version
         );
     }
 }

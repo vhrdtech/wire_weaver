@@ -1106,10 +1106,18 @@ impl<'a> TypeCheck<'a> {
     fn moves(&self) -> &Moves {
         self.moves.get_or_init(|| {
             let resolver = self.resolver;
+            // a top lists its own crate's moves itself: only the crates it depends on are looked up, and a lookup
+            // of a crate no source has costs a scan of Cargo's sources in every process
+            let own: Vec<&FullVersionOwned> = self
+                .tops
+                .iter()
+                .filter_map(|b| b.ext_crates.first())
+                .collect();
             let snapshots = self
                 .tops
                 .iter()
-                .flat_map(|b| b.ext_crates.iter())
+                .flat_map(|b| b.ext_crates.iter().skip(1))
+                .filter(|version| !own.contains(version))
                 .filter_map(|version| known(resolver, version));
             Moves::collect(
                 self.tops
@@ -2898,6 +2906,8 @@ fn defined_in<'b>(
 /// `tests::add_known` (a crate of the test's own, which no snapshot file can be).
 fn known<'a>(resolver: &'a Resolver, version: &FullVersionOwned) -> Option<&'a ApiBundleOwned> {
     #[cfg(test)]
+    tests::note_lookup(version);
+    #[cfg(test)]
     if let Some(snapshot) = tests::known(version) {
         return Some(snapshot);
     }
@@ -2950,6 +2960,16 @@ pub(crate) mod tests {
 
     thread_local! {
         static KNOWN: RefCell<Vec<&'static ApiBundleOwned>> = const { RefCell::new(vec![]) };
+        static LOOKED_UP: RefCell<Vec<FullVersionOwned>> = const { RefCell::new(vec![]) };
+    }
+
+    pub(super) fn note_lookup(version: &FullVersionOwned) {
+        LOOKED_UP.with(|l| l.borrow_mut().push(version.clone()));
+    }
+
+    /// The crate versions whose snapshots the checker looked up on this thread since the last call.
+    pub(crate) fn take_lookups() -> Vec<FullVersionOwned> {
+        LOOKED_UP.with(|l| std::mem::take(&mut *l.borrow_mut()))
     }
 
     /// Makes `snapshot` known to the checker on this thread as an embedded one of its crate version.

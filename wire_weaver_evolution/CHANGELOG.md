@@ -48,6 +48,7 @@
 
 ### Fixes
 
+- A comparison no longer looks up the compared crates' own snapshots, which scanned Cargo's sources on every client connect (EVO-97).
 - A trait or type of a crate that declares no wire line, at versions that are not protocol compatible, is compared by its two definitions; an unchanged one is no break (EVO-88).
 - `Check` of a crate in a dependency's git checkout (the ww_base crates from wire_weaver's tests) resolves its dependencies by the current workspace's `Cargo.lock`, not the checkout's own, which may pin commits Cargo never fetched (API-14).
 - The checker compares types with the resolver it was given, not `Resolver::global()`, whose first miss scanned every Cargo git checkout (EVO-80).

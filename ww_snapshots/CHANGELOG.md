@@ -13,6 +13,8 @@
 
 ### Fixes
 
+- `cache::store_file` compares lengths first and no longer reads a cached file of another length whole.
+
 - A miss in Cargo's git checkouts reads their packages from `snapshots/cargo_checkouts.txt`: 13 ms instead of 0.6-4 s (EVO-80).
 - The `fetch` feature names `ring` as its TLS provider: a newer `ureq` no longer brings `aws-lc-sys`, C built with cmake (EVO-80).
 - A lookup adds snapshots the cache lacks and replaces none: one by signature put another checkout's revision there (EVO-80).

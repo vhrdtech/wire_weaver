@@ -56,10 +56,11 @@ pub fn snapshots_dir(root: &Path) -> Dir {
 }
 
 /// Writes `bytes` as `file_name` in `dir`, whole and renamed into place. `Ok(false)` when the file was already
-/// there with the same bytes.
+/// there with the same bytes; a file of another length is not read.
 pub fn store_file(dir: &Path, file_name: &str, bytes: &[u8]) -> Result<bool> {
     let path = dir.join(file_name);
-    if fs::read(&path).is_ok_and(|have| have == bytes) {
+    let same_len = fs::metadata(&path).is_ok_and(|m| m.len() == bytes.len() as u64);
+    if same_len && fs::read(&path).is_ok_and(|have| have == bytes) {
         return Ok(false);
     }
     fs::create_dir_all(dir).with_context(|| dir.display().to_string())?;
@@ -332,6 +333,21 @@ impl Sources {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file is written again when it differs, and left when it has the same bytes.
+    #[test]
+    fn store_file_writes_only_a_change() {
+        let dir = std::env::temp_dir().join(format!("ww_cache_store_file_{}", std::process::id()));
+        if dir.exists() {
+            fs::remove_dir_all(&dir).unwrap();
+        }
+        assert!(store_file(&dir, "f", b"abc").unwrap());
+        assert!(!store_file(&dir, "f", b"abc").unwrap());
+        assert!(store_file(&dir, "f", b"xyz").unwrap());
+        assert!(store_file(&dir, "f", b"ab").unwrap());
+        assert_eq!(fs::read(dir.join("f")).unwrap(), b"ab");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// A committed snapshot is copied into the cache in binary form once; the next copy reads its header, not the
     /// RON, and stores nothing.

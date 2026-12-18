@@ -4,12 +4,12 @@
 all-features = true
 
 [advisories]
+# unmaintained crates count only among the workspace's own dependencies, as cargo-deny 0.22 does by default
+unmaintained = "workspace"
 ignore = [
     # ruzstd 0.8.3 comes from cnt_core, which reads release .tar.zst archives with it; cnt_core moves to ruzstd 0.9
     # in P2602#20nov-1418
     { id = "RUSTSEC-2026-0344", reason = "cnt_core takes ruzstd 0.8; P2602#20nov-1418 moves it to 0.9" },
-    # unmaintained, no fixed version: probe-rs 0.32, the newest, decodes its target descriptions with bincode 2
-    { id = "RUSTSEC-2025-0141", reason = "bincode 2 through probe-rs 0.32 (feature rtt); goes when probe-rs drops it" },
 ]
 
 [licenses]

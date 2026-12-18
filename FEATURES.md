@@ -1404,6 +1404,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device's API hashes, and a repeat connect loads it: 1.1-1.3 ms instead of 16 ms for a keyboard's API on an M1. A
   file with a wrong checksum, length or format, over its size limit or of another pair is learned again and
   rewritten. See `docs/api/introspection.md#learned-apis`, `wire_weaver_client::learned`.
+- 🚧 **CLT-100 Connect and a call through the hub in a few ms** — A one-shot CLI (connect, two reads, disconnect)
+  took 27-35 ms against a keyboard the hub holds. `connect()` in `HubMode::Auto` reads the hub's lock file instead of
+  connecting to the hub to ask its registry (11 ms to 0.4 ms), and disconnecting no longer sleeps 3 ms after the last
+  frame: closing the medium waits for it. Tests `hub::route::route_tests::auto_goes_through_the_hub_its_lock_file_names`,
+  `usb::event_loop::tests::disconnect_waits_on_no_timer`. Open: the per-call round trip through the hub, the cache
+  loads of check config and learn API.
 - ✅ **CLT-45 One lock file per device key** — Every device key maps to a lock file name of its own, also on a
   case-insensitive filesystem, so a USB device with a crafted serial can't make another one look held. See
   `wire_weaver_client::holders`.

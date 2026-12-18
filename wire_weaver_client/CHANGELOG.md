@@ -25,6 +25,8 @@
 
 ### Fixes
 
+- `connect()` in `HubMode::Auto` tells that the hub holds a device from its lock file, without a connection to the hub: about 11 ms less per connect through it (CLT-100).
+- Disconnecting no longer waits a fixed 3 ms after the last frame: closing the medium waits until it went out (CLT-100).
 - `move_to_hub()` and `move_to_direct()` return once the `RouteChanged` event is sent, not just before it (CLT-97).
 - The "another revision" warning compares the device with the client's own API, not with the snapshots on this machine (EVO-9).
 - `Error::AmbiguousDeviceChoice` lists each device once in the order found: serial, label, API and version, USB path (CLT-94).

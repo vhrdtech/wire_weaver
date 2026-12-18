@@ -513,13 +513,19 @@ mod tests {
 
     type Msg = (u8, Vec<u8>);
 
-    /// Counts closed transport halves, each close takes a while, like releasing a real USB interface
-    #[derive(Clone, Default)]
-    struct Closed(Arc<AtomicUsize>);
+    /// Counts closed transport halves, each close takes `.1`, like releasing a real USB interface
+    #[derive(Clone)]
+    struct Closed(Arc<AtomicUsize>, Duration);
+
+    impl Default for Closed {
+        fn default() -> Self {
+            Closed(Arc::default(), Duration::from_millis(20))
+        }
+    }
 
     impl Closed {
         async fn close(&self) {
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::time::sleep(self.1).await;
             self.0.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -831,5 +837,25 @@ mod tests {
             );
             worker.await.unwrap();
         }
+    }
+
+    /// Closing the transport is what lets the last message out: disconnect waits for nothing else.
+    #[tokio::test(start_paused = true)]
+    async fn disconnect_waits_on_no_timer() {
+        let closed = Closed(Arc::default(), Duration::ZERO);
+        let (cmd_tx, worker) = connected_worker(closed.clone()).await;
+        let (disconnected_tx, disconnected_rx) = oneshot::channel();
+        let started = tokio::time::Instant::now();
+        cmd_tx
+            .send(Command::DisconnectAndExit {
+                disconnected_tx: Some(disconnected_tx),
+                reason: ww_link::DisconnectReason::RequestByUser,
+            })
+            .await
+            .unwrap();
+        disconnected_rx.await.unwrap();
+        assert_eq!(started.elapsed(), Duration::ZERO);
+        assert_eq!(closed.0.load(Ordering::SeqCst), 2);
+        worker.await.unwrap();
     }
 }

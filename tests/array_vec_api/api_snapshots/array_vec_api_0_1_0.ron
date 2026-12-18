@@ -1,7 +1,7 @@
 // array_vec_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 2c2b25a1d01e238e66fa3ae94a6c53776306e2f7d7a2d8deb60c1a03fb811ec3
-(magic: 2837124336, ww_self_version: (major: 0, minor: 13, patch: 0), root: (docs: [
+// shrink_wrap sha256: 2f4e839e0bc05d3fc9477e4e6d1b1cf1b085216ef8253673ee5caeac881d60e1
+(magic: 2837124336, ww_self_version: (major: 0, minor: 14, patch: 0), root: (docs: [
     "Owned no-alloc lists (`shrink_wrap::ArrayVec<T, N>`, EVO-103) of a struct and of a primitive: in struct fields,",
     "method arguments, return values and a property. Each is a `MaxLen<Vec<T>, N>` in the API model, the same bytes.",
 ], crate_idx: 0, trait_name: "array_vec_api", items: [
@@ -48,4 +48,4 @@
     (crate_id: "array_vec_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
 ], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
     Some((line: 1, revision: 0)),
-]), settings: None, moved_types: None, detail: None)
+]), settings: None, moved_types: None, detail: None, short_name: None)

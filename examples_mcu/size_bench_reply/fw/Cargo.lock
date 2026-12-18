@@ -83,6 +83,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "convert_case"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1af709f1f33454bf52eadfc8c78b3b9ef9cb26fb54d16dc9cd9a7299f899fd1b"
+dependencies = [
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "cortex-m"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -833,6 +842,7 @@ dependencies = [
  "exact_units",
  "shrink_wrap",
  "ww_api",
+ "ww_self",
  "ww_trace_context",
  "ww_version",
 ]
@@ -843,7 +853,7 @@ version = "0.10.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case",
+ "convert_case 0.12.0",
  "exact_units",
  "proc-macro2",
  "quote",
@@ -865,7 +875,7 @@ version = "0.10.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case",
+ "convert_case 0.12.0",
  "darling",
  "pathsearch",
  "proc-macro2",
@@ -912,7 +922,7 @@ name = "ww_global"
 version = "0.2.0"
 source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
 dependencies = [
- "convert_case",
+ "convert_case 0.11.0",
  "serde_json",
  "ww_version",
 ]
@@ -969,6 +979,7 @@ dependencies = [
  "rustc-stable-hash",
  "semver 1.0.28",
  "serde",
+ "sha2",
  "toml",
  "tracing",
  "ww_self",

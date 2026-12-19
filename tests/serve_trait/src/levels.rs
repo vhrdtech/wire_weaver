@@ -84,6 +84,15 @@ pub struct LocalGauge {
     zero: Mutex<Reading>,
 }
 
+impl LocalGauge {
+    /// A gauge whose zero is `zero`.
+    pub fn new(zero: Reading) -> Self {
+        LocalGauge {
+            zero: Mutex::new(zero),
+        }
+    }
+}
+
 impl LocalPlant {
     /// The bytes written to the `log` sink of unit `index`, each session ended with a `|`.
     pub fn logged(&self, index: usize) -> Vec<u8> {

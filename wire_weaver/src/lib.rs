@@ -20,6 +20,8 @@ pub mod forward;
 #[doc(hidden)]
 pub mod handler;
 mod priority;
+#[cfg(feature = "promise")]
+pub mod promise;
 mod rpc;
 mod sid;
 #[cfg(feature = "std")]

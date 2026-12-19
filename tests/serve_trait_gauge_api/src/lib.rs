@@ -22,10 +22,14 @@ pub trait GaugeApi {
 )]
 pub struct Reading(pub u16);
 
-/// `Gauge`, the level as an async trait.
+/// `Gauge`, the level as an async trait, and `GaugePromises`, its calls as promises.
 #[cfg(feature = "local")]
 mod local {
-    wire_weaver::ww_codegen!(crate::GaugeApi, local_trait = "Gauge",);
+    wire_weaver::ww_codegen!(
+        crate::GaugeApi,
+        local_trait = "Gauge",
+        promise_client = "GaugePromises",
+    );
 }
 #[cfg(feature = "local")]
-pub use local::{Gauge, GaugeDyn};
+pub use local::{Gauge, GaugeDyn, GaugePromises};

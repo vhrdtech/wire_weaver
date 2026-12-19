@@ -12,6 +12,7 @@ use wire_weaver_core::codegen::api_server::{
 };
 use wire_weaver_core::codegen::bundle::{BundleDocs, gen_bundle};
 use wire_weaver_core::codegen::local_trait::{gen_local_trait, gen_local_trait_client_impl};
+use wire_weaver_core::codegen::promise_client::gen_promise_client;
 use wire_weaver_core::codegen::serve_trait::{ServeTraitConfig, gen_serve_trait};
 use wire_weaver_core::const_model::ConstModel;
 use wire_weaver_core::handler_model::HandlerModel;
@@ -147,6 +148,18 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             &ident,
             local_trait_send,
         ));
+        if !args.ext.promise_client.is_empty() {
+            if !local_trait_send {
+                return Err("promise_client runs calls on a runtime's threads: drop local_trait_send = false".into());
+            }
+            let name = syn::parse_str::<Ident>(&args.ext.promise_client)
+                .map_err(|e| format!("promise_client must be a struct name: {e}"))?;
+            codegen_ts.append_all(gen_promise_client(&api_bundle, &crate_paths, &ident, &name));
+        }
+    } else if !args.ext.promise_client.is_empty() {
+        return Err(
+            "promise_client wraps the trait of local_trait: add local_trait = \"Name\"".into(),
+        );
     }
 
     if !args.ext.bundle.is_empty() {

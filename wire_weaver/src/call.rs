@@ -162,6 +162,15 @@ impl Display for MessageTooBig {
 }
 
 impl ErrorKind {
+    /// What trying again later can get past: [Unavailable](ErrorKind::Unavailable),
+    /// [Overloaded](ErrorKind::Overloaded) and [DeadlineExceeded](ErrorKind::DeadlineExceeded).
+    pub fn is_transient(self) -> bool {
+        matches!(
+            self,
+            ErrorKind::Unavailable | ErrorKind::Overloaded | ErrorKind::DeadlineExceeded
+        )
+    }
+
     /// The kind a common error folds into: `Busy` is [Overloaded](ErrorKind::Overloaded), `Timeout`
     /// [DeadlineExceeded](ErrorKind::DeadlineExceeded), `Unsupported` [Unimplemented](ErrorKind::Unimplemented), so
     /// retry logic reads one field; the rest is [Common](ErrorKind::Common).

@@ -36,6 +36,9 @@ mod ww_trait;
 ///   generated client and plain local types implement (CLT-57, `docs/advanced/in_process.md`). Usually called in the
 ///   API crate itself as `ww_codegen!(crate :: Api, local_trait = "Name")`: `crate ::` and no `for <struct>`.
 /// * impl_local_trait = "api_crate::Name" - with `client = "std_client"`, implement that trait on the client.
+/// * promise_client = "NamePromises" - with `local_trait`: a client over any `Arc<dyn NameDyn>` whose functions return
+///   `im_promise` promises run on a runtime it holds, for immediate mode UIs (CLT-102); needs wire_weaver's `promise`
+///   feature. Reads retry transient errors, commands are sent once; plain streams are `Follow`s.
 /// * local_trait_send = false - with `local_trait` or `impl_local_trait`: the trait without `Send` (SRV-73), for
 ///   single-threaded programs whose state is `Rc` / `RefCell`: no `Send` futures, `LocalBoxFuture`s in `NameDyn`,
 ///   `Rc<dyn NameDyn>`, `LocalItemStream`s. `serve_trait` serves both forms.

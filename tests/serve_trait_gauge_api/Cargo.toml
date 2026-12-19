@@ -16,8 +16,8 @@ wire = "w1.0"
 default = ["std"]
 # The owned types, for hosts and for a server with an allocator
 std = []
-# The level as a local trait, `Gauge` (CLT-58)
-local = ["std", "dep:wire_weaver"]
+# The level as a local trait, `Gauge` (CLT-58), and its promise client `GaugePromises` (CLT-102)
+local = ["std", "dep:wire_weaver", "wire_weaver/promise"]
 
 [dependencies]
 wire_weaver = { workspace = true, features = ["std"], optional = true }

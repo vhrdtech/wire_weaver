@@ -30,6 +30,8 @@ std = [
     "dep:ww_si",
     "critical-section/std",
 ]
+# the promise client of a local trait (CLT-102): local trait calls as im_promise promises, for immediate mode UIs
+promise = ["std", "dep:im_promise", "dep:futures-core"]
 # defmt formatting for the runtime's types
 defmt = [
     "dep:defmt",
@@ -56,6 +58,7 @@ embassy-sync = { workspace = true }
 exact_units = { workspace = true, features = ["time"] }
 futures-channel = { workspace = true, optional = true, features = ["std"] }
 futures-core = { workspace = true, optional = true }
+im_promise = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 shrink_wrap = { workspace = true, default-features = false }
 ww_api = { workspace = true, default-features = false }

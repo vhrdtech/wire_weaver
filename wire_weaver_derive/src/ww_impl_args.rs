@@ -36,6 +36,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) impl_local_trait: String,
 
+    /// Emit the promise client of this name beside `local_trait`'s trait (CLT-102): every function an
+    /// `im_promise` promise, for immediate mode UIs.
+    #[darling(default)]
+    pub(crate) promise_client: String,
+
     /// `false`: the trait of `local_trait` or `impl_local_trait` is the form without `Send` (SRV-73).
     #[darling(default)]
     pub(crate) local_trait_send: Option<bool>,

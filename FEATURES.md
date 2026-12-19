@@ -1032,6 +1032,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   cancels. Reads and property writes are tried again after a timeout or a busy device; calls only with
   `call_promise_as(Spec::command(..).idempotent())`. See `docs/api/methods.md#client-side`, `tests/methods`,
   `tests/properties`.
+- ✅ **CLT-102 Promise client of a local trait** — `ww_codegen!(.., local_trait = "Name", promise_client =
+  "NamePromises")` wraps an `Arc<dyn NameDyn>`, local or remote, so each function returns an `im_promise::Promise` (a
+  plain stream a `Follow`) run on the client's runtime. Reads, `read` methods and property writes retry transient
+  errors; other methods are sent once. Root level only. See `docs/advanced/in_process.md`,
+  `wire_weaver_core/src/codegen/promise_client.rs`, `tests/serve_trait/src/promise_tests.rs`.
 - ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
   last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's
   addresses named with the ELF, as one file a tester sends; it needs introspection data, because the log is a

@@ -30,6 +30,7 @@ ww_stream = { workspace = true, features = ["std"] }
 alias_paths_api = { workspace = true, features = ["local"] }
 alias_paths_types.workspace = true
 futures-channel = { workspace = true, features = ["std"] }
+im_promise = { workspace = true, features = ["test-support"] }
 tests_common.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 wire_weaver = { workspace = true, features = ["json"] }

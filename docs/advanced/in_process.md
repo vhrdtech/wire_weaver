@@ -232,6 +232,24 @@ The companion's functions take `self` and `cx` for the same lifetime, for exampl
 CallContext) -> BoxFuture<'a, Result<(), Error>>`. Bring only one of the two traits into scope where you call: with
 both, `lock.unlock(..)` is ambiguous.
 
+## Promises for an immediate mode UI
+
+An egui panel can't await. `promise_client = "DoorLockPromises"` next to `local_trait` adds a struct over any
+`Arc<dyn DoorLockDyn>`, the local lock or the [[client]], whose functions return an `im_promise::Promise` instead of a
+future. The API crate turns on wire_weaver's `promise` feature for it.
+
+```rust
+let locks = DoorLockPromises::new(Arc::new(lock), runtime); // runtime: im_promise::Runtime::tokio(.., Wake::egui(ctx), ..)
+let mut unlocking = locks.unlock(); // each frame: unlocking.take()
+```
+
+The call runs on the runtime, never in the frame; its answer asks the UI for a frame, and dropping the promise cancels
+it. Reads, methods with `#[effect(read)]` and the key lookups of a `keyed!` array are tried again after a transient
+error (unavailable, overloaded, past its deadline), property writes too; other methods are sent once. A retry sends the
+arguments again, so their types are `Clone`. A plain stream or a `+observe` property gives an `im_promise::Follow` of
+its items, a failed open being its one item. Nested levels, sinks, mount slots and streams answering their open with a
+value stay on `inner()`, the trait object.
+
 ## The trait outside the API crate
 
 `ww_codegen!(api_crate::Api, local_trait = "Name")` also works in any crate that depends on the [[API crate]]. Such a

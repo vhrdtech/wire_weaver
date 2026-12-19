@@ -53,12 +53,12 @@ use ww_self::{
 /// One async function of a level's local trait.
 pub(crate) struct LocalFn {
     pub(crate) ident: Ident,
-    docs: Vec<String>,
+    pub(crate) docs: Vec<String>,
     /// The element's index of an item of a resource array, its type: the first argument after `cx`.
     pub(crate) index: Option<TokenStream>,
     pub(crate) args: Vec<(Ident, TokenStream)>,
     /// Output of the future: always a `Result`, the remote call can fail on its way.
-    output: TokenStream,
+    pub(crate) output: TokenStream,
     /// Body of the client's implementation, `self` being the level's client: the inherent generated call, awaited.
     client_body: TokenStream,
     /// What the function stands for, for a server forwarding to the trait (SRV-49).
@@ -69,7 +69,7 @@ pub(crate) struct LocalFn {
 
 impl LocalFn {
     /// The arguments after `cx`, as written in a signature: the index first.
-    fn arg_defs(&self) -> Vec<TokenStream> {
+    pub(crate) fn arg_defs(&self) -> Vec<TokenStream> {
         self.index
             .iter()
             .map(|ty| quote! { index: #ty })
@@ -78,7 +78,7 @@ impl LocalFn {
     }
 
     /// The arguments after `cx`, as passed on.
-    fn arg_names(&self) -> Vec<TokenStream> {
+    pub(crate) fn arg_names(&self) -> Vec<TokenStream> {
         self.index
             .iter()
             .map(|_| quote! { index })
@@ -201,9 +201,9 @@ pub(crate) struct LocalLevel<'b> {
     pub(crate) fns: Vec<LocalFn>,
     pub(crate) accessors: Vec<Accessor<'b>>,
     /// The provided `<array>_by` of its `keyed!` arrays of levels.
-    keyed_by: Vec<KeyedBy>,
+    pub(crate) keyed_by: Vec<KeyedBy>,
     /// The items it leaves out, for its docs.
-    skipped: Vec<String>,
+    pub(crate) skipped: Vec<String>,
 }
 
 /// How generated code names the local traits of an API's levels.

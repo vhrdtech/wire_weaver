@@ -47,26 +47,18 @@ impl Promises {
 impl im_promise::Transient for Error {
     /// A timeout, a lost or busy link, an overloaded or unavailable device: what another try can get past.
     fn is_transient(&self) -> bool {
-        use wire_weaver::call::ErrorKind;
         !matches!(self, Error::ExitRequested | Error::NoPromiseRuntime)
-            && matches!(
-                self.call_kind(),
-                ErrorKind::DeadlineExceeded | ErrorKind::Overloaded | ErrorKind::Unavailable
-            )
+            && self.call_kind().is_transient()
     }
 }
 
 impl<E> im_promise::Transient for crate::CallError<E> {
-    /// The client's errors as [Error] decides, a common `Busy` or `Overloaded` answer; never the device's own error.
+    /// The client's errors as [Error] decides, a common `Busy` or `Timeout` answer; never the device's own error.
     fn is_transient(&self) -> bool {
-        use wire_weaver::call::ErrorKind;
         match self {
             crate::CallError::Client(e) => im_promise::Transient::is_transient(e),
             crate::CallError::Common(c) => {
-                matches!(
-                    ErrorKind::of_common(c.common()),
-                    ErrorKind::Overloaded | ErrorKind::Unavailable
-                )
+                wire_weaver::call::ErrorKind::of_common(c.common()).is_transient()
             }
             crate::CallError::Device(_) | crate::CallError::Unimplemented { .. } => false,
         }

@@ -7,6 +7,7 @@ mod client;
 mod index_chain;
 pub mod local_trait;
 pub mod omit;
+pub mod promise_client;
 pub(crate) mod server;
 pub use server::serve_trait;
 mod ty_def;

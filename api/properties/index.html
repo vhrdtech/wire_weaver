@@ -15202,7 +15202,7 @@ allows. You prepare a read or a write first, then send it async, blocking or as 
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">device</span><span class="p">.</span><span class="nf">write_speed</span><span class="p">(</span><span class="mf">1500.0</span><span class="p">).</span><span class="nf">write</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                </span><span class="c1">// waits for the device&#39;s acknowledgement</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">device</span><span class="p">.</span><span class="nf">write_speed</span><span class="p">(</span><span class="mf">1500.0</span><span class="p">).</span><span class="nf">write_forget</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">         </span><span class="c1">// no answer asked for, nothing waited for</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">pressed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">read_button_pressed</span><span class="p">().</span><span class="nf">blocking_read</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">read_speed</span><span class="p">().</span><span class="nf">read_promise</span><span class="p">(</span><span class="s">&quot;speed&quot;</span><span class="p">);</span><span class="w"> </span><span class="c1">// poll it from a GUI</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span><span class="p">.</span><span class="nf">read_speed</span><span class="p">().</span><span class="nf">read_promise</span><span class="p">(</span><span class="s">&quot;speed&quot;</span><span class="p">);</span><span class="w"> </span><span class="c1">// read it each frame of a GUI</span>
 </span></code></pre></div>
 <ul>
 <li>A write to a property with an error type returns <code>Result&lt;(), CallError&lt;E&gt;&gt;</code>: <code>CallError::Device(e)</code> is the
@@ -15324,7 +15324,7 @@ before this one, shows how to declare one and how a host reads it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797664394">wire_weaver 0.10.2 · 1c1a298 · built 2026-12-19 07:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

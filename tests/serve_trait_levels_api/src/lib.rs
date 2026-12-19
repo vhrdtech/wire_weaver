@@ -113,10 +113,19 @@ impl core::fmt::Display for PlantError {
 
 impl core::error::Error for PlantError {}
 
-/// `Plant` and the traits of the levels of this crate: `Desk`, `Unit` and `Channel`.
+/// `Plant` and the traits of the levels of this crate: `Desk`, `Unit` and `Channel`; `PlantPromises`, the promise
+/// client, with a sub-client per nested level (CLT-102).
 #[cfg(feature = "local")]
 mod local {
-    wire_weaver::ww_codegen!(crate::PlantApi, local_trait = "Plant");
+    wire_weaver::ww_codegen!(
+        crate::PlantApi,
+        local_trait = "Plant",
+        promise_client = "PlantPromises",
+    );
 }
 #[cfg(feature = "local")]
-pub use local::{Channel, ChannelDyn, Desk, DeskDyn, Plant, PlantByPath, PlantDyn, Unit, UnitDyn};
+pub use local::{
+    Channel, ChannelDyn, Desk, DeskDyn, Plant, PlantByPath, PlantDyn, PlantPromises,
+    PlantPromisesDesk, PlantPromisesGauge, PlantPromisesUnit, PlantPromisesUnitChannel, Unit,
+    UnitDyn,
+};

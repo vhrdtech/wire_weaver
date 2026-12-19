@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Promise clients carry the caller's `CallContext`, make nested levels sub-clients, follow answered streams, `run` several calls (CLT-102).
+
 ## [0.11.0] - 2026-12-20
 
 - Client promises run on im_promise: never polled on the UI thread, retried, woken by their answer (CLT-101). See `wire_weaver_client`.

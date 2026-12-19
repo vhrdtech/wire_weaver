@@ -157,7 +157,8 @@ async fn the_peer_reaches_the_service() {
     assert!(DoorLock::status(&client, &cx).await.unwrap().locked);
 }
 
-/// `DoorLockPromises`, run on a tokio runtime, for an immediate mode UI (CLT-102): no client, no server.
+/// `DoorLockPromises`, run on a tokio runtime, for an immediate mode UI (CLT-102): no client, no server; a door
+/// through the sub-client of the level `door[]`.
 #[test]
 fn promises_over_a_local_lock() {
     use door_lock_api::DoorLockPromises;
@@ -174,6 +175,7 @@ fn promises_over_a_local_lock() {
     let locks = DoorLockPromises::new(
         Arc::new(LocalDoorLock::new("local")),
         Runtime::tokio(rt.handle().clone(), wake, Settings::default()),
+        CallContext::local(), // the caller's context: every call of these promises runs in it
     );
     let mut unlocking = locks.unlock(CODE);
     // --8<-- [end:promise_client]
@@ -185,7 +187,16 @@ fn promises_over_a_local_lock() {
     if let Some(unlocked) = unlocking.take() {
         assert!(unlocked.is_ok());
     }
+    // the nested level `door[]` is a client of its own, here for door 0
+    let mut opening = locks.door(0).open();
     // --8<-- [end:promise_client_ready]
+    woken_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the answer wakes");
+    assert!(
+        opening.take().expect("answered").is_ok(),
+        "the lock is unlocked"
+    );
 }
 
 /// Only [DoorLock] in scope here: with `DoorLockDyn` too, the calls are ambiguous.

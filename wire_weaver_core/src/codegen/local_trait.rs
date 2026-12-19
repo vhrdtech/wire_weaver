@@ -187,7 +187,7 @@ pub(crate) struct Accessor<'b> {
     pub(crate) ident: Ident,
     /// The associated type of the level, `Sub`.
     pub(crate) assoc: Ident,
-    docs: Vec<String>,
+    pub(crate) docs: Vec<String>,
     /// The index type of an array of levels.
     pub(crate) index: Option<TokenStream>,
     /// Index of its item in the level.

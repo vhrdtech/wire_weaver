@@ -1034,8 +1034,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `tests/properties`.
 - ✅ **CLT-102 Promise client of a local trait** — `ww_codegen!(.., local_trait = "Name", promise_client =
   "NamePromises")` wraps an `Arc<dyn NameDyn>`, local or remote, so each function returns an `im_promise::Promise` (a
-  plain stream a `Follow`) run on the client's runtime. Reads, `read` methods and property writes retry transient
-  errors; other methods are sent once. Root level only. See `docs/advanced/in_process.md`,
+  stream a `Follow`, the open's value as its first item) run on the client's runtime with the caller's `CallContext`.
+  Reads, `read` methods and property writes retry transient errors; other methods are sent once. A nested level is a
+  sub-client from its accessor; `run` makes one promise of several calls. See `docs/advanced/in_process.md`,
   `wire_weaver_core/src/codegen/promise_client.rs`, `tests/serve_trait/src/promise_tests.rs`.
 - ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
   last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's

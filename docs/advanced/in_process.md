@@ -250,9 +250,18 @@ future. The API crate turns on wire_weaver's `promise` feature for it.
 The call runs on the runtime, never in the frame; its answer asks the UI for a frame, and dropping the promise cancels
 it. Reads, methods with `#[effect(read)]` and the key lookups of a `keyed!` array are tried again after a transient
 error (unavailable, overloaded, past its deadline), property writes too; other methods are sent once. A retry sends the
-arguments again, so their types are `Clone`. A plain stream or a `+observe` property gives an `im_promise::Follow` of
-its items, a failed open being its one item. Nested levels, sinks, mount slots and streams answering their open with a
-value stay on `inner()`, the trait object.
+arguments again, so their types are `Clone`.
+
+A stream or a `+observe` property gives an `im_promise::Follow` of its items, a failed open being its one item. A
+stream whose open answers a value, `-> Result<T, E>`, gives it first: `Streamed::Opened(value)`, then
+`Streamed::Item(item)` for each item, its errors a `CallError<E>`. Sinks and mount slots stay on `inner()`, the trait
+object. `run(spec, |root, cx| async move { .. })` makes one promise of several calls on the root's trait object, such
+as a panel's read of four lists, answered together and tried again together.
+
+Every call carries the client's `CallContext`, the one given to `new`; `with_context` gives a copy with another. A
+nested level is a sub-client from its accessor, `DoorLockPromisesDoor` for `door[]`, with the same runtime and context.
+It holds the root's trait object and the indices on its way, so each try reaches the level again, and a missing element
+fails the call with its error.
 
 ## The trait outside the API crate
 

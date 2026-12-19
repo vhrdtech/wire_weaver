@@ -38,7 +38,8 @@ mod ww_trait;
 /// * impl_local_trait = "api_crate::Name" - with `client = "std_client"`, implement that trait on the client.
 /// * promise_client = "NamePromises" - with `local_trait`: a client over any `Arc<dyn NameDyn>` whose functions return
 ///   `im_promise` promises run on a runtime it holds, for immediate mode UIs (CLT-102); needs wire_weaver's `promise`
-///   feature. Reads retry transient errors, commands are sent once; plain streams are `Follow`s.
+///   feature. Reads retry transient errors, commands are sent once; streams are `Follow`s. Calls carry the
+///   `CallContext` given to `new`; a nested level is a sub-client from its accessor.
 /// * local_trait_send = false - with `local_trait` or `impl_local_trait`: the trait without `Send` (SRV-73), for
 ///   single-threaded programs whose state is `Rc` / `RefCell`: no `Send` futures, `LocalBoxFuture`s in `NameDyn`,
 ///   `Rc<dyn NameDyn>`, `LocalItemStream`s. `serve_trait` serves both forms.

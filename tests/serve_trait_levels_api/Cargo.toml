@@ -20,8 +20,14 @@ ignored = ["ww_keyed"]
 default = ["std"]
 # The owned types, for hosts and for a server with an allocator
 std = ["ww_keyed/std"]
-# The API and its levels as local traits, `Plant` and the others (CLT-58)
-local = ["std", "dep:wire_weaver", "serve_trait_gauge_api/local"]
+# The API and its levels as local traits, `Plant` and the others (CLT-58), and the promise client `PlantPromises`
+# (CLT-102)
+local = [
+    "std",
+    "dep:wire_weaver",
+    "wire_weaver/promise",
+    "serve_trait_gauge_api/local",
+]
 
 [dependencies]
 serve_trait_gauge_api.workspace = true

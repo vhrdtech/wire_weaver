@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Breaking
+
+- A promise client's `new` takes the caller's `CallContext` as its third argument (CLT-102).
+
 ### Changed
 
 - `convert_case` dependency raised 0.11 to 0.12, matching `egui_tabular`'s `tabular_derive`.
@@ -7,6 +11,7 @@
 ### Features
 
 - `ww_codegen!(.., local_trait = "Name", promise_client = "NamePromises")`: each call an im_promise promise (CLT-102).
+- Promise clients take the caller's `CallContext`, give sub-clients for nested levels, follow answered streams, `run` several calls (CLT-102).
 - `#[ww_api_root(detail = Type)]` names the device's common-error detail type; refused with a lifetime or when sized (API-80).
 - `snapshot_set!()` also includes each crate's `api_snapshots/index.toml`, so a newly saved snapshot rebuilds it (EVO-98).
 - `#[moved_from(old_crate::path::Name)]` attribute for structs and enums, read by the walker, a no-op in Rust (EVO-97).

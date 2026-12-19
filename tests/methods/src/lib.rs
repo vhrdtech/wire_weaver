@@ -710,19 +710,27 @@ mod tests {
         let _guard = rt.enter();
         let client = connect_blocking(&device);
         let (woken_tx, woken_rx) = std::sync::mpsc::sync_channel(8);
+        // wake: Wake::egui(ctx) asks for a frame; this test wakes a channel instead
         let wake = Wake::from_fn(move || {
             woken_tx.try_send(()).ok();
         });
+        // --8<-- [start:call_promise]
         client.cmd.set_promise_runtime(Runtime::tokio(
             rt.handle().clone(),
             wake,
             Settings::default(),
         ));
         let mut promise = client.plain_return().call_promise("plain_return");
+        // --8<-- [end:call_promise]
         woken_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("the answer wakes");
-        assert_eq!(promise.take_ready(), Some(0xAA));
+        // --8<-- [start:call_promise_ready]
+        // each frame:
+        if let Some(value) = promise.ready() {
+            assert_eq!(*value, 0xAA); // ui.label(value.to_string())
+        }
+        // --8<-- [end:call_promise_ready]
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

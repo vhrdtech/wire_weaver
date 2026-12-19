@@ -1550,6 +1550,7 @@ dependencies = [
  "book_outputs",
  "door_lock_api",
  "futures-lite",
+ "im_promise",
  "tests_common",
  "tokio",
  "wire_weaver",

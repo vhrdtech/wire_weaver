@@ -106,11 +106,16 @@ impl core::fmt::Display for LockError {
 impl core::error::Error for LockError {}
 
 // --8<-- [start:local]
-/// `DoorLock`, the API as an async trait, and `DoorLockDyn` for trait objects; `Door` and `DoorDyn` for its doors.
+/// `DoorLock`, the API as an async trait, and `DoorLockDyn` for trait objects; `Door` and `DoorDyn` for its doors;
+/// `DoorLockPromises`, the promise client for an immediate mode UI (CLT-102).
 #[cfg(feature = "local")]
 mod local {
-    wire_weaver::ww_codegen!(crate::DoorLockApi, local_trait = "DoorLock");
+    wire_weaver::ww_codegen!(
+        crate::DoorLockApi,
+        local_trait = "DoorLock",
+        promise_client = "DoorLockPromises",
+    );
 }
 #[cfg(feature = "local")]
-pub use local::{Door, DoorDyn, DoorLock, DoorLockDyn};
+pub use local::{Door, DoorDyn, DoorLock, DoorLockDyn, DoorLockPromises};
 // --8<-- [end:local]

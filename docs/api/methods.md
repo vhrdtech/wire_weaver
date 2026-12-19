@@ -193,13 +193,16 @@ index chain after `cx`, see [Arrays](arrays.md).
 
 A promise is an [im_promise](https://github.com/romixlab/im_promise) `Promise`: the call runs on the connection's
 runtime, the UI reads the promise each frame and never waits. The runtime is the tokio runtime the connection was made
-on, waking nobody; an egui app sets one that asks for a frame when an answer arrives:
+on, waking nobody; an egui app sets one that asks for a frame when an answer arrives (`Wake::egui(ctx)`):
 
 ```rust
-client.cmd.set_promise_runtime(Runtime::tokio(handle, Wake::egui(ctx), Settings::default()));
-let mut promise = client.plain_return().call_promise("plain_return");
-// each frame:
-if let Some(value) = promise.ready() { ui.label(value.to_string()); }
+--8<-- "tests/methods/src/lib.rs:call_promise"
+```
+
+Each frame, `ready()` peeks without taking the value, so a later frame can still read it:
+
+```rust
+--8<-- "tests/methods/src/lib.rs:call_promise_ready"
 ```
 
 A call is never sent twice unless it says it may be: `call_promise_as(Spec::command(name).idempotent())` tries again

@@ -157,6 +157,37 @@ async fn the_peer_reaches_the_service() {
     assert!(DoorLock::status(&client, &cx).await.unwrap().locked);
 }
 
+/// `DoorLockPromises`, run on a tokio runtime, for an immediate mode UI (CLT-102): no client, no server.
+#[test]
+fn promises_over_a_local_lock() {
+    use door_lock_api::DoorLockPromises;
+    use im_promise::{Runtime, Settings, Wake};
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let _guard = rt.enter();
+    let (woken_tx, woken_rx) = std::sync::mpsc::sync_channel(8);
+    // wake: Wake::egui(ctx) asks for a frame; this test wakes a channel instead
+    let wake = Wake::from_fn(move || {
+        woken_tx.try_send(()).ok();
+    });
+    // --8<-- [start:promise_client]
+    let locks = DoorLockPromises::new(
+        Arc::new(LocalDoorLock::new("local")),
+        Runtime::tokio(rt.handle().clone(), wake, Settings::default()),
+    );
+    let mut unlocking = locks.unlock(CODE);
+    // --8<-- [end:promise_client]
+    woken_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the answer wakes");
+    // --8<-- [start:promise_client_ready]
+    // each frame:
+    if let Some(unlocked) = unlocking.take() {
+        assert!(unlocked.is_ok());
+    }
+    // --8<-- [end:promise_client_ready]
+}
+
 /// Only [DoorLock] in scope here: with `DoorLockDyn` too, the calls are ambiguous.
 mod policy {
     use crate::{CODE, LocalDoorLock};

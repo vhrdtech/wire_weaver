@@ -23,8 +23,9 @@ default = ["local"]
 std = ["wire_weaver/std", "ww_keyed/std", "ww_si/std"]
 # --8<-- [start:feature]
 # The API as an async Rust trait (`DoorLock`), implemented by a local type and by the generated client (CLT-57);
-# its errors and streams are wire_weaver's (`wire_weaver::call`), no client runtime needed (SRV-48)
-local = ["std"]
+# its errors and streams are wire_weaver's (`wire_weaver::call`), no client runtime needed (SRV-48); also its
+# promise client `DoorLockPromises` for an immediate mode UI (CLT-102)
+local = ["std", "wire_weaver/promise"]
 # --8<-- [end:feature]
 
 [dependencies]

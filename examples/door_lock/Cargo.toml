@@ -23,6 +23,7 @@ ww_si = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
 book_outputs.workspace = true
+im_promise = { workspace = true, features = ["tokio"] }
 tests_common.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "in_process", "usb"] }

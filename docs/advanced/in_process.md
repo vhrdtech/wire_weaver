@@ -44,8 +44,9 @@ The [[local trait]] belongs where both sides can name it: in the [[API crate]]. 
 --8<-- "examples/door_lock_api/src/lib.rs:local"
 ```
 
-The feature turns on `std` and nothing else. The trait's errors and streams come from `wire_weaver::call`, so the
-API crate doesn't depend on the [[client]] runtime and its [[transports]]:
+The feature turns on `std` and wire_weaver's `promise` feature (for the promise client, [below](#promises-for-an-immediate-mode-ui)),
+nothing else. The trait's errors and streams come from `wire_weaver::call`, so the API crate doesn't depend on the
+[[client]] runtime and its [[transports]]:
 
 ```toml
 --8<-- "examples/door_lock_api/Cargo.toml:feature"
@@ -239,8 +240,11 @@ An egui panel can't await. `promise_client = "DoorLockPromises"` next to `local_
 future. The API crate turns on wire_weaver's `promise` feature for it.
 
 ```rust
-let locks = DoorLockPromises::new(Arc::new(lock), runtime); // runtime: im_promise::Runtime::tokio(.., Wake::egui(ctx), ..)
-let mut unlocking = locks.unlock(); // each frame: unlocking.take()
+--8<-- "examples/door_lock/src/tests.rs:promise_client"
+```
+
+```rust
+--8<-- "examples/door_lock/src/tests.rs:promise_client_ready"
 ```
 
 The call runs on the runtime, never in the frame; its answer asks the UI for a frame, and dropping the promise cancels

@@ -2,6 +2,9 @@
 
 ### Breaking
 
+- Promises are `im_promise::Promise`s on the connection's runtime: `Commander::set_promise_runtime` sets it; `sync_poll` and `PromiseState` are gone (CLT-101).
+- `Promise::take()` gives `Option<Result<T, Failure<E>>>`, `peek_error()` a `Failure<E>`; `Failure::error()` reaches the item's error (CLT-101).
+
 - `ConnectionState::Connected` has a `route: Route` field, `Direct` or `Hub` (CLT-97).
 - `ApiInfo` has a `short_name` field, from a USB device's API id; `From<&ApiId>` builds it (API-81).
 - The `hub` feature is on by default: `connect()` goes through a hub holding the device, unless `WW_HUB=off` or `HubMode::Direct` (CLT-39).
@@ -18,6 +21,11 @@
 - `tap::decode`, `tap::stats`, `tap::Decoder` and the other decoder types moved to `ww_tap_decoder` (vhrdtech/ww_tools); `tap` keeps `Tap` and `TapSource` (TR-14).
 - The `ww_tape` and `ww_tape_fs` re-exports are removed: depend on them directly.
 - `tap` no longer re-exports `Recorder`, `RecorderConfig`, `RecorderLink`, `Subscription`, `Chunk` and `Layers`, and `TapSource` has no `From<Recorder>`: give `TapSource::new` a `Tap` (TOOL-14).
+
+### Added
+
+- Reads and property writes as promises are tried again after a timeout or a busy device; `*_promise_as(spec)` sets retry, timeout and backoff (CLT-101).
+- `Introspect::download_promise` reports the bytes received as its progress (CLT-101).
 
 ### Changed
 

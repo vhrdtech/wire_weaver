@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Client promises run on im_promise: never polled on the UI thread, retried, woken by their answer (CLT-101). See `wire_weaver_client`.
+
 ## [0.10.2] - 2026-12-19
 
 - Learned-API loads read their byte lists in one copy (SW-92). See the `shrink_wrap` changelog.

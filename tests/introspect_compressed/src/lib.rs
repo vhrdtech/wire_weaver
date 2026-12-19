@@ -428,14 +428,8 @@ mod tests {
         let cmd = host.cmd.clone();
         let bundle = tokio::task::spawn_blocking(move || {
             let mut promise = cmd.introspect().download_promise();
-            loop {
-                promise.sync_poll();
-                match promise.take() {
-                    Ok(Some(bundle)) => return bundle,
-                    Ok(None) => std::thread::sleep(Duration::from_millis(1)),
-                    Err(e) => panic!("{e}"),
-                }
-            }
+            tests_common::wait_promise(&mut promise);
+            promise.take_ready().unwrap_or_else(|| panic!("{promise}"))
         })
         .await
         .unwrap();

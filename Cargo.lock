@@ -2175,6 +2175,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gloo-timers"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbb143cf96099802033e0d4f4963b19fd2e0b728bcf076cd9cf7f6634f092994"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "hash32"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2401,6 +2413,18 @@ name = "ihex"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "365a784774bb381e8c19edb91190a90d7f2625e057b55de2bc0f6b57bc779ff2"
+
+[[package]]
+name = "im_promise"
+version = "0.1.0"
+source = "git+https://github.com/romixlab/im_promise?branch=next#048431976dae33f415a0b71a8e4f885e01626fb3"
+dependencies = [
+ "futures-core",
+ "gloo-timers",
+ "tokio",
+ "wasm-bindgen-futures",
+ "web-time",
+]
 
 [[package]]
 name = "indexmap"
@@ -5753,6 +5777,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "webpki-roots"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6013,6 +6047,7 @@ dependencies = [
  "futures-lite",
  "futures-util",
  "hex",
+ "im_promise",
  "libc",
  "nusb",
  "probe-rs",

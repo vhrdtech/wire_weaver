@@ -3,11 +3,13 @@
 #[cfg(test)]
 mod tests {
     use properties_api::{CustomOwned, InnerOwned, ModeError};
+    use std::num::NonZeroU8;
     use std::sync::{Arc, RwLock};
     use std::time::Duration;
     use tests_common::TestDevice;
     use wire_weaver::prelude::*;
-    use wire_weaver_client::{CallError, Error, MultiRead, MultiWrite};
+    use wire_weaver_client::im_promise::{Backoff, Spec};
+    use wire_weaver_client::{CallError, Error, Failure, MultiRead, MultiWrite};
     use ww_client_server::ErrorKindOwned;
 
     /// Elements of the `ch[]` array (CLT-15 multi-request tests)
@@ -671,7 +673,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "'Properties::mode' returned Device(Locked)")]
+    #[should_panic(expected = "promise write_mode lost its call")]
     fn unlisted_write_error_fails_in_tests_promise() {
         let (device, _data) = start_multi_req("properties/unlisted_write_error_promise");
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -736,19 +738,40 @@ mod tests {
         let _guard = rt.enter();
         let client = connect_blocking(&device);
         device.drop_requests(true);
+        // reads and property writes are tried again after a timeout: every try times out here
+        let backoff = Backoff {
+            tries_max: NonZeroU8::new(3).unwrap(),
+            first: Duration::from_millis(1),
+            ..Backoff::default()
+        };
         let mut read = client
             .read_x()
             .with_timeout(Duration::from_millis(50))
-            .read_promise("read_x");
+            .read_promise_as(Spec::read("read_x").backoff(backoff));
         tests_common::wait_promise(&mut read);
-        assert!(matches!(read.peek_error(), Some(Error::Timeout)), "{read}");
+        assert!(
+            matches!(
+                read.peek_error(),
+                Some(Failure::Failed {
+                    error: Error::Timeout,
+                    attempts: 3
+                })
+            ),
+            "{read}"
+        );
         let mut write = client
             .write_x(1)
             .with_timeout(Duration::from_millis(50))
-            .write_promise("write_x");
+            .write_promise_as(Spec::command("write_x").idempotent().backoff(backoff));
         tests_common::wait_promise(&mut write);
         assert!(
-            matches!(write.peek_error(), Some(Error::Timeout)),
+            matches!(
+                write.peek_error(),
+                Some(Failure::Failed {
+                    error: Error::Timeout,
+                    attempts: 3
+                })
+            ),
             "{write}"
         );
 
@@ -766,11 +789,16 @@ mod tests {
         let client = connect_blocking(&device);
         let mut write = client.write_mode(5).write_promise("write_mode");
         tests_common::wait_promise(&mut write);
-        assert_eq!(write.take_ready(), Some(()), "{write}");
+        assert_eq!(write.take_ready(), Some(()), "{:?}", write.peek_error());
         let mut write = client.write_mode(11).write_promise("write_mode");
         tests_common::wait_promise(&mut write);
-        let Some(CallError::Device(ModeError::TooBig)) = write.peek_error() else {
-            panic!("expected deserialized user error, got {write}");
+        let Some(CallError::Device(ModeError::TooBig)) =
+            write.peek_error().and_then(Failure::error)
+        else {
+            panic!(
+                "expected deserialized user error, got {:?}",
+                write.peek_error()
+            );
         };
 
         let mut read = client.read_mode().read_promise("read_mode");

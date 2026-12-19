@@ -1056,20 +1056,23 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
     }
 }
 
-/// Poll a promise from synchronous code until it is done or failed, panics after 5 s.
-pub fn wait_promise<T: DeserializeShrinkWrapOwned, E: wire_weaver_client::OutcomeError>(
-    promise: &mut wire_weaver_client::Promise<T, E>,
-) {
+/// Poll a promise from synchronous code until it is done or failed, panics after 5 s. Panics too when the promise
+/// lost its call: its future panicked on the runtime (a strict error list does), the panic is printed above.
+pub fn wait_promise<T, E>(promise: &mut wire_weaver_client::Promise<T, E>) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    loop {
-        promise.sync_poll();
-        if promise.is_ready() || promise.is_err() {
-            return;
-        }
+    while promise.is_waiting() {
         assert!(
             std::time::Instant::now() < deadline,
             "promise is still pending"
         );
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
+    assert!(
+        !matches!(
+            promise.peek_error(),
+            Some(wire_weaver_client::Failure::Lost)
+        ),
+        "promise {} lost its call",
+        promise.name()
+    );
 }

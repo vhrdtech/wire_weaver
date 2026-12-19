@@ -74,7 +74,10 @@ pub use client::prepared_stream_open::{
     OpenValue, PreparedStreamOpen, StreamHandle, StreamOpenResult,
 };
 pub use client::prepared_write::PreparedWrite;
-pub use client::promise::{Promise, PromiseState};
+pub use im_promise::{self, Failure};
+/// A call, read, write or introspection download for an immediate mode UI ([im_promise::Promise]), failing with
+/// this crate's [Error] unless the item has an error type of its own.
+pub type Promise<T, E = Error> = im_promise::Promise<T, E>;
 pub use client::sink::CreditConfig;
 pub use client::sink::Sink;
 pub use client::stream::{RawStreamEvent, Stream, StreamError, TypedStreamEvent};

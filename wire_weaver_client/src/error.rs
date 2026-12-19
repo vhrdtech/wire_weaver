@@ -172,6 +172,12 @@ pub enum Error {
     ExitRequested,
     #[error("No ping from device")]
     NoPingFromDevice,
+    /// A promise of a connection made outside a tokio runtime that was given none
+    /// ([Commander::set_promise_runtime](crate::Commander::set_promise_runtime)).
+    #[error(
+        "No runtime for promises: the connection was made outside tokio and given none with set_promise_runtime"
+    )]
+    NoPromiseRuntime,
     #[error("Transport specific error: {}", .0)]
     Transport(String),
     #[error("User error: '{}'", .0)]
@@ -491,7 +497,8 @@ impl Error {
             | Error::Other(_)
             | Error::AmbiguousDeviceChoice(_)
             | Error::MultiReq(_)
-            | Error::AbsolutePathInTraitsOnly(_) => CallErrorKind::Internal,
+            | Error::AbsolutePathInTraitsOnly(_)
+            | Error::NoPromiseRuntime => CallErrorKind::Internal,
             Error::MessageTooBig { what, len, limit } => {
                 let bytes = |n: usize| Bytes::new(u32::try_from(n).unwrap_or(u32::MAX));
                 CallErrorKind::MessageTooBig(wire_weaver::call::MessageTooBig::new(

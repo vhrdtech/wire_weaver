@@ -1026,6 +1026,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-24 One `?` per call** — A method returning `Result<T, E>` gives `Result<T, CallError<E>>` from calls,
   promises and property writes, so one `?` handles device and client errors alike. See
   `docs/api/methods.md#client-side`, `docs/api/errors.md`, `tests/methods`.
+- ✅ **CLT-101 Promises on im_promise** — `call_promise`, `read_promise`, `write_promise` and the introspection
+  download return an `im_promise::Promise`: the work runs on the connection's runtime
+  (`Commander::set_promise_runtime`, by default the tokio runtime it was made on), the answer wakes the UI, dropping it
+  cancels. Reads and property writes are tried again after a timeout or a busy device; calls only with
+  `call_promise_as(Spec::command(..).idempotent())`. See `docs/api/methods.md#client-side`, `tests/methods`,
+  `tests/properties`.
 - ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
   last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's
   addresses named with the ELF, as one file a tester sends; it needs introspection data, because the log is a

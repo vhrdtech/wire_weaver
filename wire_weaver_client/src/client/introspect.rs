@@ -7,6 +7,7 @@ use crate::event_loop::commander::TransportCommander;
 use crate::learned;
 use crate::local_registry;
 use anyhow::{Context, Result, bail};
+use im_promise::{Spec, Unit};
 use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use ww_client_server::PathKindOwned;
@@ -16,6 +17,10 @@ use ww_self::signature::SIGNATURE_LEN;
 use ww_snapshots::Resolver;
 use ww_version::{ApiHashPairOwned, FullVersionOwned};
 
+/// The name of an introspection download's promise.
+const INTROSPECT: &str = "introspect";
+
+#[derive(Clone)]
 pub struct Introspect {
     transport_cmd_tx: TransportCommander,
     /// The device's API crate and version: with the hash, the name of its cache file
@@ -99,36 +104,43 @@ impl Introspect {
         self.download_as_sent_blocking()
     }
 
-    /// Same as [Introspect::get], but returns a Promise that receives data chunks as it is polled.
-    /// Resolves to an error if a device has introspection disabled.
-    /// Must only be polled from synchronous code, not from async tasks, see [Promise] docs.
-    #[must_use = "Promise does nothing, unless it is polled"]
+    /// [Introspect::get] as a [Promise] for an immediate mode UI: done at once from the cache, else downloaded on the
+    /// connection's promise runtime, with the bytes received as its progress. An error when the device has
+    /// introspection disabled.
+    #[must_use = "dropping a Promise cancels its download"]
     pub fn get_promise(self) -> Promise<ApiBundleOwned> {
         if let Some((bundle, _)) = load_cached(self.resolver, &self.version, &self.hash) {
             return match inlined(bundle, self.resolver) {
-                Ok(bundle) => Promise::done(bundle, "introspect"),
-                Err(e) => Promise::error(crate::Error::Other(format!("{e:#}")), "introspect"),
+                Ok(bundle) => Promise::done(bundle, INTROSPECT),
+                Err(e) => Promise::error(crate::Error::Other(format!("{e:#}")), INTROSPECT),
             };
         }
         self.cache_miss_msg();
         self.download_promise()
     }
 
-    /// Same as [Introspect::download], but returns a Promise that receives data chunks as it is polled: skips the
-    /// local cache lookup, and caches what it got. Must only be polled from synchronous code, see [Promise] docs.
-    #[must_use = "Promise does nothing, unless it is polled"]
+    /// [Introspect::download] as a [Promise]: skips the local cache lookup and caches what it got, with the bytes
+    /// received as its progress. An error when the device has introspection disabled.
+    #[must_use = "dropping a Promise cancels its download"]
     pub fn download_promise(self) -> Promise<ApiBundleOwned> {
-        let hash = self.hash;
-        let resolver = self.resolver;
-        Promise::new_introspect(
-            self.transport_cmd_tx,
-            self.timeout,
-            Box::new(move |bundle, ww_self_bytes| {
-                local_registry::store(resolver, bundle, ww_self_bytes, &hash);
-                inline_known(bundle, resolver).map_err(|e| crate::Error::Other(format!("{e:#}")))
-            }),
-            "introspect",
-        )
+        let runtime = match self.transport_cmd_tx.promises.get() {
+            Ok(runtime) => runtime,
+            Err(e) => return Promise::error(e, INTROSPECT),
+        };
+        Promise::call_with(&runtime, Spec::read(INTROSPECT), move |progress| {
+            let this = self.clone();
+            let progress = progress.clone();
+            async move {
+                let resolver = this.resolver;
+                let received = |bytes: usize| progress.set(bytes as u64, None, Unit::Bytes);
+                match this.download_counted(received).await {
+                    Ok(Some((bundle, _))) => inlined_blocking(bundle, resolver).await,
+                    Ok(None) => Err(anyhow::anyhow!("device did not provide introspection data")),
+                    Err(e) => Err(e),
+                }
+                .map_err(client_error)
+            }
+        })
     }
 
     /// Download introspect data from a remote device, skipping the local cache lookup, and cache it.
@@ -155,6 +167,14 @@ impl Introspect {
     }
 
     async fn download_as_sent(self) -> Result<Option<(ApiBundleOwned, usize)>> {
+        self.download_counted(|_| {}).await
+    }
+
+    /// [Self::download_as_sent] that tells `received` the byte count so far after each chunk.
+    async fn download_counted(
+        self,
+        received: impl FnMut(usize),
+    ) -> Result<Option<(ApiBundleOwned, usize)>> {
         let rx = self.transport_cmd_tx.send_introspect(None).await?;
         let path = self.transport_cmd_tx.root.to_vec();
         let mut stream = Stream {
@@ -165,7 +185,9 @@ impl Introspect {
             pending: Default::default(),
             _phantom: Default::default(),
         };
-        let ww_self_bytes = stream.recv_all_bytes_timeout(self.timeout).await?;
+        let ww_self_bytes = stream
+            .recv_all_bytes_counted(self.timeout, received)
+            .await?;
         decode_and_cache(&ww_self_bytes, &self.hash, self.resolver)
     }
 
@@ -186,6 +208,20 @@ impl Introspect {
 
     fn cache_miss_msg(&self) {
         debug!("not found in cache, downloading from device...");
+    }
+}
+
+/// The client's error inside a failed download (a timeout, a lost link: what a promise may try again after), else
+/// the whole chain as text.
+fn client_error(e: anyhow::Error) -> crate::Error {
+    let e = match e.downcast::<crate::Error>() {
+        Ok(e) => return e,
+        Err(e) => e,
+    };
+    match e.downcast::<crate::StreamError>() {
+        Ok(crate::StreamError::Other(e)) => e,
+        Ok(e) => crate::Error::Other(e.to_string()),
+        Err(e) => crate::Error::Other(format!("{e:#}")),
     }
 }
 

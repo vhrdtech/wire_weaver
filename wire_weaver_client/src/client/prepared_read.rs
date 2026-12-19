@@ -1,6 +1,8 @@
+use crate::Error;
+use crate::Promise;
 use crate::client::multi::PropertyPath;
 use crate::event_loop::commander::TransportCommander;
-use crate::{Error, Promise};
+use im_promise::Spec;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
@@ -125,34 +127,54 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedRead<T> {
         Ok(reply)
     }
 
-    /// Return a [Promise] that sends a read request on its first poll and receives the result on subsequent polls.
-    /// Useful for immediate mode UI. Must only be polled from synchronous code, not from async tasks,
-    /// see [Promise] docs; use `read()` in async code.
-    #[must_use = "Promise does nothing, unless it is polled"]
-    pub fn read_promise(self, marker: &'static str) -> Promise<T> {
-        let path_kind = match self.path_kind {
-            Ok(p) => p,
-            Err(e) => return Promise::error(e, marker),
+    /// The read as a [Promise] for an immediate mode UI: it runs on the connection's promise runtime
+    /// ([Commander::set_promise_runtime](crate::Commander::set_promise_runtime)), its answer wakes a frame, dropping
+    /// it cancels. A read is tried again after a transient error (a timeout, a busy device); a cached constant is
+    /// done at once.
+    #[must_use = "dropping a Promise cancels its read"]
+    pub fn read_promise(self, name: &'static str) -> Promise<T>
+    where
+        T: Send + 'static,
+    {
+        self.read_promise_as(Spec::read(name))
+    }
+
+    /// [Self::read_promise] with the retry, timeout and backoff of `spec`.
+    #[must_use = "dropping a Promise cancels its read"]
+    pub fn read_promise_as(self, spec: Spec<Error>) -> Promise<T>
+    where
+        T: Send + 'static,
+    {
+        let name = spec.name();
+        let path_kind = match self.version_check.and(self.path_kind) {
+            Ok(path_kind) => path_kind,
+            Err(e) => return Promise::error(e, name),
         };
-        if let Err(e) = self.version_check {
-            return Promise::error(e, marker);
-        }
         if self.cache
             && let Some(response) = self.transport_cmd_tx.cached_const(&path_kind)
         {
             return match T::from_ww_bytes_owned(&response) {
-                Ok(value) => Promise::done(value, marker),
-                Err(e) => Promise::error(e.into(), marker),
+                Ok(value) => Promise::done(value, name),
+                Err(e) => Promise::error(e.into(), name),
             };
         }
-
-        Promise::new_read(
-            path_kind,
-            self.timeout_override,
-            self.transport_cmd_tx,
-            self.cache,
-            marker,
-        )
+        let runtime = match self.transport_cmd_tx.promises.get() {
+            Ok(runtime) => runtime,
+            Err(e) => return Promise::error(e, name),
+        };
+        let (tx, timeout_override, cache) =
+            (self.transport_cmd_tx, self.timeout_override, self.cache);
+        Promise::call(&runtime, spec, move || {
+            Self {
+                transport_cmd_tx: tx.clone(),
+                version_check: Ok(()),
+                path_kind: Ok(path_kind.clone()),
+                timeout_override,
+                cache,
+                _phantom: PhantomData,
+            }
+            .read()
+        })
     }
 }
 

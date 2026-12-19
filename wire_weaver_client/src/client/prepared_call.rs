@@ -1,7 +1,9 @@
+use crate::Promise;
 use crate::client::multi::CallPath;
 use crate::error_list::{self, ErrorList};
 use crate::event_loop::commander::TransportCommander;
-use crate::{CallError, DecodeReply, Error, OutcomeError, Promise};
+use crate::{CallError, DecodeReply, Error, OutcomeError};
+use im_promise::Spec;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
@@ -208,24 +210,50 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
         Ok(())
     }
 
-    /// Return a [Promise] that sends a call request on its first poll and receives the result on subsequent polls.
-    /// Useful for immediate mode UI. Must only be polled from synchronous code, not from async tasks,
-    /// see [Promise] docs; use `call()` in async code.
-    #[must_use = "Promise does nothing, unless it is polled"]
-    pub fn call_promise(self, marker: &'static str) -> Promise<T, E> {
-        if let Err(e) = self.postpone_err {
-            return Promise::error(E::from_client(e, self.resource), marker);
-        }
+    /// The call as a [Promise] for an immediate mode UI: it runs on the connection's promise runtime
+    /// ([Commander::set_promise_runtime](crate::Commander::set_promise_runtime)), its answer wakes a frame, dropping
+    /// it cancels. A call is a command: never tried again unless [Self::call_promise_as] says it may be.
+    #[must_use = "dropping a Promise cancels its call"]
+    pub fn call_promise(self, name: &'static str) -> Promise<T, E>
+    where
+        T: Send + 'static,
+        E: im_promise::Transient + Send + 'static,
+    {
+        self.call_promise_as(Spec::command(name))
+    }
 
-        Promise::new_call(
-            self.path_kind,
-            self.args,
-            self.timeout_override,
-            self.transport_cmd_tx,
-            self.resource,
-            self.error_list,
-            marker,
-        )
+    /// [Self::call_promise] with the retry, timeout and backoff of `spec`: `Spec::command(name).idempotent()` for a
+    /// method that may run twice.
+    #[must_use = "dropping a Promise cancels its call"]
+    pub fn call_promise_as(self, spec: Spec<E>) -> Promise<T, E>
+    where
+        T: Send + 'static,
+        E: im_promise::Transient + Send + 'static,
+    {
+        let name = spec.name();
+        let runtime = match self
+            .postpone_err
+            .and_then(|()| self.transport_cmd_tx.promises.get())
+        {
+            Ok(runtime) => runtime,
+            Err(e) => return Promise::error(E::from_client(e, self.resource), name),
+        };
+        let (tx, path_kind, args) = (self.transport_cmd_tx, self.path_kind, self.args);
+        let (timeout_override, resource, error_list) =
+            (self.timeout_override, self.resource, self.error_list);
+        Promise::call(&runtime, spec, move || {
+            Self {
+                postpone_err: Ok(()),
+                transport_cmd_tx: tx.clone(),
+                path_kind: path_kind.clone(),
+                args: args.clone(),
+                timeout_override,
+                resource,
+                error_list,
+                _phantom: PhantomData,
+            }
+            .call()
+        })
     }
 }
 

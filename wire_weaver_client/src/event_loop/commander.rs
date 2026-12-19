@@ -77,6 +77,8 @@ pub struct Commander {
     /// Renderers of the connection's typed common-error details by API path (API-80), shared with the event loop,
     /// the Commander's clones and its mount views.
     pub(crate) detail_renderers: Arc<DetailRenderers>,
+    /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
+    pub(crate) promises: crate::client::promise::Promises,
     /// [ClientConfig::resolver](crate::ClientConfig::resolver): finds the snapshots of what the device leaves out of
     /// its introspection data, and its cache root keeps that data.
     pub(crate) resolver: &'static Resolver,
@@ -129,6 +131,8 @@ pub struct TransportCommander {
     pub(crate) root: Arc<[ResourceIndex]>,
     /// The Commander's [DetailRenderers], for the items of multi requests (CLT-93).
     detail_renderers: Arc<DetailRenderers>,
+    /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
+    pub(crate) promises: crate::client::promise::Promises,
 }
 
 /// A [TransportCommander] that doesn't keep the event loop's command channel open: the connection's
@@ -144,6 +148,8 @@ pub(crate) struct WeakTransport {
     observes: ObserveRegistry,
     root: Arc<[ResourceIndex]>,
     detail_renderers: Arc<DetailRenderers>,
+    /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
+    pub(crate) promises: crate::client::promise::Promises,
 }
 
 impl WeakTransport {
@@ -159,6 +165,7 @@ impl WeakTransport {
             trace: None,
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
         })
     }
 }
@@ -178,6 +185,8 @@ pub(crate) struct WeakCommander {
     traits_only: bool,
     global_paths: Arc<GlobalPaths>,
     detail_renderers: Arc<DetailRenderers>,
+    /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
+    pub(crate) promises: crate::client::promise::Promises,
     resolver: &'static Resolver,
     stream_queue_bytes: usize,
     stream_compression: bool,
@@ -206,6 +215,7 @@ impl WeakCommander {
             traits_only: self.traits_only,
             global_paths: self.global_paths.clone(),
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -356,6 +366,7 @@ impl Commander {
             traits_only: false,
             global_paths: GlobalPaths::new(Resolver::global()),
             detail_renderers: Arc::default(),
+            promises: crate::client::promise::Promises::here(),
             resolver: Resolver::global(),
             stream_queue_bytes: crate::DEFAULT_STREAM_QUEUE_BYTES,
             stream_compression: true,
@@ -377,6 +388,20 @@ impl Commander {
     /// Individual timeouts for each action are also supported, for example, see [PreparedCall::with_timeout].
     pub fn set_local_timeout(&mut self, timeout: Duration) {
         self.default_timeout = timeout;
+    }
+
+    /// The runtime the promises of this connection run on (`call_promise`, `read_promise`, `write_promise`,
+    /// [Introspect::get_promise](crate::Introspect::get_promise)), for every clone of this Commander. The default is
+    /// the tokio runtime the Commander was made on, waking nobody; an egui app sets one that wakes its frames
+    /// (`im_promise::Wake::egui`).
+    pub fn set_promise_runtime(&self, runtime: im_promise::Runtime) {
+        self.promises.set(runtime);
+    }
+
+    /// The runtime this connection's promises run on: None for a Commander made outside a tokio runtime and given
+    /// none ([Self::set_promise_runtime]).
+    pub fn promise_runtime(&self) -> Option<im_promise::Runtime> {
+        self.promises.current()
     }
 
     /// Priority of requests that don't set their own (`.priority(..)` / `.urgent()` on a prepared call, read,
@@ -508,6 +533,7 @@ impl Commander {
             trace: None,
             root: self.prefix.clone(),
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
         }
     }
 
@@ -1167,6 +1193,7 @@ impl Commander {
             // the mounted API answers with its own details: shown as bytes until a client's view registers its
             // renderer
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -1207,6 +1234,7 @@ impl Commander {
             traits_only: self.traits_only,
             global_paths: self.global_paths.clone(),
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
             resolver: self.resolver,
             stream_queue_bytes: self.stream_queue_bytes,
             stream_compression: self.stream_compression,
@@ -1829,6 +1857,7 @@ impl TransportCommander {
             observes: self.observes.clone(),
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
+            promises: self.promises.clone(),
         }
     }
 

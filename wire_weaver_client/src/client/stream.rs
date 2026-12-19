@@ -384,6 +384,15 @@ impl Stream<TailBytesOwned> {
         &mut self,
         idle_timeout: Duration,
     ) -> Result<Vec<u8>, StreamError> {
+        self.recv_all_bytes_counted(idle_timeout, |_| {}).await
+    }
+
+    /// [Self::recv_all_bytes_timeout] that tells `received` the byte count so far after each chunk.
+    pub(crate) async fn recv_all_bytes_counted(
+        &mut self,
+        idle_timeout: Duration,
+        mut received: impl FnMut(usize),
+    ) -> Result<Vec<u8>, StreamError> {
         let mut bytes = vec![];
         loop {
             let ev = tokio::time::timeout(idle_timeout, self.rx.recv())
@@ -393,6 +402,7 @@ impl Stream<TailBytesOwned> {
             if recv_all_inner(ev, &mut bytes)?.is_break() {
                 return Ok(bytes);
             }
+            received(bytes.len());
         }
     }
 

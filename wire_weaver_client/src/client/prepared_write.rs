@@ -1,8 +1,10 @@
+use crate::Promise;
 use crate::client::multi::WritePath;
 use crate::client::prepared_call::check_error_list;
 use crate::error_list::ErrorList;
 use crate::event_loop::commander::TransportCommander;
-use crate::{CallError, Error, OutcomeError, Promise};
+use crate::{CallError, Error, OutcomeError};
+use im_promise::Spec;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
@@ -166,24 +168,47 @@ impl<E: OutcomeError> PreparedWrite<E> {
         Ok(())
     }
 
-    /// Return a [Promise] that sends a write request on its first poll and receives the result on subsequent polls.
-    /// Useful for immediate mode UI. Must only be polled from synchronous code, not from async tasks,
-    /// see [Promise] docs; use `write()` in async code.
-    #[must_use = "Promise does nothing, unless it is polled"]
-    pub fn write_promise(self, marker: &'static str) -> Promise<(), E> {
-        if let Err(e) = self.postpone_err {
-            return Promise::error(E::from_client(e, self.resource), marker);
-        }
+    /// The write as a [Promise] for an immediate mode UI: it runs on the connection's promise runtime
+    /// ([Commander::set_promise_runtime](crate::Commander::set_promise_runtime)), its answer wakes a frame, dropping
+    /// it cancels. A property write sets a value, so it is tried again after a transient error like a read.
+    #[must_use = "dropping a Promise cancels its write"]
+    pub fn write_promise(self, name: &'static str) -> Promise<(), E>
+    where
+        E: im_promise::Transient + Send + 'static,
+    {
+        self.write_promise_as(Spec::command(name).idempotent())
+    }
 
-        Promise::new_write(
-            self.path_kind,
-            self.value,
-            self.timeout_override,
-            self.transport_cmd_tx,
-            self.resource,
-            self.error_list,
-            marker,
-        )
+    /// [Self::write_promise] with the retry, timeout and backoff of `spec`.
+    #[must_use = "dropping a Promise cancels its write"]
+    pub fn write_promise_as(self, spec: Spec<E>) -> Promise<(), E>
+    where
+        E: im_promise::Transient + Send + 'static,
+    {
+        let name = spec.name();
+        let runtime = match self
+            .postpone_err
+            .and_then(|()| self.transport_cmd_tx.promises.get())
+        {
+            Ok(runtime) => runtime,
+            Err(e) => return Promise::error(E::from_client(e, self.resource), name),
+        };
+        let (tx, path_kind, value) = (self.transport_cmd_tx, self.path_kind, self.value);
+        let (timeout_override, resource, error_list) =
+            (self.timeout_override, self.resource, self.error_list);
+        Promise::call(&runtime, spec, move || {
+            Self {
+                postpone_err: Ok(()),
+                transport_cmd_tx: tx.clone(),
+                path_kind: path_kind.clone(),
+                value: value.clone(),
+                timeout_override,
+                resource,
+                error_list,
+                _phantom_err: PhantomData,
+            }
+            .write()
+        })
     }
 }
 

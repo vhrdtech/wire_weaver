@@ -150,7 +150,7 @@ let speed = device.read_speed().read().await?;            // Result<f32, Error>
 device.write_speed(1500.0).write().await?;                // waits for the device's acknowledgement
 device.write_speed(1500.0).write_forget().await?;         // no answer asked for, nothing waited for
 let pressed = device.read_button_pressed().blocking_read()?;
-let mut read = device.read_speed().read_promise("speed"); // poll it from a GUI
+let mut read = device.read_speed().read_promise("speed"); // read it each frame of a GUI
 ```
 
 - A write to a property with an error type returns `Result<(), CallError<E>>`: `CallError::Device(e)` is the

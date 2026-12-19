@@ -7,7 +7,8 @@ mod tests {
     use std::time::Duration;
     use tests_common::TestDevice;
     use wire_weaver::shrink_wrap::UNib32;
-    use wire_weaver_client::{CallError, Error, MultiCall};
+    use wire_weaver_client::im_promise::{Runtime, Settings, Wake};
+    use wire_weaver_client::{CallError, Error, Failure, MultiCall};
     use ww_client_server::ErrorKindOwned;
 
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -701,6 +702,29 @@ mod tests {
         );
     }
 
+    /// A promise runs on the runtime set on the connection, and its answer wakes that runtime's owner (a UI's frame).
+    #[test]
+    fn promise_answer_wakes() {
+        let (device, _data) = start("methods/promise_answer_wakes");
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let _guard = rt.enter();
+        let client = connect_blocking(&device);
+        let (woken_tx, woken_rx) = std::sync::mpsc::sync_channel(8);
+        let wake = Wake::from_fn(move || {
+            woken_tx.try_send(()).ok();
+        });
+        client.cmd.set_promise_runtime(Runtime::tokio(
+            rt.handle().clone(),
+            wake,
+            Settings::default(),
+        ));
+        let mut promise = client.plain_return().call_promise("plain_return");
+        woken_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the answer wakes");
+        assert_eq!(promise.take_ready(), Some(0xAA));
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn unimplemented() {
         let (device, _data) = start("methods/unimplemented");
@@ -802,7 +826,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "'Methods::all_common' returned Device(Overrun)")]
+    #[should_panic(expected = "promise all_common lost its call")]
     fn unlisted_error_fails_in_tests_promise() {
         let (device, _data) = start("methods/unlisted_error_promise");
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -832,16 +856,22 @@ mod tests {
         tests_common::wait_promise(&mut promise);
         assert!(
             matches!(
-                promise.peek_error(),
+                promise.peek_error().and_then(Failure::error),
                 Some(CallError::Device(MethodError::Odd))
             ),
             "{promise}"
         );
-        assert_eq!(promise.take(), Err("odd value".into()));
+        assert_eq!(
+            promise.take().map(|r| r.map_err(|e| e.to_string())),
+            Some(Err("odd value".into()))
+        );
         let mut promise = client.fallible_absent().call_promise("fallible_absent");
         tests_common::wait_promise(&mut promise);
         assert!(
-            matches!(promise.peek_error(), Some(CallError::Unimplemented { .. })),
+            matches!(
+                promise.peek_error().and_then(Failure::error),
+                Some(CallError::Unimplemented { .. })
+            ),
             "{promise}"
         );
     }
@@ -892,7 +922,10 @@ mod tests {
             .call_promise("plain_return");
         tests_common::wait_promise(&mut promise);
         assert!(
-            matches!(promise.peek_error(), Some(Error::Timeout)),
+            matches!(
+                promise.peek_error().and_then(Failure::error),
+                Some(Error::Timeout)
+            ),
             "{promise}"
         );
 

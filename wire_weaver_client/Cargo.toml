@@ -66,6 +66,7 @@ exact_units = { workspace = true, features = ["information"] }
 futures-lite.workspace = true
 futures-util = { workspace = true, features = ["sink", "std"], optional = true }
 hex = { workspace = true, features = ["std"] }
+im_promise = { workspace = true, features = ["tokio"] }
 nusb = { workspace = true, optional = true }
 probe-rs = { workspace = true, features = ["builtin-targets", "builtin-formats"], optional = true }
 semver.workspace = true

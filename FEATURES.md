@@ -2728,6 +2728,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   type", and the cost against a text detail from `just detail-budget` (flash and stack on Cortex-M0+, instructions on
   M3 under QEMU, `docs/generated/measured/detail.txt`). A typed detail takes 96 to 144 B more flash than a text
   one, and the same stack.
+- 🐛 **DOC-25 Two new bare fences left uncounted** — CLT-101 and CLT-102 added a `rust` fence each to
+  `api/methods.md` and `advanced/in_process.md` without updating `book_checks.toml`, so `just book-check` fails:
+  its counts may only go down. Done means each fence replaced by an include of a compiled, checked source showing
+  the promise client and `promise_client`, per `docs/reference/for_writers.md` (P2401#20dec-0205).
 - 🚧 **DOC-21 Book figures in the page's scheme** — Every figure is an SVG inlined into its page in a `<figure
   class="vz-figure">` with a caption, drawn in the classes of the kit's `vz-figures.css` (accent: the brand red,
   `docs/stylesheets/vhrd.css`), so it follows the light and dark scheme. Hand-drawn figures live in `docs/figures/`

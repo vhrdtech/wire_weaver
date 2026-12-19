@@ -2826,6 +2826,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
+- 🐛 **TEST-42 Release leaves API snapshots unsaved** — `perch release` 0.10.2 left `ww_link` without an
+  `api_snapshots/ww_link_0_10_2.ron`, so `stdlib_evolution::ww_link` broke on `next` right after the release. The
+  release runs `just release-files` "where the repo has that recipe"; this repo's justfile has none, so nothing ran
+  `just save-snapshots` for the new version. Fix: add a `release-files` recipe (P2401#20dec-0150).
 - 🐛 **TEST-41 Hub tests fail calls under load** — `tests/hub_reconnect` `live_handover.rs`
   `a_holder_hands_its_live_link_to_the_hub` failed 2 of 3 runs at load average 18: the hub took 1.1-3.1 s to
   start, and meanwhile 11-16 of the holder's `add` calls ended in `Err(Timeout)`, before the handover itself (21

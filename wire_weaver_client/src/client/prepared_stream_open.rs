@@ -444,7 +444,7 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
         let Some(delivery) = self.delivery else {
             let cmd = Command::SendMessage {
                 bytes: request,
-                done_tx: Some((done_tx, timeout)),
+                done_tx: Some((done_tx.into(), timeout)),
                 trace: None,
             };
             let parts = Parts::Plain {
@@ -473,7 +473,7 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
         );
         let cmd = Command::OpenStream {
             bytes: request,
-            done_tx,
+            done_tx: done_tx.into(),
             timeout,
             hook: Box::new(StreamOpenHook {
                 shared: shared.clone(),

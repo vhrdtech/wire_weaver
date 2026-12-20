@@ -13,7 +13,7 @@
 //!   client.pin(i).read_mode())`.
 //!
 //! The multi request goes at the highest [Priority](crate::Priority) one of its items asked for (`.urgent()` on any
-//! of them makes the whole request urgent).
+//! of them makes the whole request urgent), and runs at one time: `.at(t)` is given to all of its items or to none.
 //!
 //! `MultiArgs::Same`/`Different` is chosen automatically: if every index's serialized bytes are equal, `Same` is
 //! used (smaller on the wire), otherwise `Different`.
@@ -230,7 +230,7 @@ fn materialize<L>(
         let item_commander = commander_of(&item);
         match &mut commander {
             None => commander = Some(item_commander),
-            Some(c) => c.priority = c.priority.max(item_commander.priority),
+            Some(c) => c.join(&[item_commander])?,
         }
         if first.is_none() {
             first = Some(item);
@@ -486,8 +486,7 @@ macro_rules! impl_multi_tuple {
                 let paths = [$(PropertyPath::absolute_path($T).ok_or_else(|| Error::MultiReq("a path".into()))?),+];
                 let (prefix, varying, trailing) = split_common(&paths)?;
                 let mut commander = PropertyPath::commander(&self.0);
-                // the multi request goes at the highest priority one of its items asked for
-                commander.priority = [$(PropertyPath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
+                commander.join(&[$(PropertyPath::commander($T)),+])?;
                 let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(
                     commander,
@@ -516,8 +515,7 @@ macro_rules! impl_multi_tuple {
                 let paths = [$(CallPath::absolute_path($T).ok_or_else(|| Error::MultiReq("a path".into()))?),+];
                 let (prefix, varying, trailing) = split_common(&paths)?;
                 let mut commander = CallPath::commander(&self.0);
-                // the multi request goes at the highest priority one of its items asked for
-                commander.priority = [$(CallPath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
+                commander.join(&[$(CallPath::commander($T)),+])?;
                 let multi_args = merge_args(vec![$(CallPath::args_bytes($T)),+])?;
                 let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(
@@ -548,8 +546,7 @@ macro_rules! impl_multi_tuple {
                 let paths = [$(WritePath::absolute_path($T).ok_or_else(|| Error::MultiReq("a path".into()))?),+];
                 let (prefix, varying, trailing) = split_common(&paths)?;
                 let mut commander = WritePath::commander(&self.0);
-                // the multi request goes at the highest priority one of its items asked for
-                commander.priority = [$(WritePath::commander($T).priority),+].into_iter().max().unwrap_or(commander.priority);
+                commander.join(&[$(WritePath::commander($T)),+])?;
                 let multi_data = merge_args(vec![$(WritePath::value_bytes($T)),+])?;
                 let renderer = commander.detail_renderer_at(&prefix);
                 let bytes = send_multi(

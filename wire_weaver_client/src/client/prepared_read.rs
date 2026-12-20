@@ -9,6 +9,7 @@ use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::{PathKindOwned, RequestKindOwned};
+use ww_si::origins::UnixMicros;
 
 /// Self-contained struct containing all necessary information needed to perform a read:
 /// * TX ends towards transport and dispatcher event loops
@@ -53,6 +54,14 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedRead<T> {
     /// [Self::priority] at [Priority::URGENT](crate::Priority::URGENT): sent and answered at once.
     pub fn urgent(self) -> Self {
         self.priority(crate::Priority::URGENT)
+    }
+
+    /// Run the request on the device at the shared time `t` (API-66) instead of when it arrives: a device whose
+    /// clock isn't locked to the shared one refuses it with `ClockNotLocked`, a time that passed already runs it at
+    /// once. The answer comes when it ran, the timeout runs from then.
+    pub fn at(mut self, t: UnixMicros<u64>) -> Self {
+        self.transport_cmd_tx.at = Some(t);
+        self
     }
 
     /// Use a provided timeout instead of the default one propagated from CommandSender

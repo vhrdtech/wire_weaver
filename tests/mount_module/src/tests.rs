@@ -104,7 +104,7 @@ async fn raw_at(
     let (tx, rx) = oneshot::channel();
     cmd.send(Command::SendMessage {
         bytes,
-        done_tx: Some((tx, Duration::from_secs(2))),
+        done_tx: Some((tx.into(), Duration::from_secs(2))),
         trace: None,
     })
     .await?;

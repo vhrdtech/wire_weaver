@@ -6,6 +6,7 @@
 
 ### Features
 
+- `Error` and `ErrorKind` implement `Clone`, so a Chorus message holding one can be boxed (CBUS-1).
 - `dispatch::DetailType`; `reply_*` take any detail type, written through one `common_error` (SRV-98).
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
 - `dispatch::whole_event`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).

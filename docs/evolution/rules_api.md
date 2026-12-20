@@ -171,6 +171,22 @@ An API root may declare the device's [[short name]]: `#[ww_api_root(short_name =
 carries it, so declaring, changing, or removing it is compatible. The checker lists each of these changes among the
 compatible ones, since applications that name devices from it show other names afterwards.
 
+## A bus API
+
+A [bus API](../api/chorus.md) (`#[chorus_bus]`) names its groups and sync points on the wire by their position:
+group ids count up from the first `group!`, and a `Sync` message carries the index of its sync point. Nodes on one
+bus often run different firmware, so the checker holds both lists to what every node can agree on:
+
+* A group or sync point added at the end is compatible. Older nodes don't know it and never join it.
+* Removing one, or putting one before another, breaks the [[API crate]]: every id after it moves.
+* A group's role, its count (`leg[4]`) and its members per group never change. A node of the old version would
+  take a `WriteEach` slice or a group request meant for another role.
+* A sync point's staged items never change. Nodes of the two versions would apply a write at different times.
+* Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.
+
+The roles are the root's `ww_impl!` items, so the rules for resources and
+[ww_global ids](../nomicon/addressing_global_compact.md) apply to them as to any other item.
+
 ## Choices of one firmware image
 
 Some choices belong to a [[firmware image]] and not to its API, such as building without [[observed]] samples. Two

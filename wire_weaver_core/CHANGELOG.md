@@ -12,6 +12,7 @@
 
 ### Features
 
+- A `#[chorus_bus]` root fills `ApiBundle::bus` from its `group!` and `sync!` items, checking roles have `ww_global` ids (CBUS-1).
 - `codegen::promise_client::gen_promise_client`: the promise client of a local trait (CLT-102).
 - The crate walker reads a `ww_api::Verbatim<T>` field as its `T` (EVO-104).
 - `#[ww_api_root(short_name = "pw")]` declares the device's short name; `API_ID` carries it as `n=pw` (API-81).

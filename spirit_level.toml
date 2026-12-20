@@ -54,6 +54,7 @@ published = [
     "wire_weaver_server",
     "ww_api",
     "ww_calloop",
+    "ww_chorus",
     "ww_client_server",
     "ww_clock_sync",
     "ww_connect_cli",

@@ -1,0 +1,458 @@
+// ww_chorus 0.1.0 traits and types, saved by `ww api save`.
+// Do not edit, bump the crate version and save a new snapshot instead.
+// shrink_wrap sha256: c7f7b9cb1f7e5998923616b9c52d1b14b9e7263dae5be2aa2a245dc4b24d4d19
+(magic: 2837124336, ww_self_version: (major: 0, minor: 14, patch: 0), root: (docs: [
+    "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
+    "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
+    "medium\'s own header, so the message carries none of it.",
+], crate_idx: 0, trait_name: "ww_chorus", items: [], compact_id: None, meta: None), types: [
+    SkippedFullVersion(crate_idx: 1, type_name: "Index", signature: [
+        250,
+        230,
+        168,
+        102,
+        225,
+        230,
+        180,
+        142,
+        19,
+        12,
+        150,
+        121,
+        192,
+        39,
+        194,
+        115,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Seq", signature: [
+        166,
+        197,
+        73,
+        187,
+        138,
+        190,
+        182,
+        202,
+        58,
+        178,
+        137,
+        161,
+        206,
+        213,
+        94,
+        111,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Unbounded", signature: [
+        243,
+        161,
+        9,
+        220,
+        151,
+        241,
+        204,
+        56,
+        210,
+        204,
+        73,
+        238,
+        123,
+        66,
+        68,
+        15,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Second", signature: [
+        250,
+        180,
+        130,
+        117,
+        117,
+        157,
+        202,
+        166,
+        5,
+        72,
+        73,
+        3,
+        112,
+        160,
+        189,
+        4,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "tail_bytes::TailBytes", signature: [
+        147,
+        245,
+        120,
+        22,
+        68,
+        46,
+        190,
+        136,
+        177,
+        237,
+        12,
+        192,
+        129,
+        146,
+        195,
+        115,
+    ]),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "Why a node did not run a request.",
+    ], ident: "ChorusError", generics: [], variants: [
+        (docs: [
+            "The request reached the item and failed there, or the node\'s dispatch refused its path or arguments: the",
+            "same error a point-to-point request gets.",
+        ], ident: "Request", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 6), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 0, since: None),
+        (docs: [
+            "The request names a trait the node doesn\'t serve. Only a request to this node alone gets it: a node ignores",
+            "requests to All or a group for traits it doesn\'t serve.",
+        ], ident: "TraitNotHere", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "[ChorusMessage::WriteEach]: the node has no rank in the group, or the values hold none for its rank.",
+        ], ident: "NoSlot", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "[ChorusMessage::At]: the node\'s shared clock is not locked, and acting at an unknown time is worse than not",
+            "acting.",
+        ], ident: "ClockNotLocked", fields: Unit, discriminant: 3, since: None),
+        (docs: [
+            "[ChorusMessage::At]: the node\'s queue of timed requests is full.",
+        ], ident: "AtQueueFull", fields: Unit, discriminant: 4, since: None),
+        (docs: [
+            "[ChorusMessage::At] whose `inner` is not a request it can time: an `At`, a reply or a publication.",
+        ], ident: "NotTimed", fields: Unit, discriminant: 5, since: None),
+        (docs: [
+            "[ChorusMessage::Sync]: the node doesn\'t know the sync point.",
+        ], ident: "UnknownSyncPoint", fields: Unit, discriminant: 6, since: None),
+        (docs: [
+            "A message kind the node doesn\'t serve as a request: a publication or a reply sent to it as one.",
+        ], ident: "KindNotSupported", fields: Unit, discriminant: 7, since: None),
+        (docs: [
+            "[ChorusTarget::Unknown]: a target form this node doesn\'t know.",
+        ], ident: "TargetNotSupported", fields: Unit, discriminant: 8, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 3, type_name: "Error", signature: [
+        116,
+        202,
+        245,
+        52,
+        188,
+        156,
+        140,
+        7,
+        115,
+        254,
+        4,
+        97,
+        76,
+        255,
+        73,
+        76,
+    ]),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "One Chorus message on Data1: its kind first, then only what that kind needs.",
+        "",
+        "Requests carry a `seq`, the request id of the sender, keyed with the sender\'s node id. With `seq` 0 no node",
+        "replies; with any other value every node that runs the request answers with [ChorusMessage::Value] or",
+        "[ChorusMessage::Refused] of the same `seq`, sent to the requester alone.",
+    ], ident: "ChorusMessage", generics: [], variants: [
+        (docs: [
+            "Call a method with the same arguments on every node reached. Answered with the method\'s return value.",
+        ], ident: "Call", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id, 0 for no reply.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+                "The method.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("args"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "Arguments, put into a struct and serialized, as in a point-to-point call.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 0, since: None),
+        (docs: [
+            "Read a property. Sent with a non-zero `seq`: every node reached answers with its value (a roll call).",
+        ], ident: "Read", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+                "The property.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+        (docs: [
+            "Write the same value of a property on every node reached. A staged property takes it at its next sync.",
+        ], ident: "Write", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id, 0 for no reply.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+                "The property.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "The serialized value.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
+        (docs: [
+            "Write a value of a property to each member of the group the message is sent to, in one message: the values",
+            "of ranks 0, 1, 2 and so on, one after another. The property\'s type has a fixed size, so a node takes its own",
+            "value at `rank × size`. A node without a rank in the group, or without a value for its rank, refuses with",
+            "[ChorusError::NoSlot].",
+        ], ident: "WriteEach", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id, 0 for no reply.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+                "The property.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("values"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "The serialized values in rank order.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 3, since: None),
+        (docs: [
+            "Apply the values staged for a sync point, and run its sync actions.",
+        ], ident: "Sync", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id, 0 for no reply.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("point"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 9)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ]), docs: [
+                "The sync point.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("n"), default: None, since: None, ty: Instance(type_idx: 1, args: [
+                Type(OutOfLine(type_idx: 10)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "Which sync of the sync point this is.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 4, since: None),
+        (docs: [
+            "Run `inner` when the node\'s shared time reaches `t`. A node answers `seq` when it queued `inner` or refused",
+            "it, and `inner`\'s own `seq` when it ran. A node whose shared clock is not locked refuses with",
+            "[ChorusError::ClockNotLocked]; `inner` is a request other than `At` ([ChorusError::NotTimed]).",
+        ], ident: "At", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "Request id, 0 for no reply.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("t"), default: None, since: None, ty: Instance(type_idx: 11, args: [
+                Type(OutOfLine(type_idx: 3)),
+                Type(OutOfLine(type_idx: 2)),
+            ]), docs: [
+                "When, on the bus\'s shared clock.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("inner"), default: None, since: None, ty: Box(OutOfLine(type_idx: 7)), docs: [
+                "The request to run then, decoded when it is read.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 5, since: None),
+        (docs: [
+            "A node\'s own update of an item at the top level of a trait, sent to whoever listens, with no request",
+            "before it. Never answered.",
+        ], ident: "Publish", fields: Named([
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+                "The trait\'s id in the `ww_global` ledger.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("item"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ]), docs: [
+                "The item, by its resource index in the trait.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "The serialized value.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 6, since: None),
+        (docs: [
+            "[ChorusMessage::Publish] of an item deeper in a trait.",
+        ], ident: "PublishPath", fields: Named([
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+                "The trait\'s id in the `ww_global` ledger.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ])), docs: [
+                "The item\'s resource path inside the trait.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "The serialized value.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 7, since: None),
+        (docs: [
+            "A node\'s reply: the request ran.",
+        ], ident: "Value", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "The request\'s id.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+                "The serialized value: empty for a method without one and for a write.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 8, since: None),
+        (docs: [
+            "A node\'s reply: the request did not run, or failed.",
+        ], ident: "Refused", fields: Named([
+            (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
+                "The request\'s id.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("error"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
+                "Why.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 9, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "The item a request is about: a trait and the item\'s resource path inside it, as in the trait\'s own",
+        "point-to-point API.",
+        "",
+        "A request to a group names no trait: the bus API binds each group to one trait. Requests to All or to one node",
+        "name it by its id in the `ww_global` ledger. An item at the top level of the trait takes no path length.",
+    ], ident: "ChorusTarget", generics: [], variants: [
+        (docs: [
+            "An item at the top level of the group\'s trait.",
+        ], ident: "GroupItem", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ]), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 0, since: None),
+        (docs: [
+            "An item at the top level of a trait.",
+        ], ident: "Item", fields: Named([
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+                "The trait\'s id in the `ww_global` ledger.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("item"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ]), docs: [
+                "The item, by its resource index in the trait.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+        (docs: [
+            "An item deeper in the group\'s trait.",
+        ], ident: "GroupPath", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: Vec(Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ])), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
+        (docs: [
+            "An item deeper in a trait.",
+        ], ident: "Path", fields: Named([
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+                "The trait\'s id in the `ww_global` ledger.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 2)),
+            ])), docs: [
+                "The item\'s resource path inside the trait.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 3, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A sync point of a bus API, numbered in declaration order: `Index<SyncPoint, UNib32>`.",
+    ], ident: "SyncPoint", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus", name: "SyncPoint"), names: (symbol: "sync point", ascii: None, long: "sync point", plural: "sync points", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus", name: "SyncPoint"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A sync of one sync point: `Seq<Sync, u8>` numbers them, wrapping, compared as RFC 1982 says.",
+    ], ident: "Sync", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus", name: "Sync"), names: (symbol: "sync", ascii: None, long: "sync", plural: "syncs", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus", name: "Sync"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 4, type_name: "Quantity", signature: [
+        28,
+        31,
+        211,
+        171,
+        0,
+        218,
+        222,
+        9,
+        20,
+        247,
+        193,
+        49,
+        230,
+        207,
+        75,
+        4,
+    ]),
+    SkippedFullVersion(crate_idx: 5, type_name: "GlobalTypeId", signature: [
+        43,
+        24,
+        145,
+        176,
+        146,
+        86,
+        21,
+        150,
+        167,
+        47,
+        119,
+        18,
+        216,
+        94,
+        70,
+        9,
+    ]),
+    SkippedFullVersion(crate_idx: 3, type_name: "units::Resource", signature: [
+        10,
+        186,
+        12,
+        245,
+        235,
+        191,
+        214,
+        244,
+        96,
+        56,
+        253,
+        50,
+        83,
+        64,
+        126,
+        252,
+    ]),
+], traits: [], ext_crates: [
+    (crate_id: "ww_chorus", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+    (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 2, pre: None, build: None)),
+    (crate_id: "shrink_wrap", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
+    (crate_id: "ww_client_server", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
+    (crate_id: "ww_si", version: (major: 0, minor: 5, patch: 0, pre: None, build: None)),
+    (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
+], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
+    Some((line: 1, revision: 0)),
+    None,
+    Some((line: 1, revision: 0)),
+    Some((line: 3, revision: 0)),
+    Some((line: 5, revision: 0)),
+    Some((line: 1, revision: 0)),
+]), settings: None, moved_types: None, detail: None, short_name: None)

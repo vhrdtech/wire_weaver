@@ -323,10 +323,10 @@ fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 10] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81
+        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1
         &[
             ("MetaOwned", "effects"),
             ("MetaOwned", "track"),
@@ -334,17 +334,19 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 10] = [
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71, EVO-87, EVO-97, STD-138, API-81
+        // API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1
         &[
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
     // SRV-76 added a variant, `ApiItemKind::Mount`, and no field
@@ -355,9 +357,10 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 10] = [
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-87, EVO-97, STD-138, API-81
+    // EVO-87, EVO-97, STD-138, API-81, CBUS-1
     (
         VersionTriplet::new(0, 7, 0),
         &[
@@ -365,49 +368,55 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 10] = [
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
-    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81
+    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81, CBUS-1
     (
         VersionTriplet::new(0, 8, 0),
         &[
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-97, STD-138, API-81
+    // EVO-97, STD-138, API-81, CBUS-1
     (
         VersionTriplet::new(0, 9, 0),
         &[
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
-    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81
+    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81, CBUS-1
     (
         VersionTriplet::new(0, 10, 0),
         &[
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
         ],
     ),
-    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81
+    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1
     (
         VersionTriplet::new(0, 11, 0),
-        &[("ApiBundleOwned", "short_name")],
+        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
     ),
-    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81
+    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1
     (
         VersionTriplet::new(0, 12, 0),
-        &[("ApiBundleOwned", "short_name")],
+        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
     ),
-    // API-81
+    // API-81, CBUS-1
     (
         VersionTriplet::new(0, 13, 0),
-        &[("ApiBundleOwned", "short_name")],
+        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
     ),
+    // CBUS-1
+    (VersionTriplet::new(0, 14, 0), &[("ApiBundleOwned", "bus")]),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a
@@ -693,6 +702,7 @@ mod tests {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         }
     }
 
@@ -722,6 +732,7 @@ mod tests {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         };
         let text = render_ron(&bundle).unwrap();
         assert_eq!(check_format(&text).unwrap(), VersionTriplet::new(0, 4, 0));

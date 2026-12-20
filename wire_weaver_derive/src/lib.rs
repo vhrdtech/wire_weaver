@@ -1,6 +1,6 @@
-//! The proc-macro side of the codegen pipeline: `ww_trait`/`ww_api_root` walk a trait and emit a Rust trait for
-//! rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse the
-//! marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
+//! The proc-macro side of the codegen pipeline: `ww_trait`/`ww_api_root`/`chorus_bus` walk a trait and emit a Rust
+//! trait for rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse
+//! the marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
 //! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot, `source_bundle!` its bundle made from
 //! the source with every definition in-line, `snapshot_set!` the snapshots of every crate in the build's lock.
 use proc_macro::TokenStream;
@@ -153,6 +153,21 @@ pub fn ww_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Next to `*_FULL_GID`, the trait gets a `*_WIRE_VERSION: ww_version::WireVersion` const.
 #[proc_macro_attribute]
 pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
+    ww_trait::ww_api_root(attr.into(), item.into()).into()
+}
+
+/// Define the API of a Chorus bus (CBUS-1), an API root like [ww_api_root], with the same arguments and wire version.
+/// Its `ww_impl!` items are the roles: traits that nodes on the bus serve, each with an id in the `ww_global` ledger,
+/// which is how the bus names it. Beside them it declares what the nodes share:
+///
+/// * `group!(leg[4]: Joint, members = 3)`: groups of nodes serving the role of trait `Joint`, each member with a rank;
+///   a request to a group names no trait. `group!(spine: Joint, members = 2)` is a single group. 30 groups at most.
+/// * `sync!(step: joint.torque, joint.limits.max)`: a sync point and the properties of roles whose writes wait for
+///   it; `sync!(tick)` stages nothing.
+///
+/// Groups and sync points take no resource ids. They are numbered by their order, so new ones are appended.
+#[proc_macro_attribute]
+pub fn chorus_bus(attr: TokenStream, item: TokenStream) -> TokenStream {
     ww_trait::ww_api_root(attr.into(), item.into()).into()
 }
 

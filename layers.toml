@@ -77,6 +77,7 @@ cfg_variants = { layer = "runtime" }
 cfg_variants_api = { layer = "runtime", no_std = true }
 cfg_variants_narrow_api = { layer = "runtime", no_std = true }
 checker_padding = { layer = "runtime" }
+chorus_bus_api = { layer = "runtime" }
 common_detail = { layer = "runtime" }
 common_detail_api = { layer = "runtime" }
 common_error = { layer = "runtime" }
@@ -264,6 +265,7 @@ wire_weaver_py = { layer = "runtime" }
 wire_weaver_server = { layer = "runtime" }
 ww_book = { layer = "runtime" }
 ww_client_server = { layer = "runtime", no_std = true, unsafe = true }
+ww_chorus = { layer = "runtime", no_std = true }
 ww_byte_stream = { layer = "runtime" }
 ww_calloop = { layer = "runtime" }
 ww_clock_sync = { layer = "runtime" }

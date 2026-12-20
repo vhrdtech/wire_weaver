@@ -762,6 +762,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chorus_bus_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -937,6 +946,7 @@ dependencies = [
  "shrink_wrap_c",
  "wire_weaver",
  "wire_weaver_core",
+ "ww_chorus",
  "ww_client_server",
  "ww_error",
  "ww_json",
@@ -6252,6 +6262,16 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_server",
  "ww_device",
+]
+
+[[package]]
+name = "ww_chorus"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
+ "ww_client_server",
+ "ww_si",
+ "ww_version",
 ]
 
 [[package]]

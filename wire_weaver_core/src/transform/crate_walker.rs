@@ -1,4 +1,5 @@
 use super::api::{compact_trait_id, convert_api_items};
+use super::bus;
 use super::cfg::{
     DepRequest, Features, all_features, dep_requests, enabled_features, eval, expand_cfg_attrs,
 };
@@ -549,17 +550,13 @@ fn load_inner(
     root: Option<String>,
     scratch: &mut Scratch,
 ) -> Result<ApiBundleOwned> {
-    let (entry, root_cx, trait_name, wire, meta, items, detail, short_name) =
+    let (entry, root_cx, trait_name, wire, meta, items, detail, short_name, bus) =
         scratch.walk(|scratch| {
             let entry =
                 CrateContext::load_from_manifest(manifest.clone(), features.clone(), scratch)?;
             let (root_cx, trait_name) = find_root(&entry, root.as_deref(), scratch)?;
             let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
-            let wire = if item_trait
-                .attrs
-                .iter()
-                .any(|a| a.path().is_ident("ww_api_root"))
-            {
+            let wire = if item_trait.attrs.iter().any(bus::is_root_attr) {
                 root_wire(
                     get_wire_attr(&item_trait.attrs, &root_cx)?,
                     &root_cx,
@@ -577,8 +574,9 @@ fn load_inner(
             let items = convert_api_items(item_trait, meta.as_ref(), &root_cx, scratch)?;
             let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
             let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
+            let bus = bus::convert_bus(item_trait, &items, &scratch.root_bundle.traits, &root_cx)?;
             Ok((
-                entry, root_cx, trait_name, wire, meta, items, detail, short_name,
+                entry, root_cx, trait_name, wire, meta, items, detail, short_name, bus,
             ))
         })?;
     let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
@@ -605,6 +603,7 @@ fn load_inner(
         moved_types: None,
         detail,
         short_name,
+        bus,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -1181,6 +1180,7 @@ impl ApiBundleScratch {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         }
     }
 
@@ -2571,7 +2571,7 @@ fn list_keys<'a>(marked: impl IntoIterator<Item = &'a MarkedTrait>) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
-
+/// Every `#[ww_api_root]`, `#[chorus_bus]` and `#[ww_trait]` of the crate, in `src/lib.rs` and its modules, in source order.
 /// Every `#[ww_api_root]` and `#[ww_trait]` of the crate, in `src/lib.rs` and its modules, in source order.
 fn marked_traits(entry: &Rc<CrateContext>, scratch: &mut Scratch) -> Result<Vec<MarkedTrait>> {
     let mut found = vec![];
@@ -2582,11 +2582,12 @@ fn marked_traits(entry: &Rc<CrateContext>, scratch: &mut Scratch) -> Result<Vec<
                 Item::Trait(item_trait) => {
                     let marked =
                         |name: &str| item_trait.attrs.iter().any(|a| a.path().is_ident(name));
-                    if marked("ww_api_root") || marked("ww_trait") {
+                    let api_root = item_trait.attrs.iter().any(bus::is_root_attr);
+                    if api_root || marked("ww_trait") {
                         found.push(MarkedTrait {
                             cx: cx.clone(),
                             name: item_trait.ident.to_string(),
-                            api_root: marked("ww_api_root"),
+                            api_root,
                         });
                     }
                 }

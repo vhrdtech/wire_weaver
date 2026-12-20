@@ -15,6 +15,7 @@ use wire_weaver::shrink_wrap::{
     ArrayString, ArrayVec, DeserializeShrinkWrapOwned, Error as SwError, SerializeShrinkWrapOwned,
     UVlq32, UVlq64,
 };
+use ww_chorus as chorus;
 
 type Enc = Box<dyn Fn() -> Result<Vec<u8>, String>>;
 type Dec = Box<dyn Fn(&[u8]) -> Decoded>;
@@ -192,6 +193,17 @@ fn volts(value: f32) -> Volts<Marker> {
 
 fn u3(v: u8) -> U3 {
     U3::new(v).unwrap()
+}
+
+fn resource(index: u32) -> ww_client_server::ResourceIndex {
+    ww_client_server::ResourceIndex::new(UNib32(index))
+}
+
+fn chorus_item(trait_gid: u32, item: u32) -> chorus::ChorusTargetOwned {
+    chorus::ChorusTargetOwned::Item {
+        trait_gid: wire_weaver::ww_version::GlobalTypeId::new(trait_gid),
+        item: resource(item),
+    }
 }
 
 pub fn table() -> Vec<Typed> {
@@ -872,6 +884,73 @@ pub fn table() -> Vec<Typed> {
                 ww_client_server::err_seq::GENERIC,
                 ww_client_server::ErrorKindOwned::Internal,
             )
+        }),
+        // Chorus, the bus API on Data1 (CBUS-1): its message envelope, not a type of an API in the model
+        case_debug("chorus.call.item", || chorus::ChorusMessageOwned::Call {
+            seq: UNib32(0),
+            target: chorus_item(50, 0),
+            args: TailBytesOwned(vec![]),
+        }),
+        case_debug("chorus.call.path", || chorus::ChorusMessageOwned::Call {
+            seq: UNib32(0),
+            target: chorus::ChorusTargetOwned::Path {
+                trait_gid: wire_weaver::ww_version::GlobalTypeId::new(50),
+                path: vec![resource(2), resource(1)],
+            },
+            args: TailBytesOwned(vec![]),
+        }),
+        case_debug("chorus.read.group", || chorus::ChorusMessageOwned::Read {
+            seq: UNib32(5),
+            target: chorus::ChorusTargetOwned::GroupItem(resource(3)),
+        }),
+        case_debug("chorus.write.group_path", || chorus::ChorusMessageOwned::Write {
+            seq: UNib32(0),
+            target: chorus::ChorusTargetOwned::GroupPath(vec![resource(2), resource(1)]),
+            data: TailBytesOwned(vec![0x2a]),
+        }),
+        case_debug("chorus.write_each", || chorus::ChorusMessageOwned::WriteEach {
+            seq: UNib32(0),
+            target: chorus::ChorusTargetOwned::GroupItem(resource(1)),
+            values: TailBytesOwned(vec![1, 2, 3, 4, 5, 6]),
+        }),
+        case_debug("chorus.sync", || chorus::ChorusMessageOwned::Sync {
+            seq: UNib32(0),
+            point: chorus::SyncPointIndex::new(UNib32(0)),
+            n: chorus::SyncSeq::new(5),
+        }),
+        case_debug("chorus.at", || chorus::ChorusMessageOwned::At {
+            seq: UNib32(0),
+            t: ww_si::Second::new(ww_si::Prefix::Micro, 1_000_000u32),
+            inner: Box::new(chorus::ChorusMessageOwned::Call {
+                seq: UNib32(0),
+                target: chorus_item(50, 0),
+                args: TailBytesOwned(vec![]),
+            }),
+        }),
+        case_debug("chorus.publish", || chorus::ChorusMessageOwned::Publish {
+            trait_gid: wire_weaver::ww_version::GlobalTypeId::new(50),
+            item: resource(3),
+            data: TailBytesOwned(vec![1, 2, 3, 4, 5, 6]),
+        }),
+        case_debug("chorus.publish_path", || chorus::ChorusMessageOwned::PublishPath {
+            trait_gid: wire_weaver::ww_version::GlobalTypeId::new(50),
+            path: vec![resource(2), resource(1)],
+            data: TailBytesOwned(vec![1, 2, 3, 4, 5, 6]),
+        }),
+        case_debug("chorus.value", || chorus::ChorusMessageOwned::Value {
+            seq: UNib32(5),
+            data: TailBytesOwned(vec![0x12, 0x34]),
+        }),
+        case_debug("chorus.refused.trait_not_here", || chorus::ChorusMessageOwned::Refused {
+            seq: UNib32(5),
+            error: chorus::ChorusErrorOwned::TraitNotHere,
+        }),
+        case_debug("chorus.refused.request", || chorus::ChorusMessageOwned::Refused {
+            seq: UNib32(5),
+            error: chorus::ChorusErrorOwned::Request(ww_client_server::ErrorOwned::new(
+                3,
+                ww_client_server::ErrorKindOwned::OperationNotSupported,
+            )),
         }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(

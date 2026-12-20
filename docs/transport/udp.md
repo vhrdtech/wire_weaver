@@ -39,7 +39,8 @@ The `udp` feature of `ww_device` is the device end. `udp_server()` serves up to 
 socket that receives from anyone and sends to an address, with one [[server]]. `SocketSource` receives every
 [[datagram]] of the socket and keys it by its sender's address. `SocketSink` sends to the host the server answers at
 the moment. `FramedTx` / `FramedRx` do the framing on top, as over USB, with a [[framer]] slot per host. The
-`embassy-net` feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket:
+`embassy-net` feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket. A firmware sets the server up with
+`udp_server_init()`, in a `static`: its table of sessions is written where it stays, never copied on the stack.
 
 ```rust
 --8<-- "examples_mcu/rp2/src/bin/ww_udp_ncm.rs:udp_server"

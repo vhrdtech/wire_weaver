@@ -34,7 +34,7 @@ use embassy_usb::{Builder, UsbDevice};
 use panic_probe as _;
 use static_cell::StaticCell;
 use ww_device::EmbassyClock;
-use ww_device::udp::{EmbassyNetUdpSocket, UdpBuffers, UdpServer, udp_server};
+use ww_device::udp::{EmbassyNetUdpSocket, UdpBuffers, UdpServer, udp_server_init};
 
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => InterruptHandler<USB>;
@@ -54,6 +54,9 @@ const MAX_MESSAGE_LEN: usize = 1024;
 const HOSTS_MAX: usize = 2;
 static UDP_BUFFERS: StaticCell<UdpBuffers<MAX_MESSAGE_LEN, HOSTS_MAX>> = StaticCell::new();
 static UDP_SOCKET: StaticCell<EmbassyNetUdpSocket<'static>> = StaticCell::new();
+/// The server of [HOSTS_MAX] hosts, its session table set up in place (TR-28).
+type Server = UdpServer<'static, EmbassyNetUdpSocket<'static>, EmbassyClock, (), HOSTS_MAX>;
+static SERVER: StaticCell<Server> = StaticCell::new();
 static LED: StaticCell<BoardLed> = StaticCell::new();
 static BLINKY: StaticCell<Blinky> = StaticCell::new();
 
@@ -98,11 +101,8 @@ async fn dhcp_task(stack: Stack<'static>) {
 }
 
 #[embassy_executor::task]
-async fn ww_server_task(
-    mut server: UdpServer<'static, EmbassyNetUdpSocket<'static>, EmbassyClock, (), HOSTS_MAX>,
-    blinky: &'static mut Blinky,
-) {
-    blinky_device::serve(&mut server, blinky, core::future::pending()).await
+async fn ww_server_task(server: &'static mut Server, blinky: &'static mut Blinky) {
+    blinky_device::serve(server, blinky, core::future::pending()).await
 }
 
 /// The board's LED as the blinky device sees it.
@@ -185,7 +185,8 @@ async fn main(spawner: Spawner) {
     );
     // --8<-- [start:udp_server]
     let socket = UDP_SOCKET.init(unwrap!(EmbassyNetUdpSocket::bind(socket, UDP_PORT)));
-    let server = udp_server(
+    let server = udp_server_init(
+        SERVER.uninit(),
         Blinky::link_config(),
         &*socket,
         EmbassyClock,

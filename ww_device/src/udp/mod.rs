@@ -24,6 +24,7 @@
 //! the standard library's, on any event loop.
 
 use core::future::Future;
+use core::mem::MaybeUninit;
 #[cfg(feature = "std")]
 use core::ops::Deref;
 
@@ -369,12 +370,14 @@ impl<const MAX_MESSAGE_LEN: usize, const N: usize> Default for UdpBuffers<MAX_ME
     }
 }
 
-/// UDP server of up to `N` hosts on one socket, see the [module docs](self), e.g. for two:
+/// UDP server of up to `N` hosts on one socket, see the [module docs](self), e.g. for two on a host:
 /// ```ignore
-/// let socket = SOCKET.init(EmbassyNetUdpSocket::bind(UdpSocket::new(stack, rx_meta, rx_buf, tx_meta, tx_buf), 9000).unwrap());
-/// let mut server = udp_server(link_config, &*socket, EmbassyClock, UDP_BUFFERS.init(UdpBuffers::<512, 2>::new()));
+/// let socket = StdUdpSocket::bind("0.0.0.0:9000")?;
+/// let mut buffers = UdpBuffers::<512, 2>::new();
+/// let mut server = udp_server(link_config, &socket, TokioClock::new(), &mut buffers);
 /// server.run(&mut state).await;
 /// ```
+/// A firmware sets it up in place with [udp_server_init].
 pub fn udp_server<'a, const MAX_MESSAGE_LEN: usize, const N: usize, S, C: Clock>(
     link_config: LinkConfig<'a>,
     socket: &'a S,
@@ -384,7 +387,31 @@ pub fn udp_server<'a, const MAX_MESSAGE_LEN: usize, const N: usize, S, C: Clock>
 where
     S: DatagramSocket<Addr: SessionKey>,
 {
-    Server::new(
+    let mut slot = MaybeUninit::uninit();
+    udp_server_init(&mut slot, link_config, socket, clock, buffers);
+    // SAFETY: `udp_server_init` initialized it
+    unsafe { slot.assume_init() }
+}
+
+/// [udp_server] in place: builds the server in `slot` (a `StaticCell`'s `uninit()`), its session table written
+/// where it stays, never on the stack on the way (TR-28), e.g. for two:
+/// ```ignore
+/// let socket = SOCKET.init(EmbassyNetUdpSocket::bind(UdpSocket::new(stack, rx_meta, rx_buf, tx_meta, tx_buf), 9000).unwrap());
+/// let server = udp_server_init(SERVER.uninit(), link_config, &*socket, EmbassyClock, UDP_BUFFERS.init(UdpBuffers::<512, 2>::new()));
+/// server.run(&mut state).await;
+/// ```
+pub fn udp_server_init<'s, 'a, const MAX_MESSAGE_LEN: usize, const N: usize, S, C: Clock>(
+    slot: &'s mut MaybeUninit<UdpServer<'a, S, C, (), N>>,
+    link_config: LinkConfig<'a>,
+    socket: &'a S,
+    clock: C,
+    buffers: &'a mut UdpBuffers<MAX_MESSAGE_LEN, N>,
+) -> &'s mut UdpServer<'a, S, C, (), N>
+where
+    S: DatagramSocket<Addr: SessionKey>,
+{
+    Server::init(
+        slot,
         link_config,
         FramedTx::new(SocketSink::new(socket), &mut buffers.tx),
         FramedRx::with_slots(
@@ -395,8 +422,8 @@ where
         clock,
         &mut buffers.scratch,
         &mut buffers.event_scratch,
+        (),
     )
-    .with_sessions::<N>()
 }
 
 #[cfg(feature = "embassy-net")]

@@ -778,9 +778,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
         (
             quote! { origin: &wire_weaver::CallContext, },
             quote! {
-                let mut call = *origin;
-                call.seq = request.seq.0;
-                call.priority = request.priority.into();
+                let call = origin.for_request(request.seq.0, request.priority.into());
                 let mut cx = wire_weaver::Context::with_call(call, medium, out);
             },
         )

@@ -2,6 +2,8 @@
 //! user code, see [Server] for the intended use.
 
 use core::future::{Future, pending};
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
 
 use embassy_futures::select::{Either, select};
 use wire_weaver::{
@@ -148,6 +150,53 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
     Server<'a, Tx, Rx, C, M, N>
 {
+    /// [new](Server::new), [with_medium](Self::with_medium) and [with_sessions](Server::with_sessions) in place:
+    /// builds the server in `slot` (a `static`'s `MaybeUninit`, a `StaticCell`'s `uninit()`), its session table
+    /// written where it stays, never on the stack on the way. A firmware serving several hosts sets it up this way
+    /// (TR-28).
+    #[allow(clippy::too_many_arguments)]
+    pub fn init<'s>(
+        slot: &'s mut MaybeUninit<Self>,
+        config: LinkConfig<'a>,
+        tx: Tx,
+        rx: Rx,
+        clock: C,
+        scratch: &'a mut [u8],
+        event_scratch: &'a mut [u8],
+        medium: M,
+    ) -> &'s mut Self {
+        // every field is written below: a new one fails to compile here until it is
+        let _ = |s: Self| {
+            let Server {
+                link: _,
+                out: _,
+                rx: _,
+                clock: _,
+                scratch: _,
+                event_scratch: _,
+                medium: _,
+            } = s;
+        };
+        let max_message_len = rx.max_message_len();
+        let at = slot.as_mut_ptr();
+        // SAFETY: every field written in place, each through its own pointer; `LinkTable::init` writes the whole
+        // table
+        unsafe {
+            LinkTable::init(
+                &mut *addr_of_mut!((*at).link).cast::<MaybeUninit<LinkTable<'a, Rx::Key, N>>>(),
+                config,
+                max_message_len,
+            );
+            addr_of_mut!((*at).out).write(Out::new(tx));
+            addr_of_mut!((*at).rx).write(rx);
+            addr_of_mut!((*at).clock).write(clock);
+            addr_of_mut!((*at).scratch).write(scratch);
+            addr_of_mut!((*at).event_scratch).write(event_scratch);
+            addr_of_mut!((*at).medium).write(medium);
+            slot.assume_init_mut()
+        }
+    }
+
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N> {
         Server {
@@ -378,20 +427,30 @@ impl<
                 // flushed already if the transmit side went on to another host since
                 Transmit::Flush if !self.out.sends_to(&self.link, slot) => Ok(()),
                 Transmit::Flush => self.out.tx.flush().await,
-                t => match self.out.select(&mut self.link, slot, now).await {
-                    Ok(()) => match t {
-                        Transmit::NewSession => {
-                            self.out.tx.new_session();
-                            Ok(())
+                t => {
+                    let mut r = Ok(());
+                    if let Some(from) = self.out.flush_before(&self.link, slot) {
+                        r = self.out.tx.flush().await;
+                        if r.is_ok() {
+                            self.link.on_flushed(from, now);
                         }
-                        Transmit::Message { kind, bytes } => {
-                            self.out.tx.write_message(kind, bytes).await
-                        }
-                        Transmit::Hello(hello) => self.out.tx.write_hello(&hello).await,
-                        Transmit::Flush => Ok(()),
-                    },
-                    Err(e) => Err(e),
-                },
+                    }
+                    if r.is_ok() {
+                        self.out.switch(&self.link, slot);
+                        r = match t {
+                            Transmit::NewSession => {
+                                self.out.tx.new_session();
+                                Ok(())
+                            }
+                            Transmit::Message { kind, bytes } => {
+                                self.out.tx.write_message(kind, bytes).await
+                            }
+                            Transmit::Hello(hello) => self.out.tx.write_hello(&hello).await,
+                            Transmit::Flush => Ok(()),
+                        };
+                    }
+                    r
+                }
             };
             if r.is_err() {
                 warn!("write failed, transport down");
@@ -429,32 +488,36 @@ impl<Tx: MessageTx, const N: usize> Out<Tx, N> {
         Self::ONE_HOST || (self.to.is_some() && self.to == link.key(slot).map(|key| (slot, key)))
     }
 
-    /// Send what follows to the session in `slot`: what was written for another one is flushed first.
-    async fn select(
-        &mut self,
-        link: &mut LinkTable<'_, Tx::Key, N>,
-        slot: usize,
-        now: Instant,
-    ) -> Result<(), Tx::Error> {
+    /// The session whose messages to flush before sending to the one in `slot`, None when the transmit side sends
+    /// there already. A plain function next to [switch](Self::switch): its caller awaits the flush, so no future of
+    /// its own nests in every sender's (TR-28).
+    fn flush_before(&self, link: &LinkTable<'_, Tx::Key, N>, slot: usize) -> Option<usize> {
         if Self::ONE_HOST {
-            return Ok(());
+            return None;
+        }
+        let key = link.key(slot)?;
+        match self.to {
+            Some((from, to)) if (from, to) != (slot, key) => Some(from),
+            _ => None,
+        }
+    }
+
+    /// Send what follows to the session in `slot`, after flushing [flush_before](Self::flush_before)'s.
+    fn switch(&mut self, link: &LinkTable<'_, Tx::Key, N>, slot: usize) {
+        if Self::ONE_HOST {
+            return;
         }
         let Some(key) = link.key(slot) else {
-            return Ok(());
+            return;
         };
         if self.to == Some((slot, key)) {
-            return Ok(());
-        }
-        if let Some((from, _)) = self.to {
-            self.tx.flush().await?;
-            link.on_flushed(from, now);
+            return;
         }
         let left = self.tx.switch_to(key, self.peers[slot]);
         if let Some((from, _)) = self.to {
             self.peers[from] = left;
         }
         self.to = Some((slot, key));
-        Ok(())
     }
 }
 
@@ -478,7 +541,8 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
     /// Send a data message (serialized `ww_client_server::Event`) to every session that is up. It goes out when a
     /// frame is full or after the accumulation window.
     pub async fn send_message(&mut self, message: &[u8]) -> Result<(), SendError> {
-        self.broadcast(message, false).await
+        self.send_to(None, LinkTable::<K, N>::data_kind(), message, false)
+            .await
     }
 
     /// Send what was written so far now instead of at the end of the accumulation window.
@@ -492,52 +556,57 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
         self.flush_slot(slot).await
     }
 
-    async fn broadcast(&mut self, message: &[u8], urgent: bool) -> Result<(), SendError> {
-        let mut result = Err(SendError::NotConnected);
-        for slot in 0..N {
-            if !self.link.is_up(slot) {
-                continue;
-            }
-            let r = self.send_to(slot, message, urgent).await;
-            if r == Err(SendError::Transport) {
-                return r;
-            }
-            // sent to one at least, or why not
-            if result.is_err() {
-                result = r;
-            }
-        }
-        result
-    }
-
-    /// Send a data message to the session in `slot`, flushed at once when `urgent`.
+    /// Send a message of `kind` to the session in `only`, or to every session that is up when None, flushed at once
+    /// when `urgent`. The writes are inline in the loop: a future per session nested in it grew every event's future
+    /// (TR-28).
     async fn send_to(
         &mut self,
-        slot: usize,
+        only: Option<usize>,
+        kind: u8,
         message: &[u8],
         urgent: bool,
     ) -> Result<(), SendError> {
-        self.link.check_send(slot, message.len())?;
-        let now = self.clock.now();
-        let written = match self.out.select(self.link, slot, now).await {
-            Ok(()) => {
-                self.out
-                    .tx
-                    .write_message(LinkTable::<K, N>::data_kind(), message)
-                    .await
+        let mut result = Err(SendError::NotConnected);
+        for slot in 0..N {
+            if only.is_some_and(|only| only != slot) || (only.is_none() && !self.link.is_up(slot)) {
+                continue;
             }
-            Err(e) => Err(e),
-        };
-        if written.is_err() {
-            warn!("write failed, transport down");
-            self.link.on_transport_down();
-            return Err(SendError::Transport);
+            if let Err(e) = self.link.check_send(slot, message.len()) {
+                // sent to one at least, or why not
+                if result.is_err() {
+                    result = Err(e);
+                }
+                continue;
+            }
+            let now = self.clock.now();
+            let mut written = Ok(());
+            if let Some(from) = self.out.flush_before(self.link, slot) {
+                written = self.out.tx.flush().await;
+                if written.is_ok() {
+                    self.link.on_flushed(from, now);
+                }
+            }
+            if written.is_ok() {
+                self.out.switch(self.link, slot);
+                written = self.out.tx.write_message(kind, message).await;
+            }
+            if written.is_ok() {
+                self.link.on_data_written(slot, now);
+                if urgent {
+                    written = self.out.tx.flush().await;
+                    if written.is_ok() {
+                        self.link.on_flushed(slot, self.clock.now());
+                    }
+                }
+            }
+            if written.is_err() {
+                warn!("write failed, transport down");
+                self.link.on_transport_down();
+                return Err(SendError::Transport);
+            }
+            result = Ok(());
         }
-        self.link.on_data_written(slot, now);
-        if urgent {
-            self.flush_slot(slot).await?;
-        }
-        Ok(())
+        result
     }
 
     async fn flush_slot(&mut self, slot: usize) -> Result<(), SendError> {
@@ -566,16 +635,10 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
             let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
                 return;
             };
-            let now = self.clock.now();
-            let written = match self.out.select(self.link, slot, now).await {
-                Ok(()) => self.out.tx.write_message(kind, bytes).await,
-                Err(e) => Err(e),
-            };
-            if written.is_err() {
-                self.link.on_transport_down();
+            // one over the link's limit is dropped, the next one goes on
+            if self.send_to(Some(slot), kind, bytes, false).await == Err(SendError::Transport) {
                 return;
             }
-            self.link.on_data_written(slot, now);
         }
     }
 }
@@ -587,19 +650,21 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> Mess
     /// immediate one does (SRV-42).
     async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
         let urgent = event.priority().is_urgent();
-        let r = match event.connection() {
-            None => self.broadcast(event.bytes(), urgent).await,
+        let only = match event.connection() {
+            None => None,
             Some(connection) => match self.link.slot_of(connection) {
-                Some(slot) => self.send_to(slot, event.bytes(), urgent).await,
+                Some(slot) => Some(slot),
                 None => {
                     debug!("reply to a session that is gone, dropped");
                     return Ok(());
                 }
             },
         };
-        r.map_err(|e| {
-            warn!("MessageSink::send failed: {:?}", e);
-        })
+        self.send_to(only, LinkTable::<K, N>::data_kind(), event.bytes(), urgent)
+            .await
+            .map_err(|e| {
+                warn!("MessageSink::send failed: {:?}", e);
+            })
     }
 }
 
@@ -672,14 +737,29 @@ async fn process_request<
         return;
     }
     let len = reply.len();
-    if let Err(SendError::TooBig) = sink.send_to(slot, reply, false).await {
+    if let Err(SendError::TooBig) = sink
+        .send_to(
+            Some(slot),
+            LinkTable::<Tx::Key, N>::data_kind(),
+            reply,
+            false,
+        )
+        .await
+    {
         warn!(
             "reply of {} bytes is over the link's limit of {}, answering with an error",
             len,
             sink.link.agreed_max_message_len(slot)
         );
         if let Some(error) = crate::over_limit_reply(request, scratch) {
-            _ = sink.send_to(slot, error, false).await;
+            _ = sink
+                .send_to(
+                    Some(slot),
+                    LinkTable::<Tx::Key, N>::data_kind(),
+                    error,
+                    false,
+                )
+                .await;
         }
     }
 }

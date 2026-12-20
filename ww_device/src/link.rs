@@ -15,6 +15,8 @@
 //! [LinkTable] is the same for a medium several hosts share (a bus, UDP): a session per sender, each with its own
 //! [ConnectionId], so that replies go only to the host that asked (TR-28). [DeviceLink] is its table of one.
 
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
 use core::time::Duration;
 
 use ww_link::{
@@ -510,14 +512,9 @@ impl<K> Session<K> {
         if self.phase != Phase::Up {
             return None;
         }
-        [
-            self.last_rx_at.map(|t| t + config.peer_timeout),
-            self.unflushed_since.map(|t| t + config.accumulation_time),
-            self.next_ping_at,
-        ]
-        .into_iter()
-        .flatten()
-        .min()
+        let peer_timeout = self.last_rx_at.map(|t| t + config.peer_timeout);
+        let flush = self.unflushed_since.map(|t| t + config.accumulation_time);
+        earliest(earliest(peer_timeout, flush), self.next_ping_at)
     }
 
     fn poll_transmit<'s>(
@@ -692,6 +689,41 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         }
     }
 
+    /// [new](Self::new) in place: builds the table in `slot` (a `static`'s `MaybeUninit`, a `StaticCell`'s
+    /// `uninit()`), each session written where it stays, never on the stack on the way (TR-28).
+    pub fn init<'s>(
+        slot: &'s mut MaybeUninit<Self>,
+        config: LinkConfig<'a>,
+        max_message_len: usize,
+    ) -> &'s mut Self {
+        const { assert!(N > 0, "a link table holds at least one session") };
+        // every field is written below: a new one fails to compile here until it is
+        let _ = |s: Self| {
+            let LinkTable {
+                config: _,
+                max_message_len: _,
+                transport_up: _,
+                next_connection: _,
+                sessions: _,
+            } = s;
+        };
+        let at = slot.as_mut_ptr();
+        // SAFETY: every field written in place, each through its own pointer; an array of `N` items is `N` items one
+        // after the other
+        unsafe {
+            addr_of_mut!((*at).config).write(config);
+            addr_of_mut!((*at).max_message_len)
+                .write(max_message_len.min(u32::MAX as usize) as u32);
+            addr_of_mut!((*at).transport_up).write(false);
+            addr_of_mut!((*at).next_connection).write(0);
+            let sessions = addr_of_mut!((*at).sessions).cast::<Session<K>>();
+            for i in 0..N {
+                sessions.add(i).write(Session::new());
+            }
+            slot.assume_init_mut()
+        }
+    }
+
     /// A table of `N2` sessions with this one's config and message limit, its sessions left behind.
     pub(crate) fn with_sessions<const N2: usize>(self) -> LinkTable<'a, K, N2> {
         LinkTable::new(self.config, self.max_message_len as usize)
@@ -823,35 +855,35 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// The slot for a message from `key`, see the [type docs](Self).
     fn slot_for(&mut self, key: K, starts_session: bool) -> Option<usize> {
-        if let Some(slot) = self.sessions.iter().position(|s| s.key == Some(key)) {
-            return Some(slot);
+        // one pass, a plain loop: iterator chains over the table cost 300 bytes of flash on Cortex-M0+ (TR-28)
+        let mut free = None;
+        let mut idle: Option<(usize, Option<Instant>)> = None;
+        let mut up: Option<(usize, Option<Instant>)> = None;
+        for (slot, s) in self.sessions.iter().enumerate() {
+            let oldest = match s.key {
+                Some(k) if k == key => return Some(slot),
+                None => {
+                    free = free.or(Some(slot));
+                    continue;
+                }
+                Some(_) if !starts_session => continue,
+                Some(_) if s.is_up() => &mut up,
+                // a straggler of an evicted host must not take the slot of a host in link setup
+                Some(_) if s.pending.is_empty() => &mut idle,
+                Some(_) => continue,
+            };
+            if oldest.is_none_or(|(_, at)| s.last_rx_at < at) {
+                *oldest = Some((slot, s.last_rx_at));
+            }
         }
-        // a free slot first, else for a hello the idle one heard from longest ago: a straggler of an evicted host
-        // must not take the slot of a host in link setup
-        let idle = self
-            .sessions
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| {
-                s.key.is_none() || (starts_session && !s.is_up() && s.pending.is_empty())
-            })
-            .min_by_key(|(_, s)| (s.key.is_some(), s.last_rx_at))
-            .map(|(slot, _)| slot);
-        let slot = match idle {
-            Some(slot) => slot,
-            None if starts_session => {
-                let slot = self
-                    .sessions
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, s)| s.is_up())
-                    .min_by_key(|(_, s)| s.last_rx_at)
-                    .map(|(slot, _)| slot)?;
+        let slot = match (free, idle, up) {
+            (Some(slot), _, _) | (None, Some((slot, _)), _) => slot,
+            (None, None, Some((slot, _))) => {
                 warn!("every session is taken, the one heard from longest ago goes down");
                 self.sessions[slot].go_idle(DownReason::Evicted);
                 slot
             }
-            None => {
+            (None, None, None) => {
                 debug!("message from a new sender while every session is taken, dropping");
                 return None;
             }
@@ -880,8 +912,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     pub fn poll_timeout(&self) -> Option<Instant> {
         self.sessions
             .iter()
-            .filter_map(|s| s.poll_timeout(&self.config))
-            .min()
+            .fold(None, |at, s| earliest(at, s.poll_timeout(&self.config)))
     }
 
     /// Next control message to write into the framer for the session in the returned slot, encoded into `scratch`,
@@ -1115,6 +1146,15 @@ impl<'a> DeviceLink<'a> {
     /// Disconnect is sent on the next [Self::poll_transmit].
     pub fn disconnect(&mut self, reason: DisconnectReason) {
         self.0.disconnect(reason)
+    }
+}
+
+/// The earlier of two instants, either one when the other is None. A plain match: an array of them chained through
+/// `flatten().min()` took a 208-byte frame on Cortex-M0+ (TR-28).
+fn earliest(a: Option<Instant>, b: Option<Instant>) -> Option<Instant> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
     }
 }
 

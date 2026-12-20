@@ -111,6 +111,16 @@ impl CallContext {
         self
     }
 
+    /// This connection's context for one of its requests: the request's own `seq` and `priority`, the rest as is.
+    /// Generated servers call it with the origin they are given.
+    pub fn for_request(&self, seq: u32, priority: Priority) -> Self {
+        Self {
+            seq,
+            priority,
+            ..*self
+        }
+    }
+
     /// The call as a trusted mount forwarder says `peer` asked for it (SRV-79): [peer](Self::peer) and
     /// [forwarded](Self::forwarded).
     pub const fn forwarded_for(mut self, peer: Peer) -> Self {

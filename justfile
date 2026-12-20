@@ -255,6 +255,7 @@ check-examples-mcu-qemu:
     @cargo check
     @cargo check --features flash-async
     @cargo check --features media
+    @cargo check --features media-hosts
     @cargo check --features streams
     @cargo check --features framer-keyed
 

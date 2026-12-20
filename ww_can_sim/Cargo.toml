@@ -18,6 +18,7 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "ti
 [dev-dependencies]
 book_outputs.workspace = true
 ww_framer.workspace = true
+ww_link.workspace = true
 
 [lints]
 workspace = true

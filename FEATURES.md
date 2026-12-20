@@ -1578,7 +1578,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   message flushes the staged frame, and USB and UDP keep their bytes and order. On a Cortex-M0+ at `fw-z`, the
   flash budget's floor grows by 8 B (sync and `use_async`), and the `main` and `serve` stack frames of
   `qemu-media-one` stay as they were. Pointers:
-  [the framer on CAN](docs/nomicon/framer_can.md), `ww_device` `tests::can`, `ww_framer` `can`.
+  [the framer on CAN](docs/nomicon/framer_can.md), `ww_device` `tests::can`, `ww_framer` `can`, `ww_can_sim`
+  `layout` tests.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
 - 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
@@ -1602,8 +1603,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   tests of the bus link (TR-28), TR-6 and Chorus without hardware: arbitration by ID, frame times with stuff bits on
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
   recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
-  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` has the bus link's
-  planned ID layout). Not simulated: remote frames, sample points, classic nodes on an FD bus.
+  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
+  `CanId` and `CanFraming`). Not simulated: remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
   no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
   per bus, with replies unicast to the requester.

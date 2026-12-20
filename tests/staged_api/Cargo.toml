@@ -20,7 +20,7 @@ std = ["ww_si/std"]
 
 [dependencies]
 ww_api.workspace = true
-ww_si = { workspace = true, features = ["electrical"] }
+ww_si = { workspace = true, features = ["dimensionless", "electrical", "time"] }
 
 [lints]
 workspace = true

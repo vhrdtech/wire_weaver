@@ -5,4 +5,5 @@ pub(crate) mod property;
 pub(crate) mod scaffold;
 pub mod serve_trait;
 pub(crate) mod shared;
+pub(crate) mod staged;
 pub(crate) mod stream;

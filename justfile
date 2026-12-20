@@ -258,6 +258,7 @@ check-examples-mcu-qemu:
     @cargo check --features media-hosts
     @cargo check --features streams
     @cargo check --features framer-keyed
+    @cargo check --features timed
 
 [working-directory('examples_mcu/nucleo_h743zi2')]
 check-examples-mcu-nucleo-h743zi2:
@@ -379,6 +380,7 @@ book-budgets:
     just dispatch-budget > docs/generated/measured/dispatch.txt
     just detail-budget > docs/generated/measured/detail.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
+    just staged-budget > docs/generated/measured/staged.txt
     just units-budget > docs/generated/measured/units_fw_z.txt
     just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
     just units-elf > docs/generated/measured/units_elf.txt
@@ -479,6 +481,12 @@ dispatch-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 detail-budget *args:
     cargo run -q --release -- --detail {{ args }}
+
+# Staged properties, a commit and requests at a shared time (API-66) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the
+# instructions and stack of each step through the link, under QEMU; `--qemu-host HOST` runs QEMU there
+[working-directory('examples_mcu/fw_budget')]
+staged-budget *args:
+    cargo run -q --release -- --staged {{ args }}
 
 # Zero-cost check (TEST-34): API bundle digests and firmware section hashes (every examples_mcu board, `fw-z` and
 # `fw-3`) of BASE_DIR, a checkout the caller made, and of this tree, compared; `--boards B1,B2` or `none` builds fewer

@@ -32,6 +32,9 @@ streams = [
 ]
 # qemu-framer-slots with three senders keyed by (source, priority) instead of one (TR-26)
 framer-keyed = []
+# requests at a shared time (API-66): qemu-staged needs them, qemu-flash-staged-link is weighed with and without; the
+# flash and dispatch budgets build without them, as a firmware with no shared clock does
+timed = ["ww_device/timed"]
 
 [dependencies]
 cortex-m = "0.7"
@@ -62,6 +65,8 @@ ww_keyed = { git = "https://github.com/vhrdtech/ww_base", default-features = fal
 # qemu-mount-module (SRV-81): a mount slot served by a module in the firmware's process
 ww_device = { path = "../../ww_device" }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
+# the server of qemu-staged and qemu-flash-staged-link (API-66)
+staged_api = { path = "../../tests/staged_api", default-features = false }
 # qemu-mount-module's parent table of its own traits (SRV-82), as its generated has_global_trait has it
 ww_global = { git = "https://github.com/vhrdtech/ww_base", default-features = false }
 
@@ -459,6 +464,36 @@ bench = false
 [[bin]]
 name = "qemu-detail-typed"
 path = "src/bin/detail_typed.rs"
+test = false
+doctest = false
+bench = false
+
+# staged properties and a commit at a shared time (API-66): `fw_budget --staged` (`just staged-budget`)
+[[bin]]
+name = "qemu-staged"
+path = "src/bin/staged.rs"
+required-features = ["timed"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-staged-link"
+path = "src/bin/flash_staged_link.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-staged8"
+path = "src/bin/flash_staged8.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-staged16"
+path = "src/bin/flash_staged16.rs"
 test = false
 doctest = false
 bench = false

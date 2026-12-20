@@ -119,6 +119,8 @@ fn write_err(
         D::StreamStoreFailed => ErrorKind::StreamStoreFailed,
         D::Overloaded => ErrorKind::Overloaded,
         D::Unavailable => ErrorKind::Unavailable,
+        D::ClockNotLocked => ErrorKind::ClockNotLocked,
+        D::AtQueueFull => ErrorKind::AtQueueFull,
         // written with its payload by `common_error`, never through here; nor is a kind of a newer version
         D::Common | D::Unknown(_) => ErrorKind::OperationNotSupported,
         // a host server's own answers (SRV-47), never a dispatcher's

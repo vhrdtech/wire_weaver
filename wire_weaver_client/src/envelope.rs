@@ -784,6 +784,8 @@ pub fn request_variant(kind: &RequestKind) -> &'static str {
         RequestKind::SinkWrite { .. } => "SinkWrite",
         RequestKind::SinkWriteUnits { .. } => "SinkWriteUnits",
         RequestKind::Cancel { .. } => "Cancel",
+        RequestKind::Commit => "Commit",
+        RequestKind::At { .. } => "At",
         RequestKind::Unknown(_) => "Unknown",
     }
 }
@@ -797,6 +799,7 @@ pub fn event_variant(kind: &EventKind) -> &'static str {
         EventKind::StreamSideband { .. } => "StreamSideband",
         EventKind::StreamItem { .. } => "StreamItem",
         EventKind::PropertyUpdate { .. } => "PropertyUpdate",
+        EventKind::Queued { .. } => "Queued",
     }
 }
 

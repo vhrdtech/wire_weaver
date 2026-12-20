@@ -425,12 +425,13 @@ async fn pass_on<C: Connect>(
             continue;
         };
         let seq = seq.0;
-        // stream data under a request's seq (introspection) comes before its answer
+        // stream data under a request's seq (introspection) and a timed request's `Queued` come before its answer
         let last = !matches!(
             result,
             Ok(EventKind::StreamData { .. }
                 | EventKind::StreamItem { .. }
-                | EventKind::PropertyUpdate { .. })
+                | EventKind::PropertyUpdate { .. }
+                | EventKind::Queued { .. })
         );
         if seq == 0
             && let Ok(EventKind::StreamSideband {

@@ -41,7 +41,12 @@ pub enum Unplaced {
 /// harmless.
 pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
     let req = Request::from_ww_bytes(request).map_err(|_| Unplaced::Unreadable)?;
-    let (access, multi, payload) = match &req.kind {
+    // a timed request is what it does when its time comes
+    let timed = match &req.kind {
+        RequestKind::At { kind, .. } => Some(kind.read().map_err(|_| Unplaced::Unreadable)?),
+        _ => None,
+    };
+    let (access, multi, payload) = match timed.as_ref().unwrap_or(&req.kind) {
         RequestKind::Call { args } => (Access::Call, false, Some((PayloadKind::Args, args.0))),
         RequestKind::MultiCall { .. } => (Access::Call, true, None),
         RequestKind::Write { data } => (Access::Write, false, Some((PayloadKind::Value, data.0))),
@@ -56,8 +61,13 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
         }
         RequestKind::StreamSideband { .. } => (Access::Stream, false, None),
         RequestKind::Observe { .. } => (Access::Observe, false, None),
+        // writes whatever was staged at or under the path
+        RequestKind::Commit => (Access::Write, true, None),
         RequestKind::Introspect => (Access::Introspect, false, None),
-        RequestKind::Cancel { .. } | RequestKind::Unknown(_) => return Err(Unplaced::NoResource),
+        // an `At` in an `At` is refused by every server
+        RequestKind::Cancel { .. } | RequestKind::At { .. } | RequestKind::Unknown(_) => {
+            return Err(Unplaced::NoResource);
+        }
     };
     let ids = |p: &RefVec<'_, ResourceIndex>| {
         p.iter()
@@ -150,6 +160,29 @@ mod tests {
             },
             Access::Write,
             Some((PayloadKind::Item, &[5, 6])),
+        );
+    }
+
+    /// Who decides on a request sees what a timed one does, not that it is timed.
+    #[test]
+    fn a_timed_request_is_placed_as_its_kind() {
+        let timed = |kind| RequestKindOwned::At {
+            t: crate::timed::AT_ONCE,
+            kind: Box::new(kind),
+        };
+        let write = || RequestKindOwned::Write {
+            data: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(vec![9]),
+        };
+        let plain = request(&[2, 1], write());
+        let at = request(&[2, 1], timed(write()));
+        assert_eq!(target(&at), target(&plain));
+        assert_eq!(
+            target(&request(&[2], timed(RequestKindOwned::Commit))).map(|t| (t.access, t.multi)),
+            Ok((Access::Write, true))
+        );
+        assert_eq!(
+            target(&request(&[2], timed(timed(write())))),
+            Err(Unplaced::NoResource)
         );
     }
 

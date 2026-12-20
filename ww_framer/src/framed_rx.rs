@@ -77,7 +77,8 @@ pub struct FramedRxState<U, R = (), K = (), const N: usize = 1> {
 /// One sender's state, see [FramedRx#senders].
 #[derive(Copy, Clone)]
 struct Slot<U, R, K> {
-    key: K,
+    /// None until a frame takes the slot.
+    key: Option<K>,
     message: State<U>,
     /// The sender's prefix state, e.g. its frame counter.
     rx: R,
@@ -121,8 +122,9 @@ impl<U: Copy, R, K, const N: usize> FramedRxState<U, R, K, N> {
         self.staging_end
     }
 
-    /// The key of the frame being processed, the one [FramedRx::keyed_message] returns.
-    pub fn current_key(&self) -> K
+    /// The key of the frame being processed, the one [FramedRx::keyed_message] returns. None before the first
+    /// frame.
+    pub fn current_key(&self) -> Option<K>
     where
         K: Copy,
     {
@@ -221,15 +223,8 @@ impl<U: Copy> State<U> {
     }
 }
 
-impl<
-    'i,
-    H: Head,
-    C: Checksum,
-    T: Tail,
-    P: FramePrefix,
-    K: Copy + PartialEq + Default,
-    const N: usize,
-> FramedRx<'i, H, C, T, P, K, N>
+impl<'i, H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq, const N: usize>
+    FramedRx<'i, H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
 {
@@ -274,7 +269,7 @@ where
                 staging_end: base,
                 slot_len,
                 slots: [Slot {
-                    key: K::default(),
+                    key: None,
                     message: State::Gap,
                     rx: P::Rx::default(),
                 }; N],
@@ -341,6 +336,23 @@ where
         true
     }
 
+    /// `key`'s sender started a new session (e.g., its link hello): drop its message being assembled and take its
+    /// next frame's prefix as the reference, whatever its counter and epoch. Other senders' messages and references
+    /// are kept; on a medium of one sender it is [Self::reset]. Call between frames.
+    pub fn restart(&mut self, key: K) {
+        let Some(pos) = self.position(key) else {
+            return;
+        };
+        let at = self.st.order[pos] as usize;
+        let slot = &mut self.st.slots[at];
+        slot.message = State::Gap;
+        P::resync(&mut slot.rx);
+        if at == self.st.cur() {
+            // what is left staged of its frame before goes too
+            self.compact();
+        }
+    }
+
     /// What was found in frame prefixes so far, summed over every slot, all zeros without a prefix.
     pub fn prefix_stats(&self) -> PrefixStats {
         self.st.prefix_stats::<P>()
@@ -354,7 +366,7 @@ where
     /// Position in `order` of the most recently heard slot of `key`.
     #[inline(always)]
     fn position(&self, key: K) -> Option<usize> {
-        (0..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == key)
+        (0..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == Some(key))
     }
 
     /// Make `key`'s slot the one of the frame being processed, taking one when it has none (see
@@ -362,14 +374,15 @@ where
     #[inline(always)]
     fn select(&mut self, key: K) -> bool {
         let cur = self.st.cur();
-        if self.st.slots[cur].key == key {
+        if self.st.slots[cur].key == Some(key) {
             return false;
         }
         // a message of the frame before that was not taken out is dropped with that frame
         if let State::Ready { .. } = self.st.slots[cur].message {
             self.st.slots[cur].message = State::Gap;
         }
-        let pos = match (1..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == key) {
+        let pos = match (1..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == Some(key))
+        {
             Some(pos) => pos,
             None => {
                 let pos = (0..N)
@@ -385,7 +398,7 @@ where
                 if matches!(slot.message, State::Assembling { .. }) {
                     self.st.stats.evicted = self.st.stats.evicted.wrapping_add(1);
                 }
-                slot.key = key;
+                slot.key = Some(key);
                 slot.message = State::Gap;
                 P::resync(&mut slot.rx);
                 pos
@@ -439,7 +452,10 @@ where
     /// [Self::message] is None) before staging the next one.
     ///
     /// Returns Err(()) if there is not enough space.
-    pub fn stage(&mut self, frame: &[u8]) -> Result<FrameReport, ()> {
+    pub fn stage(&mut self, frame: &[u8]) -> Result<FrameReport, ()>
+    where
+        K: Default,
+    {
         self.stage_keyed(K::default(), frame)
     }
 
@@ -479,7 +495,10 @@ where
     /// [Self::stage] does.
     ///
     /// Returns Err(()) if `len` is more than was available.
-    pub fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()> {
+    pub fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()>
+    where
+        K: Default,
+    {
         self.commit_staged_keyed(K::default(), len)
     }
 
@@ -565,7 +584,7 @@ where
 
     /// Same as [Self::message], with the key of the sender it came from.
     pub fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
-        let key = self.st.current_key();
+        let key = self.st.current_key()?;
         self.message()
             .map(|(user_kind, message)| (key, user_kind, message))
     }
@@ -813,6 +832,8 @@ where
             return Err(());
         }
         let slot = &mut self.st.slots[0];
+        // the carry is the unkeyed sender's: its frames go on in this slot, not in one taken afresh
+        slot.key = Some(K::default());
         if let Some((user_kind, total, bytes)) = carry.partial {
             self.assembly_buf[..assembled].copy_from_slice(bytes);
             slot.message = State::Assembling {
@@ -842,8 +863,8 @@ enum Step {
     NeedMoreData,
 }
 
-impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default, const N: usize>
-    FrameReader for FramedRx<'_, H, C, T, P, K, N>
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq, const N: usize> FrameReader
+    for FramedRx<'_, H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
 {
@@ -866,11 +887,6 @@ where
     }
 
     #[inline(always)]
-    fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()> {
-        FramedRx::commit_staged(self, len)
-    }
-
-    #[inline(always)]
     fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
         FramedRx::commit_staged_keyed(self, key, len)
     }
@@ -888,6 +904,11 @@ where
     #[inline(always)]
     fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
         FramedRx::keyed_message(self)
+    }
+
+    #[inline(always)]
+    fn restart(&mut self, key: K) {
+        FramedRx::restart(self, key);
     }
 
     #[inline(always)]

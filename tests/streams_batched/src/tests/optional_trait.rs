@@ -27,14 +27,15 @@ mod cfg_server {
     impl TestProcessEventsAsync for CfgServer {
         type Medium = ();
 
-        async fn process_request_bytes<'a>(
+        async fn process_request_from<'a>(
             &mut self,
+            origin: &wire_weaver::CallContext,
             bytes: &[u8],
             scratch: &'a mut [u8],
             out: &mut impl EventOut,
             medium: (),
         ) -> Result<&'a [u8], ShrinkWrapError> {
-            self.process_request_bytes(bytes, scratch, out, medium)
+            self.process_request_from(origin, bytes, scratch, out, medium)
                 .await
         }
 
@@ -71,14 +72,15 @@ mod lean_server {
     impl TestProcessEventsAsync for LeanServer {
         type Medium = ();
 
-        async fn process_request_bytes<'a>(
+        async fn process_request_from<'a>(
             &mut self,
+            origin: &wire_weaver::CallContext,
             bytes: &[u8],
             scratch: &'a mut [u8],
             out: &mut impl EventOut,
             medium: (),
         ) -> Result<&'a [u8], ShrinkWrapError> {
-            self.process_request_bytes(bytes, scratch, out, medium)
+            self.process_request_from(origin, bytes, scratch, out, medium)
                 .await
         }
     }

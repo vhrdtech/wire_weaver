@@ -264,12 +264,13 @@ pub fn gen_serve_trait(
 
             async fn process_bytes<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
                 medium: #medium,
                 data: &[u8],
                 scratch: &'a mut [u8],
             ) -> Result<&'a [u8], wire_weaver::shrink_wrap::Error> {
-                self.process_request_bytes(data, scratch, out, medium).await
+                self.process_request_from(origin, data, scratch, out, medium).await
             }
 
             fn version(&self) -> wire_weaver::ww_version::FullVersion<'_> {

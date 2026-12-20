@@ -4,6 +4,7 @@
 
 ### Features
 
+- A mount forwarder's replies carry the caller's connection in their `Route` (TR-28).
 - `batch` module, `Pumps::add_batched`, `add_positioned_batched`, `Serves::batch_limits`: batched streams served from a local trait (CLT-89).
 - `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
 - `sink` module, `ServesSinks`, `Pumps::sink`, `start_sink`: a sink session run as a pump, read as an item source (CLT-76).

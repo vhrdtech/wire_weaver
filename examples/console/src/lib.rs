@@ -17,7 +17,7 @@ use wire_weaver::prelude::*;
 use wire_weaver::ww_version::FullVersion;
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
-use ww_device::LinkEvent;
+use ww_device::{LinkEvent, SessionEvent};
 use ww_si::Fixed;
 use ww_si::prefix::One;
 use ww_si::units::Byte;
@@ -140,12 +140,14 @@ impl WireWeaverAsyncApiBackend for Device {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -178,7 +180,9 @@ pub async fn serve(mut device: Device, tx: DeviceTx, rx: DeviceRx, stop: impl Fu
     loop {
         tokio::select! {
             ready = server.wait() => {
-                if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut device).await {
+                if let Some(SessionEvent { event: LinkEvent::Down(_), .. }) =
+                    server.handle(ready, &mut device).await
+                {
                     // nothing more to send until a host opens the stream again
                     device.output.detach();
                 }

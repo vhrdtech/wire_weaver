@@ -21,7 +21,7 @@ use blinky_api::Blinks;
 use embassy_futures::select::{Either, select};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use ww_device::{Clock, LinkConfig, MessageRx, MessageTx, Server};
+use ww_device::{Clock, LinkConfig, MessageRx, MessageTx, Server, SessionKey};
 
 // --8<-- [start:led]
 /// What a board gives the blinky device: one LED.
@@ -122,12 +122,14 @@ impl WireWeaverAsyncApiBackend for Blinky {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -139,8 +141,13 @@ impl WireWeaverAsyncApiBackend for Blinky {
 // --8<-- [start:serve]
 /// Serves `blinky` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware and
 /// the tests. A firmware that never stops passes [core::future::pending].
-pub async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
-    server: &mut Server<'_, Tx, Rx, C>,
+pub async fn serve<
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    const N: usize,
+>(
+    server: &mut Server<'_, Tx, Rx, C, (), N>,
     blinky: &mut Blinky,
     stop: impl Future<Output = ()>,
 ) {

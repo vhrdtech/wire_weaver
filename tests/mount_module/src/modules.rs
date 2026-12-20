@@ -230,12 +230,13 @@ impl wire_weaver::WireWeaverApiBackend for TvModule {
 
     fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.process_request_bytes(data, scratch, out, medium)
+        self.process_request_from(origin, data, scratch, out, medium)
     }
 
     fn version(&self) -> FullVersion<'_> {

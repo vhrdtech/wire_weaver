@@ -35,75 +35,59 @@ It doesn't wait for the link setup retries.
 
 ## Device side
 
-The `udp` feature of `ww_device` is the device end. `ww_device::udp::UdpSink` / `UdpSource` send and receive
-[[datagrams|datagram]] on any `DatagramSocket`, which receives from anyone and sends to an address. `FramedTx` /
-`FramedRx` do the framing on top, as over USB. They run the same [[server]] loop
-([how the device runs a session](../advanced/link_sessions.md#how-the-device-runs-a-session)). The `embassy-net`
-feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket, and `udp_server()` puts it all together:
+The `udp` feature of `ww_device` is the device end. `udp_server()` serves up to `N` hosts on one `DatagramSocket`, a
+socket that receives from anyone and sends to an address, with one [[server]]. `SocketSource` receives every
+[[datagram]] of the socket and keys it by its sender's address. `SocketSink` sends to the host the server answers at
+the moment. `FramedTx` / `FramedRx` do the framing on top, as over USB, with a [[framer]] slot per host. The
+`embassy-net` feature adds `EmbassyNetUdpSocket` on an `embassy-net` UDP socket. A firmware sets the server up with
+`udp_server_init()`, in a `static`: its table of sessions is written where it stays, never copied on the stack.
 
 ```rust
-let socket = UdpSocket::new(stack, rx_meta, rx_buf, tx_meta, tx_buf);
-let socket = EmbassyNetUdpSocket::bind(socket, 9000).unwrap();
-let conn = UDP_CONNECTION.init(UdpConnection::new(socket));
-let mut server = udp_server(link_config, &*conn, 0, EmbassyClock, UDP_BUFFERS.init(UdpBuffers::new()));
-server.run(&mut state).await;
+--8<-- "examples_mcu/rp2/src/bin/ww_udp_ncm.rs:udp_server"
 ```
 
 ### Several hosts on one port
 
-UDP itself has no [[connections|connection]], so the device tells hosts (peers) apart by their address. It serves
-each host from a slot of a `UdpPeers<Socket, PEERS>`: one socket for up to `PEERS` hosts, a number chosen at build
-time. `UdpConnection` is the table for one host. Each slot has its own `UdpSink` / `UdpSource`, a [[framer]] for
-each direction and a [[server]]. Each host therefore has a link of its own, with its own pings, peer timeout and `LinkEvent`s.
+UDP itself has no [[connections|connection]], so the device tells hosts ([[peers|peer]]) apart by their address. The
+server keeps a [[link session]] per host in a table of `N` sessions, a number chosen at build time
+(`UdpBuffers<MAX_MESSAGE_LEN, N>`). Each session has its own link setup, pings, peer timeout and `LinkEvent`s, and a
+`ConnectionId` new at every hello ([how the device runs a session](../advanced/link_sessions.md#how-the-device-runs-a-session)).
+A call's reply goes to the session that asked, and is dropped when that session is gone. An [[event]] of a
+[[stream]] goes to every session that is up.
 
-The slots are handed out by these rules:
+The sessions are handed out by these rules:
 
-- A host gets a slot when it starts link setup. Its [[datagram]] then has a `Nop` first, or is the
-  [frozen hello](../advanced/link_sessions.md#the-hello), which the host sends alone before anything else.
-- If the slot's server served another host, it reports `LinkEvent::Down(DownReason::Transport)` and starts over. It
-  then handles the datagram that started the new link, so the new host connects without waiting for a retry.
-- The device drops datagrams from a host without a slot.
-- With every slot taken, the host heard from least recently gives its slot up. A host that is gone stops pinging, so
-  it is the first to go. With one slot, any host that starts link setup takes it over, as if another process opened
-  a USB device.
+- A datagram from a host that has a session goes to that session.
+- A datagram from a new host takes a free session.
+- Otherwise only a host's hello gets in, the [frozen hello](../advanced/link_sessions.md#the-hello) that a host sends
+  alone before anything else. It takes the idle session heard from longest ago. With every session up, it takes the
+  one heard from longest ago, which goes down with `LinkEvent::Down(DownReason::Evicted)`. A host that is gone stops
+  pinging, so it is the first to go.
+- The device drops anything else from a new host. A late datagram of an evicted host therefore can't take the session
+  of a host in link setup.
 
-A firmware runs one server per slot for good and waits on all of their `wait()`s in one `select`. It passes the same
-state to every `handle()`, as with [several media](../advanced/link_sessions.md#how-the-device-runs-a-session):
+With one session, any host's hello takes the device over, as if another process opened a USB device. A failed
+receive drops that datagram only, so one host's bad datagram doesn't end the others' sessions. `RECV_ERRORS_MAX`
+failed receives in a row end the [[medium]].
 
-```rust
-static PEERS: StaticCell<UdpPeers<EmbassyNetUdpSocket<'static>, 2>> = StaticCell::new();
-let peers = &*PEERS.init(UdpPeers::new(socket));
-let mut a = udp_server(link_config.clone(), peers, 0, EmbassyClock, BUFFERS_A.init(UdpBuffers::new()));
-let mut b = udp_server(link_config, peers, 1, EmbassyClock, BUFFERS_B.init(UdpBuffers::new()));
-loop {
-    match select(a.wait(), b.wait()).await {
-        Either::First(ready) => _ = a.handle(ready, &mut state).await,
-        Either::Second(ready) => _ = b.handle(ready, &mut state).await,
-    }
-}
-```
-
-In a table of several slots, a slot served for good is up from the start. Its server reports the [[medium]] up
-before any host is heard, and serves the first host whose datagrams reach it. (`UdpConnection` waits for its first
-host.) A host that starts link setup waits in its slot until that slot's server takes it. Hosts that connect at the
-same time therefore don't push each other out.
+### Hosts on a computer
 
 A program on a computer instead takes a connection per host, with its own state, as a WebSocket server accepts
 [[clients|client]]. `wire_weaver_server`'s `UdpListener` (feature `udp`) does it all; see
 [Hosts on UDP](../advanced/service_udp_calloop.md#hosts-on-udp).
 
-To do it by hand, call `peers.accept(&mut buf)`,
-which hands out the slot of each new host and its address. The program makes that slot's server and drops it when its
-link goes down, which frees the slot. With every slot taken, a new host ends the connection heard from least
-recently. It gets the slot from its next hello, once the program dropped that connection.
+To do it by hand, use a `UdpPeers<Socket, PEERS>` (feature `std`): a table of up to `PEERS` hosts on one socket, a
+slot each. Call `peers.accept(&mut buf)`, which hands out the slot of each new host and its address. The program
+serves that slot with a `UdpSource` / `UdpSink` pair and a server of its own, and drops them when its link goes
+down, which frees the slot. With every slot taken, a new host ends the connection heard from least recently. It gets
+the slot from its next hello, once the program dropped that connection.
 
-On a computer the table is a `LockedUdpPeers` (feature `std`). A mutex, held only between awaits, makes it `Sync`, so
-connections run on any thread of a multi-threaded runtime. `OwnedFramedTx::owned` and `OwnedFramedRx::owned` are
-framers that own their buffers. A connection then holds no borrow of the program's memory, and the program can spawn
-it as a task:
+The table is behind a mutex, held only between awaits, so connections run on any thread of a multi-threaded
+runtime. `OwnedFramedTx::owned` and `OwnedFramedRx::owned` are framers that own their buffers. A connection then
+holds no borrow of the program's memory, and the program can spawn it as a task:
 
 ```rust
-let peers = Arc::new(LockedUdpPeers::<_, 8>::new(socket));
+let peers = Arc::new(UdpPeers::<_, 8>::new(socket));
 let mut buf = Box::new([0u8; UDP_MAX_DATAGRAM_LEN]); // received into while no connection does
 loop {
     let (slot, from) = peers.accept(&mut buf).await?;
@@ -133,8 +117,7 @@ let watched = Calloop(RefCell::new(handle.adapt_io(socket.try_clone()?)?));
 let peers = Rc::new(UdpPeers::<_, 8>::new(StdUdpSocket::new(socket, watched)?));
 ```
 
-One slot at a time reads the socket. With one slot, it receives straight into its framer. With several, the slot
-that waits receives into its own framer too. A datagram for another slot goes into the table's shared buffer, and
+One slot at a time reads the socket. The slot that waits receives into its own framer. A datagram for another slot goes into the table's shared buffer, and
 that slot copies it out. Until it does, the table receives nothing more.
 
 A server that doesn't wait therefore holds
@@ -146,26 +129,25 @@ tests, and `tests/host_server` many hosts on one port.
 There is no authentication: anyone who can reach the port can take a slot. Put the device on a trusted network, or
 use a medium with access control.
 
-- No allocation: `UdpBuffers<MAX_MESSAGE_LEN>` holds a slot's reassembly, tx datagram and scratch buffers
-  (`3 * MAX_MESSAGE_LEN + 2 * UDP_MAX_DATAGRAM_LEN` bytes). A table of several slots adds one datagram buffer
-  (`UDP_MAX_DATAGRAM_LEN`) and about 60 bytes per slot.
+- No allocation: `UdpBuffers<MAX_MESSAGE_LEN, N>` holds the reassembly buffer of each of the `N` hosts, a tx
+  datagram and scratch buffers (`(N + 2) * MAX_MESSAGE_LEN + 2 * UDP_MAX_DATAGRAM_LEN` bytes). A `UdpPeers` adds one
+  datagram buffer (`UDP_MAX_DATAGRAM_LEN`) and about 60 bytes per slot.
 - Device datagrams are `UDP_MAX_DATAGRAM_LEN` at most too. The socket's own buffers must fit at least one such
   datagram each way.
 - `server.wait()` is cancel-safe, so a `select` can wait on it together with anything else.
 - `EmbassyNetUdpSocket` gives up on a send after 1 s (`set_send_timeout`), for example when the network interface is
   down. The link then goes down instead of blocking the event loop.
-- `UdpPeers` and `UdpConnection` are not `Send` (no lock, one executor), as with the other `embassy` based media. On
-  `tokio`, run them on a `LocalSet`, or use `LockedUdpPeers`. `wire_weaver_client/src/udp.rs` has a device on
-  `tokio::net::UdpSocket` in its tests.
+- A `udp_server()` borrows its socket and is not `Send`, as with the other `embassy` based media. On `tokio`, run it
+  on a `LocalSet`. `wire_weaver_client/src/udp.rs` has a device on `tokio::net::UdpSocket` in its tests.
 
 ## Simulated UDP in tests
 
 `wire_weaver_client::in_process::udp_device(path)` registers a device that speaks UDP [[datagrams|datagram]]
 without the kernel (TR-21). The host connects with `ClientConfig::in_process_path(path)` and packs messages exactly as
 the `udp` [[transport]] does. It writes a [[frame]] counter and a CRC-32 on every message, in datagrams of at most
-`UDP_MAX_DATAGRAM_LEN`. The device serves the returned `UdpPort` with `UdpConnection`, `UdpSink` and `UdpSource`
-(slot 0), as it would a real socket. Every [[connection]] is a new host address, so a reconnect is a peer takeover,
-as over UDP.
+`UDP_MAX_DATAGRAM_LEN`. The device serves the returned `UdpPort` with `SocketSink` and `SocketSource`, as it would a
+real socket. Every [[connection]] is a new host address, so with one session a reconnect takes the device over, as
+over UDP.
 
 A test on tokio's paused clock (`start_paused`) can't use a real socket. The runtime can't see a datagram that is
 still in the kernel, so the clock can jump past it. On the simulated socket, a datagram is in the device's queue as

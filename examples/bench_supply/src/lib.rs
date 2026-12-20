@@ -318,12 +318,14 @@ impl WireWeaverAsyncApiBackend for Server {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -351,14 +353,15 @@ pub const DEVICE_PATH: &str = "bench-supply";
 impl tests_common::TestProcessEventsAsync for Server {
     type Medium = ();
 
-    async fn process_request_bytes<'a>(
+    async fn process_request_from<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         bytes: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl EventOut,
         medium: (),
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_bytes(bytes, scratch, out, medium)
+        self.process_request_from(origin, bytes, scratch, out, medium)
             .await
     }
 }

@@ -9,7 +9,9 @@ use capture_api::{CaptureError, Edge, StreamActual, StreamConfig};
 use embassy_futures::select::{Either, select};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
+use ww_device::{
+    Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionEvent, SessionKey,
+};
 use ww_si::prefix::{Milli, One};
 use ww_si::units::{Hertz, Sample, Volt};
 use ww_si::{Fixed, Index, Range, Second};
@@ -317,12 +319,14 @@ impl WireWeaverAsyncApiBackend for SimAnalyzer {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -332,8 +336,13 @@ impl WireWeaverAsyncApiBackend for SimAnalyzer {
 
 // --8<-- [start:serve]
 /// Serves `device` on `server` until `stop` resolves.
-pub(crate) async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
-    server: &mut Server<'_, Tx, Rx, C>,
+pub(crate) async fn serve<
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    const N: usize,
+>(
+    server: &mut Server<'_, Tx, Rx, C, (), N>,
     device: &mut SimAnalyzer,
     stop: impl Future<Output = ()>,
 ) {
@@ -347,7 +356,10 @@ pub(crate) async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
         };
         device.now = server.now();
         if !ready.is_due()
-            && let Some(LinkEvent::Down(_)) = server.handle(ready, device).await
+            && let Some(SessionEvent {
+                event: LinkEvent::Down(_),
+                ..
+            }) = server.handle(ready, device).await
         {
             // stop sending; the store keeps the recording for the host's resume
             device.samples_stream.detach();

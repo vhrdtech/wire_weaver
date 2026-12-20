@@ -8,6 +8,7 @@ use core::future::Future;
 use core::marker::PhantomData;
 
 use ww_framer::SlotStats;
+use ww_framer::prefix::FrameCtx;
 use ww_framer::prefix::PrefixStats;
 use ww_framer::traits::{Checksum, FrameReader, FrameWriter, Head, Tail};
 use ww_link::hello::{HELLO_FRAME_MAX, HELLO_LEN};
@@ -26,6 +27,12 @@ pub type RxFramer<'a, F = UsbFraming, K = (), const N: usize = 1> = FramingRx<'a
 /// Message tx half.
 pub trait MessageTx {
     type Error;
+    /// Who messages go to on a medium several hosts share ([LinkTable](crate::link::LinkTable), TR-28): the
+    /// [MessageRx::Key] of the host's session. `()` on a medium with one host.
+    type Key: Copy + PartialEq;
+    /// What is kept per host while messages go to another ([switch_to](Self::switch_to)), the framer's frame
+    /// counter for [FramedTx]. `()` on a medium with one host.
+    type PeerState: Copy + Default;
 
     /// Write a message. Implementations may hold it back until a frame is full or [flush](Self::flush) is called.
     fn write_message(
@@ -47,6 +54,11 @@ pub trait MessageTx {
         self.reset();
     }
 
+    /// Send what follows to `to`, called after [flush](Self::flush): `state` is what this returned when `to` was
+    /// switched away from last, `Default` for a host not sent to before; returns the state of the host switched
+    /// away from. A server of one session never calls it.
+    fn switch_to(&mut self, to: Self::Key, state: Self::PeerState) -> Self::PeerState;
+
     /// Send the device's hello ([Transmit::Hello](crate::link::Transmit::Hello)): in the medium's frozen frame,
     /// alone, outside the framer ([Framing::hello_frame]). By default, for media without a frozen frame yet, as a
     /// [Kind::Hello] message, flushed.
@@ -66,6 +78,9 @@ pub trait MessageTx {
 /// holding a borrow from the future.
 pub trait MessageRx {
     type Error;
+    /// The sender of a message on a medium several hosts share (a bus node id, a UDP address), see
+    /// [LinkTable](crate::link::LinkTable). `()` on a medium with one host.
+    type Key: Copy + PartialEq;
 
     /// Wait until [message](Self::message) returns Some.
     ///
@@ -75,8 +90,8 @@ pub trait MessageRx {
     /// An error means the medium went down, [wait_connected](Self::wait_connected) is awaited next.
     fn wait_message(&mut self) -> impl Future<Output = Result<(), Self::Error>>;
 
-    /// Message received by [wait_message](Self::wait_message), if any.
-    fn message(&self) -> Option<(u8, &[u8])>;
+    /// Message received by [wait_message](Self::wait_message), if any, with its sender.
+    fn message(&self) -> Option<(Self::Key, u8, &[u8])>;
 
     /// Done with the current message, next [wait_message](Self::wait_message) moves to the next one.
     fn consume(&mut self);
@@ -97,6 +112,12 @@ pub trait PacketSink {
     /// How messages are packed into this medium's packets, the same as the host uses (e.g., [UsbFraming] or
     /// `UdpFraming` from [ww_link]).
     type Framing: Framing;
+    /// Who packets go to on a medium several hosts share, the [PacketSource::Key] of the host. `()` on a medium
+    /// with one host.
+    type Key: Copy + PartialEq;
+
+    /// Send the next packets to `to` ([MessageTx::switch_to]).
+    fn switch_to(&mut self, to: Self::Key);
 
     /// Write one packet. Should fail eventually if the other side does not read, so that the device
     /// notices a host that is gone without disconnecting.
@@ -111,7 +132,7 @@ pub trait PacketSource {
     /// The sender of a packet on a medium several senders share (CAN: source id and priority class), `()` on a
     /// medium with one sender. The framer reassembles each sender's messages apart, see
     /// [ww_framer::FramedRx#senders].
-    type Key: Copy + PartialEq + Default;
+    type Key: Copy + PartialEq;
 
     /// Largest packet that can be received.
     fn max_packet_len(&self) -> usize;
@@ -225,6 +246,8 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> FramedTx<'_, P, T, F>
 
 impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> MessageTx for FramedTx<'_, P, T, F> {
     type Error = FramedError<P::Error>;
+    type Key = P::Key;
+    type PeerState = FrameCtx;
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
         if self.tap.wants_messages() {
@@ -254,6 +277,14 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> MessageTx for FramedT
 
     fn new_session(&mut self) {
         self.framer.new_session();
+    }
+
+    /// Each host has a frame counter of its own, so that its receiver sees no gap.
+    fn switch_to(&mut self, to: P::Key, state: FrameCtx) -> FrameCtx {
+        let left = self.framer.frame_ctx();
+        self.framer.continue_at(state);
+        self.sink.switch_to(to);
+        left
     }
 
     async fn write_hello(&mut self, hello: &Hello) -> Result<(), Self::Error> {
@@ -300,8 +331,8 @@ pub struct FramedRx<
     max_message_len: usize,
     /// A message is ready and not consumed yet
     ready: bool,
-    /// The ready message is a hello found outside the framer ([Framing::find_hello]): its payload
-    hello: Option<[u8; HELLO_LEN]>,
+    /// The ready message is a hello found outside the framer ([Framing::find_hello]): its sender and payload
+    hello: Option<(P::Key, [u8; HELLO_LEN])>,
     tap: T,
     _buf: PhantomData<&'a mut [u8]>,
 }
@@ -436,6 +467,7 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> Messa
     for FramedRx<'_, P, T, F>
 {
     type Error = RxError<P::Error>;
+    type Key = P::Key;
 
     async fn wait_message(&mut self) -> Result<(), Self::Error> {
         loop {
@@ -471,13 +503,14 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> Messa
             }
             // every packet is checked for a hello before the framer sees it: a host whose framer is of another
             // generation is still understood, and its hello starts a new session, so the framer drops what it held
+            // of that host
             if let Some(hello) = P::Framing::find_hello(&self.framer.staging_buf()[..len]) {
-                self.framer.reset();
+                self.framer.restart(key);
                 let payload = hello.to_bytes();
                 if self.tap.wants_messages() {
                     self.tap.message(Dir::Rx, Kind::Hello as u8, &payload);
                 }
-                self.hello = Some(payload);
+                self.hello = Some((key, payload));
                 self.ready = true;
                 return Ok(());
             }
@@ -486,10 +519,10 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> Messa
         }
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
+    fn message(&self) -> Option<(P::Key, u8, &[u8])> {
         match (&self.hello, self.ready) {
-            (Some(hello), true) => Some((Kind::Hello as u8, hello)),
-            (None, true) => self.framer.message(),
+            (Some((key, hello)), true) => Some((*key, Kind::Hello as u8, hello)),
+            (None, true) => self.framer.keyed_message(),
             _ => None,
         }
     }
@@ -596,6 +629,8 @@ impl<S: StreamSink, H: Head<UserKind = u8>, C: Checksum, T: Tail> MessageTx
     for StreamTx<'_, S, H, C, T>
 {
     type Error = FramedError<S::Error>;
+    type Key = ();
+    type PeerState = ();
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
         loop {
@@ -623,6 +658,8 @@ impl<S: StreamSink, H: Head<UserKind = u8>, C: Checksum, T: Tail> MessageTx
     fn new_session(&mut self) {
         self.framer.new_session();
     }
+
+    fn switch_to(&mut self, _to: (), _state: ()) {}
 
     /// In the stream's frozen frame ([ww_link::hello::rtt]), after what the framer holds, outside it.
     async fn write_hello(&mut self, hello: &Hello) -> Result<(), Self::Error> {
@@ -683,6 +720,7 @@ impl<S: StreamSource, H: Head<UserKind = u8>, C: Checksum, T: Tail> MessageRx
     for StreamRx<'_, S, H, C, T>
 {
     type Error = RxError<S::Error>;
+    type Key = ();
 
     async fn wait_message(&mut self) -> Result<(), Self::Error> {
         loop {
@@ -725,10 +763,13 @@ impl<S: StreamSource, H: Head<UserKind = u8>, C: Checksum, T: Tail> MessageRx
         }
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
+    fn message(&self) -> Option<((), u8, &[u8])> {
         match (&self.hello, self.ready) {
-            (Some(hello), true) => Some((Kind::Hello as u8, hello)),
-            (None, true) => self.framer.message(),
+            (Some(hello), true) => Some(((), Kind::Hello as u8, hello)),
+            (None, true) => self
+                .framer
+                .message()
+                .map(|(kind, message)| ((), kind, message)),
             _ => None,
         }
     }

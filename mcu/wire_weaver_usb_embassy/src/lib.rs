@@ -360,6 +360,9 @@ impl<'d, D: Driver<'d>> Receiver<'d, D> {
 impl<'d, D: Driver<'d>> ww_device::PacketSink for Sender<'d, D> {
     type Error = EndpointError;
     type Framing = UsbFraming;
+    type Key = ();
+
+    fn switch_to(&mut self, _to: ()) {}
 
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), Self::Error> {
         defmt::trace!("usb sending packet {}: {:02x}", packet.len(), packet);

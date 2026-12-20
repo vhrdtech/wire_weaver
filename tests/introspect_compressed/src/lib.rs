@@ -62,14 +62,15 @@ mod tests {
             impl tests_common::TestProcessEvents for $server {
                 type Medium = ();
 
-                fn process_request_bytes<'a>(
+                fn process_request_from<'a>(
                     &mut self,
+                    origin: &wire_weaver::CallContext,
                     bytes: &[u8],
                     scratch: &'a mut [u8],
                     out: &mut impl BlockingEventOut,
                     medium: (),
                 ) -> Result<&'a [u8], ShrinkWrapError> {
-                    self.process_request_bytes(bytes, scratch, out, medium)
+                    self.process_request_from(origin, bytes, scratch, out, medium)
                 }
             }
         };
@@ -172,14 +173,15 @@ mod tests {
         impl tests_common::TestProcessEventsAsync for Server {
             type Medium = ();
 
-            async fn process_request_bytes<'a>(
+            async fn process_request_from<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 bytes: &[u8],
                 scratch: &'a mut [u8],
                 out: &mut impl EventOut,
                 medium: (),
             ) -> Result<&'a [u8], ShrinkWrapError> {
-                self.process_request_bytes(bytes, scratch, out, medium)
+                self.process_request_from(origin, bytes, scratch, out, medium)
                     .await
             }
         }
@@ -284,8 +286,9 @@ mod tests {
         .unwrap();
         let mut out = Collect(vec![]);
         let mut scratch = [0u8; 512];
-        let _ = TestProcessEvents::process_request_bytes(
+        let _ = TestProcessEvents::process_request_from(
             &mut server,
+            &wire_weaver::CallContext::new(0),
             &request,
             &mut scratch,
             &mut out,

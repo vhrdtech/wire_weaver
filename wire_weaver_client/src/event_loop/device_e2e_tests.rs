@@ -112,6 +112,8 @@ pub(crate) struct DevSink(pub(crate) mpsc::Sender<Packet>);
 impl ww_device::PacketSink for DevSink {
     type Error = ();
     type Framing = ww_link::UsbFraming;
+    type Key = ();
+    fn switch_to(&mut self, _to: ()) {}
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), ()> {
         self.0.send(packet.to_vec()).await.map_err(|_| ())
     }
@@ -155,6 +157,7 @@ impl WireWeaverAsyncApiBackend for Echo {
 
     async fn process_bytes<'a>(
         &mut self,
+        _origin: &wire_weaver::CallContext,
         _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
@@ -193,6 +196,8 @@ struct PacedSink {
 impl ww_device::PacketSink for PacedSink {
     type Error = ();
     type Framing = ww_link::UsbFraming;
+    type Key = ();
+    fn switch_to(&mut self, _to: ()) {}
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), ()> {
         self.n += 1;
         if self.n.is_multiple_of(self.every) {
@@ -264,9 +269,9 @@ async fn device(
 /// The last client meta a test device saw (only [client_meta_reaches_the_device] sends one).
 static PEER_META: Mutex<Option<ww_device::PeerMeta>> = Mutex::new(None);
 
-pub(crate) async fn serve(
-    tx: impl ww_device::MessageTx,
-    rx: impl ww_device::MessageRx,
+pub(crate) async fn serve<Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
     events_tx: mpsc::UnboundedSender<LinkEvent>,
 ) {
     // a reply as big as the largest request fits, e.g. a loopback echo
@@ -291,9 +296,9 @@ pub(crate) async fn serve(
     loop {
         // user loop: anything else could be selected on here
         let ready = server.wait().await;
-        if let Some(event) = server.handle(ready, &mut backend).await {
+        if let Some(event) = server.handle(ready, &mut backend).await.map(|e| e.event) {
             if event == LinkEvent::Up
-                && let Some(meta) = server.link().peer_meta()
+                && let Some(meta) = server.link().peer_meta(0)
             {
                 *PEER_META.lock().unwrap() = Some(meta.clone());
             }

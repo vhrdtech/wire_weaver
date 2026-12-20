@@ -16,6 +16,8 @@ only-fixed = []
 flash-async = []
 # the qemu-media-* bins: one async server for one or two media, its dispatcher compiled once (SRV-66)
 media = ["flash-async"]
+# the qemu-media-* bins with four hosts keyed by a byte instead of one, the size of a session table (TR-28)
+media-hosts = ["media"]
 # the no-f64 guard (TEST-33) with a 64-bit number type enabled too, as usb_io_fw's firmware has
 guard-u64 = ["ww_si/u64"]
 # counted streams and credit sinks (qemu-counted-stream, qemu-global-paths); the flash and dispatch budgets build

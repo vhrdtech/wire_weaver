@@ -102,6 +102,7 @@ impl WireWeaverAsyncApiBackend for Dev {
 
     async fn process_bytes<'a>(
         &mut self,
+        _origin: &wire_weaver::CallContext,
         _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
@@ -186,7 +187,7 @@ async fn run_device(
     loop {
         tokio::select! {
             ready = server.wait() => {
-                if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut dev).await {
+                if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut dev).await.map(|e| e.event) {
                     return (dev, send);
                 }
             }

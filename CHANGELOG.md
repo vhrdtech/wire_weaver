@@ -15,6 +15,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.
 - `#[chorus_bus]` declares a bus API: roles, groups and sync points, held to append-only by the checker (CBUS-1). See `wire_weaver_derive`, `wire_weaver_evolution`.
 - `ww_can_sim` simulates a CAN and CAN FD bus with its faults for tests on the paused clock (TR-29).
+- Several hosts share one medium, each with its own link session; replies go to the caller (TR-28). See `ww_device`, `ww_framer`.
+- Replies carry the caller's connection in a `Route`; `process_bytes` takes the call's origin (TR-28). See `wire_weaver`, `ww_device`.
 
 ## [0.12.0] - 2026-12-20
 

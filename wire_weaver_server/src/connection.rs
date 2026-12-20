@@ -431,7 +431,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     /// Take in the message the medium has: a request joins the queue, a link message is acted on.
     async fn on_message(&mut self, now: ww_device::Instant) {
         let (mut loopback, mut cancel) = (None, None);
-        if let Some((kind, message)) = self.rx.message() {
+        if let Some((_, kind, message)) = self.rx.message() {
             match self.link.handle_message(now, kind, message) {
                 Some(Received::Data(request)) => match Queued::read(
                     reroute(self.checks.routes.as_ref(), request, &mut self.rerouted),

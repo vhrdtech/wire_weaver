@@ -55,6 +55,14 @@ impl Role {
             Role::Device => b'D',
         }
     }
+
+    const fn from_byte(b: u8) -> Option<Self> {
+        match b {
+            b'H' => Some(Role::Host),
+            b'D' => Some(Role::Device),
+            _ => None,
+        }
+    }
 }
 
 /// One generation byte per foundation layer of a link. Each counts only breaks of its layer's bytes: an addition
@@ -193,6 +201,15 @@ impl Hello {
         b
     }
 
+    /// The role a hello payload names, read from its magic and role bytes alone; None when they are not a hello's.
+    /// Cheaper than [from_bytes](Self::from_bytes) where only the sender's side matters.
+    pub const fn role_of(b: &[u8]) -> Option<Role> {
+        match b {
+            [m0, m1, role, ..] if *m0 == MAGIC[0] && *m1 == MAGIC[1] => Role::from_byte(*role),
+            _ => None,
+        }
+    }
+
     /// Reads a hello payload; bytes after it are ignored.
     pub fn from_bytes(b: &[u8]) -> Result<Self, HelloError> {
         if b.len() < 4 {
@@ -205,10 +222,8 @@ impl Hello {
         if b[0..2] != MAGIC {
             return Err(HelloError::BadMagic);
         }
-        let role = match b[2] {
-            b'H' => Role::Host,
-            b'D' => Role::Device,
-            other => return Err(HelloError::BadRole(other)),
+        let Some(role) = Role::from_byte(b[2]) else {
+            return Err(HelloError::BadRole(b[2]));
         };
         let n = b[3];
         if n < GENERATION_COUNT {
@@ -545,6 +560,24 @@ mod tests {
     use crate::{FramingTx, Kind, RttChecksum, RttHead, RttTail, UsbFraming};
 
     const HOST: Hello = Hello::new(Role::Host, 1, 0x0102_0304_0506_0708);
+
+    #[test]
+    fn role_of_reads_the_header_alone() {
+        let host = HOST.to_bytes();
+        assert_eq!(Hello::role_of(&host), Some(Role::Host));
+        assert_eq!(
+            Hello::role_of(&host[..3]),
+            Some(Role::Host),
+            "cut after the role"
+        );
+        let device = Hello::new(Role::Device, 1, 7).to_bytes();
+        assert_eq!(Hello::role_of(&device), Some(Role::Device));
+        assert_eq!(Hello::role_of(&host[..2]), None, "no role byte");
+        assert_eq!(Hello::role_of(&[0, 0, b'H']), None, "bad magic");
+        let mut other = host;
+        other[2] = b'X';
+        assert_eq!(Hello::role_of(&other), None, "unknown role");
+    }
 
     #[test]
     fn generations_display() {

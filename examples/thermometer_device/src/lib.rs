@@ -24,7 +24,7 @@ use embassy_futures::select::{Either, select};
 use thermometer_api::{Command, Gain, IndicationMode, Mode, Rate, RateError, Sample, Temperature};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use ww_device::{Clock, Instant, LinkConfig, MessageRx, MessageTx, Server};
+use ww_device::{Clock, Instant, LinkConfig, MessageRx, MessageTx, Server, SessionKey};
 use ww_si::prefix::One;
 use ww_si::units::{Hertz, Item, Ratio, Sample as SampleUnit};
 use ww_si::{Fixed, IndexFrom1, Range, Seq};
@@ -433,12 +433,14 @@ impl WireWeaverAsyncApiBackend for Thermometer {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -450,8 +452,13 @@ impl WireWeaverAsyncApiBackend for Thermometer {
 /// Serves `thermometer` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware
 /// and the tests. Between requests it sleeps until its own next deadline: a sample, the end of a triggered
 /// conversion, or an observer due. A firmware that never stops passes [core::future::pending].
-pub async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
-    server: &mut Server<'_, Tx, Rx, C>,
+pub async fn serve<
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    const N: usize,
+>(
+    server: &mut Server<'_, Tx, Rx, C, (), N>,
     thermometer: &mut Thermometer,
     stop: impl Future<Output = ()>,
 ) {

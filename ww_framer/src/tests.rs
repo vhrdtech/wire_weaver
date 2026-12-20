@@ -780,7 +780,7 @@ mod owned {
     }
 
     fn receive(
-        rx: &mut impl FrameReader<UserKind = u8>,
+        rx: &mut impl FrameReader<UserKind = u8, Key = ()>,
         frames: &[Vec<u8>],
     ) -> (Vec<FrameReport>, Vec<(u8, Vec<u8>)>) {
         let mut reports = Vec::new();
@@ -788,7 +788,7 @@ mod owned {
         for frame in frames {
             assert!(rx.free() >= frame.len(), "room for a frame");
             rx.staging_buf()[..frame.len()].copy_from_slice(frame);
-            reports.push(rx.commit_staged(frame.len()).unwrap());
+            reports.push(rx.commit_staged_keyed((), frame.len()).unwrap());
             loop {
                 rx.reassemble();
                 match rx.message() {
@@ -985,6 +985,23 @@ mod keyed {
     }
 
     #[test]
+    fn restart_drops_one_keys_partial_only() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        // the current sender and another one
+        rx.restart(2);
+        rx.restart(9);
+        assert!(feed(&mut rx, 2, &[END_1, 10]).is_empty());
+        assert_eq!(feed(&mut rx, 1, &[END_1, 4]), [(1, 0, vec![1, 2, 3, 4])]);
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        rx.restart(1);
+        assert_eq!(feed(&mut rx, 2, &[END_1, 7]), [(2, 0, vec![4, 5, 6, 7])]);
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
     fn another_key_drops_unprocessed_bytes() {
         let mut buf = [0u8; 2 * 8 + 8];
         let mut rx = KRx::<2>::with_slots(&mut buf, 8);
@@ -1055,6 +1072,31 @@ mod keyed {
         // a third key takes the least recent slot (key 1's): its counter starts over
         assert!(matches!(rx.stage_keyed(3, &a1), Ok(FrameReport::Synced(_))));
         assert!(matches!(rx.stage_keyed(1, &a3), Ok(FrameReport::Synced(_))));
+    }
+
+    /// A sender's address, as a socket gives it: no value stands for "no sender".
+    #[derive(Copy, Clone, Debug, PartialEq)]
+    struct Addr(u8);
+
+    #[test]
+    fn keys_need_no_default() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx =
+            FramedRx::<U2Head, NopChecksum, NopTail, NopPrefix, Addr, 2>::with_slots(&mut buf, 8);
+        rx.reassemble();
+        assert!(rx.keyed_message().is_none(), "no sender before a frame");
+        rx.stage_keyed(Addr(0), &[START_4, 1, 2, 3])
+            .expect("the frame fits");
+        rx.reassemble();
+        rx.stage_keyed(Addr(1), &[FULL_1, 7])
+            .expect("the frame fits");
+        rx.reassemble();
+        assert_eq!(rx.keyed_message(), Some((Addr(1), 0, &[7][..])));
+        rx.stage_keyed(Addr(0), &[END_1, 4])
+            .expect("the frame fits");
+        rx.reassemble();
+        assert_eq!(rx.keyed_message(), Some((Addr(0), 0, &[1, 2, 3, 4][..])));
+        assert_eq!(rx.slot_stats(), SlotStats::default());
     }
 
     #[test]

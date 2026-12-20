@@ -372,4 +372,14 @@ where
     fn new_session(&mut self) {
         Tx::new_session(self);
     }
+
+    #[inline(always)]
+    fn frame_ctx(&mut self) -> FrameCtx {
+        Tx::frame_ctx(self)
+    }
+
+    #[inline(always)]
+    fn continue_at(&mut self, frame: FrameCtx) {
+        Tx::continue_at(self, frame);
+    }
 }

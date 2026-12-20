@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- The guest serves with `process_bytes` and an unknown caller's `CallContext` (TR-28).
 - A guest hands each event of a call to the host as soon as it is written (SRV-66).
 
 ### Features

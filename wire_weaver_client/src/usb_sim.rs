@@ -369,6 +369,9 @@ pub struct Gone;
 impl<F: UsbFramingProtocol> ww_device::PacketSink for UsbSink<F> {
     type Error = Gone;
     type Framing = F;
+    type Key = ();
+
+    fn switch_to(&mut self, _to: ()) {}
 
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), Gone> {
         assert!(

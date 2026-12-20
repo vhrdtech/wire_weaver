@@ -5,7 +5,7 @@ use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32Backfill};
 use wire_weaver::ww_api::mount::MountPresence;
-use wire_weaver::{BlockingEventOut, Context, Priority, SendError};
+use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, resource_path,
@@ -54,7 +54,7 @@ impl BlockingEventOut for Collect {
 
     fn send_reply_bytes_blocking(
         &mut self,
-        _priority: Priority,
+        _route: Route,
         message: &[u8],
     ) -> Result<(), SendError> {
         self.0.push(message.to_vec());

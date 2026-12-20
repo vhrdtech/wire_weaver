@@ -36,7 +36,7 @@
 //!
 //! A device registered with [udp_device] speaks UDP datagrams: the host packs messages into datagrams with the UDP
 //! framer configuration of [ww_link] (frame counter, CRC-32 on every message), exactly as the UDP transport does over
-//! a socket, and the device serves the returned [UdpPort] with `ww_device::udp` ([UdpConnection](ww_device::udp::UdpConnection),
+//! a socket, and the device serves the returned [UdpPort] with `ww_device::udp` ([UdpPeers](ww_device::udp::UdpPeers),
 //! [UdpSink](ww_device::udp::UdpSink), [UdpSource](ww_device::udp::UdpSource)), as it would a real socket. Each
 //! connection is a new host address, so a reconnect is a peer takeover as over UDP. Only the kernel is left out: a
 //! datagram is in the device's queue as soon as it is sent, so tokio's paused clock (`start_paused`) drives the
@@ -196,6 +196,10 @@ pub struct DeviceTx {
 
 impl ww_device::MessageTx for DeviceTx {
     type Error = Disconnected;
+    type Key = ();
+    type PeerState = ();
+
+    fn switch_to(&mut self, _to: (), _state: ()) {}
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Disconnected> {
         let to_host = self.to_host.locked().clone().ok_or(Disconnected)?;
@@ -225,6 +229,7 @@ pub struct DeviceRx {
 
 impl ww_device::MessageRx for DeviceRx {
     type Error = Disconnected;
+    type Key = ();
 
     async fn wait_message(&mut self) -> Result<(), Disconnected> {
         if self.message.is_some() {
@@ -245,10 +250,10 @@ impl ww_device::MessageRx for DeviceRx {
         }
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
+    fn message(&self) -> Option<((), u8, &[u8])> {
         self.message
             .as_ref()
-            .map(|(kind, bytes)| (*kind, bytes.as_slice()))
+            .map(|(kind, bytes)| ((), *kind, bytes.as_slice()))
     }
 
     fn consume(&mut self) {
@@ -389,6 +394,9 @@ pub struct UsbSink<F = UsbFraming> {
 impl<F: UsbFramingProtocol> ww_device::PacketSink for UsbSink<F> {
     type Error = Disconnected;
     type Framing = F;
+    type Key = ();
+
+    fn switch_to(&mut self, _to: ()) {}
 
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), Disconnected> {
         assert!(
@@ -475,6 +483,16 @@ pub fn udp_device(path: &str) -> UdpPort {
 /// Address of a host connected to a [udp_device], a new one for every connection (as a new socket's port is).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UdpAddr(u32);
+
+/// The host's number as an IPv4 address, port 0: a request's peer tells the simulated hosts apart.
+impl ww_device::SessionKey for UdpAddr {
+    fn peer(&self) -> wire_weaver::Peer {
+        wire_weaver::Peer::Addr(core::net::SocketAddr::from((
+            core::net::Ipv4Addr::from(self.0),
+            0,
+        )))
+    }
+}
 
 /// The socket of a simulated UDP device, see [udp_device]. Dropping it unregisters the device.
 pub struct UdpPort {
@@ -1067,13 +1085,12 @@ mod tests {
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         // the medium is not Send (a Cell for the peer, as on embassy), run it on the test's LocalSet
         let dev = tokio::task::spawn_local(async move {
-            use ww_device::udp::{UdpConnection, UdpSink, UdpSource};
-            let conn = UdpConnection::new(port);
+            use ww_device::udp::{SocketSink, SocketSource};
             let mut tx_frame = [0u8; DATAGRAM];
             let mut rx = ww_device::RxBuffer::<DATAGRAM, DEV_MAX_MESSAGE>::new();
             serve(
-                ww_device::FramedTx::new(UdpSink::new(&conn, 0), &mut tx_frame),
-                ww_device::FramedRx::new(UdpSource::new(&conn, 0), rx.assembly_buf(DATAGRAM)),
+                ww_device::FramedTx::new(SocketSink::new(&port), &mut tx_frame),
+                ww_device::FramedRx::new(SocketSource::new(&port), rx.assembly_buf(DATAGRAM)),
                 events_tx,
             )
             .await

@@ -97,6 +97,10 @@ impl<'a, S: Socket> WsTx<'a, S> {
 
 impl<S: Socket> MessageTx for WsTx<'_, S> {
     type Error = WsError<S::Error>;
+    type Key = ();
+    type PeerState = ();
+
+    fn switch_to(&mut self, _to: (), _state: ()) {}
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
         let header = FrameHeader {
@@ -253,6 +257,7 @@ impl<'a, S: Socket> WsRx<'a, S> {
 
 impl<S: Socket> MessageRx for WsRx<'_, S> {
     type Error = WsError<S::Error>;
+    type Key = ();
 
     async fn wait_message(&mut self) -> Result<(), Self::Error> {
         loop {
@@ -298,9 +303,9 @@ impl<S: Socket> MessageRx for WsRx<'_, S> {
         }
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
+    fn message(&self) -> Option<((), u8, &[u8])> {
         let (start, end) = self.message?;
-        Some((self.buf[start], &self.buf[start + 1..end]))
+        Some(((), self.buf[start], &self.buf[start + 1..end]))
     }
 
     fn consume(&mut self) {
@@ -744,7 +749,7 @@ mod tests {
         );
 
         block_on(rx.wait_message()).unwrap();
-        assert_eq!(rx.message(), Some((3, &[1u8, 2, 3][..])));
+        assert_eq!(rx.message(), Some(((), 3, &[1u8, 2, 3][..])));
         rx.consume();
 
         block_on(tx.write_message(5, &[7; 200])).unwrap_err(); // does not fit into tx_buf
@@ -770,7 +775,7 @@ mod tests {
         block_on(rx.wait_connected());
         script.borrow_mut().output.clear();
         block_on(rx.wait_message()).unwrap();
-        let (kind, payload) = rx.message().unwrap();
+        let (_, kind, payload) = rx.message().unwrap();
         assert_eq!((kind, payload), (host[0], &host[1..]));
         assert_eq!(ww_link::hello::ws::find(&host), Some(gen2));
 
@@ -800,7 +805,7 @@ mod tests {
             script.borrow_mut().input.push_back(piece);
             while let Poll::Ready(r) = poll_once(rx.wait_message()) {
                 r.unwrap();
-                let (kind, m) = rx.message().unwrap();
+                let (_, kind, m) = rx.message().unwrap();
                 received.push((kind, m.to_vec()));
                 rx.consume();
             }

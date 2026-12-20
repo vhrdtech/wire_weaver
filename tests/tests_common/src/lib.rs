@@ -109,13 +109,14 @@ impl DeviceApi {
     }
 }
 
-/// Implemented by test servers generated with `use_async = false`, forwards to the generated `process_request_bytes`.
+/// Implemented by test servers generated with `use_async = false`, forwards to the generated `process_request_from`.
 pub trait TestProcessEvents {
     /// `medium = ".."` given to `ww_codegen!`, `()` by default.
     type Medium: Copy + Send + 'static;
 
-    fn process_request_bytes<'a>(
+    fn process_request_from<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         bytes: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl BlockingEventOut,
@@ -123,13 +124,14 @@ pub trait TestProcessEvents {
     ) -> Result<&'a [u8], ShrinkWrapError>;
 }
 
-/// Implemented by test servers generated with `use_async = true`, forwards to the generated `process_request_bytes`.
+/// Implemented by test servers generated with `use_async = true`, forwards to the generated `process_request_from`.
 pub trait TestProcessEventsAsync {
     /// `medium = ".."` given to `ww_codegen!`, `()` by default.
     type Medium: Copy + Send + 'static;
 
-    fn process_request_bytes<'a>(
+    fn process_request_from<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         bytes: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl EventOut,
@@ -210,8 +212,9 @@ impl<A: TestProcessEvents, B: TestProcessEvents<Medium = A::Medium>> TestProcess
 {
     type Medium = A::Medium;
 
-    fn process_request_bytes<'a>(
+    fn process_request_from<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         bytes: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl BlockingEventOut,
@@ -221,14 +224,14 @@ impl<A: TestProcessEvents, B: TestProcessEvents<Medium = A::Medium>> TestProcess
         let mut a_out = Recorder { sent: vec![], out };
         let a_reply = self
             .a
-            .process_request_bytes(bytes, scratch, &mut a_out, medium);
+            .process_request_from(origin, bytes, scratch, &mut a_out, medium);
         let mut b_out = Replay {
             sent: a_out.sent.clone().into_iter(),
             events: vec![],
         };
         let b_reply = self
             .b
-            .process_request_bytes(bytes, &mut b_scratch, &mut b_out, medium)
+            .process_request_from(origin, bytes, &mut b_scratch, &mut b_out, medium)
             .map(<[u8]>::to_vec);
         assert_eq!(
             a_reply.as_deref().map(<[u8]>::to_vec).map_err(|e| *e),
@@ -484,6 +487,7 @@ trait Process {
 
     fn process<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],
@@ -511,13 +515,15 @@ impl<S: TestProcessEvents> Process for SyncServer<S> {
 
     async fn process<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
         // sync server: the same queue, its dispatcher isn't awaited
-        self.0.process_request_bytes(data, scratch, out, medium)
+        self.0
+            .process_request_from(origin, data, scratch, out, medium)
     }
 
     async fn poll(&mut self, _out: &mut EventWriter<'_, impl MessageSink>, _now_ms: u64) {}
@@ -534,13 +540,14 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     async fn process<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_>,
         medium: S::Medium,
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
         self.0
-            .process_request_bytes(data, scratch, out, medium)
+            .process_request_from(origin, data, scratch, out, medium)
             .await
     }
 
@@ -919,17 +926,17 @@ fn start_with<S: Process + Send + 'static>(
             });
         }
         Media::Udp(impair) => {
-            use ww_device::udp::{UdpConnection, UdpSink, UdpSource};
+            use ww_device::udp::{SocketSink, SocketSource};
             const DATAGRAM: usize = ww_device::ww_link::UDP_MAX_DATAGRAM_LEN;
             // registered now: a host connecting right after this returns finds it
             let port = in_process::udp_device(path);
             tokio::task::spawn_local(async move {
-                let conn = UdpConnection::new(lossy_udp::LossyPort::new(port, impair));
+                let socket = lossy_udp::LossyPort::new(port, impair);
                 let mut tx_frame = vec![0u8; DATAGRAM];
                 let mut rx_buf = Box::new(ww_device::RxBuffer::<DATAGRAM, MAX_MESSAGE_LEN>::new());
-                let tx = ww_device::FramedTx::new(UdpSink::new(&conn, 0), &mut tx_frame);
+                let tx = ww_device::FramedTx::new(SocketSink::new(&socket), &mut tx_frame);
                 let rx = ww_device::FramedRx::new(
-                    UdpSource::new(&conn, 0),
+                    SocketSource::new(&socket),
                     rx_buf.assembly_buf(DATAGRAM),
                 );
                 serve(config, tx, rx, backend, medium, from_test, links).await
@@ -957,10 +964,10 @@ fn block_on(f: impl Future<Output = ()>) {
 }
 
 /// The device's event loop, until the [TestDevice] is dropped.
-async fn serve<S: Process>(
+async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
     config: ww_device::LinkConfig<'static>,
-    tx: impl ww_device::MessageTx,
-    rx: impl ww_device::MessageRx,
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
     mut backend: TestBackend<S>,
     medium: S::Medium,
     mut from_test: mpsc::UnboundedReceiver<Vec<u8>>,
@@ -993,7 +1000,7 @@ async fn serve<S: Process>(
         };
         tokio::select! {
             ready = server.wait() => {
-                match server.handle(ready, &mut backend).await {
+                match server.handle(ready, &mut backend).await.map(|e| e.event) {
                     Some(ww_device::LinkEvent::Up) => _ = links.0.fetch_add(1, Ordering::Relaxed),
                     Some(ww_device::LinkEvent::Down(_)) => _ = links.1.fetch_add(1, Ordering::Relaxed),
                     None => {}
@@ -1027,6 +1034,7 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: S::Medium,
         data: &[u8],
@@ -1044,7 +1052,9 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
         {
             return Ok(&[]);
         }
-        self.server.process(out, medium, data, scratch).await
+        self.server
+            .process(origin, out, medium, data, scratch)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {

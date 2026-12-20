@@ -8,10 +8,18 @@
 
 ### Breaking
 
+- `MessageTx`, `MessageRx` and `PacketSink` gain a sender `Key`; `Server::handle` returns a `SessionEvent`, `link()` a `LinkTable` (TR-28).
+- `PacketSource::Key` no longer needs `Default`, so a socket address can be the key (TR-28).
+- `udp_server(config, &socket, clock, buffers)` serves `N` hosts; `UdpConnection`, `Shared`, `Direct` are gone, `UdpPeers` is std-only (TR-28).
+- `mount::Outbox` replies take a `Route`; a mount slot answers each request on its caller's connection (TR-28).
 - `PacketSource` has a `Key` type, and `read_packet` returns `(len, key)`: single-sender media use `()` (TR-26).
 
 ### Features
 
+- `LinkTable`: a link session per sender with its own pings and timeout; `DeviceLink` is its one-session form (TR-28).
+- `Server::with_sessions`: one server for several hosts; replies go only to the caller's session, events to all (TR-28).
+- `SessionKey` turns a medium's sender key into the request's `Peer`; `DownReason::Evicted` marks a session taken over (TR-28).
+- `SocketSource`, `SocketSink`: a whole UDP socket keyed by sender address; `RxBuffer` and `UdpBuffers` take a host count (TR-28).
 - `FramedRx::with_slots` reassembles each sender's messages in its own slot; `slot_stats` counts evictions (TR-26).
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).
@@ -20,9 +28,16 @@
 - `mount::ModuleTraits`, `MODULE_TRAITS_MAX`, `LoadError::TooManyTraits`, `TraitsTooDeep`: global paths reach a loaded module's traits (SRV-82).
 - `mount::ModuleSlot`, `Module`, `Linked`, `Outbox`: serve a mount slot from a module in the firmware's process, checked, no heap (SRV-81).
 - `udp::UdpPeers::stop_accepting`: no more hosts are handed out, and a new host ends no connection (SRV-75).
+- `Server::init`, `LinkTable::init` and `udp_server_init` build a server in place, its session table never on the stack (TR-28).
+
+### Performance
+
+- A one-session `LinkTable` skips session lookups and decodes each message in place: 1232 bytes less flash on Cortex-M0+ (TR-28).
+- A one-session `Sink` skips its per-host filter: 40 bytes less flash on Cortex-M0+ (TR-28).
 
 ### Fixes
 
+- A mount slot refuses a request whose seq is in flight already, so its answer reaches one caller (TR-28).
 - `ModuleSlot::forward` returns the module's reply `Replied`, so it needs no room in `event_scratch` (SRV-66).
 - A deferred urgent reply sent from a sync handler goes out at once on the async `Server` (SRV-42, SRV-66).
 - `udp::StdUdpSocket` skips receive errors about one datagram: ICMP `ConnectionRefused`, Windows' too-long datagram (SRV-75).

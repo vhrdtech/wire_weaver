@@ -158,7 +158,7 @@ pub async fn send_common_error<M>(
     reply_to: wire_weaver::ReplyTo<M>,
     error: &RawCommonError<'_>,
 ) -> Result<(), wire_weaver::SendError> {
-    out.send_reply_with(reply_to.priority, |scratch| {
+    out.send_reply_with(reply_to.route(), |scratch| {
         ser_common_error_event(scratch, reply_to.seq, error)
     })
     .await
@@ -170,7 +170,7 @@ pub fn send_common_error_blocking<M>(
     reply_to: wire_weaver::ReplyTo<M>,
     error: &RawCommonError<'_>,
 ) -> Result<(), wire_weaver::SendError> {
-    out.send_reply_with_blocking(reply_to.priority, |scratch| {
+    out.send_reply_with_blocking(reply_to.route(), |scratch| {
         ser_common_error_event(scratch, reply_to.seq, error)
     })
 }

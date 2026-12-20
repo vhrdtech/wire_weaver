@@ -7,7 +7,7 @@ use std::cell::Cell;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32Backfill};
-use wire_weaver::{BlockingEventOut, Context, Priority, SendError};
+use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Module, ModuleSlot};
@@ -64,7 +64,7 @@ impl BlockingEventOut for Discard {
         Ok(())
     }
 
-    fn send_reply_bytes_blocking(&mut self, _: Priority, _: &[u8]) -> Result<(), SendError> {
+    fn send_reply_bytes_blocking(&mut self, _: Route, _: &[u8]) -> Result<(), SendError> {
         Ok(())
     }
 }

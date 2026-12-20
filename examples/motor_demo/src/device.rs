@@ -27,8 +27,8 @@ use tokio::time::Instant;
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
 use wire_weaver_client::in_process::{self, TokioClock};
-use ww_device::udp::{DatagramSocket, UdpBuffers, UdpConnection, udp_server};
-use ww_device::{LinkConfig, MessageRx, MessageTx};
+use ww_device::udp::{DatagramSocket, UdpBuffers, udp_server};
+use ww_device::{LinkConfig, MessageRx, MessageTx, SessionKey};
 use ww_stream::observe::ObserveLimits;
 
 use crate::controller::{
@@ -716,12 +716,14 @@ impl WireWeaverAsyncApiBackend for Device {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.process_request_bytes(data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> wire_weaver::ww_version::FullVersion<'_> {
@@ -895,10 +897,9 @@ impl DatagramSocket for Socket {
     }
 }
 
-async fn serve_udp<S: DatagramSocket>(socket: S, device: &mut Device) {
-    let conn = UdpConnection::new(socket);
+async fn serve_udp<S: DatagramSocket<Addr: SessionKey>>(socket: S, device: &mut Device) {
     let mut buffers = Box::new(UdpBuffers::<MAX_MESSAGE_LEN>::new());
-    let server = udp_server(link_config(), &conn, 0, TokioClock::new(), &mut buffers);
+    let server = udp_server(link_config(), &socket, TokioClock::new(), &mut buffers);
     run(server, device).await;
 }
 
@@ -930,8 +931,8 @@ impl Pace {
 /// Real time a tick may spend stepping before the simulation falls behind.
 const TICK_BUDGET: Duration = Duration::from_millis(4);
 
-async fn run<Tx: MessageTx, Rx: MessageRx>(
-    mut server: ww_device::Server<'_, Tx, Rx, TokioClock>,
+async fn run<Tx: MessageTx<Key = Rx::Key>, Rx: MessageRx<Key: SessionKey>, const N: usize>(
+    mut server: ww_device::Server<'_, Tx, Rx, TokioClock, (), N>,
     device: &mut Device,
 ) {
     let mut buf = [0u8; MAX_MESSAGE_LEN];

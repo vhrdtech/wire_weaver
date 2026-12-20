@@ -35,6 +35,17 @@ pub fn poll_once<F: Future>(f: F) -> Option<F::Output> {
     }
 }
 
+/// What the media tell hosts apart by, and the sessions a server keeps: one host by default, four keyed by a byte
+/// with `--features media-hosts` (TR-28).
+#[cfg(not(feature = "media-hosts"))]
+pub type HostKey = ();
+#[cfg(not(feature = "media-hosts"))]
+pub const HOSTS: usize = 1;
+#[cfg(feature = "media-hosts")]
+pub type HostKey = u8;
+#[cfg(feature = "media-hosts")]
+pub const HOSTS: usize = 4;
+
 /// A medium's `MessageTx` and `MessageRx`, with bodies of their own.
 macro_rules! stand_in_medium {
     ($tx:ident, $rx:ident) => {
@@ -42,6 +53,13 @@ macro_rules! stand_in_medium {
 
         impl MessageTx for $tx {
             type Error = ();
+            type Key = HostKey;
+            type PeerState = ();
+
+            fn switch_to(&mut self, to: HostKey, _state: ()) {
+                crate::flash_budget::distinct!();
+                black_box(to);
+            }
 
             async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), ()> {
                 crate::flash_budget::distinct!();
@@ -65,14 +83,19 @@ macro_rules! stand_in_medium {
 
         impl MessageRx for $rx {
             type Error = ();
+            type Key = HostKey;
 
             async fn wait_message(&mut self) -> Result<(), ()> {
                 crate::flash_budget::distinct!();
                 black_box(Ok(()))
             }
 
-            fn message(&self) -> Option<(u8, &[u8])> {
-                black_box(Some((black_box(0u8), &self.buf[..])))
+            fn message(&self) -> Option<(HostKey, u8, &[u8])> {
+                black_box(Some((
+                    black_box(HostKey::default()),
+                    black_box(0u8),
+                    &self.buf[..],
+                )))
             }
 
             fn consume(&mut self) {
@@ -122,6 +145,7 @@ macro_rules! media_server {
         use $crate::flash_budget::Out;
         use $crate::media::*;
         use core::hint::black_box;
+        use core::mem::MaybeUninit;
 
         /// The handlers of `flash_budget.rs` name `Context<'_, impl Out>`: here it carries the medium.
         type Context<'c, O> = wire_weaver::Context<'c, O, Medium>;
@@ -168,12 +192,13 @@ macro_rules! media_server {
 
             async fn process_bytes<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
                 medium: Medium,
                 data: &[u8],
                 scratch: &'a mut [u8],
             ) -> Result<&'a [u8], ShrinkWrapError> {
-                self.process_request_bytes(data, scratch, out, medium).await
+                self.process_request_from(origin, data, scratch, out, medium).await
             }
 
             fn version(&self) -> FullVersion<'_> {
@@ -183,8 +208,8 @@ macro_rules! media_server {
 
         /// One medium's work: wait once, handle what came.
         #[inline(never)]
-        fn serve<Tx: ww_device::MessageTx, Rx: ww_device::MessageRx>(
-            server: &mut Server<'_, Tx, Rx, StandInClock, Medium>,
+        fn serve<Tx: ww_device::MessageTx<Key = HostKey>, Rx: ww_device::MessageRx<Key = HostKey>>(
+            server: &mut Server<'_, Tx, Rx, StandInClock, Medium, HOSTS>,
             backend: &mut ServerState,
         ) {
             if let Some(ready) = poll_once(server.wait()) {
@@ -206,18 +231,21 @@ macro_rules! media_server {
         fn main() -> ! {
             let mut backend = ServerState {};
             let (mut usb_scratch, mut usb_events) = ([0u8; 256], [0u8; 256]);
-            let mut usb = Server::new(
+            // in place, as a firmware sets it up in a static: the session table is never copied on the way (TR-28)
+            let mut usb = MaybeUninit::uninit();
+            let usb = Server::<_, _, _, _, HOSTS>::init(
+                &mut usb,
                 link_config(),
                 UsbTx,
                 UsbRx { buf: [0; 64] },
                 StandInClock,
                 &mut usb_scratch,
                 &mut usb_events,
-            )
-            .with_medium(Medium::Usb);
+                Medium::Usb,
+            );
             media_server!(@more_media $media, backend, can_scratch, can_events, can);
             for _ in 0..black_box(1) {
-                serve(&mut usb, &mut backend);
+                serve(usb, &mut backend);
                 media_server!(@serve_more $media, backend, can);
             }
             debug::exit(debug::EXIT_SUCCESS);
@@ -228,19 +256,21 @@ macro_rules! media_server {
     (@more_media one, $backend:ident, $scratch:ident, $events:ident, $can:ident) => {};
     (@more_media $two:ident, $backend:ident, $scratch:ident, $events:ident, $can:ident) => {
         let (mut $scratch, mut $events) = ([0u8; 256], [0u8; 256]);
-        let mut $can = Server::new(
+        let mut $can = MaybeUninit::uninit();
+        let $can = Server::<_, _, _, _, HOSTS>::init(
+            &mut $can,
             link_config(),
             CanTx,
             CanRx { buf: [0; 64] },
             StandInClock,
             &mut $scratch,
             &mut $events,
-        )
-        .with_medium(Medium::Can);
+            Medium::Can,
+        );
     };
 
     (@serve_more one, $backend:ident, $can:ident) => {};
     (@serve_more $two:ident, $backend:ident, $can:ident) => {
-        serve(&mut $can, &mut $backend);
+        serve($can, &mut $backend);
     };
 }

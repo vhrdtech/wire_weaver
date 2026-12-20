@@ -53,7 +53,7 @@ level = "nomicon"
 "transport/keep_trying.md" = 1
 "transport/overview.md" = 1
 "transport/rtt.md" = 2
-"transport/udp.md" = 5
+"transport/udp.md" = 3
 "transport/usb.md" = 2
 "transport/websocket.md" = 5
 

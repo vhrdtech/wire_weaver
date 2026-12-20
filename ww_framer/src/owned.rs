@@ -107,7 +107,7 @@ pub struct FramedRxOwned<H: Head, C, T, P: FramePrefix = NopPrefix, K = (), cons
     _phantom: crate::ConfigMarker<(C, T, P)>,
 }
 
-impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default>
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq>
     FramedRxOwned<H, C, T, P, K>
 where
     H::UserKind: Copy + PartialEq,
@@ -123,7 +123,13 @@ where
             _phantom: core::marker::PhantomData,
         }
     }
+}
 
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default>
+    FramedRxOwned<H, C, T, P, K>
+where
+    H::UserKind: Copy + PartialEq,
+{
     /// See [FramedRx::carry].
     pub fn carry(&self) -> Carry<'_, H::UserKind> {
         self.state.carry::<P>(&self.buf)
@@ -138,7 +144,7 @@ where
     }
 }
 
-impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default, const N: usize>
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq, const N: usize>
     FramedRxOwned<H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
@@ -182,6 +188,11 @@ where
         self.with(|rx| rx.abort(key))
     }
 
+    /// See [FramedRx::restart].
+    pub fn restart(&mut self, key: K) {
+        self.with(|rx| rx.restart(key))
+    }
+
     /// See [FramedRx::prefix_stats].
     pub fn prefix_stats(&self) -> PrefixStats {
         self.state.prefix_stats::<P>()
@@ -193,7 +204,10 @@ where
     }
 
     /// See [FramedRx::stage].
-    pub fn stage(&mut self, frame: &[u8]) -> Result<FrameReport, ()> {
+    pub fn stage(&mut self, frame: &[u8]) -> Result<FrameReport, ()>
+    where
+        K: Default,
+    {
         self.with(|rx| rx.stage(frame))
     }
 
@@ -209,7 +223,10 @@ where
     }
 
     /// See [FramedRx::commit_staged].
-    pub fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()> {
+    pub fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()>
+    where
+        K: Default,
+    {
         self.with(|rx| rx.commit_staged(len))
     }
 
@@ -231,7 +248,7 @@ where
 
     /// See [FramedRx::keyed_message].
     pub fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
-        let key = self.state.current_key();
+        let key = self.state.current_key()?;
         self.message()
             .map(|(user_kind, message)| (key, user_kind, message))
     }
@@ -267,10 +284,18 @@ where
     fn new_session(&mut self) {
         TxOwned::new_session(self);
     }
+
+    fn frame_ctx(&mut self) -> FrameCtx {
+        TxOwned::frame_ctx(self)
+    }
+
+    fn continue_at(&mut self, frame: FrameCtx) {
+        TxOwned::continue_at(self, frame);
+    }
 }
 
-impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default, const N: usize>
-    FrameReader for FramedRxOwned<H, C, T, P, K, N>
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq, const N: usize> FrameReader
+    for FramedRxOwned<H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
 {
@@ -289,10 +314,6 @@ where
         FramedRxOwned::staging_buf(self)
     }
 
-    fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()> {
-        FramedRxOwned::commit_staged(self, len)
-    }
-
     fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
         FramedRxOwned::commit_staged_keyed(self, key, len)
     }
@@ -307,6 +328,10 @@ where
 
     fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
         FramedRxOwned::keyed_message(self)
+    }
+
+    fn restart(&mut self, key: K) {
+        FramedRxOwned::restart(self, key);
     }
 
     fn prefix_stats(&self) -> PrefixStats {

@@ -27,6 +27,10 @@ use crate::link::{
 use crate::transport::{RxFramer, TxFramer};
 use crate::{GENERIC_ERROR_SEQ, Instant, generic_error_reply, loopback_reply, loopback_seqs};
 
+mod sessions;
+#[cfg(feature = "udp")]
+mod udp_server;
+
 const PING: Duration = Duration::from_millis(PING_INTERVAL_MS);
 const PEER_TIMEOUT: Duration = Duration::from_millis(PEER_TIMEOUT_MS);
 const ACC: Duration = Duration::from_millis(1);
@@ -641,6 +645,7 @@ impl WireWeaverApiBackend for EchoBackend {
 
     fn process_bytes<'a>(
         &mut self,
+        _origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
@@ -993,7 +998,7 @@ mod stream {
     fn drain(rx: &mut Rx<'_>) -> Vec<(u8, Vec<u8>)> {
         let mut out = Vec::new();
         while block(rx.wait_message()).is_ok() {
-            let (kind, bytes) = rx.message().unwrap();
+            let (_, kind, bytes) = rx.message().unwrap();
             out.push((kind, bytes.to_vec()));
             rx.consume();
         }
@@ -1179,7 +1184,7 @@ mod async_server {
     use wire_weaver::{EventOut, WireWeaverAsyncApiBackend};
 
     #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-    enum Out {
+    pub(super) enum Out {
         Message(Kind),
         Flush,
     }
@@ -1200,6 +1205,7 @@ mod async_server {
 
     impl MessageRx for Rx {
         type Error = ();
+        type Key = ();
 
         async fn wait_message(&mut self) -> Result<(), ()> {
             if self.current.is_none() {
@@ -1212,8 +1218,8 @@ mod async_server {
             Ok(())
         }
 
-        fn message(&self) -> Option<(u8, &[u8])> {
-            self.current.as_ref().map(|(k, m)| (*k, m.as_slice()))
+        fn message(&self) -> Option<((), u8, &[u8])> {
+            self.current.as_ref().map(|(k, m)| ((), *k, m.as_slice()))
         }
 
         fn consume(&mut self) {
@@ -1233,6 +1239,10 @@ mod async_server {
 
     impl MessageTx for Tx {
         type Error = ();
+        type Key = ();
+        type PeerState = ();
+
+        fn switch_to(&mut self, _to: (), _state: ()) {}
 
         async fn write_message(&mut self, kind: u8, _message: &[u8]) -> Result<(), ()> {
             self.0
@@ -1249,7 +1259,7 @@ mod async_server {
         fn reset(&mut self) {}
     }
 
-    struct FixedClock(Instant);
+    pub(super) struct FixedClock(pub(super) Instant);
 
     impl Clock for FixedClock {
         fn now(&self) -> Instant {
@@ -1262,7 +1272,7 @@ mod async_server {
     }
 
     /// Echoes the request (seq and args) back as the reply.
-    struct Echo;
+    pub(super) struct Echo;
 
     impl WireWeaverAsyncApiBackend for Echo {
         type Medium = ();
@@ -1270,6 +1280,7 @@ mod async_server {
 
         async fn process_bytes<'a>(
             &mut self,
+            _origin: &wire_weaver::CallContext,
             _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
             _medium: (),
             data: &[u8],
@@ -1358,23 +1369,23 @@ mod async_server {
         assert_eq!(*log.borrow(), [Out::Message(Kind::Data0)]);
         log.borrow_mut().clear();
 
-        // deferred replies (generated `_send_return`) from outside `handle`: by the request's priority
+        // deferred replies (generated `_send_return`) from outside `handle`: by the request's priority, to the
+        // session of the request
+        let connection = server.link().connection(0);
         let reply = |scratch: &mut [u8]| {
             scratch[..2].copy_from_slice(&[5, 0x77]);
             Ok(2)
         };
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::NORMAL, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(wire_weaver::Priority::NORMAL, connection),
+            reply,
+        ))
         .unwrap();
         assert_eq!(*log.borrow(), [Out::Message(Kind::Data0)]);
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::URGENT, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(wire_weaver::Priority::URGENT, connection),
+            reply,
+        ))
         .unwrap();
         assert_eq!(
             *log.borrow(),
@@ -1387,11 +1398,10 @@ mod async_server {
         log.borrow_mut().clear();
 
         // and the firmware can flush itself what waits
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::NORMAL, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(wire_weaver::Priority::NORMAL, connection),
+            reply,
+        ))
         .unwrap();
         embassy_futures::block_on(server.sink().sink.flush()).unwrap();
         assert_eq!(*log.borrow(), [Out::Message(Kind::Data0), Out::Flush]);
@@ -1630,12 +1640,13 @@ impl WireWeaverApiBackend for Rerouting {
 
     fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        EchoBackend.process_bytes(out, medium, data, scratch)
+        EchoBackend.process_bytes(origin, out, medium, data, scratch)
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -1773,7 +1784,7 @@ fn keyed_source_reassembles_interleaved_senders() {
     assert_eq!(rx.max_message_len(), 32);
     let mut got = Vec::new();
     while embassy_futures::block_on(rx.wait_message()).is_ok() {
-        let (kind, message) = rx.message().expect("a message is ready");
+        let (_, kind, message) = rx.message().expect("a message is ready");
         got.push((kind, message.to_vec()));
         rx.consume();
     }

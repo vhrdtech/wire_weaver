@@ -15,14 +15,14 @@ use std::task::{Context, Poll};
 use futures_util::future::{Either, select};
 use futures_util::task::AtomicWaker;
 use wire_weaver::Peer;
-use ww_device::udp::{DatagramSocket, LockedUdpPeers, Readiness, StdUdpSocket, UdpSink, UdpSource};
+use ww_device::udp::{DatagramSocket, Readiness, StdUdpSocket, UdpPeers, UdpSink, UdpSource};
 use ww_device::ww_link::UDP_MAX_DATAGRAM_LEN;
 use ww_device::{OwnedFramedRx, OwnedFramedTx};
 
 use crate::listener::{Accept, Accepted, Listener};
 
 /// The peer table a [UdpListener] shares with its connections.
-type Peers<S, const PEERS: usize> = Arc<LockedUdpPeers<S, PEERS>>;
+type Peers<S, const PEERS: usize> = Arc<UdpPeers<S, PEERS>>;
 
 /// Sends a connection's messages to its host, in datagrams.
 pub type UdpTx<S, const PEERS: usize> = OwnedFramedTx<UdpSink<Peers<S, PEERS>>>;
@@ -90,7 +90,7 @@ impl Stop {
 /// Stops one [UdpListener]: see [UdpListener::stop_handle].
 pub struct UdpStop<S: DatagramSocket, const PEERS: usize> {
     /// Weak, so that a handle kept after the server ended holds no socket open.
-    peers: Weak<LockedUdpPeers<S, PEERS>>,
+    peers: Weak<UdpPeers<S, PEERS>>,
     stop: Arc<Stop>,
 }
 
@@ -124,7 +124,7 @@ impl<S: DatagramSocket, const PEERS: usize> UdpListener<S, PEERS> {
     /// At compile time: `PEERS` is 0.
     pub fn new(socket: S, message_len_max: usize) -> Self {
         UdpListener {
-            peers: Arc::new(LockedUdpPeers::new(socket)),
+            peers: Arc::new(UdpPeers::new(socket)),
             buf: Box::new([0u8; UDP_MAX_DATAGRAM_LEN]),
             message_len_max,
             stop: Arc::default(),

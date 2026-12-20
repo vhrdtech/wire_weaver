@@ -279,16 +279,24 @@ fn api_crates(tree: &Path) -> Res<Vec<String>> {
     Ok(crates)
 }
 
-/// Builds the tree's `ww` and digests the snapshot and root bundles of every API crate.
+/// Builds the tree's `ww` (`wire_weaver_cli`'s example `ww_generic`, the generic commands) and digests the snapshot
+/// and root bundles of every API crate.
 fn bundles(tree: &Path, out: &Path, digests: &mut BTreeMap<String, Digest>) -> Res<()> {
-    eprintln!("building ww in {}", tree.display());
+    eprintln!("building ww_generic in {}", tree.display());
     let status = cargo(tree)
-        .args(["build", "-q", "-p", "wire_weaver_cli", "--bin", "ww"])
+        .args([
+            "build",
+            "-q",
+            "-p",
+            "wire_weaver_cli",
+            "--example",
+            "ww_generic",
+        ])
         .status()?;
     if !status.success() {
-        return Err(format!("cargo build of ww in {} failed", tree.display()).into());
+        return Err(format!("cargo build of ww_generic in {} failed", tree.display()).into());
     }
-    let ww = tree.join("target/debug/ww");
+    let ww = tree.join("target/debug/examples/ww_generic");
     let crates = api_crates(tree)?;
     eprintln!("digesting the bundles of {} API crates", crates.len());
     for krate in &crates {

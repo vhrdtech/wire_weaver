@@ -64,6 +64,8 @@ ww_tap.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "net"] }
+# the critical section of the event queue, which nothing else links when this crate's tests are built alone
+wire_weaver = { workspace = true, features = ["std"] }
 ww_version.workspace = true
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace

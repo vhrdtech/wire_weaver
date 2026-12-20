@@ -1369,6 +1369,102 @@
       "note": "ww_client_server ErrorKind::Unavailable (SRV-76), appended after Internal: a mount slot with nothing mounted; sent only to a client whose model is w2.2 or later, an older one gets UserStr"
     },
     {
+      "name": "chorus.call.item",
+      "type": "ChorusMessage",
+      "value": {"Call": {"seq": 0, "target": {"Item": {"trait_gid": 50, "item": 0}}, "args": []}},
+      "bytes": "001a60",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "Call of a top-level method of trait 50 on every node that has it, with no reply"
+    },
+    {
+      "name": "chorus.call.path",
+      "type": "ChorusMessage",
+      "value": {"Call": {"seq": 0, "target": {"Path": {"trait_gid": 50, "path": [2, 1]}}, "args": []}},
+      "bytes": "003a621002",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "Call of a method deeper in trait 50: the path's length sits at the back"
+    },
+    {
+      "name": "chorus.read.group",
+      "type": "ChorusMessage",
+      "value": {"Read": {"seq": 5, "target": {"GroupItem": 3}}},
+      "bytes": "1503",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a roll call of a group: no trait id, the bus API binds the group to its trait"
+    },
+    {
+      "name": "chorus.write.group_path",
+      "type": "ChorusMessage",
+      "value": {"Write": {"seq": 0, "target": {"GroupPath": [2, 1]}, "data": [42]}},
+      "bytes": "2022102a02",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the same value written to a property deeper in the group's trait"
+    },
+    {
+      "name": "chorus.write_each",
+      "type": "ChorusMessage",
+      "value": {"WriteEach": {"seq": 0, "target": {"GroupItem": 1}, "values": [1, 2, 3, 4, 5, 6]}},
+      "bytes": "3001010203040506",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "one value per group member in rank order, three i16 torques in one classic CAN frame"
+    },
+    {
+      "name": "chorus.sync",
+      "type": "ChorusMessage",
+      "value": {"Sync": {"seq": 0, "point": 0, "n": 5}},
+      "bytes": "400005",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "sync 5 of sync point 0: nodes apply the values staged for it"
+    },
+    {
+      "name": "chorus.at",
+      "type": "ChorusMessage",
+      "value": {"At": {"seq": 0, "t": {"prefix": "Micro", "value": {"U32": 1000000}}, "inner": {"Call": {"seq": 0, "target": {"Item": {"trait_gid": 50, "item": 0}}, "args": []}}}},
+      "bytes": "502340420f00001a6003",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "chorus.call.item at 1 s on the bus's shared clock"
+    },
+    {
+      "name": "chorus.publish",
+      "type": "ChorusMessage",
+      "value": {"Publish": {"trait_gid": 50, "item": 3, "data": [1, 2, 3, 4, 5, 6]}},
+      "bytes": "6a63010203040506",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's own update of a top-level item, never answered"
+    },
+    {
+      "name": "chorus.publish_path",
+      "type": "ChorusMessage",
+      "value": {"PublishPath": {"trait_gid": 50, "path": [2, 1], "data": [1, 2, 3, 4, 5, 6]}},
+      "bytes": "7a621001020304050602",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's own update of an item deeper in its trait"
+    },
+    {
+      "name": "chorus.value",
+      "type": "ChorusMessage",
+      "value": {"Value": {"seq": 5, "data": [18, 52]}},
+      "bytes": "851234",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's reply to request 5 with its value"
+    },
+    {
+      "name": "chorus.refused.trait_not_here",
+      "type": "ChorusMessage",
+      "value": {"Refused": {"seq": 5, "error": "TraitNotHere"}},
+      "bytes": "9510",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's refusal of a request for a trait it doesn't serve"
+    },
+    {
+      "name": "chorus.refused.request",
+      "type": "ChorusMessage",
+      "value": {"Refused": {"seq": 5, "error": {"Request": {"err_seq": 3, "kind": "OperationNotSupported"}}}},
+      "bytes": "95030001",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's refusal with the point-to-point error of the request"
+    },
+    {
       "name": "disconnect_reason.hub_handover",
       "type": "DisconnectReason",
       "value": "HubHandover",

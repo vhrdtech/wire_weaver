@@ -219,6 +219,7 @@ borrowed_types! {
         MultiIndex => ww_client_server::MultiIndex<'_>,
         StreamOpened => ww_client_server::stream::StreamOpened<'_>,
         Error => ww_client_server::Error<'_>,
+        ChorusMessage => ww_chorus::ChorusMessage<'_>,
         args_one => ArgsOneArgs,
         args_plain => ArgsPlainArgs,
         args_flatten => ArgsPair,

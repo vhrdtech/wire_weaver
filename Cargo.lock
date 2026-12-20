@@ -937,6 +937,7 @@ dependencies = [
  "shrink_wrap_c",
  "wire_weaver",
  "wire_weaver_core",
+ "ww_chorus",
  "ww_client_server",
  "ww_error",
  "ww_json",

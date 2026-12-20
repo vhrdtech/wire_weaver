@@ -17,6 +17,7 @@ serde_json.workspace = true
 shrink_wrap_c.workspace = true
 wire_weaver.workspace = true
 wire_weaver_core.workspace = true
+ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_error = { workspace = true, features = ["std"] }
 ww_json.workspace = true

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
 - Project API traits take low `ww_global` ids by hand, up to 63 for hot bus frames (SRV-61).
 - The host drops Data1 and Data2 messages with a warning instead of dispatching them. See `wire_weaver_client`.
 - The framer reassembles per sender on shared media: keyed slots, `abort(key)`, a `PacketSource` key (TR-26). See `ww_framer`, `ww_device`.

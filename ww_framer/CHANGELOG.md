@@ -6,8 +6,14 @@
 
 - A README, crate-level docs, and a comment on every cargo feature.
 
+### Features
+
+- `can::CanFdHead`: in-band heads on CAN FD, several messages per frame, zero padding to the DLC length (TR-34).
+- `Head::FRAME_LENS`: `Tx` pads frames to a medium's lengths with zero bytes; `pieces` ends at the padding (TR-34).
+
 ### Breaking
 
+- `RdError` gains `Padding`, a zero byte where a padded frame's next head would start (TR-34).
 - `FrameReader` gains `abort`, for a medium adapter that sees a lost frame (TR-6).
 - `Head` gains `type OutOfBand`; `write` returns it, `read` takes it and returns a `HeadLen` (TR-27).
 - `FrameWriter` gains `flush_frame` and `FrameReader` `commit_staged_with`; `FramedRxState` and `TxState` take the out-of-band type (TR-27).

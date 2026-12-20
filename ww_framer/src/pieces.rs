@@ -140,8 +140,8 @@ pub enum PieceErrorKind {
     TooShort,
 }
 
-/// Iterator over the pieces of one frame, see the [module docs](self). Ends after the last piece or after the first
-/// error.
+/// Iterator over the pieces of one frame, see the [module docs](self). Ends after the last piece, at the padding
+/// of a padded frame ([Head::FRAME_LENS]) or after the first error.
 pub struct Pieces<'f, H: Head, C, T, P = NopPrefix> {
     frame: &'f [u8],
     /// The frame's out-of-band head bits, see [Head::OutOfBand].
@@ -214,6 +214,10 @@ impl<H: Head, C: Checksum, T: Tail, P: FramePrefix> Iterator for Pieces<'_, H, C
             Ok(h) => h,
             Err(e) => {
                 self.done = true;
+                // a padded frame's messages end where its padding starts
+                if e == RdError::Padding {
+                    return None;
+                }
                 return err(PieceErrorKind::BadHead(e));
             }
         };

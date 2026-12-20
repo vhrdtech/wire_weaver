@@ -410,20 +410,35 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 12] = [
     // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 11, 0),
-        &[("MetaOwned", "staged"), ("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
     // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 12, 0),
-        &[("MetaOwned", "staged"), ("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
     // API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 13, 0),
-        &[("MetaOwned", "staged"), ("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
     // CBUS-1, API-66
-    (VersionTriplet::new(0, 14, 0), &[("MetaOwned", "staged"), ("ApiBundleOwned", "bus")]),
+    (
+        VersionTriplet::new(0, 14, 0),
+        &[("MetaOwned", "staged"), ("ApiBundleOwned", "bus")],
+    ),
     // API-66
     (VersionTriplet::new(0, 15, 0), &[("MetaOwned", "staged")]),
 ];

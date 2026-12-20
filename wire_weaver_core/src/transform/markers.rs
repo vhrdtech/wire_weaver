@@ -2234,6 +2234,8 @@ mod tests {
             .filter(|(_, def)| matches!(def, MarkerDefOwned::Base(_)))
             .map(|(name, _)| name.clone())
             .collect();
+        // a `base` line is the unit whose dimension is its own base, so the catalogue names every base without a list
+        let mut compiled_bases = std::collections::BTreeSet::new();
         // UNIT-9: the units of Natural and Gaussian, their dimensions in their own systems
         for expr in exact_units::units::ALL
             .iter()
@@ -2246,6 +2248,9 @@ mod tests {
             };
             let name = compiled.id.name;
             assert_eq!(compiled.id.crate_name, EXACT_UNITS, "{name}");
+            if compiled.dim == exact_units::Dim::base(compiled.id) {
+                compiled_bases.insert(name.to_owned());
+            }
             let marker = markers.remove(name);
             let Some(def) = marker.as_ref().and_then(MarkerDefOwned::unit_def) else {
                 panic!("{name}: no unit definition in the model");
@@ -2427,33 +2432,28 @@ mod tests {
             assert_eq!(def, compiled, "{name}");
         }
         // UNIT-10: exactly the `base` lines are `Base`, each declaring the base its id names; `base(Other)` is none
+        assert_eq!(walked_bases, compiled_bases);
         macro_rules! bases {
             ($($name:ident)*) => {
                 [$((stringify!($name), <exact_units::units::$name as exact_units::Unit>::BASE)),*]
             };
         }
-        let mut walked_bases: Vec<_> = walked_bases.into_iter().collect();
-        walked_bases.sort();
-        let mut compiled_bases = bases!(
+        for (name, base) in bases!(
             Radian Neper NeperLoss Bit Item Sample Frame Packet Line Row Record Entry Cycle Block Sector Chunk Char Code
             Argument Boot Buffer Channel Event Fifo Filter Operation Pin Pulse Scan Segment Session Step Tick TimeQuantum
-            Month Interface Retry Request
-        );
-        compiled_bases.sort_by_key(|(name, _)| *name);
-        assert_eq!(
-            walked_bases,
-            compiled_bases
-                .iter()
-                .map(|(n, _)| n.to_string())
-                .collect::<Vec<_>>()
-        );
-        for (name, base) in compiled_bases {
+            Month Interface Retry Request Pixel Dip
+        ) {
+            assert!(
+                compiled_bases.contains(name),
+                "{name}: no base in the catalogue"
+            );
             assert_eq!(
                 base.map(|b| b.id),
                 Some(exact_units::MarkerId {
                     crate_name: EXACT_UNITS,
                     name
-                })
+                }),
+                "{name}"
             );
         }
         for (name, base) in bases!(Decibel Bel DecibelLoss Absorbance OpticalDepth Volt) {

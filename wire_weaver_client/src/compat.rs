@@ -782,12 +782,30 @@ pub(crate) mod tests {
                 .with_definitions(dir.clone())
                 .inline_skipped(&mut device);
             assert_eq!(inlined.not_inlined.len(), 1);
+            // the version of exact_units the lock resolves, as the device names it
+            let volt = device
+                .types
+                .iter()
+                .find_map(|l| match l {
+                    TypeLocationOwned::SkippedFullVersion {
+                        crate_idx,
+                        type_name,
+                        ..
+                    } if type_name == "units::Volt" => Some(crate_idx.0),
+                    _ => None,
+                })
+                .expect("units::Volt is left out");
+            let v = &device.crate_version(volt).unwrap().version;
+            let volt = format!(
+                "exact_units::units::Volt {}.{}.{}",
+                v.major.0, v.minor.0, v.patch.0
+            );
             let compat = ApiCompat::new(&host, &device);
             let Verdict::Incompatible(reason) = verdict(&compat, &[SUPPLY]) else {
                 panic!("expected incompatible");
             };
             for part in [
-                "exact_units::units::Volt 0.1.1",
+                volt.as_str(),
                 &hex::encode(&host_signature[..SIGNATURE_LEN]),
                 &hex::encode(&older_signature[..SIGNATURE_LEN]),
                 "different revisions of exact_units",

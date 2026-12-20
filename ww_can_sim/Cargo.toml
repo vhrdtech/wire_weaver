@@ -16,6 +16,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
 
 [dev-dependencies]
+book_outputs.workspace = true
 ww_framer.workspace = true
 
 [lints]

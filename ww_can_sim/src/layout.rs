@@ -107,9 +107,8 @@ impl Layout {
             Field::Control => self.control_end,
             Field::Data => self.data_end,
             Field::Crc => self.crc_end,
-            // the CRC delimiter, the ACK slot
+            // two bits: the CRC delimiter and the ACK slot
             Field::Ack => self.crc_end + 2,
-            // and the ACK delimiter
             Field::Eof => self.ack_delimiter_end() + EOF,
         }
     }

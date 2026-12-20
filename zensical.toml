@@ -308,6 +308,7 @@ nav = [
                     { "RTT in depth" = "transport/rtt.md" },
                     { "WebSocket in depth" = "transport/websocket.md" },
                     { "UDP in depth" = "transport/udp.md" },
+                    { "Simulated CAN bus" = "transport/simulated_can.md" },
                     { "Byte streams in depth" = "transport/byte_streams.md" },
                     { "Keep-trying connections in depth" = "transport/keep_trying.md" },
                     { "The link layer" = "advanced/link_layer.md" },

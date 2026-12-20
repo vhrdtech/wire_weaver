@@ -35,6 +35,11 @@ short = "A record in flash, one bit per plan step, in which a bootloader marks e
 chapter = "../std_library/ww_dfu_one_slot/"
 
 [[term]]
+name = "arbitration"
+short = "How a CAN bus decides between nodes that start to send at the same time: the frame with the lowest identifier goes on, and the others wait for the next free bus."
+chapter = "../transport/simulated_can/"
+
+[[term]]
 name = "array"
 forms = ["arrays"]
 short = "An item of an API trait marked `[]`, such as `channel[]`: one resource per index, with the valid indices decided by the device at run time."
@@ -101,6 +106,11 @@ chapter = "../basic/properties/"
 name = "build id"
 short = "A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it."
 chapter = "../std_library/ww_counters/"
+
+[[term]]
+name = "bus-off"
+short = "The state of a CAN node that saw too many errors while sending: it neither sends nor receives until it has seen 128 sequences of 11 recessive bits."
+chapter = "../transport/simulated_can/#faults"
 
 [[term]]
 name = "byte stream"
@@ -285,6 +295,11 @@ name = "dispatcher"
 forms = ["dispatchers"]
 short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
 chapter = "../articles/flash_budget/"
+
+[[term]]
+name = "double reception"
+short = "A CAN frame that arrives twice: an error in its last bit makes the sender repeat it after the receivers have accepted it."
+chapter = "../transport/simulated_can/#faults"
 
 [[term]]
 name = "dynamic client"

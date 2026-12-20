@@ -1,6 +1,7 @@
 //! The simulated bus against what ISO 11898-1 and the bxCAN reference manual (RM0008) say real ones do, always on
 //! tokio's paused clock.
 
+mod book;
 mod bus_off;
 mod faults;
 mod layout;

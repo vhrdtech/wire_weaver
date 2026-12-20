@@ -1,7 +1,7 @@
 // ww_trace_context 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 3dbe3028d6c58932909bcd310e885b2205c9ee4e2b980d04168d03f24689eb87
-(magic: 2837124336, ww_self_version: (major: 0, minor: 14, patch: 0), root: (docs: [
+// shrink_wrap sha256: 32fc7682d72b4343d9f30c4e0ce5059b4834d578a6d89864cdc29c37560bd4ec
+(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "W3C trace context (`traceparent`, version 00) as WireWeaver puts it on the wire: the trace and span a request",
     "belongs to, carried in `ww_client_server::RequestContext` (SRV-47) and read by handlers from",
     "`wire_weaver::CallContext`. Types only, `no_std`, no allocator.",
@@ -33,4 +33,4 @@
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
 ], traits: [], ext_crates: [
     (crate_id: "ww_trace_context", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
-], root_omitted: None, wire: None, ext_wire: None, settings: None, moved_types: None, detail: None, short_name: None)
+], root_omitted: None, wire: None, ext_wire: None, settings: None, moved_types: None, detail: None, short_name: None, bus: None)

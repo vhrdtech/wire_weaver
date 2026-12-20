@@ -23,12 +23,18 @@ use ww_timebase::{
 /// loaded PC. What the tests assert never depends on how long a call took.
 const HANG: Duration = Duration::from_secs(25);
 
+/// Most samples in the sync's fit window: full after the first 16 readings (80 ms), from then on
+/// `SyncEntry::samples` stays at it while the device is still read.
+const WINDOW: usize = 16;
+
 /// What the device's clock took.
 #[derive(Default)]
 struct Clock {
     /// The last steer point followed
     point: Option<SteerPoint<'static>>,
     steers: u32,
+    /// Readings of the clock (`now`)
+    reads: u32,
 }
 
 mod server {
@@ -69,6 +75,7 @@ mod server {
         }
 
         fn clock_now(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<Second> {
+            self.clock.lock().unwrap().reads += 1;
             Ready(micros(self.now_us()))
         }
 
@@ -315,6 +322,7 @@ fn start(name: &str, linger: Duration, sync_linger: Option<Duration>) -> Bench {
             },
             estimator: wire_weaver_client::clock_sync::EstimatorConfig {
                 min_span: Duration::from_millis(50),
+                max_samples: WINDOW,
                 ..Default::default()
             },
             ..Default::default()
@@ -484,7 +492,11 @@ async fn a_root_claim_pauses_steering() {
     let hub = bench.hub().await;
     let client = bench.client().await;
     assert_eq!(client.add(1, 2).call().await.unwrap(), 3);
-    sync_entry(&hub, &bench.key, |e| e.steers > 0).await;
+    // a full window: `samples`, the readings in the window, grows no more, the device's own count does
+    sync_entry(&hub, &bench.key, |e| {
+        e.steers > 0 && e.samples as usize == WINDOW
+    })
+    .await;
 
     let claim = hub
         .claims()
@@ -492,10 +504,17 @@ async fn a_root_claim_pauses_steering() {
         .call()
         .await
         .expect("root claimed");
-    let e = sync_entry(&hub, &bench.key, |e| e.phase == SyncPhaseOwned::Paused).await;
-    let steers = bench.clock.lock().unwrap().steers;
-    // still read while paused
-    sync_entry(&hub, &bench.key, |p| p.samples > e.samples).await;
+    sync_entry(&hub, &bench.key, |e| e.phase == SyncPhaseOwned::Paused).await;
+    let reads = || bench.clock.lock().unwrap().reads;
+    // a reading after the pause: the rounds before it are done, a steer point that was on its way included
+    let paused = reads();
+    until(|| reads() > paused).await;
+    let (steers, read) = {
+        let clock = bench.clock.lock().unwrap();
+        (clock.steers, clock.reads)
+    };
+    // still read while paused, and that reading's round ended without a steer point
+    until(|| reads() > read).await;
     assert_eq!(
         bench.clock.lock().unwrap().steers,
         steers,

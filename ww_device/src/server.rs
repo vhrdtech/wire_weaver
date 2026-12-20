@@ -11,6 +11,9 @@ use wire_weaver::{
 use crate::fmt::{error, info, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Phase, Received, SendError, Transmit};
 use crate::time::Instant;
+#[cfg(feature = "timed")]
+use crate::timed::Timed;
+use crate::timed::{Next, NoTimed, TimedRequests};
 use crate::transport::{MessageRx, MessageTx};
 
 /// Time source and timer for [Server].
@@ -56,6 +59,8 @@ enum ReadyKind {
     TransportDown,
     Message,
     Timeout,
+    /// A request's shared time came
+    Timed,
     Due,
 }
 
@@ -87,7 +92,7 @@ enum ReadyKind {
 ///
 /// A device with several media (e.g., USB and CAN) runs one server per medium, each tagged with
 /// [with_medium](Self::with_medium), and selects on all of their `wait()`s, passing the same backend to `handle()`.
-pub struct Server<'a, Tx, Rx, C, M = ()> {
+pub struct Server<'a, Tx, Rx, C, M = (), Q = NoTimed> {
     link: DeviceLink<'a>,
     tx: Tx,
     rx: Rx,
@@ -97,6 +102,7 @@ pub struct Server<'a, Tx, Rx, C, M = ()> {
     /// Events sent by handlers and through [Self::sink] are serialized here
     event_scratch: &'a mut [u8],
     medium: M,
+    timed: Q,
 }
 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
@@ -121,13 +127,16 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
             scratch,
             event_scratch,
             medium: (),
+            timed: NoTimed,
         }
     }
 }
 
-impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, M> {
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests>
+    Server<'a, Tx, Rx, C, M, Q>
+{
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2> {
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, Q> {
         Server {
             link: self.link,
             tx: self.tx,
@@ -136,6 +145,32 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
             scratch: self.scratch,
             event_scratch: self.event_scratch,
             medium,
+            timed: self.timed,
+        }
+    }
+
+    /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
+    /// `shared` says its time came. Each link has its own queue. Without one such requests are refused.
+    ///
+    /// A request runs between two others, never inside a handler: one that takes long delays it.
+    #[cfg(feature = "timed")]
+    pub fn with_timed<F, const SLOTS: usize, const BYTES: usize>(
+        self,
+        queue: &'a mut ww_client_server::timed::AtQueue<SLOTS, BYTES>,
+        shared: F,
+    ) -> Server<'a, Tx, Rx, C, M, Timed<'a, F, SLOTS, BYTES>>
+    where
+        F: Fn() -> ww_client_server::timed::SharedTime,
+    {
+        Server {
+            link: self.link,
+            tx: self.tx,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: Timed::new(queue, shared),
         }
     }
 
@@ -186,18 +221,15 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                 Either::Second(()) => Ready(ReadyKind::Due),
             };
         }
-        let deadline = self.link.poll_timeout();
-        // the link's own deadline first when both are the same
-        let user_first = match (deadline, at) {
-            (Some(link), Some(at)) => at < link,
-            (None, Some(_)) => true,
-            (_, None) => false,
-        };
-        let (timer_at, kind) = if user_first {
-            (at, ReadyKind::Due)
-        } else {
-            (deadline, ReadyKind::Timeout)
-        };
+        // the link's own deadline first when several are the same
+        let mut timer_at = self.link.poll_timeout();
+        let mut kind = ReadyKind::Timeout;
+        for (other, other_kind) in [(self.timed.wake(), ReadyKind::Timed), (at, ReadyKind::Due)] {
+            if other.is_some_and(|at| timer_at.is_none_or(|first| at < first)) {
+                timer_at = other;
+                kind = other_kind;
+            }
+        }
         let timer = async {
             match timer_at {
                 Some(at) => clock.wait_until(at).await,
@@ -232,6 +264,8 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
         backend: &mut B,
     ) -> Option<LinkEvent> {
         let now = self.clock.now();
+        let mut request = None;
+        let mut received = false;
         match ready.0 {
             ReadyKind::TransportUp => {
                 self.rx.reset();
@@ -243,51 +277,82 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                 self.link.on_transport_down();
             }
             ReadyKind::Timeout => self.link.handle_timeout(now),
+            ReadyKind::Timed => {}
             ReadyKind::Due => return None,
             ReadyKind::Message => {
-                if let Some((kind, message)) = self.rx.message() {
-                    match self.link.handle_message(now, kind, message) {
-                        Some(Received::Data(request)) => {
-                            // a reply over the link's limit is refused when sent: the call is answered with an error
-                            let max_message_len = self.link.agreed_max_message_len();
-                            let mut sink = Sink {
-                                link: &mut self.link,
-                                tx: &mut self.tx,
-                                clock: &self.clock,
-                            };
-                            let events = EventBuffer::new(&mut *self.event_scratch)
-                                .max_message_len(max_message_len);
-                            process_request(
-                                &events,
-                                &mut sink,
-                                backend,
-                                self.medium,
-                                request,
-                                self.scratch,
-                            )
-                            .await;
-                            // TODO(SRV-44): serve waiting requests by priority, the highest first
-                            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                            if crate::request_priority(request).is_urgent() {
-                                self.link.flush_now();
-                            }
-                        }
-                        Some(Received::Loopback { repeat, seq, data }) => {
-                            let mut sink = Sink {
-                                link: &mut self.link,
-                                tx: &mut self.tx,
-                                clock: &self.clock,
-                            };
-                            sink.loopback(repeat, seq, data, self.scratch).await;
-                        }
-                        None => {}
+                received = true;
+                let message = self.rx.message();
+                match message.and_then(|(kind, m)| self.link.handle_message(now, kind, m)) {
+                    Some(Received::Data(data)) => request = Some(data),
+                    Some(Received::Loopback { repeat, seq, data }) => {
+                        let mut sink = Sink {
+                            link: &mut self.link,
+                            tx: &mut self.tx,
+                            clock: &self.clock,
+                        };
+                        sink.loopback(repeat, seq, data, self.scratch).await;
                     }
+                    None => {}
                 }
-                self.rx.consume();
             }
         }
+        // the request that arrived, then the ones whose shared time came (API-66): through one call of
+        // `process_request`, which this future then holds once
+        loop {
+            let next = match request.take() {
+                Some(request) => match self.timed.arrived(request, self.scratch) {
+                    None => Next::Run(request),
+                    Some(answer) => Next::Answer(answer),
+                },
+                None if !self.link.is_up() => break,
+                None => match self.timed.next(self.scratch) {
+                    Some(next) => next,
+                    None => break,
+                },
+            };
+            let max_message_len = self.link.agreed_max_message_len();
+            let mut sink = Sink {
+                link: &mut self.link,
+                tx: &mut self.tx,
+                clock: &self.clock,
+            };
+            let request = match next {
+                Next::Run(request) => request,
+                Next::Answer(answer) => {
+                    if !answer.is_empty() {
+                        _ = sink.send_message(answer).await;
+                    }
+                    continue;
+                }
+            };
+            // a reply over the link's limit is refused when sent: the call is answered with an error
+            let events =
+                EventBuffer::new(&mut *self.event_scratch).max_message_len(max_message_len);
+            process_request(
+                &events,
+                &mut sink,
+                backend,
+                self.medium,
+                request,
+                self.scratch,
+            )
+            .await;
+            // TODO(SRV-44): serve waiting requests by priority, the highest first
+            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
+            if crate::request_priority(request).is_urgent() {
+                self.link.flush_now();
+            }
+        }
+        if received {
+            self.rx.consume();
+        }
         self.drain_transmit().await;
-        self.link.poll_event()
+        let event = self.link.poll_event();
+        if event.is_some() {
+            self.timed.clear();
+        }
+        self.timed.rearm(self.clock.now());
+        event
     }
 
     /// Wait and handle forever, for devices that have nothing else to select on.

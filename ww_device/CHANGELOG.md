@@ -12,6 +12,7 @@
 
 ### Features
 
+- `Server::with_timed`, also on `blocking::Server`: a const-size queue runs requests at a shared time (feature `timed`, API-66).
 - `FramedRx::with_slots` reassembles each sender's messages in its own slot; `slot_stats` counts evictions (TR-26).
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).

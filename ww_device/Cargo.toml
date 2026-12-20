@@ -36,6 +36,8 @@ udp = ["embassy-net?/udp"]
 std = ["udp", "ww_link/std"]
 # embassy-net sockets for the enabled media: WebSocket on a TCP socket, UDP on a UDP socket
 embassy-net = ["embassy-time", "dep:embassy-net"]
+# requests that run at a shared time: `with_timed` gives a server its queue (API-66)
+timed = ["ww_client_server/timed"]
 # mount::ModelModule: a mount slot served from a model built at run time, on a host (alloc and std)
 model = ["ww_self/std", "dep:ww_error", "ww_error/std"]
 

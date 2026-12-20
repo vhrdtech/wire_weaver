@@ -429,14 +429,21 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-5 Device descriptors**: serial, WireWeaver version, API id, version, hash and user label in the USB interface
   string.
 - ✅ **SRV-6 Media**: USB (embassy), RTT, WebSocket and UDP (both also on `embassy-net`).
-- ✅ **SRV-7 UDP device medium** — `ww_device::udp` sends one frame per datagram over any datagram socket, to one host at
-  a time; another host takes over by starting link setup (`docs/transport/udp.md`). Several hosts: SRV-68.
-- ✅ **SRV-68 Several hosts on one UDP port** — `ww_device::udp::UdpPeers<S, PEERS>` serves up to `PEERS` hosts on one
-  UDP port, a link per host address; when all slots are taken, the host heard from least recently gives its slot up.
-  One-host firmware keeps its size (+120 B of code). Pointers: `docs/transport/udp.md#several-hosts-on-one-port`.
+- ✅ **SRV-7 UDP device medium** — `ww_device::udp` sends one frame per datagram over any datagram socket
+  (`docs/transport/udp.md`). With one session, another host takes over by starting link setup. Several hosts: TR-28.
+- ✅ **SRV-68 Several hosts on one UDP port** — A host program's `ww_device::udp::UdpPeers<S, PEERS>` (feature `std`)
+  hands out a connection per host address on one UDP port; when all slots are taken, the host heard from least
+  recently gives its slot up. A firmware serves several hosts with one server instead (TR-28). Pointers:
+  `docs/transport/udp.md#several-hosts-on-one-port`.
 - 📋 **SRV-88 Several hosts on a WebSocket device** — `ww_device::ws` accepts one client at a time, so a firmware on
   `embassy-net` serves one host over WebSocket but several over UDP (SRV-68). Done looks like a link per accepted TCP
   socket, up to a count chosen at build time, as `UdpPeers` has a slot per host address.
+- 📋 **SRV-104 Events routed to their owner's session** — On a server of several hosts (TR-28), a reply goes only to
+  the session that asked, but every other event (stream items, observe updates, seq-0 events) goes to every session
+  that is up. Done means an event goes to its owner's session only: the owner (a `StreamOpened` session, or a
+  per-connection `ObserveState`) holds the `ConnectionId`, and a seq-0 event carries its target connection out to the
+  `Server`. Two limits to solve or document: `ObserveState` holds one config per level, shared by all sessions, and a
+  stream reached by a global path needs its resolved path to find its owner.
 - ✅ **SRV-15 Stream stores and backfill** — `ww_stream::store` keeps what a reliable stream (API-30) sent until the host
   acknowledges it: in RAM (`RamRing`), or in `LogStore`, a power-cut safe log on an SD card or NOR flash that keeps the
   session and positions across reboots. Tested with a power cut at every write (`ww_stream/src/tests/log_store.rs`).
@@ -1554,6 +1561,15 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   recently heard slot without a partial message, or else drops the least recently heard partial (`SlotStats`).
   `ww_device`'s `PacketSource` hands its key to the framer. See
   [several senders](docs/advanced/framer.md#several-senders), fuzz target `framer-keyed`.
+- ✅ **TR-28 Bus link: one ww_link session per peer** — A `ww_device::Server` serves up to `N` hosts on one medium
+  (`with_sessions`, or `init` in place in a `static`): its `LinkTable` keeps a link session per sender key, each with
+  its own hello, pings, peer timeout and `ConnectionId`. The sender's address reaches the request's `CallContext` as
+  its peer, a reply goes only to the session that asked, and other events go to every session that is up (SRV-104).
+  The hello goes split through the framer where a medium has no frozen hello frame. `udp_server` serves several
+  hosts on one socket. On a Cortex-M0+ at `fw-z`, one host costs 2.4 KB of flash and 16 B of stack over the
+  one-session link, and each further session about 310 B of RAM. Pointers:
+  `docs/transport/udp.md#several-hosts-on-one-port`, `ww_device` `tests::sessions` and `tests::udp_server`,
+  `examples_mcu/rp2` `ww_udp_ncm`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
 - 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
@@ -1574,12 +1590,6 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   whose bits are read from and written to the medium's metadata. Then the request priority, today a nibble inside
   the bytes, is handed to the link and the transport with the message: CAN puts it in the ID, and USB and UDP send
   queues can order by it.
-- 📋 **TR-28 Bus link: one ww_link session per peer** — `DeviceLink` holds one host, and a second hello takes the
-  link over (`DownReason::NewSession`); `PacketSource`'s sender key reaches only the framer (TR-26), and UDP serves
-  one host at a time.
-  Done means sessions keyed by the peer's address on one medium, the peer named in `CallContext` (today
-  `Peer::Unknown` on devices), and a hello that goes split through the framer on 8-byte frames. First user: two
-  hosts on one UDP device; then CAN node ids (TR-6) and the Chorus bus (CBUS-1).
 - ✅ **TR-29 Simulated CAN bus** — `ww_can_sim`, an in-process CAN and CAN FD bus like TR-21's simulated UDP, for
   tests of the bus link (TR-28), TR-6 and Chorus without hardware: arbitration by ID, frame times with stuff bits on
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and

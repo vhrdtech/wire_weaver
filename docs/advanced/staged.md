@@ -177,11 +177,12 @@ same code run on a Cortex-M3 under QEMU, which has no Cortex-M0+ board. Instruct
 
 A staged write costs no more than a plain one. A commit of one property costs about as much as a write. Each further
 property in the same commit adds about 170 instructions at `fw-z`. A timed commit uses less stack when it arrives
-than a plain request, because the dispatcher does not run then. Checking a queue with nothing due costs 300 to 650
-instructions.
+than a plain request, because the dispatcher does not run then. Checking a queue with nothing due costs 270 to 710
+instructions. Most of the stack is the generated dispatcher's frame, about 700 bytes at `fw-z`, the same with or
+without staged properties: the queue adds no frame of its own under it.
 
 At `fw-z`, eight staged properties take about 1.4 KB more flash than eight plain ones. Each further staged property
-takes about 240 bytes more than a plain one. The queue adds about 3.8 KB of code, and 360 bytes of RAM for 4 slots of
+takes about 240 bytes more than a plain one. The queue adds about 3.9 KB of code, and 360 bytes of RAM for 4 slots of
 64 bytes. The shadows of `staged_api` take 80 bytes.
 
 ## In the API model and across versions

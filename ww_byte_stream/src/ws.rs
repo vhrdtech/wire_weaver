@@ -376,7 +376,12 @@ impl<W: AsyncWrite + Unpin> ww_device::MessageTx for WsTx<W> {
 
     fn switch_to(&mut self, _to: (), _state: ()) {}
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> io::Result<()> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: ww_device::Priority,
+        message: &[u8],
+    ) -> io::Result<()> {
         self.writer.as_mut().ok_or_else(down)?.push(kind, message);
         Ok(())
     }
@@ -400,7 +405,8 @@ impl<W: AsyncWrite + Unpin> ww_device::MessageTx for WsTx<W> {
     /// The frozen WebSocket hello (`ww_link::hello::ws`): one binary message, alone.
     async fn write_hello(&mut self, hello: &ww_device::ww_link::Hello) -> io::Result<()> {
         let frame = ww_device::ww_link::hello::ws::frame(hello);
-        self.write_message(frame[0], &frame[1..]).await?;
+        self.write_message(frame[0], ww_device::ww_link::CONTROL_PRIORITY, &frame[1..])
+            .await?;
         self.flush().await
     }
 }

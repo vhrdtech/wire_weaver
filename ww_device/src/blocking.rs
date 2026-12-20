@@ -1,7 +1,7 @@
 //! Glue for devices without an async runtime (bare-metal super-loop, RTIC, interrupt driven USB stacks).
 //!
 //! Received packets are pushed in with [Server::on_packet] (e.g., from a USB interrupt or a polling
-//! loop), time is advanced with [Server::poll], and frames go out through a blocking [PacketSink].
+//! loop; [Server::on_frame] with the head bits a CAN identifier carries), time is advanced with [Server::poll], and frames go out through a blocking [PacketSink].
 //! Uses the same [DeviceLink] core as the async [Server](crate::Server), only the IO differs.
 //!
 //! ```ignore
@@ -19,14 +19,15 @@
 //! ```
 
 use wire_weaver::{
-    BlockingMessageSink, CallContext, EventBuffer, EventWriter, SerializedEvent,
+    BlockingMessageSink, CallContext, EventBuffer, EventWriter, Priority, SerializedEvent,
     WireWeaverApiBackend,
 };
+use ww_link::{CONTROL_PRIORITY, OutOfBand};
 
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
 use crate::time::Instant;
-use crate::transport::{RxFramer, TxFramer};
+use crate::transport::{FrameMeta, RxFramer, TxFramer};
 
 /// Blocking packet (frame) level sink, e.g., USB IN endpoint.
 pub trait PacketSink {
@@ -35,9 +36,24 @@ pub trait PacketSink {
     /// [ww_link]).
     type Framing: ww_link::Framing;
 
+    /// Whether [write_frame](Self::write_frame) uses [FrameMeta::priority], see
+    /// [transport::PacketSink::USES_PRIORITY](crate::transport::PacketSink::USES_PRIORITY).
+    const USES_PRIORITY: bool = false;
+
     /// Write one packet, blocking until it is accepted. Should fail eventually if the other side
     /// does not read, so that the device notices a host that is gone without disconnecting.
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), Self::Error>;
+
+    /// Write one frame of the framer with what goes beside its bytes, in the medium's metadata (a CAN identifier).
+    /// [write_packet](Self::write_packet) by default, for media without any.
+    fn write_frame(
+        &mut self,
+        frame: &[u8],
+        meta: FrameMeta<OutOfBand<Self::Framing>>,
+    ) -> Result<(), Self::Error> {
+        let _ = meta;
+        self.write_packet(frame)
+    }
 }
 
 /// Blocking device server, see the [module docs](self). Same as the async [Server](crate::Server), several media
@@ -45,6 +61,8 @@ pub trait PacketSink {
 pub struct Server<'a, P: PacketSink, M = ()> {
     link: DeviceLink<'a>,
     tx: TxFramer<'a, P::Framing>,
+    /// The priority of the frame being filled, for a sink that [uses it](PacketSink::USES_PRIORITY).
+    tx_priority: Priority,
     sink: P,
     rx: RxFramer<'a, P::Framing>,
     scratch: &'a mut [u8],
@@ -73,6 +91,7 @@ impl<'a, P: PacketSink> Server<'a, P> {
         Server {
             link: DeviceLink::new(config, max_message_len),
             tx: TxFramer::<P::Framing>::new(tx_frame_buf),
+            tx_priority: Priority::NORMAL,
             sink,
             rx: RxFramer::<P::Framing>::new(rx_assembly_buf),
             scratch,
@@ -88,6 +107,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
         Server {
             link: self.link,
             tx: self.tx,
+            tx_priority: self.tx_priority,
             sink: self.sink,
             rx: self.rx,
             scratch: self.scratch,
@@ -133,17 +153,29 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
         packet: &[u8],
         backend: &mut B,
     ) -> Option<LinkEvent> {
+        self.on_frame(now, packet, Default::default(), backend)
+    }
+
+    /// Same as [on_packet](Self::on_packet), with the framer head's bits the frame carried out of band (in a CAN
+    /// identifier, see [FrameMeta::out_of_band]).
+    pub fn on_frame<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        packet: &[u8],
+        out_of_band: OutOfBand<P::Framing>,
+        backend: &mut B,
+    ) -> Option<LinkEvent> {
         use ww_link::Framing;
         // every packet is checked for a hello before the framer sees it, see `FramedRx`
         if let Some(hello) = P::Framing::find_hello(packet) {
             self.rx.reset();
             return self.on_message(now, ww_link::Kind::Hello as u8, &hello.to_bytes(), backend);
         }
-        if self.rx.stage(packet).is_err() {
+        if self.rx.stage_with((), out_of_band, packet).is_err() {
             // only possible if the host sent a message larger than advertised
             warn!("rx assembly buffer overflow, dropping partial message");
             self.rx.reset();
-            _ = self.rx.stage(packet);
+            _ = self.rx.stage_with((), out_of_band, packet);
         }
         let mut event = None;
         loop {
@@ -154,6 +186,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
             let mut ctx = Ctx {
                 link: &mut self.link,
                 tx: &mut self.tx,
+                tx_priority: &mut self.tx_priority,
                 sink: &mut self.sink,
                 now,
             };
@@ -179,6 +212,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
         let mut ctx = Ctx {
             link: &mut self.link,
             tx: &mut self.tx,
+            tx_priority: &mut self.tx_priority,
             sink: &mut self.sink,
             now,
         };
@@ -215,6 +249,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
                 ctx: Ctx {
                     link: &mut self.link,
                     tx: &mut self.tx,
+                    tx_priority: &mut self.tx_priority,
                     sink: &mut self.sink,
                     now,
                 },
@@ -225,7 +260,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
 
     /// Send a data message (serialized `ww_client_server::Event`).
     pub fn send(&mut self, now: Instant, message: &[u8]) -> Result<(), SendError> {
-        self.parts(now).0.send_message(message)
+        self.parts(now).0.send_message(Priority::NORMAL, message)
     }
 
     /// Tell the host that the device is going away and send it out right away.
@@ -240,6 +275,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
             Ctx {
                 link: &mut self.link,
                 tx: &mut self.tx,
+                tx_priority: &mut self.tx_priority,
                 sink: &mut self.sink,
                 now,
             },
@@ -259,6 +295,7 @@ struct Scratch<'s> {
 struct Ctx<'s, 'a, P: PacketSink> {
     link: &'s mut DeviceLink<'a>,
     tx: &'s mut TxFramer<'a, P::Framing>,
+    tx_priority: &'s mut Priority,
     sink: &'s mut P,
     now: Instant,
 }
@@ -303,22 +340,23 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                         reply
                     }
                 };
+                let priority = crate::request_priority(request);
                 if !reply.is_empty() {
                     let len = reply.len();
-                    if let Err(SendError::TooBig) = self.send_message(reply) {
+                    if let Err(SendError::TooBig) = self.send_message(priority, reply) {
                         warn!(
                             "reply of {} bytes is over the link's limit of {}, answering with an error",
                             len,
                             self.link.agreed_max_message_len()
                         );
                         if let Some(error) = crate::over_limit_reply(request, scratch) {
-                            _ = self.send_message(error);
+                            _ = self.send_message(priority, error);
                         }
                     }
                 }
                 // TODO(SRV-44): serve waiting requests by priority, the highest first
                 // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                if crate::request_priority(request).is_urgent() {
+                if priority.is_urgent() {
                     self.link.flush_now();
                 }
             }
@@ -327,7 +365,7 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                     let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
                         return;
                     };
-                    if self.write_message(kind, bytes).is_err() {
+                    if self.write_message(kind, Priority::NORMAL, bytes).is_err() {
                         return;
                     }
                     self.link.on_data_written(self.now);
@@ -341,19 +379,30 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         Ctx {
             link: self.link,
             tx: self.tx,
+            tx_priority: self.tx_priority,
             sink: self.sink,
             now: self.now,
         }
     }
 
-    fn send_message(&mut self, message: &[u8]) -> Result<(), SendError> {
+    fn send_message(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
-        self.write_message(DeviceLink::data_kind(), message)?;
+        self.write_message(DeviceLink::data_kind(), priority, message)?;
         self.link.on_data_written(self.now);
         Ok(())
     }
 
-    fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
+    fn write_message(
+        &mut self,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), SendError> {
+        if P::USES_PRIORITY && priority != *self.tx_priority {
+            // a frame carries one priority: what was written goes first
+            self.send_frame()?;
+            *self.tx_priority = priority;
+        }
         loop {
             match self.tx.write(kind, message) {
                 Ok(true) => return Ok(()),
@@ -379,7 +428,11 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         let len = match P::Framing::hello_frame(hello, &mut buf) {
             Some(len) if len <= self.tx.buf().len() => len,
             _ => {
-                self.write_message(ww_link::Kind::Hello as u8, &hello.to_bytes())?;
+                self.write_message(
+                    ww_link::Kind::Hello as u8,
+                    CONTROL_PRIORITY,
+                    &hello.to_bytes(),
+                )?;
                 return self.send_frame().map(|_| ());
             }
         };
@@ -394,11 +447,19 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
 
     /// Returns false if there was nothing to send.
     fn send_frame(&mut self) -> Result<bool, SendError> {
-        let len = self.tx.flush();
-        if len == 0 {
+        let Some((len, out_of_band)) = self.tx.flush_frame() else {
             return Ok(false);
-        }
-        if self.sink.write_packet(&self.tx.buf()[..len]).is_err() {
+        };
+        let priority = if P::USES_PRIORITY {
+            *self.tx_priority
+        } else {
+            Priority::NORMAL
+        };
+        let meta = FrameMeta {
+            out_of_band,
+            priority,
+        };
+        if self.sink.write_frame(&self.tx.buf()[..len], meta).is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -413,7 +474,9 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                     self.tx.new_session();
                     Ok(())
                 }
-                Transmit::Message { kind, bytes } => self.write_message(kind, bytes),
+                Transmit::Message { kind, bytes } => {
+                    self.write_message(kind, CONTROL_PRIORITY, bytes)
+                }
                 Transmit::Hello(hello) => self.write_hello(&hello),
                 Transmit::Flush => self.send_frame().map(|_| ()),
             };
@@ -438,7 +501,7 @@ impl<P: PacketSink> Sink<'_, '_, P> {
     /// Send a data message (serialized `ww_client_server::Event`). It goes out when a frame is full or
     /// on the next [Server::poll] after the accumulation window.
     pub fn send_message(&mut self, message: &[u8]) -> Result<(), SendError> {
-        self.ctx.send_message(message)
+        self.ctx.send_message(Priority::NORMAL, message)
     }
 
     /// Send what was written so far now instead of on a [Server::poll] after the accumulation window.
@@ -460,9 +523,11 @@ impl<P: PacketSink> BlockingMessageSink for Sink<'_, '_, P> {
             // a reply to a session that is gone (TR-28)
             return Ok(());
         }
-        self.send_message(event.bytes()).map_err(|e| {
-            warn!("MessageSink::send failed: {:?}", e);
-        })?;
+        self.ctx
+            .send_message(event.priority(), event.bytes())
+            .map_err(|e| {
+                warn!("MessageSink::send failed: {:?}", e);
+            })?;
         if event.priority().is_urgent() {
             self.flush().map_err(|e| {
                 warn!(

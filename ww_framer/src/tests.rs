@@ -94,7 +94,7 @@ mod tx_edge_cases {
     use super::common::*;
     use crate::Tx;
     use crate::framed::U2Head;
-    use crate::traits::{Head, MessageKind, NopChecksum, NopTail, RdError, WrError};
+    use crate::traits::{Head, HeadLen, MessageKind, NopChecksum, NopTail, RdError, WrError};
 
     /// Test head with a fixed size: `FULL` bytes for Full/Start and `CONT` bytes for Continue/End.
     /// Byte 0 is the kind, byte 1 the user kind, byte 2 the length, rest is zero.
@@ -103,6 +103,7 @@ mod tx_edge_cases {
 
     impl<const FULL: usize, const CONT: usize> Head for TestHead<FULL, CONT> {
         type UserKind = u8;
+        type OutOfBand = ();
         const MAX_HEAD_SIZE: usize = if FULL > CONT { FULL } else { CONT };
 
         fn write(
@@ -130,7 +131,10 @@ mod tx_edge_cases {
             Ok(())
         }
 
-        fn read(_rd: &mut BufReader<'_>) -> Result<(MessageKind, Self::UserKind, usize), RdError> {
+        fn read(
+            _rd: &mut BufReader<'_>,
+            _: (),
+        ) -> Result<(MessageKind, Self::UserKind, HeadLen), RdError> {
             unreachable!("TestHead is only used to test Tx")
         }
     }

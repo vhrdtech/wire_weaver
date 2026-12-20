@@ -1,6 +1,6 @@
 //! The bytes of the chapter "The framer on the wire", checked against `docs/generated/framer_wire/`.
 
-use link_tour::wire;
+use link_tour::{can_wire, wire};
 
 #[test]
 fn book_output_head_short() {
@@ -79,4 +79,13 @@ fn book_output_udp() {
     for n in 0..3 {
         book_outputs::check(&format!("framer_wire/udp_{n}.txt"), &wire::udp(n));
     }
+}
+
+#[test]
+fn book_output_can() {
+    for (n, name) in ["full", "start", "continue", "end"].iter().enumerate() {
+        book_outputs::check(&format!("framer_wire/can_{name}.txt"), &can_wire::data(n));
+    }
+    book_outputs::check("framer_wire/can_identifier.txt", &can_wire::identifier(1));
+    book_outputs::check("framer_wire/can_frames.txt", &can_wire::frame_list());
 }

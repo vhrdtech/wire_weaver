@@ -1570,12 +1570,26 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `serve` frames) over the one-session link, and each further session about 310 B of RAM. Pointers:
   `docs/transport/udp.md#several-hosts-on-one-port`, `ww_device` `tests::sessions` and `tests::udp_server`,
   `examples_mcu/rp2` `ww_udp_ncm`.
+- ✅ **TR-27 Head out of band, priority on the message** — A `Head` can keep its kind bits beside the frame
+  (`Head::OutOfBand`): `Tx::flush_frame` hands them to the medium with the frame and `FramedRx::stage_with` takes
+  them back, one message per frame. `ww_link::CanFraming` puts them in the 29-bit CAN ID (`CanId`) and takes the
+  length from the DLC, so a classic frame carries 8 bytes of a message. The priority travels with each message from
+  server and client to `MessageTx::write_message`, `PacketSink::write_frame` and the host transports; an urgent
+  message flushes the staged frame, and USB and UDP keep their bytes and order. On a Cortex-M0+ at `fw-z`, the
+  flash budget's floor grows by 8 B (sync and `use_async`), `qemu-media-one` by 28 B with a `serve` frame 16 B
+  smaller, and the `nucleo_g0b1re` USB firmware by 212 B. Pointers:
+  [the framer on CAN](docs/nomicon/framer_can.md), `ww_device` `tests::can`, `ww_framer` `can`, `ww_can_sim`
+  `layout` tests.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
 - 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
   the bus link (TR-26..28). Source, destination, priority and the framer head go in the 29-bit CAN ID, split
   messages get a CRC-16, and the host transport runs over SocketCAN and gs_usb with one event loop per node. Not
   CANopen, which maps poorly onto typed traits.
+- 📋 **TR-34 Packed CAN FD frames and urgent bypass** — A CAN FD frame with the ID's packed bit keeps its heads in
+  band and holds several messages; a `0x00` head pads it to the next DLC size. Open: a one-frame urgent message sent
+  past a split message in progress, and per-priority framers behind a feature. Done means `CanFraming`'s FD form,
+  with tests on `ww_can_sim`.
 - 📋 **TR-7 UART** · `v0.5.x`.
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
@@ -1585,17 +1599,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   hits it: the running totals step back, then settle. A fix is a wider counter on UDP (a second prefix byte, or the
   epoch's 2 spare bits), which is a link wire change. Real Wi-Fi rarely reorders that deep, because its block-ack
   reorder buffer hands frames up in order.
-- 📋 **TR-27 Head out of band, priority on the message** — On classic CAN, 1-2 of 8 bytes go to the U2Head, while
-  the 29-bit CAN ID could carry its message kind and user kind and the DLC gives the length. Done means a `Head`
-  whose bits are read from and written to the medium's metadata. Then the request priority, today a nibble inside
-  the bytes, is handed to the link and the transport with the message: CAN puts it in the ID, and USB and UDP send
-  queues can order by it.
 - ✅ **TR-29 Simulated CAN bus** — `ww_can_sim`, an in-process CAN and CAN FD bus like TR-21's simulated UDP, for
   tests of the bus link (TR-28), TR-6 and Chorus without hardware: arbitration by ID, frame times with stuff bits on
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
   recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
-  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` has the bus link's
-  planned ID layout). Not simulated: remote frames, sample points, classic nodes on an FD bus.
+  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
+  `CanId` and `CanFraming`). Not simulated: remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
   no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
   per bus, with replies unicast to the requester.

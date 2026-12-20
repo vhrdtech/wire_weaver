@@ -1,0 +1,10 @@
+pad   000  above the 29-bit identifier
+head  101  priority 5: level 2, 7 - 2
+head  00  channel 0: user kind 0
+head  1  always 1
+head  01  kind Start
+head  0  not packed
+value 1111111  destination 0x7F: every node
+value 0000001  source 0x01
+value 000001  count 1
+bytes 14 af e0 41

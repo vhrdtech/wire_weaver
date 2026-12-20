@@ -364,7 +364,11 @@ async fn tx_task<T: Transport>(
                         core.handle(now(), input);
                     }
                 }
-                TxOutput::Send { kind, message } => {
+                TxOutput::Send {
+                    kind,
+                    priority,
+                    message,
+                } => {
                     let Some(msg_tx) = msg_tx.as_mut() else {
                         warn!("Send without transport, dropping");
                         continue;
@@ -373,7 +377,7 @@ async fn tx_task<T: Transport>(
                     if tap.wants_messages() {
                         tap.message(Dir::Tx, kind, &message);
                     }
-                    if let Err(e) = msg_tx.write_message(kind, &message).await {
+                    if let Err(e) = msg_tx.write_message(kind, priority, &message).await {
                         // Core is responsible for not sending oversized messages, so this is a bug or a
                         // wrong frame size, not something the device did
                         core.handle(now(), TxInput::TransportError(e.to_string()));
@@ -740,6 +744,7 @@ mod tests {
     #[derive(Debug, PartialEq, Eq)]
     struct Sent {
         kind: Kind,
+        priority: Priority,
         payload: Vec<u8>,
         /// Index of the flush this message went out with
         frame: usize,
@@ -778,9 +783,11 @@ mod tests {
                         TxOutput::Connect(..) => self.connects += 1,
                         TxOutput::Send {
                             kind,
+                            priority,
                             message: payload,
                         } => self.sent.push(Sent {
                             kind: Kind::from_repr(kind).unwrap(),
+                            priority,
                             payload,
                             frame: self.flushes,
                         }),
@@ -1307,6 +1314,16 @@ mod tests {
         assert_eq!(p.flushes, flushes + 1, "urgent: out at once");
         let sent = p.take_sent();
         assert_eq!(kinds(&sent), [Kind::Data0; 3]);
+        let priorities: Vec<_> = sent.iter().map(|s| s.priority).collect();
+        assert_eq!(
+            priorities,
+            [
+                Priority::NORMAL,
+                Priority::new(3).unwrap(),
+                Priority::URGENT
+            ],
+            "each request's priority goes to the medium with it"
+        );
         assert!(sent.iter().all(|s| s.frame == sent[0].frame), "one frame");
         assert_eq!(
             p.tx.poll_timeout(),

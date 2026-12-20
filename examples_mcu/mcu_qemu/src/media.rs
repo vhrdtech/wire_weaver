@@ -61,9 +61,14 @@ macro_rules! stand_in_medium {
                 black_box(to);
             }
 
-            async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), ()> {
+            async fn write_message(
+                &mut self,
+                kind: u8,
+                priority: ww_device::Priority,
+                message: &[u8],
+            ) -> Result<(), ()> {
                 crate::flash_budget::distinct!();
-                black_box((kind, message));
+                black_box((kind, priority, message));
                 black_box(Ok(()))
             }
 

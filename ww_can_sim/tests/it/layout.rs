@@ -1,51 +1,52 @@
-//! The identifier layout of the bus link's design on the simulated bus: priority 28-26, channel 25-24, bit 23 set,
-//! message kind 22-21, packed 20, destination 19-13, source 12-6 and a transfer count 5-0. The simulator itself
-//! knows nothing of it.
+//! The bus link on the simulated bus: `ww_link::CanId` (priority 28-26, channel 25-24, bit 23 set, message kind
+//! 22-21, packed 20, destination 19-13, source 12-6 and a transfer count 5-0) and `ww_link::CanFraming`, whose head
+//! travels in the identifier. The simulator itself knows nothing of either.
 
 use std::collections::HashMap;
 
 use ww_can_sim::{Bus, Fault, Filter, Frame, Id, Node, NodeConfig, TxOrder};
-use ww_framer::framed::U2Head;
-use ww_framer::prefix::NopPrefix;
-use ww_framer::traits::{NopChecksum, NopTail};
-use ww_framer::{FramedRx, Tx};
+use ww_framer::can::CanHeadBits;
+use ww_link::can::{ALL, CLASSIC_FRAME_LEN, FIRST_GROUP};
+use ww_link::{CanFraming, CanId, FramingRx, FramingTx, Priority};
 
 use crate::{classic_bus, extended, observer};
 
-const ALL: u8 = 0x7f;
-const LEGS: u8 = 0x60;
+const LEGS: u8 = FIRST_GROUP;
 const DESTINATION_MASK: u32 = 0x7f << 13;
 const COUNT_MASK: u8 = 0x3f;
 
 #[derive(Copy, Clone)]
 struct Address {
-    priority: u8,
+    priority: Priority,
     destination: u8,
     source: u8,
 }
 
 impl Address {
-    fn id(self, count: u8) -> Id {
-        extended(
-            u32::from(self.priority) << 26
-                | 1 << 23
-                | u32::from(self.destination) << 13
-                | u32::from(self.source) << 6
-                | u32::from(count & COUNT_MASK),
-        )
+    fn id(self, head: CanHeadBits, count: u8) -> Id {
+        let id = CanId {
+            priority: self.priority,
+            head,
+            packed: false,
+            destination: self.destination,
+            source: self.source,
+            count: count & COUNT_MASK,
+        };
+        extended(id.to_raw())
     }
 
+    /// A frame of a whole message of user kind 0
     fn frame(self, count: u8, data: &[u8]) -> Frame {
-        Frame::classic(self.id(count), data).expect("at most 8 bytes")
+        Frame::classic(self.id(CanHeadBits::default(), count), data).expect("at most 8 bytes")
     }
+}
+
+fn can_id(id: Id) -> CanId {
+    CanId::from_raw(id.raw()).expect("bit 23 is set")
 }
 
 fn source(id: Id) -> u8 {
-    (id.raw() >> 6 & 0x7f) as u8
-}
-
-fn count(id: Id) -> u8 {
-    id.raw() as u8 & COUNT_MASK
+    can_id(id).source
 }
 
 fn to(destination: u8) -> Filter {
@@ -67,7 +68,7 @@ async fn a_freeze_overtakes_bulk_traffic() {
     let (bulk, urgent) = (observer(&bus), observer(&bus));
     let observer = observer(&bus);
     let bulk_address = Address {
-        priority: 7,
+        priority: Priority::LOWEST,
         destination: 2,
         source: 1,
     };
@@ -76,7 +77,7 @@ async fn a_freeze_overtakes_bulk_traffic() {
     }
     observer.recv().await;
     let freeze = Address {
-        priority: 0,
+        priority: Priority::HIGHEST,
         destination: ALL,
         source: 63,
     };
@@ -92,7 +93,7 @@ async fn filters_on_the_destination_pick_node_group_and_all() {
     let (one, two) = (member(&bus, 1, LEGS), member(&bus, 2, LEGS + 1));
     for (n, destination) in [1, 2, LEGS, ALL, 3].into_iter().enumerate() {
         let address = Address {
-            priority: 4,
+            priority: Priority::URGENT,
             destination,
             source: 63,
         };
@@ -116,31 +117,38 @@ struct Counts {
 impl Counts {
     /// Whether the frame is a new one.
     fn check(&mut self, id: Id) -> bool {
-        let last = self.last.insert(source(id), count(id));
-        if last == Some(count(id)) {
+        let CanId { source, count, .. } = can_id(id);
+        let last = self.last.insert(source, count);
+        if last == Some(count) {
             self.duplicates += 1;
             return false;
         }
-        if last.is_some_and(|last| (last + 1) & COUNT_MASK != count(id)) {
+        if last.is_some_and(|last| (last + 1) & COUNT_MASK != count) {
             self.gaps += 1;
         }
         true
     }
 }
 
-/// `message` split into frames of 8 bytes
+/// `message` split into classic frames, each with its head in the identifier
 fn split(address: Address, message: &[u8]) -> Vec<Frame> {
-    let mut buf = [0; 8];
-    let mut tx = Tx::<U2Head, NopChecksum, NopTail>::new(&mut buf);
+    let mut buf = [0; CLASSIC_FRAME_LEN];
+    let mut tx = FramingTx::<CanFraming>::new(&mut buf);
     let mut frames = Vec::new();
     loop {
         let done = tx.write(0, message).expect("the message can be split");
-        let len = tx.flush();
-        frames.push(address.frame(frames.len() as u8, &tx.buf()[..len]));
+        let (len, head) = tx.flush_frame().expect("a piece is staged");
+        let id = address.id(head, frames.len() as u8);
+        frames.push(Frame::classic(id, &tx.buf()[..len]).expect("at most 8 bytes"));
         if done {
             return frames;
         }
     }
+}
+
+/// The message of `node`: its bytes differ, so that the CRC-16 of a split message catches frames out of order
+fn message_of(node: u8, len: usize) -> Vec<u8> {
+    (0..len).map(|n| (n as u8).wrapping_add(node)).collect()
 }
 
 /// The messages `host` gets from nodes that each send one of `len` bytes at the same time, with what their counts
@@ -153,12 +161,12 @@ async fn exchange(bus: &Bus, tx_order: TxOrder, len: usize) -> (Vec<(u8, Vec<u8>
             ..NodeConfig::default()
         });
         let address = Address {
-            priority: 4,
+            priority: Priority::URGENT,
             destination: 63,
             source: node,
         };
         tokio::spawn(async move {
-            for frame in split(address, &vec![node; len]) {
+            for frame in split(address, &message_of(node, len)) {
                 sender.send(frame).await.expect("a classic frame");
             }
             sender.flush().await;
@@ -168,8 +176,7 @@ async fn exchange(bus: &Bus, tx_order: TxOrder, len: usize) -> (Vec<(u8, Vec<u8>
     bus.wait_idle().await;
 
     let mut buf = [0; 4096];
-    let mut rx =
-        FramedRx::<U2Head, NopChecksum, NopTail, NopPrefix, u8, 4>::with_slots(&mut buf, 1000);
+    let mut rx = FramingRx::<CanFraming, u8, 4>::with_slots(&mut buf, 1000);
     let mut counts = Counts::default();
     let mut messages = Vec::new();
     while let Some(received) = host.try_recv() {
@@ -177,7 +184,8 @@ async fn exchange(bus: &Bus, tx_order: TxOrder, len: usize) -> (Vec<(u8, Vec<u8>
         if !counts.check(id) {
             continue;
         }
-        rx.stage_keyed(source(id), received.frame.data())
+        let CanId { source, head, .. } = can_id(id);
+        rx.stage_with(source, head, received.frame.data())
             .expect("the frame fits");
         loop {
             rx.reassemble();
@@ -194,7 +202,7 @@ async fn exchange(bus: &Bus, tx_order: TxOrder, len: usize) -> (Vec<(u8, Vec<u8>
 async fn split_messages_of_several_senders_come_together() {
     let bus = classic_bus();
     let (messages, counts) = exchange(&bus, TxOrder::Request, 100).await;
-    let expected: Vec<_> = (1..=3).map(|node| (node, vec![node; 100])).collect();
+    let expected: Vec<_> = (1..=3).map(|node| (node, message_of(node, 100))).collect();
     assert_eq!(messages, expected);
     assert_eq!((counts.duplicates, counts.gaps), (0, 0));
 }
@@ -211,7 +219,7 @@ async fn the_count_catches_double_reception() {
     assert!(
         messages
             .iter()
-            .all(|(node, message)| *message == [*node; 100])
+            .all(|(node, message)| *message == message_of(*node, 100))
     );
     assert!(counts.duplicates > 5, "{}", counts.duplicates);
     assert_eq!(counts.gaps, 0);

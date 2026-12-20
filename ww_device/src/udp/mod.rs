@@ -33,7 +33,7 @@ use wire_weaver::shrink_wrap::BufReader;
 #[cfg(feature = "std")]
 use ww_framer::prefix::FramePrefix;
 #[cfg(feature = "std")]
-use ww_framer::traits::{Checksum, Head, MessageKind};
+use ww_framer::traits::{Checksum, Head, HeadLen, MessageKind};
 #[cfg(feature = "std")]
 use ww_link::{Framing, Kind, UdpChecksum, UdpHead, UdpPrefix};
 use ww_link::{UDP_MAX_DATAGRAM_LEN, UdpFraming};
@@ -254,7 +254,7 @@ fn starts_link_setup(datagram: &[u8]) -> bool {
         return false;
     };
     let mut rd = BufReader::new(after_prefix);
-    let Ok((MessageKind::Full, kind, len)) = UdpHead::read(&mut rd) else {
+    let Ok((MessageKind::Full, kind, HeadLen::Field(len))) = UdpHead::read(&mut rd, ()) else {
         return false;
     };
     if kind != Kind::Nop as u8 {

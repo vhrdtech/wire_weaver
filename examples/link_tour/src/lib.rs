@@ -4,6 +4,7 @@
 //! The book's chapters on the link layer and the framer show what [transcript] prints and the figure [frames_svg]
 //! draws; `tests/it/book.rs` writes both into `docs/generated/link_tour/`.
 
+pub mod can_wire;
 pub mod wire;
 
 use shrink_wrap::{BufReader, BufWriter};
@@ -296,8 +297,8 @@ pub fn udp_prefix() -> String {
 }
 
 // --8<-- [start:framings]
-/// A link over CAN: the bus checks each 8 byte frame, but a frame lost between the pieces of a split message would go
-/// unseen, so split messages carry a CRC-16.
+/// CAN with the heads in the data: the bus checks each 8 byte frame, but a frame lost between the pieces of a split
+/// message would go unseen, so split messages carry a CRC-16. `ww_link::CanFraming` keeps the heads in the identifier.
 pub type CanTx<'a> = Tx<'a, U2Head, CrcChecksum<Crc16Usb>, NopTail>;
 /// The receiving side of [CanTx]: the same head, checksum and tail.
 pub type CanRx<'a> = FramedRx<'a, U2Head, CrcChecksum<Crc16Usb>, NopTail>;

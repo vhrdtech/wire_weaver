@@ -8,16 +8,20 @@
 use std::time::Duration;
 
 use tokio::sync::oneshot;
+use wire_weaver::Priority;
 
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::medium::{MediumRx, MediumTx};
 
 /// Message tx half.
 pub(crate) trait MessageTx: Send + 'static {
-    /// Write a message. Implementations may hold it back until a frame is full or [flush](Self::flush) is called.
+    /// Write a message of `priority` ([ww_link::CONTROL_PRIORITY] for the link's own). Implementations may hold it
+    /// back until a frame is full or [flush](Self::flush) is called; a medium that carries the priority (CAN) puts it
+    /// in the message's frames.
     fn write_message(
         &mut self,
         kind: u8,
+        priority: Priority,
         message: &[u8],
     ) -> impl Future<Output = Result<(), String>> + Send;
 
@@ -89,9 +93,10 @@ impl<T: MessageTx + Send> MessageTx for HeldTx<T> {
     fn write_message(
         &mut self,
         kind: u8,
+        priority: Priority,
         message: &[u8],
     ) -> impl Future<Output = Result<(), String>> + Send {
-        self.inner.write_message(kind, message)
+        self.inner.write_message(kind, priority, message)
     }
 
     fn flush(&mut self) -> impl Future<Output = Result<(), String>> + Send {

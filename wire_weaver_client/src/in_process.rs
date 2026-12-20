@@ -201,7 +201,12 @@ impl ww_device::MessageTx for DeviceTx {
 
     fn switch_to(&mut self, _to: (), _state: ()) {}
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Disconnected> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: ww_device::Priority,
+        message: &[u8],
+    ) -> Result<(), Disconnected> {
         let to_host = self.to_host.locked().clone().ok_or(Disconnected)?;
         to_host
             .send((kind, message.to_vec()))
@@ -810,11 +815,16 @@ pub(crate) enum HostTx {
 }
 
 impl MessageTx for HostTx {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         match self {
-            HostTx::Channel(tx) => tx.write_message(kind, message).await,
+            HostTx::Channel(tx) => tx.write_message(kind, priority, message).await,
             #[cfg(feature = "ws")]
-            HostTx::Ws(tx) => tx.write_message(kind, message).await,
+            HostTx::Ws(tx) => tx.write_message(kind, priority, message).await,
         }
     }
 
@@ -950,7 +960,12 @@ fn send_packet(
 }
 
 impl MessageTx for ChannelTx {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         let Some(framer) = self.framer.as_mut() else {
             return self.to_device.send((kind, message.to_vec()));
         };

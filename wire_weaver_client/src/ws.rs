@@ -180,7 +180,12 @@ async fn connect(
 pub(crate) struct WsTx<S = TcpWs>(SplitSink<WebSocketStream<S>, Message>);
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send + 'static> MessageTx for WsTx<S> {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         let mut bytes = Vec::with_capacity(1 + message.len());
         bytes.push(kind);
         bytes.extend_from_slice(message);

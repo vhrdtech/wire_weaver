@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};
+use wire_weaver::Priority;
 use ww_link::{DisconnectReason, LinkSetup, Message};
 use ww_version::{FullVersionOwned, VersionOwned};
 
@@ -72,6 +73,8 @@ pub(crate) enum TxOutput {
     /// a partially filled one is kept until [TxOutput::Flush].
     Send {
         kind: u8,
+        /// The request's, [ww_link::CONTROL_PRIORITY] for the link's own messages.
+        priority: Priority,
         message: Vec<u8>,
     },
     /// Send the current frame now, even if not full. No-op when there is nothing pending.
@@ -1009,7 +1012,7 @@ impl TxCore {
             return;
         }
         // read once seq is in its place: in the placeholder's zeros it would be misread
-        let urgent = ww_client_server::Request::peek_priority(&bytes).is_ok_and(|p| p.is_urgent());
+        let priority = ww_client_server::Request::peek_priority(&bytes).unwrap_or_default();
         // Expect goes out before the request bytes, so rx knows about the seq before the answer can arrive
         match done_tx {
             Waiter::Response(done_tx, timeout, _) => {
@@ -1030,10 +1033,11 @@ impl TxCore {
         }
         self.output.push_back(TxOutput::Send {
             kind: ww_link::Kind::Data0 as u8,
+            priority,
             message: bytes,
         });
         // TODO(CLT-52): send waiting requests in priority order, not only flush the urgent ones early
-        match urgent {
+        match priority.is_urgent() {
             // an urgent request (CLT-50) doesn't wait for the window, it takes what accumulated before it along
             true => self.flush(now),
             false => self.accumulated(now),
@@ -1437,8 +1441,14 @@ impl TxCore {
         let (kind, payload) = msg
             .encode(&mut self.scratch)
             .map_err(|e| Error::Transport(format!("{e:?}")))?;
+        // loopback is test traffic, batched as data is
+        let priority = match msg {
+            Message::Loopback { .. } => Priority::NORMAL,
+            _ => ww_link::CONTROL_PRIORITY,
+        };
         self.output.push_back(TxOutput::Send {
             kind,
+            priority,
             message: payload.to_vec(),
         });
         Ok(())

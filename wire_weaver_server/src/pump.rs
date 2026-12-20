@@ -765,7 +765,7 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
             while outbox.has_room() {
                 match pump.poll_event(cx, buf, now) {
                     Poll::Ready(Some(Polled::Event(Ok(len)))) => {
-                        queued |= outbox.try_push(&buf[..len], false);
+                        queued |= outbox.try_push(&buf[..len], wire_weaver::Priority::NORMAL);
                     }
                     // too long for the link: the item is skipped, the stream goes on
                     Poll::Ready(Some(Polled::Event(Err(_)))) => {}

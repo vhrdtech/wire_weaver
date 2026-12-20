@@ -6,7 +6,7 @@ use shrink_wrap::BufReader;
 use crate::pieces::{Extent, ReadHead, read_head};
 use crate::prefix::{FrameCtx, FramePrefix, FrameReport, MAX_PREFIX_LEN, NopPrefix, PrefixStats};
 use crate::traits::{
-    Checksum, FrameReader, Head, Header, MAX_COVERED_HEAD, MessageKind, RdError, Tail,
+    Checksum, FrameReader, Head, Header, MAX_COVERED_HEAD, MessageKind, RdError, Tail, packs,
 };
 
 /// Reassembles messages from frames, see the crate docs. `P` is the [frame prefix](crate::prefix) every frame
@@ -47,7 +47,7 @@ pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix, K = (), const
     /// Immediately a message is ready and must be returned with the approach used.
     /// But remaining bytes from the packet must be stored somewhere in the mean-time as well.
     assembly_buf: &'i mut [u8],
-    st: FramedRxState<H::UserKind, P::Rx, K, N>,
+    st: FramedRxState<H::UserKind, P::Rx, K, N, H::OutOfBand>,
     _phantom_c: PhantomData<fn() -> C>,
     _phantom_t: PhantomData<fn() -> T>,
 }
@@ -57,7 +57,7 @@ pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix, K = (), const
 /// Allows to temporarily give the buffer back to its owner and re-create [FramedRx] later with
 /// [FramedRx::from_parts], e.g. to implement an owned variant without duplicating the logic.
 #[derive(Copy, Clone)]
-pub struct FramedRxState<U, R = (), K = (), const N: usize = 1> {
+pub struct FramedRxState<U, R = (), K = (), const N: usize = 1, O = ()> {
     /// Index of the next unprocessed staged byte.
     staging_pos: usize,
     /// Index one past the last staged byte. Data after this is free.
@@ -72,6 +72,9 @@ pub struct FramedRxState<U, R = (), K = (), const N: usize = 1> {
     /// Frames shorter than their prefix, not counted by any slot's prefix state.
     too_short: u32,
     stats: SlotStats,
+    /// The out-of-band head bits of the staged frame until its piece is read, see [Head::OutOfBand]. Always None
+    /// for a head all in-band, whose frames say themselves where their pieces are.
+    out_of_band: Option<O>,
 }
 
 /// One sender's state, see [FramedRx#senders].
@@ -94,7 +97,7 @@ pub struct SlotStats {
     pub aborted: u32,
 }
 
-impl<U: Copy, R, K, const N: usize> FramedRxState<U, R, K, N> {
+impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
     /// Same as [FramedRx::prefix_stats], without re-creating [FramedRx].
     pub fn prefix_stats<P: FramePrefix<Rx = R>>(&self) -> PrefixStats {
         let mut stats = PrefixStats {
@@ -145,7 +148,7 @@ impl<U: Copy, R, K, const N: usize> FramedRxState<U, R, K, N> {
     }
 }
 
-impl<U: Copy, R, K> FramedRxState<U, R, K> {
+impl<U: Copy, R, K, O> FramedRxState<U, R, K, 1, O> {
     /// Same as [FramedRx::carry], with the assembly buffer it belongs to.
     pub fn carry<'b, P: FramePrefix<Rx = R>>(&self, assembly_buf: &'b [u8]) -> Carry<'b, U> {
         let slot = &self.slots[0];
@@ -277,6 +280,7 @@ where
                 prefix: [0; MAX_PREFIX_LEN],
                 too_short: 0,
                 stats: SlotStats::default(),
+                out_of_band: None,
             },
             _phantom_c: PhantomData,
             _phantom_t: PhantomData,
@@ -286,7 +290,7 @@ where
     /// Re-create framer from the same assembly buffer and state previously obtained from [Self::into_parts].
     pub fn from_parts(
         assembly_buf: &'i mut [u8],
-        parts: FramedRxState<H::UserKind, P::Rx, K, N>,
+        parts: FramedRxState<H::UserKind, P::Rx, K, N, H::OutOfBand>,
     ) -> Self {
         FramedRx {
             assembly_buf,
@@ -297,7 +301,7 @@ where
     }
 
     /// Release the assembly buffer, keeping all the state needed to continue later with [Self::from_parts].
-    pub fn into_parts(self) -> FramedRxState<H::UserKind, P::Rx, K, N> {
+    pub fn into_parts(self) -> FramedRxState<H::UserKind, P::Rx, K, N, H::OutOfBand> {
         self.st
     }
 
@@ -311,6 +315,7 @@ where
         }
         self.st.staging_pos = self.st.staging_base();
         self.st.staging_end = self.st.staging_pos;
+        self.st.out_of_band = None;
     }
 
     /// Take the next frame's prefix as the reference, whatever its counter and epoch, in every slot, e.g. when a
@@ -461,14 +466,25 @@ where
 
     /// Same as [Self::stage], for a frame of the sender `key` (see [FramedRx#senders]).
     pub fn stage_keyed(&mut self, key: K, frame: &[u8]) -> Result<FrameReport, ()> {
+        self.stage_with(key, H::OutOfBand::default(), frame)
+    }
+
+    /// Same as [Self::stage_keyed], for a frame whose head bits came out of band ([Head::OutOfBand]).
+    pub fn stage_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        frame: &[u8],
+    ) -> Result<FrameReport, ()> {
         if frame.len() < P::LEN {
             return Ok(self.too_short());
         }
-        if self.select(key) {
-            // unprocessed bytes of the frame before belong to another sender
+        // unprocessed bytes of the frame before belong to another sender, or with heads out of band to another head
+        if self.select(key) || !packs::<H>() {
             self.st.staging_pos = self.st.staging_end;
             self.compact();
         }
+
         let (prefix, body) = frame.split_at(P::LEN);
         if body.len() > self.free() {
             return Err(());
@@ -480,6 +496,7 @@ where
         let end = self.st.staging_end;
         self.assembly_buf[end..end + body.len()].copy_from_slice(body);
         self.st.staging_end += body.len();
+        self.staged(out_of_band);
         Ok(report)
     }
 
@@ -504,6 +521,16 @@ where
 
     /// Same as [Self::commit_staged], for a frame of the sender `key` (see [FramedRx#senders]).
     pub fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
+        self.commit_staged_with(key, H::OutOfBand::default(), len)
+    }
+
+    /// Same as [Self::commit_staged_keyed], for a frame whose head bits came out of band ([Head::OutOfBand]).
+    pub fn commit_staged_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        len: usize,
+    ) -> Result<FrameReport, ()> {
         if len > self.free() {
             return Err(());
         }
@@ -511,10 +538,11 @@ where
             return Ok(self.too_short());
         }
         let start = self.st.staging_end;
-        if self.select(key) {
-            // unprocessed bytes of the frame before belong to another sender
+        // unprocessed bytes of the frame before belong to another sender, or with heads out of band to another head
+        if self.select(key) || !packs::<H>() {
             self.st.staging_pos = start;
         }
+
         // copied out, check_prefix needs self
         let mut frame_prefix = [0u8; MAX_PREFIX_LEN];
         frame_prefix[..P::LEN].copy_from_slice(&self.assembly_buf[start..start + P::LEN]);
@@ -532,7 +560,16 @@ where
             self.st.staging_pos += P::LEN;
             self.st.staging_end += len;
         }
+        self.staged(out_of_band);
         Ok(report)
+    }
+
+    /// A frame was staged with these out-of-band head bits: its piece is read next, even with no byte in it.
+    #[inline(always)]
+    fn staged(&mut self, out_of_band: H::OutOfBand) {
+        if !packs::<H>() {
+            self.st.out_of_band = Some(out_of_band);
+        }
     }
 
     /// Process staged bytes until a message is ready, staged frame is exhausted or more data is
@@ -547,13 +584,24 @@ where
             self.st.slots[cur].message = State::Gap;
         }
         loop {
-            if self.st.staging_pos >= self.st.staging_end {
+            let done = if packs::<H>() {
+                self.st.staging_pos >= self.st.staging_end
+            } else {
+                // one piece per frame, which can have no byte
+                self.st.out_of_band.is_none()
+            };
+            if done {
                 self.compact();
                 return;
             }
-            match self.process_next() {
+            let step = self.process_next();
+            if !packs::<H>() && !matches!(step, Step::Again) {
+                // the frame's only piece was read
+                self.st.out_of_band = None;
+            }
+            match step {
                 Step::Ready => return,
-                Step::Next => continue,
+                Step::Next | Step::Again => continue,
                 Step::SkipFrame => {
                     self.st.staging_pos = self.st.staging_end;
                     self.compact();
@@ -626,11 +674,16 @@ where
             kind,
             user_kind,
             len,
+            len_in_head,
             head_len,
             left: frame_left,
-        } = match read_head::<H>(&self.assembly_buf[self.st.staging_pos..self.st.staging_end]) {
+        } = match read_head::<H, C, T>(
+            &self.assembly_buf[self.st.staging_pos..self.st.staging_end],
+            self.st.out_of_band.unwrap_or_default(),
+        ) {
             Ok(h) => h,
-            Err(RdError::NeedMoreData) => return Step::NeedMoreData,
+            // a head out of band comes with its frame, the next one doesn't add to it
+            Err(RdError::NeedMoreData) if packs::<H>() => return Step::NeedMoreData,
             Err(_) => return Step::SkipFrame,
         };
         let staging_pos = self.st.staging_pos;
@@ -716,7 +769,8 @@ where
             ) => {
                 // Continue extends till the end of the frame
                 let remaining = total - assembled;
-                if uk != user_kind || len != remaining {
+                // a lost frame without a length in the head shows at the End
+                if uk != user_kind || (len_in_head && len != remaining) {
                     // some frame in between was lost, this Continue belongs to another message
                     self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
@@ -750,7 +804,7 @@ where
                     // some frame in between was lost, this End belongs to another message:
                     // drop what was assembled and re-process it from Gap (skips just this message)
                     self.st.slots[cur].message = State::Gap;
-                    return Step::Next;
+                    return Step::Again;
                 }
                 // remaining == len, checked above
                 let rest = Extent::of::<C, T>(MessageKind::End, len).rest();
@@ -799,7 +853,7 @@ where
             (State::Assembling { .. }, MessageKind::Full | MessageKind::Start) => {
                 // lost End of the previous message, drop it and re-process this one from Gap
                 self.st.slots[cur].message = State::Gap;
-                Step::Next
+                Step::Again
             }
             // Ready is consumed at reassemble() start
             (State::Ready { .. }, _) => unreachable!(),
@@ -857,6 +911,8 @@ enum Step {
     Ready,
     /// Continue with the next message in the frame
     Next,
+    /// Read the same piece again, from the slot's new state
+    Again,
     /// Error encountered, skip the rest of the frame
     SkipFrame,
     /// Message is incomplete, keep its bytes and wait for the next frame
@@ -870,6 +926,7 @@ where
 {
     type UserKind = H::UserKind;
     type Key = K;
+    type OutOfBand = H::OutOfBand;
 
     #[inline(always)]
     fn reset(&mut self) {
@@ -887,8 +944,13 @@ where
     }
 
     #[inline(always)]
-    fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
-        FramedRx::commit_staged_keyed(self, key, len)
+    fn commit_staged_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        len: usize,
+    ) -> Result<FrameReport, ()> {
+        FramedRx::commit_staged_with(self, key, out_of_band, len)
     }
 
     #[inline(always)]

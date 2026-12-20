@@ -7,12 +7,15 @@
 use core::future::Future;
 use core::marker::PhantomData;
 
+use wire_weaver::Priority;
 use ww_framer::SlotStats;
 use ww_framer::prefix::FrameCtx;
 use ww_framer::prefix::PrefixStats;
 use ww_framer::traits::{Checksum, FrameReader, FrameWriter, Head, Tail};
 use ww_link::hello::{HELLO_FRAME_MAX, HELLO_LEN};
-use ww_link::{Framing, FramingRx, FramingTx, Hello, Kind, UsbFraming};
+use ww_link::{
+    CONTROL_PRIORITY, Framing, FramingRx, FramingTx, Hello, Kind, OutOfBand, UsbFraming,
+};
 #[cfg(feature = "std")]
 use ww_link::{FramingRxOwned, FramingTxOwned};
 use ww_tap::{Dir, NoTap, Tap};
@@ -34,10 +37,13 @@ pub trait MessageTx {
     /// counter for [FramedTx]. `()` on a medium with one host.
     type PeerState: Copy + Default;
 
-    /// Write a message. Implementations may hold it back until a frame is full or [flush](Self::flush) is called.
+    /// Write a message of `priority` ([ww_link::CONTROL_PRIORITY] for the link's own). Implementations may hold it
+    /// back until a frame is full or [flush](Self::flush) is called; a medium that carries the priority (CAN) puts it
+    /// in the message's frames.
     fn write_message(
         &mut self,
         kind: u8,
+        priority: Priority,
         message: &[u8],
     ) -> impl Future<Output = Result<(), Self::Error>>;
 
@@ -65,7 +71,8 @@ pub trait MessageTx {
     fn write_hello(&mut self, hello: &Hello) -> impl Future<Output = Result<(), Self::Error>> {
         let payload = hello.to_bytes();
         async move {
-            self.write_message(Kind::Hello as u8, &payload).await?;
+            self.write_message(Kind::Hello as u8, CONTROL_PRIORITY, &payload)
+                .await?;
             self.flush().await
         }
     }
@@ -116,12 +123,54 @@ pub trait PacketSink {
     /// with one host.
     type Key: Copy + PartialEq;
 
+    /// Whether [write_frame](Self::write_frame) uses [FrameMeta::priority]: then a frame holds messages of one
+    /// priority, the frame being filled is sent before a message of another. False by default: frames are packed
+    /// whatever the priority, and [FrameMeta::priority] is [Priority::NORMAL].
+    const USES_PRIORITY: bool = false;
+
     /// Send the next packets to `to` ([MessageTx::switch_to]).
     fn switch_to(&mut self, to: Self::Key);
 
     /// Write one packet. Should fail eventually if the other side does not read, so that the device
     /// notices a host that is gone without disconnecting.
     fn write_packet(&mut self, packet: &[u8]) -> impl Future<Output = Result<(), Self::Error>>;
+
+    /// Write one frame of the framer with what goes beside its bytes, in the medium's metadata (a CAN identifier).
+    /// [write_packet](Self::write_packet) by default, for media without any.
+    fn write_frame(
+        &mut self,
+        frame: &[u8],
+        meta: FrameMeta<OutOfBand<Self::Framing>>,
+    ) -> impl Future<Output = Result<(), Self::Error>> {
+        let _ = meta;
+        self.write_packet(frame)
+    }
+}
+
+/// A frame [PacketSource::read_frame] read into its buffer.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct ReceivedFrame<K, O> {
+    /// The frame's length in the buffer.
+    pub len: usize,
+    /// Its sender.
+    pub key: K,
+    /// The framer head's bits it carried out of band, see [FrameMeta::out_of_band].
+    pub out_of_band: O,
+}
+
+/// The [ReceivedFrame] of a [PacketSource].
+pub type ReceivedFrameOf<P> =
+    ReceivedFrame<<P as PacketSource>::Key, OutOfBand<<P as PacketSource>::Framing>>;
+
+/// What a frame carries beside its bytes, on a medium whose frames have metadata (the identifier of a CAN frame).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct FrameMeta<O> {
+    /// The framer head's bits that go out of band (`ww_framer::traits::Head::OutOfBand`), `()` but on CAN.
+    pub out_of_band: O,
+    /// The priority of the frame's messages, see [PacketSink::USES_PRIORITY].
+    pub priority: Priority,
 }
 
 /// Packet (frame) level source, e.g., USB OUT endpoint.
@@ -143,6 +192,24 @@ pub trait PacketSource {
         &mut self,
         buf: &mut [u8],
     ) -> impl Future<Output = Result<(usize, Self::Key), Self::Error>>;
+
+    /// Same as [read_packet](Self::read_packet), with the framer head's bits the frame carried out of band (in a
+    /// CAN identifier, see [FrameMeta::out_of_band]). [read_packet](Self::read_packet) by default, for media
+    /// without any. Must be cancel-safe.
+    fn read_frame(
+        &mut self,
+        buf: &mut [u8],
+    ) -> impl Future<Output = Result<ReceivedFrameOf<Self>, Self::Error>> {
+        let read = self.read_packet(buf);
+        async move {
+            let (len, key) = read.await?;
+            Ok(ReceivedFrame {
+                len,
+                key,
+                out_of_band: Default::default(),
+            })
+        }
+    }
 
     /// Wait until the medium is usable. Must be cancel-safe.
     fn wait_connected(&mut self) -> impl Future<Output = ()>;
@@ -167,6 +234,9 @@ pub struct FramedTx<'a, P: PacketSink, T = NoTap, F = TxFramer<'a, <P as PacketS
     framer: F,
     sink: P,
     tap: T,
+    /// The priority of the messages in the frame being filled, kept for a sink that [uses
+    /// it](PacketSink::USES_PRIORITY).
+    priority: Priority,
     _buf: PhantomData<&'a mut [u8]>,
 }
 
@@ -189,6 +259,7 @@ impl<'a, P: PacketSink, T: Tap> FramedTx<'a, P, T> {
             framer: TxFramer::<P::Framing>::new(frame_buf),
             sink,
             tap,
+            priority: Priority::NORMAL,
             _buf: PhantomData,
         }
     }
@@ -211,12 +282,15 @@ impl<P: PacketSink, T: Tap> OwnedFramedTx<P, T> {
             framer: FramingTxOwned::<P::Framing>::new(frame_len),
             sink,
             tap,
+            priority: Priority::NORMAL,
             _buf: PhantomData,
         }
     }
 }
 
-impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> FramedTx<'_, P, T, F> {
+impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<P::Framing>>>
+    FramedTx<'_, P, T, F>
+{
     pub fn sink_mut(&mut self) -> &mut P {
         &mut self.sink
     }
@@ -227,31 +301,51 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> FramedTx<'_, P, T, F>
 
     /// Returns false if there was nothing to send.
     async fn send_frame(&mut self) -> Result<bool, FramedError<P::Error>> {
-        let len = self.framer.flush();
-        if len == 0 {
+        let Some((len, out_of_band)) = self.framer.flush_frame() else {
             return Ok(false);
-        }
+        };
         let frame = &self.framer.buf()[..len];
         // at submit time; nothing of the tap is used after the await, which would grow the future also with NoTap
         if self.tap.wants_frames() {
             self.tap.frame(Dir::Tx, frame);
         }
+        let priority = if P::USES_PRIORITY {
+            self.priority
+        } else {
+            Priority::NORMAL
+        };
+        let meta = FrameMeta {
+            out_of_band,
+            priority,
+        };
         self.sink
-            .write_packet(frame)
+            .write_frame(frame, meta)
             .await
             .map_err(FramedError::Transport)?;
         Ok(true)
     }
 }
 
-impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> MessageTx for FramedTx<'_, P, T, F> {
+impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<P::Framing>>>
+    MessageTx for FramedTx<'_, P, T, F>
+{
     type Error = FramedError<P::Error>;
     type Key = P::Key;
     type PeerState = FrameCtx;
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), Self::Error> {
         if self.tap.wants_messages() {
             self.tap.message(Dir::Tx, kind, message);
+        }
+        if P::USES_PRIORITY && priority != self.priority {
+            // a frame carries one priority: what was written goes first
+            self.send_frame().await?;
+            self.priority = priority;
         }
         loop {
             match self.framer.write(kind, message) {
@@ -293,7 +387,7 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> MessageTx for FramedT
         let len = match P::Framing::hello_frame(hello, &mut buf) {
             Some(len) if len <= self.framer.buf().len() => len,
             _ => {
-                self.write_message(Kind::Hello as u8, &hello.to_bytes())
+                self.write_message(Kind::Hello as u8, CONTROL_PRIORITY, &hello.to_bytes())
                     .await?;
                 return self.flush().await;
             }
@@ -463,8 +557,11 @@ pub enum RxError<E> {
     Transport(E),
 }
 
-impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> MessageRx
-    for FramedRx<'_, P, T, F>
+impl<
+    P: PacketSource,
+    T: Tap,
+    F: FrameReader<UserKind = u8, Key = P::Key, OutOfBand = OutOfBand<P::Framing>>,
+> MessageRx for FramedRx<'_, P, T, F>
 {
     type Error = RxError<P::Error>;
     type Key = P::Key;
@@ -493,9 +590,13 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> Messa
                 self.framer.reset();
             }
             let buf = &mut self.framer.staging_buf()[..max_packet_len];
-            let (len, key) = self
+            let ReceivedFrame {
+                len,
+                key,
+                out_of_band,
+            } = self
                 .source
-                .read_packet(buf)
+                .read_frame(buf)
                 .await
                 .map_err(RxError::Transport)?;
             if self.tap.wants_frames() {
@@ -515,7 +616,7 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> Messa
                 return Ok(());
             }
             // cannot fail, buf was taken from the free area
-            _ = self.framer.commit_staged_keyed(key, len);
+            _ = self.framer.commit_staged_with(key, out_of_band, len);
         }
     }
 
@@ -580,7 +681,7 @@ pub const fn stream_overhead<H: Head, C: Checksum, T: Tail>() -> usize {
 /// (see `Tx::write_full` in [ww_framer]) and the chunk buffer bounds the longest message that can be sent.
 /// `H`, `C`, `T` is the framer configuration, both ends must agree on it (e.g., `RttHead`, `RttChecksum`,
 /// `RttTail` from [ww_link]).
-pub struct StreamTx<'a, S, H, C, T> {
+pub struct StreamTx<'a, S, H: Head, C, T> {
     framer: ww_framer::Tx<'a, H, C, T>,
     sink: S,
 }
@@ -632,7 +733,12 @@ impl<S: StreamSink, H: Head<UserKind = u8>, C: Checksum, T: Tail> MessageTx
     type Key = ();
     type PeerState = ();
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: Priority,
+        message: &[u8],
+    ) -> Result<(), Self::Error> {
         loop {
             match self.framer.write_full(kind, message) {
                 Ok(true) => return Ok(()),

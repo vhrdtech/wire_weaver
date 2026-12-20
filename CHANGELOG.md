@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- CAN frames carry the framer head and message priority in the 29-bit ID (TR-27). See `ww_framer`, `ww_link`, `ww_device`.
 - Chorus, the bus API on Data1: `ww_chorus` holds its message envelope (CBUS-1). See `ww_chorus`.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.
 - `#[chorus_bus]` declares a bus API: roles, groups and sync points, held to append-only by the checker (CBUS-1). See `wire_weaver_derive`, `wire_weaver_evolution`.

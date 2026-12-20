@@ -8,6 +8,8 @@
 
 ### Breaking
 
+- `Head` gains `type OutOfBand`; `write` returns it, `read` takes it and returns a `HeadLen` (TR-27).
+- `FrameWriter` gains `flush_frame` and `FrameReader` `commit_staged_with`; `FramedRxState` and `TxState` take the out-of-band type (TR-27).
 - A sender key needs no `Default`: `FrameReader::commit_staged` is gone, `FramedRxState::current_key` returns an `Option` (TR-28).
 - `FrameWriter` gains `frame_ctx` and `continue_at`, `FrameReader` gains `restart`; implementations add them (TR-28).
 - `FrameReader` gains `type Key`, `commit_staged_keyed`, `keyed_message` and `slot_stats`; implementations add them (TR-26).
@@ -19,6 +21,11 @@
 - `pieces::verify_split` takes the End's frame prefix and head: `verify_split::<C>(prefix, end_head, message, trailer)`; `PieceErrorKind::TooShort` is new (TR-15).
 - `FramedRx::stage` / `commit_staged` (and `FramedRxOwned::stage`) return `Result<FrameReport, ()>` instead of `Result<(), ()>`: callers that only used `?`, `unwrap` or `is_err` don't change (TR-15).
 - `FramePrefix::Rx` must be `Send`; in return `Tx`, `FramedRx`, `TxOwned`, `FramedRxOwned`, `Pieces` and `CrcChecksum` are `Send` and `Sync` whatever their head, checksum, tail and prefix types are (they only mark them), so a framer generic over a configuration moves between threads (TR-15).
+
+### Features
+
+- `CanHead`: kind bits out of band in the CAN identifier, length from the DLC, one message per frame (TR-27).
+- `Tx::flush_frame`, `FramedRx::stage_with` / `commit_staged_with` and `pieces_out_of_band` carry a frame's out-of-band head bits (TR-27).
 
 ### Performance
 

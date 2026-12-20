@@ -2,7 +2,7 @@
 
 use shrink_wrap::{BufReader, BufWriter, Nibble};
 
-use crate::traits::{Head, MessageKind, RdError, WrError};
+use crate::traits::{Head, HeadLen, MessageKind, RdError, WrError};
 
 /// Head that encodes message kind, 2 or 8 bits of user kind and length up to 24 bits (16MiB)
 /// in as little as 1 byte.
@@ -28,6 +28,7 @@ pub struct U2Head {}
 
 impl Head for U2Head {
     type UserKind = u8;
+    type OutOfBand = ();
     // extended user kind (12 bits) + the longest enabled length form
     #[cfg(all(not(feature = "large"), not(feature = "very_large")))]
     const MAX_HEAD_SIZE: usize = 3;
@@ -84,49 +85,58 @@ impl Head for U2Head {
         Err(WrError::TooBig)
     }
 
-    fn read(rd: &mut BufReader<'_>) -> Result<(MessageKind, Self::UserKind, usize), RdError> {
-        // Fast path at a byte boundary, see write(). Not enough data or a bad length go through the bit reader
-        // from the same position, which reports them.
-        if rd.pos().1 == 7 {
-            let mut fast = *rd;
-            if let Some(head) = decode(&mut fast) {
-                *rd = fast;
-                return Ok(head);
-            }
-        }
-        let kind = MessageKind::from_bits(rd.read_un8(2)?);
-        let user_kind = rd.read_un8(2)?;
-        let user_kind = if user_kind <= 2 {
-            user_kind
-        } else {
-            rd.read_un8(8)?
-        };
-        let three_bit_len = !rd.read_bool()?;
-        if three_bit_len {
-            let len = rd.read_un8(3)?;
-            return Ok((kind, user_kind, len as usize));
-        }
-        let ten_bit_len = !rd.read_bool()?;
-        if ten_bit_len {
-            let len = rd.read_un16(10)?;
-            return Ok((kind, user_kind, len as usize));
-        }
-        #[cfg(any(feature = "large", test))]
-        let seventeen_bit_len = !rd.read_bool()?;
-        #[cfg(any(feature = "large", test))]
-        if seventeen_bit_len {
-            let len = rd.read_un32(17)?;
-            return Ok((kind, user_kind, len as usize));
-        }
-        #[cfg(any(feature = "very_large", test))]
-        let twenty_four_bit_len = !rd.read_bool()?;
-        #[cfg(any(feature = "very_large", test))]
-        if twenty_four_bit_len {
-            let len = rd.read_un32(24)?;
-            return Ok((kind, user_kind, len as usize));
-        }
-        Err(RdError::BadLength)
+    fn read(
+        rd: &mut BufReader<'_>,
+        _: (),
+    ) -> Result<(MessageKind, Self::UserKind, HeadLen), RdError> {
+        read_u2(rd).map(|(kind, user_kind, len)| (kind, user_kind, HeadLen::Field(len)))
     }
+}
+
+/// [U2Head::read] with the length as it is in the head.
+#[inline(always)]
+fn read_u2(rd: &mut BufReader<'_>) -> Result<(MessageKind, u8, usize), RdError> {
+    // Fast path at a byte boundary, see write(). Not enough data or a bad length go through the bit reader
+    // from the same position, which reports them.
+    if rd.pos().1 == 7 {
+        let mut fast = *rd;
+        if let Some(head) = decode(&mut fast) {
+            *rd = fast;
+            return Ok(head);
+        }
+    }
+    let kind = MessageKind::from_bits(rd.read_un8(2)?);
+    let user_kind = rd.read_un8(2)?;
+    let user_kind = if user_kind <= 2 {
+        user_kind
+    } else {
+        rd.read_un8(8)?
+    };
+    let three_bit_len = !rd.read_bool()?;
+    if three_bit_len {
+        let len = rd.read_un8(3)?;
+        return Ok((kind, user_kind, len as usize));
+    }
+    let ten_bit_len = !rd.read_bool()?;
+    if ten_bit_len {
+        let len = rd.read_un16(10)?;
+        return Ok((kind, user_kind, len as usize));
+    }
+    #[cfg(any(feature = "large", test))]
+    let seventeen_bit_len = !rd.read_bool()?;
+    #[cfg(any(feature = "large", test))]
+    if seventeen_bit_len {
+        let len = rd.read_un32(17)?;
+        return Ok((kind, user_kind, len as usize));
+    }
+    #[cfg(any(feature = "very_large", test))]
+    let twenty_four_bit_len = !rd.read_bool()?;
+    #[cfg(any(feature = "very_large", test))]
+    if twenty_four_bit_len {
+        let len = rd.read_un32(24)?;
+        return Ok((kind, user_kind, len as usize));
+    }
+    Err(RdError::BadLength)
 }
 
 const LARGE: bool = cfg!(any(feature = "large", test));
@@ -189,6 +199,7 @@ fn decode(rd: &mut BufReader<'_>) -> Option<(MessageKind, u8, usize)> {
 
 #[cfg(test)]
 mod tests {
+    use crate::traits::HeadLen;
     use shrink_wrap::{BufReader, BufWriter, Nibble};
 
     use crate::{
@@ -244,7 +255,10 @@ mod tests {
                     assert_eq!(n, wr.pos().0, "{kind:?} {user_kind} {len}");
                     assert_eq!(fast[..n], reference[..n], "{kind:?} {user_kind} {len}");
                     let mut rd = BufReader::new(&fast[..n]);
-                    assert_eq!(U2Head::read(&mut rd), Ok((kind, user_kind, len)));
+                    assert_eq!(
+                        U2Head::read(&mut rd, ()),
+                        Ok((kind, user_kind, HeadLen::Field(len)))
+                    );
                     assert_eq!(rd.pos(), (n, 7));
 
                     // one nibble off: bit by bit paths (the 3-bit length form is nibble aligned on write)
@@ -254,7 +268,10 @@ mod tests {
                     U2Head::write(kind, user_kind, len, &mut wr).unwrap();
                     let mut rd = BufReader::new(&buf);
                     assert_eq!(rd.read_nib().unwrap().value(), 0xA);
-                    assert_eq!(U2Head::read(&mut rd), Ok((kind, user_kind, len)));
+                    assert_eq!(
+                        U2Head::read(&mut rd, ()),
+                        Ok((kind, user_kind, HeadLen::Field(len)))
+                    );
                 }
             }
         }
@@ -267,7 +284,7 @@ mod tests {
         let mut wr = BufWriter::new(&mut buf);
         U2Head::write(MessageKind::Start, 0, 1000, &mut wr).unwrap();
         let mut rd = BufReader::new(&buf[..1]);
-        assert!(U2Head::read(&mut rd).is_err());
+        assert!(U2Head::read(&mut rd, ()).is_err());
     }
 
     #[test]
@@ -389,11 +406,11 @@ mod tests {
             let raw = wr.finish().unwrap();
 
             let mut rd = BufReader::new(raw);
-            let (rt_kind, rt_user_kind, rt_len) = U2Head::read(&mut rd).unwrap();
+            let (rt_kind, rt_user_kind, rt_len) = U2Head::read(&mut rd, ()).unwrap();
 
             assert_eq!(rt_kind, kind);
             assert_eq!(rt_user_kind, user_kind);
-            assert_eq!(rt_len, len);
+            assert_eq!(rt_len, HeadLen::Field(len));
         }
     }
 
@@ -416,11 +433,11 @@ mod tests {
             let raw = wr.finish().unwrap();
 
             let mut rd = BufReader::new(raw);
-            let (rt_kind, rt_user_kind, rt_len) = U2Head::read(&mut rd).unwrap();
+            let (rt_kind, rt_user_kind, rt_len) = U2Head::read(&mut rd, ()).unwrap();
 
             assert_eq!(rt_kind, kind);
             assert_eq!(rt_user_kind, user_kind);
-            assert_eq!(rt_len, len);
+            assert_eq!(rt_len, HeadLen::Field(len));
         }
     }
 
@@ -465,11 +482,11 @@ mod tests {
         // Full, user_kind 0, then 0b1111 length prefix => no valid length form
         let raw = [FULL_BAD_LEN, 0, 0, 0, 0];
         let mut rd = BufReader::new(&raw);
-        assert_eq!(U2Head::read(&mut rd), Err(RdError::BadLength));
+        assert_eq!(U2Head::read(&mut rd, ()), Err(RdError::BadLength));
 
         // Extended user kind followed by 0b1111 length prefix
         let raw = [FULL_BAD_LEN_UK255[0], FULL_BAD_LEN_UK255[1], 0, 0, 0];
         let mut rd = BufReader::new(&raw);
-        assert_eq!(U2Head::read(&mut rd), Err(RdError::BadLength));
+        assert_eq!(U2Head::read(&mut rd, ()), Err(RdError::BadLength));
     }
 }

@@ -14,9 +14,9 @@ use crate::traits::{Checksum, FrameReader, FrameWriter, Head, Tail};
 use crate::tx::{Tx, TxState};
 
 /// Owned [Tx], see its docs for the intended use.
-pub struct TxOwned<H, C, T, P = NopPrefix> {
+pub struct TxOwned<H: Head, C, T, P = NopPrefix> {
     buf: Vec<u8>,
-    state: TxState,
+    state: TxState<H::OutOfBand>,
     _phantom: crate::ConfigMarker<(H, C, T, P)>,
 }
 
@@ -56,6 +56,11 @@ where
     /// See [Tx::flush].
     pub fn flush(&mut self) -> usize {
         self.with(|tx| tx.flush())
+    }
+
+    /// See [Tx::flush_frame].
+    pub fn flush_frame(&mut self) -> Option<(usize, H::OutOfBand)> {
+        self.with(|tx| tx.flush_frame())
     }
 
     /// [Tx::flush] and copy the frame out, returns None if the frame is empty.
@@ -103,7 +108,7 @@ where
 /// Owned [FramedRx], see its docs for the intended use.
 pub struct FramedRxOwned<H: Head, C, T, P: FramePrefix = NopPrefix, K = (), const N: usize = 1> {
     buf: Vec<u8>,
-    state: FramedRxState<H::UserKind, P::Rx, K, N>,
+    state: FramedRxState<H::UserKind, P::Rx, K, N, H::OutOfBand>,
     _phantom: crate::ConfigMarker<(C, T, P)>,
 }
 
@@ -216,6 +221,16 @@ where
         self.with(|rx| rx.stage_keyed(key, frame))
     }
 
+    /// See [FramedRx::stage_with].
+    pub fn stage_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        frame: &[u8],
+    ) -> Result<FrameReport, ()> {
+        self.with(|rx| rx.stage_with(key, out_of_band, frame))
+    }
+
     /// See [FramedRx::staging_buf].
     pub fn staging_buf(&mut self) -> &mut [u8] {
         let from = self.state.staged_end();
@@ -233,6 +248,16 @@ where
     /// See [FramedRx::commit_staged_keyed].
     pub fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
         self.with(|rx| rx.commit_staged_keyed(key, len))
+    }
+
+    /// See [FramedRx::commit_staged_with].
+    pub fn commit_staged_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        len: usize,
+    ) -> Result<FrameReport, ()> {
+        self.with(|rx| rx.commit_staged_with(key, out_of_band, len))
     }
 
     /// See [FramedRx::reassemble].
@@ -264,6 +289,7 @@ where
     H::UserKind: Copy,
 {
     type UserKind = H::UserKind;
+    type OutOfBand = H::OutOfBand;
 
     fn write(&mut self, user_kind: H::UserKind, message: &[u8]) -> Result<bool, ()> {
         TxOwned::write(self, user_kind, message)
@@ -275,6 +301,10 @@ where
 
     fn buf(&self) -> &[u8] {
         TxOwned::buf(self)
+    }
+
+    fn flush_frame(&mut self) -> Option<(usize, H::OutOfBand)> {
+        TxOwned::flush_frame(self)
     }
 
     fn reset(&mut self) {
@@ -301,6 +331,7 @@ where
 {
     type UserKind = H::UserKind;
     type Key = K;
+    type OutOfBand = H::OutOfBand;
 
     fn reset(&mut self) {
         FramedRxOwned::reset(self);
@@ -314,8 +345,13 @@ where
         FramedRxOwned::staging_buf(self)
     }
 
-    fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
-        FramedRxOwned::commit_staged_keyed(self, key, len)
+    fn commit_staged_with(
+        &mut self,
+        key: K,
+        out_of_band: H::OutOfBand,
+        len: usize,
+    ) -> Result<FrameReport, ()> {
+        FramedRxOwned::commit_staged_with(self, key, out_of_band, len)
     }
 
     fn reassemble(&mut self) {

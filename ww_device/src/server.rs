@@ -7,7 +7,8 @@ use core::ptr::addr_of_mut;
 
 use embassy_futures::select::{Either, select};
 use wire_weaver::{
-    CallContext, EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
+    CallContext, EventBuffer, EventWriter, MessageSink, Priority, SerializedEvent,
+    WireWeaverAsyncApiBackend,
 };
 
 use crate::fmt::{debug, error, info, warn};
@@ -359,10 +360,6 @@ impl<
                             )
                             .await;
                             // TODO(SRV-44): serve waiting requests by priority, the highest first
-                            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                            if crate::request_priority(request).is_urgent() {
-                                self.link.flush_now(slot);
-                            }
                         }
                         Some((slot, Received::Loopback { repeat, seq, data })) => {
                             let mut sink = Sink {
@@ -446,7 +443,10 @@ impl<
                                 Ok(())
                             }
                             Transmit::Message { kind, bytes } => {
-                                self.out.tx.write_message(kind, bytes).await
+                                self.out
+                                    .tx
+                                    .write_message(kind, ww_link::CONTROL_PRIORITY, bytes)
+                                    .await
                             }
                             Transmit::Hello(hello) => self.out.tx.write_hello(&hello).await,
                             Transmit::Flush => Ok(()),
@@ -544,8 +544,13 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
     /// Send a data message (serialized `ww_client_server::Event`) to every session that is up. It goes out when a
     /// frame is full or after the accumulation window.
     pub async fn send_message(&mut self, message: &[u8]) -> Result<(), SendError> {
-        self.send_to(None, LinkTable::<K, N>::data_kind(), message, false)
-            .await
+        self.send_to(
+            None,
+            LinkTable::<K, N>::data_kind(),
+            Priority::NORMAL,
+            message,
+        )
+        .await
     }
 
     /// Send what was written so far now instead of at the end of the accumulation window.
@@ -560,14 +565,14 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
     }
 
     /// Send a message of `kind` to the session in `only`, or to every session that is up when None, flushed at once
-    /// when `urgent`. The writes are inline in the loop: a future per session nested in it grew every event's future
+    /// when its `priority` is urgent. The writes are inline in the loop: a future per session nested in it grew every event's future
     /// (TR-28).
     async fn send_to(
         &mut self,
         only: Option<usize>,
         kind: u8,
+        priority: Priority,
         message: &[u8],
-        urgent: bool,
     ) -> Result<(), SendError> {
         let mut result = Err(SendError::NotConnected);
         for slot in 0..N {
@@ -595,11 +600,11 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
             }
             if written.is_ok() {
                 self.out.switch(self.link, slot);
-                written = self.out.tx.write_message(kind, message).await;
+                written = self.out.tx.write_message(kind, priority, message).await;
             }
             if written.is_ok() {
                 self.link.on_data_written(slot, now);
-                if urgent {
+                if priority.is_urgent() {
                     written = self.out.tx.flush().await;
                     if written.is_ok() {
                         self.link.on_flushed(slot, self.clock.now());
@@ -643,7 +648,11 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
                 return;
             };
             // one over the link's limit is dropped, the next one goes on
-            if self.send_to(Some(slot), kind, bytes, false).await == Err(SendError::Transport) {
+            if self
+                .send_to(Some(slot), kind, Priority::NORMAL, bytes)
+                .await
+                == Err(SendError::Transport)
+            {
                 return;
             }
         }
@@ -656,7 +665,6 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> Mess
     /// An urgent message goes out at once instead of at the end of the accumulation window, as an
     /// immediate one does (SRV-42).
     async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
-        let urgent = event.priority().is_urgent();
         let only = match event.connection() {
             None => None,
             Some(connection) => match self.link.slot_of(connection) {
@@ -667,11 +675,16 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> Mess
                 }
             },
         };
-        self.send_to(only, LinkTable::<K, N>::data_kind(), event.bytes(), urgent)
-            .await
-            .map_err(|e| {
-                warn!("MessageSink::send failed: {:?}", e);
-            })
+        self.send_to(
+            only,
+            LinkTable::<K, N>::data_kind(),
+            event.priority(),
+            event.bytes(),
+        )
+        .await
+        .map_err(|e| {
+            warn!("MessageSink::send failed: {:?}", e);
+        })
     }
 }
 
@@ -747,12 +760,14 @@ async fn process_request<
         return;
     }
     let len = reply.len();
+    // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
+    let priority = crate::request_priority(request);
     if let Err(SendError::TooBig) = sink
         .send_to(
             Some(slot),
             LinkTable::<Tx::Key, N>::data_kind(),
+            priority,
             reply,
-            false,
         )
         .await
     {
@@ -766,8 +781,8 @@ async fn process_request<
                 .send_to(
                     Some(slot),
                     LinkTable::<Tx::Key, N>::data_kind(),
+                    priority,
                     error,
-                    false,
                 )
                 .await;
         }

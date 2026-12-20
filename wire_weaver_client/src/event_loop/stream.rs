@@ -197,7 +197,7 @@ fn exit_error(error: &OnceLock<String>, name: &str) -> String {
 }
 
 /// [MessageTx] half, see [open].
-pub(crate) struct StreamTx<H, C, T> {
+pub(crate) struct StreamTx<H: ww_framer::traits::Head, C, T> {
     framer: ww_framer::TxOwned<H, C, T>,
     /// None once closed
     to_io: Option<mpsc::Sender<Vec<u8>>>,
@@ -235,7 +235,12 @@ where
     C: Checksum + Send + 'static,
     T: Tail + Send + 'static,
 {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         if kind == ww_link::Kind::Hello as u8
             && let Ok(hello) = ww_link::Hello::from_bytes(message)
         {
@@ -284,7 +289,7 @@ where
     }
 }
 
-impl<H, C, T> Drop for StreamTx<H, C, T> {
+impl<H: ww_framer::traits::Head, C, T> Drop for StreamTx<H, C, T> {
     fn drop(&mut self) {
         // not closed properly (e.g., a panic): do not wait for queued bytes
         if self.to_io.is_some() {
@@ -454,10 +459,16 @@ mod tests {
             );
 
             let host = Hello::new(Role::Host, 1, 0x56);
-            tx.write_message(Kind::Nop as u8, &[]).await.unwrap();
-            tx.write_message(Kind::Hello as u8, &host.to_bytes())
+            tx.write_message(Kind::Nop as u8, ww_link::CONTROL_PRIORITY, &[])
                 .await
                 .unwrap();
+            tx.write_message(
+                Kind::Hello as u8,
+                ww_link::CONTROL_PRIORITY,
+                &host.to_bytes(),
+            )
+            .await
+            .unwrap();
             tx.close().await;
             let mut expected = vec![0x30, 0x30];
             expected.extend(ww_link::hello::rtt::frame(&host));

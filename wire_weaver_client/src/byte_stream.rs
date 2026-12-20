@@ -549,7 +549,12 @@ impl ByteTx {
 }
 
 impl MessageTx for ByteTx {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         self.0.push(kind, message);
         self.2 += 1;
         Ok(())

@@ -5,25 +5,57 @@ use crate::prefix::{FrameCtx, FrameReport, MAX_PREFIX_LEN, PrefixStats};
 
 pub trait Head {
     type UserKind;
+    /// The head bits a frame carries outside its bytes, in the medium's own metadata (the identifier of a CAN
+    /// frame): `()` for a head that is all in the frame. A head with bits out of band (any type but a zero-sized
+    /// one) takes one message per frame, since a frame has room for only one such head: [Tx](crate::Tx) closes the
+    /// frame after each message and hands the bits over with it ([Tx::flush_frame](crate::Tx::flush_frame)), and
+    /// [FramedRx](crate::FramedRx) takes them with the frame
+    /// ([FramedRx::commit_staged_with](crate::FramedRx::commit_staged_with)).
+    type OutOfBand: Copy + Default + PartialEq + core::fmt::Debug + Send + Sync;
     /// Longest serialized head in bytes (byte aligned), used to size buffers for stream media,
     /// where every message must fit into a frame together with its head.
     const MAX_HEAD_SIZE: usize;
     /// Smallest frame that can carry anything: the longest head plus one payload byte.
     const MIN_FRAME_SIZE: usize = Self::MAX_HEAD_SIZE + 1;
 
+    /// Write the head's in-band bytes, returning its out-of-band bits.
+    ///
     /// Implementation details:
     /// - For [MessageKind::Full] and [MessageKind::Start], len is the total message length.
     /// - For [MessageKind::Continue] and [MessageKind::End], len is the remaining message length,
     ///   so that a receiver can skip an End whose Start was lost and continue with the rest of the frame.
-    /// - [MessageKind::Full] can be re-written to [MessageKind::Start] and serialized length must not change.
     /// - [MessageKind::Continue] can be re-written to [MessageKind::End] and serialized length must not change.
     fn write(
         kind: MessageKind,
         user_kind: Self::UserKind,
         len: usize,
         wr: &mut BufWriter<'_>,
-    ) -> Result<(), WrError>;
-    fn read(rd: &mut BufReader<'_>) -> Result<(MessageKind, Self::UserKind, usize), RdError>;
+    ) -> Result<Self::OutOfBand, WrError>;
+
+    /// Read a head from its in-band bytes and the frame's out-of-band bits (`Default` for a head without any).
+    fn read(
+        rd: &mut BufReader<'_>,
+        out_of_band: Self::OutOfBand,
+    ) -> Result<(MessageKind, Self::UserKind, HeadLen), RdError>;
+}
+
+/// The length a [Head] gives, see [Head::write] for what it counts.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum HeadLen {
+    /// The head carries it.
+    Field(usize),
+    /// The piece takes the rest of the frame, as a head out of band leaves it to the medium's frame length (the
+    /// DLC of a CAN frame). Valid for [MessageKind::Full] and [MessageKind::End], whose payload is the rest less
+    /// the checksum and tail, and for [MessageKind::Continue], whose remaining length is then not checked: a lost
+    /// frame shows at the End, whose length no longer matches. Not for [MessageKind::Start], which must carry the
+    /// total length.
+    FrameRest,
+}
+
+/// Whether frames of `H` can carry several messages: only with a head that is all in-band.
+#[inline(always)]
+pub(crate) const fn packs<H: Head>() -> bool {
+    core::mem::size_of::<H::OutOfBand>() == 0
 }
 
 // Message bytes
@@ -115,6 +147,7 @@ pub trait Tail {
 /// For stream media, only Full can be returned from [Head::read] and not serialized.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum MessageKind {
     Full = 0,
     Start = 1,
@@ -225,6 +258,8 @@ impl From<shrink_wrap::Error> for RdError {
 pub trait FrameWriter {
     /// The user kind of a message, as the framer's [Head] carries it.
     type UserKind;
+    /// The head bits a frame carries out of band, see [Head::OutOfBand].
+    type OutOfBand: Copy + Default;
 
     /// See [Tx::write](crate::Tx::write).
     fn write(&mut self, user_kind: Self::UserKind, message: &[u8]) -> Result<bool, ()>;
@@ -234,6 +269,9 @@ pub trait FrameWriter {
 
     /// See [Tx::buf](crate::Tx::buf).
     fn buf(&self) -> &[u8];
+
+    /// See [Tx::flush_frame](crate::Tx::flush_frame).
+    fn flush_frame(&mut self) -> Option<(usize, Self::OutOfBand)>;
 
     /// See [Tx::reset](crate::Tx::reset).
     fn reset(&mut self);
@@ -255,6 +293,8 @@ pub trait FrameReader {
     type UserKind;
     /// What tells the medium's senders apart, see [FramedRx#senders](crate::FramedRx#senders).
     type Key;
+    /// The head bits a frame carries out of band, see [Head::OutOfBand].
+    type OutOfBand: Copy + Default;
 
     /// See [FramedRx::reset](crate::FramedRx::reset).
     fn reset(&mut self);
@@ -266,7 +306,18 @@ pub trait FrameReader {
     fn staging_buf(&mut self) -> &mut [u8];
 
     /// See [FramedRx::commit_staged_keyed](crate::FramedRx::commit_staged_keyed).
-    fn commit_staged_keyed(&mut self, key: Self::Key, len: usize) -> Result<FrameReport, ()>;
+    #[inline(always)]
+    fn commit_staged_keyed(&mut self, key: Self::Key, len: usize) -> Result<FrameReport, ()> {
+        self.commit_staged_with(key, Self::OutOfBand::default(), len)
+    }
+
+    /// See [FramedRx::commit_staged_with](crate::FramedRx::commit_staged_with).
+    fn commit_staged_with(
+        &mut self,
+        key: Self::Key,
+        out_of_band: Self::OutOfBand,
+        len: usize,
+    ) -> Result<FrameReport, ()>;
 
     /// See [FramedRx::reassemble](crate::FramedRx::reassemble).
     fn reassemble(&mut self);

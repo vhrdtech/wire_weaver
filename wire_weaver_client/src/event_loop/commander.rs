@@ -1,12 +1,14 @@
 use crate::Error;
 use crate::Introspect;
 use crate::PreparedCall;
+use crate::PreparedCommit;
 use crate::PreparedDisconnect;
 use crate::Stream;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
     LevelRoute, LevelUpdate, ObserveConfig, ObserveRegistry, Pending, PreparedObserve, send_pending,
 };
+use crate::client::pending::QueuedAnswer;
 use crate::client::positioned::Shared;
 use crate::client::prepared_connection::{Reconnect, learn_again};
 use crate::client::prepared_stream_open::{raw_reopen, stream_open_request};
@@ -38,6 +40,7 @@ use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::{PathKind, PathKindOwned, Priority, RequestKindOwned, StreamSideband};
+use ww_si::origins::UnixMicros;
 use ww_snapshots::Resolver;
 use ww_stream::StreamCursor;
 use ww_version::{CompactVersion, VersionOwned};
@@ -63,6 +66,8 @@ pub struct Commander {
     default_timeout: Duration,
     /// Priority of requests that don't set their own, see [Commander::set_default_priority]
     default_priority: Priority,
+    /// When the calls, reads, writes and commits run, see [Commander::at]
+    at: Option<UnixMicros<u64>>,
     /// Client API and types, client signature. None if DynClient.
     client_introspect: Option<IntrospectBundle>,
     /// What is known of the connected device, shared by every clone: replaced when a reconnect learns the device
@@ -115,6 +120,8 @@ pub struct TransportCommander {
     default_timeout: Duration,
     /// Priority of the requests this sends, the Commander's default unless a `.priority(..)` builder set it.
     pub(crate) priority: Priority,
+    /// When the device runs the requests this sends, `None`: as they come.
+    pub(crate) at: Option<UnixMicros<u64>>,
     /// Open counted and reliable streams, see [Commander::resume_streams]
     pub(crate) streams: StreamRegistry,
     /// Values of `const` items read on this connection, see [Commander::prepare_const_read]
@@ -158,6 +165,7 @@ impl WeakTransport {
             cmd_tx: self.cmd_tx.upgrade()?,
             default_timeout: self.default_timeout,
             priority: self.priority,
+            at: None,
             streams: self.streams.clone(),
             consts: self.consts.clone(),
             keys: self.keys.clone(),
@@ -180,6 +188,8 @@ pub(crate) struct WeakCommander {
     prefix: Arc<[ResourceIndex]>,
     default_timeout: Duration,
     default_priority: Priority,
+    /// When the calls, reads, writes and commits run, see [Commander::at]
+    at: Option<UnixMicros<u64>>,
     client_introspect: Option<IntrospectBundle>,
     facts: FactsCell,
     traits_only: bool,
@@ -210,6 +220,7 @@ impl WeakCommander {
             prefix: self.prefix.clone(),
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
+            at: self.at,
             client_introspect: self.client_introspect.clone(),
             facts: self.facts.clone(),
             traits_only: self.traits_only,
@@ -356,6 +367,7 @@ impl Commander {
             prefix: Arc::new([]),
             default_timeout: DEFAULT_REQUEST_TIMEOUT,
             default_priority: Priority::NORMAL,
+            at: None,
             client_introspect: None,
             facts: Arc::new(RwLock::new(Arc::new(DeviceFacts {
                 connected_device: DeviceApiInfo::empty(),
@@ -414,6 +426,23 @@ impl Commander {
     /// Priority of requests that don't set their own, see [Self::set_default_priority].
     pub fn default_priority(&self) -> Priority {
         self.default_priority
+    }
+
+    /// A clone whose calls, reads, writes and commits run on the device at the shared time `t` (API-66), as
+    /// `.at(t)` on each of them does: for clients that prepare requests out of sight, such as a [DynResource](
+    /// crate::DynResource). Streams and observers don't wait.
+    pub fn at(&self, t: UnixMicros<u64>) -> Commander {
+        let mut commander = self.clone();
+        commander.at = Some(t);
+        commander
+    }
+
+    /// A clone whose requests run as they come: for what the client asks on its own to send a timed one, such as a
+    /// key's index.
+    pub(crate) fn untimed(&self) -> Commander {
+        let mut commander = self.clone();
+        commander.at = None;
+        commander
     }
 
     pub async fn send(&self, command: Command) -> Result<(), Error> {
@@ -523,11 +552,31 @@ impl Commander {
         }
     }
 
+    /// Commit (API-66): the device applies every `#[staged]` property written at or under `path` since the last
+    /// commit, in the order they are declared. The root's path applies all of them.
+    pub fn prepare_commit(&self, path: PathKind<'_>) -> PreparedCommit {
+        let (postpone_err, path_kind) = match self.resolve_path(path) {
+            Ok(path_kind) => (Ok(()), path_kind),
+            Err(e) => (Err(e), PathKindOwned::Absolute { path: vec![] }),
+        };
+        PreparedCommit::new(PreparedWrite {
+            postpone_err,
+            transport_cmd_tx: self.transport(),
+            path_kind,
+            kind: RequestKindOwned::Commit,
+            timeout_override: None,
+            resource: "commit",
+            error_list: None,
+            _phantom_err: PhantomData,
+        })
+    }
+
     pub(crate) fn transport(&self) -> TransportCommander {
         TransportCommander {
             cmd_tx: self.transport_cmd_tx.clone(),
             default_timeout: self.default_timeout,
             priority: self.default_priority,
+            at: self.at,
             streams: self.streams.clone(),
             consts: self.consts.clone(),
             keys: self.keys.clone(),
@@ -981,7 +1030,7 @@ impl Commander {
             let (done_tx, done_rx) = oneshot::channel();
             let cmd = Command::OpenStream {
                 bytes,
-                done_tx,
+                done_tx: done_tx.into(),
                 timeout: self.default_timeout,
                 hook: Box::new(StreamOpenHook::new::<()>(
                     shared.clone(),
@@ -1183,6 +1232,7 @@ impl Commander {
             prefix: api.into(),
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
+            at: self.at,
             client_introspect: None,
             facts: Arc::new(RwLock::new(Arc::new(DeviceFacts {
                 connected_device: DeviceApiInfo::empty(),
@@ -1231,6 +1281,7 @@ impl Commander {
             prefix: self.prefix.clone(),
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
+            at: self.at,
             client_introspect: self.client_introspect.clone(),
             facts: self.facts.clone(),
             traits_only: self.traits_only,
@@ -1985,6 +2036,31 @@ impl TransportCommander {
         Ok(request.to_ww_bytes_owned()?)
     }
 
+    /// `kind`, run at this handle's time when it has one (API-66).
+    fn timed(&self, kind: RequestKindOwned) -> RequestKindOwned {
+        match self.at {
+            Some(t) => RequestKindOwned::At {
+                t,
+                kind: Box::new(kind),
+            },
+            None => kind,
+        }
+    }
+
+    /// Take the terms of the `items` joined into one multi request: the highest priority one of them asked for,
+    /// and the time they all run at.
+    pub(crate) fn join(&mut self, items: &[TransportCommander]) -> Result<(), Error> {
+        for item in items {
+            self.priority = self.priority.max(item.priority);
+            if item.at != self.at {
+                return Err(Error::MultiReq(
+                    "resources must run at the same time (at)".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Send a request of `kind` to `path_kind`, its answer comes through the receiver.
     pub(crate) async fn send_request(
         &self,
@@ -1992,9 +2068,9 @@ impl TransportCommander {
         kind: RequestKindOwned,
         timeout: Option<Duration>,
     ) -> Result<ResponseReceiver, Error> {
-        let req = self.request(path_kind, kind)?;
+        let req = self.request(path_kind, self.timed(kind))?;
         let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response(req, done_tx, timeout)
+        self.send_message_expect_response(req, done_tx.into(), timeout)
             .await?;
         Ok(done_rx)
     }
@@ -2006,9 +2082,9 @@ impl TransportCommander {
         kind: RequestKindOwned,
         timeout: Option<Duration>,
     ) -> Result<ResponseReceiver, Error> {
-        let req = self.request(path_kind, kind)?;
+        let req = self.request(path_kind, self.timed(kind))?;
         let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response_blocking(req, done_tx, timeout)?;
+        self.send_message_expect_response_blocking(req, done_tx.into(), timeout)?;
         Ok(done_rx)
     }
 
@@ -2018,7 +2094,7 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command(self.forget_command(path_kind, kind)?)
+        self.send_command(self.forget_command(path_kind, self.timed(kind))?)
             .await
     }
 
@@ -2028,7 +2104,21 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command_blocking(self.forget_command(path_kind, kind)?)
+        self.send_command_blocking(self.forget_command(path_kind, self.timed(kind))?)
+    }
+
+    /// [Self::send_request], with what tells that the device keeps the request until its time.
+    pub(crate) async fn send_request_pending(
+        &self,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+        timeout: Option<Duration>,
+    ) -> Result<(ResponseReceiver, QueuedAnswer), Error> {
+        let req = self.request(path_kind, self.timed(kind))?;
+        let (done_tx, done_rx, queued_rx) = ResponseSender::with_queued();
+        self.send_message_expect_response(req, done_tx, timeout)
+            .await?;
+        Ok((done_rx, QueuedAnswer::new(queued_rx)))
     }
 
     /// The command that sends a request of `kind` without an answer.
@@ -2127,7 +2217,7 @@ impl TransportCommander {
         let (done_tx, done_rx) = oneshot::channel();
         let cmd = Command::SendMessage {
             bytes: req,
-            done_tx: Some((done_tx, self.default_timeout)),
+            done_tx: Some((done_tx.into(), self.default_timeout)),
             trace: None,
         };
         Ok((cmd, done_rx))
@@ -2143,7 +2233,7 @@ impl TransportCommander {
         let (done_tx, _done_rx) = oneshot::channel();
         Ok(Command::SendMessage {
             bytes: req,
-            done_tx: Some((done_tx, self.default_timeout)),
+            done_tx: Some((done_tx.into(), self.default_timeout)),
             trace: None,
         })
     }

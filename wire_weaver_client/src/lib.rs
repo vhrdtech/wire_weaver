@@ -62,11 +62,13 @@ pub use client::introspect::{Introspect, cache_introspection, decode_introspecti
 pub use client::keyed::{KEY_CACHE_ENTRIES_MAX, KeyStream, Keyed};
 pub use client::mount::{MountSlot, MountView};
 pub use client::multi::{self, MultiCall, MultiRead, MultiWrite};
+pub use client::pending::PendingWrite;
 pub use client::positioned::{
     AckMode, Cause, DEFAULT_STREAM_QUEUE_BYTES, DEFAULT_WINDOW, PositionedStream, Run, Second,
     Session, StreamEvent, StreamStats,
 };
 pub use client::prepared_call::{PendingCall, PreparedCall};
+pub use client::prepared_commit::PreparedCommit;
 pub use client::prepared_connection::{PreparedConnection, spans as connect_spans};
 pub use client::prepared_disconnect::PreparedDisconnect;
 pub use client::prepared_read::PreparedRead;

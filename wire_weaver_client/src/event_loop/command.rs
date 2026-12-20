@@ -444,9 +444,9 @@ pub enum EventLoopExitReason {
 }
 
 const _: () = {
-    // was 56, then 64 until Connect took the tap, 72 until it took the client meta, 80 until keep_streams_on_loss;
-    // max_message_len fits next to link_setup_timeout_ms
-    assert!(size_of::<Command>() <= 88);
+    // was 56, then 64 until Connect took the tap, 72 until it took the client meta, 80 until keep_streams_on_loss,
+    // 88 until a timed request's caller hears that it waits (API-66); max_message_len fits next to link_setup_timeout_ms
+    assert!(size_of::<Command>() <= 96);
 };
 
 /// Tunables of [Command::LoopbackTest], [Default] has the values `ww usb-loopback` uses unless told otherwise.

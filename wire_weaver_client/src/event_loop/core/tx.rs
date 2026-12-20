@@ -840,7 +840,12 @@ impl TxCore {
                 let (done_tx, done_rx) = tokio::sync::oneshot::channel();
                 self.forget_answered_detached();
                 self.detached.push(done_rx);
-                self.on_send_message(now, bytes, Waiter::Response(done_tx, timeout, trace), None);
+                self.on_send_message(
+                    now,
+                    bytes,
+                    Waiter::Response(done_tx.into(), timeout, trace),
+                    None,
+                );
             }
             Command::Forward {
                 bytes,

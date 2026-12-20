@@ -649,7 +649,7 @@ impl<U: LevelUpdate> Level<U> {
             request: Some((
                 Command::SendMessage {
                     bytes,
-                    done_tx: Some((done_tx, timeout)),
+                    done_tx: Some((done_tx.into(), timeout)),
                     trace: None,
                 },
                 done_rx,

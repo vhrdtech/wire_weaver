@@ -1,5 +1,6 @@
 use crate::Promise;
 use crate::client::multi::WritePath;
+use crate::client::pending::PendingWrite;
 use crate::client::prepared_call::check_error_list;
 use crate::error_list::ErrorList;
 use crate::event_loop::commander::TransportCommander;
@@ -9,6 +10,7 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_si::origins::UnixMicros;
 
 /// Self-contained struct containing all necessary information needed to perform a write:
 /// * TX ends towards transport and dispatcher event loops
@@ -75,6 +77,14 @@ impl<E: OutcomeError> PreparedWrite<E> {
     /// [Self::priority] at [Priority::URGENT](crate::Priority::URGENT): sent and answered at once.
     pub fn urgent(self) -> Self {
         self.priority(crate::Priority::URGENT)
+    }
+
+    /// Run the request on the device at the shared time `t` (API-66) instead of when it arrives: a device whose
+    /// clock isn't locked to the shared one refuses it with `ClockNotLocked`, a time that passed already runs it at
+    /// once. The answer comes when it ran, the timeout runs from then.
+    pub fn at(mut self, t: UnixMicros<u64>) -> Self {
+        self.transport_cmd_tx.at = Some(t);
+        self
     }
 
     /// Use provided timeout instead of default one propagated from CommandSender
@@ -148,6 +158,29 @@ impl<E: OutcomeError> PreparedWrite<E> {
         self.transport_cmd_tx.keys.answered(&keyed, &rx_or_recv_err);
         let _empty = rx_or_recv_err?; // timeout is handled by rx dispatcher
         Ok(())
+    }
+
+    /// Send the write now and return its answer to await later, as [PreparedCall::send](crate::PreparedCall::send)
+    /// does: writes sent one after another reach the device in that order.
+    pub async fn send(self) -> Result<PendingWrite<E>, E> {
+        let (resource, error_list) = (self.resource, self.error_list);
+        let keys = self.transport_cmd_tx.keys.clone();
+        let keyed = keys.elements(&self.path_kind);
+        let sent = async {
+            self.postpone_err?;
+            self.transport_cmd_tx
+                .send_request_pending(self.path_kind, self.kind, self.timeout_override)
+                .await
+        };
+        let (done_rx, queued) = sent.await.map_err(|e| E::from_client(e, resource))?;
+        Ok(PendingWrite {
+            done_rx,
+            queued,
+            keys,
+            keyed,
+            resource,
+            error_list,
+        })
     }
 
     /// Send write request with seq = 0 and immediately return without response (remote end won't send it either).
@@ -225,7 +258,9 @@ impl WritePath for PreparedWrite<Error> {
     fn value_bytes(&self) -> Vec<u8> {
         match &self.kind {
             RequestKindOwned::Write { data } => data.0.clone(),
-            _ => vec![],
+            _ => {
+                unreachable!("only a commit is another kind, and a PreparedCommit has no WritePath")
+            }
         }
     }
 

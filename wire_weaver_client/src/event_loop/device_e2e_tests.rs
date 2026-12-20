@@ -652,7 +652,7 @@ pub(crate) async fn talk(
         cmd_tx
             .send(Command::SendMessage {
                 bytes,
-                done_tx: Some((done_tx, Duration::from_secs(5))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(5))),
                 trace: None,
             })
             .await
@@ -670,7 +670,7 @@ pub(crate) async fn talk(
     cmd_tx
         .send(Command::SendMessage {
             bytes: vec![0, 0, 0, 0, 0, 0xFF],
-            done_tx: Some((done_tx, Duration::from_secs(5))),
+            done_tx: Some((done_tx.into(), Duration::from_secs(5))),
             trace: None,
         })
         .await
@@ -691,7 +691,7 @@ pub(crate) async fn talk(
     cmd_tx
         .send(Command::SendMessage {
             bytes: vec![0; UVlq32Backfill::LEN + DEV_MAX_MESSAGE], // + 1 byte of seq
-            done_tx: Some((done_tx, Duration::from_secs(5))),
+            done_tx: Some((done_tx.into(), Duration::from_secs(5))),
             trace: None,
         })
         .await
@@ -762,7 +762,7 @@ async fn run_loopback_test(pace_every: u32, params: LoopbackParams) {
     cmd_tx
         .send(Command::SendMessage {
             bytes: [0u8; UVlq32Backfill::LEN].into_iter().chain([7]).collect(),
-            done_tx: Some((done_tx, Duration::from_secs(1))),
+            done_tx: Some((done_tx.into(), Duration::from_secs(1))),
             trace: None,
         })
         .await
@@ -940,7 +940,7 @@ async fn previous_session_leftovers_are_dropped() {
     cmd_tx
         .send(Command::SendMessage {
             bytes: vec![0, 0, 0, 0, 0, 0x42],
-            done_tx: Some((done_tx, Duration::from_secs(5))),
+            done_tx: Some((done_tx.into(), Duration::from_secs(5))),
             trace: None,
         })
         .await

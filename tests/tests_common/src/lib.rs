@@ -19,6 +19,7 @@ use wire_weaver::{
     BlockingEventOut, EventOut, EventWriter, MessageSink, WireWeaverAsyncApiBackend,
 };
 use wire_weaver_client::in_process::{self, TokioClock};
+use ww_client_server::timed::{AtQueue, SharedTime};
 
 /// Message buffers of the test device (`ww_device::Server` scratch, in-process link).
 pub const MAX_MESSAGE_LEN: usize = 1024;
@@ -152,6 +153,12 @@ pub trait TestProcessEventsAsync {
         None
     }
 
+    /// The device's shared time: with one, its link runs timed requests (API-66) from a queue of
+    /// [AT_SLOTS]. `None`, the default: it refuses them, as a device without a queue does.
+    fn shared_clock(&self) -> Option<SharedClock> {
+        None
+    }
+
     /// A global trait path into a module the server serves in process (SRV-82): see
     /// `WireWeaverAsyncApiBackend::global_into_mount`. `None` by default.
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -162,6 +169,12 @@ pub trait TestProcessEventsAsync {
 
 /// What an event-driven test device waits for before its next poll, see [TestProcessEventsAsync::wakeup].
 pub type Wakeup = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// A test device's shared time, see [TestProcessEventsAsync::shared_clock].
+pub type SharedClock = Arc<dyn Fn() -> SharedTime + Send + Sync>;
+
+/// Timed requests that can wait on a test device at once.
+pub const AT_SLOTS: usize = 2;
 
 /// A microsecond clock the test moves, with timers on it: the device's clock for observe tests.
 #[derive(Clone)]
@@ -502,6 +515,10 @@ trait Process {
 
     fn wakeup(&mut self) -> Option<Wakeup>;
 
+    fn shared_clock(&self) -> Option<SharedClock> {
+        None
+    }
+
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         _ = (request, buf);
         None
@@ -557,6 +574,10 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     fn wakeup(&mut self) -> Option<Wakeup> {
         self.0.wakeup()
+    }
+
+    fn shared_clock(&self) -> Option<SharedClock> {
+        self.0.shared_clock()
     }
 
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -968,14 +989,14 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
     config: ww_device::LinkConfig<'static>,
     tx: impl ww_device::MessageTx<Key = Rx::Key>,
     rx: Rx,
-    mut backend: TestBackend<S>,
+    backend: TestBackend<S>,
     medium: S::Medium,
-    mut from_test: mpsc::UnboundedReceiver<Vec<u8>>,
-    links: Arc<(std::sync::atomic::AtomicU32, std::sync::atomic::AtomicU32)>,
+    from_test: mpsc::UnboundedReceiver<Vec<u8>>,
+    links: Links,
 ) {
     let mut scratch = [0u8; MAX_MESSAGE_LEN];
     let mut event_scratch = [0u8; MAX_MESSAGE_LEN];
-    let mut server = ww_device::Server::new(
+    let server = ww_device::Server::new(
         config,
         tx,
         rx,
@@ -984,6 +1005,37 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
         &mut event_scratch,
     )
     .with_medium(medium);
+    match backend.server.shared_clock() {
+        Some(shared) => {
+            let mut queue = AtQueue::<AT_SLOTS>::new();
+            let server = server.with_timed(&mut queue, || shared());
+            run(server, backend, from_test, links).await;
+        }
+        None => run(server, backend, from_test, links).await,
+    }
+}
+
+/// Links that went up and down.
+type Links = Arc<(std::sync::atomic::AtomicU32, std::sync::atomic::AtomicU32)>;
+
+async fn run<
+    S: Process,
+    Rx: ww_device::MessageRx<Key: ww_device::SessionKey>,
+    Q: ww_device::timed::TimedRequests,
+>(
+    mut server: ww_device::Server<
+        '_,
+        impl ww_device::MessageTx<Key = Rx::Key>,
+        Rx,
+        TokioClock,
+        S::Medium,
+        1,
+        Q,
+    >,
+    mut backend: TestBackend<S>,
+    mut from_test: mpsc::UnboundedReceiver<Vec<u8>>,
+    links: Links,
+) {
     // tokio's clock: a device on a test's paused runtime polls on it
     let started = tokio::time::Instant::now();
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(1));

@@ -235,12 +235,14 @@ fn tx_err(e: SinkTxError) -> StreamError {
 
 impl<T> Sink<T> {
     pub(crate) fn new(
-        transport_cmd_tx: TransportCommander,
+        mut transport_cmd_tx: TransportCommander,
         path_kind: PathKindOwned,
         sideband_rx: StreamUpdateReceiver,
         credit: bool,
         link: Arc<SinkLink>,
     ) -> Self {
+        // items go out as they are sent, also for a Commander with a time of its own (API-66)
+        transport_cmd_tx.at = None;
         Sink {
             transport_cmd_tx,
             path_kind,

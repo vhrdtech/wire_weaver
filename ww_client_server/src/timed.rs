@@ -163,13 +163,14 @@ struct Slot<const BYTES: usize> {
 }
 
 impl<const BYTES: usize> Slot<BYTES> {
+    /// All zeros, so that a queue in a `static` is in `.bss` and takes no flash.
     const FREE: Self = Slot {
         t: 0,
         order: 0,
         connection: ConnectionId::LOCAL,
         waiting: Waiting {
             seq: 0,
-            priority: Priority::NORMAL,
+            priority: Priority::LOWEST,
         },
         len: 0,
         bytes: [0; BYTES],

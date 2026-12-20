@@ -305,9 +305,11 @@ mod server {
         }
     }
 
-    type TestServer<'a> = Server<'a, Tx, Rx, FixedClock, (), 2>;
+    type TestServer<'a, Q = crate::timed::NoTimed> = Server<'a, Tx, Rx, FixedClock, (), 2, Q>;
 
-    fn run_ready(server: &mut TestServer<'_>) -> Vec<SessionEvent> {
+    fn run_ready<Q: crate::timed::TimedRequests>(
+        server: &mut TestServer<'_, Q>,
+    ) -> Vec<SessionEvent> {
         let mut events = vec![];
         loop {
             let Poll::Ready(ready) = embassy_futures::poll_once(server.wait()) else {
@@ -317,7 +319,11 @@ mod server {
         }
     }
 
-    fn connect(server: &mut TestServer<'_>, queue: &Queue, key: u8) -> ConnectionId {
+    fn connect<Q: crate::timed::TimedRequests>(
+        server: &mut TestServer<'_, Q>,
+        queue: &Queue,
+        key: u8,
+    ) -> ConnectionId {
         push(queue, key, &get_device_info());
         let host = FullVersion::new("test_api", Version::new(0, 3, 0));
         push(queue, key, &link_setup(host));
@@ -404,6 +410,137 @@ mod server {
         )
         .unwrap();
         assert!(log.borrow().is_empty(), "stale reply dropped");
+    }
+
+    /// Two hosts, their requests at a shared time in one queue (API-66).
+    #[cfg(feature = "timed")]
+    mod timed {
+        use super::*;
+        use crate::timed_tests::{commit_at, shared};
+        use core::cell::Cell;
+        use ww_client_server::timed::{AtQueue, SharedTime};
+
+        const DATA: (u8, Out) = (1, Out::Message(Kind::Data0));
+
+        fn data_to(host: u8) -> (u8, Out) {
+            (host, DATA.1)
+        }
+
+        /// The data messages written, with their hosts.
+        fn data_sent(log: &Log) -> Vec<(u8, Out)> {
+            let log = log.borrow();
+            log.iter()
+                .filter(|(_, out)| *out == DATA.1)
+                .cloned()
+                .collect()
+        }
+
+        /// A request at a time goes to the session it came on when it runs, also when another host's message is
+        /// what the server handles then.
+        #[test]
+        fn a_timed_reply_goes_to_the_callers_session() {
+            let (queue, log) = (Queue::default(), Log::default());
+            let (mut scratch, mut event_scratch) = ([0u8; 128], [0u8; 128]);
+            let time = Cell::new(SharedTime::Locked(shared(0)));
+            let mut at_queue = AtQueue::<2, 32>::new();
+            let rx = Rx {
+                queue: queue.clone(),
+                current: None,
+            };
+            let tx = Tx {
+                log: log.clone(),
+                to: 0,
+                state: 0,
+            };
+            let mut server = Server::new(
+                config(),
+                tx,
+                rx,
+                FixedClock(Instant::from_millis(10)),
+                &mut scratch,
+                &mut event_scratch,
+            )
+            .with_sessions::<2>()
+            .with_timed(&mut at_queue, || time.get());
+            connect(&mut server, &queue, 1);
+            connect(&mut server, &queue, 2);
+            log.borrow_mut().clear();
+
+            push(&queue, 2, &data(&commit_at(7, 100)));
+            run_ready(&mut server);
+            assert_eq!(*log.borrow(), [data_to(2)], "queued, told to host 2");
+            log.borrow_mut().clear();
+
+            time.set(SharedTime::Locked(shared(100)));
+            push(&queue, 1, &Message::Ping);
+            run_ready(&mut server);
+            let data: Vec<_> = log
+                .borrow()
+                .iter()
+                .filter(|(_, out)| *out == DATA.1)
+                .cloned()
+                .collect();
+            assert_eq!(data, [data_to(2)], "the reply goes to host 2 alone");
+        }
+
+        /// A session that goes down takes its waiting requests along: their slots are free for another host.
+        #[test]
+        fn a_session_going_down_frees_its_slots() {
+            let (queue, log) = (Queue::default(), Log::default());
+            let (mut scratch, mut event_scratch) = ([0u8; 128], [0u8; 128]);
+            let time = Cell::new(SharedTime::Locked(shared(0)));
+            let mut at_queue = AtQueue::<1, 32>::new();
+            let rx = Rx {
+                queue: queue.clone(),
+                current: None,
+            };
+            let tx = Tx {
+                log: log.clone(),
+                to: 0,
+                state: 0,
+            };
+            let mut server = Server::new(
+                config(),
+                tx,
+                rx,
+                FixedClock(Instant::from_millis(10)),
+                &mut scratch,
+                &mut event_scratch,
+            )
+            .with_sessions::<2>()
+            .with_timed(&mut at_queue, || time.get());
+            connect(&mut server, &queue, 1);
+            connect(&mut server, &queue, 2);
+            push(&queue, 2, &data(&commit_at(7, 100)));
+            run_ready(&mut server);
+
+            // host 2 starts a new session: its old one is gone, and what it queued with it
+            connect(&mut server, &queue, 2);
+            log.borrow_mut().clear();
+            push(&queue, 1, &data(&commit_at(8, 100)));
+            run_ready(&mut server);
+            assert_eq!(
+                data_sent(&log),
+                [data_to(1)],
+                "one answer: queued or refused"
+            );
+            log.borrow_mut().clear();
+
+            time.set(SharedTime::Locked(shared(100)));
+            push(&queue, 1, &Message::Ping);
+            run_ready(&mut server);
+            let data: Vec<_> = log
+                .borrow()
+                .iter()
+                .filter(|(_, out)| *out == DATA.1)
+                .cloned()
+                .collect();
+            assert_eq!(
+                data,
+                [data_to(1)],
+                "host 1's request ran, nothing went to host 2"
+            );
+        }
     }
 }
 

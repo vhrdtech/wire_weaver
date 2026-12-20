@@ -8,6 +8,8 @@
 
 ### Breaking
 
+- `FrameReader` gains `type Key`, `commit_staged_keyed`, `keyed_message` and `slot_stats`; implementations add them (TR-26).
+- `FramedRx::new` is one-slot only; `FramedRxState` takes the key and slot count; `PrefixState` is gone (TR-26).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The `CrcChecksum` algorithms take their CRC from `ww_crc`'s statics; `crc_of` and `CrcWidth::checksum2` take a `&ww_crc::Crc<W>`. Without `std` they compute bit by bit: turn on `ww_crc/table-256` for the 1 KiB table they had (TR-31).
 - A checksum now covers the frame prefix and the head of its piece (the `Full`, or the `End` of a split message) besides the message, so that a flipped bit in a user kind or a length fails it too (found by the `framer-lossy` fuzz target: a corrupted user kind was delivered under the wrong kind). `Checksum::write` / `read` take a `header: &[u8]` before the message; implementations add the parameter (and may hash it). Wire change: `CrcChecksum` values differ from before for the same message (TR-15).
@@ -22,6 +24,8 @@
 
 ### Features
 
+- `FramedRx` / `FramedRxOwned` reassemble per sender: key `K`, `N` slots, `with_slots`, `stage_keyed`, `abort`, `SlotStats` (TR-26).
+- `PrefixStats::add` sums the counters of two receivers (TR-26).
 - `traits::FrameWriter` / `FrameReader`: what a sender or receiver needs of a framer, implemented by `Tx` / `TxOwned` and `FramedRx` / `FramedRxOwned`; `FramedRxOwned::staging_buf` / `commit_staged` receive in place (SRV-69).
 - `GENERATION` is the line of the crate's wire version, declared in its `Cargo.toml` as `[package.metadata.wire_weaver] wire = "w1.0"` (EVO-71), still 1: a frame layout break bumps the line (`w2.0`) and the hello says 2.
 - `ww_framer::GENERATION` (EVO-23): the frame layout's generation, sent in the link setup hello; it counts only breaks of the bytes a framer writes.

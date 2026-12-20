@@ -7,6 +7,7 @@
 use core::future::Future;
 use core::marker::PhantomData;
 
+use ww_framer::SlotStats;
 use ww_framer::prefix::PrefixStats;
 use ww_framer::traits::{Checksum, FrameReader, FrameWriter, Head, Tail};
 use ww_link::hello::{HELLO_FRAME_MAX, HELLO_LEN};
@@ -20,7 +21,7 @@ use crate::fmt::warn;
 /// Framer used by [FramedTx] with the [Framing] `F` of its [PacketSink], USB by default.
 pub type TxFramer<'a, F = UsbFraming> = FramingTx<'a, F>;
 /// Framer used by [FramedRx] with the [Framing] `F` of its [PacketSource], USB by default.
-pub type RxFramer<'a, F = UsbFraming> = FramingRx<'a, F>;
+pub type RxFramer<'a, F = UsbFraming, K = (), const N: usize = 1> = FramingRx<'a, F, K, N>;
 
 /// Message tx half.
 pub trait MessageTx {
@@ -107,13 +108,20 @@ pub trait PacketSource {
     type Error;
     /// How messages are packed into this medium's packets, see [PacketSink::Framing].
     type Framing: Framing;
+    /// The sender of a packet on a medium several senders share (CAN: source id and priority class), `()` on a
+    /// medium with one sender. The framer reassembles each sender's messages apart, see
+    /// [ww_framer::FramedRx#senders].
+    type Key: Copy + PartialEq + Default;
 
     /// Largest packet that can be received.
     fn max_packet_len(&self) -> usize;
 
-    /// Read one packet into `buf`, which is at least [max_packet_len](Self::max_packet_len) long.
-    /// Must be cancel-safe.
-    fn read_packet(&mut self, buf: &mut [u8]) -> impl Future<Output = Result<usize, Self::Error>>;
+    /// Read one packet into `buf`, which is at least [max_packet_len](Self::max_packet_len) long. Returns its
+    /// length and its sender. Must be cancel-safe.
+    fn read_packet(
+        &mut self,
+        buf: &mut [u8],
+    ) -> impl Future<Output = Result<(usize, Self::Key), Self::Error>>;
 
     /// Wait until the medium is usable. Must be cancel-safe.
     fn wait_connected(&mut self) -> impl Future<Output = ()>;
@@ -281,8 +289,12 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8>> MessageTx for FramedT
 ///
 /// The framer `F` borrows its assembly buffer for `'a` by default ([FramedRx::new]); `OwnedFramedRx` owns it
 /// (feature `std`).
-pub struct FramedRx<'a, P: PacketSource, T = NoTap, F = RxFramer<'a, <P as PacketSource>::Framing>>
-{
+pub struct FramedRx<
+    'a,
+    P: PacketSource,
+    T = NoTap,
+    F = RxFramer<'a, <P as PacketSource>::Framing, <P as PacketSource>::Key>,
+> {
     framer: F,
     source: P,
     max_message_len: usize,
@@ -297,7 +309,7 @@ pub struct FramedRx<'a, P: PacketSource, T = NoTap, F = RxFramer<'a, <P as Packe
 /// [FramedRx] with an assembly buffer of its own.
 #[cfg(feature = "std")]
 pub type OwnedFramedRx<P, T = NoTap> =
-    FramedRx<'static, P, T, FramingRxOwned<<P as PacketSource>::Framing>>;
+    FramedRx<'static, P, T, FramingRxOwned<<P as PacketSource>::Framing, <P as PacketSource>::Key>>;
 
 impl<'a, P: PacketSource> FramedRx<'a, P> {
     /// `assembly_buf` must hold one maximum message plus one maximum packet, the rest is reported
@@ -314,10 +326,43 @@ impl<'a, P: PacketSource, T: Tap> FramedRx<'a, P, T> {
         let assembly_len = assembly_buf.len();
         Self::with_framer(
             source,
-            RxFramer::<P::Framing>::new(assembly_buf),
+            RxFramer::<P::Framing, P::Key>::new(assembly_buf),
             assembly_len,
             tap,
         )
+    }
+}
+
+impl<'a, P: PacketSource, const N: usize>
+    FramedRx<'a, P, NoTap, RxFramer<'a, P::Framing, P::Key, N>>
+{
+    /// Same as [FramedRx::new], with `N` slots of `slot_len` bytes for the senders [PacketSource::Key] tells
+    /// apart (see [ww_framer::FramedRx#senders]). `assembly_buf` holds `N * slot_len` plus one maximum packet,
+    /// `slot_len` is reported to the host as the maximum message length.
+    pub fn with_slots(source: P, assembly_buf: &'a mut [u8], slot_len: usize) -> Self {
+        Self::with_slots_and_tap(source, assembly_buf, slot_len, NoTap)
+    }
+}
+
+impl<'a, P: PacketSource, T: Tap, const N: usize>
+    FramedRx<'a, P, T, RxFramer<'a, P::Framing, P::Key, N>>
+{
+    /// Same as [FramedRx::with_slots], with a link tap.
+    pub fn with_slots_and_tap(
+        source: P,
+        assembly_buf: &'a mut [u8],
+        slot_len: usize,
+        tap: T,
+    ) -> Self {
+        let max_packet_len = source.max_packet_len();
+        let mut this = Self::with_framer(
+            source,
+            RxFramer::<P::Framing, P::Key, N>::with_slots(assembly_buf, slot_len),
+            N * slot_len + max_packet_len,
+            tap,
+        );
+        this.max_message_len = slot_len;
+        this
     }
 }
 
@@ -337,14 +382,14 @@ impl<P: PacketSource, T: Tap> OwnedFramedRx<P, T> {
         let assembly_len = max_message_len + source.max_packet_len();
         Self::with_framer(
             source,
-            FramingRxOwned::<P::Framing>::new(assembly_len),
+            FramingRxOwned::<P::Framing, P::Key>::new(assembly_len),
             assembly_len,
             tap,
         )
     }
 }
 
-impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8>> FramedRx<'_, P, T, F> {
+impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> FramedRx<'_, P, T, F> {
     fn with_framer(source: P, framer: F, assembly_len: usize, tap: T) -> Self {
         let max_packet_len = source.max_packet_len();
         debug_assert!(
@@ -374,6 +419,11 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8>> FramedRx<'_, P, T, 
     pub fn prefix_stats(&self) -> PrefixStats {
         self.framer.prefix_stats()
     }
+
+    /// Split messages dropped because their sender's slot was taken, see [ww_framer::FramedRx#senders].
+    pub fn slot_stats(&self) -> SlotStats {
+        self.framer.slot_stats()
+    }
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -382,7 +432,9 @@ pub enum RxError<E> {
     Transport(E),
 }
 
-impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8>> MessageRx for FramedRx<'_, P, T, F> {
+impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8, Key = P::Key>> MessageRx
+    for FramedRx<'_, P, T, F>
+{
     type Error = RxError<P::Error>;
 
     async fn wait_message(&mut self) -> Result<(), Self::Error> {
@@ -409,7 +461,7 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8>> MessageRx for Frame
                 self.framer.reset();
             }
             let buf = &mut self.framer.staging_buf()[..max_packet_len];
-            let len = self
+            let (len, key) = self
                 .source
                 .read_packet(buf)
                 .await
@@ -430,7 +482,7 @@ impl<P: PacketSource, T: Tap, F: FrameReader<UserKind = u8>> MessageRx for Frame
                 return Ok(());
             }
             // cannot fail, buf was taken from the free area
-            _ = self.framer.commit_staged(len);
+            _ = self.framer.commit_staged_keyed(key, len);
         }
     }
 

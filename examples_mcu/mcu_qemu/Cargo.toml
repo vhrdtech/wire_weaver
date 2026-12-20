@@ -28,6 +28,8 @@ streams = [
     "dep:ww_timebase",
     "dep:ww_date_time",
 ]
+# qemu-framer-slots with three senders keyed by (source, priority) instead of one (TR-26)
+framer-keyed = []
 
 [dependencies]
 cortex-m = "0.7"
@@ -71,6 +73,13 @@ cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 [[bin]]
 name = "qemu-framer-rx"
 path = "src/bin/framer_rx.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-framer-slots"
+path = "src/bin/framer_slots.rs"
 test = false
 doctest = false
 bench = false

@@ -1,5 +1,6 @@
 use shrink_wrap::{BufReader, BufWriter};
 
+use crate::framed_rx::SlotStats;
 use crate::prefix::{FrameReport, MAX_PREFIX_LEN, PrefixStats};
 
 pub trait Head {
@@ -246,6 +247,8 @@ pub trait FrameWriter {
 pub trait FrameReader {
     /// The user kind of a message, as the framer's [Head] carries it.
     type UserKind;
+    /// What tells the medium's senders apart, see [FramedRx#senders](crate::FramedRx#senders).
+    type Key;
 
     /// See [FramedRx::reset](crate::FramedRx::reset).
     fn reset(&mut self);
@@ -259,12 +262,21 @@ pub trait FrameReader {
     /// See [FramedRx::commit_staged](crate::FramedRx::commit_staged).
     fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()>;
 
+    /// See [FramedRx::commit_staged_keyed](crate::FramedRx::commit_staged_keyed).
+    fn commit_staged_keyed(&mut self, key: Self::Key, len: usize) -> Result<FrameReport, ()>;
+
     /// See [FramedRx::reassemble](crate::FramedRx::reassemble).
     fn reassemble(&mut self);
 
     /// See [FramedRx::message](crate::FramedRx::message).
     fn message(&self) -> Option<(Self::UserKind, &[u8])>;
 
+    /// See [FramedRx::keyed_message](crate::FramedRx::keyed_message).
+    fn keyed_message(&self) -> Option<(Self::Key, Self::UserKind, &[u8])>;
+
     /// See [FramedRx::prefix_stats](crate::FramedRx::prefix_stats).
     fn prefix_stats(&self) -> PrefixStats;
+
+    /// See [FramedRx::slot_stats](crate::FramedRx::slot_stats).
+    fn slot_stats(&self) -> SlotStats;
 }

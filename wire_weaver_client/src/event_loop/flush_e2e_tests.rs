@@ -98,14 +98,15 @@ struct CountingSource {
 impl ww_device::PacketSource for CountingSource {
     type Error = ();
     type Framing = ww_link::UsbFraming;
+    type Key = ();
     fn max_packet_len(&self) -> usize {
         PACKET
     }
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, ()> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), ()> {
         let p = self.rx.recv().await.ok_or(())?;
         self.packets.fetch_add(1, Ordering::Relaxed);
         buf[..p.len()].copy_from_slice(&p);
-        Ok(p.len())
+        Ok((p.len(), ()))
     }
     async fn wait_connected(&mut self) {}
 }

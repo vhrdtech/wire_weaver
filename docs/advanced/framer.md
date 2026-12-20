@@ -172,6 +172,36 @@ find its place again.
 USB doesn't lose or reorder packets, but [`ww_link::UsbSeqFraming`] adds the same frame prefix to find a broken driver, as
 [USB inside](usb_inside.md#a-frame-counter-for-diagnostics) explains.
 
+## Several senders
+
+On USB and UDP, a receiver hears one sender. On a bus such as CAN, several senders share the [[medium]], and their
+[[frames|frame]] arrive interleaved. If one receive state took them all, a `Start` from a second sender would drop
+the first sender's half-assembled message. A receiver of a bus therefore assembles each sender's messages apart.
+
+The medium tells senders apart with a [[sender key]]: on CAN, the source id and priority class in the frame's id. Pass
+it with each frame, through `stage_keyed(key, frame)` or `commit_staged_keyed(key, len)`, and `keyed_message()`
+returns it with the message. `FramedRx<H, C, T, P, K, N>` takes the key type `K` and the number of assembly slots
+`N`. Each slot holds one sender's split message and its own [frame prefix](#frame-prefix) state, so frame counters
+are checked per sender.
+
+`with_slots(buf, slot_len)` gives each slot `slot_len` bytes, the largest message a sender may send. The buffer holds
+`N` slots plus one frame. `N` is a constant chosen with the firmware, usually the number of senders the device talks
+to. With one slot, the default, `FramedRx` works as without a key and costs the same.
+
+A frame from a sender without a slot takes one, in this order:
+
+1. The least recently heard slot that holds no partial message.
+2. When every slot holds one, the least recently heard slot. The framer drops its partial message and counts it in
+   `slot_stats().evicted`.
+
+Whole messages never wait in a slot, so an eviction never loses one.
+
+A medium adapter that sees a sender's partial message broken, for example by a gap in a counter of its own or a
+second `Start`, calls `abort(key)`. That drops this sender's partial message only, counted in `slot_stats().aborted`.
+
+On the device, a packet source names the sender of each packet through `PacketSource::Key`, and
+`ww_device::FramedRx::with_slots` gives each sender a slot. USB and UDP sources have one sender: their key is `()`.
+
 ## API summary
 
 `Tx<H, C, T, P>` and `FramedRx<H, C, T, P>` take the [[message head]], the checksum, the tail and the
@@ -200,16 +230,24 @@ calls `LinkTx` and `LinkRx`:
 | `reassemble()`, `message()` | Takes the next message out; it stays valid until the next `reassemble`. |
 | `resync()`, `prefix_stats()` | Takes the next prefix as it is; counts what the prefixes showed. |
 | `reset()` | Drops a half-assembled message, on a reconnect for example. |
+| `with_slots(buf, slot_len)` | Wraps a buffer with `N` slots of `slot_len` bytes for keyed senders, see [Several senders](#several-senders). |
+| `stage_keyed(key, frame)`, `commit_staged_keyed(key, len)` | Stages a frame from the sender `key`. |
+| `keyed_message()` | The next message with the key of its sender. |
+| `abort(key)`, `slot_stats()` | Drops one sender's partial message; counts the dropped partial messages. |
 
 With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the same methods; the host's
 [[transports|transport]] use them. The `defmt` feature formats the frame prefix types for firmware logs.
 
 ## Testing
 
-Unit tests cover the head forms, splitting, the [[frame prefix]] cases and the receiver's failure modes. Two fuzz
-targets run in `fuzz/`. `just fuzz-framer` sends random messages over random [[frame]] sizes and back. `just
+Unit tests cover the head forms, splitting, the [[frame prefix]] cases, keyed slots and the receiver's failure modes.
+
+Three fuzz targets run in `fuzz/`. `just fuzz-framer` sends random messages over random [[frame]] sizes and back. `just
 fuzz-framer-lossy` runs the UDP framing over a channel that loses, repeats, delays and corrupts frames. The receiver must deliver only messages
 that were sent, in order unless a frame was corrupted.
+
+`just fuzz-framer-keyed` interleaves up to five senders on three slots, with lost and corrupted frames and aborted
+messages. `just test` replays its seeds.
 
 ## Where to go next
 

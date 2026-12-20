@@ -199,14 +199,16 @@ impl<P: Deref<Target: PeerTable>> Drop for UdpSource<P> {
 impl<P: Deref<Target: PeerTable>> PacketSource for UdpSource<P> {
     type Error = UdpError<<Socket<P> as DatagramSocket>::RecvError>;
     type Framing = UdpFraming;
+    /// One peer per slot: the peer table tells peers apart.
+    type Key = ();
 
     /// The host sends datagrams of at most this size.
     fn max_packet_len(&self) -> usize {
         UDP_MAX_DATAGRAM_LEN
     }
 
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
-        self.peers.read(self.slot, buf).await
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), Self::Error> {
+        self.peers.read(self.slot, buf).await.map(|len| (len, ()))
     }
 
     async fn wait_connected(&mut self) {

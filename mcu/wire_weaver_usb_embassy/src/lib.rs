@@ -370,15 +370,16 @@ impl<'d, D: Driver<'d>> ww_device::PacketSink for Sender<'d, D> {
 impl<'d, D: Driver<'d>> ww_device::PacketSource for Receiver<'d, D> {
     type Error = EndpointError;
     type Framing = UsbFraming;
+    type Key = ();
 
     fn max_packet_len(&self) -> usize {
         self.max_packet_size() as usize
     }
 
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), Self::Error> {
         let len = self.read_ep.read(buf).await?;
         defmt::trace!("usb received packet {}: {:02x}", len, &buf[..len]);
-        Ok(len)
+        Ok((len, ()))
     }
 
     async fn wait_connected(&mut self) {

@@ -6,8 +6,13 @@
 
 - A README, a comment on the `defmt` feature, and a fixed broken doc link in the `udp` module docs.
 
+### Breaking
+
+- `PacketSource` has a `Key` type, and `read_packet` returns `(len, key)`: single-sender media use `()` (TR-26).
+
 ### Features
 
+- `FramedRx::with_slots` reassembles each sender's messages in its own slot; `slot_stats` counts evictions (TR-26).
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).
 - `mount::ModelModule`, `PropertyTable`, `PropertyRefusal`, `ModelError` (feature `model`): serve a mount slot from a `ww_self` model built at run time, its properties' values in a table (SRV-92).

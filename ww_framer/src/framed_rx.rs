@@ -11,39 +11,45 @@ use crate::traits::{
 
 /// Reassembles messages from frames, see the crate docs. `P` is the [frame prefix](crate::prefix) every frame
 /// starts with, none by default: it is checked when a frame is staged, see [Self::stage].
-pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix> {
-    /// Holds up two one maximum Message size + one maximum input packet size (e.g., USB packet)
+///
+/// # Senders
+///
+/// On a medium several senders share (CAN, a UDP socket bound to no peer), frames of different senders
+/// interleave. `K` is the key that tells senders apart, as the medium gives it with each frame: on CAN the source
+/// id and priority class, on UDP the peer address. It is `()` by default, for a medium with one sender.
+///
+/// The framer keeps `N` slots (1 by default), one per sender heard recently. Each slot holds its key, that
+/// sender's split message being assembled and its prefix state ([SeqRx](crate::prefix::SeqRx) with
+/// [SeqPrefix](crate::prefix::SeqPrefix)), so every key's frame counter is checked on its own. Frames are staged
+/// with their key ([Self::stage_keyed], [Self::commit_staged_keyed]); [Self::stage] uses `K::default()`. Process
+/// every frame (reassemble until [Self::message] is None) before staging the next one: unprocessed bytes of a
+/// frame are dropped when a frame of another key is staged.
+///
+/// A frame whose key holds no slot takes one (eviction):
+///
+/// 1. the least recently heard slot without a split message being assembled;
+/// 2. when every slot holds one, the least recently heard slot: its message is dropped and counted in
+///    [SlotStats::evicted].
+///
+/// The taken slot's prefix state starts over, so the key's next frame is [FrameReport::Synced]; the prefix
+/// counters are kept. With `N = 1`, a frame of another key takes the only slot. [Self::abort] drops one key's
+/// split message, for a medium adapter that sees a lost frame the framer can't see.
+pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix, K = (), const N: usize = 1> {
+    /// Holds the slots' split messages and the staged frame.
+    ///
+    /// Layout: `[slot 0]..[slot N-2][slot N-1 assembled][processed frame bytes][unprocessed frame bytes][free]`.
+    /// Slot `i` holds its split message at `assembly_buf[i * slot_len..]`, at most `slot_len` bytes. The last slot
+    /// shares the rest of the buffer with the staged frame, which is held right after its assembled bytes. With
+    /// one slot: `[assembled message bytes][processed][unprocessed][free]`.
     ///
     /// For example if assembly_buf is 1024B, and maximum re-assembled message is 512, it could be
     /// that message is almost ready (e.g., 511B) and a whole new packet comes.
     /// Immediately a message is ready and must be returned with the approach used.
     /// But remaining bytes from the packet must be stored somewhere in the mean-time as well.
-    ///
-    /// Layout: `[assembled message bytes][processed frame bytes][unprocessed frame bytes][free]`
-    /// Assembled bytes are held at `assembly_buf[..assembled]` (see [State::Assembling]),
-    /// staged frame at `assembly_buf[staging_pos..staging_end]`.
     assembly_buf: &'i mut [u8],
-
-    /// Index of the next unprocessed staged byte.
-    staging_pos: usize,
-    /// Index one past the last staged byte. Data after this is free.
-    staging_end: usize,
-
-    state: State<H::UserKind>,
-
-    prefix: PrefixState<P::Rx>,
-
+    st: FramedRxState<H::UserKind, P::Rx, K, N>,
     _phantom_c: PhantomData<fn() -> C>,
     _phantom_t: PhantomData<fn() -> T>,
-}
-
-/// What a [FramePrefix] needs between frames: its own state, the counters of frames too short for it, and the
-/// prefix of the frame being processed (for the checksum).
-#[derive(Copy, Clone, Default)]
-pub struct PrefixState<R> {
-    rx: R,
-    too_short: u32,
-    bytes: [u8; MAX_PREFIX_LEN],
 }
 
 /// Everything [FramedRx] holds apart from the assembly buffer itself, see [FramedRx::into_parts].
@@ -51,30 +57,63 @@ pub struct PrefixState<R> {
 /// Allows to temporarily give the buffer back to its owner and re-create [FramedRx] later with
 /// [FramedRx::from_parts], e.g. to implement an owned variant without duplicating the logic.
 #[derive(Copy, Clone)]
-pub struct FramedRxState<U, R = ()> {
+pub struct FramedRxState<U, R = (), K = (), const N: usize = 1> {
+    /// Index of the next unprocessed staged byte.
     staging_pos: usize,
+    /// Index one past the last staged byte. Data after this is free.
     staging_end: usize,
-    state: State<U>,
-    prefix: PrefixState<R>,
+    /// Longest split message a slot holds, and the size of every slot but the last.
+    slot_len: usize,
+    slots: [Slot<U, R, K>; N],
+    /// Slot indices, the most recently heard first: `order[0]` is the slot of the frame being processed.
+    order: [u8; N],
+    /// The prefix of the frame being processed, for the checksums of its messages.
+    prefix: [u8; MAX_PREFIX_LEN],
+    /// Frames shorter than their prefix, not counted by any slot's prefix state.
+    too_short: u32,
+    stats: SlotStats,
 }
 
-impl<R> PrefixState<R> {
-    fn stats<P: FramePrefix<Rx = R>>(&self) -> PrefixStats {
-        let mut stats = P::stats(&self.rx);
-        stats.too_short = stats.too_short.wrapping_add(self.too_short);
-        stats
-    }
+/// One sender's state, see [FramedRx#senders].
+#[derive(Copy, Clone)]
+struct Slot<U, R, K> {
+    key: K,
+    message: State<U>,
+    /// The sender's prefix state, e.g. its frame counter.
+    rx: R,
 }
 
-impl<U: Copy, R> FramedRxState<U, R> {
+/// Split messages [FramedRx] dropped for its slots, see [FramedRx#senders]. Wrap around at `u32::MAX`.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct SlotStats {
+    /// Split messages dropped because a frame of another key took their slot.
+    pub evicted: u32,
+    /// Split messages dropped by [FramedRx::abort].
+    pub aborted: u32,
+}
+
+impl<U: Copy, R, K, const N: usize> FramedRxState<U, R, K, N> {
     /// Same as [FramedRx::prefix_stats], without re-creating [FramedRx].
     pub fn prefix_stats<P: FramePrefix<Rx = R>>(&self) -> PrefixStats {
-        self.prefix.stats::<P>()
+        let mut stats = PrefixStats {
+            too_short: self.too_short,
+            ..PrefixStats::default()
+        };
+        for slot in &self.slots {
+            stats.add(&P::stats(&slot.rx));
+        }
+        stats
+    }
+
+    /// Same as [FramedRx::slot_stats], without re-creating [FramedRx].
+    pub fn slot_stats(&self) -> SlotStats {
+        self.stats
     }
 
     /// Same as [FramedRx::message_range], without re-creating [FramedRx].
     pub fn message_range(&self) -> Option<(U, Range<usize>)> {
-        self.state.ready_range()
+        self.slots[self.cur()].message.ready_range()
     }
 
     /// Index one past the last staged byte, `assembly_buf.len() - staged_end()` bytes are free.
@@ -82,9 +121,33 @@ impl<U: Copy, R> FramedRxState<U, R> {
         self.staging_end
     }
 
+    /// The key of the frame being processed, the one [FramedRx::keyed_message] returns.
+    pub fn current_key(&self) -> K
+    where
+        K: Copy,
+    {
+        self.slots[self.cur()].key
+    }
+
+    /// The slot of the frame being processed.
+    #[inline(always)]
+    fn cur(&self) -> usize {
+        if N == 1 { 0 } else { self.order[0] as usize }
+    }
+
+    /// Where the staged frame starts once everything before it is processed: right after the last slot's
+    /// assembled bytes.
+    #[inline(always)]
+    fn staging_base(&self) -> usize {
+        (N - 1) * self.slot_len + self.slots[N - 1].message.assembled()
+    }
+}
+
+impl<U: Copy, R, K> FramedRxState<U, R, K> {
     /// Same as [FramedRx::carry], with the assembly buffer it belongs to.
     pub fn carry<'b, P: FramePrefix<Rx = R>>(&self, assembly_buf: &'b [u8]) -> Carry<'b, U> {
-        let (partial, from) = match self.state {
+        let slot = &self.slots[0];
+        let (partial, from) = match slot.message {
             State::Assembling {
                 user_kind,
                 assembled,
@@ -98,7 +161,7 @@ impl<U: Copy, R> FramedRxState<U, R> {
         Carry {
             partial,
             staged: &assembly_buf[self.staging_pos.max(from)..self.staging_end],
-            next_frame: P::expected(&self.prefix.rx),
+            next_frame: P::expected(&slot.rx),
         }
     }
 }
@@ -121,14 +184,15 @@ enum State<U> {
     /// No message is being assembled, nothing is ready.
     Gap,
     /// A split message is being assembled over several frames.
-    /// Bytes received so far are held at `assembly_buf[..assembled]`.
+    /// Bytes received so far are held at the start of the slot's part of the assembly buffer, `assembled` long.
     Assembling {
         user_kind: U,
         assembled: usize,
         total: usize,
     },
     /// A message is ready and held at `assembly_buf[start..start + len]`.
-    /// `start == 0` for re-assembled messages, in-place inside staged frame for Full messages.
+    /// `start` is the start of the slot for re-assembled messages, in-place inside staged frame for Full messages.
+    /// Only the slot of the frame being processed is ever Ready.
     Ready {
         user_kind: U,
         start: usize,
@@ -147,25 +211,78 @@ impl<U: Copy> State<U> {
             _ => None,
         }
     }
+
+    #[inline(always)]
+    fn assembled(&self) -> usize {
+        match *self {
+            State::Assembling { assembled, .. } => assembled,
+            State::Gap | State::Ready { .. } => 0,
+        }
+    }
 }
 
-impl<'i, H: Head, C: Checksum, T: Tail, P: FramePrefix> FramedRx<'i, H, C, T, P>
+impl<
+    'i,
+    H: Head,
+    C: Checksum,
+    T: Tail,
+    P: FramePrefix,
+    K: Copy + PartialEq + Default,
+    const N: usize,
+> FramedRx<'i, H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
 {
-    /// Create new framer from the provided assembly buffer.
+    /// Create new framer with one slot from the provided assembly buffer.
     /// Buffer must hold at least one maximum re-assembled message + one maximum frame.
     pub fn new(assembly_buf: &'i mut [u8]) -> Self {
-        const { assert!(P::LEN <= MAX_PREFIX_LEN) };
-        const { assert!(H::MAX_HEAD_SIZE <= MAX_COVERED_HEAD) };
+        const {
+            assert!(
+                N == 1,
+                "FramedRx::new makes one slot, use FramedRx::with_slots"
+            )
+        };
         // to catch obviously way too small buffers, can't know user message size here
         debug_assert!(assembly_buf.len() >= H::MIN_FRAME_SIZE);
+        let slot_len = assembly_buf.len();
+        Self::build(assembly_buf, slot_len)
+    }
+
+    /// Create new framer with `N` slots of `slot_len` bytes each, see [FramedRx#senders]: `slot_len` is the longest
+    /// split message a sender can send. Buffer must hold `N * slot_len` + one maximum frame.
+    pub fn with_slots(assembly_buf: &'i mut [u8], slot_len: usize) -> Self {
+        assert!(
+            assembly_buf.len() >= N * slot_len + H::MIN_FRAME_SIZE,
+            "the assembly buffer holds N slots and a frame"
+        );
+        Self::build(assembly_buf, slot_len)
+    }
+
+    fn build(assembly_buf: &'i mut [u8], slot_len: usize) -> Self {
+        const { assert!(P::LEN <= MAX_PREFIX_LEN) };
+        const { assert!(H::MAX_HEAD_SIZE <= MAX_COVERED_HEAD) };
+        const { assert!(N >= 1 && N <= 256, "FramedRx has 1 to 256 slots") };
+        let mut order = [0u8; N];
+        for (i, o) in order.iter_mut().enumerate() {
+            *o = i as u8;
+        }
+        let base = (N - 1) * slot_len;
         FramedRx {
             assembly_buf,
-            staging_pos: 0,
-            staging_end: 0,
-            state: State::Gap,
-            prefix: PrefixState::default(),
+            st: FramedRxState {
+                staging_pos: base,
+                staging_end: base,
+                slot_len,
+                slots: [Slot {
+                    key: K::default(),
+                    message: State::Gap,
+                    rx: P::Rx::default(),
+                }; N],
+                order,
+                prefix: [0; MAX_PREFIX_LEN],
+                too_short: 0,
+                stats: SlotStats::default(),
+            },
             _phantom_c: PhantomData,
             _phantom_t: PhantomData,
         }
@@ -174,121 +291,145 @@ where
     /// Re-create framer from the same assembly buffer and state previously obtained from [Self::into_parts].
     pub fn from_parts(
         assembly_buf: &'i mut [u8],
-        parts: FramedRxState<H::UserKind, P::Rx>,
+        parts: FramedRxState<H::UserKind, P::Rx, K, N>,
     ) -> Self {
         FramedRx {
             assembly_buf,
-            staging_pos: parts.staging_pos,
-            staging_end: parts.staging_end,
-            state: parts.state,
-            prefix: parts.prefix,
+            st: parts,
             _phantom_c: PhantomData,
             _phantom_t: PhantomData,
         }
     }
 
     /// Release the assembly buffer, keeping all the state needed to continue later with [Self::from_parts].
-    pub fn into_parts(self) -> FramedRxState<H::UserKind, P::Rx> {
-        FramedRxState {
-            staging_pos: self.staging_pos,
-            staging_end: self.staging_end,
-            state: self.state,
-            prefix: self.prefix,
-        }
+    pub fn into_parts(self) -> FramedRxState<H::UserKind, P::Rx, K, N> {
+        self.st
     }
 
-    /// What another framer needs to go on from here, see [Carry].
-    pub fn carry(&self) -> Carry<'_, H::UserKind> {
-        let state = FramedRxState {
-            staging_pos: self.staging_pos,
-            staging_end: self.staging_end,
-            state: self.state,
-            prefix: self.prefix,
-        };
-        state.carry::<P>(self.assembly_buf)
-    }
-
-    /// Go on from another framer's [Carry]: what it had assembled and staged is taken in, its next frame is the one
-    /// expected. Drops what this one had. Err(()) when it doesn't fit into the assembly buffer (the framer is reset
-    /// then).
-    pub fn continue_from(&mut self, carry: &Carry<'_, H::UserKind>) -> Result<(), ()> {
-        self.reset();
-        let assembled = carry.partial.map_or(0, |(_, _, bytes)| bytes.len());
-        let end = assembled + carry.staged.len();
-        if end > self.assembly_buf.len()
-            || carry
-                .partial
-                .is_some_and(|(_, total, _)| total > self.assembly_buf.len() || total <= assembled)
-        {
-            return Err(());
-        }
-        if let Some((user_kind, total, bytes)) = carry.partial {
-            self.assembly_buf[..assembled].copy_from_slice(bytes);
-            self.state = State::Assembling {
-                user_kind,
-                assembled,
-                total,
-            };
-        }
-        self.assembly_buf[assembled..end].copy_from_slice(carry.staged);
-        self.staging_pos = assembled;
-        self.staging_end = end;
-        if let Some(next) = carry.next_frame {
-            P::continue_at(&mut self.prefix.rx, next);
-        }
-        Ok(())
-    }
-
-    /// Drop everything staged and any partially assembled or ready message,
+    /// Drop everything staged and any partially assembled or ready message of every slot,
     /// e.g., after the medium was disconnected. The next frame's prefix is taken as the new reference
     /// ([Self::resync]), the prefix counters are kept.
     pub fn reset(&mut self) {
-        self.staging_pos = 0;
-        self.staging_end = 0;
-        self.state = State::Gap;
-        P::resync(&mut self.prefix.rx);
+        for slot in &mut self.st.slots {
+            slot.message = State::Gap;
+            P::resync(&mut slot.rx);
+        }
+        self.st.staging_pos = self.st.staging_base();
+        self.st.staging_end = self.st.staging_pos;
     }
 
-    /// Take the next frame's prefix as the reference, whatever its counter and epoch, e.g. when a new peer may be
-    /// sending. No-op without a prefix.
+    /// Take the next frame's prefix as the reference, whatever its counter and epoch, in every slot, e.g. when a
+    /// new peer may be sending. No-op without a prefix.
     pub fn resync(&mut self) {
-        P::resync(&mut self.prefix.rx);
+        for slot in &mut self.st.slots {
+            P::resync(&mut slot.rx);
+        }
     }
 
-    /// What was found in frame prefixes so far, all zeros without a prefix.
+    /// Drop the split message being assembled for `key`, counted in [SlotStats::aborted], e.g. when a medium
+    /// adapter sees that a frame of it was lost. Call between frames. Returns whether there was one.
+    pub fn abort(&mut self, key: K) -> bool {
+        let Some(pos) = self.position(key) else {
+            return false;
+        };
+        let slot = &mut self.st.slots[self.st.order[pos] as usize];
+        if !matches!(slot.message, State::Assembling { .. }) {
+            return false;
+        }
+        slot.message = State::Gap;
+        self.st.stats.aborted = self.st.stats.aborted.wrapping_add(1);
+        true
+    }
+
+    /// What was found in frame prefixes so far, summed over every slot, all zeros without a prefix.
     pub fn prefix_stats(&self) -> PrefixStats {
-        self.prefix.stats::<P>()
+        self.st.prefix_stats::<P>()
     }
 
-    /// Check the prefix of a frame about to be staged (`frame` starts with it). On success the prefix is kept for
-    /// the checksums of this frame's messages and a message being assembled is dropped if the frame can't continue
-    /// it.
+    /// Split messages dropped for slots so far, see [FramedRx#senders].
+    pub fn slot_stats(&self) -> SlotStats {
+        self.st.stats
+    }
+
+    /// Position in `order` of the most recently heard slot of `key`.
     #[inline(always)]
-    fn check_prefix(&mut self, frame: &[u8]) -> FrameReport {
+    fn position(&self, key: K) -> Option<usize> {
+        (0..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == key)
+    }
+
+    /// Make `key`'s slot the one of the frame being processed, taking one when it has none (see
+    /// [FramedRx#senders]). Returns whether that is another slot than before or the slot changed hands.
+    #[inline(always)]
+    fn select(&mut self, key: K) -> bool {
+        let cur = self.st.cur();
+        if self.st.slots[cur].key == key {
+            return false;
+        }
+        // a message of the frame before that was not taken out is dropped with that frame
+        if let State::Ready { .. } = self.st.slots[cur].message {
+            self.st.slots[cur].message = State::Gap;
+        }
+        let pos = match (1..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == key) {
+            Some(pos) => pos,
+            None => {
+                let pos = (0..N)
+                    .rev()
+                    .find(|&p| {
+                        !matches!(
+                            self.st.slots[self.st.order[p] as usize].message,
+                            State::Assembling { .. }
+                        )
+                    })
+                    .unwrap_or(N - 1);
+                let slot = &mut self.st.slots[self.st.order[pos] as usize];
+                if matches!(slot.message, State::Assembling { .. }) {
+                    self.st.stats.evicted = self.st.stats.evicted.wrapping_add(1);
+                }
+                slot.key = key;
+                slot.message = State::Gap;
+                P::resync(&mut slot.rx);
+                pos
+            }
+        };
+        self.st.order[..=pos].rotate_right(1);
+        true
+    }
+
+    /// Check the prefix of a frame about to be staged (`prefix` is exactly [FramePrefix::LEN] long) against the
+    /// state of the frame's slot. On success the prefix is kept for the checksums of this frame's messages and a
+    /// message being assembled is dropped if the frame can't continue it.
+    #[inline(always)]
+    fn check_prefix(&mut self, prefix: &[u8]) -> FrameReport {
+        let cur = self.st.cur();
+        let report = P::read(&mut self.st.slots[cur].rx, prefix);
         if P::LEN == 0 {
-            return P::read(&mut self.prefix.rx, &[]);
+            return report;
         }
-        if frame.len() < P::LEN {
-            self.prefix.too_short = self.prefix.too_short.wrapping_add(1);
-            return FrameReport::TooShort;
-        }
-        let report = P::read(&mut self.prefix.rx, &frame[..P::LEN]);
         if !report.is_dropped() {
-            self.prefix.bytes[..P::LEN].copy_from_slice(&frame[..P::LEN]);
-            if report.breaks_message() && matches!(self.state, State::Assembling { .. }) {
-                self.state = State::Gap;
+            self.st.prefix[..P::LEN].copy_from_slice(prefix);
+            if report.breaks_message()
+                && matches!(self.st.slots[cur].message, State::Assembling { .. })
+            {
+                self.st.slots[cur].message = State::Gap;
             }
         }
         report
     }
 
+    /// Count a frame shorter than its prefix.
+    fn too_short(&mut self) -> FrameReport {
+        self.st.too_short = self.st.too_short.wrapping_add(1);
+        FrameReport::TooShort
+    }
+
     /// Returns the number of bytes that can be staged
     pub fn free(&self) -> usize {
-        self.assembly_buf.len() - self.staging_end
+        self.assembly_buf.len() - self.st.staging_end
     }
 
     /// Call with a next received frame, then call [Self::reassemble] and
-    /// [Self::message] in a loop until getting None.
+    /// [Self::message] in a loop until getting None. Stages the frame under `K::default()`, see
+    /// [Self::stage_keyed].
     ///
     /// Note that frame sizes are significant and must be preserved, not all frames are of maximum length.
     /// This is trivial in, e.g., USB, CAN.
@@ -299,16 +440,30 @@ where
     ///
     /// Returns Err(()) if there is not enough space.
     pub fn stage(&mut self, frame: &[u8]) -> Result<FrameReport, ()> {
-        if frame.len().saturating_sub(P::LEN) > self.free() {
+        self.stage_keyed(K::default(), frame)
+    }
+
+    /// Same as [Self::stage], for a frame of the sender `key` (see [FramedRx#senders]).
+    pub fn stage_keyed(&mut self, key: K, frame: &[u8]) -> Result<FrameReport, ()> {
+        if frame.len() < P::LEN {
+            return Ok(self.too_short());
+        }
+        if self.select(key) {
+            // unprocessed bytes of the frame before belong to another sender
+            self.st.staging_pos = self.st.staging_end;
+            self.compact();
+        }
+        let (prefix, body) = frame.split_at(P::LEN);
+        if body.len() > self.free() {
             return Err(());
         }
-        let report = self.check_prefix(frame);
+        let report = self.check_prefix(prefix);
         if report.is_dropped() {
             return Ok(report);
         }
-        let body = &frame[P::LEN..];
-        self.assembly_buf[self.staging_end..self.staging_end + body.len()].copy_from_slice(body);
-        self.staging_end += body.len();
+        let end = self.st.staging_end;
+        self.assembly_buf[end..end + body.len()].copy_from_slice(body);
+        self.st.staging_end += body.len();
         Ok(report)
     }
 
@@ -317,34 +472,46 @@ where
     ///
     /// Nothing is staged until committed, so dropping a half-done read (e.g., a cancelled future) is fine.
     pub fn staging_buf(&mut self) -> &mut [u8] {
-        &mut self.assembly_buf[self.staging_end..]
+        &mut self.assembly_buf[self.st.staging_end..]
     }
 
-    /// Stage `len` bytes previously written into [Self::staging_buf], checking the prefix as [Self::stage] does.
+    /// Stage `len` bytes previously written into [Self::staging_buf] under `K::default()`, checking the prefix as
+    /// [Self::stage] does.
     ///
     /// Returns Err(()) if `len` is more than was available.
     pub fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()> {
+        self.commit_staged_keyed(K::default(), len)
+    }
+
+    /// Same as [Self::commit_staged], for a frame of the sender `key` (see [FramedRx#senders]).
+    pub fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
         if len > self.free() {
             return Err(());
         }
-        let start = self.staging_end;
+        if len < P::LEN {
+            return Ok(self.too_short());
+        }
+        let start = self.st.staging_end;
+        if self.select(key) {
+            // unprocessed bytes of the frame before belong to another sender
+            self.st.staging_pos = start;
+        }
         // copied out, check_prefix needs self
         let mut frame_prefix = [0u8; MAX_PREFIX_LEN];
-        let n = P::LEN.min(len);
-        frame_prefix[..n].copy_from_slice(&self.assembly_buf[start..start + n]);
-        let report = self.check_prefix(&frame_prefix[..n]);
+        frame_prefix[..P::LEN].copy_from_slice(&self.assembly_buf[start..start + P::LEN]);
+        let report = self.check_prefix(&frame_prefix[..P::LEN]);
         if report.is_dropped() {
             return Ok(report);
         }
-        if P::LEN > 0 && self.staging_pos != start {
+        if P::LEN > 0 && self.st.staging_pos != start {
             // bytes of an earlier frame are still waiting: close up behind them
             self.assembly_buf
                 .copy_within(start + P::LEN..start + len, start);
-            self.staging_end += len - P::LEN;
+            self.st.staging_end += len - P::LEN;
         } else {
             // everything before was processed, skip the prefix in place
-            self.staging_pos += P::LEN;
-            self.staging_end += len;
+            self.st.staging_pos += P::LEN;
+            self.st.staging_end += len;
         }
         Ok(report)
     }
@@ -356,11 +523,12 @@ where
     /// On any error, remaining bytes of the current frame are skipped at once.
     pub fn reassemble(&mut self) {
         // consume previously returned message
-        if let State::Ready { .. } = self.state {
-            self.state = State::Gap;
+        let cur = self.st.cur();
+        if let State::Ready { .. } = self.st.slots[cur].message {
+            self.st.slots[cur].message = State::Gap;
         }
         loop {
-            if self.staging_pos >= self.staging_end {
+            if self.st.staging_pos >= self.st.staging_end {
                 self.compact();
                 return;
             }
@@ -368,7 +536,7 @@ where
                 Step::Ready => return,
                 Step::Next => continue,
                 Step::SkipFrame => {
-                    self.staging_pos = self.staging_end;
+                    self.st.staging_pos = self.st.staging_end;
                     self.compact();
                     return;
                 }
@@ -395,45 +563,42 @@ where
             .map(|(user_kind, range)| (user_kind, &self.assembly_buf[range]))
     }
 
+    /// Same as [Self::message], with the key of the sender it came from.
+    pub fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
+        let key = self.st.current_key();
+        self.message()
+            .map(|(user_kind, message)| (key, user_kind, message))
+    }
+
     /// Same as [Self::message], but returns the location of a ready message inside the assembly buffer.
     pub fn message_range(&self) -> Option<(H::UserKind, Range<usize>)> {
-        self.state.ready_range()
+        self.st.message_range()
     }
 
     /// Reset staging area to right after assembled bytes, when frame is fully processed.
+    #[inline(never)]
     fn compact(&mut self) {
-        let base = match self.state {
-            State::Gap => 0,
-            // doesn't happen in framed mode, only possible in stream on partially available Head
-            State::Assembling { assembled, .. } => assembled,
-            // reassemble() consumes Ready on entry and returns immediately
-            State::Ready { .. } => unreachable!(),
-        };
-        self.staging_pos = base;
-        self.staging_end = base;
+        let base = self.st.staging_base();
+        self.st.staging_pos = base;
+        self.st.staging_end = base;
     }
 
     /// Move incomplete message bytes down to right after assembled bytes, so that as much space
     /// as possible is available for the next frame.
     fn compact_partial(&mut self) {
-        let base = match self.state {
-            State::Gap => 0,
-            State::Assembling { assembled, .. } => assembled,
-            // reassemble() consumes Ready on entry and returns immediately
-            State::Ready { .. } => unreachable!(),
-        };
-        if self.staging_pos > base {
+        let base = self.st.staging_base();
+        if self.st.staging_pos > base {
             self.assembly_buf
-                .copy_within(self.staging_pos..self.staging_end, base);
-            self.staging_end -= self.staging_pos - base;
-            self.staging_pos = base;
+                .copy_within(self.st.staging_pos..self.st.staging_end, base);
+            self.st.staging_end -= self.st.staging_pos - base;
+            self.st.staging_pos = base;
         }
     }
 
-    /// Whether a message can fit into the buffer at all, once everything is compacted:
-    /// `[assembled][head][payload + checksum + tail]`
-    fn can_ever_fit(&self, assembled: usize, head_len: usize, rest: usize) -> bool {
-        assembled + head_len + rest <= self.assembly_buf.len()
+    /// Whether a Full message can fit into the buffer at all, once everything is compacted:
+    /// `[slots][head][payload + checksum + tail]`
+    fn can_ever_fit(&self, head_len: usize, rest: usize) -> bool {
+        self.st.staging_base() + head_len + rest <= self.assembly_buf.len()
     }
 
     fn process_next(&mut self) -> Step {
@@ -444,18 +609,22 @@ where
             len,
             head_len,
             left: frame_left,
-        } = match read_head::<H>(&self.assembly_buf[self.staging_pos..self.staging_end]) {
+        } = match read_head::<H>(&self.assembly_buf[self.st.staging_pos..self.st.staging_end]) {
             Ok(h) => h,
             Err(RdError::NeedMoreData) => return Step::NeedMoreData,
             Err(_) => return Step::SkipFrame,
         };
-        let payload_start = self.staging_pos + head_len;
+        let staging_pos = self.st.staging_pos;
+        let payload_start = staging_pos + head_len;
+        let cur = self.st.cur();
+        // where the slot's split message is held
+        let slot_start = cur * self.st.slot_len;
 
-        match (&self.state, kind) {
+        match (&self.st.slots[cur].message, kind) {
             (State::Gap, MessageKind::Full) => {
                 let rest = Extent::of::<C, T>(MessageKind::Full, len).rest();
                 if rest > frame_left {
-                    return if self.can_ever_fit(0, head_len, rest) {
+                    return if self.can_ever_fit(head_len, rest) {
                         Step::NeedMoreData
                     } else {
                         Step::SkipFrame
@@ -463,12 +632,12 @@ where
                 }
                 let message = &self.assembly_buf[payload_start..payload_start + len];
                 let mut rd =
-                    BufReader::new(&self.assembly_buf[payload_start + len..self.staging_end]);
+                    BufReader::new(&self.assembly_buf[payload_start + len..self.st.staging_end]);
                 // checksum and tail are fixed length and already checked to be present
                 let header = Header::new(
                     C::LEN_BYTES_FULL > 0,
-                    &self.prefix.bytes[..P::LEN],
-                    &self.assembly_buf[self.staging_pos..payload_start],
+                    &self.st.prefix[..P::LEN],
+                    &self.assembly_buf[staging_pos..payload_start],
                 );
                 match C::read(header.get(), message, false, &mut rd).and_then(|_| T::read(&mut rd))
                 {
@@ -476,13 +645,13 @@ where
                     Err(RdError::ChecksumMismatch) => {
                         // frames are protected by the medium, so this is not corruption, but
                         // e.g. a stale message: skip just this one and carry on with the frame
-                        self.staging_pos = payload_start + rest;
+                        self.st.staging_pos = payload_start + rest;
                         return Step::Next;
                     }
                     Err(_) => return Step::SkipFrame,
                 }
-                self.staging_pos = payload_start + rest;
-                self.state = State::Ready {
+                self.st.staging_pos = payload_start + rest;
+                self.st.slots[cur].message = State::Ready {
                     user_kind,
                     start: payload_start,
                     len,
@@ -491,13 +660,13 @@ where
             }
             (State::Gap, MessageKind::Start) => {
                 // Start extends till the end of the frame
-                if len > self.assembly_buf.len() || frame_left == 0 || frame_left >= len {
+                if len > self.st.slot_len || frame_left == 0 || frame_left >= len {
                     return Step::SkipFrame;
                 }
                 self.assembly_buf
-                    .copy_within(payload_start..payload_start + frame_left, 0);
-                self.staging_pos = self.staging_end;
-                self.state = State::Assembling {
+                    .copy_within(payload_start..payload_start + frame_left, slot_start);
+                self.st.staging_pos = self.st.staging_end;
+                self.st.slots[cur].message = State::Assembling {
                     user_kind,
                     assembled: frame_left,
                     total: len,
@@ -515,7 +684,7 @@ where
                     // End must fit into one frame
                     return Step::SkipFrame;
                 }
-                self.staging_pos = payload_start + rest;
+                self.st.staging_pos = payload_start + rest;
                 Step::Next
             }
             (
@@ -530,17 +699,19 @@ where
                 let remaining = total - assembled;
                 if uk != user_kind || len != remaining {
                     // some frame in between was lost, this Continue belongs to another message
-                    self.state = State::Gap;
+                    self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
                 }
                 if frame_left == 0 || frame_left >= remaining {
-                    self.state = State::Gap;
+                    self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
                 }
-                self.assembly_buf
-                    .copy_within(payload_start..payload_start + frame_left, assembled);
-                self.staging_pos = self.staging_end;
-                self.state = State::Assembling {
+                self.assembly_buf.copy_within(
+                    payload_start..payload_start + frame_left,
+                    slot_start + assembled,
+                );
+                self.st.staging_pos = self.st.staging_end;
+                self.st.slots[cur].message = State::Assembling {
                     user_kind,
                     assembled: assembled + frame_left,
                     total,
@@ -559,27 +730,29 @@ where
                 if uk != user_kind || len != remaining {
                     // some frame in between was lost, this End belongs to another message:
                     // drop what was assembled and re-process it from Gap (skips just this message)
-                    self.state = State::Gap;
+                    self.st.slots[cur].message = State::Gap;
                     return Step::Next;
                 }
                 // remaining == len, checked above
                 let rest = Extent::of::<C, T>(MessageKind::End, len).rest();
                 if rest > frame_left {
                     // End must fit into one frame together with checksum and tail
-                    self.state = State::Gap;
+                    self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
                 }
                 // copied out before the payload is moved over it
                 let header = Header::new(
                     C::LEN_BYTES_SPLIT > 0,
-                    &self.prefix.bytes[..P::LEN],
-                    &self.assembly_buf[self.staging_pos..payload_start],
+                    &self.st.prefix[..P::LEN],
+                    &self.assembly_buf[staging_pos..payload_start],
                 );
-                self.assembly_buf
-                    .copy_within(payload_start..payload_start + remaining, assembled);
+                self.assembly_buf.copy_within(
+                    payload_start..payload_start + remaining,
+                    slot_start + assembled,
+                );
                 let after_payload = payload_start + remaining;
-                let message = &self.assembly_buf[..total];
-                let mut rd = BufReader::new(&self.assembly_buf[after_payload..self.staging_end]);
+                let message = &self.assembly_buf[slot_start..slot_start + total];
+                let mut rd = BufReader::new(&self.assembly_buf[after_payload..self.st.staging_end]);
                 // checksum and tail are fixed length and already checked to be present
                 match C::read(header.get(), message, true, &mut rd).and_then(|_| T::read(&mut rd)) {
                     Ok(_) => {}
@@ -587,31 +760,74 @@ where
                         // frames are protected by the medium, so this is not corruption, but a
                         // lost or reordered frame of this message: drop what was assembled,
                         // skip just this End and carry on with the rest of the frame
-                        self.state = State::Gap;
-                        self.staging_pos = payload_start + rest;
+                        self.st.slots[cur].message = State::Gap;
+                        self.st.staging_pos = payload_start + rest;
                         return Step::Next;
                     }
                     Err(_) => {
-                        self.state = State::Gap;
+                        self.st.slots[cur].message = State::Gap;
                         return Step::SkipFrame;
                     }
                 }
-                self.staging_pos = payload_start + rest;
-                self.state = State::Ready {
+                self.st.staging_pos = payload_start + rest;
+                self.st.slots[cur].message = State::Ready {
                     user_kind,
-                    start: 0,
+                    start: slot_start,
                     len: total,
                 };
                 Step::Ready
             }
             (State::Assembling { .. }, MessageKind::Full | MessageKind::Start) => {
                 // lost End of the previous message, drop it and re-process this one from Gap
-                self.state = State::Gap;
+                self.st.slots[cur].message = State::Gap;
                 Step::Next
             }
             // Ready is consumed at reassemble() start
             (State::Ready { .. }, _) => unreachable!(),
         }
+    }
+}
+
+impl<'i, H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default>
+    FramedRx<'i, H, C, T, P, K>
+where
+    H::UserKind: Copy + PartialEq,
+{
+    /// What another framer needs to go on from here, see [Carry]. One slot only: a carry is one sender's.
+    pub fn carry(&self) -> Carry<'_, H::UserKind> {
+        self.st.carry::<P>(self.assembly_buf)
+    }
+
+    /// Go on from another framer's [Carry]: what it had assembled and staged is taken in, its next frame is the one
+    /// expected. Drops what this one had. Err(()) when it doesn't fit into the assembly buffer (the framer is reset
+    /// then).
+    pub fn continue_from(&mut self, carry: &Carry<'_, H::UserKind>) -> Result<(), ()> {
+        self.reset();
+        let assembled = carry.partial.map_or(0, |(_, _, bytes)| bytes.len());
+        let end = assembled + carry.staged.len();
+        if end > self.assembly_buf.len()
+            || carry
+                .partial
+                .is_some_and(|(_, total, _)| total > self.st.slot_len || total <= assembled)
+        {
+            return Err(());
+        }
+        let slot = &mut self.st.slots[0];
+        if let Some((user_kind, total, bytes)) = carry.partial {
+            self.assembly_buf[..assembled].copy_from_slice(bytes);
+            slot.message = State::Assembling {
+                user_kind,
+                assembled,
+                total,
+            };
+        }
+        self.assembly_buf[assembled..end].copy_from_slice(carry.staged);
+        self.st.staging_pos = assembled;
+        self.st.staging_end = end;
+        if let Some(next) = carry.next_frame {
+            P::continue_at(&mut slot.rx, next);
+        }
+        Ok(())
     }
 }
 
@@ -626,11 +842,13 @@ enum Step {
     NeedMoreData,
 }
 
-impl<H: Head, C: Checksum, T: Tail, P: FramePrefix> FrameReader for FramedRx<'_, H, C, T, P>
+impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default, const N: usize>
+    FrameReader for FramedRx<'_, H, C, T, P, K, N>
 where
     H::UserKind: Copy + PartialEq,
 {
     type UserKind = H::UserKind;
+    type Key = K;
 
     #[inline(always)]
     fn reset(&mut self) {
@@ -653,6 +871,11 @@ where
     }
 
     #[inline(always)]
+    fn commit_staged_keyed(&mut self, key: K, len: usize) -> Result<FrameReport, ()> {
+        FramedRx::commit_staged_keyed(self, key, len)
+    }
+
+    #[inline(always)]
     fn reassemble(&mut self) {
         FramedRx::reassemble(self);
     }
@@ -663,8 +886,18 @@ where
     }
 
     #[inline(always)]
+    fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
+        FramedRx::keyed_message(self)
+    }
+
+    #[inline(always)]
     fn prefix_stats(&self) -> PrefixStats {
         FramedRx::prefix_stats(self)
+    }
+
+    #[inline(always)]
+    fn slot_stats(&self) -> SlotStats {
+        FramedRx::slot_stats(self)
     }
 }
 

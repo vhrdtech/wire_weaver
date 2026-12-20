@@ -59,13 +59,16 @@ pub type FramingTx<'a, F> = ww_framer::Tx<
     <F as Framing>::Tail,
     <F as Framing>::Prefix,
 >;
-/// [ww_framer::FramedRx] of a [Framing].
-pub type FramingRx<'a, F> = ww_framer::FramedRx<
+/// [ww_framer::FramedRx] of a [Framing], with `N` slots for the senders `K` tells apart (one sender by default,
+/// see [ww_framer::FramedRx#senders]).
+pub type FramingRx<'a, F, K = (), const N: usize = 1> = ww_framer::FramedRx<
     'a,
     <F as Framing>::Head,
     <F as Framing>::Checksum,
     <F as Framing>::Tail,
     <F as Framing>::Prefix,
+    K,
+    N,
 >;
 /// [ww_framer::TxOwned] of a [Framing].
 #[cfg(feature = "std")]
@@ -75,13 +78,16 @@ pub type FramingTxOwned<F> = ww_framer::TxOwned<
     <F as Framing>::Tail,
     <F as Framing>::Prefix,
 >;
-/// [ww_framer::FramedRxOwned] of a [Framing].
+/// [ww_framer::FramedRxOwned] of a [Framing], with `N` slots for the senders `K` tells apart (one sender by
+/// default, see [ww_framer::FramedRx#senders]).
 #[cfg(feature = "std")]
-pub type FramingRxOwned<F> = ww_framer::FramedRxOwned<
+pub type FramingRxOwned<F, K = (), const N: usize = 1> = ww_framer::FramedRxOwned<
     <F as Framing>::Head,
     <F as Framing>::Checksum,
     <F as Framing>::Tail,
     <F as Framing>::Prefix,
+    K,
+    N,
 >;
 
 // Framer configuration for USB

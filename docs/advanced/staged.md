@@ -5,7 +5,7 @@ level: advanced
 # Staged and timed writes
 
 Some changes only make sense together. A power stage that gets a new voltage and a new current limit should switch to
-both at the same moment, not run for a while with the new voltage and the old limit. A host, however, sends one write
+both at the same moment. It should not run for a while with the new voltage and the old limit. A host, however, sends one write
 per [[property]]. This page shows two tools that let several writes take effect as one change:
 
 - A [[staged property]] keeps the value of a write and applies it only when a [[commit]] arrives. The commit applies
@@ -34,7 +34,7 @@ cycle and state of each leg are staged. The ramp time and the fan are written at
 ```
 
 A staged property can be read-write or write-only, at the root, in a nested trait, or in a resource array. A staged
-property may also return an error of its own, such as `LimitError` here: the handler runs at the commit, so the
+property may also return an error of its own, such as `LimitError` here. The handler runs at the commit, so the
 commit answers with that error.
 
 ### The server's shadows
@@ -67,6 +67,12 @@ under that path. The root path commits the whole API, and the path of a trait or
 only. The handlers run in the order that the API declares the properties, so the voltage above is always applied
 before the limit.
 
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/staged_commit.svg"
+<figcaption>Two staged writes wait in the shadows; the commit runs their handlers in the order of the API.</figcaption>
+</figure>
+
+
 A generated client sends a commit with `commit_staged()` at the level that it commits:
 
 ```rust
@@ -88,7 +94,13 @@ sync](device_time.md) explains how a device gets onto that timescale.
 
 The device keeps a timed request in a queue and runs it when its shared clock reaches `t`. It first answers with
 `Queued`, which says how long the request waits. When the request runs, the device answers again under the same
-sequence number, as it answers the inner request. A generated client shows both answers:
+sequence number, as it answers the inner request.
+
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/timed_request.svg"
+<figcaption>A timed commit: <code>Queued</code> at once, <code>Written</code> when the shared clock reaches <code>t</code>.</figcaption>
+</figure>
+ A generated client shows both answers:
 
 ```rust
 --8<-- "tests/staged/src/client_tests.rs:at"
@@ -112,8 +124,8 @@ These rules decide whether a timed request runs:
 | The link drops | It forgets every request in the link's queue, without an answer. |
 
 Only calls, reads, writes, their multi forms, and commits can wait. Opening a stream, observing, and introspection
-are refused with `OperationNotSupported`: a hub or a mount between the host and the device counts those by their kind,
-and a timed request would hide the kind. A request that waits can't be cancelled.
+are refused with `OperationNotSupported`. A hub or a mount between the host and the device counts those requests by
+their kind, and a timed request would hide the kind. A request that waits can't be cancelled.
 
 ### The queue on a device
 
@@ -168,8 +180,8 @@ property in the same commit adds about 170 instructions at `fw-z`. A timed commi
 than a plain request, because the dispatcher does not run then. Checking a queue with nothing due costs 300 to 650
 instructions.
 
-A staged property costs about 240 bytes of flash more than a plain one at `fw-z`, and the first staged properties add
-the commit itself, about 1.4 KB for eight. The queue adds about 3.8 KB of code, and 360 bytes of RAM for 4 slots of
+At `fw-z`, eight staged properties take about 1.4 KB more flash than eight plain ones. Each further staged property
+takes about 240 bytes more than a plain one. The queue adds about 3.8 KB of code, and 360 bytes of RAM for 4 slots of
 64 bytes. The shadows of `staged_api` take 80 bytes.
 
 ## In the API model and across versions

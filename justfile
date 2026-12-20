@@ -256,6 +256,7 @@ check-examples-mcu-qemu:
     @cargo check --features flash-async
     @cargo check --features media
     @cargo check --features streams
+    @cargo check --features framer-keyed
 
 [working-directory('examples_mcu/nucleo_h743zi2')]
 check-examples-mcu-nucleo-h743zi2:

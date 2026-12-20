@@ -35,6 +35,7 @@
 
 ### Fixes
 
+- A hub link lost right after `connect()` is reconnected, also when the keeper sees the loop's exit first (CLT-40).
 - The host drops Data1 and Data2 messages with a rate-limited warning instead of feeding them to the `ww_client_server` dispatcher.
 - A USB path filter's bus of digits compares as a number: `ww --usb-path 3-1.2` finds a board on Linux bus `003` (STD-139).
 - A connect whose medium closes at once fails with the read error instead of never returning (CLT-30).

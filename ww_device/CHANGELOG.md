@@ -18,6 +18,7 @@
 
 ### Features
 
+- `CanSink` and `CanSource` take the bus form, `CanFdFraming` for CAN FD: packed frames up to 64 bytes (TR-34).
 - `can` module: `CanSink` and `CanSource` over a driver's `CanTx` and `CanRx` halves, hosts told apart by node id (TR-6).
 - `PacketSink::write_frame` gets each frame's head bits and priority (`FrameMeta`), with `USES_PRIORITY` for CAN (TR-27).
 - `PacketSource::read_frame` (`ReceivedFrame`) and blocking `Server::on_frame` take a frame's out-of-band head bits (TR-27).

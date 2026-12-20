@@ -12,8 +12,8 @@ use core::cell::RefCell;
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::can::{ALL, CLASSIC_FRAME_LEN};
-use ww_link::{CanFraming, CanId};
+use ww_link::can::{ALL, CLASSIC_FRAME_LEN, FD_FRAME_LEN};
+use ww_link::{CanFdFraming, CanFraming, CanId};
 
 use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx};
 use crate::transport::{
@@ -224,7 +224,7 @@ fn send_from(wire: &Wire, from: u8, messages: &[(Priority, usize)]) {
         ..Driver::default()
     };
     let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
-    let mut sink = CanSink::new(driver, node(from));
+    let mut sink = CanSink::<_, CanFraming>::new(driver, node(from));
     sink.switch_to(node(5));
     let mut tx = FramedTx::new(sink, &mut frame_buf);
     for &(priority, len) in messages {
@@ -356,6 +356,129 @@ fn frames_of_others_are_dropped() {
         CanStats {
             foreign: 2,
             not_for_us: 2,
+            ..CanStats::default()
+        }
+    );
+}
+
+/// Messages (priority, kind, length) from host `from` to node 5 on CAN FD, their frames on `wire`.
+fn send_fd_from(wire: &Wire, from: u8, messages: &[(Priority, u8, usize)]) {
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let mut frame_buf = [0u8; FD_FRAME_LEN];
+    let mut sink = CanSink::<_, CanFdFraming>::new(driver, node(from));
+    sink.switch_to(node(5));
+    let mut tx = FramedTx::new(sink, &mut frame_buf);
+    for &(priority, kind, len) in messages {
+        let message: Vec<u8> = (0..len as u8).collect();
+        block(tx.write_message(kind, priority, &message)).unwrap();
+    }
+    block(tx.flush()).unwrap();
+}
+
+/// Node 5 on CAN FD with 3 slots of 160 bytes, 64 sources and 3 priority classes.
+type FdNodeRx<'a> = FramedRx<
+    'a,
+    CanSource<Driver, 64, 3, CanFdFraming>,
+    ww_tap::NoTap,
+    crate::transport::RxFramer<'a, CanFdFraming, ww_link::can::CanSender, 3>,
+>;
+
+fn fd_node_rx<'a>(wire: &Wire, buf: &'a mut [u8; 3 * 160 + FD_FRAME_LEN]) -> FdNodeRx<'a> {
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let source = CanSource::<_, 64, 3, CanFdFraming>::new(driver, node(5));
+    assert_eq!(source.max_packet_len(), FD_FRAME_LEN);
+    FramedRx::with_slots(source, buf, 160)
+}
+
+#[test]
+fn can_fd_frames_are_packed_and_padded_to_their_dlc() {
+    let wire = Wire::default();
+    send_fd_from(
+        &wire,
+        0x3F,
+        &[
+            (Priority::NORMAL, 0, 3),
+            (Priority::NORMAL, 1, 4),
+            (Priority::NORMAL, 2, 0),
+        ],
+    );
+    let frames: Vec<_> = wire.borrow().iter().cloned().collect();
+    assert_eq!(frames.len(), 1, "the three messages share a frame");
+    let (id, _, data) = &frames[0];
+    // 1 + 3, 1 + 4 and 1, padded from 10 to 12 bytes
+    assert_eq!(data, &[0x03, 0, 1, 2, 0x14, 0, 1, 2, 3, 0x20, 0, 0]);
+    let id = CanId::from_raw(*id).unwrap();
+    assert!(id.packed);
+    assert_eq!(id.head.kind, MessageKind::Full);
+    assert_eq!(id.destination, 5);
+    let mut buf = [0u8; 3 * 160 + FD_FRAME_LEN];
+    let mut rx = fd_node_rx(&wire, &mut buf);
+    assert_eq!(
+        drain(&mut rx),
+        [
+            (node(0x3F), 0, (0..3).collect()),
+            (node(0x3F), 1, (0..4).collect()),
+            (node(0x3F), 2, vec![]),
+        ]
+    );
+    assert_eq!(rx.source_mut().stats(), CanStats::default());
+}
+
+#[test]
+fn split_can_fd_messages_of_two_hosts_interleave() {
+    let wire = Wire::default();
+    send_fd_from(
+        &wire,
+        0x3F,
+        &[(Priority::NORMAL, 0, 150), (Priority::NORMAL, 0, 5)],
+    );
+    send_fd_from(&wire, 0x10, &[(Priority::HIGHEST, 0, 100)]);
+    let mut frames: Vec<_> = wire.borrow_mut().drain(..).collect();
+    let lens: Vec<_> = frames.iter().map(|f| f.2.len()).collect();
+    // 150 bytes: Start and Continue fill 64, the End (1 + 26 + CRC-16) shares its frame with the 5 bytes, padded
+    // to 48; 100 bytes: Start, then the End's 1 + 38 + 2, padded to 48
+    assert_eq!(lens, [64, 64, 48, 64, 48]);
+    let second = frames.split_off(3);
+    let mut interleaved = VecDeque::new();
+    let mut second = second.into_iter();
+    for a in frames {
+        interleaved.push_back(a);
+        interleaved.extend(second.next());
+    }
+    *wire.borrow_mut() = interleaved;
+    let mut buf = [0u8; 3 * 160 + FD_FRAME_LEN];
+    let mut rx = fd_node_rx(&wire, &mut buf);
+    let mut got = drain(&mut rx);
+    got.sort_by_key(|m| m.2.len());
+    assert_eq!(
+        got,
+        [
+            (node(0x3F), 0, (0..5).collect()),
+            (node(0x10), 0, (0..100).collect()),
+            (node(0x3F), 0, (0..150).collect()),
+        ]
+    );
+    assert_eq!(rx.source_mut().stats(), CanStats::default());
+}
+
+#[test]
+fn a_can_fd_node_drops_classic_frames() {
+    let wire = Wire::default();
+    send_from(&wire, 0x3F, &[(Priority::NORMAL, 3)]);
+    send_fd_from(&wire, 0x3F, &[(Priority::NORMAL, 0, 4)]);
+    let mut buf = [0u8; 3 * 160 + FD_FRAME_LEN];
+    let mut rx = fd_node_rx(&wire, &mut buf);
+    assert_eq!(drain(&mut rx), [(node(0x3F), 0, (0..4).collect())]);
+    assert_eq!(
+        rx.source_mut().stats(),
+        CanStats {
+            foreign: 1,
             ..CanStats::default()
         }
     );

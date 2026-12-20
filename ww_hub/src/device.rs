@@ -153,13 +153,20 @@ pub(crate) fn has_transport(key: &str) -> bool {
 /// `usb:<vid>:<pid>@<bus>-<ports>[:<iface>]` for a device without a serial number, `rtt:<probe serial>:<chip>`
 /// (`holders::key_for`), `usbsim:<socket path>`, a simulated USB device on a local socket (`wire_weaver_client::usb_sim`), `inproc:<path>`, a device served in the hub's own process (`wire_weaver_client::in_process`:
 /// tests, simulators hosted with the hub), or `ipc:<socket path>`, a device another process serves on a local socket
-/// (`wire_weaver_client::local_socket::device`: a simulator, host-emulated firmware), which outlives the hub.
+/// (`wire_weaver_client::local_socket::device`: a simulator, host-emulated firmware), which outlives the hub, or
+/// `can:<bus>:<node>`, a node of a CAN bus attached in the hub's process (`wire_weaver_client::can`), the node id in
+/// decimal.
 fn config_for(key: &str) -> Option<ClientConfig> {
     let (scheme, rest) = key.split_once(':')?;
     let config = match scheme {
         "inproc" => ClientConfig::new().in_process_path(rest.to_string()),
         "ipc" => ClientConfig::new().ipc_path(rest.to_string()),
         "usbsim" => ClientConfig::new().usb_sim_path(rest.to_string()),
+        "can" => {
+            let (bus, node) = rest.rsplit_once(':')?;
+            let node = wire_weaver_client::can::CanNodeId::new(node.parse().ok()?)?;
+            ClientConfig::new().can(bus.to_string(), node)
+        }
         "usb" => {
             // a holder's key ends in `:<iface>`, which a path doesn't take and a serial number stops before
             let device: UsbDevice = key
@@ -1757,5 +1764,17 @@ mod key_tests {
         // a key from before serial-less boards had a port: any board of the VID:PID
         assert!(opens("usb:c0de:cafe:", "usb:c0de:cafe@003-1.3"));
         assert!(config_for("usb:c0de").is_none());
+    }
+
+    /// A CAN key names a bus and a node id.
+    #[test]
+    fn can_keys_name_a_node() {
+        assert!(config_for("can:can0:5").is_some());
+        assert!(
+            config_for("can:sim:bus:63").is_some(),
+            "the bus name may hold a colon"
+        );
+        assert!(config_for("can:can0:64").is_none(), "not a node id");
+        assert!(config_for("can:can0").is_none(), "no node");
     }
 }

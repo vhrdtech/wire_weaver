@@ -1,0 +1,419 @@
+//! Host event loops against [ww_device::Server]s on a simulated CAN bus (`ww_can_sim`): the device side's
+//! [CanSink](ww_device::can::CanSink) and [CanSource](ww_device::can::CanSource), the host's [CanBus].
+
+use std::sync::atomic::AtomicU64;
+use std::time::Duration;
+
+use tokio::sync::oneshot;
+use wire_weaver::shrink_wrap::UVlq32Backfill;
+use ww_can_sim::{
+    Attempt, BitRate, Bus, BusConfig, Fault, Frame, Id, Node, NodeConfig, NodeKey, TxOrder,
+};
+use ww_device::LinkEvent;
+use ww_device::can::{CanRxFrame, CanSink, CanSource};
+use ww_framer::traits::MessageKind;
+use ww_link::CanId;
+
+use super::*;
+use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
+
+/// The host's side of a simulated node.
+struct SimInterface {
+    node: Node,
+    /// The node's lost frames already reported
+    lost: AtomicU64,
+}
+
+impl SimInterface {
+    fn new(node: Node) -> Self {
+        SimInterface {
+            node,
+            lost: AtomicU64::new(0),
+        }
+    }
+}
+
+impl CanInterface for SimInterface {
+    async fn send(&self, frame: &CanFrame) -> std::io::Result<()> {
+        let id = Id::extended(frame.id).expect("29 bits");
+        let frame = Frame::classic(id, frame.data()).map_err(std::io::Error::other)?;
+        self.node.send(frame).await.map_err(std::io::Error::other)
+    }
+
+    async fn receive(&self) -> std::io::Result<CanFrame> {
+        let frame = self.node.recv().await.frame;
+        let id = frame.id();
+        Ok(CanFrame::new(id.raw(), id.is_extended(), frame.data()).expect("at most 64 bytes"))
+    }
+
+    fn take_rx_overflows(&self) -> u32 {
+        let lost = self.node.stats().rx_lost;
+        let before = self.lost.swap(lost, Ordering::Relaxed);
+        u32::try_from(lost - before).expect("a few frames")
+    }
+}
+
+/// The device's side of a simulated node: one for the sink, one for the source.
+struct SimDriver {
+    node: Node,
+    lost: u64,
+}
+
+impl ww_device::can::CanTx for SimDriver {
+    type Error = ww_can_sim::SendError;
+
+    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Self::Error> {
+        let id = Id::extended(id).expect("29 bits");
+        self.node
+            .send(Frame::classic(id, data).expect("a classic frame"))
+            .await
+    }
+}
+
+impl ww_device::can::CanRx for SimDriver {
+    type Error = std::convert::Infallible;
+
+    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
+        let frame = self.node.recv().await.frame;
+        let data = frame.data();
+        buf[..data.len()].copy_from_slice(data);
+        Ok(CanRxFrame {
+            id: frame.id().raw(),
+            extended: frame.id().is_extended(),
+            len: data.len(),
+        })
+    }
+
+    fn take_rx_overflows(&mut self) -> u32 {
+        let lost = self.node.stats().rx_lost;
+        let new = lost - self.lost;
+        self.lost = lost;
+        u32::try_from(new).expect("a few frames")
+    }
+}
+
+fn node_id(id: u8) -> CanNodeId {
+    CanNodeId::new(id).unwrap()
+}
+
+/// A device that echoes requests (300 B replies) as node `own`, on the test's LocalSet: the server is not Send.
+fn start_device(
+    node: Node,
+    own: CanNodeId,
+) -> (
+    mpsc::UnboundedReceiver<LinkEvent>,
+    tokio::task::JoinHandle<()>,
+) {
+    const SLOT: usize = DEV_MAX_MESSAGE;
+    let (events_tx, events_rx) = mpsc::unbounded_channel();
+    let dev = tokio::task::spawn_local(async move {
+        let mut tx_frame = [0u8; CLASSIC_FRAME_LEN];
+        let mut assembly = vec![0u8; 3 * SLOT + CLASSIC_FRAME_LEN];
+        let sink = CanSink::new(
+            SimDriver {
+                node: node.clone(),
+                lost: 0,
+            },
+            own,
+        );
+        let source = CanSource::<_, 64, 3>::new(SimDriver { node, lost: 0 }, own);
+        let rx = ww_device::FramedRx::<
+            _,
+            _,
+            ww_device::transport::RxFramer<'_, CanFraming, ww_link::can::CanSender, 3>,
+        >::with_slots(source, &mut assembly, SLOT);
+        serve(ww_device::FramedTx::new(sink, &mut tx_frame), rx, events_tx).await
+    });
+    (events_rx, dev)
+}
+
+/// Connects the event loop to its node, ignoring the handle the test helpers send.
+struct To(CanBus, CanNodeId);
+
+impl Transport for To {
+    type Tx = CanTx;
+    type Rx = CanRx;
+
+    fn link_setup_timeout(&self) -> std::time::Duration {
+        crate::event_loop::transport::link_setup_timeout::CAN
+    }
+
+    async fn connect(
+        &mut self,
+        _: DeviceHandle,
+        tap: crate::tap::ClientTap,
+        max_message_len: usize,
+    ) -> Result<Opened<CanTx, CanRx>, String> {
+        let handle = Box::new(NodeHandle {
+            bus: self.0.clone(),
+            node: self.1,
+        });
+        CanTransport.connect(handle, tap, max_message_len).await
+    }
+}
+
+fn start_host(
+    bus: &CanBus,
+    node: CanNodeId,
+) -> (mpsc::Sender<Command>, tokio::task::JoinHandle<()>) {
+    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+    let host = tokio::spawn(crate::event_loop::core::worker(
+        cmd_rx,
+        To(bus.clone(), node),
+    ));
+    (cmd_tx, host)
+}
+
+/// The host's bus as `name`, counts from 0 so that runs are the same.
+fn attach_host(name: &str, bus: &Bus) -> (CanBus, NodeKey) {
+    attach_host_with(name, bus, NodeConfig::default())
+}
+
+fn attach_host_with(name: &str, bus: &Bus, config: NodeConfig) -> (CanBus, NodeKey) {
+    let node = bus.attach(config);
+    let key = node.key();
+    let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+    let host = CanBus::attach(name, SimInterface::new(node), config).unwrap();
+    (host, key)
+}
+
+/// Sends `payload` as a request and waits for its reply, or for `timeout`.
+async fn request(
+    cmd_tx: &mpsc::Sender<Command>,
+    payload: &[u8],
+    timeout: Duration,
+) -> Result<Vec<u8>, crate::Error> {
+    let (done_tx, done_rx) = oneshot::channel();
+    let bytes = [0u8; UVlq32Backfill::LEN]
+        .into_iter()
+        .chain(payload.iter().copied())
+        .collect();
+    cmd_tx
+        .send(Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout)),
+            trace: None,
+        })
+        .await
+        .unwrap();
+    done_rx.await.unwrap()
+}
+
+/// The kind of a bus link frame's head, None for another protocol's frame.
+fn kind(attempt: &Attempt<'_>) -> Option<MessageKind> {
+    CanId::from_raw(attempt.frame.id().raw()).map(|id| id.head.kind)
+}
+
+/// Requests in flight at a time in [host_and_device_talk_over_can]: their frames fit the device's RX FIFO while it
+/// sends a reply. The bus has no flow control (TR-37).
+const WINDOW: usize = 8;
+
+#[tokio::test(start_paused = true)]
+async fn host_and_device_talk_over_can() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            // an FDCAN with 32 elements of message RAM for its RX FIFO 0
+            let fifo_32 = NodeConfig {
+                rx_fifo_len: 32,
+                ..NodeConfig::default()
+            };
+            let (mut events_rx, _dev) = start_device(bus.attach(fifo_32), node_id(1));
+            let (host, _) = attach_host("talk", &bus);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            let info = connect(&cmd_tx, (0, 3)).await.result.unwrap();
+            assert_eq!(info.max_message_size, DEV_MAX_MESSAGE);
+            assert_eq!(info.user_api_version.crate_id, "test_api");
+            assert_eq!(events_rx.recv().await, Some(LinkEvent::Up));
+
+            // replies of 300 bytes are 43 frames each
+            let timeout = Duration::from_secs(1);
+            for window in 0..8u32 {
+                let requests: Vec<_> = (0..WINDOW as u32)
+                    .map(|i| {
+                        let n = window * WINDOW as u32 + i;
+                        let cmd_tx = cmd_tx.clone();
+                        (
+                            n,
+                            tokio::spawn(async move {
+                                request(&cmd_tx, &n.to_le_bytes(), timeout).await
+                            }),
+                        )
+                    })
+                    .collect();
+                for (n, reply) in requests {
+                    let reply = reply.await.unwrap().unwrap();
+                    assert_eq!((&reply[..4], reply.len()), (&n.to_le_bytes()[..], 300));
+                }
+            }
+
+            // the backend could not process a request at all: a generic error, not a timeout
+            match request(&cmd_tx, &[0xFF], timeout).await {
+                Err(crate::Error::RemoteError(e)) => {
+                    assert!(format!("{e:?}").contains("ResponseSerFailed"), "{e:?}")
+                }
+                other => panic!("expected RemoteError, got {other:?}"),
+            }
+            assert_eq!(host.stats(), CanStats::default(), "nothing dropped");
+        })
+        .await
+}
+
+/// One bus, two nodes: each event loop gets the frames of its node only.
+#[tokio::test(start_paused = true)]
+async fn nodes_on_one_bus_have_an_event_loop_each() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let (mut events_1, _dev_1) =
+                start_device(bus.attach(NodeConfig::default()), node_id(1));
+            let (mut events_2, _dev_2) =
+                start_device(bus.attach(NodeConfig::default()), node_id(2));
+            let (host, _) = attach_host("two", &bus);
+            assert_eq!(CanBus::find("two").unwrap().own(), DEFAULT_HOST_NODE);
+            let (cmd_1, _host_1) = start_host(&host, node_id(1));
+            let (cmd_2, _host_2) = start_host(&host, node_id(2));
+            connect(&cmd_1, (0, 3)).await.result.unwrap();
+            connect(&cmd_2, (0, 3)).await.result.unwrap();
+            assert_eq!(events_1.recv().await, Some(LinkEvent::Up));
+            assert_eq!(events_2.recv().await, Some(LinkEvent::Up));
+
+            let timeout = Duration::from_secs(1);
+            let (one, two) = tokio::join!(
+                request(&cmd_1, &[1; 20], timeout),
+                request(&cmd_2, &[2; 20], timeout)
+            );
+            assert_eq!(one.unwrap()[..20], [1; 20]);
+            assert_eq!(two.unwrap()[..20], [2; 20]);
+
+            // a node has one connection at a time; the hub shares it
+            assert!(host.open(node_id(1), 64).is_err());
+            assert!(host.open(host.own(), 64).is_err());
+            assert_eq!(key(host.name(), node_id(2)), "can:two:2");
+        })
+        .await
+}
+
+/// CAN's double reception: a frame whose last bit fails is sent again, and the receivers drop the repeat.
+#[tokio::test(start_paused = true)]
+async fn repeated_frames_are_dropped() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let device = bus.attach(NodeConfig::default());
+            let device_key = device.key();
+            let (_events, _dev) = start_device(device, node_id(1));
+            let (host, _) = attach_host("repeats", &bus);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            connect(&cmd_tx, (0, 3)).await.result.unwrap();
+
+            // every 7th frame of the device's replies, first try only
+            bus.set_faults(move |attempt| {
+                (attempt.sender == device_key && attempt.retries == 0 && attempt.number % 7 == 0)
+                    .then(|| Fault::LastEofBit { missed_by: vec![] })
+            });
+            for i in 0..5u8 {
+                let reply = request(&cmd_tx, &[i; 30], Duration::from_secs(1)).await;
+                assert_eq!(reply.unwrap()[..30], [i; 30]);
+            }
+            let stats = host.stats();
+            assert!(stats.duplicates > 0, "{stats:?}");
+            assert_eq!(stats.gaps, 0, "{stats:?}");
+        })
+        .await
+}
+
+/// A frame the host's controller lost drops its message alone: that request times out, the next one is answered.
+#[tokio::test(start_paused = true)]
+async fn a_lost_frame_drops_its_message() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let device = bus.attach(NodeConfig::default());
+            let device_key = device.key();
+            let (_events, _dev) = start_device(device, node_id(1));
+            let (host, host_key) = attach_host("lost", &bus);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            connect(&cmd_tx, (0, 3)).await.result.unwrap();
+
+            // the host's FIFO overflows on one Continue of a reply
+            let mut armed = true;
+            bus.set_faults(move |attempt| {
+                let hit = armed
+                    && attempt.sender == device_key
+                    && kind(attempt) == Some(MessageKind::Continue);
+                armed &= !hit;
+                hit.then_some(Fault::Overrun(host_key))
+            });
+            let timeout = Duration::from_millis(100);
+            assert!(request(&cmd_tx, &[1; 10], timeout).await.is_err());
+            assert_eq!(
+                request(&cmd_tx, &[2; 10], timeout).await.unwrap()[..10],
+                [2; 10]
+            );
+            let stats = host.stats();
+            assert_eq!((stats.rx_lost, stats.gaps), (1, 1), "{stats:?}");
+        })
+        .await
+}
+
+/// A controller that sends the lowest identifier first reorders a node's frames: a message's kind is in the
+/// identifier (a Full below an End), and so is its count (frame 0 below frame 63). A later Full overtakes the End
+/// before it, and the receiver drops the split message on the gap. A driver sends in request order.
+#[tokio::test(start_paused = true)]
+async fn priority_order_breaks_split_messages() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let priority_order = NodeConfig {
+                tx_order: TxOrder::Priority,
+                ..NodeConfig::default()
+            };
+            let (_events, _dev) = start_device(bus.attach(priority_order), node_id(1));
+            let (host, _) = attach_host("reordered", &bus);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            assert!(connect(&cmd_tx, (0, 3)).await.result.is_err());
+            let stats = host.stats();
+            assert!(stats.gaps > 0, "{stats:?}");
+        })
+        .await
+}
+
+/// Cyphal frames (bit 23 clear) and standard ones share the bus: the host counts and drops them.
+#[tokio::test(start_paused = true)]
+async fn other_protocols_share_the_bus() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let (_events, _dev) = start_device(bus.attach(NodeConfig::default()), node_id(1));
+            let (host, _) = attach_host("mixed", &bus);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            connect(&cmd_tx, (0, 3)).await.result.unwrap();
+
+            // a Cyphal heartbeat (subject 7509 of node 10, the tail byte last) and a standard frame
+            let other = bus.attach(NodeConfig::default());
+            let cyphal = Id::extended(0x107D_550A).unwrap();
+            let standard = Id::standard(0x123).unwrap();
+            let sent = 20;
+            let chatter = tokio::spawn(async move {
+                for i in 0..sent {
+                    let id = if i % 2 == 0 { cyphal } else { standard };
+                    other
+                        .send(Frame::classic(id, &[0, 0, 0, 0, 0, 0, 0xE0]).unwrap())
+                        .await
+                        .unwrap();
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+                other.flush().await;
+            });
+            for i in 0..5u8 {
+                let reply = request(&cmd_tx, &[i; 30], Duration::from_secs(1)).await;
+                assert_eq!(reply.unwrap()[..30], [i; 30]);
+            }
+            chatter.await.unwrap();
+            let stats = host.stats();
+            assert_eq!(stats.foreign, sent, "{stats:?}");
+            assert_eq!(stats.gaps, 0, "{stats:?}");
+        })
+        .await
+}

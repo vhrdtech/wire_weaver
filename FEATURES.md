@@ -1590,6 +1590,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   band and holds several messages; a `0x00` head pads it to the next DLC size. Open: a one-frame urgent message sent
   past a split message in progress, and per-priority framers behind a feature. Done means `CanFraming`'s FD form,
   with tests on `ww_can_sim`.
+- 📋 **TR-36 CAN on the link tap** — `ww_tap` has no CAN medium and no CAN framer, so a CAN connection records its
+  session and messages but no frames. Done means `Medium::Can` and a framer form that keeps each frame's identifier.
+- 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
+  full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
+  from the node's device info.
 - 📋 **TR-7 UART** · `v0.5.x`.
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.

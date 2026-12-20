@@ -34,6 +34,8 @@ ws = [
 dns_sd = ["dep:ww_dns_sd", "ww_dns_sd/mdns"]
 # UDP, one ww_framer frame per datagram
 udp = ["tokio/net"]
+# CAN and CAN FD, a node of a bus by its node id (TR-6): the bus link of ww_link over a CanInterface
+can = []
 # RTT over JTAG/SWD (nusb names who holds a busy probe)
 rtt = ["dep:probe-rs", "dep:nusb"]
 # device running in the same process (simulators, tests)
@@ -109,6 +111,7 @@ tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util"] }
 trybuild.workspace = true
 wire_weaver_core = { workspace = true }
 ww_byte_stream = { workspace = true, features = ["device"] }
+ww_can_sim.workspace = true
 ww_device = { workspace = true, features = ["futures-io", "std"] }
 ww_self = { workspace = true, features = ["fuzz", "std"] }
 ww_stream = { workspace = true, features = ["std", "lz4"] }

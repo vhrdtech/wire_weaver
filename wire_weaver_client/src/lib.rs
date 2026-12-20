@@ -98,6 +98,7 @@ pub use ww_usb_id::{UsbDevice, UsbId, UsbIdentity, UsbMatch, UsbPath, UsbSerial}
 #[cfg(any(
     feature = "usb",
     feature = "udp",
+    feature = "can",
     feature = "in_process",
     feature = "local_socket"
 ))]
@@ -129,6 +130,9 @@ mod ws;
 
 #[cfg(feature = "udp")]
 mod udp;
+
+#[cfg(feature = "can")]
+pub mod can;
 
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(1);
 const DEFAULT_CMD_QUEUE_SIZE: usize = 8_192;

@@ -20,6 +20,7 @@ use super::core::TxCore;
         feature = "rtt",
         feature = "ws",
         feature = "udp",
+        feature = "can",
         feature = "in_process"
     )),
     allow(unused_imports, reason = "only used by some transports")
@@ -247,6 +248,8 @@ media! {
     Ws(crate::ws::WsTx, crate::ws::WsRx, crate::ws::WsTransport),
     #[cfg(feature = "udp")]
     Udp(crate::udp::UdpTx, crate::udp::UdpRx, crate::udp::UdpTransport),
+    #[cfg(feature = "can")]
+    Can(crate::can::CanTx, crate::can::CanRx, crate::can::CanTransport),
     #[cfg(feature = "in_process")]
     InProcess(crate::in_process::HostTx, crate::in_process::HostRx, crate::in_process::InProcessTransport),
 }

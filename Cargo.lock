@@ -6078,6 +6078,7 @@ dependencies = [
  "wire_weaver_core",
  "wire_weaver_evolution",
  "ww_byte_stream",
+ "ww_can_sim",
  "ww_client_server",
  "ww_date_time",
  "ww_device",

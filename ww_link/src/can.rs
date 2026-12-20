@@ -161,6 +161,18 @@ impl TxCounts {
         TxCounts([0; PRIORITY_LEVELS])
     }
 
+    /// Counts that start at `first`, one per level (6 bits each, higher bits are dropped). A host starts at random
+    /// counts, so that its first frame after a restart is not taken for a repeat of its last one.
+    pub const fn starting_at(first: [u8; PRIORITY_LEVELS]) -> Self {
+        let mut counts = [0; PRIORITY_LEVELS];
+        let mut level = 0;
+        while level < PRIORITY_LEVELS {
+            counts[level] = first[level] & COUNT_MASK as u8;
+            level += 1;
+        }
+        TxCounts(counts)
+    }
+
     /// The count of the next frame of `priority`.
     pub fn next(&mut self, priority: Priority) -> u8 {
         let count = &mut self.0[usize::from(priority.level())];
@@ -383,10 +395,12 @@ pub struct CanTransmitter {
 impl CanTransmitter {
     /// A transmitter for node `own`, the source of its frames.
     pub const fn new(own: CanNodeId) -> Self {
-        CanTransmitter {
-            own,
-            counts: TxCounts::new(),
-        }
+        Self::with_counts(own, TxCounts::new())
+    }
+
+    /// A transmitter for node `own` whose counts start at `counts`.
+    pub const fn with_counts(own: CanNodeId, counts: TxCounts) -> Self {
+        CanTransmitter { own, counts }
     }
 
     /// The node it sends for.
@@ -534,6 +548,13 @@ mod tests {
             tx.next_id(5, head, level(2));
         }
         assert_eq!(tx.next_id(5, head, level(2)).count, 0);
+
+        let mut first = [0; PRIORITY_LEVELS];
+        first[2] = 0xFF;
+        let mut tx = CanTransmitter::with_counts(own, TxCounts::starting_at(first));
+        assert_eq!(tx.next_id(5, head, level(2)).count, 63);
+        assert_eq!(tx.next_id(5, head, level(2)).count, 0);
+        assert_eq!(tx.next_id(5, head, level(4)).count, 0);
     }
 
     #[test]

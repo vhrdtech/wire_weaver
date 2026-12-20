@@ -401,7 +401,12 @@ impl NusbTx {
 }
 
 impl MessageTx for NusbTx {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         loop {
             match self.framer.write(kind, message) {
                 Ok(true) => return Ok(()),
@@ -535,7 +540,12 @@ mod tests {
     struct MockTx(mpsc::Sender<Msg>, Closed);
 
     impl MessageTx for MockTx {
-        async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+        async fn write_message(
+            &mut self,
+            kind: u8,
+            _priority: wire_weaver::Priority,
+            message: &[u8],
+        ) -> Result<(), String> {
             self.0
                 .send((kind, message.to_vec()))
                 .await

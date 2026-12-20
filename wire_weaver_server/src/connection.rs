@@ -508,12 +508,12 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         }
     }
 
-    /// Send a data message; an error is left to the caller, a failed write takes the link down.
-    async fn send(&mut self, message: &[u8]) -> Result<(), SendError> {
+    /// Send a data message of `priority`; an error is left to the caller, a failed write takes the link down.
+    async fn send(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
         if self
             .tx
-            .write_message(DeviceLink::data_kind(), message)
+            .write_message(DeviceLink::data_kind(), priority, message)
             .await
             .is_err()
         {
@@ -527,7 +527,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     async fn send_events(&mut self) {
         while let Some(event) = self.outbox.pop() {
             // an event the link refuses now (it went down) is dropped, as a device's sink drops it
-            if self.send(&event.event).await.is_ok() && event.urgent {
+            if self.send(event.priority, &event.event).await.is_ok() && event.priority.is_urgent() {
                 self.link.flush_now();
             }
         }
@@ -536,14 +536,17 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     /// Send the answer of a request: the events its handler sent first, then the reply.
     async fn answer(&mut self, mut done: Done) {
         self.send_events().await;
+        let priority = Request::peek_priority(&done.request).unwrap_or_default();
         let sent = match done.reply {
-            Some((start, len)) if len > 0 => self.send(&done.scratch[start..start + len]).await,
+            Some((start, len)) if len > 0 => {
+                self.send(priority, &done.scratch[start..start + len]).await
+            }
             Some(_) => Ok(()),
             None => {
                 if let Some(error) =
                     ww_device::generic_error_reply(&done.request, &mut done.scratch)
                 {
-                    let _ = self.send(error).await;
+                    let _ = self.send(priority, error).await;
                 }
                 Ok(())
             }
@@ -551,13 +554,10 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         if sent == Err(SendError::TooBig)
             && let Some(error) = ww_device::over_limit_reply(&done.request, &mut done.scratch)
         {
-            let _ = self.send(error).await;
+            let _ = self.send(priority, error).await;
         }
         // the reply to an urgent request goes out at once, the rest within the accumulation window
-        if ww_client_server::Request::peek_priority(&done.request)
-            .unwrap_or_default()
-            .is_urgent()
-        {
+        if priority.is_urgent() {
             self.link.flush_now();
         }
         self.buffers.push(done.scratch);
@@ -612,7 +612,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         let mut scratch = self.take_buffer();
         let len_max = self.link.agreed_max_message_len();
         if let Some(reply) = error_reply(&mut scratch, seq, why, self.client_model, len_max) {
-            let _ = self.send(&scratch[reply]).await;
+            let _ = self.send(priority, &scratch[reply]).await;
             if priority.is_urgent() {
                 self.link.flush_now();
             }
@@ -626,7 +626,12 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             else {
                 return;
             };
-            if self.tx.write_message(kind, bytes).await.is_err() {
+            if self
+                .tx
+                .write_message(kind, Priority::NORMAL, bytes)
+                .await
+                .is_err()
+            {
                 self.link.on_transport_down();
                 return;
             }
@@ -646,7 +651,11 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                     self.tx.new_session();
                     Ok(())
                 }
-                Transmit::Message { kind, bytes } => self.tx.write_message(kind, bytes).await,
+                Transmit::Message { kind, bytes } => {
+                    self.tx
+                        .write_message(kind, ww_device::ww_link::CONTROL_PRIORITY, bytes)
+                        .await
+                }
                 Transmit::Hello(hello) => self.tx.write_hello(&hello).await,
                 Transmit::Flush => self.tx.flush().await,
             };

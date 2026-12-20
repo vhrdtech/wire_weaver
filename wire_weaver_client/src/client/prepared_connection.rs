@@ -1866,7 +1866,12 @@ mod tests {
     crate::event_loop::medium::other_medium!(tx: NeverTx; rx: NeverRx;);
 
     impl MessageTx for NeverTx {
-        async fn write_message(&mut self, _: u8, _: &[u8]) -> Result<(), String> {
+        async fn write_message(
+            &mut self,
+            _: u8,
+            _: wire_weaver::Priority,
+            _: &[u8],
+        ) -> Result<(), String> {
             Ok(())
         }
         async fn flush(&mut self) -> Result<(), String> {

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use wire_weaver::{MessageSink, SerializedEvent};
+use wire_weaver::{MessageSink, Priority, SerializedEvent};
 
 /// A bounded queue of serialized events. A handler that fills it waits until the connection wrote some out, so a
 /// client that reads slowly slows its own handlers down and takes no memory beyond the bound.
@@ -24,8 +24,9 @@ pub struct Outbox {
 /// A queued event.
 pub(crate) struct Queued {
     pub(crate) event: Vec<u8>,
-    /// A reply to an urgent request: sent at once, not within the accumulation window.
-    pub(crate) urgent: bool,
+    /// Its priority: an urgent one (a reply to an urgent request) is sent at once, not within the accumulation
+    /// window.
+    pub(crate) priority: Priority,
 }
 
 #[derive(Default)]
@@ -53,7 +54,7 @@ impl Outbox {
         event.len() <= self.message_len_max.load(Ordering::Acquire)
     }
 
-    fn poll_push(&self, cx: &mut Context<'_>, event: &[u8], urgent: bool) -> Poll<()> {
+    fn poll_push(&self, cx: &mut Context<'_>, event: &[u8], priority: Priority) -> Poll<()> {
         let mut inner = locked(&self.inner);
         if inner.events.len() >= self.events_max {
             if !inner.waiting.iter().any(|w| w.will_wake(cx.waker())) {
@@ -63,7 +64,7 @@ impl Outbox {
         }
         inner.events.push_back(Queued {
             event: event.to_vec(),
-            urgent,
+            priority,
         });
         Poll::Ready(())
     }
@@ -74,7 +75,7 @@ impl Outbox {
     }
 
     /// Queue `event` if there is room and it fits the link; false if it was not queued.
-    pub(crate) fn try_push(&self, event: &[u8], urgent: bool) -> bool {
+    pub(crate) fn try_push(&self, event: &[u8], priority: Priority) -> bool {
         if !self.fits(event) {
             return false;
         }
@@ -84,7 +85,7 @@ impl Outbox {
         }
         inner.events.push_back(Queued {
             event: event.to_vec(),
-            urgent,
+            priority,
         });
         true
     }
@@ -108,17 +109,17 @@ impl Outbox {
 pub(crate) struct OutboxSink<'o>(pub(crate) &'o Outbox);
 
 impl OutboxSink<'_> {
-    async fn push(&mut self, message: &[u8], urgent: bool) -> Result<(), ()> {
+    async fn push(&mut self, message: &[u8], priority: Priority) -> Result<(), ()> {
         if !self.0.fits(message) {
             return Err(());
         }
-        poll_fn(|cx| self.0.poll_push(cx, message, urgent)).await;
+        poll_fn(|cx| self.0.poll_push(cx, message, priority)).await;
         Ok(())
     }
 }
 
 impl MessageSink for OutboxSink<'_> {
     async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
-        self.push(event.bytes(), event.priority().is_urgent()).await
+        self.push(event.bytes(), event.priority()).await
     }
 }

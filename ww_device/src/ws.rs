@@ -26,6 +26,7 @@ use crate::fmt::{debug, warn};
 use crate::server::Clock;
 use crate::transport::{MessageRx, MessageTx};
 use crate::{LinkConfig, Server};
+use wire_weaver::Priority;
 
 /// TCP-like byte stream that a server accepts clients on, one at a time.
 pub trait Socket {
@@ -102,7 +103,12 @@ impl<S: Socket> MessageTx for WsTx<'_, S> {
 
     fn switch_to(&mut self, _to: (), _state: ()) {}
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Self::Error> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: Priority,
+        message: &[u8],
+    ) -> Result<(), Self::Error> {
         let header = FrameHeader {
             frame_type: FrameType::Binary(false),
             payload_len: 1 + message.len() as u64,
@@ -129,7 +135,8 @@ impl<S: Socket> MessageTx for WsTx<'_, S> {
     /// link message here; WebSocket frames the stream, there is no framer to go around.
     async fn write_hello(&mut self, hello: &ww_link::Hello) -> Result<(), Self::Error> {
         let frame = ww_link::hello::ws::frame(hello);
-        self.write_message(frame[0], &frame[1..]).await?;
+        self.write_message(frame[0], ww_link::CONTROL_PRIORITY, &frame[1..])
+            .await?;
         self.flush().await
     }
 
@@ -752,9 +759,9 @@ mod tests {
         assert_eq!(rx.message(), Some(((), 3, &[1u8, 2, 3][..])));
         rx.consume();
 
-        block_on(tx.write_message(5, &[7; 200])).unwrap_err(); // does not fit into tx_buf
-        block_on(tx.write_message(5, &[1, 2])).unwrap();
-        block_on(tx.write_message(6, &[])).unwrap();
+        block_on(tx.write_message(5, wire_weaver::Priority::NORMAL, &[7; 200])).unwrap_err(); // does not fit into tx_buf
+        block_on(tx.write_message(5, wire_weaver::Priority::NORMAL, &[1, 2])).unwrap();
+        block_on(tx.write_message(6, wire_weaver::Priority::NORMAL, &[])).unwrap();
         block_on(tx.flush()).unwrap();
         assert_eq!(script.borrow().output, [0x82, 3, 5, 1, 2, 0x82, 1, 6]);
     }
@@ -847,7 +854,7 @@ mod tests {
         let conn = WsConnection::new(MockSocket(script));
         let mut tx_buf = [0u8; 64];
         let mut tx = WsTx::new(&conn, &mut tx_buf);
-        block_on(tx.write_message(1, &[1])).unwrap();
+        block_on(tx.write_message(1, wire_weaver::Priority::NORMAL, &[1])).unwrap();
         assert_eq!(block_on(tx.flush()), Err(WsError::Closed));
     }
 }

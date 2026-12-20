@@ -34,6 +34,7 @@ pub(crate) trait DynTx: Send + 'static {
     fn write_boxed<'a>(
         &'a mut self,
         kind: u8,
+        priority: wire_weaver::Priority,
         message: &'a [u8],
     ) -> BoxFuture<'a, Result<(), String>>;
     fn flush_boxed(&mut self) -> BoxFuture<'_, Result<(), String>>;
@@ -45,9 +46,10 @@ impl<T: MessageTx> DynTx for T {
     fn write_boxed<'a>(
         &'a mut self,
         kind: u8,
+        priority: wire_weaver::Priority,
         message: &'a [u8],
     ) -> BoxFuture<'a, Result<(), String>> {
-        Box::pin(self.write_message(kind, message))
+        Box::pin(self.write_message(kind, priority, message))
     }
 
     fn flush_boxed(&mut self) -> BoxFuture<'_, Result<(), String>> {
@@ -135,10 +137,15 @@ macro_rules! media {
         )*
 
         impl MessageTx for MediumTx {
-            async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+            async fn write_message(
+        &mut self,
+        kind: u8,
+        priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
                 match self {
-                    $($(#[$cfg])* MediumTx::$variant(tx) => tx.write_message(kind, message).await,)*
-                    MediumTx::Other(tx) => tx.write_boxed(kind, message).await,
+                    $($(#[$cfg])* MediumTx::$variant(tx) => tx.write_message(kind, priority, message).await,)*
+                    MediumTx::Other(tx) => tx.write_boxed(kind, priority, message).await,
                 }
             }
 

@@ -283,7 +283,12 @@ mod server {
         type Key = u8;
         type PeerState = u8;
 
-        async fn write_message(&mut self, kind: u8, _message: &[u8]) -> Result<(), ()> {
+        async fn write_message(
+            &mut self,
+            kind: u8,
+            _priority: Priority,
+            _message: &[u8],
+        ) -> Result<(), ()> {
             assert!(self.state == 0 || self.state == self.to);
             self.state = self.to;
             self.log

@@ -293,7 +293,12 @@ pub mod device {
 
         fn switch_to(&mut self, _to: (), _state: ()) {}
 
-        async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Error> {
+        async fn write_message(
+            &mut self,
+            kind: u8,
+            _priority: ww_device::Priority,
+            message: &[u8],
+        ) -> Result<(), Error> {
             self.take_new();
             let w = self.writer.as_mut().ok_or(Error::Closed)?;
             w.push(kind, message);

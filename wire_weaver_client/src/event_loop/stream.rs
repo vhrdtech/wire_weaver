@@ -235,7 +235,12 @@ where
     C: Checksum + Send + 'static,
     T: Tail + Send + 'static,
 {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         if kind == ww_link::Kind::Hello as u8
             && let Ok(hello) = ww_link::Hello::from_bytes(message)
         {
@@ -454,10 +459,16 @@ mod tests {
             );
 
             let host = Hello::new(Role::Host, 1, 0x56);
-            tx.write_message(Kind::Nop as u8, &[]).await.unwrap();
-            tx.write_message(Kind::Hello as u8, &host.to_bytes())
+            tx.write_message(Kind::Nop as u8, ww_link::CONTROL_PRIORITY, &[])
                 .await
                 .unwrap();
+            tx.write_message(
+                Kind::Hello as u8,
+                ww_link::CONTROL_PRIORITY,
+                &host.to_bytes(),
+            )
+            .await
+            .unwrap();
             tx.close().await;
             let mut expected = vec![0x30, 0x30];
             expected.extend(ww_link::hello::rtt::frame(&host));

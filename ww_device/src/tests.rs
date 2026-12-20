@@ -27,6 +27,7 @@ use crate::link::{
 use crate::transport::{RxFramer, TxFramer};
 use crate::{GENERIC_ERROR_SEQ, Instant, generic_error_reply, loopback_reply, loopback_seqs};
 
+mod can;
 mod sessions;
 #[cfg(feature = "udp")]
 mod udp_server;
@@ -1031,7 +1032,7 @@ mod stream {
             let mut tx_buf = [0u8; 64];
             let mut tx = Tx::new(pipe.clone(), &mut tx_buf);
             for (kind, m) in messages {
-                block(tx.write_message(kind, m)).unwrap();
+                block(tx.write_message(kind, wire_weaver::Priority::NORMAL, m)).unwrap();
             }
             // nothing goes out until flushed or the chunk is full
             assert!(pipe.bytes.borrow().is_empty());
@@ -1056,16 +1057,16 @@ mod stream {
         let mut tx_buf = [0u8; 16];
         let mut tx = Tx::new(pipe.clone(), &mut tx_buf);
         // 2 byte head (len > 7) + 10 bytes
-        block(tx.write_message(0, &[0xAA; 10])).unwrap();
+        block(tx.write_message(0, wire_weaver::Priority::NORMAL, &[0xAA; 10])).unwrap();
         assert!(pipe.bytes.borrow().is_empty());
         // 2 + 10 more do not fit, the first chunk goes out as is
-        block(tx.write_message(0, &[0xBB; 10])).unwrap();
+        block(tx.write_message(0, wire_weaver::Priority::NORMAL, &[0xBB; 10])).unwrap();
         assert_eq!(pipe.bytes.borrow().len(), 12);
         block(tx.flush()).unwrap();
         assert_eq!(pipe.bytes.borrow().len(), 24);
         // does not fit even into an empty chunk
         assert_eq!(
-            block(tx.write_message(0, &[0xCC; 15])),
+            block(tx.write_message(0, wire_weaver::Priority::NORMAL, &[0xCC; 15])),
             Err(crate::transport::FramedError::Framing)
         );
         assert_eq!(pipe.bytes.borrow().len(), 24);
@@ -1084,8 +1085,8 @@ mod stream {
         };
         let mut tx_buf = [0u8; 64];
         let mut tx = Tx::new(pipe.clone(), &mut tx_buf);
-        block(tx.write_message(0, &[0xEE; 30])).unwrap();
-        block(tx.write_message(1, &[1, 2])).unwrap();
+        block(tx.write_message(0, wire_weaver::Priority::NORMAL, &[0xEE; 30])).unwrap();
+        block(tx.write_message(1, wire_weaver::Priority::NORMAL, &[1, 2])).unwrap();
         block(tx.flush()).unwrap();
 
         // rx accepts up to 16 byte messages: the 30 byte one is skipped. There is no delimiter to
@@ -1095,7 +1096,7 @@ mod stream {
         let mut rx = Rx::new(pipe.clone(), &mut rx_buf);
         assert_eq!(drain(&mut rx), []);
         rx.reset();
-        block(tx.write_message(2, &[3, 4])).unwrap();
+        block(tx.write_message(2, wire_weaver::Priority::NORMAL, &[3, 4])).unwrap();
         block(tx.flush()).unwrap();
         assert_eq!(drain(&mut rx), [(2, vec![3, 4])]);
     }
@@ -1127,7 +1128,7 @@ mod stream {
             }
             let mut tx_buf = [0u8; 64];
             let mut tx = Tx::new(pipe.clone(), &mut tx_buf);
-            block(tx.write_message(0, &[1, 2, 3])).unwrap();
+            block(tx.write_message(0, wire_weaver::Priority::NORMAL, &[1, 2, 3])).unwrap();
             block(tx.flush()).unwrap();
             let mut rx_buf = [0u8; 64 + OVERHEAD];
             let mut rx = Rx::new(pipe.clone(), &mut rx_buf);
@@ -1160,7 +1161,7 @@ mod stream {
         let mut tx_buf = [0u8; 64];
         let mut tx = Tx::new(pipe.clone(), &mut tx_buf);
         let device = Hello::new(Role::Device, 1, 0x56);
-        block(tx.write_message(Kind::Nop as u8, &[])).unwrap();
+        block(tx.write_message(Kind::Nop as u8, wire_weaver::Priority::NORMAL, &[])).unwrap();
         block(tx.write_hello(&device)).unwrap();
         let mut expected = vec![0x30, 0x30];
         expected.extend(ww_link::hello::rtt::frame(&device));
@@ -1244,7 +1245,12 @@ mod async_server {
 
         fn switch_to(&mut self, _to: (), _state: ()) {}
 
-        async fn write_message(&mut self, kind: u8, _message: &[u8]) -> Result<(), ()> {
+        async fn write_message(
+            &mut self,
+            kind: u8,
+            _priority: wire_weaver::Priority,
+            _message: &[u8],
+        ) -> Result<(), ()> {
             self.0
                 .borrow_mut()
                 .push(Out::Message(Kind::from_repr(kind).unwrap()));

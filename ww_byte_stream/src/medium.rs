@@ -52,7 +52,12 @@ impl<W: AsyncWrite + Unpin> ww_device::MessageTx for StreamTx<W> {
 
     fn switch_to(&mut self, _to: (), _state: ()) {}
 
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> io::Result<()> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: ww_device::Priority,
+        message: &[u8],
+    ) -> io::Result<()> {
         self.writer.as_mut().ok_or_else(down)?.push(kind, message);
         Ok(())
     }

@@ -120,7 +120,8 @@ type Buf = RxBuffer<UDP_MAX_DATAGRAM_LEN, 64>;
 fn reply_to(peers: &Two, slot: usize) -> Result<u8, UdpError<()>> {
     let mut tx_buf = [0u8; UDP_MAX_DATAGRAM_LEN];
     let mut tx = FramedTx::new(UdpSink::new(peers, slot), &mut tx_buf);
-    block_on(tx.write_message(Kind::DeviceInfo as u8, &[7])).unwrap();
+    block_on(tx.write_message(Kind::DeviceInfo as u8, wire_weaver::Priority::NORMAL, &[7]))
+        .unwrap();
     match block_on(tx.flush()) {
         Ok(()) => Ok(peers.socket().output.borrow().last().unwrap().0),
         Err(crate::transport::FramedError::Transport(e)) => Err(e),
@@ -388,7 +389,8 @@ fn owned_framers_on_a_shared_table() {
         rx.consume();
     }
     assert_eq!(got, [(3, std::vec![]), (0, std::vec![1, 2, 3])]);
-    block_on(tx.write_message(Kind::DeviceInfo as u8, &[7])).unwrap();
+    block_on(tx.write_message(Kind::DeviceInfo as u8, wire_weaver::Priority::NORMAL, &[7]))
+        .unwrap();
     block_on(tx.flush()).unwrap();
     assert_eq!(peers.socket().output.borrow()[0].0, 1);
 

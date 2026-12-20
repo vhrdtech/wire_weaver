@@ -46,7 +46,12 @@ pub(crate) struct HostTx {
 }
 
 impl MessageTx for HostTx {
-    async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), String> {
+    async fn write_message(
+        &mut self,
+        kind: u8,
+        _priority: wire_weaver::Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
         loop {
             match self.framer.write(kind, message) {
                 Ok(true) => return Ok(()),

@@ -56,11 +56,13 @@ pub use server::EmbassyClock;
 pub use server::{Clock, Ready, Server, Sink};
 pub use time::Instant;
 pub use transport::{
-    FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, StreamRx, StreamSink,
-    StreamSource, StreamTx,
+    FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
+    ReceivedFrameOf, StreamRx, StreamSink, StreamSource, StreamTx,
 };
 #[cfg(feature = "std")]
 pub use transport::{OwnedFramedRx, OwnedFramedTx};
+/// The priority [MessageTx::write_message] takes.
+pub use wire_weaver::Priority;
 pub use ww_link::{self, DisconnectReason};
 
 /// `err_seq` used in [generic_error_reply], outside of the ranges used by generated code

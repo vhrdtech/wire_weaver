@@ -349,11 +349,15 @@ mod with_hub {
     ) -> Result<(), String> {
         while let Some(output) = core.poll_output() {
             match output {
-                TxOutput::Send { kind, message } => {
+                TxOutput::Send {
+                    kind,
+                    priority,
+                    message,
+                } => {
                     if tap.wants_messages() {
                         tap.message(Dir::Tx, kind, &message);
                     }
-                    tx.write_message(kind, &message).await?
+                    tx.write_message(kind, priority, &message).await?
                 }
                 TxOutput::Flush => tx.flush().await?,
                 TxOutput::ToRx(msg) => {

@@ -1536,6 +1536,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the LAN as `_wireweaver._tcp`, with its path, API, wire and id, through an in-process mDNS responder or Avahi. It
   announces to the whole LAN with no peer authentication until TR-24 (planned); client-side discovery is CLT-82. See
   `docs/transport/websocket.md#announcing-on-the-lan`, `tests/dns_sd`, example `blinky_ws_device`.
+- ✅ **TR-26 Reassembly per sender in `ww_framer`** — On a medium several senders share, `FramedRx` and
+  `FramedRxOwned` reassemble each sender's split messages in a slot of their own, with a `SeqRx` per slot. The medium
+  gives each frame a key (on CAN, the source id and priority class), the firmware sizes the slots (`N`, one by
+  default at no cost), and `abort(key)` drops one sender's partial message. A sender without a slot takes the least
+  recently heard slot without a partial message, or else drops the least recently heard partial (`SlotStats`).
+  `ww_device`'s `PacketSource` hands its key to the framer. See
+  [several senders](docs/advanced/framer.md#several-senders), fuzz target `framer-keyed`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
 - 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
@@ -1551,17 +1558,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   hits it: the running totals step back, then settle. A fix is a wider counter on UDP (a second prefix byte, or the
   epoch's 2 spare bits), which is a link wire change. Real Wi-Fi rarely reorders that deep, because its block-ack
   reorder buffer hands frames up in order.
-- 📋 **TR-26 Reassembly per sender in `ww_framer`** — `FramedRx` has one assembly state and `SeqRx` one sender's
-  counter, so on a shared medium a Start from a second sender drops the first one's partial message. Done means a
-  small pool of assembly slots keyed by an address the medium supplies (CAN source id and priority, UDP peer), sized
-  by the firmware, with a `SeqRx` per key, and fuzzed. Every bus medium needs it (TR-6, TR-30, CBUS-1).
 - 📋 **TR-27 Head out of band, priority on the message** — On classic CAN, 1-2 of 8 bytes go to the U2Head, while
   the 29-bit CAN ID could carry its message kind and user kind and the DLC gives the length. Done means a `Head`
   whose bits are read from and written to the medium's metadata. Then the request priority, today a nibble inside
   the bytes, is handed to the link and the transport with the message: CAN puts it in the ID, and USB and UDP send
   queues can order by it.
 - 📋 **TR-28 Bus link: one ww_link session per peer** — `DeviceLink` holds one host, and a second hello takes the
-  link over (`DownReason::NewSession`); `PacketSource` returns no source address, and UDP serves one host at a time.
+  link over (`DownReason::NewSession`); `PacketSource`'s sender key reaches only the framer (TR-26), and UDP serves
+  one host at a time.
   Done means sessions keyed by the peer's address on one medium, the peer named in `CallContext` (today
   `Peer::Unknown` on devices), and a hello that goes split through the framer on 8-byte frames. First user: two
   hosts on one UDP device; then CAN node ids (TR-6) and the Chorus bus (CBUS-1).
@@ -2832,6 +2836,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
+- 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` replays in `just test`
+  (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
+  `batch-seal` have no smoke run and no seeds in git, and the last three build only under `cargo fuzz` (`cfg(fuzzing)`
+  modules). Done means each body in the `fuzz` library or its crate, replayed from committed seeds on stable.
 - 🐛 **TEST-42 Release leaves API snapshots unsaved** — `perch release` 0.10.2 left `ww_link` without an
   `api_snapshots/ww_link_0_10_2.ron`, so `stdlib_evolution::ww_link` broke on `next` right after the release. The
   release runs `just release-files` "where the repo has that recipe"; this repo's justfile has none, so nothing ran

@@ -78,6 +78,9 @@ pub trait CanForm: Framing {
 
     /// The head bits of the identifier of `frame`, which the framer sent with `out_of_band`.
     fn id_head(frame: &[u8], out_of_band: OutOfBand<Self>) -> CanHeadBits;
+
+    /// What the framer takes of a received frame's identifier head bits ([Delivery::head]).
+    fn out_of_band(head: CanHeadBits) -> OutOfBand<Self>;
 }
 
 impl CanForm for CanFraming {
@@ -87,6 +90,11 @@ impl CanForm for CanFraming {
     #[inline(always)]
     fn id_head(_frame: &[u8], out_of_band: CanHeadBits) -> CanHeadBits {
         out_of_band
+    }
+
+    #[inline(always)]
+    fn out_of_band(head: CanHeadBits) -> CanHeadBits {
+        head
     }
 }
 
@@ -100,6 +108,10 @@ impl CanForm for CanFdFraming {
         let first = frame.first().copied().unwrap_or_default();
         CanHeadBits::from_bits(first >> 4)
     }
+
+    /// Nothing: the heads are in the frame.
+    #[inline(always)]
+    fn out_of_band(_head: CanHeadBits) {}
 }
 
 /// Payload bytes of a classic CAN frame.

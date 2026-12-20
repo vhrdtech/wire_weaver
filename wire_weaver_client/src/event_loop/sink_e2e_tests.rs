@@ -176,7 +176,7 @@ async fn run_device(
     );
     loop {
         let ready = server.wait().await;
-        if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut *dev).await {
+        if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut *dev).await.map(|e| e.event) {
             dev.lose_from = None;
             return dev;
         }

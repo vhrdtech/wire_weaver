@@ -932,7 +932,7 @@ impl Pace {
 /// Real time a tick may spend stepping before the simulation falls behind.
 const TICK_BUDGET: Duration = Duration::from_millis(4);
 
-async fn run<Tx: MessageTx, Rx: MessageRx>(
+async fn run<Tx: MessageTx<Key = ()>, Rx: MessageRx<Key = ()>>(
     mut server: ww_device::Server<'_, Tx, Rx, TokioClock>,
     device: &mut Device,
 ) {

@@ -83,7 +83,7 @@ impl<P: Deref<Target: PeerTable + Table<Socket = MockSocket>>> Rx<'_, P> {
         loop {
             match poll_once(self.rx.wait_message()) {
                 Poll::Ready(Ok(())) => {
-                    let (kind, m) = self.rx.message().unwrap();
+                    let (_, kind, m) = self.rx.message().unwrap();
                     received.push((kind, m.to_vec()));
                     self.rx.consume();
                 }
@@ -518,7 +518,7 @@ fn owned_framers_on_a_locked_table() {
     assert!(poll_once(rx.wait_connected()).is_ready());
     let mut got = Vec::new();
     while let Poll::Ready(Ok(())) = poll_once(rx.wait_message()) {
-        let (kind, m) = rx.message().unwrap();
+        let (_, kind, m) = rx.message().unwrap();
         got.push((kind, m.to_vec()));
         rx.consume();
     }

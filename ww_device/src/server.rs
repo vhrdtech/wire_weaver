@@ -1,4 +1,4 @@
-//! Async glue: [DeviceLink] + [MessageTx] / [MessageRx] + a user backend. The event loop itself stays in
+//! Async glue: [LinkTable] + [MessageTx] / [MessageRx] + a user backend. The event loop itself stays in
 //! user code, see [Server] for the intended use.
 
 use core::future::{Future, pending};
@@ -8,8 +8,8 @@ use wire_weaver::{
     CallContext, EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
 };
 
-use crate::fmt::{error, info, warn};
-use crate::link::{DeviceLink, LinkConfig, LinkEvent, Phase, Received, SendError, Transmit};
+use crate::fmt::{debug, error, info, warn};
+use crate::link::{LinkConfig, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit};
 use crate::time::Instant;
 use crate::transport::{MessageRx, MessageTx};
 
@@ -67,7 +67,7 @@ enum ReadyKind {
 ///     match select3(server.wait(), uart_rx.wait(), ticker.next()).await {
 ///         Either3::First(ready) => {
 ///             if let Some(event) = server.handle(ready, &mut state).await {
-///                 // LinkEvent::Up / Down, e.g., to drive an LED
+///                 // a session's LinkEvent::Up / Down, e.g., to drive an LED
 ///             }
 ///         }
 ///         Either3::Second(chunk) => {
@@ -87,9 +87,13 @@ enum ReadyKind {
 ///
 /// A device with several media (e.g., USB and CAN) runs one server per medium, each tagged with
 /// [with_medium](Self::with_medium), and selects on all of their `wait()`s, passing the same backend to `handle()`.
-pub struct Server<'a, Tx, Rx, C, M = ()> {
-    link: DeviceLink<'a>,
-    tx: Tx,
+///
+/// On a medium several hosts share (a bus, UDP), one server serves up to `N` of them at once, see
+/// [with_sessions](Self::with_sessions) and [LinkTable]: a request's reply goes only to the session it came on (and
+/// is dropped once that session is gone), any other event to every session that is up (TR-28).
+pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 1> {
+    link: LinkTable<'a, Rx::Key, N>,
+    out: Out<Tx, N>,
     rx: Rx,
     clock: C,
     /// Backend replies and control messages are serialized here
@@ -114,8 +118,8 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
     ) -> Self {
         let max_message_len = rx.max_message_len();
         Server {
-            link: DeviceLink::new(config, max_message_len),
-            tx,
+            link: LinkTable::new(config, max_message_len),
+            out: Out::new(tx),
             rx,
             clock,
             scratch,
@@ -126,11 +130,29 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
 }
 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, M> {
+    /// Serve up to `N2` hosts at once on a medium that tells them apart ([MessageRx::Key]): a session each, see
+    /// [LinkTable]. Before the medium is up.
+    pub fn with_sessions<const N2: usize>(self) -> Server<'a, Tx, Rx, C, M, N2> {
+        Server {
+            link: self.link.with_sessions(),
+            out: Out::new(self.out.tx),
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+        }
+    }
+}
+
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
+    Server<'a, Tx, Rx, C, M, N>
+{
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2> {
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N> {
         Server {
             link: self.link,
-            tx: self.tx,
+            out: self.out,
             rx: self.rx,
             clock: self.clock,
             scratch: self.scratch,
@@ -143,16 +165,17 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
         self.medium
     }
 
-    pub fn link(&self) -> &DeviceLink<'a> {
+    pub fn link(&self) -> &LinkTable<'a, Rx::Key, N> {
         &self.link
     }
 
+    /// Whether any session is up.
     pub fn is_up(&self) -> bool {
-        self.link.is_up()
+        self.link.any_up()
     }
 
     pub fn tx_mut(&mut self) -> &mut Tx {
-        &mut self.tx
+        &mut self.out.tx
     }
 
     pub fn rx_mut(&mut self) -> &mut Rx {
@@ -180,7 +203,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                 None => pending().await,
             }
         };
-        if self.link.phase() == Phase::Down {
+        if !self.link.is_transport_up() {
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 Either::Second(()) => Ready(ReadyKind::Due),
@@ -215,14 +238,26 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
     pub fn now(&self) -> Instant {
         self.clock.now()
     }
+}
 
+/// Serving: the transmit side sends to the hosts the receive side tells apart.
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+> Server<'a, Tx, Rx, C, M, N>
+{
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
-    /// Returns a link state change, if any.
+    /// Returns a session's link state change, if any; the next one, if several sessions changed at once, comes
+    /// with the next call (which [wait](Self::wait) then returns at once).
     pub async fn handle<B: WireWeaverAsyncApiBackend<Medium = M>>(
         &mut self,
         ready: Ready,
         backend: &mut B,
-    ) -> Option<LinkEvent> {
+    ) -> Option<SessionEvent> {
         PollOutOfLine(self.handle_inner(ready, backend)).await
     }
 
@@ -230,12 +265,12 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
         &mut self,
         ready: Ready,
         backend: &mut B,
-    ) -> Option<LinkEvent> {
+    ) -> Option<SessionEvent> {
         let now = self.clock.now();
         match ready.0 {
             ReadyKind::TransportUp => {
                 self.rx.reset();
-                self.tx.reset();
+                self.out.tx.reset();
                 self.link.on_transport_up(now);
             }
             ReadyKind::TransportDown => {
@@ -245,14 +280,17 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
             ReadyKind::Timeout => self.link.handle_timeout(now),
             ReadyKind::Due => return None,
             ReadyKind::Message => {
-                if let Some((kind, message)) = self.rx.message() {
-                    match self.link.handle_message(now, kind, message) {
-                        Some(Received::Data(request)) => {
+                if let Some((key, kind, message)) = self.rx.message() {
+                    match self.link.handle_message(now, key, kind, message) {
+                        Some((slot, Received::Data(request))) => {
                             // a reply over the link's limit is refused when sent: the call is answered with an error
-                            let max_message_len = self.link.agreed_max_message_len();
+                            let max_message_len = self.link.agreed_max_message_len(slot);
+                            let origin = CallContext::new(0)
+                                .with_peer(key.peer())
+                                .with_connection(self.link.connection(slot));
                             let mut sink = Sink {
                                 link: &mut self.link,
-                                tx: &mut self.tx,
+                                out: &mut self.out,
                                 clock: &self.clock,
                             };
                             let events = EventBuffer::new(&mut *self.event_scratch)
@@ -261,6 +299,8 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                                 &events,
                                 &mut sink,
                                 backend,
+                                &origin,
+                                slot,
                                 self.medium,
                                 request,
                                 self.scratch,
@@ -269,16 +309,16 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
                             // TODO(SRV-44): serve waiting requests by priority, the highest first
                             // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
                             if crate::request_priority(request).is_urgent() {
-                                self.link.flush_now();
+                                self.link.flush_now(slot);
                             }
                         }
-                        Some(Received::Loopback { repeat, seq, data }) => {
+                        Some((slot, Received::Loopback { repeat, seq, data })) => {
                             let mut sink = Sink {
                                 link: &mut self.link,
-                                tx: &mut self.tx,
+                                out: &mut self.out,
                                 clock: &self.clock,
                             };
-                            sink.loopback(repeat, seq, data, self.scratch).await;
+                            sink.loopback(slot, repeat, seq, data, self.scratch).await;
                         }
                         None => {}
                     }
@@ -304,23 +344,23 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
     /// `stream_data_ser().<name>_send(&value, &mut server.sink())`. Messages share frames within the
     /// accumulation window, a deferred reply (`<method>_send_return`) to an urgent request goes out at once (SRV-42);
     /// [Sink::flush] sends what was written so far now.
-    pub fn sink(&mut self) -> EventWriter<'_, Sink<'_, 'a, Tx, C>> {
+    pub fn sink(&mut self) -> EventWriter<'_, Sink<'_, 'a, Tx, C, Rx::Key, N>> {
         EventWriter::new(
             Sink {
                 link: &mut self.link,
-                tx: &mut self.tx,
+                out: &mut self.out,
                 clock: &self.clock,
             },
             self.event_scratch,
         )
     }
 
-    /// Send a data message (serialized `ww_client_server::Event`).
+    /// Send a data message (serialized `ww_client_server::Event`) to every session that is up.
     pub async fn send(&mut self, message: &[u8]) -> Result<(), SendError> {
         self.sink().sink.send_message(message).await
     }
 
-    /// Tell the host that the device is going away (e.g., rebooting to perform a firmware update)
+    /// Tell every host that the device is going away (e.g., rebooting to perform a firmware update)
     /// and send it out right away.
     pub async fn disconnect(&mut self, reason: ww_link::DisconnectReason) {
         self.link.disconnect(reason);
@@ -331,17 +371,27 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
     async fn drain_transmit(&mut self) {
         loop {
             let now = self.clock.now();
-            let Some(t) = self.link.poll_transmit(now, self.scratch) else {
+            let Some((slot, t)) = self.link.poll_transmit(now, self.scratch) else {
                 break;
             };
             let r = match t {
-                Transmit::NewSession => {
-                    self.tx.new_session();
-                    Ok(())
-                }
-                Transmit::Message { kind, bytes } => self.tx.write_message(kind, bytes).await,
-                Transmit::Hello(hello) => self.tx.write_hello(&hello).await,
-                Transmit::Flush => self.tx.flush().await,
+                // flushed already if the transmit side went on to another host since
+                Transmit::Flush if !self.out.sends_to(&self.link, slot) => Ok(()),
+                Transmit::Flush => self.out.tx.flush().await,
+                t => match self.out.select(&mut self.link, slot, now).await {
+                    Ok(()) => match t {
+                        Transmit::NewSession => {
+                            self.out.tx.new_session();
+                            Ok(())
+                        }
+                        Transmit::Message { kind, bytes } => {
+                            self.out.tx.write_message(kind, bytes).await
+                        }
+                        Transmit::Hello(hello) => self.out.tx.write_hello(&hello).await,
+                        Transmit::Flush => Ok(()),
+                    },
+                    Err(e) => Err(e),
+                },
             };
             if r.is_err() {
                 warn!("write failed, transport down");
@@ -352,45 +402,148 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
     }
 }
 
+/// The transmit side of a [Server] and the session it sends to.
+struct Out<Tx: MessageTx, const N: usize> {
+    tx: Tx,
+    /// The slot and host the transmit side sends to, `None` before the first message.
+    to: Option<(usize, Tx::Key)>,
+    /// What the transmit side keeps per host ([MessageTx::switch_to]), of each slot's host while it sends to
+    /// another.
+    peers: [Tx::PeerState; N],
+}
+
+impl<Tx: MessageTx, const N: usize> Out<Tx, N> {
+    /// One host at a time and nothing to tell hosts apart by: the transmit side never switches.
+    const ONE_HOST: bool = N == 1 && size_of::<Tx::Key>() == 0;
+
+    fn new(tx: Tx) -> Self {
+        Out {
+            tx,
+            to: None,
+            peers: [Tx::PeerState::default(); N],
+        }
+    }
+
+    /// Whether the transmit side sends to the session in `slot`.
+    fn sends_to(&self, link: &LinkTable<'_, Tx::Key, N>, slot: usize) -> bool {
+        Self::ONE_HOST || (self.to.is_some() && self.to == link.key(slot).map(|key| (slot, key)))
+    }
+
+    /// Send what follows to the session in `slot`: what was written for another one is flushed first.
+    async fn select(
+        &mut self,
+        link: &mut LinkTable<'_, Tx::Key, N>,
+        slot: usize,
+        now: Instant,
+    ) -> Result<(), Tx::Error> {
+        if Self::ONE_HOST {
+            return Ok(());
+        }
+        let Some(key) = link.key(slot) else {
+            return Ok(());
+        };
+        if self.to == Some((slot, key)) {
+            return Ok(());
+        }
+        if let Some((from, _)) = self.to {
+            self.tx.flush().await?;
+            link.on_flushed(from, now);
+        }
+        let left = self.tx.switch_to(key, self.peers[slot]);
+        if let Some((from, _)) = self.to {
+            self.peers[from] = left;
+        }
+        self.to = Some((slot, key));
+        Ok(())
+    }
+}
+
 /// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
-/// request are drained into it.
-pub struct Sink<'s, 'a, Tx, C> {
-    link: &'s mut DeviceLink<'a>,
-    tx: &'s mut Tx,
+/// request are drained into it. A reply goes to the session of its request, dropped once that session is gone; any
+/// other event to every session that is up (TR-28).
+pub struct Sink<'s, 'a, Tx: MessageTx, C, K, const N: usize> {
+    link: &'s mut LinkTable<'a, K, N>,
+    out: &'s mut Out<Tx, N>,
     clock: &'s C,
 }
 
-impl<Tx: MessageTx, C: Clock> Sink<'_, '_, Tx, C> {
+impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
+    Sink<'_, '_, Tx, C, K, N>
+{
+    /// Whether any session is up.
     pub fn is_up(&self) -> bool {
-        self.link.is_up()
+        self.link.any_up()
     }
 
-    /// Send a data message (serialized `ww_client_server::Event`). It goes out when a frame is full or
-    /// after the accumulation window.
+    /// Send a data message (serialized `ww_client_server::Event`) to every session that is up. It goes out when a
+    /// frame is full or after the accumulation window.
     pub async fn send_message(&mut self, message: &[u8]) -> Result<(), SendError> {
-        self.link.check_send(message.len())?;
-        match self
-            .tx
-            .write_message(DeviceLink::data_kind(), message)
-            .await
-        {
-            Ok(()) => {
-                self.link.on_data_written(self.clock.now());
-                Ok(())
-            }
-            Err(_) => {
-                warn!("write failed, transport down");
-                self.link.on_transport_down();
-                Err(SendError::Transport)
-            }
-        }
+        self.broadcast(message, false).await
     }
 
     /// Send what was written so far now instead of at the end of the accumulation window.
     pub async fn flush(&mut self) -> Result<(), SendError> {
-        match self.tx.flush().await {
+        let Some((slot, _)) = self.out.to else {
+            if Out::<Tx, N>::ONE_HOST {
+                return self.flush_slot(0).await;
+            }
+            return Ok(());
+        };
+        self.flush_slot(slot).await
+    }
+
+    async fn broadcast(&mut self, message: &[u8], urgent: bool) -> Result<(), SendError> {
+        let mut result = Err(SendError::NotConnected);
+        for slot in 0..N {
+            if !self.link.is_up(slot) {
+                continue;
+            }
+            let r = self.send_to(slot, message, urgent).await;
+            if r == Err(SendError::Transport) {
+                return r;
+            }
+            // sent to one at least, or why not
+            if result.is_err() {
+                result = r;
+            }
+        }
+        result
+    }
+
+    /// Send a data message to the session in `slot`, flushed at once when `urgent`.
+    async fn send_to(
+        &mut self,
+        slot: usize,
+        message: &[u8],
+        urgent: bool,
+    ) -> Result<(), SendError> {
+        self.link.check_send(slot, message.len())?;
+        let now = self.clock.now();
+        let written = match self.out.select(self.link, slot, now).await {
             Ok(()) => {
-                self.link.on_flushed(self.clock.now());
+                self.out
+                    .tx
+                    .write_message(LinkTable::<K, N>::data_kind(), message)
+                    .await
+            }
+            Err(e) => Err(e),
+        };
+        if written.is_err() {
+            warn!("write failed, transport down");
+            self.link.on_transport_down();
+            return Err(SendError::Transport);
+        }
+        self.link.on_data_written(slot, now);
+        if urgent {
+            self.flush_slot(slot).await?;
+        }
+        Ok(())
+    }
+
+    async fn flush_slot(&mut self, slot: usize) -> Result<(), SendError> {
+        match self.out.tx.flush().await {
+            Ok(()) => {
+                self.link.on_flushed(slot, self.clock.now());
                 Ok(())
             }
             Err(_) => {
@@ -401,36 +554,52 @@ impl<Tx: MessageTx, C: Clock> Sink<'_, '_, Tx, C> {
         }
     }
 
-    async fn loopback(&mut self, repeat: u32, seq: u32, data: &[u8], scratch: &mut [u8]) {
+    async fn loopback(
+        &mut self,
+        slot: usize,
+        repeat: u32,
+        seq: u32,
+        data: &[u8],
+        scratch: &mut [u8],
+    ) {
         for seq in crate::loopback_seqs(repeat, seq) {
             let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
                 return;
             };
-            if self.tx.write_message(kind, bytes).await.is_err() {
+            let now = self.clock.now();
+            let written = match self.out.select(self.link, slot, now).await {
+                Ok(()) => self.out.tx.write_message(kind, bytes).await,
+                Err(e) => Err(e),
+            };
+            if written.is_err() {
                 self.link.on_transport_down();
                 return;
             }
-            self.link.on_data_written(self.clock.now());
+            self.link.on_data_written(slot, now);
         }
     }
 }
 
-impl<Tx: MessageTx, C: Clock> MessageSink for Sink<'_, '_, Tx, C> {
+impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> MessageSink
+    for Sink<'_, '_, Tx, C, K, N>
+{
     /// An urgent message goes out at once instead of at the end of the accumulation window, as an
     /// immediate one does (SRV-42).
     async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
-        self.send_message(event.bytes()).await.map_err(|e| {
+        let urgent = event.priority().is_urgent();
+        let r = match event.connection() {
+            None => self.broadcast(event.bytes(), urgent).await,
+            Some(connection) => match self.link.slot_of(connection) {
+                Some(slot) => self.send_to(slot, event.bytes(), urgent).await,
+                None => {
+                    debug!("reply to a session that is gone, dropped");
+                    return Ok(());
+                }
+            },
+        };
+        r.map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
-        })?;
-        if event.priority().is_urgent() {
-            self.flush().await.map_err(|e| {
-                warn!(
-                    "MessageSink::send flush of an urgent message failed: {:?}",
-                    e
-                );
-            })?;
-        }
-        Ok(())
+        })
     }
 }
 
@@ -453,24 +622,36 @@ impl<F: Future> Future for PollOutOfLine<F> {
     }
 }
 
-/// Serve one request: the events the backend's handlers send go through `events` to `sink`, then the reply.
-async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clock>(
+/// Serve one request that came on the session in `slot`: the events the backend's handlers send go through `events`
+/// to `sink`, then the reply, to that session only.
+#[allow(clippy::too_many_arguments)]
+async fn process_request<
+    'e,
+    B: WireWeaverAsyncApiBackend,
+    Tx: MessageTx<Key = K>,
+    C: Clock,
+    K,
+    const N: usize,
+>(
     events: &'e EventBuffer<'e, B::Lock>,
-    sink: &mut Sink<'_, '_, Tx, C>,
+    sink: &mut Sink<'_, '_, Tx, C, K, N>,
     backend: &mut B,
+    origin: &CallContext,
+    slot: usize,
     medium: B::Medium,
     request: &[u8],
     scratch: &mut [u8],
-) {
+) where
+    K: Copy + PartialEq,
+{
     let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
         backend.global_into_mount(request, buf)
     });
     let mut out = events.queue();
-    let origin = CallContext::new(0);
     // pinned where it is built: `serve` would copy a future taken by value
     let reply = {
         let dispatch =
-            core::pin::pin!(backend.process_bytes(&origin, &mut out, medium, request, scratch));
+            core::pin::pin!(backend.process_bytes(origin, &mut out, medium, request, scratch));
         events.serve(dispatch, &mut *sink).await
     };
     let refused = events.refused();
@@ -491,14 +672,14 @@ async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clo
         return;
     }
     let len = reply.len();
-    if let Err(SendError::TooBig) = sink.send_message(reply).await {
+    if let Err(SendError::TooBig) = sink.send_to(slot, reply, false).await {
         warn!(
             "reply of {} bytes is over the link's limit of {}, answering with an error",
             len,
-            sink.link.agreed_max_message_len()
+            sink.link.agreed_max_message_len(slot)
         );
         if let Some(error) = crate::over_limit_reply(request, scratch) {
-            _ = sink.send_message(error).await;
+            _ = sink.send_to(slot, error, false).await;
         }
     }
 }

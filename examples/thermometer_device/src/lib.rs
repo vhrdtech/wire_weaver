@@ -452,7 +452,7 @@ impl WireWeaverAsyncApiBackend for Thermometer {
 /// Serves `thermometer` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware
 /// and the tests. Between requests it sleeps until its own next deadline: a sample, the end of a triggered
 /// conversion, or an observer due. A firmware that never stops passes [core::future::pending].
-pub async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
+pub async fn serve<Tx: MessageTx<Key = ()>, Rx: MessageRx<Key = ()>, C: Clock>(
     server: &mut Server<'_, Tx, Rx, C>,
     thermometer: &mut Thermometer,
     stop: impl Future<Output = ()>,

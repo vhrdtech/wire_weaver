@@ -281,18 +281,14 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                 let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
                     backend.global_into_mount(request, buf)
                 });
+                let origin = CallContext::new(0).with_connection(self.link.connection());
                 // the events the handlers send go out at once, then the reply
                 let mut sink = Sink {
                     ctx: self.reborrow(),
                 };
                 let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
-                let reply = backend.process_bytes(
-                    &CallContext::new(0),
-                    &mut events.queue(),
-                    medium,
-                    request,
-                    scratch,
-                );
+                let reply =
+                    backend.process_bytes(&origin, &mut events.queue(), medium, request, scratch);
                 let refused = events.refused();
                 if refused != 0 {
                     warn!("{} events of a handler not sent", refused);
@@ -457,6 +453,13 @@ impl<P: PacketSink> BlockingMessageSink for Sink<'_, '_, P> {
     /// An urgent message goes out at once instead of on a [Server::poll] after the accumulation
     /// window, as an immediate one does (SRV-42).
     fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        if event
+            .connection()
+            .is_some_and(|c| !self.ctx.link.is_up() || c != self.ctx.link.connection())
+        {
+            // a reply to a session that is gone (TR-28)
+            return Ok(());
+        }
         self.send_message(event.bytes()).map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
         })?;

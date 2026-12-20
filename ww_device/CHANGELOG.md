@@ -8,11 +8,15 @@
 
 ### Breaking
 
+- `MessageTx`, `MessageRx` and `PacketSink` gain a sender `Key`; `Server::handle` returns a `SessionEvent`, `link()` a `LinkTable` (TR-28).
 - `mount::Outbox` replies take a `Route`; a mount slot answers each request on its caller's connection (TR-28).
 - `PacketSource` has a `Key` type, and `read_packet` returns `(len, key)`: single-sender media use `()` (TR-26).
 
 ### Features
 
+- `LinkTable`: a link session per sender with its own pings and timeout; `DeviceLink` is its one-session form (TR-28).
+- `Server::with_sessions`: one server for several hosts; replies go only to the caller's session, events to all (TR-28).
+- `SessionKey` turns a medium's sender key into the request's `Peer`; `DownReason::Evicted` marks a session taken over (TR-28).
 - `FramedRx::with_slots` reassembles each sender's messages in its own slot; `slot_stats` counts evictions (TR-26).
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).

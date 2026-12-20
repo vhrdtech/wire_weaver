@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `FrameWriter` gains `frame_ctx` and `continue_at`, `FrameReader` gains `restart`; implementations add them (TR-28).
 - `FrameReader` gains `type Key`, `commit_staged_keyed`, `keyed_message` and `slot_stats`; implementations add them (TR-26).
 - `FramedRx::new` is one-slot only; `FramedRxState` takes the key and slot count; `PrefixState` is gone (TR-26).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
@@ -24,6 +25,7 @@
 
 ### Features
 
+- `FramedRx::restart(key)` drops one sender's partial message when it starts a new session (TR-28).
 - `FramedRx` / `FramedRxOwned` reassemble per sender: key `K`, `N` slots, `with_slots`, `stage_keyed`, `abort`, `SlotStats` (TR-26).
 - `PrefixStats::add` sums the counters of two receivers (TR-26).
 - `traits::FrameWriter` / `FrameReader`: what a sender or receiver needs of a framer, implemented by `Tx` / `TxOwned` and `FramedRx` / `FramedRxOwned`; `FramedRxOwned::staging_buf` / `commit_staged` receive in place (SRV-69).

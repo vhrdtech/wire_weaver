@@ -182,6 +182,11 @@ where
         self.with(|rx| rx.abort(key))
     }
 
+    /// See [FramedRx::restart].
+    pub fn restart(&mut self, key: K) {
+        self.with(|rx| rx.restart(key))
+    }
+
     /// See [FramedRx::prefix_stats].
     pub fn prefix_stats(&self) -> PrefixStats {
         self.state.prefix_stats::<P>()
@@ -267,6 +272,14 @@ where
     fn new_session(&mut self) {
         TxOwned::new_session(self);
     }
+
+    fn frame_ctx(&mut self) -> FrameCtx {
+        TxOwned::frame_ctx(self)
+    }
+
+    fn continue_at(&mut self, frame: FrameCtx) {
+        TxOwned::continue_at(self, frame);
+    }
 }
 
 impl<H: Head, C: Checksum, T: Tail, P: FramePrefix, K: Copy + PartialEq + Default, const N: usize>
@@ -307,6 +320,10 @@ where
 
     fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
         FramedRxOwned::keyed_message(self)
+    }
+
+    fn restart(&mut self, key: K) {
+        FramedRxOwned::restart(self, key);
     }
 
     fn prefix_stats(&self) -> PrefixStats {

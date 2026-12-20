@@ -235,7 +235,7 @@ async fn run_device(
     loop {
         tokio::select! {
             ready = server.wait() => {
-                if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut *dev).await {
+                if let Some(LinkEvent::Down(_)) = server.handle(ready, &mut *dev).await.map(|e| e.event) {
                     dev.reliable.detach();
                     dev.counted.detach();
                     return (dev, produce);

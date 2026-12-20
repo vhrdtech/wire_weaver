@@ -11,6 +11,9 @@
 //!
 //! Data written by the application (backend replies, stream updates) goes straight into the framer,
 //! bypassing the core; only [DeviceLink::check_send] and [DeviceLink::on_data_written] are needed for it.
+//!
+//! [LinkTable] is the same for a medium several hosts share (a bus, UDP): a session per sender, each with its own
+//! [ConnectionId], so that replies go only to the host that asked (TR-28). [DeviceLink] is its table of one.
 
 use core::time::Duration;
 
@@ -18,6 +21,8 @@ use ww_link::{
     ApiHashPair, CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Generations, Hello,
     ImageFacts, Kind, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS, Role, WireVersion,
 };
+
+use wire_weaver::{ConnectionId, NodeId, Peer};
 
 use crate::fmt::{debug, error, info, warn};
 use crate::time::Instant;
@@ -114,6 +119,8 @@ pub enum DownReason {
     Transport,
     /// [DeviceLink::disconnect] was called.
     Local(DisconnectReason),
+    /// Every session of a [LinkTable] was up and another host's hello took over this one, heard from longest ago.
+    Evicted,
 }
 
 /// What the application should act on, see [DeviceLink::handle_message].
@@ -159,7 +166,6 @@ pub enum SendError {
 
 /// Control messages waiting for [DeviceLink::poll_transmit]. A handful of flags instead of a queue,
 /// as the device only ever sends a few kinds of them.
-#[derive(Default)]
 struct Pending {
     new_session: bool,
     nop: bool,
@@ -172,6 +178,19 @@ struct Pending {
 }
 
 impl Pending {
+    const fn new() -> Self {
+        Pending {
+            new_session: false,
+            nop: false,
+            hello: false,
+            device_info: false,
+            link_ready: false,
+            disconnect: None,
+            ping: false,
+            flush: false,
+        }
+    }
+
     fn is_empty(&self) -> bool {
         !(self.new_session
             || self.nop
@@ -266,10 +285,12 @@ fn cut<const N: usize>(s: &str) -> wire_weaver::shrink_wrap::ArrayString<N> {
         .unwrap_or_default()
 }
 
-pub struct DeviceLink<'a> {
-    config: LinkConfig<'a>,
-    /// Maximum message length this device can receive, reported to the host.
-    max_message_len: u32,
+/// One host's session in a [LinkTable]: link setup, its timers and what is waiting to be sent to it.
+struct Session<K> {
+    /// The sender this session belongs to, `None` while the slot is free.
+    key: Option<K>,
+    /// Given at every hello, see [LinkTable::connection].
+    connection: ConnectionId,
     phase: Phase,
     remote_max_message_len: u32,
     /// Setup token of the host's current session ([ww_link::Message::Hello]), 0 before one.
@@ -277,33 +298,31 @@ pub struct DeviceLink<'a> {
     /// The current session's hello had every generation of this device: only then is its [ww_link::LinkSetup]
     /// taken.
     generations_match: bool,
-    /// [DeviceLink::peer_meta]
     peer_meta: Option<PeerMeta>,
-    /// [DeviceLink::peer_version]
     peer_version: Option<PeerVersion>,
     pending: Pending,
-    event: Option<LinkEvent>,
+    /// The connection the event is about: a session taken over by another host reports its old one going down.
+    event: Option<(ConnectionId, LinkEvent)>,
 
+    /// Last message from this sender, also while idle: the idle slot heard from longest ago is taken first.
     last_rx_at: Option<Instant>,
     /// Set when data was written but not yet flushed, waiting for more messages to fill the frame.
     unflushed_since: Option<Instant>,
     next_ping_at: Option<Instant>,
 }
 
-impl<'a> DeviceLink<'a> {
-    /// `max_message_len` is the longest message this device can receive (reported to the host),
-    /// usually determined by the receive buffer size.
-    pub fn new(config: LinkConfig<'a>, max_message_len: usize) -> Self {
-        DeviceLink {
-            config,
-            max_message_len: max_message_len.try_into().unwrap_or(u32::MAX),
+impl<K> Session<K> {
+    const fn new() -> Self {
+        Session {
+            key: None,
+            connection: ConnectionId::LOCAL,
             phase: Phase::Down,
             remote_max_message_len: 0,
             token: 0,
             generations_match: false,
             peer_meta: None,
             peer_version: None,
-            pending: Pending::default(),
+            pending: Pending::new(),
             event: None,
             last_rx_at: None,
             unflushed_since: None,
@@ -311,78 +330,18 @@ impl<'a> DeviceLink<'a> {
         }
     }
 
-    /// Who the host of the current (or, after [LinkEvent::Down], the last) session said it is, `None` if it sent
-    /// nothing (a host built before [ww_link::ClientMeta]). Set before [LinkEvent::Up] is reported.
-    pub fn peer_meta(&self) -> Option<&PeerMeta> {
-        self.peer_meta.as_ref()
-    }
-
-    /// The user API version the host of the current (or, after [LinkEvent::Down], the last) session connected with
-    /// (CLT-55), `None` before the first link setup. Set before [LinkEvent::Up] is reported.
-    pub fn peer_version(&self) -> Option<&PeerVersion> {
-        self.peer_version.as_ref()
-    }
-
-    pub fn phase(&self) -> Phase {
-        self.phase
-    }
-
-    pub fn is_up(&self) -> bool {
+    fn is_up(&self) -> bool {
         self.phase == Phase::Up
     }
 
-    pub fn config(&self) -> &LinkConfig<'a> {
-        &self.config
-    }
-
-    /// Maximum message length this device accepts, reported to the host.
-    pub fn max_message_len(&self) -> usize {
-        self.max_message_len as usize
-    }
-
-    /// Maximum message length the host accepts, valid when the link is up.
-    pub fn remote_max_message_len(&self) -> usize {
-        self.remote_max_message_len as usize
-    }
-
-    /// The link's message limit while it is up: the smaller of this device's and the host's (CLT-55). Messages
-    /// either way are at most this long; [Self::check_send] refuses a longer one.
-    pub fn agreed_max_message_len(&self) -> usize {
-        self.max_message_len.min(self.remote_max_message_len) as usize
-    }
-
-    /// Medium became usable (e.g., USB configured by the host).
-    pub fn on_transport_up(&mut self, now: Instant) {
-        let _ = now;
-        if self.phase == Phase::Down {
-            debug!("transport up");
-            self.phase = Phase::Idle;
-        }
-    }
-
-    /// Medium went down or a write failed. Anything pending is dropped.
-    pub fn on_transport_down(&mut self) {
-        if self.phase != Phase::Down {
-            debug!("transport down");
-            self.go_idle(DownReason::Transport);
-            self.phase = Phase::Down;
-            self.pending = Pending::default();
-        }
-    }
-
-    /// Feed one de-framed link message (framer `user_kind` and payload).
-    pub fn handle_message<'m>(
+    fn handle<'m>(
         &mut self,
+        config: &LinkConfig<'_>,
+        next_connection: &mut u32,
         now: Instant,
-        kind: u8,
-        payload: &'m [u8],
+        msg: Result<Message<'m>, ww_link::Error>,
     ) -> Option<Received<'m>> {
-        if self.phase == Phase::Down {
-            warn!("message received while transport is down, ignoring");
-            return None;
-        }
-        self.last_rx_at = Some(now);
-        let msg = match Message::decode(kind, payload) {
+        let msg = match msg {
             Ok(msg) => msg,
             Err(ww_link::Error::Malformed(Kind::Hello)) => {
                 // a host from before the hello (its setup token alone) still understands this refusal
@@ -422,6 +381,9 @@ impl<'a> DeviceLink<'a> {
                 }
                 debug!("Hello");
                 self.token = hello.token;
+                // replies still on their way to the previous session are dropped, not sent to this one
+                *next_connection = next_connection.wrapping_add(1).max(1);
+                self.connection = ConnectionId(*next_connection);
                 // the reply starts in a fresh frame, nothing of the previous session goes before it
                 self.pending.new_session = true;
                 // Nop is flushed alone first: if USB data toggle bits are messed up after
@@ -459,9 +421,9 @@ impl<'a> DeviceLink<'a> {
                 // a host without generated client code works with the API dynamically, via introspection; any other
                 // host must be of this API and on this device's wire line (EVO-25), whatever its crate version
                 let dynamic_host = setup.host_user_version.crate_id.is_empty();
-                let ours = self.config.user_api_wire;
+                let ours = config.user_api_wire;
                 let compatible = dynamic_host
-                    || (setup.host_user_version.crate_id == self.config.user_api_version.crate_id
+                    || (setup.host_user_version.crate_id == config.user_api_version.crate_id
                         && setup
                             .host_user_wire
                             .zip(ours)
@@ -481,8 +443,8 @@ impl<'a> DeviceLink<'a> {
                     self.pending.link_ready = true;
                     if self.phase != Phase::Up {
                         self.phase = Phase::Up;
-                        self.event = Some(LinkEvent::Up);
-                        self.next_ping_at = Some(now + self.config.ping_interval);
+                        self.event = Some((self.connection, LinkEvent::Up));
+                        self.next_ping_at = Some(now + config.ping_interval);
                     }
                 } else {
                     match setup.host_user_wire {
@@ -523,19 +485,17 @@ impl<'a> DeviceLink<'a> {
         None
     }
 
-    /// Feed when [Self::poll_timeout] deadline is reached. Calling it earlier is harmless.
-    pub fn handle_timeout(&mut self, now: Instant) {
+    fn handle_timeout(&mut self, config: &LinkConfig<'_>, now: Instant) {
         if self.phase != Phase::Up {
             return;
         }
-        if is_due(self.last_rx_at.map(|t| t + self.config.peer_timeout), now) {
+        if is_due(self.last_rx_at.map(|t| t + config.peer_timeout), now) {
             warn!("nothing received from host for too long, link down");
             self.go_idle(DownReason::PeerTimeout);
             return;
         }
         if is_due(
-            self.unflushed_since
-                .map(|t| t + self.config.accumulation_time),
+            self.unflushed_since.map(|t| t + config.accumulation_time),
             now,
         ) {
             self.pending.flush = true;
@@ -546,17 +506,13 @@ impl<'a> DeviceLink<'a> {
         }
     }
 
-    /// Earliest instant at which [Self::handle_timeout] should be called, None if nothing is scheduled.
-    ///
-    /// Only valid after [Self::poll_transmit] returned None.
-    pub fn poll_timeout(&self) -> Option<Instant> {
+    fn poll_timeout(&self, config: &LinkConfig<'_>) -> Option<Instant> {
         if self.phase != Phase::Up {
             return None;
         }
         [
-            self.last_rx_at.map(|t| t + self.config.peer_timeout),
-            self.unflushed_since
-                .map(|t| t + self.config.accumulation_time),
+            self.last_rx_at.map(|t| t + config.peer_timeout),
+            self.unflushed_since.map(|t| t + config.accumulation_time),
             self.next_ping_at,
         ]
         .into_iter()
@@ -564,12 +520,13 @@ impl<'a> DeviceLink<'a> {
         .min()
     }
 
-    /// Next control message to write into the framer, encoded into `scratch`, or a request to flush.
-    /// Call until None after every input.
-    pub fn poll_transmit<'s>(&mut self, now: Instant, scratch: &'s mut [u8]) -> Option<Transmit<'s>>
-    where
-        'a: 's,
-    {
+    fn poll_transmit<'s>(
+        &mut self,
+        config: &LinkConfig<'s>,
+        max_message_len: u32,
+        now: Instant,
+        scratch: &'s mut [u8],
+    ) -> Option<Transmit<'s>> {
         if self.pending.new_session {
             self.pending.new_session = false;
             return Some(Transmit::NewSession);
@@ -578,7 +535,7 @@ impl<'a> DeviceLink<'a> {
             self.pending.nop = false;
             Message::Nop
         } else if self.pending.flush {
-            self.on_flushed(now);
+            self.on_flushed(config, now);
             return Some(Transmit::Flush);
         } else if self.pending.hello {
             self.pending.hello = false;
@@ -592,20 +549,19 @@ impl<'a> DeviceLink<'a> {
             self.pending.device_info = false;
             Message::DeviceInfo(DeviceInfo {
                 dev_link_version: ww_link::LINK_VERSION,
-                api_model_version: self.config.api_model_version,
-                user_api_version: self.config.user_api_version,
-                hash: self.config.api_hash,
-                dev_max_message_len: self.max_message_len,
-                packet_accumulation_time_us: self
-                    .config
+                api_model_version: config.api_model_version,
+                user_api_version: config.user_api_version,
+                hash: config.api_hash,
+                dev_max_message_len: max_message_len,
+                packet_accumulation_time_us: config
                     .accumulation_time
                     .as_micros()
                     .try_into()
                     .unwrap_or(u16::MAX),
                 token: self.token,
-                image_facts: self.config.image_facts,
-                user_api_wire: self.config.user_api_wire,
-                request_context: self.config.request_context,
+                image_facts: config.image_facts,
+                user_api_wire: config.user_api_wire,
+                request_context: config.request_context,
             })
         } else if self.pending.link_ready {
             self.pending.link_ready = false;
@@ -629,50 +585,522 @@ impl<'a> DeviceLink<'a> {
         }
     }
 
+    fn on_flushed(&mut self, config: &LinkConfig<'_>, now: Instant) {
+        self.pending.flush = false;
+        self.unflushed_since = None;
+        if self.phase == Phase::Up {
+            self.next_ping_at = Some(now + config.ping_interval);
+        }
+    }
+
+    fn go_idle(&mut self, reason: DownReason) {
+        if self.phase == Phase::Up {
+            self.event = Some((self.connection, LinkEvent::Down(reason)));
+        }
+        self.phase = Phase::Idle;
+        self.remote_max_message_len = 0;
+        self.unflushed_since = None;
+        self.next_ping_at = None;
+    }
+}
+
+/// The sender key of a medium several hosts share ([LinkTable]), as the `CallContext` of a request names its peer.
+pub trait SessionKey: Copy + PartialEq {
+    /// Who sent a request, as the transport saw it.
+    fn peer(&self) -> Peer;
+}
+
+/// A medium with one host: nothing tells it apart.
+impl SessionKey for () {
+    fn peer(&self) -> Peer {
+        Peer::Unknown
+    }
+}
+
+/// A bus node id (CAN, RS-485).
+impl SessionKey for u8 {
+    fn peer(&self) -> Peer {
+        Peer::Node(NodeId(*self as u16))
+    }
+}
+
+/// A bus node id (CAN, RS-485).
+impl SessionKey for u16 {
+    fn peer(&self) -> Peer {
+        Peer::Node(NodeId(*self))
+    }
+}
+
+/// An IP address and port (UDP).
+impl SessionKey for core::net::SocketAddr {
+    fn peer(&self) -> Peer {
+        Peer::Addr(*self)
+    }
+}
+
+/// A link state change of one session, see [LinkTable::poll_event].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct SessionEvent {
+    /// The session's slot in the table.
+    pub slot: usize,
+    /// The connection the event is about, see [LinkTable::connection]: for [DownReason::NewSession] and
+    /// [DownReason::Evicted] the one that went down, not the one now in the slot.
+    pub connection: ConnectionId,
+    pub event: LinkEvent,
+}
+
+/// Sans-IO device side of [ww_link] for a medium several hosts share (a bus, UDP, TR-28): up to `N` sessions at
+/// once, each with its own link setup, pings, peer timeout and accumulation window. A session belongs to the sender
+/// `K` the medium tells apart (a CAN or RS-485 node id, a UDP address, `()` on a medium with one sender) and is
+/// told apart above the link by its [ConnectionId], new at every hello, so that a reply of a call goes only to the
+/// session that asked, and is dropped when that session is gone.
+///
+/// Slots are taken as follows:
+/// - a message from a sender that has a session goes to it;
+/// - a message from a new sender takes a free slot, else the idle one heard from longest ago that has nothing left
+///   to send;
+/// - when every session is up, only a host's hello gets in: it takes over the session heard from longest ago,
+///   which goes down with [DownReason::Evicted]. Anything else from a new sender is dropped.
+///
+/// [DeviceLink] is the table of one session on a medium with one sender (USB, RTT, a WebSocket).
+pub struct LinkTable<'a, K, const N: usize> {
+    config: LinkConfig<'a>,
+    /// Maximum message length this device can receive, reported to the host.
+    max_message_len: u32,
+    transport_up: bool,
+    /// The last [ConnectionId] given, see [LinkTable::connection].
+    next_connection: u32,
+    sessions: [Session<K>; N],
+}
+
+impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
+    /// `max_message_len` is the longest message this device can receive (reported to the host),
+    /// usually determined by the receive buffer size.
+    pub const fn new(config: LinkConfig<'a>, max_message_len: usize) -> Self {
+        const { assert!(N > 0, "a link table holds at least one session") };
+        LinkTable {
+            config,
+            max_message_len: if max_message_len > u32::MAX as usize {
+                u32::MAX
+            } else {
+                max_message_len as u32
+            },
+            transport_up: false,
+            next_connection: 0,
+            sessions: [const { Session::new() }; N],
+        }
+    }
+
+    /// A table of `N2` sessions with this one's config and message limit, its sessions left behind.
+    pub(crate) fn with_sessions<const N2: usize>(self) -> LinkTable<'a, K, N2> {
+        LinkTable::new(self.config, self.max_message_len as usize)
+    }
+
+    pub fn config(&self) -> &LinkConfig<'a> {
+        &self.config
+    }
+
+    /// Maximum message length this device accepts, reported to the hosts.
+    pub fn max_message_len(&self) -> usize {
+        self.max_message_len as usize
+    }
+
+    /// Whether the medium is usable, see [Self::on_transport_up].
+    pub fn is_transport_up(&self) -> bool {
+        self.transport_up
+    }
+
+    /// Phase of the session in `slot`: [Phase::Down] while the medium is, [Phase::Idle] for a free slot.
+    pub fn phase(&self, slot: usize) -> Phase {
+        self.sessions[slot].phase
+    }
+
+    pub fn is_up(&self, slot: usize) -> bool {
+        self.sessions[slot].is_up()
+    }
+
+    /// Whether any session is up.
+    pub fn any_up(&self) -> bool {
+        self.sessions.iter().any(Session::is_up)
+    }
+
+    /// The sender of the session in `slot`, `None` for a free slot.
+    pub fn key(&self, slot: usize) -> Option<K> {
+        self.sessions[slot].key
+    }
+
+    /// The connection of the session in `slot`: new at every hello (from 1, [ConnectionId::LOCAL] is never given),
+    /// so that what was meant for a previous session of the slot is told apart. Requests of the session carry it
+    /// in their `CallContext`, their replies are sent only to it.
+    pub fn connection(&self, slot: usize) -> ConnectionId {
+        self.sessions[slot].connection
+    }
+
+    /// The slot of the session that is up on `connection`, `None` once it went down.
+    pub fn slot_of(&self, connection: ConnectionId) -> Option<usize> {
+        self.sessions
+            .iter()
+            .position(|s| s.is_up() && s.connection == connection)
+    }
+
+    /// Who the host of the session in `slot` (or, after it went down, of its last one) said it is, `None` if it
+    /// sent nothing (a host built before [ww_link::ClientMeta]). Set before [LinkEvent::Up] is reported.
+    pub fn peer_meta(&self, slot: usize) -> Option<&PeerMeta> {
+        self.sessions[slot].peer_meta.as_ref()
+    }
+
+    /// The user API version the host of the session in `slot` (or, after it went down, of its last one) connected
+    /// with (CLT-55), `None` before the first link setup. Set before [LinkEvent::Up] is reported.
+    pub fn peer_version(&self, slot: usize) -> Option<&PeerVersion> {
+        self.sessions[slot].peer_version.as_ref()
+    }
+
+    /// Maximum message length the host of the session in `slot` accepts, valid while it is up.
+    pub fn remote_max_message_len(&self, slot: usize) -> usize {
+        self.sessions[slot].remote_max_message_len as usize
+    }
+
+    /// The message limit of the session in `slot` while it is up: the smaller of this device's and the host's
+    /// (CLT-55). Messages either way are at most this long; [Self::check_send] refuses a longer one.
+    pub fn agreed_max_message_len(&self, slot: usize) -> usize {
+        self.max_message_len
+            .min(self.sessions[slot].remote_max_message_len) as usize
+    }
+
+    /// Medium became usable (e.g., USB configured by the host).
+    pub fn on_transport_up(&mut self, now: Instant) {
+        let _ = now;
+        if !self.transport_up {
+            debug!("transport up");
+            self.transport_up = true;
+            for s in &mut self.sessions {
+                s.phase = Phase::Idle;
+            }
+        }
+    }
+
+    /// Medium went down or a write failed. Every session goes down, anything pending is dropped and the slots
+    /// are freed.
+    pub fn on_transport_down(&mut self) {
+        if self.transport_up {
+            debug!("transport down");
+            self.transport_up = false;
+            for s in &mut self.sessions {
+                s.go_idle(DownReason::Transport);
+                s.phase = Phase::Down;
+                s.pending = Pending::new();
+                s.key = None;
+            }
+        }
+    }
+
+    /// Feed one de-framed link message (framer `user_kind` and payload) from `key`. Returns what the application
+    /// should act on and the slot of the session it came on.
+    pub fn handle_message<'m>(
+        &mut self,
+        now: Instant,
+        key: K,
+        kind: u8,
+        payload: &'m [u8],
+    ) -> Option<(usize, Received<'m>)> {
+        if !self.transport_up {
+            warn!("message received while transport is down, ignoring");
+            return None;
+        }
+        let msg = Message::decode(kind, payload);
+        let starts_session = match &msg {
+            Ok(Message::Hello(hello)) => hello.role == Role::Host,
+            Err(ww_link::Error::Malformed(Kind::Hello)) => true,
+            _ => false,
+        };
+        let slot = self.slot_for(key, starts_session)?;
+        let s = &mut self.sessions[slot];
+        s.last_rx_at = Some(now);
+        s.handle(&self.config, &mut self.next_connection, now, msg)
+            .map(|received| (slot, received))
+    }
+
+    /// The slot for a message from `key`, see the [type docs](Self).
+    fn slot_for(&mut self, key: K, starts_session: bool) -> Option<usize> {
+        if let Some(slot) = self.sessions.iter().position(|s| s.key == Some(key)) {
+            return Some(slot);
+        }
+        // a free slot first, else the idle one heard from longest ago
+        let idle = self
+            .sessions
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.key.is_none() || (!s.is_up() && s.pending.is_empty()))
+            .min_by_key(|(_, s)| (s.key.is_some(), s.last_rx_at))
+            .map(|(slot, _)| slot);
+        let slot = match idle {
+            Some(slot) => slot,
+            None if starts_session => {
+                let slot = self
+                    .sessions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| s.is_up())
+                    .min_by_key(|(_, s)| s.last_rx_at)
+                    .map(|(slot, _)| slot)?;
+                warn!("every session is taken, the one heard from longest ago goes down");
+                self.sessions[slot].go_idle(DownReason::Evicted);
+                slot
+            }
+            None => {
+                debug!("message from a new sender while every session is taken, dropping");
+                return None;
+            }
+        };
+        let s = &mut self.sessions[slot];
+        s.key = Some(key);
+        s.pending = Pending::new();
+        s.peer_meta = None;
+        s.peer_version = None;
+        s.token = 0;
+        s.generations_match = false;
+        s.last_rx_at = None;
+        Some(slot)
+    }
+
+    /// Feed when [Self::poll_timeout] deadline is reached. Calling it earlier is harmless.
+    pub fn handle_timeout(&mut self, now: Instant) {
+        for s in &mut self.sessions {
+            s.handle_timeout(&self.config, now);
+        }
+    }
+
+    /// Earliest instant at which [Self::handle_timeout] should be called, None if nothing is scheduled.
+    ///
+    /// Only valid after [Self::poll_transmit] returned None.
+    pub fn poll_timeout(&self) -> Option<Instant> {
+        self.sessions
+            .iter()
+            .filter_map(|s| s.poll_timeout(&self.config))
+            .min()
+    }
+
+    /// Next control message to write into the framer for the session in the returned slot, encoded into `scratch`,
+    /// or a request to flush. Call until None after every input.
+    pub fn poll_transmit<'s>(
+        &mut self,
+        now: Instant,
+        scratch: &'s mut [u8],
+    ) -> Option<(usize, Transmit<'s>)>
+    where
+        'a: 's,
+    {
+        let slot = self.sessions.iter().position(|s| !s.pending.is_empty())?;
+        let transmit =
+            self.sessions[slot].poll_transmit(&self.config, self.max_message_len, now, scratch);
+        // a message that didn't fit the scratch buffer is dropped, the next call goes on with the rest
+        Some((slot, transmit.unwrap_or(Transmit::Flush)))
+    }
+
     /// Whether [Self::poll_transmit] would return something.
     pub fn wants_transmit(&self) -> bool {
-        !self.pending.is_empty()
+        self.sessions.iter().any(|s| !s.pending.is_empty())
     }
 
-    /// Link state change since the last call, if any. Only the latest one is kept.
-    pub fn poll_event(&mut self) -> Option<LinkEvent> {
-        self.event.take()
+    /// Link state change of a session since the last call, if any. Only the latest one of each session is kept.
+    pub fn poll_event(&mut self) -> Option<SessionEvent> {
+        self.sessions.iter_mut().enumerate().find_map(|(slot, s)| {
+            s.event.take().map(|(connection, event)| SessionEvent {
+                slot,
+                connection,
+                event,
+            })
+        })
     }
 
-    /// Check before writing a data message of `len` bytes into the framer.
-    pub fn check_send(&self, len: usize) -> Result<(), SendError> {
-        if self.phase != Phase::Up {
+    /// Check before writing a data message of `len` bytes into the framer for the session in `slot`.
+    pub fn check_send(&self, slot: usize, len: usize) -> Result<(), SendError> {
+        if !self.sessions[slot].is_up() {
             return Err(SendError::NotConnected);
         }
-        if len > self.agreed_max_message_len() {
+        if len > self.agreed_max_message_len(slot) {
             return Err(SendError::TooBig);
         }
         Ok(())
     }
 
+    /// Send what was written to the session in `slot` so far with the next [Self::poll_transmit] instead of at the
+    /// end of the accumulation window, e.g. the reply to an urgent request (CLT-50). No-op if nothing is waiting to
+    /// be flushed.
+    pub fn flush_now(&mut self, slot: usize) {
+        let s = &mut self.sessions[slot];
+        if s.unflushed_since.is_some() {
+            s.pending.flush = true;
+        }
+    }
+
+    /// The framer was flushed for the session in `slot` outside of [Self::poll_transmit], e.g., right after a
+    /// deferred reply (SRV-42) or before it was switched to another session: ends the accumulation window and
+    /// restarts the ping timer, as a [Transmit::Flush] does.
+    pub fn on_flushed(&mut self, slot: usize, now: Instant) {
+        self.sessions[slot].on_flushed(&self.config, now);
+    }
+
+    /// A data message was written into the framer for the session in `slot`, starts the accumulation window.
+    pub fn on_data_written(&mut self, slot: usize, now: Instant) {
+        let s = &mut self.sessions[slot];
+        if s.unflushed_since.is_none() {
+            s.unflushed_since = Some(now);
+        }
+    }
+
+    /// Framer kind to use for data messages.
+    pub const fn data_kind() -> u8 {
+        Kind::Data0 as u8
+    }
+
+    /// Tell every host that the device is going away (e.g., rebooting to perform a firmware update).
+    /// Disconnect is sent on the next [Self::poll_transmit].
+    pub fn disconnect(&mut self, reason: DisconnectReason) {
+        for s in &mut self.sessions {
+            if s.is_up() {
+                s.go_idle(DownReason::Local(reason));
+                s.pending.disconnect = Some(reason);
+            }
+        }
+    }
+}
+
+/// Sans-IO device side of [ww_link] on a medium with one host at a time (USB, RTT, a WebSocket): the
+/// [LinkTable] of one session, with its slot left out of every call.
+pub struct DeviceLink<'a>(LinkTable<'a, (), 1>);
+
+impl<'a> DeviceLink<'a> {
+    /// `max_message_len` is the longest message this device can receive (reported to the host),
+    /// usually determined by the receive buffer size.
+    pub const fn new(config: LinkConfig<'a>, max_message_len: usize) -> Self {
+        DeviceLink(LinkTable::new(config, max_message_len))
+    }
+
+    /// The table of one session underneath.
+    pub fn table(&self) -> &LinkTable<'a, (), 1> {
+        &self.0
+    }
+
+    /// Who the host of the current (or, after [LinkEvent::Down], the last) session said it is, `None` if it sent
+    /// nothing (a host built before [ww_link::ClientMeta]). Set before [LinkEvent::Up] is reported.
+    pub fn peer_meta(&self) -> Option<&PeerMeta> {
+        self.0.peer_meta(0)
+    }
+
+    /// The user API version the host of the current (or, after [LinkEvent::Down], the last) session connected with
+    /// (CLT-55), `None` before the first link setup. Set before [LinkEvent::Up] is reported.
+    pub fn peer_version(&self) -> Option<&PeerVersion> {
+        self.0.peer_version(0)
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.0.phase(0)
+    }
+
+    pub fn is_up(&self) -> bool {
+        self.0.is_up(0)
+    }
+
+    /// The connection of the current session, see [LinkTable::connection].
+    pub fn connection(&self) -> ConnectionId {
+        self.0.connection(0)
+    }
+
+    pub fn config(&self) -> &LinkConfig<'a> {
+        self.0.config()
+    }
+
+    /// Maximum message length this device accepts, reported to the host.
+    pub fn max_message_len(&self) -> usize {
+        self.0.max_message_len()
+    }
+
+    /// Maximum message length the host accepts, valid when the link is up.
+    pub fn remote_max_message_len(&self) -> usize {
+        self.0.remote_max_message_len(0)
+    }
+
+    /// The link's message limit while it is up: the smaller of this device's and the host's (CLT-55). Messages
+    /// either way are at most this long; [Self::check_send] refuses a longer one.
+    pub fn agreed_max_message_len(&self) -> usize {
+        self.0.agreed_max_message_len(0)
+    }
+
+    /// Medium became usable (e.g., USB configured by the host).
+    pub fn on_transport_up(&mut self, now: Instant) {
+        self.0.on_transport_up(now)
+    }
+
+    /// Medium went down or a write failed. Anything pending is dropped.
+    pub fn on_transport_down(&mut self) {
+        self.0.on_transport_down()
+    }
+
+    /// Feed one de-framed link message (framer `user_kind` and payload).
+    pub fn handle_message<'m>(
+        &mut self,
+        now: Instant,
+        kind: u8,
+        payload: &'m [u8],
+    ) -> Option<Received<'m>> {
+        self.0
+            .handle_message(now, (), kind, payload)
+            .map(|(_, received)| received)
+    }
+
+    /// Feed when [Self::poll_timeout] deadline is reached. Calling it earlier is harmless.
+    pub fn handle_timeout(&mut self, now: Instant) {
+        self.0.handle_timeout(now)
+    }
+
+    /// Earliest instant at which [Self::handle_timeout] should be called, None if nothing is scheduled.
+    ///
+    /// Only valid after [Self::poll_transmit] returned None.
+    pub fn poll_timeout(&self) -> Option<Instant> {
+        self.0.poll_timeout()
+    }
+
+    /// Next control message to write into the framer, encoded into `scratch`, or a request to flush.
+    /// Call until None after every input.
+    pub fn poll_transmit<'s>(&mut self, now: Instant, scratch: &'s mut [u8]) -> Option<Transmit<'s>>
+    where
+        'a: 's,
+    {
+        self.0.poll_transmit(now, scratch).map(|(_, t)| t)
+    }
+
+    /// Whether [Self::poll_transmit] would return something.
+    pub fn wants_transmit(&self) -> bool {
+        self.0.wants_transmit()
+    }
+
+    /// Link state change since the last call, if any. Only the latest one is kept.
+    pub fn poll_event(&mut self) -> Option<LinkEvent> {
+        self.0.poll_event().map(|e| e.event)
+    }
+
+    /// Check before writing a data message of `len` bytes into the framer.
+    pub fn check_send(&self, len: usize) -> Result<(), SendError> {
+        self.0.check_send(0, len)
+    }
+
     /// Send what was written so far with the next [Self::poll_transmit] instead of at the end of the accumulation
     /// window, e.g. the reply to an urgent request (CLT-50). No-op if nothing is waiting to be flushed.
     pub fn flush_now(&mut self) {
-        if self.unflushed_since.is_some() {
-            self.pending.flush = true;
-        }
+        self.0.flush_now(0)
     }
 
     /// The framer was flushed outside of [Self::poll_transmit], e.g., right after a deferred reply (SRV-42): ends
     /// the accumulation window and restarts the ping timer, as a [Transmit::Flush] does.
     pub fn on_flushed(&mut self, now: Instant) {
-        self.pending.flush = false;
-        self.unflushed_since = None;
-        if self.phase == Phase::Up {
-            self.next_ping_at = Some(now + self.config.ping_interval);
-        }
+        self.0.on_flushed(0, now)
     }
 
     /// A data message was written into the framer, starts the accumulation window.
     pub fn on_data_written(&mut self, now: Instant) {
-        if self.unflushed_since.is_none() {
-            self.unflushed_since = Some(now);
-        }
+        self.0.on_data_written(0, now)
     }
 
     /// Framer kind to use for data messages.
@@ -683,21 +1111,7 @@ impl<'a> DeviceLink<'a> {
     /// Tell the host that the device is going away (e.g., rebooting to perform a firmware update).
     /// Disconnect is sent on the next [Self::poll_transmit].
     pub fn disconnect(&mut self, reason: DisconnectReason) {
-        if self.phase == Phase::Up {
-            self.go_idle(DownReason::Local(reason));
-            self.pending.disconnect = Some(reason);
-        }
-    }
-
-    fn go_idle(&mut self, reason: DownReason) {
-        if self.phase == Phase::Up {
-            self.event = Some(LinkEvent::Down(reason));
-        }
-        self.phase = Phase::Idle;
-        self.remote_max_message_len = 0;
-        self.last_rx_at = None;
-        self.unflushed_since = None;
-        self.next_ping_at = None;
+        self.0.disconnect(reason)
     }
 }
 

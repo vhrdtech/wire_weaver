@@ -288,6 +288,10 @@ pub mod device {
 
     impl ww_device::MessageTx for DeviceTx {
         type Error = Error;
+        type Key = ();
+        type PeerState = ();
+
+        fn switch_to(&mut self, _to: (), _state: ()) {}
 
         async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Error> {
             self.take_new();
@@ -425,6 +429,7 @@ pub mod device {
 
     impl ww_device::MessageRx for DeviceRx {
         type Error = Error;
+        type Key = ();
 
         async fn wait_message(&mut self) -> Result<(), Error> {
             let r = self.reader.as_mut().ok_or(Error::Closed)?;
@@ -439,8 +444,9 @@ pub mod device {
             result.map_err(Error::Io)
         }
 
-        fn message(&self) -> Option<(u8, &[u8])> {
-            self.reader.as_ref()?.message()
+        fn message(&self) -> Option<((), u8, &[u8])> {
+            let (kind, message) = self.reader.as_ref()?.message()?;
+            Some(((), kind, message))
         }
 
         fn consume(&mut self) {

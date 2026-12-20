@@ -42,6 +42,10 @@ macro_rules! stand_in_medium {
 
         impl MessageTx for $tx {
             type Error = ();
+            type Key = ();
+            type PeerState = ();
+
+            fn switch_to(&mut self, _to: (), _state: ()) {}
 
             async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), ()> {
                 crate::flash_budget::distinct!();
@@ -65,14 +69,15 @@ macro_rules! stand_in_medium {
 
         impl MessageRx for $rx {
             type Error = ();
+            type Key = ();
 
             async fn wait_message(&mut self) -> Result<(), ()> {
                 crate::flash_budget::distinct!();
                 black_box(Ok(()))
             }
 
-            fn message(&self) -> Option<(u8, &[u8])> {
-                black_box(Some((black_box(0u8), &self.buf[..])))
+            fn message(&self) -> Option<((), u8, &[u8])> {
+                black_box(Some(((), black_box(0u8), &self.buf[..])))
             }
 
             fn consume(&mut self) {
@@ -184,7 +189,7 @@ macro_rules! media_server {
 
         /// One medium's work: wait once, handle what came.
         #[inline(never)]
-        fn serve<Tx: ww_device::MessageTx, Rx: ww_device::MessageRx>(
+        fn serve<Tx: ww_device::MessageTx<Key = ()>, Rx: ww_device::MessageRx<Key = ()>>(
             server: &mut Server<'_, Tx, Rx, StandInClock, Medium>,
             backend: &mut ServerState,
         ) {

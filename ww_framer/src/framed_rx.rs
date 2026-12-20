@@ -341,6 +341,23 @@ where
         true
     }
 
+    /// `key`'s sender started a new session (e.g., its link hello): drop its message being assembled and take its
+    /// next frame's prefix as the reference, whatever its counter and epoch. Other senders' messages and references
+    /// are kept; on a medium of one sender it is [Self::reset]. Call between frames.
+    pub fn restart(&mut self, key: K) {
+        let Some(pos) = self.position(key) else {
+            return;
+        };
+        let at = self.st.order[pos] as usize;
+        let slot = &mut self.st.slots[at];
+        slot.message = State::Gap;
+        P::resync(&mut slot.rx);
+        if at == self.st.cur() {
+            // what is left staged of its frame before goes too
+            self.compact();
+        }
+    }
+
     /// What was found in frame prefixes so far, summed over every slot, all zeros without a prefix.
     pub fn prefix_stats(&self) -> PrefixStats {
         self.st.prefix_stats::<P>()
@@ -888,6 +905,11 @@ where
     #[inline(always)]
     fn keyed_message(&self) -> Option<(K, H::UserKind, &[u8])> {
         FramedRx::keyed_message(self)
+    }
+
+    #[inline(always)]
+    fn restart(&mut self, key: K) {
+        FramedRx::restart(self, key);
     }
 
     #[inline(always)]

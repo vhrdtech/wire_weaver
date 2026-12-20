@@ -9,7 +9,9 @@ use capture_api::{CaptureError, Edge, StreamActual, StreamConfig};
 use embassy_futures::select::{Either, select};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
+use ww_device::{
+    Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionEvent,
+};
 use ww_si::prefix::{Milli, One};
 use ww_si::units::{Hertz, Sample, Volt};
 use ww_si::{Fixed, Index, Range, Second};
@@ -334,7 +336,7 @@ impl WireWeaverAsyncApiBackend for SimAnalyzer {
 
 // --8<-- [start:serve]
 /// Serves `device` on `server` until `stop` resolves.
-pub(crate) async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
+pub(crate) async fn serve<Tx: MessageTx<Key = ()>, Rx: MessageRx<Key = ()>, C: Clock>(
     server: &mut Server<'_, Tx, Rx, C>,
     device: &mut SimAnalyzer,
     stop: impl Future<Output = ()>,
@@ -349,7 +351,10 @@ pub(crate) async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
         };
         device.now = server.now();
         if !ready.is_due()
-            && let Some(LinkEvent::Down(_)) = server.handle(ready, device).await
+            && let Some(SessionEvent {
+                event: LinkEvent::Down(_),
+                ..
+            }) = server.handle(ready, device).await
         {
             // stop sending; the store keeps the recording for the host's resume
             device.samples_stream.detach();

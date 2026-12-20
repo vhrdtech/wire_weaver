@@ -371,6 +371,10 @@ fn down() -> io::Error {
 #[cfg(feature = "device")]
 impl<W: AsyncWrite + Unpin> ww_device::MessageTx for WsTx<W> {
     type Error = io::Error;
+    type Key = ();
+    type PeerState = ();
+
+    fn switch_to(&mut self, _to: (), _state: ()) {}
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> io::Result<()> {
         self.writer.as_mut().ok_or_else(down)?.push(kind, message);
@@ -404,6 +408,7 @@ impl<W: AsyncWrite + Unpin> ww_device::MessageTx for WsTx<W> {
 #[cfg(feature = "device")]
 impl<R: AsyncRead + Unpin> ww_device::MessageRx for WsRx<R> {
     type Error = io::Error;
+    type Key = ();
 
     async fn wait_message(&mut self) -> io::Result<()> {
         let r = self.reader.as_mut().ok_or_else(down)?;
@@ -414,8 +419,9 @@ impl<R: AsyncRead + Unpin> ww_device::MessageRx for WsRx<R> {
         result
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
-        self.reader.as_ref()?.message()
+    fn message(&self) -> Option<((), u8, &[u8])> {
+        let (kind, message) = self.reader.as_ref()?.message()?;
+        Some(((), kind, message))
     }
 
     fn consume(&mut self) {

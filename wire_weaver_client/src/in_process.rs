@@ -196,6 +196,10 @@ pub struct DeviceTx {
 
 impl ww_device::MessageTx for DeviceTx {
     type Error = Disconnected;
+    type Key = ();
+    type PeerState = ();
+
+    fn switch_to(&mut self, _to: (), _state: ()) {}
 
     async fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<(), Disconnected> {
         let to_host = self.to_host.locked().clone().ok_or(Disconnected)?;
@@ -225,6 +229,7 @@ pub struct DeviceRx {
 
 impl ww_device::MessageRx for DeviceRx {
     type Error = Disconnected;
+    type Key = ();
 
     async fn wait_message(&mut self) -> Result<(), Disconnected> {
         if self.message.is_some() {
@@ -245,10 +250,10 @@ impl ww_device::MessageRx for DeviceRx {
         }
     }
 
-    fn message(&self) -> Option<(u8, &[u8])> {
+    fn message(&self) -> Option<((), u8, &[u8])> {
         self.message
             .as_ref()
-            .map(|(kind, bytes)| (*kind, bytes.as_slice()))
+            .map(|(kind, bytes)| ((), *kind, bytes.as_slice()))
     }
 
     fn consume(&mut self) {
@@ -389,6 +394,9 @@ pub struct UsbSink<F = UsbFraming> {
 impl<F: UsbFramingProtocol> ww_device::PacketSink for UsbSink<F> {
     type Error = Disconnected;
     type Framing = F;
+    type Key = ();
+
+    fn switch_to(&mut self, _to: ()) {}
 
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), Disconnected> {
         assert!(

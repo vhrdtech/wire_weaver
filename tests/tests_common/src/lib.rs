@@ -966,8 +966,8 @@ fn block_on(f: impl Future<Output = ()>) {
 /// The device's event loop, until the [TestDevice] is dropped.
 async fn serve<S: Process>(
     config: ww_device::LinkConfig<'static>,
-    tx: impl ww_device::MessageTx,
-    rx: impl ww_device::MessageRx,
+    tx: impl ww_device::MessageTx<Key = ()>,
+    rx: impl ww_device::MessageRx<Key = ()>,
     mut backend: TestBackend<S>,
     medium: S::Medium,
     mut from_test: mpsc::UnboundedReceiver<Vec<u8>>,
@@ -1000,7 +1000,7 @@ async fn serve<S: Process>(
         };
         tokio::select! {
             ready = server.wait() => {
-                match server.handle(ready, &mut backend).await {
+                match server.handle(ready, &mut backend).await.map(|e| e.event) {
                     Some(ww_device::LinkEvent::Up) => _ = links.0.fetch_add(1, Ordering::Relaxed),
                     Some(ww_device::LinkEvent::Down(_)) => _ = links.1.fetch_add(1, Ordering::Relaxed),
                     None => {}

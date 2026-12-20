@@ -985,6 +985,23 @@ mod keyed {
     }
 
     #[test]
+    fn restart_drops_one_keys_partial_only() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        // the current sender and another one
+        rx.restart(2);
+        rx.restart(9);
+        assert!(feed(&mut rx, 2, &[END_1, 10]).is_empty());
+        assert_eq!(feed(&mut rx, 1, &[END_1, 4]), [(1, 0, vec![1, 2, 3, 4])]);
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        rx.restart(1);
+        assert_eq!(feed(&mut rx, 2, &[END_1, 7]), [(2, 0, vec![4, 5, 6, 7])]);
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
     fn another_key_drops_unprocessed_bytes() {
         let mut buf = [0u8; 2 * 8 + 8];
         let mut rx = KRx::<2>::with_slots(&mut buf, 8);

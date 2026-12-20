@@ -95,6 +95,9 @@ impl<P: Deref<Target: PeerTable>> UdpSink<P> {
 impl<P: Deref<Target: PeerTable>> PacketSink for UdpSink<P> {
     type Error = UdpError<<Socket<P> as DatagramSocket>::SendError>;
     type Framing = UdpFraming;
+    type Key = ();
+
+    fn switch_to(&mut self, _to: ()) {}
 
     async fn write_packet(&mut self, packet: &[u8]) -> Result<(), Self::Error> {
         let peer = self.peers.send_to(self.slot)?;

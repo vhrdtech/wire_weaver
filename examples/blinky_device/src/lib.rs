@@ -141,7 +141,7 @@ impl WireWeaverAsyncApiBackend for Blinky {
 // --8<-- [start:serve]
 /// Serves `blinky` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware and
 /// the tests. A firmware that never stops passes [core::future::pending].
-pub async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock>(
+pub async fn serve<Tx: MessageTx<Key = ()>, Rx: MessageRx<Key = ()>, C: Clock>(
     server: &mut Server<'_, Tx, Rx, C>,
     blinky: &mut Blinky,
     stop: impl Future<Output = ()>,

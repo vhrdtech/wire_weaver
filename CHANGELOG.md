@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - `ww_can_sim` simulates a CAN and CAN FD bus with its faults for tests on the paused clock (TR-29).
 - Several hosts share one medium, each with its own link session; replies go to the caller (TR-28). See `ww_device`, `ww_framer`.
 - Replies carry the caller's connection in a `Route`; `process_bytes` takes the call's origin (TR-28). See `wire_weaver`, `ww_device`.
+- `#[staged]` properties apply at a commit (model format 0.16.0), and requests run at a shared time (API-66). See `ww_client_server`, `wire_weaver_core`, `ww_device`, `wire_weaver_client`.
 
 ## [0.12.0] - 2026-12-20
 

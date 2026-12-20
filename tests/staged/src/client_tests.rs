@@ -154,6 +154,7 @@ async fn commits_the_api_or_one_level() {
     local(async {
         let bench = Bench::start("staged/commits", false);
         let client = bench.connect().await;
+        // --8<-- [start:commit]
         client.leg(1).write_duty(duty(40)).write().await.unwrap();
         client.leg(0).write_duty(duty(30)).write().await.unwrap();
         client
@@ -167,6 +168,7 @@ async fn commits_the_api_or_one_level() {
         assert_eq!(bench.applied.take(), ["leg[1].duty 40"]);
         client.commit_staged().commit().await.unwrap();
         assert_eq!(bench.applied.take(), ["voltage 1200", "leg[0].duty 30"]);
+        // --8<-- [end:commit]
     })
     .await;
 }
@@ -208,6 +210,7 @@ async fn runs_at_its_time() {
             .write()
             .await
             .unwrap();
+        // --8<-- [start:at]
         let (sent, t) = (Instant::now(), bench.after(LATER));
         let mut commit = client.commit_staged().at(t).send().await.unwrap();
         assert!(commit.queued().await);
@@ -222,6 +225,7 @@ async fn runs_at_its_time() {
         commit.done().await.unwrap();
         assert_waited(sent, LATER);
         assert_eq!(bench.applied.take(), ["voltage 1200"]);
+        // --8<-- [end:at]
 
         // a read samples at its time
         let sent = Instant::now();

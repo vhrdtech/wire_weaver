@@ -171,6 +171,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device keeps a fixed pool of element tables per level (`observe_elements = K`, default 4) and ends observers when an
   element goes away; there is no wire change. Not yet: SRV-59 (marks from other tasks), API-64 (samples). Docs
   `docs/advanced/observe_arrays.md`; tests `tests/observe_arrays`, `ww_stream/src/observe/tests.rs`.
+- ✅ **API-66 Staged and timed actions** · `v0.5.x` — A write of a `#[staged]` property is checked and kept until a
+  `RequestKind::Commit` at or above its path applies every staged value together, in declaration order. A request
+  wrapped in `RequestKind::At` runs when the device's shared clock (`ww_timebase`) reaches its time, from a const-size
+  static queue per link, and is refused with `ClockNotLocked` while the clock isn't locked. Chorus (CBUS-1) is to
+  carry the same model on a bus. Docs `docs/advanced/staged.md`; tests `tests/staged`, `qemu-staged`; budget
+  `just staged-budget`.
 - ✅ **API-68 `ww_api`, the API crate prelude** · `v0.5` — An API crate depends on `ww_api` and writes `use
   ww_api::prelude::*`, never on the `wire_weaver` runtime; servers and clients keep `use wire_weaver::prelude::*`, which
   includes it. `tests/layers_lint` fails an API crate whose normal dependencies reach the runtime (TEST-36). Docs
@@ -353,10 +359,6 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   server before a handler is called and visible in introspection (`docs/api/arrays.md`). Lists and strings inside a
   resource's type are already bounded with `MaxLen` (SW-19). Observed levels under an array have a pool of element
   tables (API-63) and don't need the bound; with it, a firmware could size the pool to the array.
-- 📋 **API-66 Staged and timed actions** — Nothing applies several writes together or at a given time: a motor's torque
-  and an ADC's gain on one device, or three joints of a leg on a bus (CBUS-1). Done looks like `#[staged]` properties
-  written into a shadow and applied by a commit (or a bus sync), and requests run at a shared time (`ww_timebase`),
-  refused while the device's clock is not locked. Point-to-point comes first; Chorus uses the same model.
 - 🚧 **API-30 Counted and reliable streams** · `v0.5` — Counted streams put a head in every event: flags, a length-coded
   64-bit `pos` in units the device names, `lost` and an optional device time `t`. Drops on the device, link losses and
   duplicates are then reported exactly, and item types carry no `seq`, `lost` or `t` fields (IO family D4, D5). Reliable

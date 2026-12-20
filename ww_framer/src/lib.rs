@@ -22,7 +22,7 @@ mod tests;
 pub mod traits;
 pub mod tx;
 
-pub use framed_rx::{Carry, FramedRx};
+pub use framed_rx::{Carry, FramedRx, SlotStats};
 #[cfg(feature = "std")]
 pub use owned::{FramedRxOwned, TxOwned};
 pub use pieces::{Piece, Pieces, pieces};

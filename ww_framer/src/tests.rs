@@ -18,12 +18,14 @@ pub(crate) mod common {
     pub const START_6: u8 = 0b0100_0110;
     pub const START_7: u8 = 0b0100_0111;
     pub const CONT_2: u8 = 0b1000_0010;
+    pub const CONT_3: u8 = 0b1000_0011;
     pub const CONT_4: u8 = 0b1000_0100;
     pub const CONT_4_UK1: u8 = 0b1001_0100;
     pub const CONT_5: u8 = 0b1000_0101;
     pub const CONT_6: u8 = 0b1000_0110;
     pub const END_1: u8 = 0b1100_0001;
     pub const END_2: u8 = 0b1100_0010;
+    pub const END_3: u8 = 0b1100_0011;
     pub const END_4: u8 = 0b1100_0100;
 
     // `mmuu_10ll llll_llll` - 2 bytes, len < 1KiB
@@ -820,5 +822,255 @@ mod owned {
 
         orx.reset();
         assert_eq!(orx.free(), 32);
+    }
+}
+
+/// [FramedRx] with several senders: slots per key, eviction, aborting and a frame counter per key.
+#[cfg(test)]
+mod keyed {
+    extern crate std;
+    use std::vec;
+    use std::vec::Vec;
+
+    use super::common::*;
+    use crate::framed::U2Head;
+    use crate::prefix::{FrameCtx, FrameReport, NopPrefix, SeqPrefix};
+    use crate::traits::{NopChecksum, NopTail};
+    use crate::{FramedRx, SlotStats, Tx};
+
+    type KRx<'a, const N: usize> = FramedRx<'a, U2Head, NopChecksum, NopTail, NopPrefix, u8, N>;
+    type SRx<'a> = FramedRx<'a, U2Head, NopChecksum, NopTail, SeqPrefix, u8, 2>;
+    type STx<'a> = Tx<'a, U2Head, NopChecksum, NopTail, SeqPrefix>;
+
+    /// Stage a frame of `key` and collect every message that comes out of it, with its key.
+    fn feed<const N: usize>(rx: &mut KRx<'_, N>, key: u8, frame: &[u8]) -> Vec<(u8, u8, Vec<u8>)> {
+        rx.stage_keyed(key, frame).expect("the frame fits");
+        drain(rx)
+    }
+
+    fn drain<const N: usize>(rx: &mut KRx<'_, N>) -> Vec<(u8, u8, Vec<u8>)> {
+        let mut out = Vec::new();
+        loop {
+            rx.reassemble();
+            let Some((key, kind, message)) = rx.keyed_message() else {
+                return out;
+            };
+            out.push((key, kind, message.to_vec()));
+        }
+    }
+
+    #[test]
+    fn interleaved_senders_assemble_apart() {
+        let mut buf = [0u8; 3 * 8 + 8];
+        let mut rx = KRx::<3>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert!(feed(&mut rx, 2, &[START_6, 10, 11, 12]).is_empty());
+        assert!(feed(&mut rx, 3, &[START_5, 20, 21]).is_empty());
+        assert!(feed(&mut rx, 2, &[CONT_3, 13]).is_empty());
+        assert_eq!(
+            feed(&mut rx, 1, &[END_1, 4, FULL_1, 9]),
+            [(1, 0, vec![1, 2, 3, 4]), (1, 0, vec![9])]
+        );
+        assert_eq!(
+            feed(&mut rx, 3, &[END_3, 22, 23, 24]),
+            [(3, 0, vec![20, 21, 22, 23, 24])]
+        );
+        assert_eq!(
+            feed(&mut rx, 2, &[END_2, 14, 15]),
+            [(2, 0, vec![10, 11, 12, 13, 14, 15])]
+        );
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
+    fn senders_interleaved_frame_by_frame_round_trip() {
+        let messages: [&[u8]; 4] = [
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            &[0x55],
+            &[9, 8, 7, 6, 5],
+            &[],
+        ];
+        let mut tx_bufs = [[0u8; 5]; 3];
+        let mut txs = tx_bufs
+            .each_mut()
+            .map(|b| Tx::<U2Head, NopChecksum, NopTail>::new(b));
+        let mut buf = [0u8; 3 * 16 + 8];
+        let mut rx = KRx::<3>::with_slots(&mut buf, 16);
+        let mut next = [0usize; 3];
+        let mut got: [Vec<Vec<u8>>; 3] = Default::default();
+        while next.iter().any(|&n| n < messages.len()) {
+            for (s, tx) in txs.iter_mut().enumerate() {
+                // each sender starts at another message, so Starts and Ends of different senders interleave
+                if next[s] == messages.len() {
+                    continue;
+                }
+                let message = messages[(next[s] + s) % messages.len()];
+                if tx.write(s as u8, message).expect("the message fits") {
+                    next[s] += 1;
+                }
+                let len = tx.flush();
+                for (key, kind, m) in feed(&mut rx, s as u8 + 1, &tx.buf()[..len]) {
+                    assert_eq!(kind + 1, key, "user kind and key of one sender");
+                    got[s].push(m);
+                }
+            }
+        }
+        for (s, got) in got.iter().enumerate() {
+            let expected: Vec<Vec<u8>> = (0..messages.len())
+                .map(|i| messages[(i + s) % messages.len()].to_vec())
+                .collect();
+            assert_eq!(*got, expected, "sender {s}");
+        }
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
+    fn eviction_takes_the_least_recent_slot_without_a_partial() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert_eq!(feed(&mut rx, 2, &[FULL_1, 7]), [(2, 0, vec![7])]);
+        // key 3 takes key 2's slot: key 1's partial is kept, though heard from longer ago
+        assert_eq!(feed(&mut rx, 3, &[FULL_1, 8]), [(3, 0, vec![8])]);
+        assert_eq!(feed(&mut rx, 1, &[END_1, 4]), [(1, 0, vec![1, 2, 3, 4])]);
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
+    fn eviction_drops_the_least_recent_partial_and_counts_it() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        assert!(feed(&mut rx, 3, &[START_4, 7, 8, 9]).is_empty());
+        assert_eq!(rx.slot_stats().evicted, 1);
+        // key 1 lost its slot: its End starts from Gap and is skipped, key 1 takes key 2's slot then
+        assert!(feed(&mut rx, 1, &[END_1, 10]).is_empty());
+        assert_eq!(rx.slot_stats().evicted, 2);
+        assert_eq!(feed(&mut rx, 3, &[END_1, 11]), [(3, 0, vec![7, 8, 9, 11])]);
+    }
+
+    #[test]
+    fn one_slot_is_taken_over_by_another_key() {
+        let mut buf = [0u8; 16];
+        let mut rx = KRx::<1>::new(&mut buf);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert_eq!(feed(&mut rx, 2, &[FULL_1, 7]), [(2, 0, vec![7])]);
+        assert_eq!(rx.slot_stats().evicted, 1);
+        assert!(feed(&mut rx, 1, &[END_1, 4]).is_empty());
+        // the same key keeps its slot, nothing more is evicted
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert_eq!(feed(&mut rx, 1, &[END_1, 4]), [(1, 0, vec![1, 2, 3, 4])]);
+        assert_eq!(rx.slot_stats().evicted, 1);
+    }
+
+    #[test]
+    fn abort_drops_one_keys_partial() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        assert!(feed(&mut rx, 1, &[START_4, 1, 2, 3]).is_empty());
+        assert!(feed(&mut rx, 2, &[START_4, 4, 5, 6]).is_empty());
+        assert!(rx.abort(1));
+        assert!(!rx.abort(1), "nothing left to abort");
+        assert!(!rx.abort(9), "a key without a slot");
+        assert!(feed(&mut rx, 1, &[END_1, 10]).is_empty());
+        assert_eq!(feed(&mut rx, 2, &[END_1, 7]), [(2, 0, vec![4, 5, 6, 7])]);
+        assert_eq!(
+            rx.slot_stats(),
+            SlotStats {
+                evicted: 0,
+                aborted: 1
+            }
+        );
+    }
+
+    #[test]
+    fn another_key_drops_unprocessed_bytes() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        // a Full whose payload is cut short waits for more bytes of its sender
+        assert!(feed(&mut rx, 1, &[FULL_4, 1, 2]).is_empty());
+        // a frame of another sender drops them instead of reading them as its own
+        assert_eq!(feed(&mut rx, 2, &[FULL_1, 7]), [(2, 0, vec![7])]);
+    }
+
+    #[test]
+    fn commit_staged_keyed_interleaves() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = KRx::<2>::with_slots(&mut buf, 8);
+        for (key, frame) in [
+            (1, &[START_4, 1, 2, 3][..]),
+            (2, &[START_4, 4, 5, 6]),
+            (2, &[END_1, 7]),
+            (1, &[END_1, 8]),
+        ] {
+            rx.staging_buf()[..frame.len()].copy_from_slice(frame);
+            rx.commit_staged_keyed(key, frame.len())
+                .expect("the frame fits");
+            let out = drain(&mut rx);
+            match frame[0] {
+                END_1 => assert_eq!(out.len(), 1, "a message after the End of key {key}"),
+                _ => assert!(out.is_empty()),
+            }
+        }
+        assert_eq!(rx.slot_stats(), SlotStats::default());
+    }
+
+    #[test]
+    fn frame_counter_per_key() {
+        let (mut a_buf, mut b_buf) = ([0u8; 8], [0u8; 8]);
+        let mut a = STx::new(&mut a_buf);
+        let mut b = STx::new(&mut b_buf);
+        b.continue_at(FrameCtx { seq: 9, epoch: 0 });
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx = SRx::with_slots(&mut buf, 8);
+        let frame = |tx: &mut STx<'_>, m: &[u8]| {
+            tx.write(0, m).expect("the message fits");
+            let n = tx.flush();
+            tx.buf()[..n].to_vec()
+        };
+        let (a0, b0, a1, b1) = (
+            frame(&mut a, &[1]),
+            frame(&mut b, &[2]),
+            frame(&mut a, &[3]),
+            frame(&mut b, &[4]),
+        );
+        let _lost = frame(&mut a, &[5]);
+        let a3 = frame(&mut a, &[6]);
+        assert!(matches!(rx.stage_keyed(1, &a0), Ok(FrameReport::Synced(_))));
+        assert!(matches!(
+            rx.stage_keyed(2, &b0),
+            Ok(FrameReport::Synced(FrameCtx { seq: 9, .. }))
+        ));
+        assert_eq!(rx.stage_keyed(1, &a1), Ok(FrameReport::InOrder));
+        assert_eq!(rx.stage_keyed(2, &b1), Ok(FrameReport::InOrder));
+        assert_eq!(rx.stage_keyed(1, &a3), Ok(FrameReport::Gap { lost: 1 }));
+        // another frame of key 2 is a duplicate for key 2 only
+        assert_eq!(rx.stage_keyed(2, &b1), Ok(FrameReport::Duplicate));
+        let stats = rx.prefix_stats();
+        assert_eq!(
+            (stats.frames, stats.lost, stats.duplicate, stats.resynced),
+            (5, 1, 1, 2)
+        );
+        // a third key takes the least recent slot (key 1's): its counter starts over
+        assert!(matches!(rx.stage_keyed(3, &a1), Ok(FrameReport::Synced(_))));
+        assert!(matches!(rx.stage_keyed(1, &a3), Ok(FrameReport::Synced(_))));
+    }
+
+    #[test]
+    fn owned_with_slots() {
+        let mut rx =
+            crate::FramedRxOwned::<U2Head, NopChecksum, NopTail, NopPrefix, u8, 2>::with_slots(
+                8, 8,
+            );
+        rx.stage_keyed(1, &[START_4, 1, 2, 3])
+            .expect("the frame fits");
+        rx.reassemble();
+        rx.stage_keyed(2, &[FULL_1, 7]).expect("the frame fits");
+        rx.reassemble();
+        assert_eq!(rx.keyed_message(), Some((2, 0, &[7][..])));
+        rx.reassemble();
+        assert!(rx.abort(1));
+        assert_eq!(rx.slot_stats().aborted, 1);
     }
 }

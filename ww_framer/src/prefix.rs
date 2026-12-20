@@ -129,6 +129,20 @@ pub struct PrefixStats {
     pub too_short: u32,
 }
 
+impl PrefixStats {
+    /// Add `other`'s counters to these, e.g. to sum the senders of a [FramedRx](crate::FramedRx).
+    pub fn add(&mut self, other: &PrefixStats) {
+        self.frames = self.frames.wrapping_add(other.frames);
+        self.lost = self.lost.wrapping_add(other.lost);
+        self.duplicate = self.duplicate.wrapping_add(other.duplicate);
+        self.late = self.late.wrapping_add(other.late);
+        self.stale_epoch = self.stale_epoch.wrapping_add(other.stale_epoch);
+        self.new_epoch = self.new_epoch.wrapping_add(other.new_epoch);
+        self.resynced = self.resynced.wrapping_add(other.resynced);
+        self.too_short = self.too_short.wrapping_add(other.too_short);
+    }
+}
+
 /// A per-frame prefix, see the [module docs](self).
 pub trait FramePrefix {
     /// Bytes written at the start of every frame, at most [MAX_PREFIX_LEN].

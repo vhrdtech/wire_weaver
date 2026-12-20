@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- A sender key needs no `Default`: `FrameReader::commit_staged` is gone, `FramedRxState::current_key` returns an `Option` (TR-28).
 - `FrameWriter` gains `frame_ctx` and `continue_at`, `FrameReader` gains `restart`; implementations add them (TR-28).
 - `FrameReader` gains `type Key`, `commit_staged_keyed`, `keyed_message` and `slot_stats`; implementations add them (TR-26).
 - `FramedRx::new` is one-slot only; `FramedRxState` takes the key and slot count; `PrefixState` is gone (TR-26).

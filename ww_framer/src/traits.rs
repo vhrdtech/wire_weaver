@@ -265,9 +265,6 @@ pub trait FrameReader {
     /// See [FramedRx::staging_buf](crate::FramedRx::staging_buf).
     fn staging_buf(&mut self) -> &mut [u8];
 
-    /// See [FramedRx::commit_staged](crate::FramedRx::commit_staged).
-    fn commit_staged(&mut self, len: usize) -> Result<FrameReport, ()>;
-
     /// See [FramedRx::commit_staged_keyed](crate::FramedRx::commit_staged_keyed).
     fn commit_staged_keyed(&mut self, key: Self::Key, len: usize) -> Result<FrameReport, ()>;
 

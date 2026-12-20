@@ -9,6 +9,7 @@
 ### Breaking
 
 - `MessageTx`, `MessageRx` and `PacketSink` gain a sender `Key`; `Server::handle` returns a `SessionEvent`, `link()` a `LinkTable` (TR-28).
+- `PacketSource::Key` no longer needs `Default`, so a socket address can be the key (TR-28).
 - `mount::Outbox` replies take a `Route`; a mount slot answers each request on its caller's connection (TR-28).
 - `PacketSource` has a `Key` type, and `read_packet` returns `(len, key)`: single-sender media use `()` (TR-26).
 

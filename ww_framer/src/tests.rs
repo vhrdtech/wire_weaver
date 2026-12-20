@@ -780,7 +780,7 @@ mod owned {
     }
 
     fn receive(
-        rx: &mut impl FrameReader<UserKind = u8>,
+        rx: &mut impl FrameReader<UserKind = u8, Key = ()>,
         frames: &[Vec<u8>],
     ) -> (Vec<FrameReport>, Vec<(u8, Vec<u8>)>) {
         let mut reports = Vec::new();
@@ -788,7 +788,7 @@ mod owned {
         for frame in frames {
             assert!(rx.free() >= frame.len(), "room for a frame");
             rx.staging_buf()[..frame.len()].copy_from_slice(frame);
-            reports.push(rx.commit_staged(frame.len()).unwrap());
+            reports.push(rx.commit_staged_keyed((), frame.len()).unwrap());
             loop {
                 rx.reassemble();
                 match rx.message() {
@@ -1072,6 +1072,31 @@ mod keyed {
         // a third key takes the least recent slot (key 1's): its counter starts over
         assert!(matches!(rx.stage_keyed(3, &a1), Ok(FrameReport::Synced(_))));
         assert!(matches!(rx.stage_keyed(1, &a3), Ok(FrameReport::Synced(_))));
+    }
+
+    /// A sender's address, as a socket gives it: no value stands for "no sender".
+    #[derive(Copy, Clone, Debug, PartialEq)]
+    struct Addr(u8);
+
+    #[test]
+    fn keys_need_no_default() {
+        let mut buf = [0u8; 2 * 8 + 8];
+        let mut rx =
+            FramedRx::<U2Head, NopChecksum, NopTail, NopPrefix, Addr, 2>::with_slots(&mut buf, 8);
+        rx.reassemble();
+        assert!(rx.keyed_message().is_none(), "no sender before a frame");
+        rx.stage_keyed(Addr(0), &[START_4, 1, 2, 3])
+            .expect("the frame fits");
+        rx.reassemble();
+        rx.stage_keyed(Addr(1), &[FULL_1, 7])
+            .expect("the frame fits");
+        rx.reassemble();
+        assert_eq!(rx.keyed_message(), Some((Addr(1), 0, &[7][..])));
+        rx.stage_keyed(Addr(0), &[END_1, 4])
+            .expect("the frame fits");
+        rx.reassemble();
+        assert_eq!(rx.keyed_message(), Some((Addr(0), 0, &[1, 2, 3, 4][..])));
+        assert_eq!(rx.slot_stats(), SlotStats::default());
     }
 
     #[test]

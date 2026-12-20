@@ -132,7 +132,7 @@ pub trait PacketSource {
     /// The sender of a packet on a medium several senders share (CAN: source id and priority class), `()` on a
     /// medium with one sender. The framer reassembles each sender's messages apart, see
     /// [ww_framer::FramedRx#senders].
-    type Key: Copy + PartialEq + Default;
+    type Key: Copy + PartialEq;
 
     /// Largest packet that can be received.
     fn max_packet_len(&self) -> usize;

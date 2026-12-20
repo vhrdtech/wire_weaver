@@ -6,6 +6,10 @@
 
 - A README and a comment on the `defmt` feature.
 
+### Features
+
+- `FramingRx` and `FramingRxOwned` take a sender key `K` and a slot count `N`, defaults `()` and 1 (TR-26).
+
 ### Breaking
 
 - Appended (SRV-47, EVO-84), wire-compatible: `DeviceInfo::request_context` (`#[default = false]`: the device reads request contexts and `Cancel`) and `LinkSetup::host_model_wire` (`#[default = None]`: the host's `ww_client_server` wire version, which error kinds it reads). Older bytes read as the defaults; encoding a `LinkSetup` without the field now writes its flag. Struct literals add the fields.

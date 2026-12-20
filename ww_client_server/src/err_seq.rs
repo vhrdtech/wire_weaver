@@ -215,7 +215,7 @@ pub const AT_FULL: u32 = 72;
 /// A timed request longer than a slot of the device's queue. Answered with
 /// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const AT_TOO_LONG: u32 = 73;
-/// A timed request in a timed request, or one whose kind doesn't decode. Answered with
+/// A timed request of a kind that can't wait, such as a stream's open, or that doesn't decode. Answered with
 /// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const AT_KIND: u32 = 74;
 /// A commit (API-66) of a path with no staged property at or under it. Answered with

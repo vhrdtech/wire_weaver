@@ -41,6 +41,9 @@ pub fn encode_in_format(bundle: &ApiBundleOwned, format: &VersionTriplet) -> Res
     if bundle.short_name.is_some() {
         bail!("a bundle of model format before 0.8.0 has no short name");
     }
+    if bundle.bus.is_some() {
+        bail!("a bundle of model format before 0.8.0 has no bus API");
+    }
     ApiBundleV0_7Owned {
         magic: bundle.magic,
         ww_self_version: bundle.ww_self_version,

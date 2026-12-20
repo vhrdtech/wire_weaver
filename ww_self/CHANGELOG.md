@@ -38,6 +38,7 @@
 
 ### Breaking
 
+- `ApiBundle::bus` (`BusApi`, `BusGroup`, `BusSyncPoint`, `BusStagedItem`): a Chorus bus API; initializers set it `None`; model format 0.15.0 (CBUS-1).
 - Model format 0.14.0: `ApiBundle` gains `short_name`, the device's short product name (API-81).
 - Model 0.13.0: `Type::EnumSet` and `Value::EnumSet`, a set's mask; `enum_set` names its variants (INT-27).
 - Model 0.12.0: `Type::Char` and `Value::Char`, `char` in the model; exhaustive matches need the arms (INT-26).

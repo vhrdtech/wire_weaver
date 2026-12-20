@@ -1,4 +1,4 @@
-ww_self model format 0.14.0
+ww_self model format 0.15.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -101,6 +101,14 @@ ApiBundleOwned: Struct(
             name: "short_name",
             value: Option(
                 Str,
+            ),
+        },
+        Named {
+            name: "bus",
+            value: Option(
+                TypeName(
+                    "BusApiOwned",
+                ),
             ),
         },
     ],
@@ -608,6 +616,84 @@ BridgeDefOwned: Struct(
             name: "factor",
             value: TypeName(
                 "MagnitudeParts",
+            ),
+        },
+    ],
+)
+BusApiOwned: Struct(
+    [
+        Named {
+            name: "groups",
+            value: Seq(
+                TypeName(
+                    "BusGroupOwned",
+                ),
+            ),
+        },
+        Named {
+            name: "sync_points",
+            value: Seq(
+                TypeName(
+                    "BusSyncPointOwned",
+                ),
+            ),
+        },
+    ],
+)
+BusGroupOwned: Struct(
+    [
+        Named {
+            name: "ident",
+            value: Str,
+        },
+        Named {
+            name: "docs",
+            value: Str,
+        },
+        Named {
+            name: "role",
+            value: U32,
+        },
+        Named {
+            name: "count",
+            value: U32,
+        },
+        Named {
+            name: "members",
+            value: U32,
+        },
+    ],
+)
+BusStagedItemOwned: Struct(
+    [
+        Named {
+            name: "role",
+            value: U32,
+        },
+        Named {
+            name: "path",
+            value: Seq(
+                U32,
+            ),
+        },
+    ],
+)
+BusSyncPointOwned: Struct(
+    [
+        Named {
+            name: "ident",
+            value: Str,
+        },
+        Named {
+            name: "docs",
+            value: Str,
+        },
+        Named {
+            name: "staged",
+            value: Seq(
+                TypeName(
+                    "BusStagedItemOwned",
+                ),
             ),
         },
     ],

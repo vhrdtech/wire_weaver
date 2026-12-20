@@ -605,6 +605,7 @@ fn load_inner(
         moved_types: None,
         detail,
         short_name,
+        bus: None,
     };
     ww_self::units::check_marker_ids(&bundle)?;
     Ok(bundle)
@@ -1181,6 +1182,7 @@ impl ApiBundleScratch {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         }
     }
 

@@ -73,6 +73,7 @@ fn bundle(root: ApiLevelOwned, traits: Vec<ApiLevelLocationOwned>) -> ApiBundleO
         moved_types: None,
         detail: None,
         short_name: None,
+        bus: None,
     }
 }
 
@@ -404,6 +405,7 @@ fn a_model_in_memory_walks_as_its_bytes() {
         moved_types: None,
         detail: None,
         short_name: None,
+        bus: None,
     };
     let player = full("player_api", 3, "Player");
     assert_eq!(look(&bundle, &player, 4), Look::Found(vec![3]));

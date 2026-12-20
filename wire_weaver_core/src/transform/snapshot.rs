@@ -325,6 +325,7 @@ fn snapshot_bundle(
         moved_types: (!moved_types.is_empty()).then_some(moved_types),
         detail,
         short_name,
+        bus: None,
     };
     let notes = SourceNotes {
         hints,

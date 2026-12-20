@@ -656,6 +656,7 @@ mod tests {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         }
     }
 

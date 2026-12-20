@@ -169,6 +169,7 @@ impl Gen<'_> {
             moved_types: None,
             detail: None,
             short_name: None,
+            bus: None,
         }
     }
 

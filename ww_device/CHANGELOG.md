@@ -23,7 +23,7 @@
 - `Server::with_sessions`: one server for several hosts; replies go only to the caller's session, events to all (TR-28).
 - `SessionKey` turns a medium's sender key into the request's `Peer`; `DownReason::Evicted` marks a session taken over (TR-28).
 - `SocketSource`, `SocketSink`: a whole UDP socket keyed by sender address; `RxBuffer` and `UdpBuffers` take a host count (TR-28).
-- `Server::with_timed`, also on `blocking::Server`: a const-size queue runs requests at a shared time (feature `timed`, API-66).
+- `Server::with_timed`, also on `blocking::Server`: a const-size queue runs requests at a shared time, replying to their session (feature `timed`, API-66).
 - `FramedRx::with_slots` reassembles each sender's messages in its own slot; `slot_stats` counts evictions (TR-26).
 - `mount::Forwarding`, `ModuleSlot::start_forward`, `start_forward_blocking`, `answer`: use the slot before returning its answer (SRV-66).
 - `mount::Outbox::with_queue`: runs a closure with the slot's `BlockingEventQueue`, for the module's `process_bytes` (SRV-66).

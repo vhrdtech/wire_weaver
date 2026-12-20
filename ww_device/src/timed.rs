@@ -8,6 +8,9 @@ use wire_weaver::ConnectionId;
 
 /// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
 pub trait TimedRequests: sealed::Sealed {
+    /// Whether requests can wait at all: without, a server leaves out the code that runs them.
+    const QUEUES: bool;
+
     /// Looks at a request that arrived on `connection`. `None`: the dispatcher's, to serve now. Else it is taken care
     /// of, and this is its answer, empty when none is expected or [next](Self::next) hands it out right away.
     fn arrived<'s>(
@@ -16,6 +19,9 @@ pub trait TimedRequests: sealed::Sealed {
         connection: ConnectionId,
         scratch: &'s mut [u8],
     ) -> Option<&'s [u8]>;
+
+    /// Whether [next](Self::next) has one: a request whose time came, or one to drop.
+    fn due(&self) -> bool;
 
     /// The next one whose time came.
     fn next<'q, 's>(&'q mut self, scratch: &'s mut [u8]) -> Option<Next<'q, 's>>;
@@ -54,6 +60,8 @@ pub enum Next<'q, 's> {
 pub struct NoTimed;
 
 impl TimedRequests for NoTimed {
+    const QUEUES: bool = false;
+
     #[inline(always)]
     fn arrived<'s>(
         &mut self,
@@ -62,6 +70,11 @@ impl TimedRequests for NoTimed {
         _scratch: &'s mut [u8],
     ) -> Option<&'s [u8]> {
         None
+    }
+
+    #[inline(always)]
+    fn due(&self) -> bool {
+        false
     }
 
     #[inline(always)]
@@ -119,6 +132,9 @@ mod queue {
     impl<F: Fn() -> SharedTime, const SLOTS: usize, const BYTES: usize> TimedRequests
         for Timed<'_, F, SLOTS, BYTES>
     {
+        const QUEUES: bool = true;
+
+        #[inline(never)]
         fn arrived<'s>(
             &mut self,
             request: &[u8],
@@ -135,6 +151,14 @@ mod queue {
                     Some(answer(refusal.ser_event(scratch, &waiting)))
                 }
             }
+        }
+
+        fn due(&self) -> bool {
+            !self.queue.is_empty()
+                && self
+                    .queue
+                    .sleep((self.shared)())
+                    .is_some_and(|left| left.get() == 0)
         }
 
         fn next<'q, 's>(&'q mut self, scratch: &'s mut [u8]) -> Option<Next<'q, 's>> {

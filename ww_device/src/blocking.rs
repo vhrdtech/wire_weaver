@@ -222,13 +222,12 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
                 sink: &mut self.sink,
                 now,
             };
+            let arrived = ctx.receive(kind, message, &mut self.timed, self.scratch);
             let scratch = Scratch {
                 reply: self.scratch,
                 event: self.event_scratch,
             };
-            let timed = &mut self.timed;
-            ctx.on_message(kind, message, timed, backend, self.medium, scratch);
-            self.run_timed(now, backend);
+            ctx.dispatch(arrived, &mut self.timed, backend, self.medium, scratch);
             event = self.finish(now).or(event);
         }
         event
@@ -249,13 +248,12 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
             sink: &mut self.sink,
             now,
         };
+        let arrived = ctx.receive(kind, message, &mut self.timed, self.scratch);
         let scratch = Scratch {
             reply: self.scratch,
             event: self.event_scratch,
         };
-        let timed = &mut self.timed;
-        ctx.on_message(kind, message, timed, backend, self.medium, scratch);
-        self.run_timed(now, backend);
+        ctx.dispatch(arrived, &mut self.timed, backend, self.medium, scratch);
         self.finish(now)
     }
 
@@ -273,15 +271,8 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
         now: Instant,
         backend: &mut B,
     ) -> Option<LinkEvent> {
-        self.run_timed(now, backend);
-        self.finish(now)
-    }
-
-    fn run_timed<B: WireWeaverApiBackend<Medium = M>>(&mut self, now: Instant, backend: &mut B) {
-        while self.link.is_up() {
-            let Some(next) = self.timed.next(self.scratch) else {
-                break;
-            };
+        // the dispatcher's frame only when it has work
+        if self.timed.due() {
             let mut ctx = Ctx {
                 link: &mut self.link,
                 tx: &mut self.tx,
@@ -289,20 +280,13 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
                 sink: &mut self.sink,
                 now,
             };
-            match next {
-                // the link's only session changed since: the queue was cleared then, so this is not reached
-                Next::Answer(connection, _) | Next::Run(connection, _)
-                    if connection != ctx.link.connection() => {}
-                Next::Answer(_, answer) => ctx.answer(Priority::NORMAL, answer),
-                Next::Run(_, request) => {
-                    let scratch = Scratch {
-                        reply: self.scratch,
-                        event: self.event_scratch,
-                    };
-                    ctx.serve(request, backend, self.medium, scratch);
-                }
-            }
+            let scratch = Scratch {
+                reply: self.scratch,
+                event: self.event_scratch,
+            };
+            ctx.dispatch(None, &mut self.timed, backend, self.medium, scratch);
         }
+        self.finish(now)
     }
 
     /// When [Self::poll_timed] needs to be called next, None while no request waits for its time.
@@ -395,36 +379,77 @@ struct Ctx<'s, 'a, P: PacketSink> {
 }
 
 impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
-    fn on_message<B: WireWeaverApiBackend>(
+    /// Takes a message to the link, and returns the request in it that is to be served now: not one that waits for
+    /// its time (API-66), which is answered here.
+    fn receive<'m>(
         &mut self,
         kind: u8,
-        message: &[u8],
+        message: &'m [u8],
         timed: &mut impl TimedRequests,
-        backend: &mut B,
-        medium: B::Medium,
-        scratch: Scratch<'_>,
-    ) {
+        scratch: &mut [u8],
+    ) -> Option<&'m [u8]> {
         match self.link.handle_message(self.now, kind, message) {
             Some(Received::Data(request)) => {
-                match timed.arrived(request, self.link.connection(), scratch.reply) {
-                    None => self.serve(request, backend, medium, scratch),
+                match timed.arrived(request, self.link.connection(), scratch) {
+                    None => return Some(request),
                     // a request's answer from the queue goes out as its reply would (CLT-50)
                     Some(answer) => self.answer(crate::request_priority(request), answer),
                 }
             }
             Some(Received::Loopback { repeat, seq, data }) => {
                 for seq in crate::loopback_seqs(repeat, seq) {
-                    let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch.reply)
-                    else {
-                        return;
+                    let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
+                        break;
                     };
                     if self.write_message(kind, Priority::NORMAL, bytes).is_err() {
-                        return;
+                        break;
                     }
                     self.link.on_data_written(self.now);
                 }
             }
             None => {}
+        }
+        None
+    }
+
+    /// Serves the request that `arrived`, then the ones whose shared time came. The one call of [Self::serve] lets
+    /// it be inlined: the dispatcher's frame is then the only big one on the stack (API-66).
+    fn dispatch<B: WireWeaverApiBackend, Q: TimedRequests>(
+        &mut self,
+        mut arrived: Option<&[u8]>,
+        timed: &mut Q,
+        backend: &mut B,
+        medium: B::Medium,
+        scratch: Scratch<'_>,
+    ) {
+        loop {
+            let request = match arrived.take() {
+                // without a queue nothing more: the one call of `serve` stays, not a loop around it
+                Some(request) if !Q::QUEUES => {
+                    return self.serve(request, backend, medium, scratch);
+                }
+                Some(request) => request,
+                None if !self.link.is_up() => break,
+                None => match timed.next(scratch.reply) {
+                    None => break,
+                    // the link's only session changed since: the queue was cleared then, so this is not reached
+                    Some(Next::Answer(connection, _) | Next::Run(connection, _))
+                        if connection != self.link.connection() =>
+                    {
+                        continue;
+                    }
+                    Some(Next::Answer(_, answer)) => {
+                        self.answer(Priority::NORMAL, answer);
+                        continue;
+                    }
+                    Some(Next::Run(_, request)) => request,
+                },
+            };
+            let scratch = Scratch {
+                reply: &mut *scratch.reply,
+                event: &mut *scratch.event,
+            };
+            self.serve(request, backend, medium, scratch);
         }
     }
 

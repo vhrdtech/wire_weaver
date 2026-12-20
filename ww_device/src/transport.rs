@@ -7,6 +7,7 @@
 use core::future::Future;
 use core::marker::PhantomData;
 
+use crate::SessionKey;
 use wire_weaver::Priority;
 use ww_framer::SlotStats;
 use ww_framer::prefix::FrameCtx;
@@ -147,6 +148,35 @@ pub trait PacketSink {
     }
 }
 
+/// The sender of a frame as a [PacketSource] tells it: the key its messages are reassembled by, and the session of
+/// the host it belongs to. They are the same on most media; on CAN the framer keeps a slot per source and priority
+/// class (`ww_link::can::CanSender`), and the session is the source node.
+pub trait FrameKey: Copy + PartialEq {
+    /// The [MessageRx::Key] of the sender's session.
+    type Session: Copy + PartialEq;
+
+    fn session(self) -> Self::Session;
+}
+
+impl<K: SessionKey> FrameKey for K {
+    type Session = K;
+
+    #[inline(always)]
+    fn session(self) -> K {
+        self
+    }
+}
+
+/// A CAN sender's messages are reassembled per priority class, its session is its node.
+impl FrameKey for ww_link::can::CanSender {
+    type Session = ww_link::can::CanNodeId;
+
+    #[inline(always)]
+    fn session(self) -> Self::Session {
+        self.source
+    }
+}
+
 /// A frame [PacketSource::read_frame] read into its buffer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -157,6 +187,9 @@ pub struct ReceivedFrame<K, O> {
     pub key: K,
     /// The framer head's bits it carried out of band, see [FrameMeta::out_of_band].
     pub out_of_band: O,
+    /// Frames of the sender were lost before this one, as the medium sees it (a CAN transfer count): the framer
+    /// drops the sender's split message before it takes this frame.
+    pub gap: bool,
 }
 
 /// The [ReceivedFrame] of a [PacketSource].
@@ -180,8 +213,8 @@ pub trait PacketSource {
     type Framing: Framing;
     /// The sender of a packet on a medium several senders share (CAN: source id and priority class), `()` on a
     /// medium with one sender. The framer reassembles each sender's messages apart, see
-    /// [ww_framer::FramedRx#senders].
-    type Key: Copy + PartialEq;
+    /// [ww_framer::FramedRx#senders]; [FrameKey::session] is the host it belongs to.
+    type Key: FrameKey;
 
     /// Largest packet that can be received.
     fn max_packet_len(&self) -> usize;
@@ -207,6 +240,7 @@ pub trait PacketSource {
                 len,
                 key,
                 out_of_band: Default::default(),
+                gap: false,
             })
         }
     }
@@ -426,10 +460,13 @@ pub struct FramedRx<
     /// A message is ready and not consumed yet
     ready: bool,
     /// The ready message is a hello found outside the framer ([Framing::find_hello]): its sender and payload
-    hello: Option<(P::Key, [u8; HELLO_LEN])>,
+    hello: Option<(SessionOf<P>, [u8; HELLO_LEN])>,
     tap: T,
     _buf: PhantomData<&'a mut [u8]>,
 }
+
+/// The session key of a [PacketSource]'s senders, see [FrameKey].
+pub type SessionOf<P> = <<P as PacketSource>::Key as FrameKey>::Session;
 
 /// [FramedRx] with an assembly buffer of its own.
 #[cfg(feature = "std")]
@@ -564,7 +601,7 @@ impl<
 > MessageRx for FramedRx<'_, P, T, F>
 {
     type Error = RxError<P::Error>;
-    type Key = P::Key;
+    type Key = SessionOf<P>;
 
     async fn wait_message(&mut self) -> Result<(), Self::Error> {
         loop {
@@ -594,6 +631,7 @@ impl<
                 len,
                 key,
                 out_of_band,
+                gap,
             } = self
                 .source
                 .read_frame(buf)
@@ -611,19 +649,25 @@ impl<
                 if self.tap.wants_messages() {
                     self.tap.message(Dir::Rx, Kind::Hello as u8, &payload);
                 }
-                self.hello = Some((key, payload));
+                self.hello = Some((key.session(), payload));
                 self.ready = true;
                 return Ok(());
+            }
+            if gap {
+                self.framer.abort(key);
             }
             // cannot fail, buf was taken from the free area
             _ = self.framer.commit_staged_with(key, out_of_band, len);
         }
     }
 
-    fn message(&self) -> Option<(P::Key, u8, &[u8])> {
+    fn message(&self) -> Option<(SessionOf<P>, u8, &[u8])> {
         match (&self.hello, self.ready) {
             (Some((key, hello)), true) => Some((*key, Kind::Hello as u8, hello)),
-            (None, true) => self.framer.keyed_message(),
+            (None, true) => self
+                .framer
+                .keyed_message()
+                .map(|(key, kind, message)| (key.session(), kind, message)),
             _ => None,
         }
     }

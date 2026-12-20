@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `PacketSource::Key` is a `FrameKey`, `ReceivedFrame` gains `gap`, `DatagramSocket::Addr` is a `SessionKey` (TR-6).
 - `MessageTx::write_message(kind, priority, message)`: implementations add the `Priority` parameter; control messages use `CONTROL_PRIORITY` (TR-27).
 - `MessageTx`, `MessageRx` and `PacketSink` gain a sender `Key`; `Server::handle` returns a `SessionEvent`, `link()` a `LinkTable` (TR-28).
 - `PacketSource::Key` no longer needs `Default`, so a socket address can be the key (TR-28).
@@ -17,6 +18,7 @@
 
 ### Features
 
+- `can` module: `CanSink` and `CanSource` over a driver's `CanTx` and `CanRx` halves, hosts told apart by node id (TR-6).
 - `PacketSink::write_frame` gets each frame's head bits and priority (`FrameMeta`), with `USES_PRIORITY` for CAN (TR-27).
 - `PacketSource::read_frame` (`ReceivedFrame`) and blocking `Server::on_frame` take a frame's out-of-band head bits (TR-27).
 - `LinkTable`: a link session per sender with its own pings and timeout; `DeviceLink` is its one-session form (TR-28).

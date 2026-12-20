@@ -974,6 +974,11 @@ where
     }
 
     #[inline(always)]
+    fn abort(&mut self, key: K) -> bool {
+        FramedRx::abort(self, key)
+    }
+
+    #[inline(always)]
     fn prefix_stats(&self) -> PrefixStats {
         FramedRx::prefix_stats(self)
     }

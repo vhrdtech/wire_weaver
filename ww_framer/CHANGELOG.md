@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `FrameReader` gains `abort`, for a medium adapter that sees a lost frame (TR-6).
 - `Head` gains `type OutOfBand`; `write` returns it, `read` takes it and returns a `HeadLen` (TR-27).
 - `FrameWriter` gains `flush_frame` and `FrameReader` `commit_staged_with`; `FramedRxState` and `TxState` take the out-of-band type (TR-27).
 - A sender key needs no `Default`: `FrameReader::commit_staged` is gone, `FramedRxState::current_key` returns an `Option` (TR-28).

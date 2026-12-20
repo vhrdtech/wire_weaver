@@ -8,6 +8,7 @@
 
 ### Features
 
+- `CanNodeId`, `RxCounts`, `TxCounts`, `CanReceiver`, `CanTransmitter` and `CanStats`: the bus link's counts and filtering on CAN (TR-6).
 - `FramingRx` and `FramingRxOwned` take a sender key `K` and a slot count `N`, defaults `()` and 1 (TR-26).
 - `Hello::role_of` reads a hello's role from its magic and role bytes alone (TR-28).
 - `CanFraming` (classic CAN, one piece per frame, its head in the identifier) and the `CanId` identifier codec (TR-27).

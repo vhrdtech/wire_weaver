@@ -331,6 +331,9 @@ pub trait FrameReader {
     /// See [FramedRx::restart](crate::FramedRx::restart).
     fn restart(&mut self, key: Self::Key);
 
+    /// See [FramedRx::abort](crate::FramedRx::abort).
+    fn abort(&mut self, key: Self::Key) -> bool;
+
     /// See [FramedRx::prefix_stats](crate::FramedRx::prefix_stats).
     fn prefix_stats(&self) -> PrefixStats;
 

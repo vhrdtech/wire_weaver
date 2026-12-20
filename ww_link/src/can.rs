@@ -18,11 +18,15 @@
 //! A bxCAN controller in priority mode (TXFP = 0) sends its mailboxes lowest ID first, so the frames of a split
 //! message overtake each other where the count wraps from 63 to 0: a driver for it sends in request order (TXFP = 1).
 //! `ww_can_sim`'s `priority_order_breaks_a_message_where_the_count_wraps` shows the reordering.
+//!
+//! Both ends of a link, node and host, keep the same state: a [CanTransmitter] stamps each frame's count, a
+//! [CanReceiver] keeps the frames to its node, drops repeats and finds gaps with a count table ([RxCounts]), and
+//! counts what it drops ([CanStats]).
 
 use ww_framer::can::{CanHead, CanHeadBits};
 use ww_framer::crc::{Crc16Usb, CrcChecksum};
 use ww_framer::prefix::NopPrefix;
-use ww_framer::traits::NopTail;
+use ww_framer::traits::{MessageKind, NopTail};
 
 use crate::Framing;
 use wire_weaver::Priority;
@@ -106,10 +110,306 @@ impl CanId {
     }
 }
 
+/// The first node id: 0 is reserved.
+pub const FIRST_NODE: u8 = 0x01;
+/// The last node id: 0x40..=0x5F are reserved.
+pub const LAST_NODE: u8 = 0x3F;
+/// The first anonymous source, the pseudo-id of a node without a node id; they go up to 0x7F.
+pub const FIRST_ANONYMOUS: u8 = 0x60;
+/// Priority levels the identifier carries.
+pub const PRIORITY_LEVELS: usize = 8;
+
+/// A node's id on a CAN bus, [FIRST_NODE]..=[LAST_NODE]: the source of its frames and the destination of frames to
+/// it alone. A host has one too.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanNodeId(u8);
+
+impl CanNodeId {
+    /// None outside [FIRST_NODE]..=[LAST_NODE].
+    pub const fn new(id: u8) -> Option<Self> {
+        if id >= FIRST_NODE && id <= LAST_NODE {
+            Some(CanNodeId(id))
+        } else {
+            None
+        }
+    }
+
+    /// The 7-bit address.
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+/// The class of `priority` among `LEVELS` classes of neighbouring levels, and the place of its level in the class.
+/// Classes split the 8 levels evenly, the lowest levels in class 0: `LEVELS = 8` is one level per class, `LEVELS = 3`
+/// gives the classes 0..=2, 3..=5 and 6..=7.
+pub const fn priority_class<const LEVELS: usize>(priority: Priority) -> (u8, u8) {
+    let level = priority.level() as usize;
+    let class = level * LEVELS / PRIORITY_LEVELS;
+    let first = (class * PRIORITY_LEVELS).div_ceil(LEVELS);
+    (class as u8, (level - first) as u8)
+}
+
+/// The transfer counts of a sender, one per priority level: each frame takes the next count of its level, whatever
+/// its destination.
+#[derive(Clone, Debug, Default)]
+pub struct TxCounts([u8; PRIORITY_LEVELS]);
+
+impl TxCounts {
+    pub const fn new() -> Self {
+        TxCounts([0; PRIORITY_LEVELS])
+    }
+
+    /// The count of the next frame of `priority`.
+    pub fn next(&mut self, priority: Priority) -> u8 {
+        let count = &mut self.0[usize::from(priority.level())];
+        let this = *count;
+        *count = (this + 1) & COUNT_MASK as u8;
+        this
+    }
+}
+
+/// The sender of a frame as a receiver reassembles its messages: its source and the class of its priority (see
+/// [priority_class]). A sender sends its messages whole, so a class never holds two split messages at once.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanSender {
+    /// The source node.
+    pub source: CanNodeId,
+    pub class: u8,
+}
+
+/// What a receiver makes of a frame's transfer count, see [RxCounts::check].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Sequence {
+    /// The count after the last one of the sender's level, or the sender's first frame.
+    Next,
+    /// The same count and level as the last frame: CAN's double reception, the frame is dropped.
+    Duplicate,
+    /// Frames are missing before this one: sent to other nodes, or lost. A split message being assembled for the
+    /// sender's class is incomplete.
+    Gap,
+    /// The sender's class went on with another level than its last frame's, whose count says nothing about this
+    /// one's. A sender sends its messages whole, so this frame starts a message unless frames were lost.
+    Switched,
+}
+
+/// An [RxCounts] entry of a class no frame came in yet: its level offset 3 is past the largest (2).
+const UNHEARD: u8 = 0xFF;
+
+/// The last transfer count heard per source and priority class, a byte each: `SOURCES` sources from address 0
+/// (64 covers every node id) and `LEVELS` classes (3..=8, see [priority_class]). A host keeps 64 x 8 (512 B), a node
+/// that only talks to a few hosts fewer.
+///
+/// Counts run per level and the entry keeps the level's place in its class beside the count, so frames of two
+/// levels of one class are never taken for duplicates. A count that matches after exactly 64 frames to other
+/// destinations is taken for one; a request it loses is answered by the caller's timeout.
+#[derive(Clone, Debug)]
+pub struct RxCounts<const SOURCES: usize, const LEVELS: usize> {
+    last: [[u8; LEVELS]; SOURCES],
+}
+
+impl<const SOURCES: usize, const LEVELS: usize> Default for RxCounts<SOURCES, LEVELS> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<const SOURCES: usize, const LEVELS: usize> RxCounts<SOURCES, LEVELS> {
+    pub const fn new() -> Self {
+        const {
+            assert!(
+                LEVELS >= 3 && LEVELS <= PRIORITY_LEVELS,
+                "a class holds at most 3 levels, so that a level's offset fits 2 bits"
+            );
+            assert!(SOURCES <= 128, "a source address is 7 bits");
+        };
+        RxCounts {
+            last: [[UNHEARD; LEVELS]; SOURCES],
+        }
+    }
+
+    /// Takes in the count of a frame of `source` and `priority`; None for a source past the table.
+    pub fn check(&mut self, source: u8, priority: Priority, count: u8) -> Option<Sequence> {
+        let (class, offset) = priority_class::<LEVELS>(priority);
+        let entry = self
+            .last
+            .get_mut(usize::from(source))?
+            .get_mut(usize::from(class))?;
+        let heard = offset << 6 | (count & COUNT_MASK as u8);
+        let sequence = if *entry == UNHEARD {
+            Sequence::Next
+        } else if *entry == heard {
+            Sequence::Duplicate
+        } else if *entry >> 6 != offset {
+            Sequence::Switched
+        } else if (*entry + 1) & COUNT_MASK as u8 == heard & COUNT_MASK as u8 {
+            Sequence::Next
+        } else {
+            Sequence::Gap
+        };
+        *entry = heard;
+        Some(sequence)
+    }
+}
+
+/// What a bus link receiver counted, see [CanReceiver]. Wrap around at `u32::MAX`.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanStats {
+    /// Frames the controller lost to a full receive FIFO (M_CAN `RF0L`, bxCAN `FOVR`), as its driver reports them.
+    pub rx_lost: u32,
+    /// Frames dropped as repeats ([Sequence::Duplicate]).
+    pub duplicates: u32,
+    /// Frames after a gap in their sender's counts ([Sequence::Gap]): frames to other destinations, or lost ones.
+    pub gaps: u32,
+    /// Frames of other protocols: a standard identifier, bit 23 clear (Cyphal), a packed or too long frame.
+    pub foreign: u32,
+    /// Frames of the bus link for another destination, from a source that is no node id, or from this node itself.
+    pub not_for_us: u32,
+}
+
+/// A frame of the bus link for this receiver, see [CanReceiver::receive].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Delivery {
+    pub sender: CanSender,
+    /// The framer head's bits, for the framer with the frame.
+    pub head: CanHeadBits,
+    /// Frames of the sender's class are missing before this one: the framer drops the class's split message
+    /// (`abort`) before it takes this frame.
+    pub gap: bool,
+}
+
+/// The receiving end of the bus link on CAN, the same on a node and on a host: keeps the frames for this node,
+/// checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
+#[derive(Clone, Debug)]
+pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize> {
+    own: CanNodeId,
+    counts: RxCounts<SOURCES, LEVELS>,
+    stats: CanStats,
+}
+
+impl<const SOURCES: usize, const LEVELS: usize> CanReceiver<SOURCES, LEVELS> {
+    /// A receiver for node `own`: it takes frames to `own` and to [ALL].
+    pub const fn new(own: CanNodeId) -> Self {
+        CanReceiver {
+            own,
+            counts: RxCounts::new(),
+            stats: CanStats {
+                rx_lost: 0,
+                duplicates: 0,
+                gaps: 0,
+                foreign: 0,
+                not_for_us: 0,
+            },
+        }
+    }
+
+    /// The node it receives for.
+    pub fn own(&self) -> CanNodeId {
+        self.own
+    }
+
+    /// What it counted so far.
+    pub fn stats(&self) -> CanStats {
+        self.stats
+    }
+
+    /// Counts `frames` the controller lost ([CanStats::rx_lost]).
+    pub fn count_rx_lost(&mut self, frames: u32) {
+        self.stats.rx_lost = self.stats.rx_lost.wrapping_add(frames);
+    }
+
+    /// A received frame with identifier `id` (`extended` for 29 bits) and `len` bytes: its sender and head when it
+    /// is for this node, None when it is dropped (counted in [CanStats]).
+    pub fn receive(&mut self, id: u32, extended: bool, len: usize) -> Option<Delivery> {
+        let Some(can_id) =
+            CanId::from_raw(id).filter(|i| extended && !i.packed && len <= CLASSIC_FRAME_LEN)
+        else {
+            self.stats.foreign = self.stats.foreign.wrapping_add(1);
+            return None;
+        };
+        let source = CanNodeId::new(can_id.source).filter(|s| *s != self.own);
+        let (Some(source), true) = (
+            source,
+            can_id.destination == self.own.0 || can_id.destination == ALL,
+        ) else {
+            self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
+            return None;
+        };
+        let gap = match self.counts.check(source.0, can_id.priority, can_id.count) {
+            None => {
+                self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
+                return None;
+            }
+            Some(Sequence::Duplicate) => {
+                self.stats.duplicates = self.stats.duplicates.wrapping_add(1);
+                return None;
+            }
+            Some(Sequence::Switched)
+                if matches!(can_id.head.kind, MessageKind::Full | MessageKind::Start) =>
+            {
+                false
+            }
+            Some(Sequence::Gap | Sequence::Switched) => {
+                self.stats.gaps = self.stats.gaps.wrapping_add(1);
+                true
+            }
+            Some(Sequence::Next) => false,
+        };
+        Some(Delivery {
+            sender: CanSender {
+                source,
+                class: priority_class::<LEVELS>(can_id.priority).0,
+            },
+            head: can_id.head,
+            gap,
+        })
+    }
+}
+
+/// The sending end of the bus link on CAN: the identifier of each frame a node sends, with the next count of its
+/// priority level ([TxCounts]). Frames go on the bus in the order identifiers are made: a driver sends them in
+/// request order (bxCAN `TXFP = 1`, M_CAN's TX FIFO mode), see the [module docs](self).
+#[derive(Clone, Debug)]
+pub struct CanTransmitter {
+    own: CanNodeId,
+    counts: TxCounts,
+}
+
+impl CanTransmitter {
+    /// A transmitter for node `own`, the source of its frames.
+    pub const fn new(own: CanNodeId) -> Self {
+        CanTransmitter {
+            own,
+            counts: TxCounts::new(),
+        }
+    }
+
+    /// The node it sends for.
+    pub fn own(&self) -> CanNodeId {
+        self.own
+    }
+
+    /// The identifier of the next frame to `destination` (7 bits) with `head` and `priority`.
+    pub fn next_id(&mut self, destination: u8, head: CanHeadBits, priority: Priority) -> CanId {
+        CanId {
+            priority,
+            head,
+            packed: false,
+            destination,
+            source: self.own.0,
+            count: self.counts.next(priority),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ww_framer::traits::MessageKind;
 
     #[test]
     fn identifier_round_trips() {
@@ -155,5 +455,176 @@ mod tests {
         assert!(id(Priority::HIGHEST) < id(Priority::URGENT));
         assert!(id(Priority::URGENT) < id(Priority::LOWEST));
         assert_eq!(id(Priority::HIGHEST) >> 26, 0);
+    }
+
+    fn level(l: u8) -> Priority {
+        Priority::new(l).unwrap()
+    }
+
+    #[test]
+    fn classes_split_the_levels_evenly() {
+        let classes = |f: fn(Priority) -> (u8, u8)| (0..8).map(|l| f(level(l))).collect::<Vec<_>>();
+        assert_eq!(
+            classes(priority_class::<3>),
+            [
+                (0, 0),
+                (0, 1),
+                (0, 2),
+                (1, 0),
+                (1, 1),
+                (1, 2),
+                (2, 0),
+                (2, 1)
+            ]
+        );
+        assert_eq!(
+            classes(priority_class::<4>),
+            [
+                (0, 0),
+                (0, 1),
+                (1, 0),
+                (1, 1),
+                (2, 0),
+                (2, 1),
+                (3, 0),
+                (3, 1)
+            ]
+        );
+        assert_eq!(
+            classes(priority_class::<8>),
+            (0..8).map(|l| (l, 0)).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn counts_tell_repeats_and_gaps() {
+        let mut counts = RxCounts::<4, 3>::new();
+        let mut check = |level_: u8, count| counts.check(1, level(level_), count);
+        assert_eq!(check(2, 5), Some(Sequence::Next));
+        assert_eq!(check(2, 6), Some(Sequence::Next));
+        assert_eq!(check(2, 6), Some(Sequence::Duplicate));
+        assert_eq!(check(2, 9), Some(Sequence::Gap));
+        // level 1 shares level 2's class: its count is no repeat of level 2's
+        assert_eq!(check(1, 9), Some(Sequence::Switched));
+        assert_eq!(check(1, 10), Some(Sequence::Next));
+        // another class keeps its own
+        assert_eq!(check(7, 10), Some(Sequence::Next));
+        assert_eq!(check(1, 11), Some(Sequence::Next));
+        // the count wraps at 64
+        assert_eq!(check(1, 63), Some(Sequence::Gap));
+        assert_eq!(check(1, 0), Some(Sequence::Next));
+        assert_eq!(counts.check(4, level(0), 0), None);
+    }
+
+    #[test]
+    fn transmit_counts_run_per_level() {
+        let own = CanNodeId::new(0x3F).unwrap();
+        let mut tx = CanTransmitter::new(own);
+        let head = CanHeadBits {
+            kind: MessageKind::Full,
+            channel: 0,
+        };
+        let counts: Vec<u8> = [2, 2, 4, 2, 4]
+            .into_iter()
+            .map(|l| tx.next_id(5, head, level(l)).count)
+            .collect();
+        assert_eq!(counts, [0, 1, 0, 2, 1]);
+        // level 2 sent 3 frames, 61 more wrap it
+        for _ in 0..61 {
+            tx.next_id(5, head, level(2));
+        }
+        assert_eq!(tx.next_id(5, head, level(2)).count, 0);
+    }
+
+    #[test]
+    fn a_receiver_keeps_frames_for_its_node() {
+        let host = CanNodeId::new(0x3F).unwrap();
+        let node = CanNodeId::new(5).unwrap();
+        let mut rx = CanReceiver::<64, 8>::new(node);
+        let id = |kind, destination, source, count| {
+            CanId {
+                priority: Priority::NORMAL,
+                head: CanHeadBits { kind, channel: 0 },
+                packed: false,
+                destination,
+                source,
+                count,
+            }
+            .to_raw()
+        };
+        let start = rx.receive(id(MessageKind::Start, 5, 0x3F, 0), true, 8);
+        assert_eq!(
+            start,
+            Some(Delivery {
+                sender: CanSender {
+                    source: host,
+                    class: 2
+                },
+                head: CanHeadBits {
+                    kind: MessageKind::Start,
+                    channel: 0
+                },
+                gap: false,
+            })
+        );
+        // to every node
+        assert!(
+            rx.receive(id(MessageKind::Full, ALL, 0x3F, 1), true, 1)
+                .is_some()
+        );
+        // a Continue after a lost frame
+        let continued = rx.receive(id(MessageKind::Continue, 5, 0x3F, 3), true, 8);
+        assert_eq!(continued.map(|d| d.gap), Some(true));
+        // a sender switching levels inside a class starts a message, or frames were lost
+        let mut rx = CanReceiver::<64, 3>::new(node);
+        let at = |kind, priority: u8, count| {
+            let mut raw = id(kind, 5, 0x3F, count) & !(0b111 << 26);
+            raw |= u32::from(7 - priority) << 26;
+            raw
+        };
+        assert_eq!(
+            rx.receive(at(MessageKind::Full, 2, 0), true, 8)
+                .map(|d| d.gap),
+            Some(false)
+        );
+        assert_eq!(
+            rx.receive(at(MessageKind::Start, 1, 7), true, 8)
+                .map(|d| d.gap),
+            Some(false)
+        );
+        assert_eq!(
+            rx.receive(at(MessageKind::End, 0, 3), true, 8)
+                .map(|d| d.gap),
+            Some(true)
+        );
+        assert_eq!(rx.stats().gaps, 1);
+        // dropped: packed, too long, from an anonymous source, from itself, to another node
+        let packed = id(MessageKind::Full, 5, 0x3F, 9) | 1 << 20;
+        assert!(rx.receive(packed, true, 8).is_none());
+        assert!(
+            rx.receive(id(MessageKind::Full, 5, 0x3F, 9), true, 9)
+                .is_none()
+        );
+        assert!(
+            rx.receive(id(MessageKind::Full, 5, FIRST_ANONYMOUS, 0), true, 1)
+                .is_none()
+        );
+        assert!(
+            rx.receive(id(MessageKind::Full, 5, 5, 0), true, 1)
+                .is_none()
+        );
+        assert!(
+            rx.receive(id(MessageKind::Full, 6, 0x3F, 9), true, 1)
+                .is_none()
+        );
+        assert_eq!(
+            rx.stats(),
+            CanStats {
+                gaps: 1,
+                foreign: 2,
+                not_for_us: 3,
+                ..CanStats::default()
+            }
+        );
     }
 }

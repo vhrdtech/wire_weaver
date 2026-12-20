@@ -1,0 +1,92 @@
+use ww_can_sim::{FifoFull, NodeConfig, SendError, TxOrder};
+
+use crate::{attach, classic_bus, frame, observer, payloads};
+
+/// Frames with one identifier, queued as mailboxes get free, as the receiver gets them
+async fn order_of(tx_order: TxOrder) -> Vec<u8> {
+    let bus = classic_bus();
+    let sender = bus.attach(NodeConfig {
+        tx_order,
+        ..NodeConfig::default()
+    });
+    let receiver = observer(&bus);
+    for byte in 0..6 {
+        sender.send(frame(0x123, &[byte])).await.unwrap();
+    }
+    bus.wait_idle().await;
+    payloads(&receiver).concat()
+}
+
+#[tokio::test(start_paused = true)]
+async fn priority_order_mixes_up_equal_identifiers() {
+    assert_eq!(order_of(TxOrder::Request).await, [0, 1, 2, 3, 4, 5]);
+    // frame 3 takes mailbox 0 as soon as it is free and goes before 1 and 2, and so on (RM0008, transmit priority
+    // by identifier)
+    assert_eq!(order_of(TxOrder::Priority).await, [0, 3, 4, 5, 1, 2]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn priority_order_sends_the_lowest_identifier_first() {
+    let bus = classic_bus();
+    let sender = bus.attach(NodeConfig {
+        tx_order: TxOrder::Priority,
+        ..NodeConfig::default()
+    });
+    let receiver = observer(&bus);
+    for id in [3, 1, 2] {
+        sender.try_send(frame(id, &[id as u8])).unwrap();
+    }
+    bus.wait_idle().await;
+    assert_eq!(payloads(&receiver).concat(), [1, 2, 3]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_full_node_waits_or_refuses() {
+    let bus = classic_bus();
+    let (sender, _receiver) = (attach(&bus), attach(&bus));
+    for byte in 0..3 {
+        sender.try_send(frame(1, &[byte])).unwrap();
+    }
+    assert_eq!(sender.try_send(frame(1, &[3])), Err(SendError::Full));
+    sender.send(frame(1, &[3])).await.unwrap();
+    assert_eq!(sender.stats().sent, 1, "one mailbox had to get free");
+    sender.flush().await;
+    assert_eq!(sender.stats().sent, 4);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unread_fifo_overflows() {
+    for (fifo_full, kept) in [
+        (FifoFull::DropNew, [0, 1, 2]),
+        (FifoFull::ReplaceNewest, [0, 1, 4]),
+        (FifoFull::ReplaceOldest, [2, 3, 4]),
+    ] {
+        let bus = classic_bus();
+        let sender = attach(&bus);
+        let receiver = bus.attach(NodeConfig {
+            fifo_full,
+            ..NodeConfig::default()
+        });
+        for byte in 0..5 {
+            sender.send(frame(1, &[byte])).await.unwrap();
+        }
+        bus.wait_idle().await;
+        assert_eq!(payloads(&receiver).concat(), kept, "{fifo_full:?}");
+        assert_eq!(receiver.stats().rx_lost, 2, "{fifo_full:?}");
+        assert_eq!(sender.stats().sent, 5, "the sender doesn't notice");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn queued_frames_can_be_dropped() {
+    let bus = classic_bus();
+    let (sender, receiver) = (attach(&bus), observer(&bus));
+    for byte in 0..3 {
+        sender.try_send(frame(1, &[byte])).unwrap();
+    }
+    receiver.recv().await;
+    // the second one waits for the intermission to end
+    assert_eq!(sender.abort_pending(), 2);
+    bus.wait_idle().await;
+    assert_eq!(payloads(&receiver), Vec::<Vec<u8>>::new());
+}

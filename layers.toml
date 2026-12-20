@@ -266,6 +266,7 @@ ww_book = { layer = "runtime" }
 ww_client_server = { layer = "runtime", no_std = true, unsafe = true }
 ww_byte_stream = { layer = "runtime" }
 ww_calloop = { layer = "runtime" }
+ww_can_sim = { layer = "runtime" }
 ww_clock_sync = { layer = "runtime" }
 ww_connect_cli = { layer = "runtime" }
 ww_device = { layer = "runtime", no_std = true, unsafe = true }

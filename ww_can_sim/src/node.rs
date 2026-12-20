@@ -1,0 +1,278 @@
+//! A node's end of the bus.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use thiserror::Error;
+use tokio::sync::Notify;
+
+use crate::bus::Shared;
+use crate::controller::Controller;
+use crate::frame::{Filter, Frame};
+
+/// Names a node of one bus, in [Fault](crate::Fault) and [LogEntry](crate::LogEntry). Keys are never reused.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NodeKey(pub(crate) u32);
+
+/// Which of a node's waiting frames goes out first.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum TxOrder {
+    /// The one queued first (bxCAN with TXFP set, a TX FIFO of M_CAN).
+    #[default]
+    Request,
+    /// The one with the lowest identifier, and of equal ones the one in the lowest mailbox (bxCAN's default, a TX
+    /// queue of M_CAN). A new frame takes the first free mailbox, so frames with equal identifiers can overtake
+    /// each other.
+    Priority,
+}
+
+/// What happens to a frame that finds the RX FIFO full.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum FifoFull {
+    /// It is lost (M_CAN in blocking mode, bxCAN with RFLM set).
+    #[default]
+    DropNew,
+    /// It replaces the newest one in the FIFO (bxCAN's default).
+    ReplaceNewest,
+    /// It replaces the oldest one in the FIFO (M_CAN in overwrite mode).
+    ReplaceOldest,
+}
+
+/// How a node comes back from bus-off.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Recovery {
+    /// By itself, after 128 sequences of 11 recessive bits.
+    #[default]
+    Automatic,
+    /// After the same wait, once the firmware asks for it with [Node::recover].
+    Manual,
+}
+
+/// A node's controller.
+#[derive(Clone, Debug)]
+pub struct NodeConfig {
+    /// How many frames can wait to be sent.
+    pub mailboxes: usize,
+    /// Which of them goes first.
+    pub tx_order: TxOrder,
+    /// How many received frames wait for the firmware.
+    pub rx_fifo_len: usize,
+    /// What happens to the next one.
+    pub fifo_full: FifoFull,
+    /// Frames that pass none of these don't reach the FIFO. Without filters all frames do.
+    pub filters: Vec<Filter>,
+    /// The way back from bus-off.
+    pub recovery: Recovery,
+}
+
+impl Default for NodeConfig {
+    /// Three TX mailboxes and an RX FIFO of three, as bxCAN has, with frames sent in the order of the requests.
+    fn default() -> Self {
+        Self {
+            mailboxes: 3,
+            tx_order: TxOrder::default(),
+            rx_fifo_len: 3,
+            fifo_full: FifoFull::default(),
+            filters: Vec::new(),
+            recovery: Recovery::default(),
+        }
+    }
+}
+
+/// How much a node still takes part in the bus, from its error counters.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ErrorState {
+    /// It destroys frames it sees an error in.
+    Active,
+    /// It saw many errors. It still sends and receives but can't destroy a frame any more.
+    Passive,
+    /// It is off the bus.
+    BusOff,
+}
+
+/// A frame from the bus.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Received {
+    /// The frame.
+    pub frame: Frame,
+    /// The sender was error passive (the ESI bit; a classic frame doesn't carry it).
+    pub sender_passive: bool,
+    /// When its end of frame ended, since the bus was made.
+    pub at: Duration,
+}
+
+/// What a node's controller counted.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// Frames sent and acknowledged.
+    pub sent: u64,
+    /// Frames put into the RX FIFO.
+    pub received: u64,
+    /// Frames lost to a full RX FIFO.
+    pub rx_lost: u64,
+    /// Transmissions that failed.
+    pub tx_errors: u64,
+    /// Frames that failed while being received.
+    pub rx_errors: u64,
+    /// Times another node's frame went first.
+    pub arbitration_lost: u64,
+}
+
+/// Why a frame isn't queued.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Error)]
+pub enum SendError {
+    /// All TX mailboxes are taken.
+    #[error("all TX mailboxes are taken")]
+    Full,
+    /// A CAN FD frame on a classic bus.
+    #[error("a CAN FD frame can't be sent on a classic bus")]
+    ClassicBus,
+}
+
+/// A node on a [Bus](crate::Bus). Clones are handles to the same controller, so one task can send while another
+/// receives. Dropping the last one takes the node off the bus, as if it lost its power: a frame it is sending breaks
+/// off.
+#[derive(Clone)]
+pub struct Node {
+    attached: Arc<Attached>,
+}
+
+struct Attached {
+    shared: Arc<Shared>,
+    key: NodeKey,
+    changed: Arc<Notify>,
+}
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        self.shared.detach(self.key);
+    }
+}
+
+impl Node {
+    pub(crate) fn new(shared: Arc<Shared>, key: NodeKey, changed: Arc<Notify>) -> Self {
+        Self {
+            attached: Arc::new(Attached {
+                shared,
+                key,
+                changed,
+            }),
+        }
+    }
+
+    /// The node's name in faults and in the log.
+    pub fn key(&self) -> NodeKey {
+        self.attached.key
+    }
+
+    /// Queues `frame` for sending, waiting for a free TX mailbox. Cancel-safe: a frame is queued or it is not.
+    ///
+    /// # Errors
+    ///
+    /// [SendError::ClassicBus] for a CAN FD frame on a classic bus.
+    pub async fn send(&self, frame: Frame) -> Result<(), SendError> {
+        self.wait(|node| match node.try_send(frame) {
+            Err(SendError::Full) => None,
+            result => Some(result),
+        })
+        .await
+    }
+
+    /// Queues `frame` for sending if a TX mailbox is free.
+    ///
+    /// # Errors
+    ///
+    /// [SendError::Full] when none is, [SendError::ClassicBus] for a CAN FD frame on a classic bus.
+    pub fn try_send(&self, frame: Frame) -> Result<(), SendError> {
+        let key = self.attached.key;
+        self.attached.shared.change(|medium, now| {
+            if frame.is_fd() && medium.config.data_rate.is_none() {
+                return Err(SendError::ClassicBus);
+            }
+            let queued = medium.node(key).queue(frame, now);
+            queued.then_some(()).ok_or(SendError::Full)
+        })
+    }
+
+    /// Waits until every queued frame is sent.
+    pub async fn flush(&self) {
+        self.wait(|node| node.with(|c| (c.pending() == 0).then_some(())))
+            .await;
+    }
+
+    /// Drops the queued frames and returns how many there were. A frame on the wire right now stays.
+    pub fn abort_pending(&self) -> usize {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, _| medium.node(key).abort_pending())
+    }
+
+    /// The oldest frame in the RX FIFO, waiting for one. Cancel-safe.
+    pub async fn recv(&self) -> Received {
+        self.wait(Self::try_recv).await
+    }
+
+    /// The oldest frame in the RX FIFO.
+    pub fn try_recv(&self) -> Option<Received> {
+        self.with(Controller::pop)
+    }
+
+    /// How much the node takes part in the bus.
+    pub fn error_state(&self) -> ErrorState {
+        self.with(|controller| controller.error_state())
+    }
+
+    /// Waits until the node is in `state`.
+    pub async fn wait_error_state(&self, state: ErrorState) {
+        self.wait(|node| (node.error_state() == state).then_some(()))
+            .await;
+    }
+
+    /// The transmit and the receive error counter.
+    pub fn error_counters(&self) -> (u16, u16) {
+        self.with(|controller| controller.error_counters())
+    }
+
+    /// What the controller counted.
+    pub fn stats(&self) -> Stats {
+        self.with(|controller| controller.stats)
+    }
+
+    /// Takes the node off the bus, as too many failed transmissions do. A frame it is sending breaks off. Its queued
+    /// frames stay and go out once it is back, unless [Self::abort_pending] drops them.
+    pub fn force_bus_off(&self) {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, now| medium.force_bus_off(key, now));
+    }
+
+    /// Asks for the way back from bus-off ([Recovery::Manual]). Does nothing on a node that is on the bus.
+    pub fn recover(&self) {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, now| medium.node(key).start_return(now));
+    }
+
+    fn with<T>(&self, use_controller: impl FnOnce(&mut Controller) -> T) -> T {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .read(|medium| use_controller(medium.node(key)))
+    }
+
+    /// Waits until `ready` returns something, asking again with every change of the controller.
+    async fn wait<T>(&self, mut ready: impl FnMut(&Self) -> Option<T>) -> T {
+        loop {
+            let mut changed = std::pin::pin!(self.attached.changed.notified());
+            // from here on no change is missed
+            changed.as_mut().enable();
+            if let Some(value) = ready(self) {
+                return value;
+            }
+            changed.await;
+        }
+    }
+}

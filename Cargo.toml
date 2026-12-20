@@ -21,6 +21,7 @@ members = [
     "ww_book",
     "ww_byte_stream",
     "ww_calloop",
+    "ww_can_sim",
     "ww_client_server",
     "ww_clock_sync",
     "ww_connect_cli",

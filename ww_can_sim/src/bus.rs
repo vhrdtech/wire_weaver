@@ -1,0 +1,301 @@
+//! The bus and the task that moves the clock for it.
+
+use std::fmt::Write;
+use std::pin::pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::task::{Context, Waker};
+use std::time::Duration;
+
+use tokio::sync::Notify;
+use tokio::time::Instant;
+
+use crate::fault::{Attempt, Fault};
+use crate::log::LogEntry;
+use crate::medium::Medium;
+use crate::node::{Node, NodeConfig, NodeKey};
+use crate::timing::BitRate;
+
+/// Decides what goes wrong with a transmission
+pub(crate) type FaultHook = Box<dyn FnMut(&Attempt<'_>) -> Option<Fault> + Send>;
+
+/// How often the bus lets every other task run before it goes on. A task that yields runs again once no other task
+/// is ready, or after tokio's 61 polls, so the tasks woken by a frame, and those they wake in turn, are all done with
+/// it when the clock moves.
+const SETTLE_YIELDS: usize = 8;
+/// Tokio's timers fire on whole milliseconds, so the clock stops at each one for them
+const TIMER_TICK: Duration = Duration::from_millis(1);
+
+/// What a bus is like.
+#[derive(Clone, Debug)]
+pub struct BusConfig {
+    /// The bit rate of the arbitration, and of all of a classic frame.
+    pub bit_rate: BitRate,
+    /// The bit rate of the data phase of CAN FD frames that switch to it. `None` is a classic bus, where nodes can't
+    /// send CAN FD frames.
+    pub data_rate: Option<BitRate>,
+    /// The interface name in [Bus::candump].
+    pub interface: String,
+    /// The log keeps this many entries, the newest ones.
+    pub log_len_max: usize,
+}
+
+impl BusConfig {
+    /// A classic CAN bus.
+    pub fn classic(bit_rate: BitRate) -> Self {
+        Self {
+            bit_rate,
+            data_rate: None,
+            interface: "can0".to_owned(),
+            log_len_max: 65_536,
+        }
+    }
+
+    /// A CAN FD bus; classic frames can be sent on it too.
+    pub fn fd(bit_rate: BitRate, data_rate: BitRate) -> Self {
+        Self {
+            data_rate: Some(data_rate),
+            ..Self::classic(bit_rate)
+        }
+    }
+}
+
+/// A simulated CAN bus, see the [crate docs](crate). It runs until the last handle to it and its nodes is dropped.
+#[derive(Clone)]
+pub struct Bus {
+    shared: Arc<Shared>,
+}
+
+/// What the bus, its nodes and the driver share
+pub(crate) struct Shared {
+    medium: Mutex<Medium>,
+    made_at: Instant,
+    /// Wakes the driver
+    wake: Arc<Notify>,
+    /// Woken after every step of the bus and every change of a node
+    changed: Notify,
+}
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        // the driver sees that the bus is gone
+        self.wake.notify_one();
+    }
+}
+
+impl Shared {
+    pub(crate) fn read<T>(&self, use_medium: impl FnOnce(&mut Medium) -> T) -> T {
+        let mut medium = self
+            .medium
+            .lock()
+            .expect("the bus stopped: a fault hook or the simulator panicked");
+        use_medium(&mut medium)
+    }
+
+    /// Changes something the driver has to know of.
+    pub(crate) fn change<T>(&self, change: impl FnOnce(&mut Medium, Duration) -> T) -> T {
+        let now = self.made_at.elapsed();
+        let result = self.read(|medium| change(medium, now));
+        self.changed.notify_waiters();
+        self.wake.notify_one();
+        result
+    }
+
+    /// The medium for a destructor. Unlike the other calls it works after a panic, because a test's nodes are dropped
+    /// while it unwinds.
+    fn lock_to_drop(&self) -> MutexGuard<'_, Medium> {
+        self.medium.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes a node off the bus.
+    pub(crate) fn detach(&self, key: NodeKey) {
+        let now = self.made_at.elapsed();
+        self.lock_to_drop().detach(key, now);
+        self.changed.notify_waiters();
+        self.wake.notify_one();
+    }
+
+    /// Does the next thing if it is due, and says what to wait for after it.
+    fn step(&self) -> Next {
+        let now = self.made_at.elapsed();
+        let next = self.read(|medium| match medium.next_due() {
+            None => Next::Change,
+            Some(due) if due <= now => {
+                medium.process(due);
+                Next::Settle
+            }
+            Some(due) => {
+                let into_tick = now.as_nanos() % TIMER_TICK.as_nanos();
+                let tick = TIMER_TICK - Duration::from_nanos(into_tick as u64);
+                Next::Pass(tick.min(due - now))
+            }
+        });
+        if matches!(next, Next::Settle) {
+            self.changed.notify_waiters();
+        }
+        next
+    }
+}
+
+/// What the driver waits for
+enum Next {
+    /// The other tasks see what happened
+    Settle,
+    /// This much time
+    Pass(Duration),
+    /// A node does something
+    Change,
+}
+
+/// A time the driver stops at, for as long as this lives
+struct Alarm<'a> {
+    shared: &'a Shared,
+    at: Duration,
+}
+
+impl<'a> Alarm<'a> {
+    fn set(shared: &'a Shared, at: Duration) -> Self {
+        shared.change(|medium, _| medium.set_alarm(at));
+        Self { shared, at }
+    }
+}
+
+impl Drop for Alarm<'_> {
+    fn drop(&mut self) {
+        self.shared.lock_to_drop().clear_alarm(self.at);
+    }
+}
+
+/// Wakes everyone who waits for the bus when the driver panics, so that they see it instead of waiting forever
+struct WakeOnPanic(Weak<Shared>);
+
+impl Drop for WakeOnPanic {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            return;
+        }
+        if let Some(shared) = self.0.upgrade() {
+            shared.lock_to_drop().wake_all();
+            shared.changed.notify_waiters();
+        }
+    }
+}
+
+async fn drive(shared: Weak<Shared>, wake: Arc<Notify>) {
+    let _wake_on_panic = WakeOnPanic(shared.clone());
+    loop {
+        for _ in 0..SETTLE_YIELDS {
+            tokio::task::yield_now().await;
+        }
+        let Some(next) = shared.upgrade().map(|shared| shared.step()) else {
+            return;
+        };
+        match next {
+            Next::Settle => {}
+            Next::Pass(time) => tokio::time::advance(time).await,
+            Next::Change => wake.notified().await,
+        }
+    }
+}
+
+impl Bus {
+    /// Makes a bus and spawns the task that runs it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when called outside of a tokio runtime whose clock is paused (`#[tokio::test(start_paused = true)]`).
+    pub fn new(config: BusConfig) -> Self {
+        // an advance by nothing has no effect, but it panics right here when the clock is not paused
+        let _pending = pin!(tokio::time::advance(Duration::ZERO))
+            .poll(&mut Context::from_waker(Waker::noop()));
+        let wake = Arc::new(Notify::new());
+        let shared = Arc::new(Shared {
+            medium: Mutex::new(Medium::new(config)),
+            made_at: Instant::now(),
+            wake: wake.clone(),
+            changed: Notify::new(),
+        });
+        tokio::spawn(drive(Arc::downgrade(&shared), wake));
+        Self { shared }
+    }
+
+    /// Puts a node on the bus.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `config` has no TX mailbox or no RX FIFO.
+    pub fn attach(&self, config: NodeConfig) -> Node {
+        let (key, changed) = self.shared.change(|medium, _| {
+            let (key, controller) = medium.attach(config);
+            (key, controller.changed.clone())
+        });
+        Node::new(self.shared.clone(), key, changed)
+    }
+
+    /// The time since the bus was made, the clock of the log and of [Received::at](crate::Received::at).
+    pub fn now(&self) -> Duration {
+        self.shared.made_at.elapsed()
+    }
+
+    /// Waits for `duration` to the nanosecond, where tokio's own timers wait for a whole millisecond. A test gets to a
+    /// point in the middle of a frame with it.
+    pub async fn sleep(&self, duration: Duration) {
+        let alarm = Alarm::set(&self.shared, self.now() + duration);
+        loop {
+            let mut changed = pin!(self.shared.changed.notified());
+            changed.as_mut().enable();
+            if self.now() >= alarm.at {
+                return;
+            }
+            changed.await;
+        }
+    }
+
+    /// Puts `fault` on the next transmission, or after the faults already waiting for one.
+    pub fn inject(&self, fault: Fault) {
+        self.shared.read(|medium| medium.inject(fault));
+    }
+
+    /// Asks `hook` about every transmission that [Self::inject] has no fault for. It replaces the hook set before.
+    ///
+    /// The hook runs while the bus is locked, so it must not call the bus or a node. A panic in it stops the bus, and
+    /// every later call panics.
+    pub fn set_faults(&self, hook: impl FnMut(&Attempt<'_>) -> Option<Fault> + Send + 'static) {
+        self.shared
+            .read(|medium| medium.set_hook(Some(Box::new(hook))));
+    }
+
+    /// Removes the hook of [Self::set_faults].
+    pub fn clear_faults(&self) {
+        self.shared.read(|medium| medium.set_hook(None));
+    }
+
+    /// Waits until the bus is idle and no frame waits to be sent. Frames of a node that stays off the bus don't
+    /// count. A node alone on the bus repeats its frame without end, so this never returns then.
+    pub async fn wait_idle(&self) {
+        loop {
+            let mut changed = pin!(self.shared.changed.notified());
+            changed.as_mut().enable();
+            if self.shared.read(|medium| medium.is_quiet()) {
+                return;
+            }
+            changed.await;
+        }
+    }
+
+    /// What happened on the bus so far, the newest [BusConfig::log_len_max] entries.
+    pub fn log(&self) -> Vec<LogEntry> {
+        self.shared.read(|medium| medium.log().copied().collect())
+    }
+
+    /// [Self::log] as `candump -L` writes it, for the tools that read such logs. Errors are SocketCAN error frames.
+    pub fn candump(&self) -> String {
+        self.shared.read(|medium| {
+            let mut text = String::new();
+            for entry in medium.log() {
+                writeln!(text, "{}", entry.candump(&medium.config.interface))
+                    .expect("writing to a String doesn't fail");
+            }
+            text
+        })
+    }
+}

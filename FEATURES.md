@@ -312,6 +312,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the array's elements by a key instead of the index the device gave them, with `index_of`, `key[i]` and a `keys` stream
   of added and removed keys. It adds no request kind or wire format. Model and checks: `tests/keyed_api`, conformance
   `stdlib.keyed.*`; evolution and `ww api`: EVO-78; server: SRV-62; client: CLT-72. [Docs](docs/api/arrays.md).
+- ✅ **SRV-61 Global ids for our own traits** — The API traits of vhrdtech and romixlab projects and the framework's
+  test fixtures take `ww_global` ids by hand, like the standard library's: up to 63 for traits sent in hot bus frames
+  (one byte as `UNib32`), 64-511 for the others. The codegen looks the id up by crate and trait name, so a
+  `GlobalCompact` path and Chorus (CBUS-1) reach such a trait. `tests/global_ids` checks that every registered trait of
+  this repository exists. [Docs](docs/nomicon/addressing_global_compact.md#ids-by-size).
 - 📋 **API-17 Methods arguments to a user struct** · `v0.5.x`.
 - 🚧 **API-18 Size analysis** · `v0.5.x` — Buffer sizes for events, arguments and outputs, calculated from the worst
   case. Done: `MAX_SIZE` of types (SW-19), and per-method `<METHOD>_REQUEST_MAX_LEN` / `<METHOD>_RESPONSE_MAX_LEN`
@@ -329,11 +334,17 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`examples_mcu/mcu_qemu` `qemu-global-paths`). With introspection, the client resolves global paths from the
   introspection data, also under a resource array at index 0; without it, the server finds `GlobalFull` traits by hash
   (SRV-53). Missing: traits under a resource array on a device without introspection.
-- 📋 **SRV-61 Global ids for our own traits** — Only `ww_stdlib` traits have a `ww_global` id. Any other trait is reached
-  by `GlobalFull` (8-16 bytes and more) and can't be named on a bus at all. Done looks like low ids for our own API
-  traits, assigned by hand in `ww_global` like the stdlib ones (up to 63 for traits in hot bus frames, one byte as
-  `UNib32`), looked up by the codegen by crate and trait name. Chorus (CBUS-1) names traits on a bus by these ids.
-  Later: a range for outside users and delegated blocks for private projects.
+- 📋 **SRV-102 Global ids for other projects' traits** — A trait outside the vhrdtech and romixlab projects has no
+  `ww_global` id, so it is reached by `GlobalFull` only and can't be named on a bus. Done looks like a range of
+  registered traits, 1024-4095 (reserved in the registry, 2 bytes as `UNib32`), with its rules in ww_global's README,
+  and `ApiLevel::compact_id` filled for such traits.
+- 📋 **SRV-103 Delegated id blocks** — An organisation or a private project can't assign ids without publishing its
+  trait names in `ww_global`. Done looks like blocks the registry records with their owner, like IEEE OUIs, and the
+  owner's own file listing the names, which codegen and `ww api check` read.
+- 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
+  before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
+  or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the
+  number".
 - ⛔ **API-22 Implement the same trait several times → enum selector** · `v0.5.x` — Stalled. At least a proper error when
   a trait is implemented twice (`tests/traits_api`).
 - ⛔ **API-23 Index chain array → named arguments** · `v0.5.x` — Stalled. Generated structs with named index fields would
@@ -606,7 +617,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-97 Compact global ids without introspection** — `global_paths` left out is `"compact"` on a device without
   introspection: the by-hash table of `GlobalFull` paths goes, and a client resolves such a path from the bundle it
   finds by API hash (INT-22). Portwright (z, fat LTO): 648 B less than `"full"`. A host without the bundle reaches only
-  traits with a `ww_global` id (SRV-61 gives the others one). Test `cross_version`
+  traits with a `ww_global` id (SRV-61; other projects: SRV-102). Test `cross_version`
   (`full_path_resolved_from_the_bundle_by_hash`). [Docs](docs/nomicon/addressing_resolving.md).
 
 - 📋 **SRV-96 Slot handlers of a served trait** — `serve_trait` leaves `get_<slot>_presence` and `<slot>_request`

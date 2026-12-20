@@ -12,15 +12,17 @@ with `GlobalFull`.
 ## Ids by size
 
 Every public trait of `ww_stdlib` has one id, keyed `crate::Trait`, in one number space with the few framework crates
-that have one: `ww_log` is 0, `wire_weaver_usb_link` 512, `ww_client_server` 513. Small numbers are shorter on the
+that have one: `ww_log` is 0, `wire_weaver_usb_link` 512, `ww_client_server` 513. The API traits of vhrdtech and
+romixlab projects take ids the same way, and so do the framework's test fixtures. Small numbers are shorter on the
 wire, so the ranges follow the encoded size:
 
 | Ids      | Size      | For                                                                                  |
 |----------|-----------|--------------------------------------------------------------------------------------|
 | 0-7      | 1 nibble  | `ww_log` (the crate) and `ww_log::LogDefmt` only; 2-7 are kept free                  |
-| 8-63     | 1 byte    | the device contract and common IO: firmware and board info, identity, firmware update, clock, indication, GPIO, UART, I2C, SPI, CAN, ADC, PWM |
-| 64-511   | 1.5 bytes | all other reusable traits; 144-151 hold the device contract read rarely: last reset, user info, counters, firmware inventory |
-| 512+     | 2 bytes   | link and protocol crates                                                             |
+| 8-63     | 1 byte    | the device contract and common IO: firmware and board info, identity, firmware update, clock, indication, GPIO, UART, I2C, SPI, CAN, ADC, PWM; a project's traits sent in hot bus frames |
+| 64-511   | 1.5 bytes | all other reusable traits and a project's other API traits; 144-151 hold the device contract read rarely: last reset, user info, counters, firmware inventory |
+| 512-1023 | 2 bytes   | link and protocol crates; the framework's test fixtures                              |
+| 1024-4095 | 2 bytes  | reserved for registered traits of other projects                                     |
 | 2^30     | 5.5 bytes | `ww_log::LogText`, the first id of 11 nibbles: a text log spends far more per record than on the id |
 
 ## Where ids come from
@@ -32,6 +34,11 @@ nowhere else. Code never carries the number: the codegen looks a trait's id up b
 - A rename or a move to another crate keeps the id; the old name goes into `aliases`.
 - An id is never reused: a removed trait is marked `retired`.
 - `assigned_ids.lock` keeps every id ever assigned, and a test checks it.
+- A repository with registered traits checks that each still exists: WireWeaver's `tests/global_ids` does it for its
+  framework crates and test fixtures.
+
+A trait sent in hot frames of a shared bus gets an id up to 63, one byte on the wire. A trait outside these projects
+has no id yet: it is reached by `GlobalFull`, or by the absolute path of a device the host knows.
 - `ww api check` reports a trait whose id changed or disappeared as a breaking change.
 
 ## How a server answers

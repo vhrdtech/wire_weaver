@@ -76,7 +76,7 @@ mod ww_trait;
 /// * global_paths = "full" | "compact" | "none" - which global trait paths (`PathKind::GlobalFull`, `GlobalCompact`) the
 ///   server resolves itself (SRV-53, `docs/nomicon/addressing_resolving.md`). Absent: "compact" without introspection (only the traits'
 ///   `ww_global` ids; the client resolves a `GlobalFull` path from the bundle it finds by API hash, so a trait
-///   without an id is reached only through a host that has the bundle, until SRV-61; SRV-97), "none"
+///   without an id is reached only through a host that has the bundle; SRV-61, SRV-97), "none"
 ///   with it (the client resolves them from the introspection data). "full": also a `const` table of 32-bit hashes
 ///   of crate and trait name, no names in flash. A path the server
 ///   doesn't resolve is answered with `TraitNotFound`.

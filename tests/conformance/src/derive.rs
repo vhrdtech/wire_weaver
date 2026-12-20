@@ -845,6 +845,19 @@ pub fn table() -> Vec<Typed> {
                 ww_client_server::ErrorKindOwned::Unavailable,
             )
         }),
+        // what a timed request is refused with (API-66), appended after Unavailable
+        case_debug("client_server.error.clock_not_locked", || {
+            ww_client_server::ErrorOwned::new(
+                ww_client_server::err_seq::AT_CLOCK,
+                ww_client_server::ErrorKindOwned::ClockNotLocked,
+            )
+        }),
+        case_debug("client_server.error.at_queue_full", || {
+            ww_client_server::ErrorOwned::new(
+                ww_client_server::err_seq::AT_FULL,
+                ww_client_server::ErrorKindOwned::AtQueueFull,
+            )
+        }),
         // a host server's own answers (SRV-47), appended after Overloaded
         case_debug("client_server.error.denied", || {
             ww_client_server::ErrorOwned::new(
@@ -1574,6 +1587,24 @@ pub fn table() -> Vec<Typed> {
                 kind: ww_client_server::RequestKindOwned::Cancel { seq: UVlq32(5) },
             }
         }),
+        case_debug("client_server.request.commit", || {
+            staging_request(&[3], ww_client_server::RequestKindOwned::Commit)
+        }),
+        case_debug("client_server.request.at_write", || {
+            let data = TailBytesOwned(vec![7]);
+            staging_request(&[3], at(ww_client_server::RequestKindOwned::Write { data }))
+        }),
+        case_debug("client_server.request.at_commit", || {
+            staging_request(&[], at(ww_client_server::RequestKindOwned::Commit))
+        }),
+        case_debug("client_server.event.queued", || {
+            ww_client_server::EventOwned {
+                seq: UVlq32(5),
+                result: Ok(ww_client_server::EventKindOwned::Queued {
+                    wait: ww_si::Millis::new(UVlq32(151)),
+                }),
+            }
+        }),
         case_debug("client_server.event.stream_data_path", || {
             ww_client_server::EventOwned {
                 seq: UVlq32(0),
@@ -2175,5 +2206,32 @@ fn mount_up() -> wire_weaver::ww_api::mount::MountPresenceOwned {
             with_docs: ApiHashOwned { hash: vec![5, 6] },
         },
         wire: Some(WireVersion::new(1, 2)),
+    }
+}
+
+/// A request of the staged and timed actions (API-66).
+fn staging_request(
+    path: &[u32],
+    kind: ww_client_server::RequestKindOwned,
+) -> ww_client_server::RequestOwned {
+    let path = path
+        .iter()
+        .map(|index| ww_client_server::ResourceIndex::new(UNib32(*index)));
+    ww_client_server::RequestOwned {
+        seq: UVlq32Backfill(0),
+        priority: ww_client_server::Priority::NORMAL.to_wire(),
+        context: None,
+        path_kind: ww_client_server::PathKindOwned::Absolute {
+            path: path.collect(),
+        },
+        kind,
+    }
+}
+
+/// `kind` at a fixed shared time.
+fn at(kind: ww_client_server::RequestKindOwned) -> ww_client_server::RequestKindOwned {
+    ww_client_server::RequestKindOwned::At {
+        t: ww_si::origins::UnixMicros::from_raw(1_700_000_000_000_000),
+        kind: Box::new(kind),
     }
 }

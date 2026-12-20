@@ -825,7 +825,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
             medium: #medium_ty,
         ) -> Result<&'a [u8], ShrinkWrapError> {
             let mut rd = BufReader::new(bytes);
-            let request = Request::des_shrink_wrap(&mut rd)?;
+            let request = Request::des_shrink_wrap(&mut rd)?.at_once()?;
             #make_cx
 
             let mut wr = BufWriter::new(scratch);

@@ -11,17 +11,19 @@ homepage.workspace = true
 
 [package.metadata.wire_weaver]
 # its line is the GENERATION in the link setup hello (EVO-23): a wire break bumps it
-wire = "w3.0"
+wire = "w3.1"
 
 [features]
 default = ["std"]
 # hosts read and send everything; a firmware turns on only the parts it serves
-std = ["wire_weaver/std", "ww_error/std", "ww_si/std", "multi", "streams"]
+std = ["wire_weaver/std", "ww_error/std", "ww_si/std", "multi", "streams", "timed"]
 # MultiCall, MultiRead, MultiWrite (MultiIndex, MultiArgs): needed by a server generated with `multi_req = true`
 multi = []
 # counted and reliable streams and credit sinks: SinkWrite requests, StreamItem events, the Ack/Resend/Query
 # sideband; plain streams and their StreamOpen don't need it
 streams = []
+# requests that run at a shared time (RequestKind::At) and the device's queue of them, `timed::AtQueue`
+timed = []
 
 [dependencies]
 wire_weaver.workspace = true

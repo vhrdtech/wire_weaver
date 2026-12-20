@@ -118,6 +118,11 @@ pub(crate) struct RxDispatcher {
     pub(crate) message_limit: Option<crate::MessageLimit>,
 }
 
+/// The wait of an [EventKind::Queued].
+fn wait_of(wait: ww_si::Millis<wire_weaver::shrink_wrap::UVlq32>) -> Duration {
+    Duration::from_millis(wait.get().0.into())
+}
+
 struct ResponseSenderWrapper(Option<ResponseSender>);
 
 /// A request to send again (with a `GlobalFull` path, or a stream's open with `raw`): the request, its response
@@ -219,15 +224,20 @@ impl RxDispatcher {
             sink.forward(Forwarded::Event(msg_bytes.to_vec()));
             return true;
         }
-        let Some((tag, _, _)) = self.forwards.get(&seq) else {
+        let Some((tag, prune_at, release_at)) = self.forwards.get_mut(&seq) else {
             return false;
         };
-        // stream data under the request's seq (introspection) comes before the answer
+        if let Ok(EventKind::Queued { wait }) = &event.result {
+            *prune_at += wait_of(*wait);
+            *release_at += wait_of(*wait);
+        }
+        // stream data under the request's seq (introspection) and a timed request's `Queued` come before the answer
         let last = !matches!(
             event.result,
             Ok(EventKind::StreamData { .. }
                 | EventKind::StreamItem { .. }
-                | EventKind::PropertyUpdate { .. })
+                | EventKind::PropertyUpdate { .. }
+                | EventKind::Queued { .. })
         );
         sink.forward(Forwarded::Reply {
             tag: *tag,
@@ -633,6 +643,7 @@ impl RxDispatcher {
                         None => trace!("property update for {path:?}, nobody observes"),
                     }
                 }
+                EventKind::Queued { wait } => self.request_queued(event.seq.0, wait_of(wait)),
             },
             Err(e) => {
                 let seq = event.seq.0;
@@ -805,6 +816,18 @@ impl RxDispatcher {
             self.last_stream_poll
                 .map_or_else(Instant::now, |t| t + STREAM_POLL_INTERVAL),
         )
+    }
+
+    /// The device runs the request with `seq` after `wait` (API-66): its timeout runs from then.
+    fn request_queued(&mut self, seq: SeqTy, wait: Duration) {
+        if let Some((_, prune_at, release_at)) = self.response_map.get_mut(&seq) {
+            *prune_at += wait;
+            *release_at += wait;
+        } else if let Some(release_at) = self.timed_out.get_mut(&seq) {
+            *release_at += wait;
+        } else {
+            warn!("unknown seq: {seq}");
+        }
     }
 
     fn take_response(&mut self, seq: SeqTy) -> Option<ResponseSenderWrapper> {

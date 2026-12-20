@@ -573,7 +573,7 @@ pub enum StreamSideband {
     Unknown(u32),
 }
 
-#[derive_shrink_wrap(owned(feature = "std"), derive(Debug), final_structure)]
+#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), final_structure)]
 pub struct Error<'i> {
     /// Which site of the generated server raised it: with the firmware build, the request's path and the kind it
     /// pinpoints one place, see [err_seq] for the numbering (SRV-22).
@@ -583,7 +583,7 @@ pub struct Error<'i> {
 }
 
 /// Various errors that can occur during Request processing.
-#[derive_shrink_wrap(owned(feature = "std"), derive(Debug), ww_repr = u8, discriminants)]
+#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), ww_repr = u8, discriminants)]
 pub enum ErrorKind<'i> {
     /// Sent a RequestKind that doesn't make sense for a particular resource
     OperationNotSupported,
@@ -1151,6 +1151,14 @@ impl MultiIndex<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn error_clones() {
+        let error = Error::new(7, ErrorKind::UserStr("worn"));
+        let copy = error.clone();
+        assert_eq!(copy.err_seq, UNib32(7));
+        assert!(matches!(copy.kind, ErrorKind::UserStr("worn")));
+    }
 
     #[test]
     fn request_set_seq() {

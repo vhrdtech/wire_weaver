@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `--usb-path 3-1.2` finds a board on Linux bus `003`: a bus of digits compares as a number (STD-139).
 - Promise clients carry the caller's `CallContext`, make nested levels sub-clients, follow answered streams, `run` several calls (CLT-102).
 
 ## [0.11.0] - 2026-12-20

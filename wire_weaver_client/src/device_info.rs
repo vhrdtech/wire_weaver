@@ -215,7 +215,7 @@ impl DeviceInfo {
             ConfigPiece::UsbPath { bus_id, port_chain } => self
                 .usb
                 .as_ref()
-                .is_some_and(|u| &u.bus_id == bus_id && &u.port_chain == port_chain),
+                .is_some_and(|u| same_bus(&u.bus_id, bus_id) && &u.port_chain == port_chain),
             ConfigPiece::SerialEq { serial } => self.serials.iter().any(|s| eq(s, serial)),
             ConfigPiece::SerialContains { substring } => {
                 self.serials.iter().any(|s| contains(s, substring))
@@ -234,6 +234,16 @@ impl DeviceInfo {
                 .is_some_and(|api| &api.gid == api_gid && version_req.matches(&api.version)),
             _ => true,
         }
+    }
+}
+
+/// Whether two bus names are one bus: nusb names a Linux bus `003` and a user writes `3`, so names of digits only
+/// compare as numbers; others (a macOS location in hex, a Windows location path) compare exactly.
+fn same_bus(a: &str, b: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    match digits(a) && digits(b) {
+        true => a.trim_start_matches('0') == b.trim_start_matches('0'),
+        false => a == b,
     }
 }
 

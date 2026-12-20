@@ -819,6 +819,46 @@ mod tests {
         assert!(!parse("0483:374b:1234").matches(&stlink));
     }
 
+    /// `--usb-path 3-1.2` finds a board on Linux bus `003`, as nusb names it; a Windows location path compares
+    /// exactly.
+    #[test]
+    fn usb_path_bus_of_digits_compares_as_a_number() {
+        let board = |bus: &str| wire_weaver_client::DeviceInfo {
+            location: String::new(),
+            manufacturer: String::new(),
+            product: String::new(),
+            serials: vec![],
+            user_label: String::new(),
+            api: None,
+            usb: Some(wire_weaver_client::UsbLocation {
+                bus_id: bus.into(),
+                port_chain: vec![1, 2],
+                vid: 0xc0de,
+                pid: 0xcafe,
+            }),
+        };
+        let finds = |flag: &str, bus: &str| {
+            client_config(&[setting("usb_path", flag, Source::Flag)])
+                .unwrap()
+                .matches(&board(bus))
+        };
+        assert!(finds("3-1.2", "003"));
+        assert!(finds("003-1.2", "3"));
+        assert!(finds("0-1.2", "000"));
+        assert!(!finds("3-1.2", "033"));
+        assert!(!finds("3-1.3", "003"));
+        let windows = "PCIROOT(0)#PCI(0103)#PCI(0000)#USBROOT(0)";
+        assert!(finds(&format!("{windows}-1.2"), windows));
+        assert!(!finds(
+            &format!("{windows}-1.2"),
+            "PCIROOT(0)#PCI(0103)#PCI(0000)#USBROOT(1)"
+        ));
+        assert!(!finds(
+            "pciroot(0)#pci(0103)#pci(0000)#usbroot(0)-1.2",
+            windows
+        ));
+    }
+
     #[test]
     fn elf_from_ww_toml_is_relative_to_it() {
         let from_file = setting("elf", "target/fw.elf", file());

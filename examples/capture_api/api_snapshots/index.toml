@@ -4,8 +4,12 @@
 index_format = 1
 
 [files]
-"capture_api_0_1_0.ron" = "6bda8452a5c1b0a3f1fff3b2bc0615ceb0b2fc1f9a73cd646b3245bea9128c7e"
+"capture_api_0_1_0.ron" = "1305808f8ee0eedc2cafbd402b7fef6704bb8d27fa70d569f07818fd89839e75"
+"superseded/capture_api_0_1_0-trait-Capture-3c99cf9e1737e245.ww" = "3c99cf9e1737e245353d11697bad1474a6a6ab0a95829cc24978fe2a53fead3d"
 "superseded/capture_api_0_1_0-trait-Capture-6773f25c32de4367.ww" = "6773f25c32de436755e8db82cf66b98dac53e179e92a8ec71eca8c2f1fcf7e75"
+"superseded/capture_api_0_1_0-type-Edge-c34e347713fd368e.ww" = "c34e347713fd368e6411d62456b3fbc1db8b5f1581f444b655d7c10c9bd71e96"
 "superseded/capture_api_0_1_0-type-Edge-fca2cf2f88eb53bf.ww" = "fca2cf2f88eb53bf9a19800591c00712aee4a83d8a1a26f9a12b9969dee139cd"
 "superseded/capture_api_0_1_0-type-StreamActual-cca0faacfa60174f.ww" = "cca0faacfa60174f9d972e0b96612413fb4e7556f2d3f1b6f985d409855061aa"
+"superseded/capture_api_0_1_0-type-StreamActual-d9146be0a62b6780.ww" = "d9146be0a62b678073271f8f2399dc4e069ed651e4126d1a1c37a5c1a3a35dd4"
+"superseded/capture_api_0_1_0-type-StreamConfig-774351904266226c.ww" = "774351904266226ca72ec303f263b4d5bbf166b9ff069a2fcaa7aec43ffe945e"
 "superseded/capture_api_0_1_0-type-StreamConfig-e0e5da30ad56e195.ww" = "e0e5da30ad56e195752873506f5868fa67f6a14d243d4fa14834b2b5d6035025"

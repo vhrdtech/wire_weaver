@@ -4,5 +4,6 @@
 index_format = 1
 
 [files]
-"settings_evolution_api_0_1_0.ron" = "7a43f8e149b90eb32962cd1a04593fe7f10bd4149d2f2964f4579d3fd62c940a"
+"settings_evolution_api_0_1_0.ron" = "a2f00f7ae0b8f952048f29919bdea56629fb75e1cc7255965c24c17f64d24d1c"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.ww" = "9d3b38edc6d8af78d1ccacce7ff32fa9c69fbcb4bccd202fe828b862b52000ba"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-d33515222c94ee05.ww" = "d33515222c94ee05fef72026ea422e8451576f1937fa7b23addfa62254122bc4"

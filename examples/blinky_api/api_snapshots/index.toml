@@ -4,7 +4,8 @@
 index_format = 1
 
 [files]
-"blinky_api_0_1_0.ron" = "beefd4edfb787bfc7b6e921c76e868db03dbf13eccb57cf8aeaf04358968a973"
+"blinky_api_0_1_0.ron" = "e5383478d779fe3d7ff6164f8a158522b53263ec6fa9ba0d580132ef5ce7b85b"
+"superseded/blinky_api_0_1_0-trait-BlinkyApi-3c5e7a77f0c94943.ww" = "3c5e7a77f0c9494381982ce4872dd81450845b141e0c91cebb654e2f543ec756"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b0d960c197f8140b.ww" = "b0d960c197f8140b67d5b4bd96556dea058c74aae2c5ddce3cdbacbd632b9753"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b889e55e82385b57.ww" = "b889e55e82385b57dedede2e20db5afb1c2c63a6400a0d9203fcfd3bed2c3927"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-f42595044305d905.ww" = "f42595044305d905b462a2388e21fd47a3b707a21c29e291055106052efb4533"

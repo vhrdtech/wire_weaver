@@ -4,9 +4,11 @@
 index_format = 1
 
 [files]
-"skipped_dep_api_0_1_0.ron" = "30b64f0d32a77cc0f3d48b9837f0c178c058e40c890e3e8d26ec83022bd6b4c5"
+"skipped_dep_api_0_1_0.ron" = "77c756de270173098b3068203d8fa81ca68eedc6cbb1583fff7c9477958d43ec"
 "superseded/skipped_dep_api_0_1_0-trait-Bank-0a0a8a4f3b091b99.ww" = "0a0a8a4f3b091b998dd7f37981dc0322aeadc7eb96982f5168050aa41b3a447e"
 "superseded/skipped_dep_api_0_1_0-trait-Pin-23c5f45754f3fbe8.ww" = "23c5f45754f3fbe89cd0b79a0101b34a507aee8b6ea3f48bb7f61213dbd5d0c8"
 "superseded/skipped_dep_api_0_1_0-trait-Port-8c6b0023272bee69.ww" = "8c6b0023272bee697d905f7a9649b8da4f96828439d6f5a2caa0adfc78a3cd14"
+"superseded/skipped_dep_api_0_1_0-trait-Port-a39ca918d81f81b6.ww" = "a39ca918d81f81b697a34b9fd456266868d16978d7362dbbc404f2324bfa47ff"
 "superseded/skipped_dep_api_0_1_0-trait-Port-ead1750b470a77bf.ww" = "ead1750b470a77bf58d01358138a851c5bed5b3a59fcc907802d0b4d3322da2c"
 "superseded/skipped_dep_api_0_1_0-type-PortConfig-674a0623060dcc08.ww" = "674a0623060dcc08179eb74c179f9b4908490be366a58e502ffa6ea615ad48cd"
+"superseded/skipped_dep_api_0_1_0-type-PortConfig-7df0e00d925d8ca0.ww" = "7df0e00d925d8ca080add0f6988ddd7c87d5743e2735d49e378e546cc63fa37d"

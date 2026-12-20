@@ -4,6 +4,8 @@
 index_format = 1
 
 [files]
-"console_api_0_1_0.ron" = "742d261a8aa166499dbf2870b716524b27039458ca6d0755f8f1ea2f16d6431a"
+"console_api_0_1_0.ron" = "88646600c26cd471fdd7b34231c27b117d405bbe800022a14546bc83c9a5de76"
+"superseded/console_api_0_1_0-trait-Console-937c003c28a4ec61.ww" = "937c003c28a4ec615cd492b984605ab89b9a385fcc52d33f943caefe6b74891e"
 "superseded/console_api_0_1_0-trait-Console-edda5158deea950f.ww" = "edda5158deea950f598b92fbe8fdaccc57db4012cdbc514af18a6d174c80f85c"
+"superseded/console_api_0_1_0-type-Command-122986f496cf74a2.ww" = "122986f496cf74a2baa4189dfeea407535231492046e36a9c449dcdd7dee3900"
 "superseded/console_api_0_1_0-type-Command-3c47fc3f055133db.ww" = "3c47fc3f055133dba5ab3a88eeacf6eb05d8a309613f903e7a364def44552c13"

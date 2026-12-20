@@ -571,7 +571,11 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
     ) -> Result<(), SendError> {
         let mut result = Err(SendError::NotConnected);
         for slot in 0..N {
-            if only.is_some_and(|only| only != slot) || (only.is_none() && !self.link.is_up(slot)) {
+            // one session is the one asked for, and `check_send` refuses it when down
+            if N > 1
+                && (only.is_some_and(|only| only != slot)
+                    || (only.is_none() && !self.link.is_up(slot)))
+            {
                 continue;
             }
             if let Err(e) = self.link.check_send(slot, message.len()) {

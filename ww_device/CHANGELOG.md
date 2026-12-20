@@ -33,6 +33,7 @@
 ### Performance
 
 - A one-session `LinkTable` skips session lookups and decodes each message in place: 1232 bytes less flash on Cortex-M0+ (TR-28).
+- A one-session `Sink` skips its per-host filter: 40 bytes less flash on Cortex-M0+ (TR-28).
 
 ### Fixes
 

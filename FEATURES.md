@@ -1566,8 +1566,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   its own hello, pings, peer timeout and `ConnectionId`. The sender's address reaches the request's `CallContext` as
   its peer, a reply goes only to the session that asked, and other events go to every session that is up (SRV-104).
   The hello goes split through the framer where a medium has no frozen hello frame. `udp_server` serves several
-  hosts on one socket. On a Cortex-M0+ at `fw-z`, one host costs 2.4 KB of flash and 16 B of stack over the
-  one-session link, and each further session about 310 B of RAM. Pointers:
+  hosts on one socket. On a Cortex-M0+ at `fw-z`, one host costs 1.1 KB of flash and 112 B of stack (`main` and
+  `serve` frames) over the one-session link, and each further session about 310 B of RAM. Pointers:
   `docs/transport/udp.md#several-hosts-on-one-port`, `ww_device` `tests::sessions` and `tests::udp_server`,
   `examples_mcu/rp2` `ww_udp_ncm`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;

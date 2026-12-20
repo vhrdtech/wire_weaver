@@ -197,7 +197,7 @@ fn exit_error(error: &OnceLock<String>, name: &str) -> String {
 }
 
 /// [MessageTx] half, see [open].
-pub(crate) struct StreamTx<H, C, T> {
+pub(crate) struct StreamTx<H: ww_framer::traits::Head, C, T> {
     framer: ww_framer::TxOwned<H, C, T>,
     /// None once closed
     to_io: Option<mpsc::Sender<Vec<u8>>>,
@@ -284,7 +284,7 @@ where
     }
 }
 
-impl<H, C, T> Drop for StreamTx<H, C, T> {
+impl<H: ww_framer::traits::Head, C, T> Drop for StreamTx<H, C, T> {
     fn drop(&mut self) {
         // not closed properly (e.g., a panic): do not wait for queued bytes
         if self.to_io.is_some() {

@@ -11,6 +11,7 @@
 #[cfg(feature = "std")]
 extern crate alloc;
 
+pub mod can;
 pub mod crc;
 pub mod framed;
 pub mod framed_rx;

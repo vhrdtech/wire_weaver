@@ -580,7 +580,7 @@ pub const fn stream_overhead<H: Head, C: Checksum, T: Tail>() -> usize {
 /// (see `Tx::write_full` in [ww_framer]) and the chunk buffer bounds the longest message that can be sent.
 /// `H`, `C`, `T` is the framer configuration, both ends must agree on it (e.g., `RttHead`, `RttChecksum`,
 /// `RttTail` from [ww_link]).
-pub struct StreamTx<'a, S, H, C, T> {
+pub struct StreamTx<'a, S, H: Head, C, T> {
     framer: ww_framer::Tx<'a, H, C, T>,
     sink: S,
 }

@@ -11,14 +11,18 @@ use core::ops::Range;
 use shrink_wrap::BufReader;
 
 use crate::prefix::{FramePrefix, NopPrefix};
-use crate::traits::{Checksum, Head, Header, MessageKind, RdError, Tail};
+use crate::traits::{Checksum, Head, HeadLen, Header, MessageKind, RdError, Tail};
 
 /// A head read at the start of `bytes`.
 pub(crate) struct ReadHead<U> {
     pub kind: MessageKind,
     pub user_kind: U,
-    /// The head's length field.
+    /// The head's length field, or for a head that leaves it to the frame ([HeadLen::FrameRest]) the payload
+    /// the rest of the frame holds.
     pub len: usize,
+    /// Whether `len` came from the head: false for [HeadLen::FrameRest], whose Continue's remaining length is not
+    /// known.
+    pub len_in_head: bool,
     /// Bytes the head takes, byte aligned.
     pub head_len: usize,
     /// Bytes after the head.
@@ -26,16 +30,34 @@ pub(crate) struct ReadHead<U> {
 }
 
 #[inline(always)]
-pub(crate) fn read_head<H: Head>(bytes: &[u8]) -> Result<ReadHead<H::UserKind>, RdError> {
+pub(crate) fn read_head<H: Head, C: Checksum, T: Tail>(
+    bytes: &[u8],
+    out_of_band: H::OutOfBand,
+) -> Result<ReadHead<H::UserKind>, RdError> {
     let mut rd = BufReader::new(bytes);
-    let (kind, user_kind, len) = H::read(&mut rd)?;
+    let (kind, user_kind, len) = H::read(&mut rd, out_of_band)?;
     rd.align_byte();
+    let left = rd.bytes_left();
+    let (len, len_in_head) = match len {
+        HeadLen::Field(len) => (len, true),
+        HeadLen::FrameRest => {
+            let trailer = match kind {
+                MessageKind::Full => C::LEN_BYTES_FULL + T::LEN_BYTES,
+                MessageKind::End => C::LEN_BYTES_SPLIT + T::LEN_BYTES,
+                MessageKind::Continue => 0,
+                // the receiver needs a split message's total length up front
+                MessageKind::Start => return Err(RdError::BadLength),
+            };
+            (left.checked_sub(trailer).ok_or(RdError::BadLength)?, false)
+        }
+    };
     Ok(ReadHead {
         kind,
         user_kind,
         len,
+        len_in_head,
         head_len: rd.pos().0,
-        left: rd.bytes_left(),
+        left,
     })
 }
 
@@ -80,7 +102,8 @@ pub struct Piece<U> {
     pub kind: MessageKind,
     pub user_kind: U,
     /// The length field of the head: the whole message's length for Full and Start, the remaining length for
-    /// Continue and End.
+    /// Continue and End. For a head that leaves it to the frame ([HeadLen::FrameRest]): the payload's length, and
+    /// for a Continue only what it carries, as its remaining length is not known.
     pub len: usize,
     /// The head's bytes in the frame.
     pub head: Range<usize>,
@@ -119,8 +142,10 @@ pub enum PieceErrorKind {
 
 /// Iterator over the pieces of one frame, see the [module docs](self). Ends after the last piece or after the first
 /// error.
-pub struct Pieces<'f, H, C, T, P = NopPrefix> {
+pub struct Pieces<'f, H: Head, C, T, P = NopPrefix> {
     frame: &'f [u8],
+    /// The frame's out-of-band head bits, see [Head::OutOfBand].
+    out_of_band: H::OutOfBand,
     pos: usize,
     done: bool,
     _phantom: crate::ConfigMarker<(H, C, T, P)>,
@@ -137,15 +162,25 @@ pub fn pieces<H: Head, C: Checksum, T: Tail>(frame: &[u8]) -> Pieces<'_, H, C, T
 pub fn pieces_with_prefix<H: Head, C: Checksum, T: Tail, P: FramePrefix>(
     frame: &[u8],
 ) -> Pieces<'_, H, C, T, P> {
+    pieces_out_of_band::<H, C, T, P>(frame, H::OutOfBand::default())
+}
+
+/// The pieces of `frame` with its head bits carried out of band ([Head::OutOfBand], e.g. in a CAN identifier),
+/// see [pieces_with_prefix].
+pub fn pieces_out_of_band<H: Head, C: Checksum, T: Tail, P: FramePrefix>(
+    frame: &[u8],
+    out_of_band: H::OutOfBand,
+) -> Pieces<'_, H, C, T, P> {
     Pieces {
         frame,
+        out_of_band,
         pos: P::LEN,
         done: false,
         _phantom: PhantomData,
     }
 }
 
-impl<H, C, T, P: FramePrefix> Pieces<'_, H, C, T, P> {
+impl<H: Head, C, T, P: FramePrefix> Pieces<'_, H, C, T, P> {
     /// The frame's prefix bytes, empty if it is too short for one.
     pub fn prefix(&self) -> &[u8] {
         self.frame.get(..P::LEN).unwrap_or(&[])
@@ -172,9 +207,10 @@ impl<H: Head, C: Checksum, T: Tail, P: FramePrefix> Iterator for Pieces<'_, H, C
             kind,
             user_kind,
             len,
+            len_in_head,
             head_len,
             left,
-        } = match read_head::<H>(&self.frame[at..]) {
+        } = match read_head::<H, C, T>(&self.frame[at..], self.out_of_band) {
             Ok(h) => h,
             Err(e) => {
                 self.done = true;
@@ -224,7 +260,7 @@ impl<H: Head, C: Checksum, T: Tail, P: FramePrefix> Iterator for Pieces<'_, H, C
                 }))
             }
             Extent::TillEnd => {
-                if left == 0 || left >= len {
+                if left == 0 || (len_in_head && left >= len) {
                     self.done = true;
                     return err(PieceErrorKind::BadSplit);
                 }

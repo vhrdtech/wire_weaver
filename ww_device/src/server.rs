@@ -154,7 +154,10 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
     /// builds the server in `slot` (a `static`'s `MaybeUninit`, a `StaticCell`'s `uninit()`), its session table
     /// written where it stays, never on the stack on the way. A firmware serving several hosts sets it up this way
     /// (TR-28).
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what new and with_medium take, written in place"
+    )]
     pub fn init<'s>(
         slot: &'s mut MaybeUninit<Self>,
         config: LinkConfig<'a>,
@@ -689,7 +692,10 @@ impl<F: Future> Future for PollOutOfLine<F> {
 
 /// Serve one request that came on the session in `slot`: the events the backend's handlers send go through `events`
 /// to `sink`, then the reply, to that session only.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one request's state, borrowed field by field"
+)]
 async fn process_request<
     'e,
     B: WireWeaverAsyncApiBackend,

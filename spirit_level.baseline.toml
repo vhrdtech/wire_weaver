@@ -1,0 +1,7 @@
+# Known findings: `spl check` reports each at warn at most, a new one at its lint's level.
+# `spl baseline prune` drops the fixed ones; `spl baseline write --add` adds new ones with a reason.
+reason = "2e0817fb34 is pushed on next with a 10-digit Fixes hash; history is not rewritten, and the commit leaves the lint's range once master reaches it"
+
+findings = [
+    { lint = "fixes-tag", item = 'commit:fix(wire_weaver_client): compare a USB bus of digits as a number:779b61bc5f ("feat: proper connection selectors for the ww cli")', expires = "v0.13.0" },
+]

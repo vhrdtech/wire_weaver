@@ -24,6 +24,8 @@ pub mod can;
 pub mod hello;
 pub use can::{CanFraming, CanId};
 pub use hello::{Generations, Hello, Role};
+/// The priority of [CanId] and [CONTROL_PRIORITY].
+pub use wire_weaver::Priority;
 
 /// Framer configuration of a frame based medium: both ends of a link must use the same one.
 pub trait Framing {

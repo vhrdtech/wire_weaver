@@ -11,7 +11,7 @@
 - `FramingRx` and `FramingRxOwned` take a sender key `K` and a slot count `N`, defaults `()` and 1 (TR-26).
 - `Hello::role_of` reads a hello's role from its magic and role bytes alone (TR-28).
 - `CanFraming` (classic CAN, one piece per frame, its head in the identifier) and the `CanId` identifier codec (TR-27).
-- `OutOfBand<F>`, the head bits a framing's frames carry in the medium's metadata, and `CONTROL_PRIORITY` (TR-27).
+- `OutOfBand<F>` names a framing's out-of-band head bits; `CONTROL_PRIORITY` and a `Priority` re-export (TR-27).
 
 ### Breaking
 

@@ -435,7 +435,8 @@ nav = [
                             "nomicon/framer_split.md",
                             "nomicon/framer_lost.md",
                             "nomicon/framer_checksum.md",
-                            "nomicon/framer_prefix.md"
+                            "nomicon/framer_prefix.md",
+                            "nomicon/framer_can.md"
                         ]
                     }
                 ]

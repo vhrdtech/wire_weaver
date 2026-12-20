@@ -68,6 +68,8 @@ goes out, by the same rules on both sides:
   most 1 ms.
 - **Urgent requests** go out at once, with what was already waiting. Every request has a priority from 0 to 7, 2 by
   default; 4 and up is urgent. The device sends its reply to an urgent request at once too.
+- **The priority goes with each message** down to the [[medium]]. USB and UDP send in the order written. On CAN, the
+  priority is part of each frame's identifier, so the most urgent frame on the bus goes first.
 
 `.urgent()` or `.priority(Priority::HIGHEST)` on a call makes its request urgent, and `default_priority` in a
 client's config does so for every request. A [[handler]] reads the priority as `cx.priority()`. Firmware sends what waits at
@@ -108,6 +110,10 @@ a message goes over the UART framing, and a split message with its own CRC-8:
 
 The `End` piece of frame 4 carries the CRC-16 after its two bytes. The UART message ends with its CRC-32 and the end
 marker `7e`.
+
+These CAN frames keep their heads in the data, so each takes one or two bytes of the 8. The CAN link,
+`ww_link::CanFraming`, carries the head in the frame's identifier instead and gives all 8 bytes to the message.
+[The framer on CAN](../nomicon/framer_can.md) shows its frames.
 
 | Algorithm | Width | Also known as |
 |---|---|---|

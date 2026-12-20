@@ -1628,11 +1628,12 @@ from every node and acts together on a sync. Nodes run different firmware; they 
 id and an item in it (a group address implies the trait), and the node runs the same generated dispatch as for
 Data0. Unicast Data0 to one node over the same bus is TR-6.
 
-- 📋 **CBUS-1 Chorus wire model and the bus API crate** — The `ww_chorus` envelope: `Call`, `Read`, `Write`,
-  `WriteEach` with one value per rank, `Sync`, `At` and `Publish`, with seq 0 for no reply. Destinations are a
-  node, a group or all; traits are named by their `ww_global` id (SRV-61), and a group address implies its trait.
-  The bus API (groups, sync points, staged items) lives in `ww_self` with its wire version line, and the
-  conformance corpus has its cases.
+- ✅ **CBUS-1 Chorus wire model and the bus API crate** — `wire_weaver/ww_chorus` holds the envelope
+  `ChorusMessage`: `Call`, `Read`, `Write`, `WriteEach` (one fixed-size value per rank), `Sync`, `At`, `Publish` and
+  the replies `Value` and `Refused`, with seq 0 for no reply. A target names a trait by its `ww_global` id (SRV-61),
+  or nothing for a group, whose address implies its trait. A `#[chorus_bus]` root lists the roles, `group!` and
+  `sync!` into `ApiBundle::bus` on its own wire line, and the checker keeps them append-only (`Rule::Bus`). Docs
+  `docs/api/chorus.md`, fixture `tests/chorus_bus_api`, conformance cases `chorus.*`, bytes `ww_chorus/tests/it`.
 - 📋 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
   roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
   conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus

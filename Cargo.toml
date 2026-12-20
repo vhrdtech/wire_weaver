@@ -326,6 +326,7 @@ shared_sub_level_api = { version = "0.1.0", path = "./tests/shared_sub_level_api
 short_name_api = { version = "0.1.0", path = "./tests/short_name_api" }
 shrink_wrap_c = { version = "0.1.0", path = "./shrink_wrap_c" }
 skipped_dep_api = { version = "0.1.0", path = "./tests/skipped_dep_api", default-features = false }
+staged_api = { version = "0.1.0", path = "./tests/staged_api", default-features = false }
 standalone_api = { version = "0.1.0", path = "./tests/standalone_api" }
 standalone_units = { version = "0.1.0", path = "./tests/standalone_units" }
 streams_api = { version = "0.1.0", path = "./tests/streams_api" }

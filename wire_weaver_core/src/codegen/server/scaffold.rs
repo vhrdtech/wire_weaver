@@ -158,6 +158,7 @@ pub fn gen_server_scaffold(
         consts: String::new(),
         handlers: String::new(),
         positioned: false,
+        staged: false,
         observable: observed.observable(),
     };
     s.level(root, None, "root".into(), 0, "", &[], None)?;
@@ -218,6 +219,21 @@ pub fn gen_server_scaffold(
             "/// Settings and send state of observed properties, for `Observe` requests and `poll_properties`.\n\
              fn observe_state(&mut self) -> &mut {observe_state} {{\n\
              &mut self.observe\n\
+             }}\n"
+        )?;
+    }
+
+    if s.staged {
+        writeln!(
+            s.fields,
+            "/// Values written to `#[staged]` properties that wait for a commit (API-66), `StagedState::new()`\n\
+             pub staged: api_impl::StagedState,"
+        )?;
+        writeln!(
+            s.handlers,
+            "/// Where writes to `#[staged]` properties wait: a commit gives them to their handlers.\n\
+             fn staged_state(&mut self) -> &mut api_impl::StagedState {{\n\
+             &mut self.staged\n\
              }}\n"
         )?;
     }
@@ -398,6 +414,8 @@ struct Scaffold<'a> {
     handlers: String,
     /// A counted or reliable stream was scaffolded: `new_stream_session` is needed
     positioned: bool,
+    /// A `#[staged]` property was scaffolded: `staged_state` is needed
+    staged: bool,
     /// Prefixed names of the observable properties: the generated code marks them changed after a write (SRV-57)
     observable: std::collections::BTreeSet<String>,
 }
@@ -730,6 +748,7 @@ impl Scaffold<'_> {
         if matches!(access, PropertyAccess::Const) {
             return self.const_item(item, name, index_len, ty);
         }
+        self.staged |= item.is_staged();
         let value_ty = self.ty(ty, !self.no_alloc)?;
         // STD-16: the API's own error beside the common ones, or the common ones alone
         let err_ty = match write_err_ty {
@@ -1461,5 +1480,19 @@ mod tests {
         let e = gen_server_scaffold(&bundle, &config(&["root_nope"]), &CratePaths::default())
             .unwrap_err();
         assert!(e.to_string().contains("levels: root_slow, root"), "{e}");
+    }
+
+    /// `#[staged]` properties (API-66): the server keeps the shadows and hands them out.
+    #[test]
+    fn staged() {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/staged_api");
+        let bundle = crate::load(&crate_path, Some("Staged".into()), false).unwrap();
+        let code = gen_server_scaffold(&bundle, &config(&[]), &CratePaths::default()).unwrap();
+        for expected in [
+            "pub staged: api_impl::StagedState,",
+            "fn staged_state(&mut self) -> &mut api_impl::StagedState {",
+        ] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
     }
 }

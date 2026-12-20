@@ -1,0 +1,28 @@
+[package]
+name = "staged"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of staged properties and commits (API-66) over the simulated link"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dev-dependencies]
+futures-lite.workspace = true
+staged_api = { workspace = true, features = ["std"] }
+tests_common.workspace = true
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "test-util"] }
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["clock_sync"] }
+ww_client_server = { workspace = true, features = ["timed"] }
+ww_si.workspace = true
+
+[lints]
+workspace = true

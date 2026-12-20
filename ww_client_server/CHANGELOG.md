@@ -7,6 +7,7 @@
 ### Features
 
 - `Error` and `ErrorKind` implement `Clone`, so a Chorus message holding one can be boxed (CBUS-1).
+- `staged`: shadows of staged properties and the answer of a commit, used by generated servers (API-66).
 - `RequestKind::Commit` applies the staged values at or under its path (wire w3.1, API-66).
 - `RequestKind::At` runs a request at a shared time, `EventKind::Queued` says how long it waits (feature `timed`, API-66).
 - `timed::AtQueue`: the const-size static queue of a link's timed requests (API-66).

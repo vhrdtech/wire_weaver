@@ -1576,8 +1576,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   length from the DLC, so a classic frame carries 8 bytes of a message. The priority travels with each message from
   server and client to `MessageTx::write_message`, `PacketSink::write_frame` and the host transports; an urgent
   message flushes the staged frame, and USB and UDP keep their bytes and order. On a Cortex-M0+ at `fw-z`, the
-  flash budget's floor grows by 8 B (sync and `use_async`), and the `main` and `serve` stack frames of
-  `qemu-media-one` stay as they were. Pointers:
+  flash budget's floor grows by 8 B (sync and `use_async`), `qemu-media-one` by 28 B with a `serve` frame 16 B
+  smaller, and the `nucleo_g0b1re` USB firmware by 212 B. Pointers:
   [the framer on CAN](docs/nomicon/framer_can.md), `ww_device` `tests::can`, `ww_framer` `can`, `ww_can_sim`
   `layout` tests.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;

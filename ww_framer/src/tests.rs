@@ -1103,6 +1103,7 @@ mod keyed {
         assert_eq!(rx.slot_stats(), SlotStats::default());
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn owned_with_slots() {
         let mut rx =

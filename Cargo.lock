@@ -6255,6 +6255,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_chorus"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
+ "ww_client_server",
+ "ww_si",
+ "ww_version",
+]
+
+[[package]]
 name = "ww_client_server"
 version = "0.2.0"
 dependencies = [

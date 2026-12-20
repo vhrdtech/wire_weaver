@@ -6,6 +6,8 @@
 [![spirit level](.github/spl-badge.svg)](https://spl.vhrd.tech/tiers/big/)
 [![crates.io](https://img.shields.io/crates/v/ww_connect_cli)](https://crates.io/crates/ww_connect_cli)
 [![docs.rs](https://img.shields.io/docsrs/ww_connect_cli)](https://docs.rs/ww_connect_cli)
+[![crates.io](https://img.shields.io/crates/v/ww_chorus)](https://crates.io/crates/ww_chorus)
+[![docs.rs](https://img.shields.io/docsrs/ww_chorus)](https://docs.rs/ww_chorus)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate's layer from `layers.toml` and the description from its `Cargo.toml`. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails `spl check`. [Architecture](https://ww.vhrd.tech/architecture/) groups the crates by what they do.
 
@@ -227,7 +229,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`standalone`](tests/standalone) | runtime | Host-side tests of standalone_api's types through a generated client, where the dependency isn't a wire_weaver API crate (API-60). |
 | [`standalone_api`](tests/standalone_api) | runtime | Test API using standalone_units' types, a dependency that isn't a wire_weaver API crate (API-60); used by tests/standalone. |
 | [`standalone_units`](tests/standalone_units) | runtime | A crate not built on wire_weaver (API-60): plain data types with shrink_wrap only as an optional dependency, used by tests/standalone_api. |
-| [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
+| [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_chorus, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
 | [`stm32_dfu_host`](stm32_dfu_host) | runtime | Host for the STM32 system bootloader's USB DFU (DfuSe) in Rust on nusb: list, read the memory layout, erase, write with read-back verify, jump to flash |
 | [`streams`](tests/streams) | runtime | Tests of streams_api's basic stream and sink dispatch: plain streams and sinks, user-defined item types, an array of streams, and sideband values. |
 | [`streams_api`](tests/streams_api) | runtime | Test API of tests/streams: plain streams and sinks, user-defined item types, an array of streams, and sideband values. |
@@ -270,6 +272,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
 | [`ww_byte_stream`](ww_byte_stream) | runtime | WireWeaver over byte streams: the connection preamble and message framing |
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
+| [`ww_chorus`](ww_chorus) | runtime | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
 | [`ww_connect_cli`](ww_connect_cli) | runtime | Connecting from a command line: a spinner, a list to choose one of several devices from, the time of each phase |

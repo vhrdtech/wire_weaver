@@ -122,13 +122,14 @@ pub(crate) struct DevSource(pub(crate) mpsc::Receiver<Packet>);
 impl ww_device::PacketSource for DevSource {
     type Error = ();
     type Framing = ww_link::UsbFraming;
+    type Key = ();
     fn max_packet_len(&self) -> usize {
         PACKET
     }
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, ()> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), ()> {
         let p = self.0.recv().await.ok_or(())?;
         buf[..p.len()].copy_from_slice(&p);
-        Ok(p.len())
+        Ok((p.len(), ()))
     }
     async fn wait_connected(&mut self) {}
 }
@@ -210,17 +211,18 @@ struct PacedSource {
 impl ww_device::PacketSource for PacedSource {
     type Error = ();
     type Framing = ww_link::UsbFraming;
+    type Key = ();
     fn max_packet_len(&self) -> usize {
         PACKET
     }
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, ()> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), ()> {
         self.n += 1;
         if self.n.is_multiple_of(self.every) {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
         let p = self.rx.recv().await.ok_or(())?;
         buf[..p.len()].copy_from_slice(&p);
-        Ok(p.len())
+        Ok((p.len(), ()))
     }
     async fn wait_connected(&mut self) {}
 }

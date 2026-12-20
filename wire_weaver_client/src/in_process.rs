@@ -414,18 +414,19 @@ pub struct UsbSource<F = UsbFraming> {
 impl<F: UsbFramingProtocol> ww_device::PacketSource for UsbSource<F> {
     type Error = Disconnected;
     type Framing = F;
+    type Key = ();
 
     fn max_packet_len(&self) -> usize {
         self.max_packet_size
     }
 
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, Disconnected> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), Disconnected> {
         let to_device = self.to_device.as_mut().ok_or(Disconnected)?;
         // cancel-safe: tokio's recv() does not lose packets when dropped
         match to_device.recv().await {
             Some((_, packet)) => {
                 buf[..packet.len()].copy_from_slice(&packet);
-                Ok(packet.len())
+                Ok((packet.len(), ()))
             }
             None => {
                 self.to_device = None;

@@ -1712,3 +1712,72 @@ fn blocking_server_routes_a_global_path_into_a_mount() {
     );
     assert!(matches!(&events[1].result, Ok(EventKind::Value { data }) if data.0 == [0x4A]));
 }
+
+/// Packets of several senders, each tagged with its key, read in the order queued.
+struct KeyedSource {
+    packets: std::collections::VecDeque<(u8, Vec<u8>)>,
+}
+
+impl crate::PacketSource for KeyedSource {
+    type Error = ();
+    type Framing = UsbFraming;
+    type Key = u8;
+
+    fn max_packet_len(&self) -> usize {
+        8
+    }
+
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, u8), ()> {
+        let (key, packet) = self.packets.pop_front().ok_or(())?;
+        buf[..packet.len()].copy_from_slice(&packet);
+        Ok((packet.len(), key))
+    }
+
+    async fn wait_connected(&mut self) {}
+}
+
+/// 8-byte packets of `message` from one sender.
+fn packets_of(user_kind: u8, message: &[u8]) -> Vec<Vec<u8>> {
+    let mut buf = [0u8; 8];
+    let mut tx = TxFramer::<UsbFraming>::new(&mut buf);
+    let mut packets = Vec::new();
+    while !tx.write(user_kind, message).unwrap() {
+        let len = tx.flush();
+        packets.push(tx.buf()[..len].to_vec());
+    }
+    let len = tx.flush();
+    packets.push(tx.buf()[..len].to_vec());
+    packets
+}
+
+#[test]
+fn keyed_source_reassembles_interleaved_senders() {
+    use crate::transport::{FramedRx, MessageRx};
+
+    let a: Vec<u8> = (0..20).collect();
+    let b: Vec<u8> = (100..120).collect();
+    let (pa, pb) = (packets_of(5, &a), packets_of(6, &b));
+    assert!(pa.len() > 1, "the message is split");
+    let mut packets = std::collections::VecDeque::new();
+    for i in 0..pa.len().max(pb.len()) {
+        if let Some(p) = pa.get(i) {
+            packets.push_back((1, p.clone()));
+        }
+        if let Some(p) = pb.get(i) {
+            packets.push_back((2, p.clone()));
+        }
+    }
+    let mut assembly = [0u8; 2 * 32 + 8];
+    let mut rx: FramedRx<'_, KeyedSource, ww_tap::NoTap, RxFramer<'_, UsbFraming, u8, 2>> =
+        FramedRx::with_slots(KeyedSource { packets }, &mut assembly, 32);
+    assert_eq!(rx.max_message_len(), 32);
+    let mut got = Vec::new();
+    while embassy_futures::block_on(rx.wait_message()).is_ok() {
+        let (kind, message) = rx.message().expect("a message is ready");
+        got.push((kind, message.to_vec()));
+        rx.consume();
+    }
+    got.sort();
+    assert_eq!(got, vec![(5, a), (6, b)]);
+    assert_eq!(rx.slot_stats(), ww_framer::SlotStats::default());
+}

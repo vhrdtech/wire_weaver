@@ -413,16 +413,17 @@ pub struct UsbSource<F = UsbFraming> {
 impl<F: UsbFramingProtocol> ww_device::PacketSource for UsbSource<F> {
     type Error = Gone;
     type Framing = F;
+    type Key = ();
 
     fn max_packet_len(&self) -> usize {
         self.max_packet_size
     }
 
-    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<usize, Gone> {
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, ()), Gone> {
         // cancel-safe: tokio's recv() does not lose packets when dropped
         let packet = self.out_rx.recv().await.ok_or(Gone)?;
         buf[..packet.len()].copy_from_slice(&packet);
-        Ok(packet.len())
+        Ok((packet.len(), ()))
     }
 
     /// Once a host claimed the interface for the first time; after that the device stays configured, whichever
@@ -941,7 +942,7 @@ mod tests {
         a.tx.push(PACKET, &[1, 2]);
         a.tx.flush().await.unwrap();
         let mut buf = [0u8; 64];
-        assert_eq!(source.read_packet(&mut buf).await.unwrap(), 2);
+        assert_eq!(source.read_packet(&mut buf).await.unwrap(), (2, ()));
         sink.write_packet(&[7]).await.unwrap();
         let mut reaped = vec![];
         a.release(|p| reaped.push(p.to_vec())).await.unwrap();

@@ -28,6 +28,8 @@ use crate::transport::{RxFramer, TxFramer};
 use crate::{GENERIC_ERROR_SEQ, Instant, generic_error_reply, loopback_reply, loopback_seqs};
 
 mod sessions;
+#[cfg(feature = "udp")]
+mod udp_server;
 
 const PING: Duration = Duration::from_millis(PING_INTERVAL_MS);
 const PEER_TIMEOUT: Duration = Duration::from_millis(PEER_TIMEOUT_MS);

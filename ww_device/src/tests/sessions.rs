@@ -113,6 +113,27 @@ fn a_hello_evicts_the_session_heard_from_longest_ago() {
     assert_eq!(table.slot_of(a.connection), Some(a.slot));
 }
 
+/// A straggler of the evicted host takes no slot from the host in link setup: only a hello takes a slot that has a
+/// sender.
+#[test]
+fn a_straggler_takes_no_slot_in_link_setup() {
+    type One = LinkTable<'static, u8, 1>;
+    let t0 = Instant::from_millis(100);
+    let mut table = One::new(config(), 512);
+    table.on_transport_up(t0);
+    let mut scratch = [0u8; 256];
+    let (kind, payload) = get_device_info().encode(&mut scratch).unwrap();
+    let hello = payload.to_vec();
+    assert!(table.handle_message(t0, 1, kind, &hello).is_none());
+    assert_eq!(table.key(0), Some(1));
+
+    let mut scratch = [0u8; 64];
+    let (kind, payload) = data(&[1]).encode(&mut scratch).unwrap();
+    let straggler = payload.to_vec();
+    assert!(table.handle_message(t0, 2, kind, &straggler).is_none());
+    assert_eq!(table.key(0), Some(1), "host 2's data takes no slot");
+}
+
 fn connect_host_evicting(table: &mut Table, key: u8, now: Instant) -> SessionEvent {
     let mut scratch = [0u8; 256];
     assert!(feed_from(table, now, key, &get_device_info(), &mut scratch).is_none());

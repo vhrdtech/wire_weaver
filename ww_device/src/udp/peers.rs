@@ -1,8 +1,9 @@
-//! The peer table: which host each slot serves, and who receives from the shared socket.
+//! The slot table of a host program: which host each connection serves, and who receives from the shared socket.
 //!
 //! One socket serves up to `PEERS` hosts, one slot each. A slot is served by one [UdpSource] / [UdpSink] pair,
-//! either for good (a firmware's fixed set of servers, [UdpSource::new]) or for one connection
-//! ([UdpPeers::accept], then [UdpSource::new]; the slot is freed when the source is dropped).
+//! either for good ([UdpSource::new]) or for one connection ([UdpPeers::accept], then [UdpSource::new]; the slot
+//! is freed when the source is dropped). Firmware serves several hosts with one server instead, see
+//! [udp_server](super::udp_server).
 //!
 //! Routing, for each datagram received:
 //! - from a host a slot serves: that slot's;
@@ -13,85 +14,33 @@
 //!   the slot once the connection is dropped;
 //! - anything else is dropped.
 //!
-//! With one peer ([UdpConnection], [Direct]) the slot's source receives straight into its framer. With several, a
-//! source that waits receives into its own framer too, one datagram at a time; a datagram for another slot is copied
+//! A source that waits receives into its own framer, one datagram at a time; a datagram for another slot is copied
 //! into the table's handover buffer, and that slot copies it out. Nobody receives while a datagram waits in the
 //! handover buffer: a slow slot holds up the others for as long as its server does not wait, and no datagram is lost
 //! to it. A host waiting for [UdpPeers::accept] holds up nobody.
 //!
-//! The table of several slots is [Shared] in firmware (no lock, one executor) and `Locked` on a computer (feature
-//! `std`, `LockedUdpPeers`): `Sync`, so that connections run on any thread of a multi-threaded runtime. Either way
-//! the table is only touched between awaits, never while a receive waits.
+//! The table is behind a mutex, so that connections run on any thread of a multi-threaded runtime. It is only
+//! touched between awaits, never while a receive waits.
 //!
 //! [UdpSource]: super::UdpSource
 //! [UdpSink]: super::UdpSink
 //! [UdpSource::new]: super::UdpSource::new
 
-use core::cell::{Cell, RefCell};
 use core::future::{pending, poll_fn};
 use core::task::{Poll, Waker};
 
 use ww_link::UDP_MAX_DATAGRAM_LEN;
 
-use super::{DatagramSocket, SETUP_DATAGRAM_MAX_LEN, SetupDatagram, UdpError};
+use super::{DatagramSocket, SetupDatagram, UdpError};
 use crate::fmt::{debug, warn};
-use sealed::{Access, State};
+use sealed::State;
 
-/// One socket shared by the servers of up to `PEERS` hosts, see the [module docs](self).
-///
-/// `H` is how the slots share the socket: [Shared] (the default) for several in firmware, `Locked` for several on
-/// a computer (`LockedUdpPeers`, feature `std`), [Direct] for one ([UdpConnection]). [Shared] and `Locked` take a datagram buffer
-/// of [UDP_MAX_DATAGRAM_LEN], a setup datagram (27 bytes) and about 60 bytes per slot, in addition to the socket.
-pub struct UdpPeers<
-    S: DatagramSocket,
-    const PEERS: usize,
-    H = Shared<<S as DatagramSocket>::Addr, PEERS>,
-> {
+/// One socket shared by the connections of up to `PEERS` hosts, see the [module docs](self). Takes a datagram
+/// buffer of [UDP_MAX_DATAGRAM_LEN], a setup datagram (27 bytes) and about 60 bytes per slot, in addition to the
+/// socket. `Sync`, so that connections run on any thread.
+pub struct UdpPeers<S: DatagramSocket, const PEERS: usize> {
     socket: S,
-    sharing: H,
-}
-
-/// One host on a socket: the slot's source receives straight into its framer, no handover buffer.
-pub type UdpConnection<S> = UdpPeers<S, 1, Direct<<S as DatagramSocket>::Addr>>;
-
-/// Up to `PEERS` hosts on a socket, for servers on a computer: `Sync`, so connections run on any thread.
-#[cfg(feature = "std")]
-pub type LockedUdpPeers<S, const PEERS: usize> =
-    UdpPeers<S, PEERS, Locked<<S as DatagramSocket>::Addr, PEERS>>;
-
-/// One slot, which receives from the socket itself.
-pub struct Direct<A> {
-    peer: Cell<Option<A>>,
-    /// Setup datagram of the adopted host, returned by the source's next read
-    replay: Cell<Option<SetupDatagram<A>>>,
-    /// A host that started link setup, waiting for the source to adopt it
-    takeover: Cell<Option<SetupDatagram<A>>>,
-}
-
-/// Several slots in firmware: the table in a [RefCell], for sources on one executor.
-pub struct Shared<A, const PEERS: usize>(RefCell<State<A, PEERS>>);
-
-/// Several slots on a computer: the table behind a mutex, held only between awaits, for sources on any thread.
-#[cfg(feature = "std")]
-pub struct Locked<A, const PEERS: usize>(std::sync::Mutex<State<A, PEERS>>);
-
-impl<A: Copy + PartialEq, const PEERS: usize> Access<A, PEERS> for Shared<A, PEERS> {
-    fn with<R>(&self, f: impl FnOnce(&mut State<A, PEERS>) -> R) -> R {
-        // never borrowed across an await or a call out (wakers are woken after it is released)
-        f(&mut self.0.borrow_mut())
-    }
-}
-
-#[cfg(feature = "std")]
-impl<A: Copy + PartialEq, const PEERS: usize> Access<A, PEERS> for Locked<A, PEERS> {
-    fn with<R>(&self, f: impl FnOnce(&mut State<A, PEERS>) -> R) -> R {
-        // a panic while routing can leave the table half changed: the program restarts the server
-        match self.0.lock() {
-            Ok(mut state) => f(&mut state),
-            // spirit-level: allow(C0005) a poisoned table is not served on, see above
-            Err(_) => panic!("udp: a thread panicked while holding the peer table"),
-        }
-    }
+    state: std::sync::Mutex<State<S::Addr, PEERS>>,
 }
 
 struct Slot<A> {
@@ -403,123 +352,52 @@ impl<A: Copy + PartialEq, const PEERS: usize> State<A, PEERS> {
     }
 }
 
-impl<S: DatagramSocket, const PEERS: usize, H> UdpPeers<S, PEERS, H> {
+impl<S: DatagramSocket, const PEERS: usize> UdpPeers<S, PEERS> {
+    /// # Panics
+    ///
+    /// At compile time: no slot.
+    pub const fn new(socket: S) -> Self {
+        UdpPeers {
+            socket,
+            state: std::sync::Mutex::new(State::new()),
+        }
+    }
+
     pub fn socket(&self) -> &S {
         &self.socket
     }
-}
 
-impl<S: DatagramSocket> UdpConnection<S> {
-    pub const fn new(socket: S) -> Self {
-        UdpPeers {
-            socket,
-            sharing: Direct {
-                peer: Cell::new(None),
-                replay: Cell::new(None),
-                takeover: Cell::new(None),
-            },
-        }
-    }
-
-    /// The host the one slot serves, if any.
+    /// The host `slot` serves, if any.
     ///
     /// # Panics
     ///
-    /// `slot` is not 0.
+    /// `slot` is not below `PEERS`.
     pub fn peer(&self, slot: usize) -> Option<S::Addr> {
-        assert!(slot == 0, "udp: one slot");
-        self.sharing.peer.get()
+        self.with(|t| t.slot(slot).peer)
     }
 
-    async fn read_direct(&self, buf: &mut [u8]) -> Result<usize, UdpError<S::RecvError>> {
-        if let Some(d) = self.sharing.replay.take() {
-            return Ok(copy_into(buf, d.bytes()));
+    /// Run `f` on the table, alone.
+    fn with<R>(&self, f: impl FnOnce(&mut State<S::Addr, PEERS>) -> R) -> R {
+        // a panic while routing can leave the table half changed: the program restarts the server
+        match self.state.lock() {
+            Ok(mut state) => f(&mut state),
+            // spirit-level: allow(C0005) a poisoned table is not served on, see above
+            Err(_) => panic!("udp: a thread panicked while holding the peer table"),
         }
-        loop {
-            let (len, from) = self.socket.recv_from(buf).await.map_err(UdpError::Socket)?;
-            if self.sharing.peer.get() == Some(from) {
-                return Ok(len);
-            }
-            if let Some(setup) = SetupDatagram::new(buf.get(..len).unwrap_or(buf), from) {
-                debug!("udp: another host started link setup");
-                self.sharing.takeover.set(Some(setup));
-                return Err(UdpError::PeerChanged);
-            }
-            // e.g., a host from a previous session that did not notice the takeover yet
-            warn!("udp: dropping datagram from another host");
-        }
-    }
-
-    async fn wait_connected_direct(&self) {
-        loop {
-            if let Some(setup) = self.sharing.takeover.take() {
-                self.sharing.peer.set(Some(setup.from));
-                self.sharing.replay.set(Some(setup));
-                debug!("udp: peer adopted");
-                return;
-            }
-            // one more byte, to tell a truncated datagram from one that fits exactly
-            let mut buf = [0u8; SETUP_DATAGRAM_MAX_LEN + 1];
-            // an error (e.g., too long for buf) is not a datagram that starts link setup either; link setup from the
-            // host already served starts over, from anyone else it takes over
-            if let Ok((len, from)) = self.socket.recv_from(&mut buf).await
-                && let Some(setup) = SetupDatagram::received(&buf, len, from)
-            {
-                self.sharing.takeover.set(Some(setup));
-            }
-        }
-    }
-
-    /// The source is gone: the slot is free, and a host waiting for it is dropped.
-    fn release_direct(&self) {
-        self.sharing.peer.set(None);
-        self.sharing.replay.set(None);
-        self.sharing.takeover.set(None);
-    }
-}
-
-impl<S: DatagramSocket, const PEERS: usize> UdpPeers<S, PEERS, Shared<S::Addr, PEERS>> {
-    /// # Panics
-    ///
-    /// At compile time: no slot.
-    pub const fn new(socket: S) -> Self {
-        UdpPeers {
-            socket,
-            sharing: Shared(RefCell::new(State::new())),
-        }
-    }
-}
-
-#[cfg(feature = "std")]
-impl<S: DatagramSocket, const PEERS: usize> LockedUdpPeers<S, PEERS> {
-    /// # Panics
-    ///
-    /// At compile time: no slot.
-    pub const fn new(socket: S) -> Self {
-        UdpPeers {
-            socket,
-            sharing: Locked(std::sync::Mutex::new(State::new())),
-        }
-    }
-}
-
-impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<S, PEERS, H> {
-    fn peer_of(&self, slot: usize) -> Option<S::Addr> {
-        self.sharing.with(|t| t.slot(slot).peer)
     }
 
     fn wake_all(&self) {
-        self.sharing.with(State::take_wakers).wake();
+        self.with(State::take_wakers).wake();
     }
 
     fn release(&self, slot: usize) {
-        self.sharing.with(|t| t.release(slot));
+        self.with(|t| t.release(slot));
         self.wake_all();
     }
 
     /// Where `slot` sends to.
     fn send_to(&self, slot: usize) -> Result<S::Addr, UdpError<S::SendError>> {
-        self.sharing.with(|t| {
+        self.with(|t| {
             let s = t.slot(slot);
             if s.evicted {
                 return Err(UdpError::PeerChanged);
@@ -546,10 +424,10 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
         &self,
         buf: &mut [u8; UDP_MAX_DATAGRAM_LEN],
     ) -> Result<(usize, S::Addr), S::RecvError> {
-        self.sharing.with(|t| t.listening = true);
+        self.with(|t| t.listening = true);
         loop {
             let accepted = poll_fn(|cx| {
-                self.sharing.with(|t| {
+                self.with(|t| {
                     let waiting = t.slots.iter().enumerate().find_map(|(i, s)| match s.setup {
                         Setup::Waiting(w) if s.claim == Claim::None => Some((i, w.from)),
                         _ => None,
@@ -582,12 +460,12 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
     /// instead of ending a connection for it. The connections accepted go on. Calling `accept` again hands out
     /// hosts again.
     pub fn stop_accepting(&self) {
-        self.sharing.with(|t| t.listening = false);
+        self.with(|t| t.listening = false);
     }
 
     /// Wait until `slot` has something, or may receive.
     async fn turn(&self, slot: usize) -> Turn {
-        poll_fn(|cx| match self.sharing.with(|t| t.turn(slot, cx.waker())) {
+        poll_fn(|cx| match self.with(|t| t.turn(slot, cx.waker())) {
             Some(turn) => Poll::Ready(turn),
             None => Poll::Pending,
         })
@@ -599,7 +477,7 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
         slot: usize,
         buf: &mut [u8],
     ) -> Result<usize, UdpError<S::RecvError>> {
-        if let Some(d) = self.sharing.with(|t| t.take_replay(slot)) {
+        if let Some(d) = self.with(|t| t.take_replay(slot)) {
             return Ok(copy_into(buf, d.bytes()));
         }
         loop {
@@ -607,7 +485,7 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
                 Turn::Evicted => return Err(UdpError::PeerChanged),
                 Turn::Takeover => {
                     // a slot without a host takes its first one at once, one serving a host goes down first
-                    let first = self.sharing.with(|t| {
+                    let first = self.with(|t| {
                         if t.slot(slot).peer.is_some() {
                             return None;
                         }
@@ -622,7 +500,7 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
                     return Ok(copy_into(buf, setup.bytes()));
                 }
                 Turn::Handover(len) => {
-                    let len = self.sharing.with(|t| {
+                    let len = self.with(|t| {
                         t.handover = Handover::Idle;
                         copy_into(buf, t.buf.get(..len).unwrap_or(&t.buf))
                     });
@@ -648,7 +526,7 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
     /// comes up again.
     async fn wait_connected_shared(&self, slot: usize) {
         let up = poll_fn(|cx| {
-            self.sharing.with(|t| {
+            self.with(|t| {
                 if t.slot(slot).evicted {
                     return Poll::Ready(false);
                 }
@@ -679,31 +557,27 @@ impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> UdpPeers<
 ///
 /// Ended once, by whoever holds it: on a computer another source takes the role the moment it is ended, and must
 /// not lose it to this one.
-struct Receiving<'p, S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> {
-    peers: &'p UdpPeers<S, PEERS, H>,
+struct Receiving<'p, S: DatagramSocket, const PEERS: usize> {
+    peers: &'p UdpPeers<S, PEERS>,
     held: bool,
 }
 
-impl<'p, S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>>
-    Receiving<'p, S, PEERS, H>
-{
-    fn new(peers: &'p UdpPeers<S, PEERS, H>) -> Self {
+impl<'p, S: DatagramSocket, const PEERS: usize> Receiving<'p, S, PEERS> {
+    fn new(peers: &'p UdpPeers<S, PEERS>) -> Self {
         Receiving { peers, held: true }
     }
 
     /// Route `datagram` from `from` and end the role, see [State::deliver].
     fn deliver(mut self, from: S::Addr, datagram: &[u8], me: Option<usize>) -> bool {
         self.held = false;
-        self.peers.sharing.with(|t| t.deliver(from, datagram, me))
+        self.peers.with(|t| t.deliver(from, datagram, me))
     }
 }
 
-impl<S: DatagramSocket, const PEERS: usize, H: Access<S::Addr, PEERS>> Drop
-    for Receiving<'_, S, PEERS, H>
-{
+impl<S: DatagramSocket, const PEERS: usize> Drop for Receiving<'_, S, PEERS> {
     fn drop(&mut self) {
         if self.held {
-            self.peers.sharing.with(|t| {
+            self.peers.with(|t| {
                 debug_assert!(
                     t.handover == Handover::Receiving,
                     "only the holder ends the receiving role"
@@ -725,13 +599,10 @@ fn copy_into(buf: &mut [u8], datagram: &[u8]) -> usize {
 }
 
 /// What [UdpSource](super::UdpSource) and [UdpSink](super::UdpSink) need of a [UdpPeers], so that they take it by
-/// any reference: `&UdpPeers` in firmware, `Arc<LockedUdpPeers>` for connections on tasks of their own.
+/// any reference: `&UdpPeers`, or `Arc<UdpPeers>` for connections on tasks of their own.
 pub trait PeerTable: sealed::Table {}
 
-impl<S: DatagramSocket, const PEERS: usize, H> PeerTable for UdpPeers<S, PEERS, H> where
-    Self: sealed::Table
-{
-}
+impl<S: DatagramSocket, const PEERS: usize> PeerTable for UdpPeers<S, PEERS> {}
 
 pub(super) mod sealed {
     use core::future::Future;
@@ -740,11 +611,9 @@ pub(super) mod sealed {
     use ww_link::UDP_MAX_DATAGRAM_LEN;
 
     use super::super::{DatagramSocket, UdpError};
-    #[cfg(feature = "std")]
-    use super::Locked;
-    use super::{Handover, Shared, Slot, UdpConnection, UdpPeers};
+    use super::{Handover, Slot, UdpPeers};
 
-    /// The table of a [UdpPeers] of several slots, changed only through [Access::with].
+    /// The table of a [UdpPeers], changed only under its mutex.
     pub struct State<A, const PEERS: usize> {
         pub(super) slots: [Slot<A>; PEERS],
         /// The handover buffer: a datagram received by one slot's source for another
@@ -755,11 +624,6 @@ pub(super) mod sealed {
         pub(super) accept_waker: Option<Waker>,
         /// Datagrams routed so far, wrapping: when each slot was last heard from
         pub(super) tick: u32,
-    }
-
-    /// How the sources of several slots reach their [State]: run `f` on it, alone.
-    pub trait Access<A, const PEERS: usize> {
-        fn with<R>(&self, f: impl FnOnce(&mut State<A, PEERS>) -> R) -> R;
     }
 
     pub trait Table {
@@ -784,94 +648,35 @@ pub(super) mod sealed {
         fn wait_connected(&self, slot: usize) -> impl Future<Output = ()>;
     }
 
-    impl<S: DatagramSocket> Table for UdpConnection<S> {
+    impl<S: DatagramSocket, const PEERS: usize> Table for UdpPeers<S, PEERS> {
         type Socket = S;
 
-        /// The one slot is 0. Several sources on it are not told apart, as before slots existed.
         fn claim(&self, slot: usize) {
-            assert!(slot == 0, "udp: one slot");
+            self.with(|t| t.claim(slot));
         }
 
-        fn release(&self, _slot: usize) {
-            self.release_direct();
+        fn release(&self, slot: usize) {
+            UdpPeers::release(self, slot);
         }
 
         fn socket(&self) -> &S {
             &self.socket
         }
 
-        fn send_to(&self, _slot: usize) -> Result<S::Addr, UdpError<S::SendError>> {
-            self.sharing.peer.get().ok_or(UdpError::NoPeer)
+        fn send_to(&self, slot: usize) -> Result<S::Addr, UdpError<S::SendError>> {
+            UdpPeers::send_to(self, slot)
         }
 
-        /// The one slot is 0, checked by [Table::claim].
         fn read(
             &self,
-            _slot: usize,
+            slot: usize,
             buf: &mut [u8],
         ) -> impl Future<Output = Result<usize, UdpError<S::RecvError>>> {
-            self.read_direct(buf)
+            self.read_shared(slot, buf)
         }
 
-        fn wait_connected(&self, _slot: usize) -> impl Future<Output = ()> {
-            self.wait_connected_direct()
+        fn wait_connected(&self, slot: usize) -> impl Future<Output = ()> {
+            self.wait_connected_shared(slot)
         }
     }
-
-    /// [Table] and `peer` of a table of several slots, `$sharing` the [Access] it is behind. One impl per sharing
-    /// type: a generic one over [Access] would overlap [UdpConnection]'s.
-    macro_rules! several_slots {
-        ($sharing:ident) => {
-            impl<S: DatagramSocket, const PEERS: usize>
-                UdpPeers<S, PEERS, $sharing<S::Addr, PEERS>>
-            {
-                /// The host `slot` serves, if any.
-                ///
-                /// # Panics
-                ///
-                /// `slot` is not below `PEERS`.
-                pub fn peer(&self, slot: usize) -> Option<S::Addr> {
-                    self.peer_of(slot)
-                }
-            }
-
-            impl<S: DatagramSocket, const PEERS: usize> Table
-                for UdpPeers<S, PEERS, $sharing<S::Addr, PEERS>>
-            {
-                type Socket = S;
-
-                fn claim(&self, slot: usize) {
-                    self.sharing.with(|t| t.claim(slot));
-                }
-
-                fn release(&self, slot: usize) {
-                    UdpPeers::release(self, slot);
-                }
-
-                fn socket(&self) -> &S {
-                    &self.socket
-                }
-
-                fn send_to(&self, slot: usize) -> Result<S::Addr, UdpError<S::SendError>> {
-                    UdpPeers::send_to(self, slot)
-                }
-
-                fn read(
-                    &self,
-                    slot: usize,
-                    buf: &mut [u8],
-                ) -> impl Future<Output = Result<usize, UdpError<S::RecvError>>> {
-                    self.read_shared(slot, buf)
-                }
-
-                fn wait_connected(&self, slot: usize) -> impl Future<Output = ()> {
-                    self.wait_connected_shared(slot)
-                }
-            }
-        };
-    }
-
-    several_slots!(Shared);
-    #[cfg(feature = "std")]
-    several_slots!(Locked);
 }

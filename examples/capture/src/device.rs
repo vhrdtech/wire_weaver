@@ -10,7 +10,7 @@ use embassy_futures::select::{Either, select};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
 use ww_device::{
-    Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionEvent,
+    Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionEvent, SessionKey,
 };
 use ww_si::prefix::{Milli, One};
 use ww_si::units::{Hertz, Sample, Volt};
@@ -336,8 +336,13 @@ impl WireWeaverAsyncApiBackend for SimAnalyzer {
 
 // --8<-- [start:serve]
 /// Serves `device` on `server` until `stop` resolves.
-pub(crate) async fn serve<Tx: MessageTx<Key = ()>, Rx: MessageRx<Key = ()>, C: Clock>(
-    server: &mut Server<'_, Tx, Rx, C>,
+pub(crate) async fn serve<
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    const N: usize,
+>(
+    server: &mut Server<'_, Tx, Rx, C, (), N>,
     device: &mut SimAnalyzer,
     stop: impl Future<Output = ()>,
 ) {

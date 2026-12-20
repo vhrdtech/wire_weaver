@@ -27,8 +27,8 @@ It prints `thermometer at udp://127.0.0.1:9000`. The serving code is `simulated_
 ```
 
 The function takes any `DatagramSocket`, a socket that receives from anyone and sends to an address. The device runs
-the same [[event loop]] as over every other [[medium]], with `udp_server()` in place of `ws_server()`. A
-`UdpConnection` is the table of hosts that talk to the socket; this one holds one host. On a board, an
+the same [[event loop]] as over every other [[medium]], with `udp_server()` in place of `ws_server()`. It keeps a
+[[link session]] per host that talks to the socket; this one serves one host at a time. On a board, an
 `EmbassyNetUdpSocket` on an `embassy-net` stack is the socket, as the [UDP in depth](../transport/udp.md) page shows.
 
 ## Connecting

@@ -272,14 +272,14 @@ mod tests {
     }
 
     async fn device(socket: UdpSocket, events_tx: mpsc::UnboundedSender<LinkEvent>) {
-        use ww_device::udp::{UdpConnection, UdpSink, UdpSource};
+        use ww_device::udp::{SocketSink, SocketSource};
         const DATAGRAM: usize = ww_link::UDP_MAX_DATAGRAM_LEN;
-        let conn = UdpConnection::new(DevSocket(socket));
+        let socket = DevSocket(socket);
         let mut tx_frame = [0u8; DATAGRAM];
         let mut rx = ww_device::RxBuffer::<DATAGRAM, DEV_MAX_MESSAGE>::new();
         serve(
-            ww_device::FramedTx::new(UdpSink::new(&conn, 0), &mut tx_frame),
-            ww_device::FramedRx::new(UdpSource::new(&conn, 0), rx.assembly_buf(DATAGRAM)),
+            ww_device::FramedTx::new(SocketSink::new(&socket), &mut tx_frame),
+            ww_device::FramedRx::new(SocketSource::new(&socket), rx.assembly_buf(DATAGRAM)),
             events_tx,
         )
         .await
@@ -358,7 +358,7 @@ mod tests {
                 connect_cmd(&cmd_tx2, (0, 3)).await.result.unwrap();
                 assert_eq!(
                     events_rx.recv().await,
-                    Some(LinkEvent::Down(ww_device::DownReason::Transport))
+                    Some(LinkEvent::Down(ww_device::DownReason::Evicted))
                 );
                 assert_eq!(events_rx.recv().await, Some(LinkEvent::Up));
                 assert_eq!(&echo(&cmd_tx2, 2).await[..4], 2u32.to_le_bytes());

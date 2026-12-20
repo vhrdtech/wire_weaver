@@ -1,6 +1,6 @@
 //! WireWeaver API over UDP, on a network over USB: the board shows up on the host as a CDC-NCM Ethernet adapter, runs
 //! embassy-net with a static IP and a small DHCP server (so the host gets an address by itself), and serves the same
-//! blinky device (`examples/blinky_device`) as `usb_blinky` on UDP port 9000, to one host at a time. Also answers ping.
+//! blinky device (`examples/blinky_device`) as `usb_blinky` on UDP port 9000, to two hosts at once. Also answers ping.
 //!
 //! Run with `just run rp2 ww_udp_ncm`, then connect from the host with the `udp` feature of `wire_weaver_client`:
 //! `cargo run -p blinky --features udp --example blinky_udp` (`192.168.7.1:9000`).
@@ -34,7 +34,7 @@ use embassy_usb::{Builder, UsbDevice};
 use panic_probe as _;
 use static_cell::StaticCell;
 use ww_device::EmbassyClock;
-use ww_device::udp::{EmbassyNetUdpSocket, UdpBuffers, UdpConnection, UdpServer, udp_server};
+use ww_device::udp::{EmbassyNetUdpSocket, UdpBuffers, UdpServer, udp_server};
 
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => InterruptHandler<USB>;
@@ -50,8 +50,10 @@ const MTU: usize = 1514;
 
 /// Maximum WireWeaver message length
 const MAX_MESSAGE_LEN: usize = 1024;
-static UDP_BUFFERS: StaticCell<UdpBuffers<MAX_MESSAGE_LEN>> = StaticCell::new();
-static UDP_CONNECTION: StaticCell<UdpConnection<EmbassyNetUdpSocket<'static>>> = StaticCell::new();
+/// Hosts served at once, each with a session of its own
+const HOSTS_MAX: usize = 2;
+static UDP_BUFFERS: StaticCell<UdpBuffers<MAX_MESSAGE_LEN, HOSTS_MAX>> = StaticCell::new();
+static UDP_SOCKET: StaticCell<EmbassyNetUdpSocket<'static>> = StaticCell::new();
 static LED: StaticCell<BoardLed> = StaticCell::new();
 static BLINKY: StaticCell<Blinky> = StaticCell::new();
 
@@ -97,11 +99,7 @@ async fn dhcp_task(stack: Stack<'static>) {
 
 #[embassy_executor::task]
 async fn ww_server_task(
-    mut server: UdpServer<
-        'static,
-        &'static UdpConnection<EmbassyNetUdpSocket<'static>>,
-        EmbassyClock,
-    >,
+    mut server: UdpServer<'static, EmbassyNetUdpSocket<'static>, EmbassyClock, (), HOSTS_MAX>,
     blinky: &'static mut Blinky,
 ) {
     blinky_device::serve(&mut server, blinky, core::future::pending()).await
@@ -185,15 +183,15 @@ async fn main(spawner: Spawner) {
         TX_META.init([PacketMetadata::EMPTY; 4]),
         UDP_TX.init([0; 4096]),
     );
-    let socket = unwrap!(EmbassyNetUdpSocket::bind(socket, UDP_PORT));
-    let conn = UDP_CONNECTION.init(UdpConnection::new(socket));
+    // --8<-- [start:udp_server]
+    let socket = UDP_SOCKET.init(unwrap!(EmbassyNetUdpSocket::bind(socket, UDP_PORT)));
     let server = udp_server(
         Blinky::link_config(),
-        &*conn,
-        0,
+        &*socket,
         EmbassyClock,
         UDP_BUFFERS.init(UdpBuffers::new()),
     );
+    // --8<-- [end:udp_server]
     let blinky = BLINKY.init(Blinky::new(LED.init(BoardLed(led))));
     spawner.spawn(unwrap!(ww_server_task(server, blinky)));
 

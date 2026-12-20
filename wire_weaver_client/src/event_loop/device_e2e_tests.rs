@@ -269,9 +269,9 @@ async fn device(
 /// The last client meta a test device saw (only [client_meta_reaches_the_device] sends one).
 static PEER_META: Mutex<Option<ww_device::PeerMeta>> = Mutex::new(None);
 
-pub(crate) async fn serve(
-    tx: impl ww_device::MessageTx<Key = ()>,
-    rx: impl ww_device::MessageRx<Key = ()>,
+pub(crate) async fn serve<Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
     events_tx: mpsc::UnboundedSender<LinkEvent>,
 ) {
     // a reply as big as the largest request fits, e.g. a loopback echo

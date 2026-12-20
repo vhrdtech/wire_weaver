@@ -14,7 +14,8 @@ use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
-use ww_device::udp::{DatagramSocket, UdpBuffers, UdpConnection, udp_server};
+use ww_device::SessionKey;
+use ww_device::udp::{DatagramSocket, UdpBuffers, udp_server};
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
 
 pub use device::{EDGES_PER_BURST_MAX, SimAnalyzer};
@@ -73,16 +74,17 @@ where
     device::serve(&mut server, &mut device, stop).await;
 }
 
-/// Serves a simulated analyzer to the one UDP host that talks to `socket` at a time, until `stop` resolves. Over
+/// Serves a simulated analyzer to one UDP host at a time (the last whose hello arrived), until `stop` resolves. Over
 /// UDP a datagram can be lost, which a counted stream reports as a gap. Not `Send`, like [simulated].
-pub async fn simulated_udp<S: DatagramSocket>(socket: S, stop: impl Future<Output = ()>) {
+pub async fn simulated_udp<S: DatagramSocket<Addr: SessionKey>>(
+    socket: S,
+    stop: impl Future<Output = ()>,
+) {
     let mut device = Box::new(SimAnalyzer::new());
-    let conn = UdpConnection::new(socket);
     let mut buffers = Box::new(UdpBuffers::<MAX_MESSAGE_LEN>::new());
     let mut server = udp_server(
         SimAnalyzer::link_config(),
-        &conn,
-        0,
+        &socket,
         TokioClock::new(),
         &mut buffers,
     );

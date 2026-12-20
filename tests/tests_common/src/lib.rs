@@ -926,17 +926,17 @@ fn start_with<S: Process + Send + 'static>(
             });
         }
         Media::Udp(impair) => {
-            use ww_device::udp::{UdpConnection, UdpSink, UdpSource};
+            use ww_device::udp::{SocketSink, SocketSource};
             const DATAGRAM: usize = ww_device::ww_link::UDP_MAX_DATAGRAM_LEN;
             // registered now: a host connecting right after this returns finds it
             let port = in_process::udp_device(path);
             tokio::task::spawn_local(async move {
-                let conn = UdpConnection::new(lossy_udp::LossyPort::new(port, impair));
+                let socket = lossy_udp::LossyPort::new(port, impair);
                 let mut tx_frame = vec![0u8; DATAGRAM];
                 let mut rx_buf = Box::new(ww_device::RxBuffer::<DATAGRAM, MAX_MESSAGE_LEN>::new());
-                let tx = ww_device::FramedTx::new(UdpSink::new(&conn, 0), &mut tx_frame);
+                let tx = ww_device::FramedTx::new(SocketSink::new(&socket), &mut tx_frame);
                 let rx = ww_device::FramedRx::new(
-                    UdpSource::new(&conn, 0),
+                    SocketSource::new(&socket),
                     rx_buf.assembly_buf(DATAGRAM),
                 );
                 serve(config, tx, rx, backend, medium, from_test, links).await
@@ -964,10 +964,10 @@ fn block_on(f: impl Future<Output = ()>) {
 }
 
 /// The device's event loop, until the [TestDevice] is dropped.
-async fn serve<S: Process>(
+async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
     config: ww_device::LinkConfig<'static>,
-    tx: impl ww_device::MessageTx<Key = ()>,
-    rx: impl ww_device::MessageRx<Key = ()>,
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
     mut backend: TestBackend<S>,
     medium: S::Medium,
     mut from_test: mpsc::UnboundedReceiver<Vec<u8>>,

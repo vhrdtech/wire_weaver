@@ -17,7 +17,8 @@ pub use thermometer_device::{Counters, SimBoard};
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{Commander, DeviceApiInfo, WwClient};
-use ww_device::udp::{DatagramSocket, UdpBuffers, UdpConnection, udp_server};
+use ww_device::SessionKey;
+use ww_device::udp::{DatagramSocket, UdpBuffers, udp_server};
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
 
 /// URL path the simulated device serves the API at.
@@ -90,21 +91,19 @@ where
 
 // --8<-- [start:simulated_udp]
 /// Serves a thermometer on `board` to the one UDP host that talks to `socket` at a time, until `stop` resolves;
-/// returns what it dropped or refused. A host that starts link setup takes the slot over from the one before it.
+/// returns what it dropped or refused. A host whose hello arrives takes the device over from the one before it.
 /// Not `Send`, like [simulated].
-pub async fn simulated_udp<S: DatagramSocket>(
+pub async fn simulated_udp<S: DatagramSocket<Addr: SessionKey>>(
     board: SimBoard,
     socket: S,
     stop: impl Future<Output = ()>,
 ) -> Counters {
     let board: &'static mut SimBoard = Box::leak(Box::new(board));
     let mut device = Device::new(board);
-    let conn = UdpConnection::new(socket);
     let mut buffers = Box::new(UdpBuffers::<MAX_MESSAGE_LEN>::new());
     let mut server = udp_server(
         Device::link_config(),
-        &conn,
-        0,
+        &socket,
         TokioClock::new(),
         &mut buffers,
     );

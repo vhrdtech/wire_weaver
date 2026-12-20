@@ -484,6 +484,16 @@ pub fn udp_device(path: &str) -> UdpPort {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UdpAddr(u32);
 
+/// The host's number as an IPv4 address, port 0: a request's peer tells the simulated hosts apart.
+impl ww_device::SessionKey for UdpAddr {
+    fn peer(&self) -> wire_weaver::Peer {
+        wire_weaver::Peer::Addr(core::net::SocketAddr::from((
+            core::net::Ipv4Addr::from(self.0),
+            0,
+        )))
+    }
+}
+
 /// The socket of a simulated UDP device, see [udp_device]. Dropping it unregisters the device.
 pub struct UdpPort {
     path: String,
@@ -1075,13 +1085,12 @@ mod tests {
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         // the medium is not Send (a Cell for the peer, as on embassy), run it on the test's LocalSet
         let dev = tokio::task::spawn_local(async move {
-            use ww_device::udp::{UdpConnection, UdpSink, UdpSource};
-            let conn = UdpConnection::new(port);
+            use ww_device::udp::{SocketSink, SocketSource};
             let mut tx_frame = [0u8; DATAGRAM];
             let mut rx = ww_device::RxBuffer::<DATAGRAM, DEV_MAX_MESSAGE>::new();
             serve(
-                ww_device::FramedTx::new(UdpSink::new(&conn, 0), &mut tx_frame),
-                ww_device::FramedRx::new(UdpSource::new(&conn, 0), rx.assembly_buf(DATAGRAM)),
+                ww_device::FramedTx::new(SocketSink::new(&port), &mut tx_frame),
+                ww_device::FramedRx::new(SocketSource::new(&port), rx.assembly_buf(DATAGRAM)),
                 events_tx,
             )
             .await

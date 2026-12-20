@@ -26,6 +26,7 @@
 
 ### Added
 
+- `in_process::UdpAddr` is a `ww_device::SessionKey`: a simulated UDP device serves several hosts (TR-28).
 - Reads and property writes as promises are tried again after a timeout or a busy device; `*_promise_as(spec)` sets retry, timeout and backoff (CLT-101).
 - `Introspect::download_promise` reports the bytes received as its progress (CLT-101).
 

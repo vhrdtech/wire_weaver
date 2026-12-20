@@ -658,10 +658,10 @@ pub struct SessionEvent {
 ///
 /// Slots are taken as follows:
 /// - a message from a sender that has a session goes to it;
-/// - a message from a new sender takes a free slot, else the idle one heard from longest ago that has nothing left
-///   to send;
-/// - when every session is up, only a host's hello gets in: it takes over the session heard from longest ago,
-///   which goes down with [DownReason::Evicted]. Anything else from a new sender is dropped.
+/// - a message from a new sender takes a free slot;
+/// - else a host's hello takes the idle session heard from longest ago that has nothing left to send, and when
+///   every session is up, the up one heard from longest ago, which goes down with [DownReason::Evicted]. Anything
+///   else from a new sender is dropped.
 ///
 /// [DeviceLink] is the table of one session on a medium with one sender (USB, RTT, a WebSocket).
 pub struct LinkTable<'a, K, const N: usize> {
@@ -826,12 +826,15 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         if let Some(slot) = self.sessions.iter().position(|s| s.key == Some(key)) {
             return Some(slot);
         }
-        // a free slot first, else the idle one heard from longest ago
+        // a free slot first, else for a hello the idle one heard from longest ago: a straggler of an evicted host
+        // must not take the slot of a host in link setup
         let idle = self
             .sessions
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.key.is_none() || (!s.is_up() && s.pending.is_empty()))
+            .filter(|(_, s)| {
+                s.key.is_none() || (starts_session && !s.is_up() && s.pending.is_empty())
+            })
             .min_by_key(|(_, s)| (s.key.is_some(), s.last_rx_at))
             .map(|(slot, _)| slot);
         let slot = match idle {

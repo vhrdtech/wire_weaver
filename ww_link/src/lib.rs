@@ -20,7 +20,9 @@ pub use ww_version::{ApiHashPairOwned, FullVersionOwned};
 
 pub use wire_weaver::DisconnectReason;
 
+pub mod can;
 pub mod hello;
+pub use can::{CanFraming, CanId};
 pub use hello::{Generations, Hello, Role};
 
 /// Framer configuration of a frame based medium: both ends of a link must use the same one.
@@ -50,6 +52,10 @@ fn usb_hello_frame(hello: &Hello, buf: &mut [u8; hello::HELLO_FRAME_MAX]) -> Opt
     buf[..hello::usb::FRAME_LEN].copy_from_slice(&hello::usb::frame(hello));
     Some(hello::usb::FRAME_LEN)
 }
+
+/// The head bits a frame of a [Framing] carries out of band, in the medium's metadata ([Head::OutOfBand]): `()` but
+/// on CAN ([CanFraming]).
+pub type OutOfBand<F> = <<F as Framing>::Head as Head>::OutOfBand;
 
 /// [ww_framer::Tx] of a [Framing].
 pub type FramingTx<'a, F> = ww_framer::Tx<
@@ -268,6 +274,10 @@ const fn parse_u32(s: &str) -> u32 {
     }
     n
 }
+
+/// Priority of the link's own messages (hello, link setup, pings, disconnect): urgent, as they are flushed at once
+/// anyway, and on CAN they win arbitration over batched traffic.
+pub const CONTROL_PRIORITY: wire_weaver::Priority = wire_weaver::Priority::URGENT;
 
 /// How often to send [Kind::Ping] when there is no other traffic.
 pub const PING_INTERVAL_MS: u64 = 3000;

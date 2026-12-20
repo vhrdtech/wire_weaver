@@ -149,7 +149,7 @@ pub(crate) async fn send_multi(
     timeout: Option<Duration>,
 ) -> Result<Vec<u8>, Error> {
     let done_rx = commander
-        .send_multi_request(PathKindOwned::Absolute { path: prefix }, kind, timeout)
+        .send_request(PathKindOwned::Absolute { path: prefix }, kind, timeout)
         .await?;
     done_rx.await.map_err(|_| Error::RxDispatcherNotRunning)?
 }
@@ -160,11 +160,8 @@ pub(crate) fn send_multi_blocking(
     kind: RequestKindOwned,
     timeout: Option<Duration>,
 ) -> Result<Vec<u8>, Error> {
-    let done_rx = commander.send_multi_request_blocking(
-        PathKindOwned::Absolute { path: prefix },
-        kind,
-        timeout,
-    )?;
+    let done_rx =
+        commander.send_request_blocking(PathKindOwned::Absolute { path: prefix }, kind, timeout)?;
     done_rx
         .blocking_recv()
         .map_err(|_| Error::RxDispatcherNotRunning)?

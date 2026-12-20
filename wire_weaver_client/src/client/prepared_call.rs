@@ -8,8 +8,8 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
-use ww_client_server::PathKindOwned;
-use ww_client_server::ResourceIndex;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
 
 /// Self-contained struct containing all necessary information needed to perform a call:
 /// * TX ends towards transport and dispatcher event loops
@@ -120,7 +120,13 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
         // send call to a remote device through transport layer
         let done_rx = self
             .transport_cmd_tx
-            .send_call_request(self.path_kind, self.args, self.timeout_override)
+            .send_request(
+                self.path_kind,
+                RequestKindOwned::Call {
+                    args: TailBytesOwned(self.args),
+                },
+                self.timeout_override,
+            )
             .await?;
 
         // await return value from a remote device (routed through rx dispatcher); dropped before it, the call is
@@ -150,9 +156,11 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
         // a keyed array's element the device refuses is forgotten (CLT-72)
         let keyed = self.transport_cmd_tx.keys.elements(&self.path_kind);
         // send call to a remote device through transport layer
-        let done_rx = self.transport_cmd_tx.send_call_request_blocking(
+        let done_rx = self.transport_cmd_tx.send_request_blocking(
             self.path_kind,
-            self.args,
+            RequestKindOwned::Call {
+                args: TailBytesOwned(self.args),
+            },
             self.timeout_override,
         )?;
 
@@ -175,7 +183,13 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
         let sent = async {
             self.postpone_err?;
             self.transport_cmd_tx
-                .send_call_request(self.path_kind, self.args, self.timeout_override)
+                .send_request(
+                    self.path_kind,
+                    RequestKindOwned::Call {
+                        args: TailBytesOwned(self.args),
+                    },
+                    self.timeout_override,
+                )
                 .await
         };
         let done_rx = sent.await.map_err(|e| E::from_client(e, resource))?;
@@ -194,7 +208,12 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
     pub async fn call_forget(self) -> Result<(), Error> {
         self.postpone_err?;
         self.transport_cmd_tx
-            .send_call_request_forget(self.path_kind, self.args)
+            .send_request_forget(
+                self.path_kind,
+                RequestKindOwned::Call {
+                    args: TailBytesOwned(self.args),
+                },
+            )
             .await?;
         Ok(())
     }
@@ -205,8 +224,12 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
     /// This can happen if too many requests are sent or if client device is slow to respond.
     pub fn blocking_call_forget(self) -> Result<(), Error> {
         self.postpone_err?;
-        self.transport_cmd_tx
-            .send_call_request_forget_blocking(self.path_kind, self.args)?;
+        self.transport_cmd_tx.send_request_forget_blocking(
+            self.path_kind,
+            RequestKindOwned::Call {
+                args: TailBytesOwned(self.args),
+            },
+        )?;
         Ok(())
     }
 

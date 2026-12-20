@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The checker compares a generic dependency type named by a superseded signature by its kept definition (EVO-68). See `wire_weaver_evolution`.
+
 ## [0.12.0] - 2026-12-20
 
 - Project API traits take low `ww_global` ids by hand, up to 63 for hot bus frames (SRV-61).

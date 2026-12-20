@@ -1512,7 +1512,8 @@ impl<'a> TypeCheck<'a> {
     /// Whether `type_idx`'s definition (an `Instance`'s generic template) is found, in-line or skipped: the
     /// embedded snapshot of its crate version, or [Self::definitions] (EVO-67 — a dependency changed in place,
     /// without a version bump, so the two sides disagree on its signature; the side that doesn't match the
-    /// embedded snapshot can still be resolved from the source it was walked from).
+    /// embedded snapshot can still be resolved from the source it was walked from), or among the superseded
+    /// definitions of that crate version (EVO-68 — its snapshot was refreshed in place since).
     fn generic_def_known(&self, bundle: &'a ApiBundleOwned, type_idx: u32) -> bool {
         let resolver = self.resolver;
         match bundle.types.get(type_idx as usize) {
@@ -1532,6 +1533,8 @@ impl<'a> TypeCheck<'a> {
                     .any(|candidate| {
                         defined_in(resolver, candidate, &identity, signature).is_some()
                     })
+                    // replaced by an in-place refresh of its snapshot (EVO-68)
+                    || superseded(resolver, Kind::Type, version, type_name, signature).is_some()
             }
             None => false,
         }

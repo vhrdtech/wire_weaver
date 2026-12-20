@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use wire_weaver_client::follow::{Bus, Follow, FollowError, usb_id};
+use wire_weaver_client::follow::{Bus, Follow, FollowError, usb_match};
+use wire_weaver_client::{UsbId, UsbMatch};
 
 use crate::{BootTarget, LOADER_PID, LOADER_VID, Loader, Mode, SimDevice, app_version, connect};
 
@@ -36,7 +37,7 @@ async fn update_through_an_updater() {
             &mut bus,
             timeout,
             "no loader",
-            usb_id(LOADER_VID, &[LOADER_PID]),
+            usb_match(UsbMatch::id(UsbId::new(LOADER_VID, LOADER_PID))),
         )
         .await
         .unwrap();
@@ -66,7 +67,7 @@ async fn no_updater_reports_what_is_there() {
             &mut bus,
             Duration::from_millis(300),
             "no loader",
-            usb_id(LOADER_VID, &[LOADER_PID]),
+            usb_match(UsbMatch::id(UsbId::new(LOADER_VID, LOADER_PID))),
         )
         .await
         .unwrap_err();
@@ -93,7 +94,7 @@ async fn left_waits_out_the_updater() {
     assert_eq!(dev.booted().await, Mode::Updater, "nothing to boot");
     let mut bus = dev.bus();
     let follow = Follow::new(&dev.serial);
-    let in_loader = usb_id(LOADER_VID, &[LOADER_PID]);
+    let in_loader = usb_match(UsbMatch::id(UsbId::new(LOADER_VID, LOADER_PID)));
     loader.write(3);
     loader.boot();
     assert!(

@@ -125,10 +125,10 @@ fn select_matching(
         .map_or(0, |i| i + 1);
     let probe_filters = &c.pieces[after_rtt..];
     // same semantics as DeviceInfo::is_matching: alternatives within a kind, all kinds required
-    let vid_pid: Vec<(u16, u16)> = probe_filters
+    let ids: Vec<ww_usb_id::UsbId> = probe_filters
         .iter()
         .filter_map(|p| match p {
-            ConfigPiece::UsbVidPid { vid, pid } => Some((*vid, *pid)),
+            ConfigPiece::UsbId(id) => Some(*id),
             _ => None,
         })
         .collect();
@@ -147,8 +147,8 @@ fn select_matching(
         (probe, info)
     });
     only_match(found, |probe, info| {
-        let vid_pid_ok =
-            vid_pid.is_empty() || vid_pid.contains(&(probe.vendor_id, probe.product_id));
-        vid_pid_ok && info.is_matching(&serial)
+        let id_ok = ids.is_empty()
+            || ids.contains(&ww_usb_id::UsbId::new(probe.vendor_id, probe.product_id));
+        id_ok && info.is_matching(&serial)
     })
 }

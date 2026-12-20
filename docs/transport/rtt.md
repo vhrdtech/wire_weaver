@@ -73,7 +73,7 @@ let blinky = Blinky::config(|c| c.rtt("RP2040".into(), None)).connect().await?;
 On the host, a connect picks the probe, attaches to the running firmware and then polls the channels.
 
 **Probe selection.** With a single probe connected, the [[client]] uses it. Otherwise, pick one with
-`usb_vid_pid(..)`, `serial_eq(..)` or `serial_contains(..)` placed _after_ `.rtt(..)`. Filters before it describe the
+`usb_id(..)`, `serial_eq(..)` or `serial_contains(..)` placed _after_ `.rtt(..)`. Filters before it describe the
 device behind the probe, which the host can't know before connecting. They don't select the probe, so a driver
 crate's config works as is: `Blinky::default_config().rtt("RP2040".into(), None).serial_contains("820102657".into())`.
 

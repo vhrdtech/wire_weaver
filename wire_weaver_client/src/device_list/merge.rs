@@ -189,8 +189,9 @@ mod tests {
         assert!(same_device("usb:c0de:cafe:A1", "usb:c0de:cafe:A1"));
         assert!(same_device("usb:c0de:cafe:A1:2", "usb:c0de:cafe:A1"));
         assert!(same_device("rtt:0B13", "rtt:0B13:STM32H725"));
-        assert!(same_device("usb:c0de:cafe:", "usb:c0de:cafe::@3-1.2"));
-        assert!(!same_device("usb:c0de:cafe::@3-1", "usb:c0de:cafe::@3-2"));
+        assert!(same_device("usb:c0de:cafe@3-1.2:2", "usb:c0de:cafe@3-1.2"));
+        assert!(!same_device("usb:c0de:cafe@3-1", "usb:c0de:cafe@3-2"));
+        assert!(!same_device("usb:c0de:cafe@3-1", "usb:c0de:cafe@3-1.2"));
         assert!(!same_device("usb:c0de:cafe:A1", "usb:c0de:cafe:A12"));
         assert!(!same_device("rtt:0B1", "rtt:0B13:STM32H725"));
     }
@@ -240,12 +241,12 @@ mod tests {
         assert_eq!(keys, sorted);
     }
 
-    /// Two identical boards without a serial number: the hub's entry is one of them, the other is listed too.
+    /// Two identical boards without a serial number: the hub's entry is the one at its port, the other is listed too.
     #[test]
     fn boards_without_a_serial_stay_apart() {
-        let one = device("usb:c0de:cafe::@3-1", Reach::Direct, DeviceState::Present);
-        let two = device("usb:c0de:cafe::@3-2", Reach::Direct, DeviceState::Present);
-        let hub = device("usb:c0de:cafe:", Reach::Hub, DeviceState::Open);
+        let one = device("usb:c0de:cafe@3-1", Reach::Direct, DeviceState::Present);
+        let two = device("usb:c0de:cafe@3-2", Reach::Direct, DeviceState::Present);
+        let hub = device("usb:c0de:cafe@3-1", Reach::Hub, DeviceState::Open);
         let merged = merge(Some(vec![hub]), direct(vec![one, two], vec![]));
         assert_eq!(
             merged
@@ -253,8 +254,8 @@ mod tests {
                 .map(|d| (d.key.as_str(), d.reach))
                 .collect::<Vec<_>>(),
             [
-                ("usb:c0de:cafe:", Reach::Both),
-                ("usb:c0de:cafe::@3-2", Reach::Direct)
+                ("usb:c0de:cafe@3-1", Reach::Both),
+                ("usb:c0de:cafe@3-2", Reach::Direct)
             ]
         );
     }

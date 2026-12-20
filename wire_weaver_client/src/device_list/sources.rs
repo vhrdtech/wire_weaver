@@ -58,13 +58,10 @@ pub(super) async fn direct(list: &DeviceList) -> Result<Direct, ListError> {
                 .map_err(ListError::Usb)?,
         };
         for info in usb {
-            let Some(mut key) = crate::hub::key_of(&info) else {
+            // identical boards without a serial number differ by their port, which their key holds
+            let Some(key) = crate::hub::key_of(&info) else {
                 continue;
             };
-            if let (true, Some(usb)) = (info.serials.is_empty(), &info.usb) {
-                // identical boards without a serial number differ by their port only
-                key = format!("{key}:@{}", usb.path());
-            }
             let mut d = entry(key);
             d.info = info;
             found.push(d);

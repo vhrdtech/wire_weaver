@@ -19,10 +19,12 @@ default filter, or to the one picked with a config closure:
 
 ```rust
 let blinky = Blinky::new().connect().await?;                       // default config of the driver crate
-let blinky = Blinky::config(|c| c.usb_vid_pid(0xC0DE, 0xCAFE).serial_eq(serial)).connect().await?;
+let blinky = Blinky::config(|c| c.usb_id(UsbId::new(0xc0de, 0xcafe)).serial_eq(serial)).connect().await?;
 ```
 
-A filter selects devices by VID:PID or by physical port (`usb_port_chain`, survives re-enumeration). It can also
+A filter selects devices by VID:PID (`usb_id`) or by physical port (`usb_path`, survives re-enumeration). Both take
+the types of [`ww_usb_id`](../std_library/ww_usb_id.md), which `wire_weaver_client` re-exports; their text is
+`c0de:cafe` and `003-1.2`, as `ww --vid-pid` and `--usb-path` take it. It can also
 select by serial string, by the name a user gave the device (`user_label_eq`), by API (`implements_api`), or just "any
 WireWeaver device" (`.usb()`). The host reads all of these from [[string descriptors|string descriptor]], so it doesn't have to
 open a device to know what it is.
@@ -91,8 +93,8 @@ takes a closure that allocates the endpoints of both directions.
 
 VID:PID defaults to the shared test ID `0xc0de:0xcafe` seen above and can't be changed from the `config_mut`
 closure (embassy-usb keeps `Config::vendor_id`/`product_id` crate-private). Pass your own assigned VID:PID with
-`usb_init_with_ids()` / `usb_init_with_endpoints_with_ids()` instead, which take a `UsbIds { vid, pid }` argument
-right before the closure.
+`usb_init_with_ids()` / `usb_init_with_endpoints_with_ids()` instead, which take a `UsbId` argument right before the
+closure (`TEST_USB_ID` is the default).
 
 `UsbTimings` also sets the accumulation window in which the host and device collect messages into one packet
 (1 ms for `fs_higher_speed()`). A [[request]] or reply waits for it at most, and an urgent one (`.urgent()` on the

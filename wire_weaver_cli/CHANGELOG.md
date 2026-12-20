@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- `ww hub who` keys a USB device without a serial number by its port (`usb:<vid>:<pid>@<bus>-<ports>`), so two such boards show apart (STD-139).
+
 ### Features
 
 - `ww list` merges the hub's registry with directly found devices, with a `STATE` column and `via=`/`state=` in `--plain` (CLT-96).

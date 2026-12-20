@@ -33,12 +33,16 @@ async fn main() -> Result<()> {
     let [device] = matching[..] else {
         bail!("{} devices match '{wanted}', want one", matching.len());
     };
-    let usb = device.usb.as_ref().context("not a USB device")?;
+    let path = device
+        .usb
+        .as_ref()
+        .and_then(|usb| usb.path.clone())
+        .context("not a USB device on a port")?;
     let config = ClientConfig::new()
         .traits_only()
         .hub(HubMode::Direct)
         .clock_sync(false)
-        .usb_port_chain(usb.bus_id.clone(), usb.port_chain.clone());
+        .usb_path(path);
     let client = DynClient::from_config(config).connect().await?;
     println!("{} {:?}", device.product, device.serials);
 

@@ -405,12 +405,10 @@ async fn targets(selection: &Selection, wanted: &[String]) -> Result<Vec<Target>
     Ok(picked
         .into_iter()
         .filter_map(|device| {
-            let usb = device.usb.as_ref()?;
+            let path = device.usb.as_ref()?.path.clone()?;
             Some(Target {
                 name: name(device),
-                config: config
-                    .clone()
-                    .usb_port_chain(usb.bus_id.clone(), usb.port_chain.clone()),
+                config: config.clone().usb_path(path),
                 key: wire_weaver_client::hub::key_of(device),
                 rate: device.serials.first().cloned(),
             })

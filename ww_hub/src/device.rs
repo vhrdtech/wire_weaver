@@ -24,7 +24,7 @@ use wire_weaver_client::ww_client_server::observe::{
 };
 use wire_weaver_client::ww_client_server::{Priority, Request, RequestKindOwned, StreamSideband};
 use wire_weaver_client::ww_self::ApiBundleOwned;
-use wire_weaver_client::{ClientConfig, ClientKind, ClientMeta, Commander, WwClient};
+use wire_weaver_client::{ClientConfig, ClientKind, ClientMeta, Commander, UsbDevice, WwClient};
 use ww_byte_stream::Status;
 use ww_device::ww_link::Kind;
 
@@ -149,7 +149,8 @@ pub(crate) fn has_transport(key: &str) -> bool {
     config_for(key).is_some()
 }
 
-/// How the hub reaches the device behind a key: `usb:<vid>:<pid>:<serial>[:<iface>]`, `rtt:<probe serial>:<chip>`
+/// How the hub reaches the device behind a key: `usb:<vid>:<pid>:<serial>[:<iface>]`,
+/// `usb:<vid>:<pid>@<bus>-<ports>[:<iface>]` for a device without a serial number, `rtt:<probe serial>:<chip>`
 /// (`holders::key_for`), `usbsim:<socket path>`, a simulated USB device on a local socket (`wire_weaver_client::usb_sim`), `inproc:<path>`, a device served in the hub's own process (`wire_weaver_client::in_process`:
 /// tests, simulators hosted with the hub), or `ipc:<socket path>`, a device another process serves on a local socket
 /// (`wire_weaver_client::local_socket::device`: a simulator, host-emulated firmware), which outlives the hub.
@@ -160,16 +161,23 @@ fn config_for(key: &str) -> Option<ClientConfig> {
         "ipc" => ClientConfig::new().ipc_path(rest.to_string()),
         "usbsim" => ClientConfig::new().usb_sim_path(rest.to_string()),
         "usb" => {
-            let mut parts = rest.splitn(4, ':');
-            let vid = u16::from_str_radix(parts.next()?, 16).ok()?;
-            let pid = u16::from_str_radix(parts.next()?, 16).ok()?;
-            let serial = parts.next()?;
-            let config = ClientConfig::new().usb_vid_pid(vid, pid);
-            if serial.is_empty() {
-                config
-            } else {
-                config.serial_eq(serial.to_string())
+            // a holder's key ends in `:<iface>`, which a path doesn't take and a serial number stops before
+            let device: UsbDevice = key
+                .parse()
+                .ok()
+                .or_else(|| key.rsplit_once(':')?.0.parse().ok())?;
+            let mut config = ClientConfig::new().usb_id(device.id);
+            if let Some(serial) = &device.serial {
+                let serial = serial.as_str();
+                let serial = serial
+                    .split_once(':')
+                    .map_or(serial, |(serial, _iface)| serial);
+                config = config.serial_eq(serial.to_string());
             }
+            if let Some(path) = device.path {
+                config = config.usb_path(path);
+            }
+            config
         }
         "rtt" => {
             // `rtt:<probe serial>:<chip>`; filters after `rtt` pick the probe. Needs `wire_weaver_client`'s `rtt`
@@ -1714,5 +1722,40 @@ mod capture_tests {
             error: wire_weaver_client::Error::Timeout,
         });
         assert!(state.routes.tagged().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+    use wire_weaver_client::DeviceInfo;
+
+    fn board(usb: &str) -> DeviceInfo {
+        let usb: UsbDevice = usb.parse().unwrap();
+        DeviceInfo {
+            location: String::new(),
+            manufacturer: String::new(),
+            product: String::new(),
+            serials: usb.serial.iter().map(|s| s.as_str().to_owned()).collect(),
+            user_label: String::new(),
+            api: None,
+            usb: Some(usb),
+        }
+    }
+
+    /// A USB key opens the board it names: by serial number, by port without one, a holder's `:<iface>` ignored.
+    #[test]
+    fn usb_keys_name_one_board() {
+        let opens = |key: &str, usb: &str| config_for(key).unwrap().matches(&board(usb));
+        assert!(opens("usb:c0de:cafe:A1", "usb:c0de:cafe:A1"));
+        assert!(opens("usb:c0de:cafe:A1:2", "usb:c0de:cafe:A1"));
+        assert!(!opens("usb:c0de:cafe:A1", "usb:c0de:cafe:B2"));
+        assert!(opens("usb:c0de:cafe@003-1.2", "usb:c0de:cafe@003-1.2"));
+        assert!(opens("usb:c0de:cafe@003-1.2:2", "usb:c0de:cafe@003-1.2"));
+        assert!(!opens("usb:c0de:cafe@003-1.2", "usb:c0de:cafe@003-1.3"));
+        assert!(!opens("usb:c0de:cafe@003-1.2", "usb:c0de:beef@003-1.2"));
+        // a key from before serial-less boards had a port: any board of the VID:PID
+        assert!(opens("usb:c0de:cafe:", "usb:c0de:cafe@003-1.3"));
+        assert!(config_for("usb:c0de").is_none());
     }
 }

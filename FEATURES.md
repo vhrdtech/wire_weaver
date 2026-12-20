@@ -1229,7 +1229,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **CLT-21 Follow a device across a reboot into other firmware** — For DFU (`ww_dfu`
   `BootControl::reboot(Updater)`), the client reconnects to the same device by serial number, whatever answers
   there, with a timeout. Done for USB: `wire_weaver_client::follow` waits for a serial number and tells what came
-  back by a matcher (`follow::usb_id`, `follow::is_wire_weaver`), so the client knows no boot ROM and links no
+  back by a matcher (`follow::usb_match`, `follow::is_wire_weaver`), so the client knows no boot ROM and links no
   flasher. The boot ROMs live in ww_stdlib's `ww_boot_rom`: the RP2350 / RP2040 one (`rp2_update()`, `ww dfu rp`)
   and the STM32 one (CLT-34). `tests/follow_reboot` is the harness: a simulated device whose updater is any
   `SimUpdater`, a plain loader in this repository's tests, `SimRp2350` and `SimStm32Dfu` in `ww_boot_rom`'s
@@ -1582,7 +1582,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device, then `len | kind | payload` messages follow. The device side is `local_socket::device::device_medium()`
   for `ww_device::Server` (`docs/advanced/service_local_socket.md`). Tested on Linux, end to end with the device
   e2e suite. Open: a check on macOS and Windows (it compiles for both).
-- ✅ **TR-17 USB VID:PID** · `v0.5.x` — `UsbIds` with `usb_init_with_ids()` lets a firmware set its own VID:PID in
+- ✅ **TR-17 USB VID:PID** · `v0.5.x` — `ww_usb_id::UsbId` with `usb_init_with_ids()` lets a firmware set its own VID:PID in
   `wire_weaver_usb_embassy`; plain `usb_init()` keeps the `0xc0de:0xcafe` test ID. embedded_bedrock's board presets
   use it (`[usb] vid/pid`). See `docs/transport/usb.md`.
 - 💡 **TR-10 One-shot connect** — No link setup at all: the host sends the API hash and its requests in one go. When

@@ -52,7 +52,7 @@ Then it waits for the updater under the same serial number, writes the image the
 --8<-- "tests/follow_reboot/src/tests.rs:update"
 ```
 
-`back()` waits until a device with the serial number matches. `usb_id(vid, pids)` matches a device by its USB ids,
+`back()` waits until a device with the serial number matches. `usb_match(filter)` matches a device by its USB ids,
 which is how an updater that speaks no WireWeaver is found. `back_in_wire_weaver()` waits for a device that reports
 a WireWeaver API, and returns its [`wire_weaver_client::DeviceInfo`]. A timeout says what was there instead, for
 example the old app, still running because it ignored the reboot [[request]].
@@ -63,7 +63,7 @@ example the old app, still running because it ignored the reboot [[request]].
 |---|---|
 | `follow::Follow` | Waits on a bus for a serial number: `gone()` until the board left, `left()` until a matching device left, `back()` until a matching one is there, `back_in_wire_weaver()`. |
 | `follow::Bus` | Where devices are listed: `follow::UsbBus` for real USB devices, a simulated one in tests. |
-| `follow::usb_id`, `follow::is_wire_weaver` | Matchers for `back()` and `left()`; any `Fn(&DeviceInfo) -> bool` is one too. |
+| `follow::usb_match`, `follow::is_wire_weaver` | Matchers for `back()` and `left()`; any `Fn(&DeviceInfo) -> bool` is one too. |
 
 `gone()` matters when a board reboots into the same kind of firmware. The host must see the board leave before it
 can tell the new run from the old one. `left()` matters after the updater was asked to reboot: it stays on the bus

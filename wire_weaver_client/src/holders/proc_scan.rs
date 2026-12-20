@@ -50,23 +50,30 @@ pub(crate) fn usb_device_node(busnum: u8, device_address: u8) -> PathBuf {
     PathBuf::from(format!("/dev/bus/usb/{busnum:03}/{device_address:03}"))
 }
 
-/// Names whichever process holds the USB device identified by `vid:pid` (and `serial`, to tell apart several
-/// devices sharing that pair) open: used for a busy error coming from a non-WireWeaver program attached to a
-/// debug probe's raw USB device, which has no lock file of its own to read. Linux only; `None` elsewhere, or
-/// when no matching device or holder is found.
-pub fn holder_of_usb_device(vid: u16, pid: u16, serial: Option<&str>) -> Option<String> {
+/// Names whichever process holds `device` open (the first of its VID:PID when it has neither serial number nor
+/// path): used for a busy error coming from a non-WireWeaver program attached to a debug probe's raw USB device,
+/// which has no lock file of its own to read. Linux only; `None` elsewhere, or when no matching device or holder is
+/// found.
+pub fn holder_of_usb_device(device: &ww_usb_id::UsbDevice) -> Option<String> {
     #[cfg(target_os = "linux")]
     {
         use nusb::MaybeFuture;
+        use ww_usb_id::{UsbIdentity, UsbPath};
         let devices = nusb::list_devices().wait().ok()?;
         let dev = devices
-            .filter(|d| d.vendor_id() == vid && d.product_id() == pid)
-            .find(|d| serial.is_none_or(|s| d.serial_number() == Some(s)))?;
+            .filter(|d| d.vendor_id() == device.id.vid && d.product_id() == device.id.pid)
+            .find(|d| match device.identity() {
+                None => true,
+                Some(UsbIdentity::Serial(s)) => d.serial_number() == Some(s.as_str()),
+                Some(UsbIdentity::Path(p)) => {
+                    UsbPath::new(d.bus_id(), d.port_chain()).ok().as_ref() == Some(p)
+                }
+            })?;
         describe_holder_of_node(&usb_device_node(dev.busnum(), dev.device_address()))
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = (vid, pid, serial);
+        let _ = device;
         None
     }
 }

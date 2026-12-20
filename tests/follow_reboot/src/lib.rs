@@ -24,7 +24,9 @@ use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
 use wire_weaver_client::follow::Bus;
 use wire_weaver_client::in_process::{self, TokioClock};
-use wire_weaver_client::{ApiInfo, ClientConfig, Commander, DeviceInfo, UsbLocation, WwClient};
+use wire_weaver_client::{
+    ApiInfo, ClientConfig, Commander, DeviceInfo, UsbDevice, UsbId, UsbPath, UsbSerial, WwClient,
+};
 use ww_device::{DisconnectReason, LinkConfig};
 
 /// VID:PID of the simulated app.
@@ -349,11 +351,10 @@ impl<U: SimUpdater> SimBus<U> {
 impl<U: SimUpdater> Bus for SimBus<U> {
     async fn list(&mut self) -> anyhow::Result<Vec<DeviceInfo>> {
         let usb = |vid, pid| {
-            Some(UsbLocation {
-                bus_id: "1".into(),
-                port_chain: vec![2],
-                vid,
-                pid,
+            Some(UsbDevice {
+                id: UsbId::new(vid, pid),
+                serial: UsbSerial::new(&self.serial).ok(),
+                path: UsbPath::new("1", &[2]).ok(),
             })
         };
         let mode = *self.mode.locked();

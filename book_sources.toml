@@ -12,7 +12,8 @@ package = "shrink_wrap"
 pages = "../docs"
 into = "serdes"
 
-# ww_base: the pages of ww_si, ww_numeric, ww_version, ww_error, ww_date_time and the units, in the standard library
+# ww_base: the pages of ww_si, ww_numeric, ww_version, ww_error, ww_date_time, ww_usb_id and the units, in the
+# standard library
 [[source]]
 package = "ww_si"
 name = "ww_base"

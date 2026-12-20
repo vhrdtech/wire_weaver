@@ -4,7 +4,7 @@
 
 pub mod device;
 
-use wire_weaver_client::{ClientConfig, Commander, DeviceApiInfo, WwClient};
+use wire_weaver_client::{ClientConfig, Commander, DeviceApiInfo, UsbId, WwClient};
 
 pub struct Blinky {
     cmd: Commander,
@@ -12,7 +12,7 @@ pub struct Blinky {
 
 impl WwClient for Blinky {
     fn default_config() -> ClientConfig {
-        ClientConfig::new().usb_vid_pid(0xc0de, 0xcafe)
+        ClientConfig::new().usb_id(UsbId::new(0xc0de, 0xcafe))
     }
 
     fn try_from_cmd(cmd: Commander) -> Result<Self, wire_weaver_client::Error> {

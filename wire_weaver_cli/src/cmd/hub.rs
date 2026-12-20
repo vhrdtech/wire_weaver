@@ -439,9 +439,7 @@ async fn who(filter: Option<&str>) -> Result<()> {
         let serial = d.serials.first().cloned().unwrap_or_default();
         let key = match &d.usb {
             Some(u) => holders::key_for(DeviceRef::Usb {
-                vid: u.vid,
-                pid: u.pid,
-                serial: &serial,
+                device: u,
                 iface: None,
             }),
             None => continue,
@@ -449,7 +447,7 @@ async fn who(filter: Option<&str>) -> Result<()> {
         let mut holder = held_by(&held, &key);
         if holder.is_none() {
             let u = d.usb.as_ref().unwrap();
-            holder = holders::holder_of_usb_device(u.vid, u.pid, Some(&serial))
+            holder = holders::holder_of_usb_device(u)
                 .map(|who| format!("{}, not a ww program", escape(&who)));
         }
         rows.push(WhoRow {

@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- USB identity is `ww_usb_id`'s, re-exported: `DeviceInfo::usb` is an `Option<UsbDevice>` (`UsbLocation` is gone, `path()` is `usb.path`'s text), `usb_vid_pid(vid, pid)` is `usb_id(UsbId::new(vid, pid))`, `usb_port_chain(bus, ports)` is `usb_path(UsbPath)`, `follow::usb_id(vid, pids)` is `follow::usb_match(UsbMatch)`, `holder_of_usb_device` takes a `&UsbDevice` and `holders::DeviceRef::Usb` a `device` (STD-139).
+- A USB device without a serial number is keyed `usb:<vid>:<pid>@<bus>-<ports>` by the hub, the lock files and `DeviceList`, not `usb:<vid>:<pid>:` (or `::@<bus>-<ports>` in a list): two such boards no longer share one key and lock (STD-139).
 - Promises are `im_promise::Promise`s on the connection's runtime: `Commander::set_promise_runtime` sets it; `sync_poll` and `PromiseState` are gone (CLT-101).
 - `Promise::take()` gives `Option<Result<T, Failure<E>>>`, `peek_error()` a `Failure<E>`; `Failure::error()` reaches the item's error (CLT-101).
 

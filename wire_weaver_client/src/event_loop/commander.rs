@@ -513,7 +513,9 @@ impl Commander {
             postpone_err,
             transport_cmd_tx: self.transport(),
             path_kind,
-            value,
+            kind: RequestKindOwned::Write {
+                data: TailBytesOwned(value),
+            },
             timeout_override: None,
             resource,
             error_list: None,
@@ -1971,245 +1973,75 @@ impl TransportCommander {
             .map_err(|_| Error::EventLoopNotRunning)
     }
 
-    pub(crate) async fn send_call_request(
-        &self,
-        path_kind: PathKindOwned,
-        args: Vec<u8>,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Call {
-                args: TailBytesOwned(args),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response(req, done_tx, timeout)
-            .await?;
-        Ok(done_rx)
-    }
-
-    pub(crate) fn send_call_request_blocking(
-        &self,
-        path_kind: PathKindOwned,
-        args: Vec<u8>,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Call {
-                args: TailBytesOwned(args),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response_blocking(req, done_tx, timeout)?;
-        Ok(done_rx)
-    }
-
-    pub(crate) async fn send_call_request_forget(
-        &self,
-        path_kind: PathKindOwned,
-        args: Vec<u8>,
-    ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Call {
-                args: TailBytesOwned(args),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
-    }
-
-    pub(crate) fn send_call_request_forget_blocking(
-        &self,
-        path_kind: PathKindOwned,
-        args: Vec<u8>,
-    ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Call {
-                args: TailBytesOwned(args),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
-    }
-
-    pub(crate) async fn send_read_request(
-        &self,
-        path_kind: PathKindOwned,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Read,
-        };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response(req, done_tx, timeout)
-            .await?;
-        Ok(done_rx)
-    }
-
-    pub(crate) fn send_read_request_blocking(
-        &self,
-        path_kind: PathKindOwned,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Read,
-        };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response_blocking(req, done_tx, timeout)?;
-        Ok(done_rx)
-    }
-
-    /// `path_kind` is the request's own path (the common prefix of every index), `kind` is already a fully built
-    /// `RequestKind::MultiRead`/`MultiCall`/`MultiWrite`, see `client::multi`.
-    pub(crate) async fn send_multi_request(
-        &self,
-        path_kind: PathKindOwned,
-        kind: RequestKindOwned,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
+    /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq.
+    fn request(&self, path_kind: PathKindOwned, kind: RequestKindOwned) -> Result<Vec<u8>, Error> {
+        let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
             priority: self.priority.to_wire(),
             context: None,
             path_kind,
             kind,
         };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response(req, done_tx, timeout)
-            .await?;
-        Ok(done_rx)
+        Ok(request.to_ww_bytes_owned()?)
     }
 
-    pub(crate) fn send_multi_request_blocking(
+    /// Send a request of `kind` to `path_kind`, its answer comes through the receiver.
+    pub(crate) async fn send_request(
         &self,
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
         timeout: Option<Duration>,
     ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind,
-        };
-        let req = req.to_ww_bytes_owned()?;
-        let (done_tx, done_rx) = oneshot::channel();
-        self.send_message_expect_response_blocking(req, done_tx, timeout)?;
-        Ok(done_rx)
-    }
-
-    pub(crate) async fn send_write_request(
-        &self,
-        path_kind: PathKindOwned,
-        value: Vec<u8>,
-        timeout: Option<Duration>,
-    ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Write {
-                data: TailBytesOwned(value),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
+        let req = self.request(path_kind, kind)?;
         let (done_tx, done_rx) = oneshot::channel();
         self.send_message_expect_response(req, done_tx, timeout)
             .await?;
         Ok(done_rx)
     }
 
-    pub(crate) fn send_write_request_blocking(
+    /// Blocking variant of [Self::send_request].
+    pub(crate) fn send_request_blocking(
         &self,
         path_kind: PathKindOwned,
-        value: Vec<u8>,
+        kind: RequestKindOwned,
         timeout: Option<Duration>,
     ) -> Result<ResponseReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Write {
-                data: TailBytesOwned(value),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
+        let req = self.request(path_kind, kind)?;
         let (done_tx, done_rx) = oneshot::channel();
         self.send_message_expect_response_blocking(req, done_tx, timeout)?;
         Ok(done_rx)
     }
 
-    pub(crate) async fn send_write_request_forget(
+    /// [Self::send_request] without an answer (seq 0).
+    pub(crate) async fn send_request_forget(
         &self,
         path_kind: PathKindOwned,
-        value: Vec<u8>,
+        kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Write {
-                data: TailBytesOwned(value),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
+        self.send_command(self.forget_command(path_kind, kind)?)
             .await
-            .map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
+    }
+
+    /// Blocking variant of [Self::send_request_forget].
+    pub(crate) fn send_request_forget_blocking(
+        &self,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) -> Result<(), Error> {
+        self.send_command_blocking(self.forget_command(path_kind, kind)?)
+    }
+
+    /// The command that sends a request of `kind` without an answer.
+    fn forget_command(
+        &self,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) -> Result<Command, Error> {
+        Ok(Command::SendMessage {
+            bytes: self.request(path_kind, kind)?,
+            done_tx: None,
+            trace: None,
+        })
     }
 
     /// `n` places in the command queue, so that commands built later under a lock keep their order.
@@ -2251,20 +2083,8 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         value: Vec<u8>,
     ) -> Result<Command, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Write {
-                data: TailBytesOwned(value),
-            },
-        };
-        Ok(Command::SendMessage {
-            bytes: req.to_ww_bytes_owned()?,
-            done_tx: None,
-            trace: None,
-        })
+        let data = TailBytesOwned(value);
+        self.forget_command(path_kind, RequestKindOwned::Write { data })
     }
 
     /// Write to a credit sink (API-34), without a reply: the device acknowledges it by sideband.
@@ -2273,12 +2093,9 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         write: ww_stream::sink::SinkWriteOut<'_>,
     ) -> Result<Command, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
+        self.forget_command(
             path_kind,
-            kind: match write.units {
+            match write.units {
                 None => RequestKindOwned::SinkWrite {
                     pos: write.pos,
                     data: TailBytesOwned(write.data.to_vec()),
@@ -2289,12 +2106,7 @@ impl TransportCommander {
                     data: TailBytesOwned(write.data.to_vec()),
                 },
             },
-        };
-        Ok(Command::SendMessage {
-            bytes: req.to_ww_bytes_owned()?,
-            done_tx: None,
-            trace: None,
-        })
+        )
     }
 
     /// Open a credit sink's session `cursor` (API-34), the answer (`StreamOpened`) comes through the receiver.
@@ -2303,21 +2115,18 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         cursor: StreamCursor,
     ) -> Result<(Command, ResponseReceiver), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
+        let req = self.request(
             path_kind,
-            kind: RequestKindOwned::StreamOpen {
+            RequestKindOwned::StreamOpen {
                 raw: false,
                 resume: Some(cursor),
                 max_age: None,
                 args: TailBytesOwned(vec![]),
             },
-        };
+        )?;
         let (done_tx, done_rx) = oneshot::channel();
         let cmd = Command::SendMessage {
-            bytes: req.to_ww_bytes_owned()?,
+            bytes: req,
             done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         };
@@ -2330,44 +2139,13 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         sideband: StreamSideband,
     ) -> Result<Command, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::StreamSideband { sideband },
-        };
+        let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
         let (done_tx, _done_rx) = oneshot::channel();
         Ok(Command::SendMessage {
-            bytes: req.to_ww_bytes_owned()?,
+            bytes: req,
             done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         })
-    }
-
-    pub(crate) fn send_write_request_forget_blocking(
-        &self,
-        path_kind: PathKindOwned,
-        value: Vec<u8>,
-    ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::Write {
-                data: TailBytesOwned(value),
-            },
-        };
-        let req = req.to_ww_bytes_owned()?;
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)?;
-        Ok(())
     }
 
     /// Send a stream's or a sink's `sideband` and return once it is queued: its answer goes to the stream by its
@@ -2378,14 +2156,7 @@ impl TransportCommander {
         sideband: StreamSideband,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::StreamSideband { sideband },
-        };
-        let req = req.to_ww_bytes_owned()?;
+        let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
         self.cmd_tx
             .send(Command::SendDetached {
                 bytes: req,
@@ -2404,14 +2175,7 @@ impl TransportCommander {
         sideband: StreamSideband,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind,
-            kind: RequestKindOwned::StreamSideband { sideband },
-        };
-        let req = req.to_ww_bytes_owned()?;
+        let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
         self.cmd_tx
             .blocking_send(Command::SendDetached {
                 bytes: req,
@@ -2425,16 +2189,12 @@ impl TransportCommander {
         &self,
         _timeout: Option<Duration>,
     ) -> Result<StreamUpdateReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind: PathKindOwned::Absolute {
+        let req = self.request(
+            PathKindOwned::Absolute {
                 path: self.root.to_vec(),
             },
-            kind: RequestKindOwned::Introspect,
-        };
-        let req = req.to_ww_bytes_owned()?;
+            RequestKindOwned::Introspect,
+        )?;
         // introspection data must not be dropped
         let (stream_event_tx, stream_event_rx) = event_queue(usize::MAX);
         self.cmd_tx
@@ -2464,16 +2224,12 @@ impl TransportCommander {
         &self,
         _timeout: Option<Duration>,
     ) -> Result<StreamUpdateReceiver, Error> {
-        let req = ww_client_server::RequestOwned {
-            seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
-            context: None,
-            path_kind: PathKindOwned::Absolute {
+        let req = self.request(
+            PathKindOwned::Absolute {
                 path: self.root.to_vec(),
             },
-            kind: RequestKindOwned::Introspect,
-        };
-        let req = req.to_ww_bytes_owned()?;
+            RequestKindOwned::Introspect,
+        )?;
         // introspection data must not be dropped
         let (stream_event_tx, stream_event_rx) = event_queue(usize::MAX);
         self.cmd_tx

@@ -2597,16 +2597,16 @@ impl ApiServerCGContext<'_> {
     fn ser_growable_reply(&self, value: TokenStream, es: TokenStream) -> TokenStream {
         let es_over_limit = fixed_err_seq("REPLY_OVER_LIMIT");
         let send = if self.use_async {
-            quote! { wire_weaver::EventOut::send_reply_bytes(&mut *cx, priority, &event).await }
+            quote! { wire_weaver::EventOut::send_reply_bytes(&mut *cx, route, &event).await }
         } else {
-            quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(&mut *cx, priority, &event) }
+            quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(&mut *cx, route, &event) }
         };
         quote! {
             let bytes = __ww_try!(wr, d, ww_owned_bytes(&#value), #es, ResponseSerFailed);
             if wr.write_raw_slice(&bytes).is_err() {
                 if request.seq.0 != 0 {
                     let event = __ww_try!(wr, d, ww_value_event(request.seq.0, &bytes), #es, ResponseSerFailed);
-                    let priority = cx.priority();
+                    let route = wire_weaver::Route::reply_to(cx.call());
                     match #send {
                         Ok(()) => {}
                         Err(wire_weaver::SendError::Sink) => {
@@ -4554,19 +4554,19 @@ fn deferred_method_return_ser_methods(
         );
         let send_async = if !no_alloc && return_ty.is_some() {
             send_owned(
-                quote! { wire_weaver::EventOut::send_reply_bytes(out, reply_to.priority, &event).await },
-                quote! { wire_weaver::EventOut::send_reply_with(out, reply_to.priority, #ser_error).await },
+                quote! { wire_weaver::EventOut::send_reply_bytes(out, reply_to.route(), &event).await },
+                quote! { wire_weaver::EventOut::send_reply_with(out, reply_to.route(), #ser_error).await },
             )
         } else {
-            quote! { wire_weaver::EventOut::send_reply_with(out, reply_to.priority, #ser_event).await }
+            quote! { wire_weaver::EventOut::send_reply_with(out, reply_to.route(), #ser_event).await }
         };
         let send_blocking = if !no_alloc && return_ty.is_some() {
             send_owned(
-                quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(out, reply_to.priority, &event) },
-                quote! { wire_weaver::BlockingEventOut::send_reply_with_blocking(out, reply_to.priority, #ser_error) },
+                quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(out, reply_to.route(), &event) },
+                quote! { wire_weaver::BlockingEventOut::send_reply_with_blocking(out, reply_to.route(), #ser_error) },
             )
         } else {
-            quote! { wire_weaver::BlockingEventOut::send_reply_with_blocking(out, reply_to.priority, #ser_event) }
+            quote! { wire_weaver::BlockingEventOut::send_reply_with_blocking(out, reply_to.route(), #ser_event) }
         };
         ts.extend(quote! {
             pub fn #fn_name<'i>(scratch_args: &'i mut [u8], scratch_event: &'i mut [u8], seq: u32 #maybe_output) -> Result<&'i [u8], Error<'static>> {

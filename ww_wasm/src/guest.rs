@@ -14,7 +14,7 @@
 
 use core::cell::UnsafeCell;
 
-use wire_weaver::{BlockingMessageSink, EventBuffer, WireWeaverApiBackend};
+use wire_weaver::{BlockingMessageSink, CallContext, EventBuffer, WireWeaverApiBackend};
 
 use crate::{EventStatus, Status};
 
@@ -117,7 +117,7 @@ impl<S: WireWeaverApiBackend<Medium = ()>, const LEN: usize> Guest<S, LEN> {
         // the host counts the events it had no room for
         let mut host = HostEvents;
         let buffer = EventBuffer::with_blocking_sink(events, &mut host);
-        let written = server.process_bytes(&mut buffer.queue(), (), request, reply);
+        let written = server.process_bytes(&CallContext::new(0), &mut buffer.queue(), (), request, reply);
         let Ok(written) = written else {
             return Status::ReplyTooLong as i32;
         };

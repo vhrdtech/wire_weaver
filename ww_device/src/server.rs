@@ -5,7 +5,7 @@ use core::future::{Future, pending};
 
 use embassy_futures::select::{Either, select};
 use wire_weaver::{
-    EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
+    CallContext, EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
 };
 
 use crate::fmt::{error, info, warn};
@@ -466,9 +466,11 @@ async fn process_request<'e, B: WireWeaverAsyncApiBackend, Tx: MessageTx, C: Clo
         backend.global_into_mount(request, buf)
     });
     let mut out = events.queue();
+    let origin = CallContext::new(0);
     // pinned where it is built: `serve` would copy a future taken by value
     let reply = {
-        let dispatch = core::pin::pin!(backend.process_bytes(&mut out, medium, request, scratch));
+        let dispatch =
+            core::pin::pin!(backend.process_bytes(&origin, &mut out, medium, request, scratch));
         events.serve(dispatch, &mut *sink).await
     };
     let refused = events.refused();

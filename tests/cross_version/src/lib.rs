@@ -124,8 +124,9 @@ mod tests {
         impl tests_common::TestProcessEvents for OldDevice {
             type Medium = ();
 
-            fn process_request_bytes<'a>(
+            fn process_request_from<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 bytes: &[u8],
                 scratch: &'a mut [u8],
                 out: &mut impl BlockingEventOut,
@@ -147,10 +148,10 @@ mod tests {
                     let seq = Request::peek_seq(bytes)?;
                     let len = Request::set_seq(&mut old, seq)?.len();
                     let old = old.split_off(old.len() - len);
-                    return self.process_request_bytes(&old, scratch, out, medium);
+                    return self.process_request_from(origin, &old, scratch, out, medium);
                 }
                 drop(calls);
-                self.process_request_bytes(bytes, scratch, out, medium)
+                self.process_request_from(origin, bytes, scratch, out, medium)
             }
         }
     }
@@ -203,8 +204,9 @@ mod tests {
         impl tests_common::TestProcessEvents for IntrospectingDevice {
             type Medium = ();
 
-            fn process_request_bytes<'a>(
+            fn process_request_from<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 bytes: &[u8],
                 scratch: &'a mut [u8],
                 out: &mut impl BlockingEventOut,
@@ -216,7 +218,7 @@ mod tests {
                 if !matches!(request.kind, RequestKind::Introspect) {
                     self.calls.write().unwrap().paths.push(path_kind(&request));
                 }
-                self.process_request_bytes(bytes, scratch, out, medium)
+                self.process_request_from(origin, bytes, scratch, out, medium)
             }
         }
     }
@@ -256,8 +258,9 @@ mod tests {
             type Medium = ();
 
             /// Answers a compact path as for a trait without an id: an id no server knows, `TraitNotFound`.
-            fn process_request_bytes<'a>(
+            fn process_request_from<'a>(
                 &mut self,
+                origin: &wire_weaver::CallContext,
                 bytes: &[u8],
                 scratch: &'a mut [u8],
                 out: &mut impl BlockingEventOut,
@@ -275,9 +278,9 @@ mod tests {
                     let seq = Request::peek_seq(bytes)?;
                     let len = Request::set_seq(&mut unknown, seq)?.len();
                     let unknown = unknown.split_off(unknown.len() - len);
-                    return self.process_request_bytes(&unknown, scratch, out, medium);
+                    return self.process_request_from(origin, &unknown, scratch, out, medium);
                 }
-                self.process_request_bytes(bytes, scratch, out, medium)
+                self.process_request_from(origin, bytes, scratch, out, medium)
             }
         }
     }

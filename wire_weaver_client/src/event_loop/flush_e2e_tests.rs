@@ -13,7 +13,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     BufReader, Error as ShrinkWrapError, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
-use wire_weaver::{BlockingEventOut, EventOut, Priority, WireWeaverAsyncApiBackend};
+use wire_weaver::{BlockingEventOut, EventOut, Priority, Route, WireWeaverAsyncApiBackend};
 use ww_client_server::{Event, EventKind};
 use ww_device::LinkConfig;
 use ww_version::{ApiHashPair, CompactVersion, FullVersion, GlobalTypeId, Version};
@@ -38,7 +38,7 @@ const DEFERRED_IN_ASYNC_HANDLER: u8 = 0xDD;
 /// Answers with the request's bytes after its priority byte and the kind byte, at once, or deferred: seq and
 /// priority go to the device loop.
 struct Backend {
-    deferred: mpsc::UnboundedSender<(u32, Priority)>,
+    deferred: mpsc::UnboundedSender<(u32, Route)>,
 }
 
 impl WireWeaverAsyncApiBackend for Backend {
@@ -47,6 +47,7 @@ impl WireWeaverAsyncApiBackend for Backend {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
@@ -54,21 +55,21 @@ impl WireWeaverAsyncApiBackend for Backend {
     ) -> Result<&'a [u8], ShrinkWrapError> {
         let mut rd = BufReader::new(data);
         let seq = rd.read_uvlq32()?;
-        let priority = Priority::from_wire(rd.read()?);
+        let route = Route::reply(Priority::from_wire(rd.read()?), origin.connection);
         let _reserved = rd.read_bool()?;
         let data = &data[data.len() - rd.bytes_left()..];
         let later = |scratch: &mut [u8]| Ok(reply(seq, b"later").to_ww_bytes(scratch)?.len());
         match data.first() {
             Some(&DEFERRED) => {
-                _ = self.deferred.send((seq, priority));
+                _ = self.deferred.send((seq, route));
                 Ok(&[])
             }
             Some(&DEFERRED_IN_SYNC_HANDLER) => {
-                BlockingEventOut::send_reply_with_blocking(out, priority, later).unwrap();
+                BlockingEventOut::send_reply_with_blocking(out, route, later).unwrap();
                 Ok(&[])
             }
             Some(&DEFERRED_IN_ASYNC_HANDLER) => {
-                out.send_reply_with(priority, later).await.unwrap();
+                out.send_reply_with(route, later).await.unwrap();
                 Ok(&[])
             }
             _ => reply(seq, &data[1..]).to_ww_bytes(scratch),
@@ -145,10 +146,10 @@ async fn device(to_host: mpsc::Sender<Packet>, from_host: CountingSource) {
             }
             deferred = deferred_rx.recv() => {
                 // what a generated `<method>_send_return` does
-                let (seq, priority) = deferred.unwrap();
+                let (seq, route) = deferred.unwrap();
                 server
                     .sink()
-                    .send_reply_with(priority, |scratch| {
+                    .send_reply_with(route, |scratch| {
                         Ok(reply(seq, b"later").to_ww_bytes(scratch)?.len())
                     })
                     .await

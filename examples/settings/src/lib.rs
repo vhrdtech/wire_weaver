@@ -139,13 +139,14 @@ impl WireWeaverAsyncApiBackend for Backend {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
         self.device
-            .process_request_bytes(data, scratch, out, medium)
+            .process_request_from(origin, data, scratch, out, medium)
             .await
     }
 

@@ -31,12 +31,12 @@ mod test;
 mod valid_indices;
 
 pub use call_context::{
-    CallContext, ConnectionId, Gid, Peer, PeerKey, Pid, Principal, ServerTag, SpanId, TraceContext,
-    TraceFlags, TraceId, Uid,
+    CallContext, ConnectionId, Gid, NodeId, Peer, PeerKey, Pid, Principal, ServerTag, SpanId,
+    TraceContext, TraceFlags, TraceId, Uid,
 };
 pub use context::{
     BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
-    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, SendError,
+    EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, Route, SendError,
     SerializedEvent,
 };
 pub use disconnect_reason::DisconnectReason;
@@ -74,7 +74,7 @@ pub mod prelude {
     pub use crate::{
         BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink,
         CallContext, Context, EventBuffer, EventOut, EventQueue, EventWriter, MessageSink,
-        Priority, ReplyTo, SendError, SerializedEvent, WireWeaverApiBackend,
+        Priority, ReplyTo, Route, SendError, SerializedEvent, WireWeaverApiBackend,
         WireWeaverAsyncApiBackend, WireWeaverSharedApiBackend,
     };
     pub use ww_api::prelude::*;
@@ -92,13 +92,15 @@ pub trait WireWeaverAsyncApiBackend {
     /// interrupt executor's `SendSpawner`, a host runtime).
     type Lock: RawMutex;
 
-    /// Deserialize request and process it. Events sent by handlers go through `out`, the reply is serialized
-    /// into `scratch` and returned (empty if there is nothing to send back). The caller runs the returned future in
-    /// [EventBuffer::serve], which sends the events into the medium while the handlers run, all before the reply.
-    /// `out` is the same type for every medium, so the dispatcher is compiled once however many media a firmware
-    /// serves (SRV-66).
+    /// Deserialize request and process it. `origin` is who asked, as the link knows it (peer, connection; TR-28): the
+    /// request's `seq` and `priority` replace its own. Events sent by handlers go through `out`, the reply is
+    /// serialized into `scratch` and returned (empty if there is nothing to send back). The caller runs the returned
+    /// future in [EventBuffer::serve], which sends the events into the medium while the handlers run, all before the
+    /// reply. `out` is the same type for every medium, so the dispatcher is compiled once however many media a
+    /// firmware serves (SRV-66). Usually forwards to the generated `process_request_from`.
     fn process_bytes<'a>(
         &mut self,
+        origin: &CallContext,
         out: &mut EventQueue<'_, Self::Lock>,
         medium: Self::Medium,
         data: &[u8],
@@ -168,6 +170,7 @@ pub trait WireWeaverApiBackend {
     /// [WireWeaverAsyncApiBackend::process_bytes].
     fn process_bytes<'a>(
         &mut self,
+        origin: &CallContext,
         out: &mut BlockingEventQueue<'_>,
         medium: Self::Medium,
         data: &[u8],

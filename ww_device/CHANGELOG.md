@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `mount::Outbox` replies take a `Route`; a mount slot answers each request on its caller's connection (TR-28).
 - `PacketSource` has a `Key` type, and `read_packet` returns `(len, key)`: single-sender media use `()` (TR-26).
 
 ### Features
@@ -23,6 +24,7 @@
 
 ### Fixes
 
+- A mount slot refuses a request whose seq is in flight already, so its answer reaches one caller (TR-28).
 - `ModuleSlot::forward` returns the module's reply `Replied`, so it needs no room in `event_scratch` (SRV-66).
 - A deferred urgent reply sent from a sync handler goes out at once on the async `Server` (SRV-42, SRV-66).
 - `udp::StdUdpSocket` skips receive errors about one datagram: ICMP `ConnectionRefused`, Windows' too-long datagram (SRV-75).

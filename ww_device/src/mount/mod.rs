@@ -27,8 +27,8 @@ use shrink_wrap::{BufReader, RefVec};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
-    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, Context, EventBuffer, EventOut,
-    Priority, WireWeaverApiBackend,
+    BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, CallContext, ConnectionId, Context,
+    EventBuffer, EventOut, Priority, Route, WireWeaverApiBackend,
 };
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
@@ -130,7 +130,10 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         events
-            .with_queue(|queue| self.server.process_bytes(queue, (), request, reply))
+            .with_queue(|queue| {
+                self.server
+                    .process_bytes(&CallContext::new(0), queue, (), request, reply)
+            })
             .map_err(|_| ModuleError::ReplyTooLong)
     }
 }
@@ -205,13 +208,13 @@ impl BlockingEventOut for Outbox<'_> {
 
     fn send_reply_with_blocking<F>(
         &mut self,
-        priority: Priority,
+        route: Route,
         ser: F,
     ) -> Result<(), wire_weaver::SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_reply_with_blocking(priority, ser))
+        self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
     }
 }
 
@@ -275,14 +278,14 @@ impl Refusal {
 /// A message the slot sends next, see [ModuleSlot::next_out].
 struct Outgoing<'a> {
     bytes: &'a [u8],
-    /// A reply, or data of a request: its priority, seq and whether it ends the request.
+    /// A reply, or data of a request: its route, seq and whether it ends the request.
     reply: Option<Answering>,
 }
 
 /// What a reply, or data of a request, answers.
 #[derive(Debug, Clone, Copy)]
 struct Answering {
-    priority: Priority,
+    route: Route,
     seq: u32,
     /// It ends the request: answered `ResponseSerFailed` when the parent refuses it.
     ends: bool,
@@ -333,7 +336,7 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     traits: TraitTable,
     /// The front's path of the slot's `api`, from the requests under it.
     prefix: Option<MountPrefix<PathArray<PATH_IDS_MAX>>>,
-    in_flight: [(u32, Priority); IN_FLIGHT_MAX],
+    in_flight: [(u32, Route); IN_FLIGHT_MAX],
     in_flight_len: usize,
     /// Front paths of the streams open and the trait levels observed under the slot.
     closable: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
@@ -341,7 +344,7 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
     closing_len: usize,
-    answers: [(u32, Priority, Refusal); ANSWERS_MAX],
+    answers: [(u32, Route, Refusal); ANSWERS_MAX],
     answers_len: usize,
     request_buf: [u8; MSG],
     reply_buf: [u8; MSG],
@@ -413,9 +416,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).identity).write(Identity::EMPTY);
             addr_of_mut!((*at).traits).write(TraitTable::EMPTY);
             addr_of_mut!((*at).prefix).write(None);
-            let in_flight = addr_of_mut!((*at).in_flight).cast::<(u32, Priority)>();
+            let in_flight = addr_of_mut!((*at).in_flight).cast::<(u32, Route)>();
             for i in 0..IN_FLIGHT_MAX {
-                in_flight.add(i).write((0, Priority::NORMAL));
+                in_flight.add(i).write((0, Route::EVENT));
             }
             addr_of_mut!((*at).in_flight_len).write(0);
             let closable = addr_of_mut!((*at).closable).cast::<PathArray<PATH_IDS_MAX>>();
@@ -426,9 +429,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             }
             addr_of_mut!((*at).closable_len).write(0);
             addr_of_mut!((*at).closing_len).write(0);
-            let answers = addr_of_mut!((*at).answers).cast::<(u32, Priority, Refusal)>();
+            let answers = addr_of_mut!((*at).answers).cast::<(u32, Route, Refusal)>();
             for i in 0..ANSWERS_MAX {
-                answers.add(i).write((0, Priority::NORMAL, Refusal::Gone));
+                answers.add(i).write((0, Route::EVENT, Refusal::Gone));
             }
             addr_of_mut!((*at).answers_len).write(0);
             addr_of_mut!((*at).request_buf)
@@ -461,13 +464,13 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             identity: Identity::EMPTY,
             traits: TraitTable::EMPTY,
             prefix: None,
-            in_flight: [(0, Priority::NORMAL); IN_FLIGHT_MAX],
+            in_flight: [(0, Route::EVENT); IN_FLIGHT_MAX],
             in_flight_len: 0,
             closable: [const { PathArray::new() }; CLOSABLE_MAX],
             closable_len: 0,
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
-            answers: [(0, Priority::NORMAL, Refusal::Gone); ANSWERS_MAX],
+            answers: [(0, Route::EVENT, Refusal::Gone); ANSWERS_MAX],
             answers_len: 0,
             request_buf: [0; MSG],
             reply_buf: [0; MSG],
@@ -526,8 +529,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let module = self.module.take()?;
         self.changed = true;
         for i in 0..self.in_flight_len {
-            let (seq, priority) = self.in_flight[i];
-            self.answer_refused(seq, priority, Refusal::Gone);
+            let (seq, route) = self.in_flight[i];
+            self.answer_refused(seq, route, Refusal::Gone);
         }
         self.in_flight_len = 0;
         for i in 0..self.closable_len {
@@ -626,7 +629,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         cx: &mut Context<'_, O, Med>,
         request: &MountRequest<'_, '_>,
     ) -> Forwarding {
-        let started = self.start(request);
+        let started = self.start(request, cx.call().connection);
         self.flush(cx, true).await;
         if let Some(stray) = self.take_reply() {
             let bytes = self.rewrite_buf.get(..stray).unwrap_or_default();
@@ -650,7 +653,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         cx: &mut Context<'_, O, Med>,
         request: &MountRequest<'_, '_>,
     ) -> Forwarding {
-        let started = self.start(request);
+        let started = self.start(request, cx.call().connection);
         self.flush_blocking(cx, true);
         if let Some(stray) = self.take_reply() {
             let bytes = self.rewrite_buf.get(..stray).unwrap_or_default();
@@ -711,19 +714,27 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.flush_blocking(out, false);
     }
 
-    fn start(&mut self, request: &MountRequest<'_, '_>) -> MountAnswer<'static> {
+    /// Send `request`, which came on `connection`, to the module.
+    fn start(
+        &mut self,
+        request: &MountRequest<'_, '_>,
+        connection: ConnectionId,
+    ) -> MountAnswer<'static> {
         if self.module.is_none() {
             return MountAnswer::Unavailable;
         }
         let seq = request.request.seq.0;
-        let priority = Priority::from(request.request.priority);
+        let route = Route::reply(Priority::from(request.request.priority), connection);
         match request.prefix_in(PathArray::new()) {
             Ok(Some(prefix)) => self.prefix = Some(prefix),
             Ok(None) | Err(_) => return MountAnswer::Unavailable,
         }
         // TODO(TR-24): a module's effect caps are checked here, before it sees the request; every effect passes now
-        if seq != 0 && self.in_flight_len >= IN_FLIGHT_MAX {
-            self.refuse(seq, priority, Refusal::Overloaded);
+        // two hosts of a device pick their seqs alone (TR-28): a second request under a seq in flight is refused, so
+        // the module's answer can't reach the wrong one
+        if seq != 0 && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some())
+        {
+            self.refuse(seq, route, Refusal::Overloaded);
             return MountAnswer::Forwarded;
         }
         // a firmware reads no context, and a client's word on who it is never reaches the module
@@ -735,11 +746,11 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             Err(_) => None,
         };
         let Some(range) = range else {
-            self.refuse(seq, priority, Refusal::TooLong);
+            self.refuse(seq, route, Refusal::TooLong);
             return MountAnswer::Forwarded;
         };
         if seq != 0 {
-            self.in_flight[self.in_flight_len] = (seq, priority);
+            self.in_flight[self.in_flight_len] = (seq, route);
             self.in_flight_len += 1;
         }
         self.track(&request.request.kind, request.path);
@@ -747,7 +758,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         if let Err(ModuleError::ReplyTooLong) = self.call_module(range)
             && self.take_in_flight(seq).is_some()
         {
-            self.refuse(seq, priority, Refusal::TooLong);
+            self.refuse(seq, route, Refusal::TooLong);
         }
         // a module that failed is unloaded with its requests, this one included
         MountAnswer::Forwarded
@@ -864,35 +875,35 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         }
     }
 
-    fn take_in_flight(&mut self, seq: u32) -> Option<Priority> {
+    fn take_in_flight(&mut self, seq: u32) -> Option<Route> {
         let i = self.in_flight[..self.in_flight_len]
             .iter()
             .position(|(s, _)| *s == seq)?;
-        let priority = self.in_flight[i].1;
+        let route = self.in_flight[i].1;
         self.in_flight.swap(i, self.in_flight_len - 1);
         self.in_flight_len -= 1;
-        Some(priority)
+        Some(route)
     }
 
-    fn in_flight_priority(&self, seq: u32) -> Option<Priority> {
+    fn in_flight_route(&self, seq: u32) -> Option<Route> {
         self.in_flight[..self.in_flight_len]
             .iter()
             .find(|(s, _)| *s == seq)
             .map(|(_, p)| *p)
     }
 
-    fn refuse(&mut self, seq: u32, priority: Priority, refusal: Refusal) {
+    fn refuse(&mut self, seq: u32, route: Route, refusal: Refusal) {
         self.counters.refused = self.counters.refused.saturating_add(1);
-        self.answer_refused(seq, priority, refusal);
+        self.answer_refused(seq, route, refusal);
     }
 
-    fn answer_refused(&mut self, seq: u32, priority: Priority, refusal: Refusal) {
+    fn answer_refused(&mut self, seq: u32, route: Route, refusal: Refusal) {
         if seq == 0 {
             return;
         }
         match self.answers.get_mut(self.answers_len) {
             Some(slot) => {
-                *slot = (seq, priority, refusal);
+                *slot = (seq, route, refusal);
                 self.answers_len += 1;
             }
             None => self.counters.lost_answers = self.counters.lost_answers.saturating_add(1),
@@ -907,7 +918,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             let reply = next.reply;
             let bytes = next.bytes;
             let sent = match reply {
-                Some(answering) => out.send_reply_bytes(answering.priority, bytes).await,
+                Some(answering) => out.send_reply_bytes(answering.route, bytes).await,
                 None => out.send_with(|scratch| copy_into(bytes, scratch)).await,
             };
             if sent.is_err() {
@@ -921,7 +932,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         while let Some(next) = self.next_out(keep_reply) {
             let reply = next.reply;
             let sent = match reply {
-                Some(answering) => out.send_reply_bytes_blocking(answering.priority, next.bytes),
+                Some(answering) => out.send_reply_bytes_blocking(answering.route, next.bytes),
                 None => out.send_with_blocking(|scratch| copy_into(next.bytes, scratch)),
             };
             if sent.is_err() {
@@ -935,7 +946,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     fn unsent(&mut self, reply: Option<Answering>) {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
         if let Some(answering) = reply.filter(|a| a.ends) {
-            self.answer_refused(answering.seq, answering.priority, Refusal::TooLong);
+            self.answer_refused(answering.seq, answering.route, Refusal::TooLong);
         }
     }
 
@@ -964,7 +975,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         }
         while self.answers_len > 0 {
             self.answers_len -= 1;
-            let (seq, priority, refusal) = self.answers[self.answers_len];
+            let (seq, route, refusal) = self.answers[self.answers_len];
             let ser =
                 ww_client_server::util::ser_err_event(&mut self.rewrite_buf, seq, refusal.error());
             match ser.map(<[u8]>::len) {
@@ -973,7 +984,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                     return Some(Outgoing {
                         bytes: &self.rewrite_buf[..len],
                         reply: Some(Answering {
-                            priority,
+                            route,
                             seq,
                             ends: false,
                         }),
@@ -1022,7 +1033,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// Check the module's message at `current` (of `reply_buf` when `from_reply`, else of `out_buf`) and rewrite it
-    /// into `rewrite_buf`: its length there and, for a reply or request data, its priority, seq and whether it ends
+    /// into `rewrite_buf`: its length there and, for a reply or request data, its route, seq and whether it ends
     /// its request. `None` when it is dropped.
     fn check(&mut self, from_reply: bool) -> Option<(usize, Option<Answering>)> {
         let (start, len) = self.current;
@@ -1046,9 +1057,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.counters.malformed = self.counters.malformed.saturating_add(1);
             // a request whose answer can't pass is answered here, so the client doesn't wait for it
             if let Some(seq) = peeked.filter(|seq| *seq != 0)
-                && let Some(priority) = self.take_in_flight(seq)
+                && let Some(route) = self.take_in_flight(seq)
             {
-                self.answer_refused(seq, priority, Refusal::TooLong);
+                self.answer_refused(seq, route, Refusal::TooLong);
             }
             return None;
         };
@@ -1068,13 +1079,13 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 }
                 None
             }
-            seq if seq != 0 && last => self.take_in_flight(seq).map(|priority| Answering {
-                priority,
+            seq if seq != 0 && last => self.take_in_flight(seq).map(|route| Answering {
+                route,
                 seq,
                 ends: true,
             }),
-            seq if seq != 0 => self.in_flight_priority(seq).map(|priority| Answering {
-                priority,
+            seq if seq != 0 => self.in_flight_route(seq).map(|route| Answering {
+                route,
                 seq,
                 ends: false,
             }),

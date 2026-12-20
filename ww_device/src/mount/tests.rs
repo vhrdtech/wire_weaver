@@ -9,7 +9,7 @@ use shrink_wrap::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
 use shrink_wrap::tail_bytes::TailBytes;
 use shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
 use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
-use wire_weaver::{BlockingEventOut, Context, Priority, SendError};
+use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband,
@@ -213,7 +213,7 @@ impl BlockingEventOut for Collect {
 
     fn send_reply_bytes_blocking(
         &mut self,
-        _priority: Priority,
+        _route: Route,
         message: &[u8],
     ) -> Result<(), SendError> {
         self.0.push((message.to_vec(), true));

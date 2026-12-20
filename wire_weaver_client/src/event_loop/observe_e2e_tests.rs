@@ -102,6 +102,7 @@ impl WireWeaverAsyncApiBackend for Dev {
 
     async fn process_bytes<'a>(
         &mut self,
+        _origin: &wire_weaver::CallContext,
         _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],

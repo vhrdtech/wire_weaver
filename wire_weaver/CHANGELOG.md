@@ -2,12 +2,14 @@
 
 ### Breaking
 
+- `process_bytes` of both backend traits takes the caller's `CallContext`; `send_reply_*` take a `Route` (TR-28).
 - `api_id::encoded_len` and `encode` take the short name; `ApiId` has a `short_name` field (API-81).
 - `PathOp::Resume` and `PathAnswer::Positioned` are new variants: add arms to exhaustive matches (CLT-88).
 - `call::CallError::Common` holds a `CommonCall`; `call::Error::common` takes `impl Into<CommonCall>` (CLT-93).
 
 ### Features
 
+- `Route`, `ReplyTo::connection`, `NodeId` and `Peer::Node`: a reply carries its request's connection (TR-28).
 - Feature `promise`: `promise::Answer`, `Opens`, `Streamed` and `Transient` for call errors, under generated promise clients (CLT-102).
 - `call::ErrorKind::is_transient`: unavailable, overloaded and past its deadline (CLT-102).
 - `api_id_string!` takes an optional short name; `api_id::parse` reads `n=` and drops a name breaking the rules (API-81).

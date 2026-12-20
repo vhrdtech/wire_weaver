@@ -170,7 +170,9 @@ pub enum Peer {
     Key(PeerKey),
     /// A network peer known by its address only (TCP, UDP): an address is not an identity.
     Addr(core::net::SocketAddr),
-    /// The transport says nothing about the peer (USB, RTT, CAN, a device's links).
+    /// A node on a bus (CAN, RS-485), known by its node id only: an id is not an identity.
+    Node(NodeId),
+    /// The transport says nothing about the peer (USB, RTT, a link with one peer).
     Unknown,
 }
 
@@ -195,6 +197,7 @@ impl defmt::Format for Peer {
             Peer::Addr(SocketAddr::V6(a)) => {
                 defmt::write!(f, "Addr([{}]:{})", a.ip().segments(), a.port())
             }
+            Peer::Node(id) => defmt::write!(f, "Node({})", id.0),
             Peer::Unknown => defmt::write!(f, "Unknown"),
         }
     }
@@ -239,15 +242,20 @@ pub struct Pid(pub u32);
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PeerKey(pub [u8; 32]);
 
+/// A node's id on a bus (TR-28): one type for every medium, narrowed by each (7 bits on CAN, 8 on RS-485).
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct NodeId(pub u16);
+
 /// Tells the connections of a process apart (SRV-12): a host's servers number them from one counter as they accept
-/// them, so two servers never share an id (SRV-100). Calls in the same process and on a device with one link are on
-/// [ConnectionId::LOCAL], which no accepted connection gets.
+/// them, so two servers never share an id (SRV-100). A device numbers its link sessions the same way, from 1 (TR-28).
+/// Calls in the same process are on [ConnectionId::LOCAL], which no connection or session gets.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct ConnectionId(pub u32);
 
 impl ConnectionId {
-    /// Calls in the same process, and the one link of a device.
+    /// Calls in the same process.
     pub const LOCAL: ConnectionId = ConnectionId(0);
 }
 

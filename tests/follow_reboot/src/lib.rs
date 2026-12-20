@@ -267,12 +267,13 @@ impl WireWeaverAsyncApiBackend for Backend {
 
     async fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.0.process_request_bytes(data, scratch, out, ())
+        self.0.process_request_from(origin, data, scratch, out, ())
     }
 
     fn version(&self) -> ww_device::ww_link::FullVersion<'_> {

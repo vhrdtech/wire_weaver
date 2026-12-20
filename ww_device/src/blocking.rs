@@ -19,7 +19,8 @@
 //! ```
 
 use wire_weaver::{
-    BlockingMessageSink, EventBuffer, EventWriter, SerializedEvent, WireWeaverApiBackend,
+    BlockingMessageSink, CallContext, EventBuffer, EventWriter, SerializedEvent,
+    WireWeaverApiBackend,
 };
 
 use crate::fmt::{error, warn};
@@ -285,7 +286,13 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                     ctx: self.reborrow(),
                 };
                 let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
-                let reply = backend.process_bytes(&mut events.queue(), medium, request, scratch);
+                let reply = backend.process_bytes(
+                    &CallContext::new(0),
+                    &mut events.queue(),
+                    medium,
+                    request,
+                    scratch,
+                );
                 let refused = events.refused();
                 if refused != 0 {
                     warn!("{} events of a handler not sent", refused);

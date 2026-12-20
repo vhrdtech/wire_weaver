@@ -10,22 +10,53 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use shrink_wrap::prelude::{BufWriter, SerializeShrinkWrap, ShrinkWrapError};
 
-use crate::{CallContext, Priority};
+use crate::{CallContext, ConnectionId, Priority};
 
-/// A serialized `ww_client_server::Event` and the priority it goes out with: what a [MessageSink] sends and an
-/// [EventBuffer] keeps. Whether it answers a request, and which one, is in the event itself.
+/// How an event goes out: its priority, and for a reply the connection of its request (TR-28).
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Route {
+    /// A reply's request's priority, [Priority::NORMAL] for any other event.
+    pub priority: Priority,
+    /// The connection a reply goes to. `None` for any other event: a server with several connections sends it to
+    /// each of them.
+    pub connection: Option<ConnectionId>,
+}
+
+impl Route {
+    /// An event that answers no request: [Priority::NORMAL], to every connection.
+    pub const EVENT: Route = Route {
+        priority: Priority::NORMAL,
+        connection: None,
+    };
+
+    /// A reply to a request of `priority` that came on `connection`.
+    pub const fn reply(priority: Priority, connection: ConnectionId) -> Self {
+        Route {
+            priority,
+            connection: Some(connection),
+        }
+    }
+
+    /// The route of a reply to `call`.
+    pub const fn reply_to(call: &CallContext) -> Self {
+        Self::reply(call.priority, call.connection)
+    }
+}
+
+/// A serialized `ww_client_server::Event` and its [Route]: what a [MessageSink] sends and an [EventBuffer] keeps.
+/// Which request it answers is in the event itself.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub struct SerializedEvent<'a> {
     bytes: &'a [u8],
-    priority: Priority,
+    route: Route,
 }
 
 impl<'a> SerializedEvent<'a> {
-    /// `bytes` must be a serialized `ww_client_server::Event`. `priority` is a reply's request's, [Priority::NORMAL]
-    /// for any other event.
+    /// `bytes` must be a serialized `ww_client_server::Event`; `route` is [Route::EVENT] unless it is a reply.
     #[inline(always)]
-    pub const fn new(bytes: &'a [u8], priority: Priority) -> Self {
-        SerializedEvent { bytes, priority }
+    pub const fn new(bytes: &'a [u8], route: Route) -> Self {
+        SerializedEvent { bytes, route }
     }
 
     /// The serialized `ww_client_server::Event`.
@@ -34,10 +65,21 @@ impl<'a> SerializedEvent<'a> {
         self.bytes
     }
 
+    #[inline(always)]
+    pub const fn route(&self) -> Route {
+        self.route
+    }
+
     /// A sink that accumulates messages into frames flushes an urgent one ([Priority::is_urgent]) at once (SRV-42).
     #[inline(always)]
     pub const fn priority(&self) -> Priority {
-        self.priority
+        self.route.priority
+    }
+
+    /// See [Route::connection].
+    #[inline(always)]
+    pub const fn connection(&self) -> Option<ConnectionId> {
+        self.route.connection
     }
 }
 
@@ -122,13 +164,13 @@ pub trait EventOut {
     /// default.
     fn send_reply_with<F>(
         &mut self,
-        priority: Priority,
+        route: Route,
         ser: F,
     ) -> impl Future<Output = Result<(), SendError>>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        _ = priority;
+        _ = route;
         self.send_with(ser)
     }
 
@@ -138,10 +180,10 @@ pub trait EventOut {
     /// longer than the scratch buffer.
     fn send_reply_bytes(
         &mut self,
-        priority: Priority,
+        route: Route,
         message: &[u8],
     ) -> impl Future<Output = Result<(), SendError>> {
-        self.send_reply_with(priority, |scratch| copy_into(message, scratch))
+        self.send_reply_with(route, |scratch| copy_into(message, scratch))
     }
 }
 
@@ -162,21 +204,17 @@ pub trait BlockingEventOut {
     /// [send_with_blocking](Self::send_with_blocking) for a deferred reply (generated
     /// `<method>_send_return_blocking`) to a request of `priority`, sent with that priority. Same as
     /// [send_with_blocking](Self::send_with_blocking) by default.
-    fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        _ = priority;
+        _ = route;
         self.send_with_blocking(ser)
     }
 
     /// Same as [EventOut::send_reply_bytes].
-    fn send_reply_bytes_blocking(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
-        self.send_reply_with_blocking(priority, |scratch| copy_into(message, scratch))
+    fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
+        self.send_reply_with_blocking(route, |scratch| copy_into(message, scratch))
     }
 }
 
@@ -216,29 +254,25 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], Priority::NORMAL))
+            .send(SerializedEvent::new(&self.scratch[..len], Route::EVENT))
             .await
             .map_err(|_| SendError::Sink)
     }
 
-    async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    async fn send_reply_with<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], priority))
+            .send(SerializedEvent::new(&self.scratch[..len], route))
             .await
             .map_err(|_| SendError::Sink)
     }
 
-    async fn send_reply_bytes(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
+    async fn send_reply_bytes(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
         self.sink
-            .send(SerializedEvent::new(message, priority))
+            .send(SerializedEvent::new(message, route))
             .await
             .map_err(|_| SendError::Sink)
     }
@@ -251,34 +285,33 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], Priority::NORMAL))
+            .send(SerializedEvent::new(&self.scratch[..len], Route::EVENT))
             .map_err(|_| SendError::Sink)
     }
 
-    fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let len = ser(self.scratch)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], priority))
+            .send(SerializedEvent::new(&self.scratch[..len], route))
             .map_err(|_| SendError::Sink)
     }
 
-    fn send_reply_bytes_blocking(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
+    fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
         self.sink
-            .send(SerializedEvent::new(message, priority))
+            .send(SerializedEvent::new(message, route))
             .map_err(|_| SendError::Sink)
     }
 }
 
-/// Bytes in front of each message of an [EventBuffer] kept in its buffer: its length (`u32`, little-endian) and its
-/// priority level.
-const QUEUE_HEADER_LEN: usize = 5;
+/// Bytes in front of each message of an [EventBuffer] kept in its buffer: its length (`u32`, little-endian), its
+/// priority level with [HEADER_HAS_CONNECTION], and its connection (`u32`, little-endian, 0 without one).
+const QUEUE_HEADER_LEN: usize = 9;
+
+/// Set in a header's level byte when the message has a [Route::connection].
+const HEADER_HAS_CONNECTION: u8 = 0x80;
 
 /// The buffer behind an [EventQueue], the one type a server's dispatcher sends its events to (SRV-66).
 ///
@@ -317,7 +350,7 @@ struct QueueState<'b, S: ?Sized> {
     /// Bytes of `buf` the queued messages take.
     len: usize,
     /// The first message's length and priority: its header is kept here, so that it may take the whole buffer.
-    first: Option<(usize, Priority)>,
+    first: Option<(usize, Route)>,
     /// Every message behind its header in `buf` ([EventBuffer::in_band]), no overflow.
     in_band: bool,
     /// Inside [EventBuffer::serve]: a send waits for a drain instead of failing.
@@ -351,7 +384,7 @@ enum Reserved<'b> {
 struct Taken<'b> {
     buf: &'b mut [u8],
     len: usize,
-    first: Option<(usize, Priority)>,
+    first: Option<(usize, Route)>,
     #[cfg(feature = "std")]
     overflow: Vec<u8>,
 }
@@ -375,13 +408,16 @@ impl EventBuffer<'_> {
     /// inside a message.
     pub fn first_entry(bytes: &[u8]) -> Option<(SerializedEvent<'_>, &[u8])> {
         let (header, tail) = bytes.split_first_chunk::<QUEUE_HEADER_LEN>()?;
-        let [l0, l1, l2, l3, level] = *header;
+        let [l0, l1, l2, l3, level, c0, c1, c2, c3] = *header;
         let len = usize::try_from(u32::from_le_bytes([l0, l1, l2, l3])).ok()?;
         let (bytes, tail) = tail.split_at_checked(len)?;
-        Some((
-            SerializedEvent::new(bytes, Priority::saturating(level)),
-            tail,
-        ))
+        let connection = (level & HEADER_HAS_CONNECTION != 0)
+            .then(|| ConnectionId(u32::from_le_bytes([c0, c1, c2, c3])));
+        let route = Route {
+            priority: Priority::saturating(level & !HEADER_HAS_CONNECTION),
+            connection,
+        };
+        Some((SerializedEvent::new(bytes, route), tail))
     }
 }
 
@@ -628,7 +664,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
 
     /// Serialize a message with `ser` outside the lock: `priority` is a reply's, [Priority::NORMAL] for an event.
     /// Only the call of `ser` is generic, so that a dispatcher's many serializers share the rest.
-    fn push<F>(&self, priority: Priority, ser: F) -> Result<(), SendError>
+    fn push<F>(&self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
@@ -638,7 +674,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
                     Some(free) => (free.len(), ser(free)),
                     None => (0, Err(ShrinkWrapError::OutOfBoundsWriteRawSlice)),
                 };
-                self.commit(priority, buf, start, room, len)
+                self.commit(route, buf, start, room, len)
             }
             #[cfg(feature = "std")]
             Reserved::Overflow {
@@ -646,7 +682,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
                 room,
                 max,
             } => {
-                let pushed = push_owned(&mut overflow, room, max, priority, ser);
+                let pushed = push_owned(&mut overflow, room, max, route, ser);
                 self.commit_overflow(overflow, pushed)
             }
         }
@@ -660,7 +696,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     /// The buffer back after `ser` wrote `len` bytes from `start`, which had `room`.
     fn commit(
         &self,
-        priority: Priority,
+        route: Route,
         buf: &'b mut [u8],
         start: usize,
         room: usize,
@@ -668,7 +704,7 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     ) -> Result<(), SendError> {
         self.with_state(|s| {
             s.buf = buf;
-            s.finish(priority, start, room, len)
+            s.finish(route, start, room, len)
         })
         .unwrap_or(Err(SendError::Sink))
     }
@@ -688,10 +724,10 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     }
 
     /// A message serialized elsewhere.
-    fn push_bytes(&self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
-        match self.with_state(|s| s.push_bytes(priority, message)) {
+    fn push_bytes(&self, route: Route, message: &[u8]) -> Result<(), SendError> {
+        match self.with_state(|s| s.push_bytes(route, message)) {
             Some(Some(pushed)) => pushed,
-            Some(None) => self.push(priority, |b| copy_into(message, b)),
+            Some(None) => self.push(route, |b| copy_into(message, b)),
             None => Err(SendError::Sink),
         }
     }
@@ -750,18 +786,18 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
     /// The rest of a [EventBuffer::push], after `ser` wrote `len` bytes from `start` of `buf`, which had `room`.
     fn finish(
         &mut self,
-        priority: Priority,
+        route: Route,
         start: usize,
         room: usize,
         len: Result<usize, ShrinkWrapError>,
     ) -> Result<(), SendError> {
-        let pushed = self.finish_inner(priority, start, room, len);
+        let pushed = self.finish_inner(route, start, room, len);
         self.count(pushed)
     }
 
     fn finish_inner(
         &mut self,
-        priority: Priority,
+        route: Route,
         start: usize,
         room: usize,
         len: Result<usize, ShrinkWrapError>,
@@ -772,18 +808,18 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
             return Err(too_long());
         }
         if let Some(sink) = self.sink.as_deref_mut() {
-            let message = SerializedEvent::new(self.buf.get(..len).unwrap_or_default(), priority);
+            let message = SerializedEvent::new(self.buf.get(..len).unwrap_or_default(), route);
             return send_blocking(sink, message).map_err(|()| SendError::Sink);
         }
         self.over_limit(len)?;
         if start != 0 {
-            let header = header_of(len, priority)?;
+            let header = header_of(len, route)?;
             if let Some(h) = self.buf.get_mut(self.len..start) {
                 h.copy_from_slice(&header);
             }
             self.len = start + len;
         } else {
-            self.first = Some((len, priority));
+            self.first = Some((len, route));
             self.len = len;
         }
         Ok(())
@@ -808,9 +844,9 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
 
     /// A message serialized elsewhere, to the sink, refused, or with `std` one longer than what is left to the
     /// overflow; `None`: it goes into the buffer ([EventBuffer::push]).
-    fn push_bytes(&mut self, priority: Priority, message: &[u8]) -> Option<Result<(), SendError>> {
+    fn push_bytes(&mut self, route: Route, message: &[u8]) -> Option<Result<(), SendError>> {
         if let Some(sink) = self.sink.as_deref_mut() {
-            let message = SerializedEvent::new(message, priority);
+            let message = SerializedEvent::new(message, route);
             let sent = send_blocking(sink, message).map_err(|()| SendError::Sink);
             return Some(self.count(sent));
         }
@@ -820,7 +856,7 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
         #[cfg(feature = "std")]
         if !self.in_band && !self.fits(message.len()) {
             let max = self.max_message_len;
-            let pushed = push_owned(&mut self.overflow, message.len(), max, priority, |b| {
+            let pushed = push_owned(&mut self.overflow, message.len(), max, route, |b| {
                 copy_into(message, b)
             });
             return Some(self.count(pushed));
@@ -833,9 +869,15 @@ fn too_long() -> SendError {
     SendError::Serialize(ShrinkWrapError::OutOfBoundsWriteRawSlice)
 }
 
-fn header_of(len: usize, priority: Priority) -> Result<[u8; QUEUE_HEADER_LEN], SendError> {
+fn header_of(len: usize, route: Route) -> Result<[u8; QUEUE_HEADER_LEN], SendError> {
     let [l0, l1, l2, l3] = u32::try_from(len).map_err(|_| too_long())?.to_le_bytes();
-    Ok([l0, l1, l2, l3, priority.level()])
+    let (flag, connection) = match route.connection {
+        Some(c) => (HEADER_HAS_CONNECTION, c.0),
+        None => (0, 0),
+    };
+    let level = route.priority.level() | flag;
+    let [c0, c1, c2, c3] = connection.to_le_bytes();
+    Ok([l0, l1, l2, l3, level, c0, c1, c2, c3])
 }
 
 /// `ser` into `buf`; a length past the room it had is a broken writer: refused, never read past.
@@ -858,7 +900,7 @@ fn push_owned<F>(
     overflow: &mut Vec<u8>,
     room: usize,
     max: usize,
-    priority: Priority,
+    route: Route,
     ser: F,
 ) -> Result<(), SendError>
 where
@@ -870,7 +912,7 @@ where
         if len > max {
             return Err(SendError::Sink);
         }
-        Ok((len, header_of(len, priority)?))
+        Ok((len, header_of(len, route)?))
     });
     match pushed {
         Ok((len, header)) => {
@@ -888,12 +930,12 @@ where
 /// Messages of `bytes`: the first one `first` long when its header is kept apart, the rest behind their headers.
 fn entries_of(
     bytes: &[u8],
-    first: Option<(usize, Priority)>,
+    first: Option<(usize, Route)>,
 ) -> impl Iterator<Item = SerializedEvent<'_>> {
     let (head, mut rest) = match first {
-        Some((len, priority)) => {
+        Some((len, route)) => {
             let (head, rest) = bytes.split_at(len.min(bytes.len()));
-            let head = SerializedEvent::new(head, priority);
+            let head = SerializedEvent::new(head, route);
             (Some(head), rest)
         }
         None => (None, bytes),
@@ -937,24 +979,20 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.push(Priority::NORMAL, ser)
+        self.buffer.push(Route::EVENT, ser)
     }
 
-    async fn send_reply_with<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    async fn send_reply_with<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
-        self.buffer.push(priority, ser)
+        self.buffer.push(route, ser)
     }
 
-    async fn send_reply_bytes(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
+    async fn send_reply_bytes(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
         self.buffer.room_for(Some(message.len())).await;
-        self.buffer.push_bytes(priority, message)
+        self.buffer.push_bytes(route, message)
     }
 }
 
@@ -963,22 +1001,18 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQue
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.push(Priority::NORMAL, ser)
+        self.buffer.push(Route::EVENT, ser)
     }
 
-    fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.buffer.push(priority, ser)
+        self.buffer.push(route, ser)
     }
 
-    fn send_reply_bytes_blocking(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
-        self.buffer.push_bytes(priority, message)
+    fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
+        self.buffer.push_bytes(route, message)
     }
 }
 
@@ -1040,6 +1074,7 @@ impl<'c, O, M: Copy> Context<'c, O, M> {
             medium: self.medium,
             seq: self.call.seq,
             priority: self.call.priority,
+            connection: self.call.connection,
         })
     }
 
@@ -1058,21 +1093,21 @@ impl<O: EventOut, M> EventOut for Context<'_, O, M> {
 
     fn send_reply_with<F>(
         &mut self,
-        priority: Priority,
+        route: Route,
         ser: F,
     ) -> impl Future<Output = Result<(), SendError>>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.out.send_reply_with(priority, ser)
+        self.out.send_reply_with(route, ser)
     }
 
     fn send_reply_bytes(
         &mut self,
-        priority: Priority,
+        route: Route,
         message: &[u8],
     ) -> impl Future<Output = Result<(), SendError>> {
-        self.out.send_reply_bytes(priority, message)
+        self.out.send_reply_bytes(route, message)
     }
 }
 
@@ -1084,31 +1119,35 @@ impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
         self.out.send_with_blocking(ser)
     }
 
-    fn send_reply_with_blocking<F>(&mut self, priority: Priority, ser: F) -> Result<(), SendError>
+    fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
         F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.out.send_reply_with_blocking(priority, ser)
+        self.out.send_reply_with_blocking(route, ser)
     }
 
-    fn send_reply_bytes_blocking(
-        &mut self,
-        priority: Priority,
-        message: &[u8],
-    ) -> Result<(), SendError> {
-        self.out.send_reply_bytes_blocking(priority, message)
+    fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
+        self.out.send_reply_bytes_blocking(route, message)
     }
 }
 
 /// Request to answer later, from [Context::reply_to]. Pass it to a generated `<method>_send_return` through the
-/// server of `medium`: the reply goes to `seq` and inherits the request's `priority` (an urgent one is flushed at
-/// once, SRV-42).
+/// server of `medium`: the reply goes to `seq` on the request's `connection` (TR-28) and inherits its `priority` (an
+/// urgent one is flushed at once, SRV-42).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct ReplyTo<M = ()> {
     pub medium: M,
     pub seq: u32,
     pub priority: Priority,
+    pub connection: ConnectionId,
+}
+
+impl<M> ReplyTo<M> {
+    /// How the reply goes out: [Route::reply] of the request's priority and connection.
+    pub const fn route(&self) -> Route {
+        Route::reply(self.priority, self.connection)
+    }
 }
 
 #[cfg(test)]
@@ -1139,7 +1178,7 @@ mod tests {
         let mut scratch = [0u8; 4];
         let mut out = EventWriter::new(Sent::default(), &mut scratch);
         let long = [7u8; 100];
-        out.send_reply_bytes_blocking(Priority::NORMAL, &long)
+        out.send_reply_bytes_blocking(Route::reply(Priority::NORMAL, ConnectionId(1)), &long)
             .unwrap();
         assert_eq!(out.sink.0, [(long.to_vec(), Priority::NORMAL)]);
     }
@@ -1153,7 +1192,7 @@ mod tests {
         let long = [7u8; 100];
         buffer
             .queue()
-            .send_reply_bytes_blocking(Priority::NORMAL, &long)
+            .send_reply_bytes_blocking(Route::reply(Priority::NORMAL, ConnectionId(1)), &long)
             .unwrap();
         assert!(buffer.is_empty(), "sent at once");
         assert_eq!(sink.0, [(long.to_vec(), Priority::NORMAL)]);
@@ -1165,10 +1204,13 @@ mod tests {
         let buffer = EventBuffer::<NoopRawMutex>::in_band(&mut buf);
         let mut queue = buffer.queue();
         queue
-            .send_reply_bytes_blocking(Priority::NORMAL, &[1, 2, 3])
+            .send_reply_bytes_blocking(Route::reply(Priority::NORMAL, ConnectionId(1)), &[1, 2, 3])
             .unwrap();
         assert_eq!(
-            queue.send_reply_bytes_blocking(Priority::NORMAL, &[0; 16]),
+            queue.send_reply_bytes_blocking(
+                Route::reply(Priority::NORMAL, ConnectionId(1)),
+                &[0; 16]
+            ),
             Err(too_long())
         );
         assert_eq!(collect(&buffer), [(vec![1u8, 2, 3], Priority::NORMAL)]);
@@ -1203,7 +1245,7 @@ mod tests {
         let mut queue = buffer.queue();
         queue.send_event_blocking(&1u8).unwrap();
         queue
-            .send_reply_bytes_blocking(Priority::URGENT, &[2; 100])
+            .send_reply_bytes_blocking(Route::reply(Priority::URGENT, ConnectionId(1)), &[2; 100])
             .unwrap();
         queue.send_with_blocking(|b| copy_into(&[3], b)).unwrap();
         let mut sink = Log::default();
@@ -1227,7 +1269,10 @@ mod tests {
         let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf).max_message_len(6);
         let mut queue = buffer.queue();
         assert_eq!(
-            queue.send_reply_bytes_blocking(Priority::NORMAL, &[2; 100]),
+            queue.send_reply_bytes_blocking(
+                Route::reply(Priority::NORMAL, ConnectionId(1)),
+                &[2; 100]
+            ),
             Err(SendError::Sink),
             "longer than the buffer"
         );
@@ -1271,10 +1316,12 @@ mod tests {
     fn fill<M: RawMutex>(queue: &mut EventQueue<'_, M>) {
         queue.send_event_blocking(&1u8).unwrap();
         queue
-            .send_reply_bytes_blocking(Priority::URGENT, &[2])
+            .send_reply_bytes_blocking(Route::reply(Priority::URGENT, ConnectionId(1)), &[2])
             .unwrap();
         queue
-            .send_reply_with_blocking(Priority::LOWEST, |b| copy_into(&[3], b))
+            .send_reply_with_blocking(Route::reply(Priority::LOWEST, ConnectionId(1)), |b| {
+                copy_into(&[3], b)
+            })
             .unwrap();
         queue.send_with_blocking(|b| copy_into(&[4], b)).unwrap();
     }
@@ -1311,11 +1358,13 @@ mod tests {
         let refused = futures_lite::future::block_on(async {
             queue.send_event(&1u8).await.unwrap();
             queue
-                .send_reply_bytes(Priority::URGENT, &[2])
+                .send_reply_bytes(Route::reply(Priority::URGENT, ConnectionId(1)), &[2])
                 .await
                 .unwrap();
             queue
-                .send_reply_with(Priority::LOWEST, |b| copy_into(&[3], b))
+                .send_reply_with(Route::reply(Priority::LOWEST, ConnectionId(1)), |b| {
+                    copy_into(&[3], b)
+                })
                 .await
                 .unwrap();
             queue.send_with(|b| copy_into(&[4], b)).await.unwrap();
@@ -1420,7 +1469,8 @@ mod tests {
     /// send waits for a drain, nothing is dropped or reordered, and no `Pending` is left without a wake (SRV-66).
     #[test]
     fn serve_drains_into_a_slow_sink_without_losing_a_wake() {
-        let mut buf = [0u8; 8];
+        // the urgent reply, then the sync handler's message behind its header
+        let mut buf = [0u8; 2 + QUEUE_HEADER_LEN + 1];
         let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf);
         let parked = Rc::new(StdRefCell::new(None));
         let mut sink = SlowSink {
@@ -1434,13 +1484,15 @@ mod tests {
                 queue.send_with(|b| copy_into(&[i; 6], b)).await.unwrap();
             }
             queue
-                .send_reply_with(Priority::URGENT, |b| copy_into(&[20; 2], b))
+                .send_reply_with(Route::reply(Priority::URGENT, ConnectionId(1)), |b| {
+                    copy_into(&[20; 2], b)
+                })
                 .await
                 .unwrap();
             // a sync handler of an async server: queued behind what is there, sent in order
             queue.send_with_blocking(|b| copy_into(&[21], b)).unwrap();
             queue
-                .send_reply_bytes(Priority::LOWEST, &[22; 50])
+                .send_reply_bytes(Route::reply(Priority::LOWEST, ConnectionId(1)), &[22; 50])
                 .await
                 .unwrap();
             queue.send_with(|b| copy_into(&[23], b)).await.unwrap();
@@ -1491,5 +1543,21 @@ mod tests {
         );
         assert_eq!(second, Err(too_long()));
         assert_eq!(collect(&buffer), [(vec![1u8; 6], Priority::NORMAL)]);
+    }
+
+    /// A reply keeps its connection in the queue, an event goes to every connection (TR-28).
+    #[test]
+    fn queued_replies_keep_their_connection() {
+        let mut buf = [0u8; 64];
+        let buffer = EventBuffer::<NoopRawMutex>::in_band(&mut buf);
+        let mut queue = buffer.queue();
+        let reply = Route::reply(Priority::URGENT, ConnectionId(7));
+        queue.send_reply_bytes_blocking(reply, &[1]).expect("fits");
+        queue
+            .send_with_blocking(|b| copy_into(&[2], b))
+            .expect("fits");
+        let mut routes = Vec::new();
+        buffer.for_each(|e| routes.push((e.bytes().to_vec(), e.route())));
+        assert_eq!(routes, [(vec![1u8], reply), (vec![2u8], Route::EVENT)]);
     }
 }

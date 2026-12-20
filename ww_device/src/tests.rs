@@ -641,6 +641,7 @@ impl WireWeaverApiBackend for EchoBackend {
 
     fn process_bytes<'a>(
         &mut self,
+        _origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
@@ -1270,6 +1271,7 @@ mod async_server {
 
         async fn process_bytes<'a>(
             &mut self,
+            _origin: &wire_weaver::CallContext,
             _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
             _medium: (),
             data: &[u8],
@@ -1363,18 +1365,22 @@ mod async_server {
             scratch[..2].copy_from_slice(&[5, 0x77]);
             Ok(2)
         };
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::NORMAL, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(
+                wire_weaver::Priority::NORMAL,
+                wire_weaver::ConnectionId::LOCAL,
+            ),
+            reply,
+        ))
         .unwrap();
         assert_eq!(*log.borrow(), [Out::Message(Kind::Data0)]);
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::URGENT, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(
+                wire_weaver::Priority::URGENT,
+                wire_weaver::ConnectionId::LOCAL,
+            ),
+            reply,
+        ))
         .unwrap();
         assert_eq!(
             *log.borrow(),
@@ -1387,11 +1393,13 @@ mod async_server {
         log.borrow_mut().clear();
 
         // and the firmware can flush itself what waits
-        embassy_futures::block_on(
-            server
-                .sink()
-                .send_reply_with(wire_weaver::Priority::NORMAL, reply),
-        )
+        embassy_futures::block_on(server.sink().send_reply_with(
+            wire_weaver::Route::reply(
+                wire_weaver::Priority::NORMAL,
+                wire_weaver::ConnectionId::LOCAL,
+            ),
+            reply,
+        ))
         .unwrap();
         embassy_futures::block_on(server.sink().sink.flush()).unwrap();
         assert_eq!(*log.borrow(), [Out::Message(Kind::Data0), Out::Flush]);
@@ -1630,12 +1638,13 @@ impl WireWeaverApiBackend for Rerouting {
 
     fn process_bytes<'a>(
         &mut self,
+        origin: &wire_weaver::CallContext,
         out: &mut wire_weaver::BlockingEventQueue<'_>,
         medium: u8,
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        EchoBackend.process_bytes(out, medium, data, scratch)
+        EchoBackend.process_bytes(origin, out, medium, data, scratch)
     }
 
     fn version(&self) -> FullVersion<'_> {

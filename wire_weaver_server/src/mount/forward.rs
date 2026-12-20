@@ -11,7 +11,7 @@ use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
 use wire_weaver::ww_version::WireVersion;
-use wire_weaver::{CallContext, EventOut, EventWriter, MessageSink, Priority};
+use wire_weaver::{CallContext, EventOut, EventWriter, MessageSink, Priority, Route};
 use ww_client_server::forwarded::forwarded_context;
 use ww_client_server::mount::{MountAnswer, MountPrefix, MountRequest, request_at};
 use ww_client_server::{
@@ -73,7 +73,7 @@ pub struct Forwarder<C: Connect, K: Clock> {
     model_wire: Option<WireVersion>,
     links: BTreeMap<Vec<u32>, FrontLink<C>>,
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
-    answers: VecDeque<(u32, Priority, u32, ErrorKind<'static>)>,
+    answers: VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
     /// Requests and events are rewritten here.
     buf: Vec<u8>,
 }
@@ -88,8 +88,8 @@ struct FrontLink<C: Connect> {
     reads_context: bool,
     /// The longest request the backend takes.
     message_len_max: usize,
-    /// Requests sent on and not answered yet, with their priority.
-    in_flight: BTreeMap<u32, Priority>,
+    /// Requests sent on and not answered yet, with the route of their replies.
+    in_flight: BTreeMap<u32, Route>,
     /// Paths (the front's) of the streams open and the trait levels observed under the slot: each is sent a
     /// `Close` sideband when the backend goes.
     closable: BTreeSet<Vec<u32>>,
@@ -163,10 +163,10 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             closable: BTreeSet::new(),
         });
         let seq = request.request.seq.0;
-        let priority = Priority::from(request.request.priority);
+        let route = Route::reply(Priority::from(request.request.priority), call.connection);
         let refuse = |answers: &mut VecDeque<_>, site, kind| {
             if seq != 0 {
-                answers.push_back((seq, priority, site, kind));
+                answers.push_back((seq, route, site, kind));
             }
             MountAnswer::Forwarded
         };
@@ -198,7 +198,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             return MountAnswer::Unavailable;
         }
         if seq != 0 {
-            front.in_flight.insert(seq, priority);
+            front.in_flight.insert(seq, route);
         }
         let path = ids(front
             .prefix
@@ -334,10 +334,10 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 front.link.flush().await;
             }
         }
-        while let Some((seq, priority, site, kind)) = self.answers.pop_front() {
+        while let Some((seq, route, site, kind)) = self.answers.pop_front() {
             let error = Error::new(site, kind.for_client(self.model_wire));
             let _ = out
-                .send_reply_with(priority, |scratch| {
+                .send_reply_with(route, |scratch| {
                     ww_client_server::util::ser_err_event(scratch, seq, error).map(<[u8]>::len)
                 })
                 .await;
@@ -356,10 +356,10 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     fn drop_link(&mut self, key: &[u32]) {
         if let Some(front) = self.links.remove(key) {
             // answered in the next poll: the requests it had are gone with it
-            for (seq, priority) in front.in_flight {
+            for (seq, route) in front.in_flight {
                 self.answers.push_back((
                     seq,
-                    priority,
+                    route,
                     err_seq::MOUNT_BACKEND_GONE,
                     ErrorKind::Unavailable,
                 ));
@@ -370,10 +370,10 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// `front`'s backend is gone: what it didn't answer is answered `Unavailable`, its streams and observed levels
     /// are closed.
     async fn gone(&mut self, front: FrontLink<C>, out: &mut EventWriter<'_, impl MessageSink>) {
-        for (seq, priority) in front.in_flight {
+        for (seq, route) in front.in_flight {
             self.answers.push_back((
                 seq,
-                priority,
+                route,
                 err_seq::MOUNT_BACKEND_GONE,
                 ErrorKind::Unavailable,
             ));
@@ -412,7 +412,7 @@ async fn pass_on<C: Connect>(
     now: Instant,
     out: &mut EventWriter<'_, impl MessageSink>,
     buf: &mut [u8],
-    answers: &mut VecDeque<(u32, Priority, u32, ErrorKind<'static>)>,
+    answers: &mut VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
 ) -> bool {
     while let Some(event) = front.link.next_event(now) {
         let bytes = match event {
@@ -449,30 +449,32 @@ async fn pass_on<C: Connect>(
         }
         // a backend answers only what it was sent: a reply under another seq could pose as the answer to a request
         // of the same client to the front itself or to another slot
-        let priority = match seq {
+        let route = match seq {
             0 => None,
             seq if last => match front.in_flight.remove(&seq) {
-                Some(priority) => Some(priority),
+                Some(route) => Some(route),
                 None => continue,
             },
             seq => match front.in_flight.get(&seq) {
-                Some(priority) => Some(*priority),
+                Some(route) => Some(*route),
                 None => continue,
             },
         };
         let Ok(rewritten) = front.prefix.event_out(bytes, buf) else {
-            if seq != 0 && last {
+            if let Some(route) = route
+                && last
+            {
                 answers.push_back((
                     seq,
-                    priority.unwrap_or_default(),
+                    route,
                     err_seq::MOUNT_TOO_LONG,
                     ErrorKind::ResponseSerFailed,
                 ));
             }
             continue;
         };
-        let sent = match priority {
-            Some(priority) => out.send_reply_bytes(priority, rewritten).await,
+        let sent = match route {
+            Some(route) => out.send_reply_bytes(route, rewritten).await,
             None => {
                 out.send_with(|scratch| {
                     let to = scratch
@@ -484,10 +486,13 @@ async fn pass_on<C: Connect>(
                 .await
             }
         };
-        if sent.is_err() && seq != 0 && last {
+        if let Some(route) = route
+            && sent.is_err()
+            && last
+        {
             answers.push_back((
                 seq,
-                priority.unwrap_or_default(),
+                route,
                 err_seq::MOUNT_TOO_LONG,
                 ErrorKind::ResponseSerFailed,
             ));

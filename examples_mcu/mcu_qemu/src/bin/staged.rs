@@ -220,9 +220,11 @@ fn main() -> ! {
     }
     let shared = |us: u64| SharedTime::Locked(UnixMicros::from_raw(EPOCH + us));
     let time = Cell::new(shared(0));
+    // --8<-- [start:timed]
     let (server, stage) = staged_server::link_server();
     let mut bench = Bench {
         server: server.with_timed(QUEUE.take(), || time.get()),
+        // --8<-- [end:timed]
         stage,
         now: Instant::from_micros(10_000),
         stdout,

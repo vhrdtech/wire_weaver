@@ -3,7 +3,8 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::omit::{Omission, Omissions, Omit};
-use crate::codegen::server::observe::{Observe, mark_changed_ident};
+use crate::codegen::server::observe::Observe;
+use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
 use crate::codegen::server::stream::stream_ser_methods_recursive;
 use crate::codegen::ty_def::{TyPos, ty_def};
@@ -1665,37 +1666,37 @@ fn multi_req_handlers(
 }
 
 #[derive(Clone)]
-struct ApiServerCGContext<'i> {
+pub(crate) struct ApiServerCGContext<'i> {
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
-    observable: BTreeSet<String>,
-    ident_prefix: Option<String>,
+    pub(crate) observable: BTreeSet<String>,
+    pub(crate) ident_prefix: Option<String>,
     /// Names of the trait items on the way to this level, for `handler_model` paths
-    level_path: Vec<String>,
-    no_alloc: bool,
-    use_async: bool,
-    handlers: Handlers<'i>,
-    method_model: &'i MethodModel,
-    property_model: &'i PropertyModel,
-    const_model: &'i ConstModel,
+    pub(crate) level_path: Vec<String>,
+    pub(crate) no_alloc: bool,
+    pub(crate) use_async: bool,
+    pub(crate) handlers: Handlers<'i>,
+    pub(crate) method_model: &'i MethodModel,
+    pub(crate) property_model: &'i PropertyModel,
+    pub(crate) const_model: &'i ConstModel,
     /// `<RootTrait>Consts`, implemented by the user on the server struct, with the values of `const` items
-    consts_trait: Ident,
-    multi_req: bool,
+    pub(crate) consts_trait: Ident,
+    pub(crate) multi_req: bool,
     /// User medium type or `()`
-    medium_ty: TokenStream,
+    pub(crate) medium_ty: TokenStream,
     /// Which items are shared (SRV-65)
-    receivers: Receivers<'i>,
+    pub(crate) receivers: Receivers<'i>,
     /// Whether this is the `&self` tree of shared items (`process_shared_<level>`), not the `&mut self` one
-    shared: bool,
+    pub(crate) shared: bool,
     /// [GenServerConfigRaw::async_valid_indices]
-    async_valid_indices: bool,
+    pub(crate) async_valid_indices: bool,
     /// [GenServerConfigRaw::keys_stream_handlers]
-    keys_stream_handlers: bool,
+    pub(crate) keys_stream_handlers: bool,
     /// [GenServerConfigRaw::positioned_stream_handlers]
-    positioned_stream_handlers: bool,
+    pub(crate) positioned_stream_handlers: bool,
 }
 
 impl<'i> ApiServerCGContext<'i> {
-    fn push_suffix(&mut self, suffix: &str) {
+    pub(crate) fn push_suffix(&mut self, suffix: &str) {
         if let Some(prefix) = &self.ident_prefix {
             self.ident_prefix = Some(format!("{}_{}", prefix, suffix));
         } else {
@@ -1729,7 +1730,7 @@ impl<'i> ApiServerCGContext<'i> {
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
-    fn call(&self, ident: &Ident, call: TokenStream) -> TokenStream {
+    pub(crate) fn call(&self, ident: &Ident, call: TokenStream) -> TokenStream {
         self.handlers
             .call(&dotted(&self.level_path, &ident.to_string()), call)
     }
@@ -2514,7 +2515,7 @@ fn handle_mount(
 
 impl ApiServerCGContext<'_> {
     /// Type of the `cx` argument passed down to every process_* fn and user handler.
-    fn context_ty(&self) -> TokenStream {
+    pub(crate) fn context_ty(&self) -> TokenStream {
         let medium_ty = &self.medium_ty;
         if self.use_async {
             quote! { wire_weaver::Context<'_, impl wire_weaver::EventOut, #medium_ty> }
@@ -2525,7 +2526,12 @@ impl ApiServerCGContext<'_> {
 
     /// Type of a value a handler takes or gives: borrowed in a `no_alloc` server, owned (`Vec`, `String`,
     /// `..Owned`) otherwise (API-21).
-    fn value_ty(&self, api_bundle: &CodegenBundle, ty: &TypeOwned, pos: TyPos) -> TokenStream {
+    pub(crate) fn value_ty(
+        &self,
+        api_bundle: &CodegenBundle,
+        ty: &TypeOwned,
+        pos: TyPos,
+    ) -> TokenStream {
         ty_def(api_bundle, ty, !self.no_alloc, pos).unwrap()
     }
 
@@ -2546,7 +2552,7 @@ impl ApiServerCGContext<'_> {
     }
 
     /// `des_shrink_wrap` of a [value_ty](Self::value_ty) (in `TyPos::Expr`), `des_shrink_wrap_owned` with alloc.
-    fn des_value(&self, ty: &TokenStream) -> TokenStream {
+    pub(crate) fn des_value(&self, ty: &TokenStream) -> TokenStream {
         if self.no_alloc {
             quote! { #ty::des_shrink_wrap }
         } else {
@@ -2562,7 +2568,7 @@ impl ApiServerCGContext<'_> {
 
     /// Writes a handler's value into `wr` as an element (`BufWriter::write`, `write_owned` with alloc). An
     /// expression giving `Result<(), ShrinkWrapError>`.
-    fn write_value(&self, value: TokenStream) -> TokenStream {
+    pub(crate) fn write_value(&self, value: TokenStream) -> TokenStream {
         if self.no_alloc {
             quote! { wr.write(&#value) }
         } else {
@@ -2623,7 +2629,7 @@ impl ApiServerCGContext<'_> {
     }
 
     /// Starts an `Ok` answer's event kind (nothing in a multi request's element), filled in at the root (SRV-52).
-    fn prepare_event_kind_builder(&self) -> TokenStream {
+    pub(crate) fn prepare_event_kind_builder(&self) -> TokenStream {
         let es = fixed_err_seq("REPLY_START");
         quote! {
             __ww_try!(wr, d, ww_client_server::dispatch::start(wr, d), #es, ResponseSerFailed);
@@ -2815,71 +2821,26 @@ fn handle_property(
     let maybe_index_chain_arg = index_chain.fun_argument_call();
     let maybe_index_chain_indices = index_chain.array_indices();
     let enforce_ty = cx.value_ty(api_bundle, ty, TyPos::Expr);
-    let des_value = cx.des_value(&enforce_ty);
-    let es = item_err_seq("property", "USER_ERROR");
-    let es_handler = item_err_seq("property", "HANDLER");
-    // STD-16: the arm of a getter's or setter's error (`user_err`): the API's own error written in place, a common
-    // error as an error event; a property without an error type of its own fails with a common error only
-    let user_err_arm = user_error_ty
-        .as_ref()
-        .map(|ty| cx.value_ty(api_bundle, ty, TyPos::Annotation))
-        .map(|enforce_user_err_ty| {
-            let write_user_err = cx.write_value(quote! { user_err });
-            quote! {
-                let user_err: wire_weaver::Error<'_, #enforce_user_err_ty #detail> = user_err;
-                match user_err {
-                    wire_weaver::Error::Api(user_err) => {
-                        let err_builder = __ww_try!(wr, d, ErrorBuilder::new(#es, wr), #es, ResponseSerFailed);
-                        __ww_try!(wr, d, #write_user_err, #es, ResponseSerFailed);
-                        __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
-                        WrAction::WrittenErr
-                    }
-                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),
-                }
-            }
-        })
-        .unwrap_or(quote! {
-            let common: wire_weaver::CommonError<'_ #detail> = user_err;
-            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common)
-        });
+    let user_err_arm = user_err_arm(api_bundle, cx, user_error_ty.as_ref());
     let property_model_pick = cx
         .property_model
         .pick(ident.to_string().as_str())
         .unwrap_or(PropertyModelKind::GetSet);
     let prefixed_ident = add_prefix(cx.ident_prefix.as_ref(), ident);
     // SRV-51: the shared reply paths of a `no_alloc` server, by whether the property has a user error type
-    let (reply_get, reply_set, get_result_ty, set_result_ty) = match user_error_ty {
+    let (reply_get, get_result_ty) = match user_error_ty {
         Some(ty) => {
             let user_err_ty = cx.value_ty(api_bundle, ty, TyPos::Annotation);
             (
                 quote! { ww_client_server::dispatch::reply_get },
-                quote! { ww_client_server::dispatch::reply_set },
                 quote! { GetResult<#enforce_ty, wire_weaver::Error<'_, #user_err_ty #detail>> },
-                quote! { SetResult<wire_weaver::Error<'_, #user_err_ty #detail>> },
             )
         }
         None => (
             quote! { ww_client_server::dispatch::reply_get_common },
-            quote! { ww_client_server::dispatch::reply_set_common },
             quote! { GetResult<#enforce_ty, wire_weaver::CommonError<'_ #detail>> },
-            quote! { SetResult<wire_weaver::CommonError<'_ #detail>> },
         ),
     };
-    // SRV-57: an observed property is marked changed by the generated code after a successful write, so a host's own
-    // write reaches every observer even when the handler doesn't mark it
-    let mark_changed = maybe_quote_cl(cx.observable.contains(&prefixed_ident.to_string()), || {
-        let mark_changed = mark_changed_ident(&prefixed_ident);
-        // an element of a resource array is marked by its chain (API-63)
-        quote! { self.#mark_changed(#maybe_index_chain_arg); }
-    });
-    let des_compact = |es: &TokenStream| {
-        quote! {
-            let Some(value) = ww_client_server::dispatch::des::<#enforce_ty>(data.as_slice()) else {
-                return ww_err(wr, d, #es, ErrorKindDiscriminants::PropertyDesFailed);
-            };
-        }
-    };
-
     // a write is exclusive whatever the receiver model says: the `&self` tree reads only
     let maybe_set = maybe_quote_cl(
         !cx.shared
@@ -2888,102 +2849,12 @@ fn handle_property(
                 PropertyAccess::WriteOnly | PropertyAccess::ReadWrite { .. }
             ),
         || {
-            let des_and_set_property = match property_model_pick {
-                PropertyModelKind::GetSet => {
-                    let set_property = Ident::new(
-                        format!("set_{}", prefixed_ident).as_str(),
-                        Span::call_site(),
-                    );
-                    let set_call = cx.call(
-                        ident,
-                        quote! { self.#set_property(cx, #maybe_index_chain_arg value) },
-                    );
-                    let es = item_err_seq("property", "WRITE_DECODE");
-                    let es_handler = item_err_seq("property", "HANDLER");
-                    let ev_kind_builder = cx.prepare_event_kind_builder();
-                    if cx.no_alloc {
-                        let des = des_compact(&es);
-                        if mark_changed.is_empty() {
-                            quote! {
-                                #des
-                                let result: #set_result_ty = #set_call;
-                                #reply_set(wr, d, result)
-                            }
-                        } else {
-                            // marked after the reply, so a set error borrowing `self` has ended
-                            quote! {
-                                #des
-                                let result: #set_result_ty = #set_call;
-                                let set = matches!(result, SetResult::Set);
-                                let action = #reply_set(wr, d, result);
-                                if set {
-                                    #mark_changed
-                                }
-                                action
-                            }
-                        }
-                    } else {
-                        quote! {
-                            let mut rd = BufReader::new(data.as_slice());
-                            let value = __ww_try!(wr, d, #des_value(&mut rd), #es, PropertyDesFailed);
-                            match #set_call {
-                                SetResult::Set => {
-                                    #mark_changed
-                                    #ev_kind_builder
-                                    WrAction::WrittenOk
-                                },
-                                SetResult::SetError(user_err) => {
-                                    // always send errors back, even if they won't reach a user call site, they will show up in logs
-                                    #user_err_arm
-                                }
-                                SetResult::Unimplemented => {
-                                    ww_err(wr, d, #es_handler, ErrorKindDiscriminants::Unimplemented)
-                                }
-                                SetResult::Failed(f) => ww_client_server::dispatch::failed(wr, d, #es_handler, &f),
-                            }
-                        }
-                    }
-                }
-                PropertyModelKind::ValueOnChanged => {
-                    let changed_property = Ident::new(
-                        format!("changed_{}", prefixed_ident).as_str(),
-                        Span::call_site(),
-                    );
-                    let changed_call = cx.call(
-                        ident,
-                        quote! { self.#changed_property(cx, #maybe_index_chain_arg) },
-                    );
-                    let es = item_err_seq("property", "WRITE_DECODE");
-                    let ev_kind_builder = cx.prepare_event_kind_builder();
-                    if cx.no_alloc {
-                        let des = des_compact(&es);
-                        quote! {
-                            #des
-                            if self.#prefixed_ident #maybe_index_chain_indices != value {
-                                self.#prefixed_ident #maybe_index_chain_indices = value;
-                                #mark_changed
-                                #changed_call;
-                            }
-                            ww_client_server::dispatch::reply_ok(wr, d)
-                        }
-                    } else {
-                        quote! {
-                            #ev_kind_builder
-                            let mut rd = BufReader::new(data.as_slice());
-                            let value = __ww_try!(wr, d, #des_value(&mut rd), #es, PropertyDesFailed);
-                            if self.#prefixed_ident #maybe_index_chain_indices != value {
-                                self.#prefixed_ident #maybe_index_chain_indices = value;
-                                #mark_changed
-                                #changed_call;
-                            }
-                            WrAction::WrittenOk
-                        }
-                    }
-                }
-            };
+            let decode = decode_write(cx, &enforce_ty);
+            let apply = apply_write(api_bundle, index_chain, cx, ident, user_error_ty.as_ref());
             quote! {
                 RequestKind::Write { data } => {
-                    #des_and_set_property
+                    #decode
+                    #apply
                 }
             }
         },

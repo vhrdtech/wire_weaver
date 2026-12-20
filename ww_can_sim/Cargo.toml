@@ -1,0 +1,23 @@
+[package]
+name = "ww_can_sim"
+version = "0.1.0"
+publish = false
+authors.workspace = true
+description = "Simulated CAN and CAN FD bus for tests: arbitration, bit times on tokio's paused clock, and bus faults"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+# test-util: the bus moves the paused clock
+tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
+
+[dev-dependencies]
+book_outputs.workspace = true
+ww_framer.workspace = true
+
+[lints]
+workspace = true

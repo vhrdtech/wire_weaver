@@ -14,6 +14,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Chorus, the bus API on Data1: `ww_chorus` holds its message envelope (CBUS-1). See `ww_chorus`.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.
 - `#[chorus_bus]` declares a bus API: roles, groups and sync points, held to append-only by the checker (CBUS-1). See `wire_weaver_derive`, `wire_weaver_evolution`.
+- `ww_can_sim` simulates a CAN and CAN FD bus with its faults for tests on the paused clock (TR-29).
 
 ## [0.12.0] - 2026-12-20
 

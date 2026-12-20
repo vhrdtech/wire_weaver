@@ -273,6 +273,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
 | [`ww_byte_stream`](ww_byte_stream) | runtime | WireWeaver over byte streams: the connection preamble and message framing |
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
+| [`ww_can_sim`](ww_can_sim) | runtime | Simulated CAN and CAN FD bus for tests: arbitration, bit times on tokio's paused clock, and bus faults |
 | [`ww_chorus`](ww_chorus) | runtime | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |

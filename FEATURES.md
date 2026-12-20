@@ -1580,9 +1580,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Done means sessions keyed by the peer's address on one medium, the peer named in `CallContext` (today
   `Peer::Unknown` on devices), and a hello that goes split through the framer on 8-byte frames. First user: two
   hosts on one UDP device; then CAN node ids (TR-6) and the Chorus bus (CBUS-1).
-- 📋 **TR-29 Simulated CAN bus** — An in-process bus like TR-21's simulated UDP, with arbitration by ID, a bit-time
-  clock, error frames, double reception (an error in the last EOF bit), RX overflow, bus-off and TX mailbox
-  reordering. It lets the bus link, TR-6 and Chorus be tested without hardware.
+- ✅ **TR-29 Simulated CAN bus** — `ww_can_sim`, an in-process CAN and CAN FD bus like TR-21's simulated UDP, for
+  tests of the bus link (TR-28), TR-6 and Chorus without hardware: arbitration by ID, frame times with stuff bits on
+  tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
+  recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
+  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` has the bus link's
+  planned ID layout). Not simulated: remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
   no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
   per bus, with replies unicast to the requester.

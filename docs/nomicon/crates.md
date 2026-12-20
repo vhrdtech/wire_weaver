@@ -50,6 +50,7 @@ of them.
 | `ww_byte_stream` | The connection preamble and message framing over byte streams such as TCP or a serial port. |
 | `ww_local_socket` | Local sockets for programs on one computer: user-only Unix sockets and named pipes. |
 | `ww_dns_sd` | Announces WebSocket servers on the local network over DNS-SD. |
+| `ww_can_sim` | A simulated CAN bus for tests, with its faults and bit times. |
 | `ww_tap` | The tap hook: a transport reports its frames, messages and link events to it, for capture and decoding. |
 
 ## Layer 5: the host side

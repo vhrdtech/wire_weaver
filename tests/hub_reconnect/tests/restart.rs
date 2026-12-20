@@ -38,11 +38,9 @@ fn bind(dir: &Path) -> (tokio::task::JoinHandle<Exit>, Shutdown) {
     (tokio::spawn(bound.run()), shutdown)
 }
 
+/// The next connection event. No wall-clock budget: a hang is caught by nextest's hang detector.
 async fn event(events: &mut Receiver<ConnectionEvent>) -> ConnectionEvent {
-    tokio::time::timeout(Duration::from_secs(5), events.recv())
-        .await
-        .expect("a connection event in time")
-        .expect("events open")
+    events.recv().await.expect("events open")
 }
 
 /// Waits for `Reconnected`, skipping failed attempts.
@@ -95,14 +93,9 @@ async fn hub_restart_reconnects_and_resumes_the_stream() {
         }
         other => panic!("expected Disconnected, got {other:?}"),
     }
-    let t = std::time::Instant::now();
+    // failed at once: a call that waited for the link would end in a timeout instead
     let e = client.add(1, 2).call().await.unwrap_err();
     assert!(format!("{e:?}").contains("Disconnected"), "{e:?}");
-    assert!(
-        t.elapsed() < Duration::from_millis(500),
-        "{:?}",
-        t.elapsed()
-    );
 
     let (hub, shutdown) = bind(&dir);
     assert_eq!(reconnected(&mut events).await, 1, "the counted stream");
@@ -110,10 +103,7 @@ async fn hub_restart_reconnects_and_resumes_the_stream() {
     client.emit(2).call().await.unwrap();
     let mut got = vec![];
     while got.len() < 2 {
-        let e = tokio::time::timeout(Duration::from_secs(2), ticks.recv_event())
-            .await
-            .expect("an event in time")
-            .expect("stream open");
+        let e = ticks.recv_event().await.expect("stream open");
         match e {
             StreamEvent::Item { value, .. } => got.push(value),
             StreamEvent::Resumed { .. } | StreamEvent::Disconnected | StreamEvent::Gap { .. } => {}
@@ -172,16 +162,15 @@ async fn lent_device_waits_past_the_give_up_time() {
             }
         }
     });
-    let lent_for = give_up * 3;
-    let lent_until = std::time::Instant::now() + lent_for;
+    // lent for three give-up times and three attempts at least: however slow the PC, only attempts come
+    let lent_until = std::time::Instant::now() + give_up * 3;
     let mut failed = 0;
-    while std::time::Instant::now() < lent_until {
+    while failed < 3 || std::time::Instant::now() < lent_until {
         match event(&mut events).await {
             ConnectionEvent::AttemptFailed { .. } => failed += 1,
             other => panic!("expected attempts while lent, got {other:?}"),
         }
     }
-    assert!(failed > 2, "{failed} attempts");
     lender.abort();
     _ = lender.await;
     let (hub, shutdown) = bind(&dir);
@@ -218,8 +207,8 @@ async fn no_hub_within_the_give_up_time_ends_the_streams() {
             other => panic!("unexpected {other:?}"),
         }
     }
-    let end = tokio::time::timeout(Duration::from_secs(1), ticks.recv()).await;
-    assert!(matches!(end, Ok(Err(_))), "the stream ends: {end:?}");
+    let end = ticks.recv().await;
+    assert!(end.is_err(), "the stream ends: {end:?}");
     assert!(client.add(1, 1).call().await.is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

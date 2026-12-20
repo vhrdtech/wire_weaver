@@ -565,7 +565,11 @@ mod tests {
     fn role_of_reads_the_header_alone() {
         let host = HOST.to_bytes();
         assert_eq!(Hello::role_of(&host), Some(Role::Host));
-        assert_eq!(Hello::role_of(&host[..3]), Some(Role::Host), "cut after the role");
+        assert_eq!(
+            Hello::role_of(&host[..3]),
+            Some(Role::Host),
+            "cut after the role"
+        );
         let device = Hello::new(Role::Device, 1, 7).to_bytes();
         assert_eq!(Hello::role_of(&device), Some(Role::Device));
         assert_eq!(Hello::role_of(&host[..2]), None, "no role byte");

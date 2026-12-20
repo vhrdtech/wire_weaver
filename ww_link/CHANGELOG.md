@@ -16,6 +16,7 @@
 - `CanFraming` (classic CAN, one piece per frame, its head in the identifier) and the `CanId` identifier codec (TR-27).
 - `OutOfBand<F>` names a framing's out-of-band head bits; `CONTROL_PRIORITY` and a `Priority` re-export (TR-27).
 - Wire revision `w1.1`: the type `CanFraming` is added (TR-27).
+- Wire revision `w1.2`: the type `CanFdFraming` is added (TR-34).
 
 ### Breaking
 

@@ -1,6 +1,6 @@
 <svg class="vz-svg" viewBox="0 0 680 236" width="680" height="236" role="img" xmlns="http://www.w3.org/2000/svg">
   <title>The filters of a USB client config and the descriptors they read</title>
-  <desc>On the left, the string descriptors a USB device shows before it is opened: VID and PID, manufacturer, product, serial number, and the WireWeaver interface string with the API id and an optional user label. On the right, the filters of a client config, each reading one of them: usb_vid_pid, manufacturer_contains, product_contains, serial_eq and serial_contains, and implements_api and user_label_eq. The interface string is the one WireWeaver adds and is marked.</desc>
+  <desc>On the left, the string descriptors a USB device shows before it is opened: VID and PID, manufacturer, product, serial number, and the WireWeaver interface string with the API id and an optional user label. On the right, the filters of a client config, each reading one of them: usb_id, manufacturer_contains, product_contains, serial_eq and serial_contains, and implements_api and user_label_eq. The interface string is the one WireWeaver adds and is marked.</desc>
   <text x="141.5" y="20" text-anchor="middle" class="small soft">the device's descriptors</text>
   <text x="538.5" y="20" text-anchor="middle" class="small soft">filters of the client config</text>
   <!-- the descriptors: the standard ones and the one WireWeaver adds -->
@@ -20,7 +20,7 @@
   <path d="M267 207 H404" class="accent-line"/>
   <path d="M413 207 l-9 -4.5 v9 Z" class="accent-line head"/>
   <rect x="413.5" y="32" width="250" height="30" rx="4" class="tint-blue"/>
-  <text x="538.5" y="51" text-anchor="middle" class="mono small">usb_vid_pid</text>
+  <text x="538.5" y="51" text-anchor="middle" class="mono small">usb_id</text>
   <rect x="413.5" y="72" width="250" height="30" rx="4" class="tint-blue"/>
   <text x="538.5" y="91" text-anchor="middle" class="mono small">manufacturer_contains</text>
   <rect x="413.5" y="112" width="250" height="30" rx="4" class="tint-blue"/>

@@ -6728,6 +6728,8 @@
       
         
       
+        
+      
     
     
     
@@ -7597,6 +7599,33 @@
     
   
   Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_usb_id/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_usb_id
 
     
   </span>
@@ -14942,7 +14971,8 @@ them <code>UNib32</code>. In the table of <a href="../addressing_paths/#what-a-p
 with <code>GlobalFull</code>.</p>
 <h2 id="ids-by-size">Ids by size<a class="headerlink" href="#ids-by-size" title="Permanent link">&para;</a></h2>
 <p>Every public trait of <code>ww_stdlib</code> has one id, keyed <code>crate::Trait</code>, in one number space with the few framework crates
-that have one: <code>ww_log</code> is 0, <code>wire_weaver_usb_link</code> 512, <code>ww_client_server</code> 513. Small numbers are shorter on the
+that have one: <code>ww_log</code> is 0, <code>wire_weaver_usb_link</code> 512, <code>ww_client_server</code> 513. The API traits of vhrdtech and
+romixlab projects take ids the same way, and so do the framework's test fixtures. Small numbers are shorter on the
 wire, so the ranges follow the encoded size:</p>
 <table>
 <thead>
@@ -14961,17 +14991,22 @@ wire, so the ranges follow the encoded size:</p>
 <tr>
 <td>8-63</td>
 <td>1 byte</td>
-<td>the device contract and common <abbr title="input and output">IO</abbr>: firmware and board info, identity, firmware update, clock, indication, <abbr title="general-purpose input and output">GPIO</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="Serial Peripheral Interface">SPI</abbr>, <abbr title="Controller Area Network">CAN</abbr>, <abbr title="analog-to-digital converter">ADC</abbr>, <abbr title="pulse-width modulation">PWM</abbr></td>
+<td>the device contract and common <abbr title="input and output">IO</abbr>: firmware and board info, identity, firmware update, clock, indication, <abbr title="general-purpose input and output">GPIO</abbr>, <abbr title="universal asynchronous receiver-transmitter">UART</abbr>, <abbr title="Inter-Integrated Circuit bus">I2C</abbr>, <abbr title="Serial Peripheral Interface">SPI</abbr>, <abbr title="Controller Area Network">CAN</abbr>, <abbr title="analog-to-digital converter">ADC</abbr>, <abbr title="pulse-width modulation">PWM</abbr>; a project's traits sent in hot bus frames</td>
 </tr>
 <tr>
 <td>64-511</td>
 <td>1.5 bytes</td>
-<td>all other reusable traits; 144-151 hold the device contract read rarely: last reset, user info, counters, firmware inventory</td>
+<td>all other reusable traits and a project's other API traits; 144-151 hold the device contract read rarely: last reset, user info, counters, firmware inventory</td>
 </tr>
 <tr>
-<td>512+</td>
+<td>512-1023</td>
 <td>2 bytes</td>
-<td>link and protocol crates</td>
+<td>link and protocol crates; the framework's test fixtures</td>
+</tr>
+<tr>
+<td>1024-4095</td>
+<td>2 bytes</td>
+<td>reserved for registered traits of other projects</td>
 </tr>
 <tr>
 <td>2^30</td>
@@ -14988,8 +15023,12 @@ nowhere else. Code never carries the number: the codegen looks a trait's id up b
 <li>A rename or a move to another crate keeps the id; the old name goes into <code>aliases</code>.</li>
 <li>An id is never reused: a removed trait is marked <code>retired</code>.</li>
 <li><code>assigned_ids.lock</code> keeps every id ever assigned, and a test checks it.</li>
-<li><code>ww api check</code> reports a trait whose id changed or disappeared as a breaking change.</li>
+<li>A repository with registered traits checks that each still exists: WireWeaver's <code>tests/global_ids</code> does it for its
+  framework crates and test fixtures.</li>
 </ul>
+<p>A trait sent in hot frames of a shared bus gets an id up to 63, one byte on the wire. A trait outside these projects
+has no id yet: it is reached by <code>GlobalFull</code>, or by the absolute path of a device the host knows.
+- <code>ww api check</code> reports a trait whose id changed or disappeared as a breaking change.</p>
 <h2 id="how-a-server-answers">How a server answers<a class="headerlink" href="#how-a-server-answers" title="Permanent link">&para;</a></h2>
 <p>A <code>GlobalCompact</code> path is resolved like a <code>GlobalFull</code> one. The trait is found by its id wherever it sits in the API
 tree, and the requested version must be protocol compatible. An id the device doesn't know, a crate's id or an
@@ -15095,7 +15134,7 @@ from the trait's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-re
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

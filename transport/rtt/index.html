@@ -6748,6 +6748,8 @@
       
         
       
+        
+      
     
     
     
@@ -7620,6 +7622,33 @@
     
   
   Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_usb_id/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_usb_id
 
     
   </span>
@@ -15118,7 +15147,7 @@ takes) and <code>speed_hz</code> is the <abbr title="Serial Wire Debug">SWD</abb
 </span></code></pre></div>
 <p>On the host, a connect picks the probe, attaches to the running firmware and then polls the channels.</p>
 <p><strong>Probe selection.</strong> With a single probe connected, the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> uses it. Otherwise, pick one with
-<code>usb_vid_pid(..)</code>, <code>serial_eq(..)</code> or <code>serial_contains(..)</code> placed <em>after</em> <code>.rtt(..)</code>. Filters before it describe the
+<code>usb_id(..)</code>, <code>serial_eq(..)</code> or <code>serial_contains(..)</code> placed <em>after</em> <code>.rtt(..)</code>. Filters before it describe the
 device behind the probe, which the host can't know before connecting. They don't select the probe, so a driver
 crate's config works as is: <code>Blinky::default_config().rtt("RP2040".into(), None).serial_contains("820102657".into())</code>.</p>
 <p>Link setup checks the device's API as usual. The client doesn't try WireWeaver USB when <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> is selected.</p>
@@ -15291,7 +15320,7 @@ Only data that carries WireWeaver hellos does this.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

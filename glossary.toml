@@ -727,6 +727,11 @@ short = "Writes to a sink that carry the sum of every change so far, so the next
 chapter = "../advanced/totals/"
 
 [[term]]
+name = "sender key"
+short = "A value the medium gives with each frame that names its sender (a CAN source id and priority class), so the framer assembles each sender's messages apart."
+chapter = "../advanced/framer/#several-senders"
+
+[[term]]
 name = "sequence number"
 forms = ["sequence numbers"]
 short = "A number that counts up by one per item and wraps, compared across the wrap: `Seq<Sample, u16>`."

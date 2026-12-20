@@ -6728,6 +6728,8 @@
       
         
       
+        
+      
     
     
     
@@ -7597,6 +7599,33 @@
     
   
   Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_usb_id/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_usb_id
 
     
   </span>
@@ -14887,6 +14916,11 @@ valid message is decoded normally.</p>
 </table>
 <p>A checksum mismatch on a split message means that a frame of it was lost or reordered, or that bytes were corrupted.
 The heads that follow still say where the next message starts, and a corrupted head fails its own checksum.</p>
+<p>With <a href="../../advanced/framer/#several-senders">several senders</a>, the receiver reads each sender's frames in its own
+slot, so the cases above apply per sender. A frame from a sender without a slot takes the least recently heard slot
+that holds no partial message. When every slot holds one, the receiver drops the least recently heard sender's
+partial message and counts it as evicted. A slot whose message the receiver already delivered counts as free.
+<code>abort(key)</code> drops one sender's partial message on the medium's word, and the receiver counts it as aborted.</p>
 <p>With a <a href="../framer_prefix/">frame prefix</a>, the receiver drops duplicated, late and stale frames before any of this. A
 gap in the frame counter then drops a split message in progress at once.</p>
 <p><a href="../../advanced/framer/#checksum-and-tail">The framer chapter</a> shows a 20 byte message over <abbr title="Controller Area Network">CAN</abbr> received whole and with
@@ -14984,7 +15018,7 @@ one frame lost.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -6748,6 +6748,8 @@
       
         
       
+        
+      
     
     
     
@@ -7620,6 +7622,33 @@
     
   
   Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_usb_id/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_usb_id
 
     
   </span>
@@ -14972,9 +15001,11 @@ there is no libusb to ship either.</p>
 <p>USB is the default feature of <code>wire_weaver_client</code>. A generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> connects to the only device that matches its
 default filter, or to the one picked with a config closure:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                       </span><span class="c1">// default config of the driver crate</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">usb_vid_pid</span><span class="p">(</span><span class="mh">0xC0DE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCAFE</span><span class="p">).</span><span class="nf">serial_eq</span><span class="p">(</span><span class="n">serial</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">usb_id</span><span class="p">(</span><span class="nc">UsbId</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mh">0xc0de</span><span class="p">,</span><span class="w"> </span><span class="mh">0xcafe</span><span class="p">)).</span><span class="nf">serial_eq</span><span class="p">(</span><span class="n">serial</span><span class="p">)).</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>A filter selects devices by <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> or by physical port (<code>usb_port_chain</code>, survives re-enumeration). It can also
+<p>A filter selects devices by <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> (<code>usb_id</code>) or by physical port (<code>usb_path</code>, survives re-enumeration). Both take
+the types of <a href="../../std_library/ww_usb_id/"><code>ww_usb_id</code></a>, which <code>wire_weaver_client</code> re-exports; their text is
+<code>c0de:cafe</code> and <code>003-1.2</code>, as <code>ww --vid-pid</code> and <code>--usb-path</code> take it. It can also
 select by serial string, by the name a user gave the device (<code>user_label_eq</code>), by API (<code>implements_api</code>), or just "any
 WireWeaver device" (<code>.usb()</code>). The host reads all of these from <a aria-describedby="vz-card-term-string-descriptor-46613f" class="vz-ref vz-term" data-vz-card="vz-card-term-string-descriptor-46613f" href="/glossary/#term-string-descriptor">string descriptors</a>, so it doesn't have to
 open a device to know what it is.</p>
@@ -15031,8 +15062,8 @@ endpoints on USB v4 parts. Such a driver uses <code>usb_init_with_endpoints()</c
 takes a closure that allocates the endpoints of both directions.</p>
 <p><abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> defaults to the shared test ID <code>0xc0de:0xcafe</code> seen above and can't be changed from the <code>config_mut</code>
 closure (embassy-usb keeps <code>Config::vendor_id</code>/<code>product_id</code> crate-private). Pass your own assigned <abbr title="vendor ID">VID</abbr>:<abbr title="product ID">PID</abbr> with
-<code>usb_init_with_ids()</code> / <code>usb_init_with_endpoints_with_ids()</code> instead, which take a <code>UsbIds { vid, pid }</code> argument
-right before the closure.</p>
+<code>usb_init_with_ids()</code> / <code>usb_init_with_endpoints_with_ids()</code> instead, which take a <code>UsbId</code> argument right before the
+closure (<code>TEST_USB_ID</code> is the default).</p>
 <p><code>UsbTimings</code> also sets the accumulation window in which the host and device collect messages into one packet
 (1 ms for <code>fs_higher_speed()</code>). A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or reply waits for it at most, and an urgent one (<code>.urgent()</code> on the
 host) not at all; see <a href="../../advanced/framer/#latency">latency and priority</a>.</p>
@@ -15148,7 +15179,7 @@ reconnection.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

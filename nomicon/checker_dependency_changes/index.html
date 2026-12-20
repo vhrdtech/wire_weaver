@@ -6728,6 +6728,8 @@
       
         
       
+        
+      
     
     
     
@@ -7597,6 +7599,33 @@
     
   
   Versions on the wire
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_usb_id/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_usb_id
 
     
   </span>
@@ -14920,6 +14949,7 @@
 </ul>
 <h3 id="who-reads-them">Who reads them<a class="headerlink" href="#who-reads-them" title="Permanent link">&para;</a></h3>
 <p>The checker finds a definition by its signature there (<code>ww_snapshots::Resolver::superseded</code>) when the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of its crate version has another one. The checker then compares a trait changed in place <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> by resource, and a type field by field, as above. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> putting a device's definitions back finds them the same way.</p>
+<p>A definition in a snapshot that was not refreshed keeps the signature it was saved with. When the checker hashes it, each definition of another crate it refers to is the one its signature names: the superseded one where that crate's snapshot was refreshed since, not the current one of the same name. <code>ww_logic_analyzer</code> 0.2.0's <code>RateLimit</code> holds a <code>ww_si::Quantity</code> that <code>ww_si</code>'s refresh replaced, and still hashes to the signature <code>ww_signal_generator</code>'s snapshot names (<code>ww_self::signature::type_signatures_by_reference</code>).</p>
 <p>A refresh needs the old definitions of the other crates that a definition refers to. It finds them in the walked crates' snapshots, in what an earlier refresh kept, or in the snapshots <code>ww</code> embeds. Otherwise <code>ww api save</code> warns that the definition can't be kept.</p>
 <h3 id="a-refresh-that-happened-before">A refresh that happened before<a class="headerlink" href="#a-refresh-that-happened-before" title="Permanent link">&para;</a></h3>
 <p>Git history makes up for a refresh from before these files existed. Take the earlier <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and keep what the current one no longer has:</p>
@@ -15021,7 +15051,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797717252">wire_weaver 0.11.0 · 819715f · built 2026-12-19 21:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -125,7 +125,7 @@ pub(crate) fn get_since_attr(
 
 /// The arguments of a trait's `#[ww_api_root(..)]`: none when it has no such attribute or a bare one.
 pub(crate) fn get_root_args(attrs: &[Attribute], current_crate: &CrateContext) -> Result<RootArgs> {
-    let Some(attr) = attrs.iter().find(|a| a.path().is_ident("ww_api_root")) else {
+    let Some(attr) = attrs.iter().find(|a| super::bus::is_root_attr(a)) else {
         return Ok(RootArgs::default());
     };
     if matches!(attr.meta, Meta::Path(_)) {

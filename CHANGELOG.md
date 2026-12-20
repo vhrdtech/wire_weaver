@@ -13,6 +13,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Chorus, the bus API on Data1: `ww_chorus` holds its message envelope (CBUS-1). See `ww_chorus`.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.
+- `#[chorus_bus]` declares a bus API: roles, groups and sync points, held to append-only by the checker (CBUS-1). See `wire_weaver_derive`, `wire_weaver_evolution`.
 - Project API traits take low `ww_global` ids by hand, up to 63 for hot bus frames (SRV-61).
 - The host drops Data1 and Data2 messages with a warning instead of dispatching them. See `wire_weaver_client`.
 - The framer reassembles per sender on shared media: keyed slots, `abort(key)`, a `PacketSource` key (TR-26). See `ww_framer`, `ww_device`.

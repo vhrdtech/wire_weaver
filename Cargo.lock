@@ -762,6 +762,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chorus_bus_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_core",
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"

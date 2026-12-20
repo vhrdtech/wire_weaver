@@ -54,6 +54,9 @@ pub enum Rule {
     /// A root's common-error detail type (`#[ww_api_root(detail = D)]`, API-80) is part of its handlers' and
     /// clients' Rust types: removing it keeps the wire, but code decoding the details breaks.
     Detail,
+    /// A bus API's groups and sync points (`#[chorus_bus]`, CBUS-1) are named on the wire by position: new ones are
+    /// appended, and a group's role, count and members and a sync point's staged items never change.
+    Bus,
 }
 
 impl Rule {
@@ -114,6 +117,11 @@ impl Rule {
                 "a root's common-error detail type is never removed: the wire keeps, but handlers returning \
                  typed details and clients decoding them break"
             }
+            Rule::Bus => {
+                "a bus API's groups and sync points are named by position, new ones are appended: a group's role, \
+                 count and members and a sync point's staged items never change, or nodes of the two versions \
+                 take a message differently"
+            }
         }
     }
 
@@ -141,6 +149,7 @@ impl Rule {
             Rule::SettingSlot => "docs/evolution/rules_settings.md#adding-and-removing-fields",
             Rule::SettingType => "docs/evolution/rules_settings.md#changing-a-field-s-type",
             Rule::Detail => "docs/evolution/rules_api.md#the-common-error-detail-type",
+            Rule::Bus => "docs/evolution/rules_api.md#a-bus-api",
         }
     }
 

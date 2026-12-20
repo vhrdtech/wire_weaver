@@ -21,8 +21,8 @@ pub use verbatim::Verbatim;
 #[cfg(feature = "std")]
 pub use verbatim::VerbatimOwned;
 pub use wire_weaver_derive::{
-    compact_version, full_version, moved_from, own_snapshot, snapshot_set, source_bundle,
-    wire_version, ww_api_root, ww_codegen, ww_impl, ww_trait,
+    chorus_bus, compact_version, full_version, moved_from, own_snapshot, snapshot_set,
+    source_bundle, wire_version, ww_api_root, ww_codegen, ww_impl, ww_trait,
 };
 pub use ww_error;
 pub use ww_version;
@@ -35,8 +35,8 @@ pub mod prelude {
     pub use shrink_wrap;
     pub use shrink_wrap::prelude::*;
     pub use wire_weaver_derive::{
-        compact_version, full_version, moved_from, own_snapshot, source_bundle, wire_version,
-        ww_api_root, ww_codegen, ww_impl, ww_trait,
+        chorus_bus, compact_version, full_version, moved_from, own_snapshot, source_bundle,
+        wire_version, ww_api_root, ww_codegen, ww_impl, ww_trait,
     };
     pub use ww_error;
     pub use ww_error::{CommonError, Detail};

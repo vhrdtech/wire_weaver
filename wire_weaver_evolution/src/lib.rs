@@ -563,6 +563,7 @@ fn compare_with(
     checker.compare_wire();
     checker.compare_detail();
     checker.compare_short_name();
+    checker.compare_bus();
     checker.compare_traits();
     checker.compare_types();
     checker.compare_settings();
@@ -1729,6 +1730,73 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The bus API of a `#[chorus_bus]` root (CBUS-1): its groups and sync points are numbered by position on the
+    /// wire, so new ones are appended. A changed role, count, members or staged list makes nodes of the two versions
+    /// take one message differently; a rename only breaks Rust code.
+    fn compare_bus(&mut self) {
+        let (old, new) = match (&self.old.bus, &self.new.bus) {
+            (None, None) => return,
+            (None, Some(_)) => {
+                self.compatible.push("bus API declared".to_string());
+                return;
+            }
+            (Some(_), None) => {
+                self.breaks(Rule::Bus, "bus API removed".to_string());
+                return;
+            }
+            (Some(old), Some(new)) => (old, new),
+        };
+        for (i, old_group) in old.groups.iter().enumerate() {
+            let path = format!("bus group `{}`", old_group.ident);
+            let Some(new_group) = new.groups.get(i) else {
+                self.breaks(Rule::Bus, format!("{path} removed"));
+                continue;
+            };
+            if old_group.ident != new_group.ident {
+                self.breaks(
+                    Rule::Renamed,
+                    format!("{path} renamed to `{}`", new_group.ident),
+                );
+            }
+            for (what, old_value, new_value) in [
+                ("role (item id)", old_group.role, new_group.role),
+                ("count", old_group.count, new_group.count),
+                ("members", old_group.members, new_group.members),
+            ] {
+                if old_value != new_value {
+                    self.breaks(
+                        Rule::Bus,
+                        format!("{path}: {what} {} -> {}", old_value.0, new_value.0),
+                    );
+                }
+            }
+        }
+        for added in new.groups.iter().skip(old.groups.len()) {
+            self.compatible
+                .push(format!("bus group `{}` added", added.ident));
+        }
+        for (i, old_point) in old.sync_points.iter().enumerate() {
+            let path = format!("sync point `{}`", old_point.ident);
+            let Some(new_point) = new.sync_points.get(i) else {
+                self.breaks(Rule::Bus, format!("{path} removed"));
+                continue;
+            };
+            if old_point.ident != new_point.ident {
+                self.breaks(
+                    Rule::Renamed,
+                    format!("{path} renamed to `{}`", new_point.ident),
+                );
+            }
+            if old_point.staged != new_point.staged {
+                self.breaks(Rule::Bus, format!("{path}: staged items changed"));
+            }
+        }
+        for added in new.sync_points.iter().skip(old.sync_points.len()) {
+            self.compatible
+                .push(format!("sync point `{}` added", added.ident));
+        }
+    }
+
     /// Dependency crates (by crate id) whose wire version moved (EVO-26, EVO-27): to another line, a new wire line of
     /// this crate too, even where no trait or type compared found the break; to a newer revision of the same line, a
     /// new revision, as what this crate's devices carry grew. A dependency that declares none on either side is
@@ -2019,6 +2087,7 @@ mod tests {
 
     mod args;
     mod both_bumps;
+    mod bus;
     mod by_meaning;
     mod detail;
     mod foreign_wrapper;
@@ -2081,6 +2150,15 @@ mod tests {
         lib_rs: &str,
         dependencies: &str,
     ) -> (ApiBundleOwned, wire_weaver_core::SourceNotes) {
+        try_load_with_notes(version, lib_rs, dependencies).unwrap()
+    }
+
+    /// [load_with_notes], with the error of a source the walker refuses, all its context in one line.
+    fn try_load_with_notes(
+        version: &str,
+        lib_rs: &str,
+        dependencies: &str,
+    ) -> Result<(ApiBundleOwned, wire_weaver_core::SourceNotes), String> {
         // under the workspace, so the walker finds its Cargo.lock and [patch]es for git dependencies (exact_units)
         let dir: PathBuf = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../target/ww_evolution_tests")
@@ -2099,7 +2177,7 @@ mod tests {
         .unwrap();
         let lib_rs = format!("use ww_api::prelude::*;\n\n{lib_rs}");
         std::fs::write(dir.join("src/lib.rs"), lib_rs).unwrap();
-        let loaded = wire_weaver_core::load_crate_with_notes(&dir).unwrap();
+        let loaded = wire_weaver_core::load_crate_with_notes(&dir).map_err(|e| format!("{e:#}"));
         std::fs::remove_dir_all(&dir).unwrap();
         loaded
     }

@@ -1,5 +1,6 @@
 use super::{
     api::convert_trait,
+    bus,
     crate_walker::{
         CrateCache, CrateContext, Load, Scratch, find_root, get_trait, root_detail, root_wire,
     },
@@ -21,7 +22,8 @@ use ww_self::visit::{self, Visit};
 use ww_self::visit_mut::{self, VisitMut};
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
-    ItemEnumOwned, ItemStructOwned, Multiplicity, SettingsGroupOwned, TypeLocationOwned, TypeOwned,
+    BusApiOwned, ItemEnumOwned, ItemStructOwned, Multiplicity, SettingsGroupOwned,
+    TypeLocationOwned, TypeOwned,
 };
 use ww_snapshots::Resolver;
 use ww_version::WireVersion;
@@ -154,7 +156,7 @@ pub(crate) fn load_crate_in(
             None => entry.wire,
         };
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, items, (wire, root.detail, root.short_name), settings))
+        Ok((entry, items, (wire, root.detail, root.short_name, root.bus), settings))
     })?;
 
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
@@ -215,9 +217,10 @@ pub(crate) fn load_root_in(
         }
         let (root_cx, trait_name) = find_root(&entry, Some(root), scratch)?;
         let item_trait = get_trait(&root_cx.lib_rs_ast, &trait_name)?;
-        if !has_attr(&item_trait.attrs, &["ww_api_root"]) {
+        if !item_trait.attrs.iter().any(bus::is_root_attr) {
             return Err(anyhow!(
-                "`{root}` is listed in `[package.metadata.wire_weaver.roots]`, but is not a #[ww_api_root]"
+                "`{root}` is listed in `[package.metadata.wire_weaver.roots]`, but is not a #[ww_api_root] or \
+                 #[chorus_bus]"
             ))
             .context(root_cx.err_context());
         }
@@ -232,6 +235,15 @@ pub(crate) fn load_root_in(
         let trait_idx = convert_trait(item_trait, &root_cx, scratch)?;
         let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
         let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
+        let bus = match &scratch.root_bundle.traits[trait_idx.0 as usize] {
+            ApiLevelLocationOwned::InLine { level, .. } => bus::convert_bus(
+                item_trait,
+                &level.items,
+                &scratch.root_bundle.traits,
+                &root_cx,
+            )?,
+            _ => None,
+        };
         let item = ApiItemOwned {
             id: UNib32(0),
             kind: ApiItemKindOwned::Trait {
@@ -248,7 +260,7 @@ pub(crate) fn load_root_in(
         };
         // every root's file has the crate's settings groups: they are stored by firmware of any line
         let settings = settings_group::collect(&entry, scratch)?;
-        Ok((entry, item, (wire, detail, short_name), settings))
+        Ok((entry, item, (wire, detail, short_name, bus), settings))
     })?;
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
     snapshot_bundle(scratch, docs, vec![item], wire, settings, false)
@@ -289,7 +301,12 @@ fn snapshot_bundle(
     scratch: &mut Scratch,
     docs: Vec<String>,
     items: Vec<ApiItemOwned>,
-    (wire, detail, short_name): (Option<WireVersion>, Option<TypeOwned>, Option<String>),
+    (wire, detail, short_name, bus): (
+        Option<WireVersion>,
+        Option<TypeOwned>,
+        Option<String>,
+        Option<BusApiOwned>,
+    ),
     settings: Vec<SettingsGroupOwned>,
     keep_own_types: bool,
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
@@ -325,7 +342,7 @@ fn snapshot_bundle(
         moved_types: (!moved_types.is_empty()).then_some(moved_types),
         detail,
         short_name,
-        bus: None,
+        bus,
     };
     let notes = SourceNotes {
         hints,
@@ -350,12 +367,13 @@ fn snapshot_bundle(
 }
 
 /// What the `#[ww_api_root(..)]` of a whole-crate snapshot's root says: its wire version with the trait's name, its
-/// common-error detail type (API-80) and its short name (API-81).
+/// common-error detail type (API-80) and its short name (API-81); of a `#[chorus_bus]` root also its bus API (CBUS-1).
 #[derive(Default)]
 struct SnapshotRoot {
     wire: Option<(WireVersion, String)>,
     detail: Option<TypeOwned>,
     short_name: Option<String>,
+    bus: Option<BusApiOwned>,
 }
 
 /// The trait, or types, `item` of `cx` (the crate root or a module) puts into a snapshot: a `#[ww_trait]`/
@@ -371,7 +389,12 @@ fn convert_snapshot_item(
     globs: &mut Vec<Rc<CrateContext>>,
 ) -> Result<()> {
     match item {
-        Item::Trait(item_trait) if has_attr(&item_trait.attrs, &["ww_trait", "ww_api_root"]) => {
+        Item::Trait(item_trait)
+            if has_attr(
+                &item_trait.attrs,
+                &["ww_trait", "ww_api_root", bus::BUS_ROOT_ATTR],
+            ) =>
+        {
             if let Some(root_wire) = get_wire_attr(&item_trait.attrs, cx)? {
                 if root.wire.is_some() {
                     return Err(anyhow!(
@@ -382,6 +405,20 @@ fn convert_snapshot_item(
                 root.wire = Some((root_wire, item_trait.ident.to_string()));
             }
             let trait_idx = convert_trait(item_trait, cx, scratch)?;
+            if let ApiLevelLocationOwned::InLine { level, .. } =
+                &scratch.root_bundle.traits[trait_idx.0 as usize]
+                && let Some(bus) =
+                    bus::convert_bus(item_trait, &level.items, &scratch.root_bundle.traits, cx)?
+            {
+                if root.bus.is_some() {
+                    return Err(anyhow!(
+                        "more than one #[chorus_bus] in the crate: a crate with several roots has a snapshot per \
+                         root (`[package.metadata.wire_weaver.roots]`, EVO-37)"
+                    ))
+                    .context(cx.err_context());
+                }
+                root.bus = Some(bus);
+            }
             if let Some(detail) = root_detail(&item_trait.attrs, cx, scratch)? {
                 if root.detail.is_some() {
                     return Err(anyhow!(

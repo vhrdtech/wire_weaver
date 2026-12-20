@@ -10,7 +10,7 @@
 
 use crate::builder::{EventBuilder, EventKindBuilder};
 use crate::{Error, ErrorKind, EventKindDiscriminants, Request, RequestKind, err_seq};
-use wire_weaver::Priority;
+use wire_weaver::{ConnectionId, Priority};
 use wire_weaver::shrink_wrap::{
     BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefBox, UVlq32,
 };
@@ -140,10 +140,10 @@ fn millis_ceil(micros: u64) -> Millis<UVlq32> {
 /// What [AtQueue::pop] hands out.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Popped<'q> {
-    /// Its time came: a request for the dispatcher, as if it had just arrived with [AT_ONCE].
-    Run(&'q [u8]),
-    /// Dropped, for the shared time is gone: answer with [Refusal::ClockNotLocked].
-    Dropped(Waiting),
+    /// Its time came: a request for the dispatcher, as if it had just arrived with [AT_ONCE] on the connection named.
+    Run(ConnectionId, &'q [u8]),
+    /// Dropped, for the shared time is gone: answer with [Refusal::ClockNotLocked] on the connection named.
+    Dropped(ConnectionId, Waiting),
 }
 
 /// One request that waits.
@@ -153,6 +153,8 @@ struct Slot<const BYTES: usize> {
     t: u64,
     /// Which of two with the same time came first, see [AtQueue::pop].
     order: u32,
+    /// The connection it came on, whose session its answer goes to.
+    connection: ConnectionId,
     waiting: Waiting,
     /// Length of the request in `bytes`, 0 for a free slot (no request is empty).
     len: usize,
@@ -164,6 +166,7 @@ impl<const BYTES: usize> Slot<BYTES> {
     const FREE: Self = Slot {
         t: 0,
         order: 0,
+        connection: ConnectionId::LOCAL,
         waiting: Waiting {
             seq: 0,
             priority: Priority::NORMAL,
@@ -197,8 +200,13 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         }
     }
 
-    /// Look at a request that arrived, and keep it when it is a timed one. `shared` is only asked then.
-    pub fn take(&mut self, request: &[u8], shared: impl FnOnce() -> SharedTime) -> Taken {
+    /// Look at a request that arrived on `connection`, and keep it when it is a timed one. `shared` is only asked then.
+    pub fn take(
+        &mut self,
+        request: &[u8],
+        connection: ConnectionId,
+        shared: impl FnOnce() -> SharedTime,
+    ) -> Taken {
         // one that doesn't decode is the dispatcher's to refuse
         let Ok(req) = Request::from_ww_bytes(request) else {
             return Taken::Run;
@@ -219,7 +227,7 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         let Some(t_start) = time_start(request, kind) else {
             return Taken::Refused(waiting, Refusal::Kind);
         };
-        match self.put(request, t_start, t.raw(), waiting) {
+        match self.put(request, t_start, t.raw(), connection, waiting) {
             Err(refusal) => Taken::Refused(waiting, refusal),
             Ok(()) if t.raw() <= now.raw() => Taken::Due,
             Ok(()) => Taken::Queued(waiting, millis_ceil(t.raw() - now.raw())),
@@ -231,6 +239,7 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         request: &[u8],
         t_start: usize,
         t: u64,
+        connection: ConnectionId,
         waiting: Waiting,
     ) -> Result<(), Refusal> {
         if request.len() > BYTES {
@@ -246,6 +255,7 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         slot.bytes[t_start..t_start + T_LEN].fill(0);
         slot.t = t;
         slot.order = order;
+        slot.connection = connection;
         slot.waiting = waiting;
         slot.len = request.len();
         self.next_order = order.wrapping_add(1);
@@ -259,13 +269,13 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         let slot = slot.min_by_key(|slot| (slot.t, slot.order))?;
         let Some(now) = shared.now() else {
             slot.len = 0;
-            return Some(Popped::Dropped(slot.waiting));
+            return Some(Popped::Dropped(slot.connection, slot.waiting));
         };
         if slot.t > now.raw() {
             return None;
         }
         let len = core::mem::take(&mut slot.len);
-        Some(Popped::Run(&slot.bytes[..len]))
+        Some(Popped::Run(slot.connection, &slot.bytes[..len]))
     }
 
     /// How long the owner may sleep before it calls [pop](Self::pop) again: `None` while nothing waits, zero when
@@ -288,6 +298,13 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
     /// Forget every request that waits, with no answer: the link they came from is gone.
     pub fn clear(&mut self) {
         for slot in &mut self.slots {
+            slot.len = 0;
+        }
+    }
+
+    /// Forget the requests that came on `connection`, with no answer: its session is gone.
+    pub fn forget(&mut self, connection: ConnectionId) {
+        for slot in self.slots.iter_mut().filter(|slot| slot.connection == connection) {
             slot.len = 0;
         }
     }
@@ -315,6 +332,9 @@ mod tests {
     use wire_weaver::shrink_wrap::{
         RefVec, SerializeShrinkWrap, UVlq32Backfill, tail_bytes::TailBytes,
     };
+
+    /// The connection the requests of a test come on.
+    const C: ConnectionId = ConnectionId(1);
 
     /// A write of `data` at `t` as a host sends it.
     fn at(seq: u32, t: u64, kind: &RequestKind<'_>) -> Vec<u8> {
@@ -349,7 +369,7 @@ mod tests {
 
     /// The seq and data of the write [AtQueue::pop] hands out, as the dispatcher sees it.
     fn popped(queue: &mut AtQueue, t: u64) -> Option<(u32, Vec<u8>)> {
-        let Popped::Run(bytes) = queue.pop(locked(t))? else {
+        let Popped::Run(_, bytes) = queue.pop(locked(t))? else {
             panic!("dropped with a clock");
         };
         let request = Request::from_ww_bytes(bytes).unwrap().at_once().unwrap();
@@ -370,7 +390,7 @@ mod tests {
     fn runs_in_the_order_of_time_then_of_arrival() {
         let mut queue = AtQueue::<4, 64>::new();
         for (seq, t) in [(1, 300), (200, 100), (3, 300), (70_000, 200)] {
-            let taken = queue.take(&at(seq, t, &write(&[seq as u8])), || locked(50));
+            let taken = queue.take(&at(seq, t, &write(&[seq as u8])), C, || locked(50));
             let priority = Priority::URGENT;
             assert_eq!(
                 taken,
@@ -379,7 +399,7 @@ mod tests {
         }
         let one_more = at(9, 60, &write(&[]));
         assert!(matches!(
-            queue.take(&one_more, || locked(50)),
+            queue.take(&one_more, C, || locked(50)),
             Taken::Refused(Waiting { seq: 9, .. }, Refusal::QueueFull)
         ));
         assert_eq!(queue.sleep(locked(50)), Some(Micros::new(50)));
@@ -397,15 +417,29 @@ mod tests {
     }
 
     #[test]
+    fn forgets_the_requests_of_one_connection() {
+        let mut queue = AtQueue::<4, 64>::new();
+        let other = ConnectionId(2);
+        queue.take(&at(1, 100, &write(&[1])), C, || locked(50));
+        queue.take(&at(2, 200, &write(&[2])), other, || locked(50));
+        queue.forget(C);
+        let Some(Popped::Run(connection, _)) = queue.pop(locked(1000)) else {
+            panic!("the other connection's request");
+        };
+        assert_eq!(connection, other);
+        assert!(queue.is_empty());
+    }
+
+    #[test]
     fn late_or_at_once() {
         let mut queue = AtQueue::<4, 64>::new();
         let late = at(1, 40, &write(&[7]));
-        assert_eq!(queue.take(&late, || locked(50)), Taken::Due);
+        assert_eq!(queue.take(&late, C, || locked(50)), Taken::Due);
         assert_eq!(popped(&mut queue, 50), Some((1, vec![7])));
         // nobody asks for the clock
         let at_once = at(1, 0, &write(&[7]));
-        assert_eq!(queue.take(&at_once, || panic!("asked")), Taken::Run);
-        assert_eq!(queue.take(&[0xff; 3], || panic!("asked")), Taken::Run);
+        assert_eq!(queue.take(&at_once, C, || panic!("asked")), Taken::Run);
+        assert_eq!(queue.take(&[0xff; 3], C, || panic!("asked")), Taken::Run);
     }
 
     #[test]
@@ -415,13 +449,13 @@ mod tests {
         let holdover = SharedTime::Holdover(UnixMicros::from_raw(50));
         for shared in [SharedTime::Free, holdover] {
             assert!(matches!(
-                queue.take(&request, || shared),
+                queue.take(&request, C, || shared),
                 Taken::Refused(Waiting { seq: 5, .. }, Refusal::ClockNotLocked)
             ));
         }
         // one that waits runs on in holdover, and is dropped when the time is gone
         assert!(matches!(
-            queue.take(&request, || locked(50)),
+            queue.take(&request, C, || locked(50)),
             Taken::Queued(..)
         ));
         assert_eq!(queue.sleep(holdover), Some(Micros::new(50)));
@@ -429,7 +463,7 @@ mod tests {
         assert_eq!(queue.sleep(SharedTime::Free), Some(Micros::new(0)));
         assert!(matches!(
             queue.pop(SharedTime::Free),
-            Some(Popped::Dropped(Waiting { seq: 5, .. }))
+            Some(Popped::Dropped(C, Waiting { seq: 5, .. }))
         ));
         assert_eq!(queue.pop(SharedTime::Free), None);
     }
@@ -437,7 +471,7 @@ mod tests {
     #[test]
     fn refuses_what_it_cannot_keep() {
         let mut queue = AtQueue::<4, 64>::new();
-        let mut refusal = |request: &[u8]| match queue.take(request, || locked(50)) {
+        let mut refusal = |request: &[u8]| match queue.take(request, C, || locked(50)) {
             Taken::Refused(_, refusal) => refusal,
             taken => panic!("{taken:?}"),
         };
@@ -457,7 +491,7 @@ mod tests {
         let mut queue = AtQueue::<4, 64>::new();
         let t = 3_600_000_000;
         assert!(matches!(
-            queue.take(&at(1, t, &write(&[])), || locked(0)),
+            queue.take(&at(1, t, &write(&[])), C, || locked(0)),
             Taken::Queued(..)
         ));
         let (mut now, mut wakes) = (0, 0);

@@ -26,6 +26,9 @@ use wire_weaver::{
 use crate::fmt::{error, warn};
 use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
 use crate::time::Instant;
+#[cfg(feature = "timed")]
+use crate::timed::Timed;
+use crate::timed::{Next, NoTimed, TimedRequests};
 use crate::transport::{RxFramer, TxFramer};
 
 /// Blocking packet (frame) level sink, e.g., USB IN endpoint.
@@ -42,7 +45,7 @@ pub trait PacketSink {
 
 /// Blocking device server, see the [module docs](self). Same as the async [Server](crate::Server), several media
 /// are served by one server per medium, each tagged with [with_medium](Self::with_medium).
-pub struct Server<'a, P: PacketSink, M = ()> {
+pub struct Server<'a, P: PacketSink, M = (), Q = NoTimed> {
     link: DeviceLink<'a>,
     tx: TxFramer<'a, P::Framing>,
     sink: P,
@@ -50,6 +53,7 @@ pub struct Server<'a, P: PacketSink, M = ()> {
     scratch: &'a mut [u8],
     event_scratch: &'a mut [u8],
     medium: M,
+    timed: Q,
 }
 
 impl<'a, P: PacketSink> Server<'a, P> {
@@ -78,13 +82,14 @@ impl<'a, P: PacketSink> Server<'a, P> {
             scratch,
             event_scratch,
             medium: (),
+            timed: NoTimed,
         }
     }
 }
 
-impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
+impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2> {
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2, Q> {
         Server {
             link: self.link,
             tx: self.tx,
@@ -93,6 +98,32 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
             scratch: self.scratch,
             event_scratch: self.event_scratch,
             medium,
+            timed: self.timed,
+        }
+    }
+
+    /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
+    /// `shared` says its time came. Each link has its own queue. Without one such requests are refused.
+    ///
+    /// A request runs between two others, never inside a handler: one that takes long delays it.
+    #[cfg(feature = "timed")]
+    pub fn with_timed<F, const SLOTS: usize, const BYTES: usize>(
+        self,
+        queue: &'a mut ww_client_server::timed::AtQueue<SLOTS, BYTES>,
+        shared: F,
+    ) -> Server<'a, P, M, Timed<'a, F, SLOTS, BYTES>>
+    where
+        F: Fn() -> ww_client_server::timed::SharedTime,
+    {
+        Server {
+            link: self.link,
+            tx: self.tx,
+            sink: self.sink,
+            rx: self.rx,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: Timed::new(queue, shared),
         }
     }
 
@@ -122,7 +153,7 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
     /// Medium went down.
     pub fn on_transport_down(&mut self) -> Option<LinkEvent> {
         self.link.on_transport_down();
-        self.link.poll_event()
+        self.link_event()
     }
 
     /// Feed a received packet (frame), all messages it completes are processed right away.
@@ -161,9 +192,10 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
                 reply: self.scratch,
                 event: self.event_scratch,
             };
-            ctx.on_message(kind, message, backend, self.medium, scratch);
-            ctx.drain_transmit(self.scratch);
-            event = self.link.poll_event().or(event);
+            let timed = &mut self.timed;
+            ctx.on_message(kind, message, timed, backend, self.medium, scratch);
+            self.run_timed(now, backend);
+            event = self.finish(now).or(event);
         }
         event
     }
@@ -186,18 +218,78 @@ impl<'a, P: PacketSink, M: Copy> Server<'a, P, M> {
             reply: self.scratch,
             event: self.event_scratch,
         };
-        ctx.on_message(kind, message, backend, self.medium, scratch);
-        ctx.drain_transmit(self.scratch);
-        self.link.poll_event()
+        let timed = &mut self.timed;
+        ctx.on_message(kind, message, timed, backend, self.medium, scratch);
+        self.run_timed(now, backend);
+        self.finish(now)
     }
 
     /// Advance timers: flush accumulated data, send pings, detect a silent host.
     /// Call at least at [Self::poll_timeout], calling more often is harmless.
     pub fn poll(&mut self, now: Instant) -> Option<LinkEvent> {
         self.link.handle_timeout(now);
+        self.finish(now)
+    }
+
+    /// Runs the requests whose shared time came (API-66): call it next to [Self::poll], and at
+    /// [Self::timed_timeout]. A server without [with_timed](Self::with_timed) has none.
+    pub fn poll_timed<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        backend: &mut B,
+    ) -> Option<LinkEvent> {
+        self.run_timed(now, backend);
+        self.finish(now)
+    }
+
+    fn run_timed<B: WireWeaverApiBackend<Medium = M>>(&mut self, now: Instant, backend: &mut B) {
+        while self.link.is_up() {
+            let Some(next) = self.timed.next(self.scratch) else {
+                break;
+            };
+            let mut ctx = Ctx {
+                link: &mut self.link,
+                tx: &mut self.tx,
+                sink: &mut self.sink,
+                now,
+            };
+            match next {
+                // the link's only session changed since: the queue was cleared then, so this is not reached
+                Next::Answer(connection, _) | Next::Run(connection, _)
+                    if connection != ctx.link.connection() => {}
+                Next::Answer(_, answer) => ctx.answer(answer),
+                Next::Run(_, request) => {
+                    let scratch = Scratch {
+                        reply: self.scratch,
+                        event: self.event_scratch,
+                    };
+                    ctx.serve(request, backend, self.medium, scratch);
+                }
+            }
+        }
+    }
+
+    /// When [Self::poll_timed] needs to be called next, None while no request waits for its time.
+    pub fn timed_timeout(&self) -> Option<Instant> {
+        self.timed.wake()
+    }
+
+    /// Writes out what the link core wants to send, and follows its state.
+    fn finish(&mut self, now: Instant) -> Option<LinkEvent> {
         let (mut ctx, scratch) = self.parts(now);
         ctx.drain_transmit(scratch);
-        self.link.poll_event()
+        let event = self.link_event();
+        self.timed.rearm(now);
+        event
+    }
+
+    /// The link's state change, if any: what waits for its time came over the link before it, so it goes.
+    fn link_event(&mut self) -> Option<LinkEvent> {
+        let event = self.link.poll_event();
+        if event.is_some() {
+            self.timed.clear();
+        }
+        event
     }
 
     /// When [Self::poll] needs to be called next, None if only incoming packets matter.
@@ -268,63 +360,22 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         &mut self,
         kind: u8,
         message: &[u8],
+        timed: &mut impl TimedRequests,
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
     ) {
-        let Scratch {
-            reply: scratch,
-            event: event_scratch,
-        } = scratch;
         match self.link.handle_message(self.now, kind, message) {
             Some(Received::Data(request)) => {
-                let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
-                    backend.global_into_mount(request, buf)
-                });
-                let origin = CallContext::new(0).with_connection(self.link.connection());
-                // the events the handlers send go out at once, then the reply
-                let mut sink = Sink {
-                    ctx: self.reborrow(),
-                };
-                let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
-                let reply =
-                    backend.process_bytes(&origin, &mut events.queue(), medium, request, scratch);
-                let refused = events.refused();
-                if refused != 0 {
-                    warn!("{} events of a handler not sent", refused);
-                }
-                let reply = match reply {
-                    Ok(reply) => reply,
-                    Err(e) => {
-                        error!("process_bytes failed: {:?}", e);
-                        let Some(reply) = crate::generic_error_reply(request, scratch) else {
-                            return;
-                        };
-                        reply
-                    }
-                };
-                if !reply.is_empty() {
-                    let len = reply.len();
-                    if let Err(SendError::TooBig) = self.send_message(reply) {
-                        warn!(
-                            "reply of {} bytes is over the link's limit of {}, answering with an error",
-                            len,
-                            self.link.agreed_max_message_len()
-                        );
-                        if let Some(error) = crate::over_limit_reply(request, scratch) {
-                            _ = self.send_message(error);
-                        }
-                    }
-                }
-                // TODO(SRV-44): serve waiting requests by priority, the highest first
-                // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                if crate::request_priority(request).is_urgent() {
-                    self.link.flush_now();
+                match timed.arrived(request, self.link.connection(), scratch.reply) {
+                    None => self.serve(request, backend, medium, scratch),
+                    Some(answer) => self.answer(answer),
                 }
             }
             Some(Received::Loopback { repeat, seq, data }) => {
                 for seq in crate::loopback_seqs(repeat, seq) {
-                    let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
+                    let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch.reply)
+                    else {
                         return;
                     };
                     if self.write_message(kind, bytes).is_err() {
@@ -334,6 +385,69 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                 }
             }
             None => {}
+        }
+    }
+
+    /// Sends what answers a timed request without a handler, nothing when it is empty.
+    fn answer(&mut self, answer: &[u8]) {
+        if !answer.is_empty() {
+            _ = self.send_message(answer);
+        }
+    }
+
+    /// Serve one request: the events the backend's handlers send, then the reply.
+    fn serve<B: WireWeaverApiBackend>(
+        &mut self,
+        request: &[u8],
+        backend: &mut B,
+        medium: B::Medium,
+        scratch: Scratch<'_>,
+    ) {
+        let Scratch {
+            reply: scratch,
+            event: event_scratch,
+        } = scratch;
+        let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
+            backend.global_into_mount(request, buf)
+        });
+        let origin = CallContext::new(0).with_connection(self.link.connection());
+        // the events the handlers send go out at once, then the reply
+        let mut sink = Sink {
+            ctx: self.reborrow(),
+        };
+        let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
+        let reply = backend.process_bytes(&origin, &mut events.queue(), medium, request, scratch);
+        let refused = events.refused();
+        if refused != 0 {
+            warn!("{} events of a handler not sent", refused);
+        }
+        let reply = match reply {
+            Ok(reply) => reply,
+            Err(e) => {
+                error!("process_bytes failed: {:?}", e);
+                let Some(reply) = crate::generic_error_reply(request, scratch) else {
+                    return;
+                };
+                reply
+            }
+        };
+        if !reply.is_empty() {
+            let len = reply.len();
+            if let Err(SendError::TooBig) = self.send_message(reply) {
+                warn!(
+                    "reply of {} bytes is over the link's limit of {}, answering with an error",
+                    len,
+                    self.link.agreed_max_message_len()
+                );
+                if let Some(error) = crate::over_limit_reply(request, scratch) {
+                    _ = self.send_message(error);
+                }
+            }
+        }
+        // TODO(SRV-44): serve waiting requests by priority, the highest first
+        // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
+        if crate::request_priority(request).is_urgent() {
+            self.link.flush_now();
         }
     }
 

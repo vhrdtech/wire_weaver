@@ -7,12 +7,18 @@ use core::ptr::addr_of_mut;
 
 use embassy_futures::select::{Either, select};
 use wire_weaver::{
-    CallContext, EventBuffer, EventWriter, MessageSink, SerializedEvent, WireWeaverAsyncApiBackend,
+    CallContext, EventBuffer, EventWriter, MessageSink, Peer, SerializedEvent,
+    WireWeaverAsyncApiBackend,
 };
 
 use crate::fmt::{debug, error, info, warn};
-use crate::link::{LinkConfig, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit};
+use crate::link::{
+    LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
+};
 use crate::time::Instant;
+#[cfg(feature = "timed")]
+use crate::timed::Timed;
+use crate::timed::{Next, NoTimed, TimedRequests};
 use crate::transport::{MessageRx, MessageTx};
 
 /// Time source and timer for [Server].
@@ -58,6 +64,8 @@ enum ReadyKind {
     TransportDown,
     Message,
     Timeout,
+    /// A request's shared time came
+    Timed,
     Due,
 }
 
@@ -93,7 +101,7 @@ enum ReadyKind {
 /// On a medium several hosts share (a bus, UDP), one server serves up to `N` of them at once, see
 /// [with_sessions](Self::with_sessions) and [LinkTable]: a request's reply goes only to the session it came on (and
 /// is dropped once that session is gone), any other event to every session that is up (TR-28).
-pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 1> {
+pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 1, Q = NoTimed> {
     link: LinkTable<'a, Rx::Key, N>,
     out: Out<Tx, N>,
     rx: Rx,
@@ -103,6 +111,8 @@ pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 
     /// Events sent by handlers and through [Self::sink] are serialized here
     event_scratch: &'a mut [u8],
     medium: M,
+    /// Requests that wait for their shared time (API-66), of every session
+    timed: Q,
 }
 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
@@ -127,14 +137,17 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
             scratch,
             event_scratch,
             medium: (),
+            timed: NoTimed,
         }
     }
 }
 
-impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, M> {
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests>
+    Server<'a, Tx, Rx, C, M, 1, Q>
+{
     /// Serve up to `N2` hosts at once on a medium that tells them apart ([MessageRx::Key]): a session each, see
     /// [LinkTable]. Before the medium is up.
-    pub fn with_sessions<const N2: usize>(self) -> Server<'a, Tx, Rx, C, M, N2> {
+    pub fn with_sessions<const N2: usize>(self) -> Server<'a, Tx, Rx, C, M, N2, Q> {
         Server {
             link: self.link.with_sessions(),
             out: Out::new(self.out.tx),
@@ -143,6 +156,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy> Server<'a, Tx, Rx, C, 
             scratch: self.scratch,
             event_scratch: self.event_scratch,
             medium: self.medium,
+            timed: self.timed,
         }
     }
 }
@@ -178,6 +192,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
                 scratch: _,
                 event_scratch: _,
                 medium: _,
+                timed: _,
             } = s;
         };
         let max_message_len = rx.max_message_len();
@@ -196,12 +211,43 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
             addr_of_mut!((*at).scratch).write(scratch);
             addr_of_mut!((*at).event_scratch).write(event_scratch);
             addr_of_mut!((*at).medium).write(medium);
+            addr_of_mut!((*at).timed).write(NoTimed);
             slot.assume_init_mut()
         }
     }
 
+    /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
+    /// `shared` says its time came. The sessions share the queue; each request's answer goes to the session it came
+    /// on, and goes when that session does. Without a queue such requests are refused.
+    ///
+    /// A request runs between two others, never inside a handler: one that takes long delays it.
+    #[cfg(feature = "timed")]
+    pub fn with_timed<F, const SLOTS: usize, const BYTES: usize>(
+        self,
+        queue: &'a mut ww_client_server::timed::AtQueue<SLOTS, BYTES>,
+        shared: F,
+    ) -> Server<'a, Tx, Rx, C, M, N, Timed<'a, F, SLOTS, BYTES>>
+    where
+        F: Fn() -> ww_client_server::timed::SharedTime,
+    {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: Timed::new(queue, shared),
+        }
+    }
+}
+
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q: TimedRequests>
+    Server<'a, Tx, Rx, C, M, N, Q>
+{
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N> {
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q> {
         Server {
             link: self.link,
             out: self.out,
@@ -210,6 +256,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
             scratch: self.scratch,
             event_scratch: self.event_scratch,
             medium,
+            timed: self.timed,
         }
     }
 
@@ -261,18 +308,15 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
                 Either::Second(()) => Ready(ReadyKind::Due),
             };
         }
-        let deadline = self.link.poll_timeout();
-        // the link's own deadline first when both are the same
-        let user_first = match (deadline, at) {
-            (Some(link), Some(at)) => at < link,
-            (None, Some(_)) => true,
-            (_, None) => false,
-        };
-        let (timer_at, kind) = if user_first {
-            (at, ReadyKind::Due)
-        } else {
-            (deadline, ReadyKind::Timeout)
-        };
+        // the link's own deadline first when several are the same
+        let mut timer_at = self.link.poll_timeout();
+        let mut kind = ReadyKind::Timeout;
+        for (other, other_kind) in [(self.timed.wake(), ReadyKind::Timed), (at, ReadyKind::Due)] {
+            if other.is_some_and(|at| timer_at.is_none_or(|first| at < first)) {
+                timer_at = other;
+                kind = other_kind;
+            }
+        }
         let timer = async {
             match timer_at {
                 Some(at) => clock.wait_until(at).await,
@@ -300,7 +344,8 @@ impl<
     C: Clock,
     M: Copy,
     const N: usize,
-> Server<'a, Tx, Rx, C, M, N>
+    Q: TimedRequests,
+> Server<'a, Tx, Rx, C, M, N, Q>
 {
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
     /// Returns a session's link state change, if any; the next one, if several sessions changed at once, comes
@@ -319,6 +364,8 @@ impl<
         backend: &mut B,
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
+        let mut request = None;
+        let mut received = false;
         match ready.0 {
             ReadyKind::TransportUp => {
                 self.rx.reset();
@@ -328,42 +375,16 @@ impl<
             ReadyKind::TransportDown => {
                 warn!("receive failed, transport down");
                 self.link.on_transport_down();
+                self.timed.clear();
             }
             ReadyKind::Timeout => self.link.handle_timeout(now),
+            ReadyKind::Timed => {}
             ReadyKind::Due => return None,
             ReadyKind::Message => {
+                received = true;
                 if let Some((key, kind, message)) = self.rx.message() {
                     match self.link.handle_message(now, key, kind, message) {
-                        Some((slot, Received::Data(request))) => {
-                            // a reply over the link's limit is refused when sent: the call is answered with an error
-                            let max_message_len = self.link.agreed_max_message_len(slot);
-                            let origin = CallContext::new(0)
-                                .with_peer(key.peer())
-                                .with_connection(self.link.connection(slot));
-                            let mut sink = Sink {
-                                link: &mut self.link,
-                                out: &mut self.out,
-                                clock: &self.clock,
-                            };
-                            let events = EventBuffer::new(&mut *self.event_scratch)
-                                .max_message_len(max_message_len);
-                            process_request(
-                                &events,
-                                &mut sink,
-                                backend,
-                                &origin,
-                                slot,
-                                self.medium,
-                                request,
-                                self.scratch,
-                            )
-                            .await;
-                            // TODO(SRV-44): serve waiting requests by priority, the highest first
-                            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                            if crate::request_priority(request).is_urgent() {
-                                self.link.flush_now(slot);
-                            }
-                        }
+                        Some((slot, Received::Data(data))) => request = Some((slot, key, data)),
                         Some((slot, Received::Loopback { repeat, seq, data })) => {
                             let mut sink = Sink {
                                 link: &mut self.link,
@@ -375,11 +396,89 @@ impl<
                         None => {}
                     }
                 }
-                self.rx.consume();
             }
         }
+        // the request that arrived, then the ones whose shared time came (API-66): through one call of
+        // `process_request`, which this future then holds once
+        loop {
+            let (slot, peer, next) = match request.take() {
+                Some((slot, key, request)) => {
+                    let connection = self.link.connection(slot);
+                    let next = match self.timed.arrived(request, connection, self.scratch) {
+                        None => Next::Run(connection, request),
+                        Some(answer) => Next::Answer(connection, answer),
+                    };
+                    (slot, key.peer(), next)
+                }
+                None if !self.link.any_up() => break,
+                None => {
+                    let Some(next) = self.timed.next(self.scratch) else {
+                        break;
+                    };
+                    let (Next::Run(connection, _) | Next::Answer(connection, _)) = next;
+                    // its session went down since, and its answer with it
+                    let Some(slot) = self.link.slot_of(connection) else {
+                        continue;
+                    };
+                    let peer = self.link.key(slot).map_or(Peer::Unknown, |key| key.peer());
+                    (slot, peer, next)
+                }
+            };
+            let mut sink = Sink {
+                link: &mut self.link,
+                out: &mut self.out,
+                clock: &self.clock,
+            };
+            let (connection, request) = match next {
+                Next::Run(connection, request) => (connection, request),
+                Next::Answer(_, answer) => {
+                    if !answer.is_empty() {
+                        let kind = LinkTable::<Rx::Key, N>::data_kind();
+                        _ = sink.send_to(Some(slot), kind, answer, false).await;
+                    }
+                    continue;
+                }
+            };
+            // a reply over the link's limit is refused when sent: the call is answered with an error
+            let max_message_len = sink.link.agreed_max_message_len(slot);
+            let origin = CallContext::new(0)
+                .with_peer(peer)
+                .with_connection(connection);
+            let events =
+                EventBuffer::new(&mut *self.event_scratch).max_message_len(max_message_len);
+            process_request(
+                &events,
+                &mut sink,
+                backend,
+                &origin,
+                slot,
+                self.medium,
+                request,
+                self.scratch,
+            )
+            .await;
+            // TODO(SRV-44): serve waiting requests by priority, the highest first
+            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
+            if crate::request_priority(request).is_urgent() {
+                self.link.flush_now(slot);
+            }
+        }
+        if received {
+            self.rx.consume();
+        }
         self.drain_transmit().await;
-        self.link.poll_event()
+        let event = self.link.poll_event();
+        // what waits for its time came on a session that went down: it goes with it
+        if let Some(SessionEvent {
+            connection,
+            event: LinkEvent::Down(_),
+            ..
+        }) = event
+        {
+            self.timed.forget(connection);
+        }
+        self.timed.rearm(self.clock.now());
+        event
     }
 
     /// Wait and handle forever, for devices that have nothing else to select on.

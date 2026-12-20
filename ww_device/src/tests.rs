@@ -38,7 +38,7 @@ const ACC: Duration = Duration::from_millis(1);
 /// The device's wire version in these tests.
 const WIRE: WireVersion = WireVersion::new(2, 3);
 
-fn config() -> LinkConfig<'static> {
+pub(crate) fn config() -> LinkConfig<'static> {
     LinkConfig::new(
         FullVersion::new("test_api", Version::new(0, 3, 1)),
         WIRE,
@@ -55,7 +55,7 @@ fn ww_global_gid() -> ww_version::GlobalTypeId {
 /// The host's setup token in these tests.
 const TOKEN: u64 = 0x5EED_0000_0000_0001;
 
-fn get_device_info() -> Message<'static> {
+pub(crate) fn get_device_info() -> Message<'static> {
     Message::Hello(Hello::new(Role::Host, ww_client_server::GENERATION, TOKEN))
 }
 
@@ -110,7 +110,7 @@ fn feed<'m>(
 }
 
 /// A host on the device's wire line, or a dynamic one for an empty crate id.
-fn link_setup(host_version: FullVersion<'_>) -> Message<'_> {
+pub(crate) fn link_setup(host_version: FullVersion<'_>) -> Message<'_> {
     let wire = (!host_version.crate_id.is_empty()).then_some(WIRE);
     link_setup_on(host_version, wire)
 }
@@ -681,7 +681,7 @@ impl WireWeaverApiBackend for EchoBackend {
 }
 
 #[derive(Default)]
-struct Packets(Vec<Vec<u8>>);
+pub(crate) struct Packets(pub(crate) Vec<Vec<u8>>);
 
 impl blocking::PacketSink for &mut Packets {
     type Error = ();
@@ -694,13 +694,13 @@ impl blocking::PacketSink for &mut Packets {
 }
 
 /// Host side: frames messages into packets and de-frames device packets
-struct Host {
-    tx_buf: [u8; 16],
-    rx_buf: [u8; 512],
+pub(crate) struct Host {
+    pub(crate) tx_buf: [u8; 16],
+    pub(crate) rx_buf: [u8; 512],
 }
 
 impl Host {
-    fn packets(&mut self, messages: &[Message<'_>]) -> Vec<Vec<u8>> {
+    pub(crate) fn packets(&mut self, messages: &[Message<'_>]) -> Vec<Vec<u8>> {
         let mut tx = TxFramer::<UsbFraming>::new(&mut self.tx_buf);
         let mut out = vec![];
         let mut scratch = [0u8; 256];
@@ -721,7 +721,7 @@ impl Host {
         out
     }
 
-    fn messages(&mut self, packets: &[Vec<u8>]) -> Vec<(Kind, Vec<u8>)> {
+    pub(crate) fn messages(&mut self, packets: &[Vec<u8>]) -> Vec<(Kind, Vec<u8>)> {
         let mut rx = RxFramer::<UsbFraming>::new(&mut self.rx_buf);
         let mut out = vec![];
         for p in packets {

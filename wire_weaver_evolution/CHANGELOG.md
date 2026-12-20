@@ -49,6 +49,7 @@
 ### Fixes
 
 - A generic dependency type named by a superseded signature is compared by its kept definition, not refused as unknown (EVO-68).
+- A snapshot's definition over a dependency refreshed in place keeps its signature: no false wire break (EVO-68).
 
 - A comparison no longer looks up the compared crates' own snapshots, which scanned Cargo's sources on every client connect (EVO-97).
 - A trait or type of a crate that declares no wire line, at versions that are not protocol compatible, is compared by its two definitions; an unchanged one is no break (EVO-88).

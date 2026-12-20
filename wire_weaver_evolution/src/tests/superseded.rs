@@ -252,3 +252,64 @@ fn generic_type_changed_in_place_after_a_refresh_is_compatible() {
         );
     }
 }
+
+/// `mid_dep` 0.1.0: a type of its own holding `wrap_dep`'s generic type; its source doesn't change.
+const MID_DEP: &str = r#"
+    use ww_api::prelude::*;
+    use wrap_dep::Wrapped;
+
+    #[derive_shrink_wrap]
+    pub struct Limit {
+        pub max: Wrapped<u8>,
+    }
+"#;
+
+/// An API using the middle crate's type.
+const MID_API: &str = r#"
+    use mid_dep::Limit;
+
+    #[ww_api_root(wire = "w1.0")]
+    #[effect(edit)]
+    pub trait Api {
+        fn limit() -> Limit;
+    }
+"#;
+
+/// `ww_signal_generator`'s snapshot names `ww_logic_analyzer::RateLimit` 0.2.0, whose unchanged snapshot holds a
+/// `ww_si::Quantity` that `ww_si`'s refresh in place replaced. The middle snapshot's definition keeps the signature it
+/// was saved with, over the kept `Quantity`, so the change is compared by its two definitions, not read as a wire break.
+#[test]
+fn type_over_a_refreshed_dependency_keeps_its_signature() {
+    let (old_wrap_line, old_wrap, _) = dep_crate_with("wrap_dep", &wrap_dep("u8"), "");
+    let (new_wrap_line, new_wrap, new_wrap_notes) =
+        dep_crate_with("wrap_dep", &wrap_dep("Tag"), "");
+    let (found, warnings) = superseded(
+        &Resolver::new(),
+        Path::new("api_snapshots/superseded"),
+        &old_wrap,
+        &new_wrap_notes.definitions,
+    );
+    assert!(warnings.is_empty(), "{warnings:#?}");
+    for one in &found {
+        add_superseded(one.kind, &one.name, &one.bytes);
+    }
+    // the middle snapshot, saved against the old dependency and never saved again
+    let (old_mid_line, old_mid, _) = dep_crate_with("mid_dep", MID_DEP, &old_wrap_line);
+    let (new_mid_line, _, _) = dep_crate_with("mid_dep", MID_DEP, &new_wrap_line);
+    add_known(new_wrap);
+    add_known(old_mid);
+    let old = load_with("0.1.0", MID_API, &format!("{old_mid_line}{old_wrap_line}"));
+    let (new, notes) = load_with_notes("0.1.0", MID_API, &format!("{new_mid_line}{new_wrap_line}"));
+    let definitions = [&notes.definitions];
+    for (a, b, from, to) in [(&old, &new, "u8", "Tag"), (&new, &old, "Tag", "u8")] {
+        let report = compare_defined(a, b, &definitions).unwrap();
+        assert_eq!(report.change, Change::Compatible, "{report:#?}");
+        assert_eq!(report.wire_bump, WireBump::None, "{report:#?}");
+        let expected = format!("field `tag`: {from} -> {to}, same bytes");
+        assert!(
+            report.compatible.iter().any(|f| f.contains(&expected)),
+            "no '{expected}' in {:#?}",
+            report.compatible
+        );
+    }
+}

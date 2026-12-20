@@ -806,9 +806,7 @@ fn trait_signature(
 ) -> Option<Vec<u8>> {
     match bundle.traits.get(trait_idx as usize)? {
         ApiLevelLocationOwned::InLine { .. } => {
-            signature::trait_signatures(bundle, trait_idx, &|v| known(resolver, v))
-                .ok()
-                .map(|s| s.shape)
+            trait_signatures(resolver, bundle, trait_idx).map(|s| s.shape)
         }
         ApiLevelLocationOwned::SkippedFullVersion { signature, .. }
         | ApiLevelLocationOwned::SkippedCompactVersion { signature, .. } => {
@@ -821,14 +819,44 @@ fn trait_signature(
 fn type_signature(resolver: &Resolver, bundle: &ApiBundleOwned, type_idx: u32) -> Option<Vec<u8>> {
     match bundle.types.get(type_idx as usize)? {
         TypeLocationOwned::InLine { .. } => {
-            signature::type_signatures(bundle, type_idx, &|v| known(resolver, v))
-                .ok()
-                .map(|s| s.shape)
+            type_signatures(resolver, bundle, type_idx).map(|s| s.shape)
         }
         TypeLocationOwned::SkippedFullVersion { signature, .. } => {
             (!signature.is_empty()).then(|| signature::shape_part(signature).to_vec())
         }
     }
+}
+
+/// Signatures of the in-line trait `trait_idx` of `bundle`, over the definitions its references name: a skipped one
+/// is the superseded definition with that signature (EVO-68), else the one in the snapshot of its crate version. A
+/// snapshot's definition keeps the signature it was saved with after a snapshot it refers to was refreshed in place.
+fn trait_signatures(
+    resolver: &Resolver,
+    bundle: &ApiBundleOwned,
+    trait_idx: u32,
+) -> Option<signature::Signatures> {
+    signature::trait_signatures_by_reference(
+        bundle,
+        trait_idx,
+        &|v| known(resolver, v),
+        &|kind, v, name, reference| superseded(resolver, kind, v, name, reference),
+    )
+    .ok()
+}
+
+/// Signatures of the in-line type `type_idx` of `bundle`, see [trait_signatures].
+fn type_signatures(
+    resolver: &Resolver,
+    bundle: &ApiBundleOwned,
+    type_idx: u32,
+) -> Option<signature::Signatures> {
+    signature::type_signatures_by_reference(
+        bundle,
+        type_idx,
+        &|v| known(resolver, v),
+        &|kind, v, name, reference| superseded(resolver, kind, v, name, reference),
+    )
+    .ok()
 }
 
 /// Whether the in-line trait `trait_idx` of `bundle` is the definition `reference` names, docs aside.
@@ -838,8 +866,8 @@ fn trait_named(
     trait_idx: u32,
     reference: &[u8],
 ) -> bool {
-    signature::trait_signatures(bundle, trait_idx, &|v| known(resolver, v))
-        .is_ok_and(|s| s.matches(reference).is_same_shape())
+    trait_signatures(resolver, bundle, trait_idx)
+        .is_some_and(|s| s.matches(reference).is_same_shape())
 }
 
 /// Whether the in-line type `type_idx` of `bundle` is the definition `reference` names, docs aside.
@@ -849,8 +877,8 @@ fn type_named(
     type_idx: u32,
     reference: &[u8],
 ) -> bool {
-    signature::type_signatures(bundle, type_idx, &|v| known(resolver, v))
-        .is_ok_and(|s| s.matches(reference).is_same_shape())
+    type_signatures(resolver, bundle, type_idx)
+        .is_some_and(|s| s.matches(reference).is_same_shape())
 }
 
 /// A trait or type of another crate a bundle leaves out: its crate version and (qualified) name.
@@ -979,10 +1007,9 @@ fn resolve_reference(
             })?,
         };
         match kind {
-            Kind::Type => signature::type_signatures(bundle, idx as u32, &|v| known(resolver, v)),
-            Kind::Trait => signature::trait_signatures(bundle, idx as u32, &|v| known(resolver, v)),
+            Kind::Type => type_signatures(resolver, bundle, idx as u32),
+            Kind::Trait => trait_signatures(resolver, bundle, idx as u32),
         }
-        .ok()
     };
     let candidates = known(resolver, version)
         .into_iter()

@@ -102,6 +102,11 @@ impl ApiItemOwned {
         }
     }
 
+    /// A `#[staged]` property (API-66): a write to it waits for a commit.
+    pub fn is_staged(&self) -> bool {
+        self.meta.as_ref().is_some_and(|m| m.staged)
+    }
+
     /// `#[label(..)]` of the item, of element `index` for a resource array (`None`: the first one, as for a flat
     /// item); `None` without one.
     pub fn label(&self, index: Option<u32>) -> Option<&str> {

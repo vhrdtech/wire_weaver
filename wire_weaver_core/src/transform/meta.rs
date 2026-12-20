@@ -1,6 +1,6 @@
 //! Typed attributes beyond the wire contract (SRV-34): `#[claim(..)]`, `#[shares(..)]`, `#[label(..)]`,
-//! `#[effect(..)]` (API-58, parsed in [effects](super::effects)) and `#[track(..)]` (API-71, parsed in
-//! [track](super::track)), read into [MetaOwned] of an item or a trait definition. See `docs/api/metadata.md`.
+//! `#[effect(..)]` (API-58, parsed in [effects](super::effects)), `#[track(..)]` (API-71, parsed in
+//! [track](super::track)) and `#[staged]` (API-66, checked in [staged](super::staged)), read into [MetaOwned] of an item or a trait definition. See `docs/api/metadata.md`.
 
 use super::crate_walker::CrateContext;
 use anyhow::{Result, anyhow};
@@ -49,6 +49,8 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
             "effect"
         } else if attr.path().is_ident("track") {
             "track"
+        } else if attr.path().is_ident("staged") {
+            "staged"
         } else {
             continue;
         };
@@ -83,6 +85,11 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
                      the trait or on the trait definition"
                 ));
             }
+            ("staged", MetaSite::Trait | MetaSite::Impl { .. }) => {
+                return Err(anyhow!(
+                    "#[staged] goes on each property! whose writes wait for a commit, not on a trait or a ww_impl!"
+                ));
+            }
             _ => {}
         }
         match kind {
@@ -105,6 +112,15 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
                     ));
                 }
                 meta.track = Some(super::track::parse(attr)?);
+            }
+            "staged" => {
+                if meta.staged {
+                    return Err(anyhow!("more than one #[staged]"));
+                }
+                attr.meta
+                    .require_path_only()
+                    .map_err(|e| anyhow!("expected #[staged] without arguments: {e}"))?;
+                meta.staged = true;
             }
             "shares" => {
                 let array = matches!(site, MetaSite::Impl { array: true });

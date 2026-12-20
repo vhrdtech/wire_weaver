@@ -606,7 +606,7 @@ fn meta_note(attrs: &[Attribute]) -> Option<String> {
     let written: Vec<_> = attrs
         .iter()
         .filter(|a| {
-            ["claim", "shares", "label", "effect", "track"]
+            ["claim", "shares", "label", "effect", "track", "staged"]
                 .iter()
                 .any(|n| a.path().is_ident(n))
         })

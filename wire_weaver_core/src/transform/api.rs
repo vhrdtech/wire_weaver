@@ -7,7 +7,7 @@ use super::{
     meta::{MetaSite, get_meta},
     mount::{convert_api_item_mount, reject_mount_ident_collisions},
     moved_from::get_moved_from_attrs,
-    track,
+    staged, track,
     ty::{convert_ty, convert_ty_path, convert_ty_path_segment},
     unit_hint::{is_silenced, suggest, unreasoned_silence},
     util::{
@@ -203,6 +203,7 @@ pub(crate) fn convert_api_items(
         || scratch.root_bundle.to_bundle(),
     )
     .context(current_crate.err_context())?;
+    staged::check(&item_trait.ident.to_string(), &items).context(current_crate.err_context())?;
     reject_group_item_collisions(&items).context(current_crate.err_context())?;
     reject_keys_ident_collisions(&items).context(current_crate.err_context())?;
     reject_mount_ident_collisions(&items).context(current_crate.err_context())?;
@@ -1088,7 +1089,7 @@ pub(crate) mod tests {
     }
 
     /// Loads trait `Api` from a throwaway test crate (`publish = false`) with `lib_rs` as its `lib.rs`.
-    fn load_src(name: &str, lib_rs: &str) -> Result<ww_self::ApiBundleOwned> {
+    pub(crate) fn load_src(name: &str, lib_rs: &str) -> Result<ww_self::ApiBundleOwned> {
         load_src_with(name, "publish = false\n", lib_rs)
     }
 

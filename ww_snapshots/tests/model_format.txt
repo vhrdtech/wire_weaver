@@ -1,4 +1,4 @@
-ww_self model format 0.15.0
+ww_self model format 0.16.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -1982,6 +1982,10 @@ MetaOwned: Struct(
                     "TrackOwned",
                 ),
             ),
+        },
+        Named {
+            name: "staged",
+            value: Bool,
         },
     ],
 )

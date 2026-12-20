@@ -129,7 +129,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`generics_api`](tests/generics_api) | runtime | Generic user types in an API (API-43): type and const parameters, generic enums, a lifetime next to a parameter, and type aliases |
 | [`global_boot_api`](tests/global_boot_api) | runtime | Test traits of CLT-10/API-20/SRV-53 (global trait paths): used by tests/cross_version instead of a ww_stdlib crate, one implemented (Boot), one never implemented (Missing). |
 | [`global_fixture_api`](tests/global_fixture_api) | runtime | Test trait of TEST-31 (GlobalFull/GlobalCompact dispatch): used by tests/dispatch_golden instead of ww_user_info, a property with a const next to it, reached on a global path. |
-| [`global_ids`](tests/global_ids) | runtime | Checks that every public trait of the framework crates ww_client_server and ww_timebase has an id in the ww_global registry (API-20). |
+| [`global_ids`](tests/global_ids) | runtime | Checks the ww_global registry against this repository: framework traits have ids, registered traits exist (API-20, SRV-61). |
 | [`global_paths_api`](tests/global_paths_api) | runtime | Framework-only fixture for the global trait path dispatch bench (API-20, R10): a local trait at index 0 and ww_timebase::Clock (a real ww_global id) at index 1, used by examples_mcu/mcu_qemu qemu-global-paths |
 | [`host_server`](tests/host_server) | runtime | Tests of the host server (SRV-12): many clients on one API, calls side by side, pumps, limits, shutdown, byte streams (TR-19), UDP (SRV-69) |
 | [`host_server_api`](tests/host_server_api) | runtime | Test API of the host server (SRV-12), exercised by tests/host_server |

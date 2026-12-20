@@ -65,12 +65,12 @@ impl WireWeaverApiBackend for Journal {
 }
 
 /// The shared time `us` after [EPOCH].
-fn shared(us: u64) -> UnixMicros<u64> {
+pub(crate) fn shared(us: u64) -> UnixMicros<u64> {
     UnixMicros::from_raw(EPOCH + us)
 }
 
 /// A commit at the path `[seq]`, to run at the shared time `at`.
-fn commit_at(seq: u32, at: u64) -> Vec<u8> {
+pub(crate) fn commit_at(seq: u32, at: u64) -> Vec<u8> {
     let request = Request {
         seq: UVlq32Backfill(0),
         priority: Priority::NORMAL.to_wire(),

@@ -19,6 +19,7 @@
 //! Indices are assigned in the order of first use, starting from the definition itself, so neither signature depends
 //! on where the definition was in the original bundle, or on what else was in it.
 
+use crate::definition_cache::Kind;
 use crate::visit_mut::{self, VisitMut};
 use crate::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
@@ -178,6 +179,12 @@ pub fn no_resolve<'a>(_: &FullVersionOwned) -> Option<&'a ApiBundleOwned> {
     None
 }
 
+/// Finds the canonical bundle of the trait or type a reference names, by its signature: a definition that an in-place
+/// refresh of its crate's snapshot replaced (EVO-68). The definition is `traits[0]` or `types[0]`, everything it refers
+/// to in-line, as [canonical_type_bytes] gives it. Arguments: the kind, the crate version, the name and the reference.
+pub type ByReference<'a, 'r> =
+    &'r dyn Fn(Kind, &FullVersionOwned, &str, &[u8]) -> Option<&'a ApiBundleOwned>;
+
 /// Signatures of `bundle.traits[trait_idx]`.
 ///
 /// Skipped definitions (including the trait itself) are looked up with `resolve`, fails if one is not found.
@@ -200,6 +207,34 @@ pub fn type_signatures<'a>(
     resolve: Resolve<'a, '_>,
 ) -> Result<Signatures> {
     let mut canonical = Canonical::new(bundle, resolve);
+    canonical.type_idx(type_idx)?;
+    canonical.signatures()
+}
+
+/// [trait_signatures], where a skipped definition is the one its reference names when `by_reference` finds it, and
+/// the one `resolve` gives by name otherwise. A definition in a snapshot then keeps the signature it was saved with
+/// after a snapshot it refers to was refreshed in place.
+pub fn trait_signatures_by_reference<'a>(
+    bundle: &'a ApiBundleOwned,
+    trait_idx: u32,
+    resolve: Resolve<'a, '_>,
+    by_reference: ByReference<'a, '_>,
+) -> Result<Signatures> {
+    let mut canonical = Canonical::new(bundle, resolve);
+    canonical.by_reference = Some(by_reference);
+    canonical.trait_idx(trait_idx)?;
+    canonical.signatures()
+}
+
+/// [type_signatures], with skipped definitions found as [trait_signatures_by_reference] finds them.
+pub fn type_signatures_by_reference<'a>(
+    bundle: &'a ApiBundleOwned,
+    type_idx: u32,
+    resolve: Resolve<'a, '_>,
+    by_reference: ByReference<'a, '_>,
+) -> Result<Signatures> {
+    let mut canonical = Canonical::new(bundle, resolve);
+    canonical.by_reference = Some(by_reference);
     canonical.type_idx(type_idx)?;
     canonical.signatures()
 }
@@ -279,6 +314,11 @@ struct Canonical<'a, 'r> {
     /// Bundle that indices in the definition being remapped refer to.
     src: &'a ApiBundleOwned,
     resolve: Resolve<'a, 'r>,
+    /// Finds a skipped definition by its reference before `resolve` finds one by name.
+    by_reference: Option<ByReference<'a, 'r>>,
+    /// What `by_reference` found for a reference, checked against it.
+    by_reference_found:
+        HashMap<(Kind, FullVersionOwned, String, Vec<u8>), Option<&'a ApiBundleOwned>>,
     types: HashMap<(usize, u32), u32>,
     traits: HashMap<(usize, u32), u32>,
     crates: HashMap<FullVersionOwned, u32>,
@@ -303,6 +343,8 @@ impl<'a, 'r> Canonical<'a, 'r> {
         Canonical {
             src,
             resolve,
+            by_reference: None,
+            by_reference_found: HashMap::new(),
             types: HashMap::new(),
             traits: HashMap::new(),
             crates: HashMap::new(),
@@ -351,22 +393,54 @@ impl<'a, 'r> Canonical<'a, 'r> {
         Ok(new)
     }
 
+    /// The canonical bundle `by_reference` finds for `reference`, when its definition has the signature the reference
+    /// names: the same shape, and the same docs where the reference carries them.
+    fn find_by_reference(
+        &mut self,
+        kind: Kind,
+        version: &FullVersionOwned,
+        name: &str,
+        reference: &[u8],
+    ) -> Option<&'a ApiBundleOwned> {
+        let find = self.by_reference?;
+        if reference.is_empty() {
+            return None;
+        }
+        let key = (kind, version.clone(), name.to_owned(), reference.to_vec());
+        if let Some(found) = self.by_reference_found.get(&key) {
+            return *found;
+        }
+        let found = find(kind, version, name, reference).filter(|bundle| {
+            // in-line, the canonical bundle needs nothing resolved
+            let signatures = match kind {
+                Kind::Type => type_signatures(bundle, 0, &no_resolve),
+                Kind::Trait => trait_signatures(bundle, 0, &no_resolve),
+            };
+            signatures.is_ok_and(|s| matches!(s.matches(reference), Match::Exact | Match::Shape))
+        });
+        self.by_reference_found.insert(key, found);
+        found
+    }
+
     /// Bundle and index of the in-line definition of `bundle.types[idx]`.
     fn resolve_type(
-        &self,
+        &mut self,
         bundle: &'a ApiBundleOwned,
         idx: u32,
     ) -> Result<(&'a ApiBundleOwned, u32)> {
-        let (crate_idx, name) = match bundle.types.get(idx as usize) {
+        let (crate_idx, name, reference) = match bundle.types.get(idx as usize) {
             Some(TypeLocationOwned::InLine { .. }) => return Ok((bundle, idx)),
             Some(TypeLocationOwned::SkippedFullVersion {
                 crate_idx,
                 type_name,
-                ..
-            }) => (crate_idx.0, type_name),
+                signature,
+            }) => (crate_idx.0, type_name, signature),
             None => return Err(anyhow!("Bad ApiBundle: no type with index: {idx}")),
         };
         let version = bundle.crate_version(crate_idx)?;
+        if let Some(found) = self.find_by_reference(Kind::Type, version, name, reference) {
+            return Ok((found, 0));
+        }
         let not_found = || {
             anyhow!(
                 "definition of {}::{name} is needed to calculate a signature",
@@ -393,17 +467,17 @@ impl<'a, 'r> Canonical<'a, 'r> {
 
     /// Bundle and index of the in-line definition of `bundle.traits[idx]`.
     fn resolve_trait(
-        &self,
+        &mut self,
         bundle: &'a ApiBundleOwned,
         idx: u32,
     ) -> Result<(&'a ApiBundleOwned, u32)> {
-        let (crate_idx, name) = match bundle.traits.get(idx as usize) {
+        let (crate_idx, name, reference) = match bundle.traits.get(idx as usize) {
             Some(ApiLevelLocationOwned::InLine { .. }) => return Ok((bundle, idx)),
             Some(ApiLevelLocationOwned::SkippedFullVersion {
                 crate_idx,
                 trait_name,
-                ..
-            }) => (crate_idx.0, trait_name),
+                signature,
+            }) => (crate_idx.0, trait_name, signature),
             Some(ApiLevelLocationOwned::SkippedCompactVersion { .. }) => {
                 return Err(anyhow!(
                     "trait with index {idx} is referred to by a compact version, can't calculate a signature"
@@ -412,6 +486,9 @@ impl<'a, 'r> Canonical<'a, 'r> {
             None => return Err(anyhow!("Bad ApiBundle: no trait with index: {idx}")),
         };
         let version = bundle.crate_version(crate_idx)?;
+        if let Some(found) = self.find_by_reference(Kind::Trait, version, name, reference) {
+            return Ok((found, 0));
+        }
         let not_found = || {
             anyhow!(
                 "definition of {}::{name} is needed to calculate a signature",
@@ -725,6 +802,52 @@ mod tests {
         assert_eq!(shape_part(&old.reference(true)), old.shape);
         assert_eq!(docs_part(&old.reference(true)), Some(&old.with_docs[..]));
         assert_eq!(docs_part(&old.with_docs), None);
+    }
+
+    /// A skipped definition is the one its reference names where `by_reference` has it, so a definition keeps its
+    /// signature after the snapshot of a crate it refers to was refreshed in place (EVO-68). A found definition with
+    /// another signature is not taken: the one `resolve` gives by name is.
+    #[test]
+    fn skipped_definition_found_by_its_reference() {
+        let renamed = |b: &mut ApiBundleOwned| {
+            if let TypeLocationOwned::InLine {
+                ty: TypeOwned::Enum(e),
+                ..
+            } = &mut b.types[1]
+            {
+                e.variants[0].ident = "W".into();
+            }
+        };
+        let only_e = |b: &ApiBundleOwned| ApiBundleOwned {
+            types: vec![b.types[1].clone()],
+            ..b.clone()
+        };
+        let old = bundle("docs");
+        let mut refreshed = bundle("docs");
+        renamed(&mut refreshed);
+        let mut snapshot = old.clone();
+        snapshot.types[1] = TypeLocationOwned::SkippedFullVersion {
+            crate_idx: UNib32(0),
+            type_name: "E".into(),
+            signature: type_signatures(&old, 1, &no_resolve)
+                .unwrap()
+                .reference(true),
+        };
+        let resolve = |_: &FullVersionOwned| Some(&refreshed);
+        let by_name = type_signatures(&snapshot, 0, &resolve).unwrap();
+        assert_eq!(by_name, signatures(&refreshed));
+
+        let kept = only_e(&old);
+        let found = type_signatures_by_reference(&snapshot, 0, &resolve, &|kind, v, name, _| {
+            assert_eq!((kind, v.crate_id.as_str(), name), (Kind::Type, "c", "E"));
+            Some(&kept)
+        });
+        assert_eq!(found.unwrap(), signatures(&old));
+
+        let other = only_e(&refreshed);
+        let wrong =
+            type_signatures_by_reference(&snapshot, 0, &resolve, &|_, _, _, _| Some(&other));
+        assert_eq!(wrong.unwrap(), by_name);
     }
 
     /// Without docs: no doc comment, and every reference cut to its shape.

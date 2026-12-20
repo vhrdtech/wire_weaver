@@ -12,6 +12,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A hub link lost right after `connect()` reconnects by itself (CLT-40). See `wire_weaver_client`.
+- The checker compares a generic dependency type named by a superseded signature by its kept definition (EVO-68). See `wire_weaver_evolution`.
+- A snapshot's definition over a dependency refreshed in place keeps the signature it was saved with (EVO-68). See `ww_self`, `wire_weaver_evolution`.
 
 ## [0.12.0] - 2026-12-20
 

@@ -34,6 +34,8 @@ ww_indication/api_snapshots/superseded/ww_indication_0_1_0-trait-Indication-e1b1
 
 The checker finds a definition by its signature there (`ww_snapshots::Resolver::superseded`) when the [[snapshot]] of its crate version has another one. The checker then compares a trait changed in place [[resource]] by resource, and a type field by field, as above. A [[client]] putting a device's definitions back finds them the same way.
 
+A definition in a snapshot that was not refreshed keeps the signature it was saved with. When the checker hashes it, each definition of another crate it refers to is the one its signature names: the superseded one where that crate's snapshot was refreshed since, not the current one of the same name. `ww_logic_analyzer` 0.2.0's `RateLimit` holds a `ww_si::Quantity` that `ww_si`'s refresh replaced, and still hashes to the signature `ww_signal_generator`'s snapshot names (`ww_self::signature::type_signatures_by_reference`).
+
 A refresh needs the old definitions of the other crates that a definition refers to. It finds them in the walked crates' snapshots, in what an earlier refresh kept, or in the snapshots `ww` embeds. Otherwise `ww api save` warns that the definition can't be kept.
 
 ### A refresh that happened before

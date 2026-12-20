@@ -1304,6 +1304,7 @@ dependencies = [
 name = "ww_framer"
 version = "0.12.0"
 dependencies = [
+ "defmt 1.1.1",
  "shrink_wrap",
  "ww_crc",
 ]

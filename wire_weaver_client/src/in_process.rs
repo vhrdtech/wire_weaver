@@ -36,7 +36,7 @@
 //!
 //! A device registered with [udp_device] speaks UDP datagrams: the host packs messages into datagrams with the UDP
 //! framer configuration of [ww_link] (frame counter, CRC-32 on every message), exactly as the UDP transport does over
-//! a socket, and the device serves the returned [UdpPort] with `ww_device::udp` ([UdpConnection](ww_device::udp::UdpConnection),
+//! a socket, and the device serves the returned [UdpPort] with `ww_device::udp` ([UdpPeers](ww_device::udp::UdpPeers),
 //! [UdpSink](ww_device::udp::UdpSink), [UdpSource](ww_device::udp::UdpSource)), as it would a real socket. Each
 //! connection is a new host address, so a reconnect is a peer takeover as over UDP. Only the kernel is left out: a
 //! datagram is in the device's queue as soon as it is sent, so tokio's paused clock (`start_paused`) drives the

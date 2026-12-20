@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A hub link lost right after `connect()` reconnects by itself (CLT-40). See `wire_weaver_client`.
+
 ## [0.12.0] - 2026-12-20
 
 - Project API traits take low `ww_global` ids by hand, up to 63 for hot bus frames (SRV-61).

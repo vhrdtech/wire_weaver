@@ -15,7 +15,7 @@ use crate::{
     event_loop::command::{Command, EventLoopResidual},
 };
 use anyhow::{Error, Result};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 // tokio's clock: a test on the paused clock moves the keeper's backoff and give-up times
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
@@ -627,6 +627,8 @@ pub(crate) struct Reconnect {
     route: Arc<watch::Sender<bool>>,
     /// The device's key (see [Attempt::key]) as of the last connect
     key: watch::Receiver<Option<String>>,
+    /// [Keeper::supervised]
+    supervised: Arc<OnceLock<WeakCommander>>,
 }
 
 /// From [Reconnect] to its [Keeper].
@@ -643,9 +645,6 @@ enum Ctl {
     Back(mpsc::Receiver<Command>),
     /// The attempt failed after it took the command channel: nothing to connect on any more
     Lost,
-    /// Reconnect by itself when a link through the hub goes (CLT-40), or any link of a keep-trying connection
-    /// (CLT-75), with this Commander's streams
-    Supervise(Box<WeakCommander>),
     /// The clock steering a keep-trying connection starts on its first connect
     #[cfg(feature = "clock_sync")]
     Clock(Box<PendingClock>),
@@ -743,12 +742,13 @@ impl Reconnect {
         let via_hub_rx = via_hub.subscribe();
         let (state, state_rx) = watch::channel(state);
         let (key, key_rx) = watch::channel(key);
+        let supervised = Arc::new(OnceLock::new());
         let keeper = Keeper {
             ctl: ctl_rx,
             config: config.clone(),
             events: events.clone(),
             state,
-            commander: None,
+            supervised: supervised.clone(),
             route: Route::via_hub(*via_hub.borrow()),
             moved: via_hub.subscribe(),
             via_hub: via_hub.clone(),
@@ -766,6 +766,7 @@ impl Reconnect {
             via_hub: via_hub_rx,
             route: via_hub,
             key: key_rx,
+            supervised,
         })
     }
 
@@ -775,9 +776,10 @@ impl Reconnect {
     }
 
     /// From now on, a link that goes is connected again by the keeper, which resumes `commander`'s streams: a link
-    /// through the hub (CLT-40, [ClientConfig::hub_reconnect]), any link of a keep-trying connection (CLT-75).
+    /// through the hub (CLT-40, [ClientConfig::hub_reconnect]), any link of a keep-trying connection (CLT-75). Set in
+    /// place, not sent: a link that goes before the keeper's task ran once is reconnected too.
     fn supervise(&self, commander: WeakCommander) {
-        _ = self.ctl.send(Ctl::Supervise(Box::new(commander)));
+        _ = self.supervised.set(commander);
     }
 
     /// A link that goes is connected again by itself (the keeper has a Commander to resume, and a give-up time).
@@ -858,7 +860,10 @@ struct Keeper {
     config: ValidatedConfig,
     events: broadcast::Sender<ConnectionEvent>,
     state: watch::Sender<ConnectionState>,
-    commander: Option<Box<WeakCommander>>,
+    /// Reconnect by itself when a link through the hub goes (CLT-40), or any link of a keep-trying connection
+    /// (CLT-75), with this Commander's streams. Read when the loop exits: a message for it could still wait behind
+    /// the exit in the keeper's `select!`.
+    supervised: Arc<OnceLock<WeakCommander>>,
     /// The running (or last) event loop's link goes through the hub, see [Reconnect::via_hub]: set by each attempt,
     /// and by the event loop when a live handover moves the link
     via_hub: Arc<watch::Sender<bool>>,
@@ -975,6 +980,7 @@ impl Keeper {
                         _ = reply.send(RetryNow::NotTrying);
                         Keeping::Taken
                     }
+                    #[cfg(feature = "clock_sync")]
                     Some(c) => {
                         self.setting(c);
                         Keeping::Taken
@@ -1002,7 +1008,6 @@ impl Keeper {
     /// A [Ctl] that sets what the keeper works with, in any state.
     fn setting(&mut self, c: Ctl) {
         match c {
-            Ctl::Supervise(c) => self.commander = Some(c),
             #[cfg(feature = "clock_sync")]
             Ctl::Clock(clock) => self.clock = Some(clock),
             _ => {}
@@ -1055,7 +1060,7 @@ impl Keeper {
         // a direct link handed to the hub (CLT-43) goes on through it
         let reconnecting =
             (via_hub || reason == GapReason::HandedToHub || self.config.keeps_trying)
-                && self.commander.is_some()
+                && self.supervised.get().is_some()
                 && !matches!(
                     reason,
                     GapReason::Disconnect(wire_weaver::DisconnectReason::IncompatibleVersion)
@@ -1094,7 +1099,7 @@ impl Keeper {
         if self.gap.take().is_some() {
             debug!("disconnect asked for while reconnecting: stopped");
             self.state.send_replace(ConnectionState::Disconnected);
-            if end_streams && let Some(c) = self.commander.as_ref().and_then(|c| c.upgrade()) {
+            if end_streams && let Some(c) = self.supervised.get().and_then(|c| c.upgrade()) {
                 c.end_kept_streams();
             }
         }
@@ -1102,7 +1107,7 @@ impl Keeper {
 
     /// One reconnect attempt, or a keep-trying connection's first connect.
     async fn attempt(&mut self, cmd_rx: mpsc::Receiver<Command>) -> Keeping {
-        let Some(commander) = self.commander.as_ref().and_then(|c| c.upgrade()) else {
+        let Some(commander) = self.supervised.get().and_then(|c| c.upgrade()) else {
             // every Commander is gone, its streams with them
             self.gap = None;
             return Keeping::Stopped(cmd_rx);
@@ -1211,7 +1216,7 @@ impl Keeper {
         let answer = if running {
             // a connection that reconnects by itself: a keep-trying one, one through the hub
             let supervised = self.config.keeps_trying || *self.via_hub.borrow();
-            match self.commander.as_ref().and_then(|c| c.upgrade()) {
+            match self.supervised.get().and_then(|c| c.upgrade()) {
                 Some(commander) if supervised => {
                     // a full queue: commands are going out already, and they find a dead medium as a ping would
                     _ = commander.cmd_tx().try_send(Command::Ping);
@@ -1950,5 +1955,35 @@ mod tests {
         );
         tokio::spawn(crate::event_loop::core::worker(cmd_rx, NeverOpens));
         assert!(channel.stop(&cmd_tx).await.is_some(), "the channel is back");
+    }
+
+    /// A link through the hub that goes right after the connect, before the keeper's task ran once: the Commander
+    /// supervised before that is reconnected all the same, whichever the keeper sees first.
+    #[tokio::test]
+    async fn link_gone_before_the_keeper_ran_is_reconnected() {
+        let (cmd_tx, cmd_rx) = mpsc::channel(8);
+        let (residual_tx, residual) = oneshot::channel();
+        let config = ClientConfig::new()
+            .hub_reconnect(Some(Duration::from_secs(1)))
+            .validate()
+            .expect("the config");
+        let via_hub = Arc::new(watch::channel(true).0);
+        let reconnect = Reconnect::new(config, residual, via_hub, "hub".into(), None);
+        let mut events = reconnect.events.subscribe();
+        let commander = Commander::new(cmd_tx);
+        // the keeper's task waits for this one to yield: both are there when it first runs
+        reconnect.supervise(commander.downgrade());
+        let exit =
+            EventLoopExitReason::DisconnectFromDevice(wire_weaver::DisconnectReason::RequestByUser);
+        let gone = EventLoopResidual {
+            cmd_rx,
+            connected_tx: None,
+            result: Ok(exit),
+        };
+        assert!(residual_tx.send(gone).is_ok(), "the keeper waits for it");
+        match events.recv().await.expect("an event") {
+            ConnectionEvent::Disconnected { reconnecting, .. } => assert!(reconnecting),
+            other => panic!("expected Disconnected, got {other:?}"),
+        }
     }
 }

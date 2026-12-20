@@ -188,9 +188,13 @@ are checked per sender.
 `N` slots plus one frame. `N` is a constant chosen with the firmware, usually the number of senders the device talks
 to. With one slot, the default, `FramedRx` works as without a key and costs the same.
 
-A frame from a sender without a slot takes one. It takes the least recently heard slot that holds no partial message.
-When every slot holds one, the least recently heard sender's partial message is dropped and counted in
-`slot_stats().evicted`. Whole messages never wait in a slot, so they are never lost this way.
+A frame from a sender without a slot takes one, in this order:
+
+1. The least recently heard slot that holds no partial message.
+2. When every slot holds one, the least recently heard slot. The framer drops its partial message and counts it in
+   `slot_stats().evicted`.
+
+Whole messages never wait in a slot, so an eviction never loses one.
 
 A medium adapter that sees a sender's partial message broken, for example by a gap in a counter of its own or a
 second `Start`, calls `abort(key)`. That drops this sender's partial message only, counted in `slot_stats().aborted`.
@@ -237,10 +241,13 @@ With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the s
 ## Testing
 
 Unit tests cover the head forms, splitting, the [[frame prefix]] cases, keyed slots and the receiver's failure modes.
+
 Three fuzz targets run in `fuzz/`. `just fuzz-framer` sends random messages over random [[frame]] sizes and back. `just
 fuzz-framer-lossy` runs the UDP framing over a channel that loses, repeats, delays and corrupts frames. The receiver must deliver only messages
-that were sent, in order unless a frame was corrupted. `just fuzz-framer-keyed` interleaves up to five senders on
-three slots, with lost and corrupted frames and aborted messages. `just test` replays its seeds.
+that were sent, in order unless a frame was corrupted.
+
+`just fuzz-framer-keyed` interleaves up to five senders on three slots, with lost and corrupted frames and aborted
+messages. `just test` replays its seeds.
 
 ## Where to go next
 

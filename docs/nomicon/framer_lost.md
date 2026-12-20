@@ -23,11 +23,11 @@ valid message is decoded normally.
 A checksum mismatch on a split message means that a frame of it was lost or reordered, or that bytes were corrupted.
 The heads that follow still say where the next message starts, and a corrupted head fails its own checksum.
 
-With [several senders](../advanced/framer.md#several-senders), each sender's frames are read in its own slot, so
-the cases above apply per sender. A frame from a sender without a slot takes the least recently heard slot that
-holds no partial message. When every slot holds one, the least recently heard sender's partial message is dropped
-and counted as evicted. A slot whose message was already delivered counts as free.
-`abort(key)` drops one sender's partial message on the medium's word, counted as aborted.
+With [several senders](../advanced/framer.md#several-senders), the receiver reads each sender's frames in its own
+slot, so the cases above apply per sender. A frame from a sender without a slot takes the least recently heard slot
+that holds no partial message. When every slot holds one, the receiver drops the least recently heard sender's
+partial message and counts it as evicted. A slot whose message the receiver already delivered counts as free.
+`abort(key)` drops one sender's partial message on the medium's word, and the receiver counts it as aborted.
 
 With a [frame prefix](framer_prefix.md), the receiver drops duplicated, late and stale frames before any of this. A
 gap in the frame counter then drops a split message in progress at once.

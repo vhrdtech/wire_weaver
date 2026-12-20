@@ -25,6 +25,8 @@ use crate::tap::LinkEvents;
 const PEER_TIMEOUT: Duration = Duration::from_millis(ww_link::PEER_TIMEOUT_MS);
 /// How many messages that fail to decode (probably from an old session or a different link version)
 /// to tolerate before giving up.
+/// A device sending Data1 or Data2 in a loop warns once per this many messages.
+const OTHER_CHANNEL_WARN_EVERY: u32 = 256;
 const MAX_MALFORMED_MESSAGES: u32 = 10;
 
 pub(crate) enum RxInput<'i> {
@@ -79,6 +81,8 @@ pub(crate) struct RxCore {
 
     last_rx_at: Option<Instant>,
     malformed_messages_left: u32,
+    /// Data1 and Data2 messages dropped, the warning is printed for the first and every `OTHER_CHANNEL_WARN_EVERY`th
+    other_channel_drops: u32,
     /// See [Command::Connect](crate::event_loop::command::Command::Connect)`::keep_streams_on_loss`
     keep_streams_on_loss: bool,
     /// [ToRx::Disconnecting]: tx sent `Disconnect`
@@ -136,6 +140,7 @@ impl RxCore {
             info_seen: false,
             last_rx_at: None,
             malformed_messages_left: MAX_MALFORMED_MESSAGES,
+            other_channel_drops: 0,
             keep_streams_on_loss: false,
             disconnecting: false,
             relinking: false,
@@ -468,7 +473,21 @@ impl RxCore {
     fn on_link_message(&mut self, msg: Message<'_>) -> anyhow::Result<Option<EventLoopExitReason>> {
         trace!("rx: {msg:?}");
         match msg {
-            Message::Data { bytes, .. } => {
+            Message::Data { channel, bytes } => {
+                if channel != 0 {
+                    // Data0 is ww_client_server, Data1 and Data2 are reserved for other protocols
+                    if self
+                        .other_channel_drops
+                        .is_multiple_of(OTHER_CHANNEL_WARN_EVERY)
+                    {
+                        warn!(
+                            "dropping data on channel {channel}, only channel 0 is handled ({} dropped so far)",
+                            self.other_channel_drops
+                        );
+                    }
+                    self.other_channel_drops = self.other_channel_drops.wrapping_add(1);
+                    return Ok(None);
+                }
                 if self.phase != Phase::Up {
                     warn!("got data before link is up, ignoring");
                     return Ok(None);

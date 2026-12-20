@@ -10,10 +10,10 @@
 
 use crate::builder::{EventBuilder, EventKindBuilder};
 use crate::{Error, ErrorKind, EventKindDiscriminants, Request, RequestKind, err_seq};
-use wire_weaver::{ConnectionId, Priority};
 use wire_weaver::shrink_wrap::{
     BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefBox, UVlq32,
 };
+use wire_weaver::{ConnectionId, Priority};
 use ww_si::{Micros, Millis, origins::UnixMicros};
 
 /// A [RequestKind::At] with this time (the epoch itself) runs when it arrives, also on a server without a queue or
@@ -305,7 +305,11 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
 
     /// Forget the requests that came on `connection`, with no answer: its session is gone.
     pub fn forget(&mut self, connection: ConnectionId) {
-        for slot in self.slots.iter_mut().filter(|slot| slot.connection == connection) {
+        for slot in self
+            .slots
+            .iter_mut()
+            .filter(|slot| slot.connection == connection)
+        {
             slot.len = 0;
         }
     }

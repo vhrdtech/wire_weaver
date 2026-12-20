@@ -1,0 +1,50 @@
+//! The fuzz targets that run on stable as a short smoke run (`cargo test --lib`): their seeds in `seeds/<target>/`, then inputs from a
+//! fixed-seed generator.
+
+use std::path::Path;
+
+/// Inputs from the generator per target.
+const GENERATED: usize = 2000;
+
+/// xorshift64*: the same inputs on every run.
+fn generated(n: usize) -> impl Iterator<Item = Vec<u8>> {
+    let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut next = move || {
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        state.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    };
+    (0..n).map(move |_| {
+        let len = (next() % 2048) as usize;
+        (0..len).map(|_| next() as u8).collect()
+    })
+}
+
+fn seeds(target: &str) -> Vec<Vec<u8>> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("seeds")
+        .join(target);
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.unwrap().path())
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "{} has no seeds", dir.display());
+    files.iter().map(|f| std::fs::read(f).unwrap()).collect()
+}
+
+#[test]
+fn framer_keyed() {
+    let (mut delivered_split, mut dropped) = (0, 0);
+    for input in seeds("framer-keyed")
+        .into_iter()
+        .chain(generated(GENERATED))
+    {
+        let outcome = crate::keyed::framer_keyed(&input);
+        delivered_split += outcome.delivered_split;
+        dropped += outcome.dropped;
+    }
+    assert!(delivered_split > 0, "no split message was delivered");
+    assert!(dropped > 0, "no partial message was evicted or aborted");
+}

@@ -45,6 +45,8 @@ test-all:
     uv run --group dev pytest -q docs_ext
     # ww_lz4's blocks decoded by C liblz4
     just test-lz4-c
+    # the fuzz targets' seeds replayed, a smoke run (TR-26)
+    just test-fuzz-smoke
     # ww_ecc_flash's read modes on a simulated flash (mcu/ workspace)
     just test-ecc-flash
     # the wasm module images on wasefire-interpreter and wasmi (ww_wasm/ workspace, nightly)
@@ -500,6 +502,16 @@ fuzz-framer:
 [working-directory('fuzz')]
 fuzz-framer-lossy:
     cargo +nightly-2026-11-19 fuzz run framer-lossy -- -max_len=32768
+
+# Fuzz the framer with several senders interleaved on one medium, keyed slots (TR-26)
+[working-directory('fuzz')]
+fuzz-framer-keyed:
+    cargo +nightly-2026-11-19 fuzz run framer-keyed corpus/framer-keyed seeds/framer-keyed -- -max_len=4096
+
+# The fuzz targets that replay on stable: their committed seeds and fixed-seed inputs, a short smoke run
+[working-directory('fuzz')]
+test-fuzz-smoke:
+    cargo test -q --lib
 
 # Fuzz the link setup hello (EVO-23)
 [working-directory('fuzz')]

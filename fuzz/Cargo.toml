@@ -31,6 +31,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "framer-keyed"
+path = "src/framer_keyed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "introspection"
 path = "src/introspection.rs"
 test = false

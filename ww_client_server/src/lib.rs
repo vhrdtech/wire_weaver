@@ -398,7 +398,8 @@ pub enum RequestKind<'i> {
     /// A device that queued it answers with [EventKind::Queued], and later, under the same seq, as it answers
     /// `kind`. It refuses with [ErrorKind::ClockNotLocked] while its shared clock isn't locked and with
     /// [ErrorKind::AtQueueFull] when no slot is free. A `t` that passed already runs at once, without `Queued`. `kind`
-    /// is any kind but `At` itself. Feature `timed`.
+    /// is a call, read, write (also of several) or `Commit`: any other, such as opening a stream, is refused with
+    /// [ErrorKind::OperationNotSupported]. Feature `timed`.
     #[cfg(feature = "timed")]
     At {
         /// Shared time to run at (UTC, as `ww_timebase::Clock::shared_now`); [timed::AT_ONCE] runs on arrival.
@@ -991,6 +992,23 @@ impl PathKindOwned {
 }
 
 impl RequestKind<'_> {
+    /// Whether a [RequestKind::At] may hold it. Streams, observers and introspection may not: what stands between a
+    /// client and the device (a hub, a mount) keeps account of them by their kind.
+    #[cfg(feature = "timed")]
+    pub(crate) fn can_wait(&self) -> bool {
+        match self {
+            RequestKind::Call { .. }
+            | RequestKind::Read
+            | RequestKind::Write { .. }
+            | RequestKind::Commit => true,
+            #[cfg(feature = "multi")]
+            RequestKind::MultiCall { .. }
+            | RequestKind::MultiRead { .. }
+            | RequestKind::MultiWrite { .. } => true,
+            _ => false,
+        }
+    }
+
     pub fn discriminants(&self) -> EventKindDiscriminants {
         match self {
             RequestKind::Call { .. } => EventKindDiscriminants::Value,
@@ -1146,9 +1164,8 @@ impl<'i> Request<'i> {
         #[cfg(feature = "timed")]
         if let RequestKind::At { t, kind } = &self.kind {
             let kind = match kind.read()? {
-                RequestKind::At { .. } => RequestKind::Unknown(timed::AT_DISCRIMINANT),
-                _ if *t != timed::AT_ONCE => RequestKind::Unknown(timed::AT_DISCRIMINANT),
-                kind => kind,
+                kind if *t == timed::AT_ONCE && kind.can_wait() => kind,
+                _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
             };
             return Ok(Request { kind, ..self });
         }

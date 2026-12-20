@@ -1,7 +1,7 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: c7f7b9cb1f7e5998923616b9c52d1b14b9e7263dae5be2aa2a245dc4b24d4d19
-(magic: 2837124336, ww_self_version: (major: 0, minor: 14, patch: 0), root: (docs: [
+// shrink_wrap sha256: 8c5b19127f51d7e010fd4ee78b3b077d0873157be18cb4478c0e2832a365b087
+(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
     "medium\'s own header, so the message carries none of it.",
@@ -133,22 +133,22 @@
         ], ident: "TargetNotSupported", fields: Unit, discriminant: 8, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     SkippedFullVersion(crate_idx: 3, type_name: "Error", signature: [
-        116,
-        202,
-        245,
-        52,
-        188,
-        156,
-        140,
-        7,
-        115,
+        106,
+        143,
+        109,
+        102,
         254,
-        4,
-        97,
-        76,
-        255,
-        73,
-        76,
+        21,
+        133,
+        46,
+        52,
+        66,
+        139,
+        71,
+        143,
+        254,
+        94,
+        179,
     ]),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "One Chorus message on Data1: its kind first, then only what that kind needs.",
@@ -452,7 +452,7 @@
     Some((line: 1, revision: 0)),
     None,
     Some((line: 1, revision: 0)),
-    Some((line: 3, revision: 0)),
+    Some((line: 3, revision: 1)),
     Some((line: 5, revision: 0)),
     Some((line: 1, revision: 0)),
-]), settings: None, moved_types: None, detail: None, short_name: None)
+]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

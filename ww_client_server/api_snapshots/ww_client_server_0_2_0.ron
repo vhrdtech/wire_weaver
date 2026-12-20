@@ -1,7 +1,7 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 4df12ad1ebb0971897fe055d50d6de81d4d72edb2a76b90b291a034042836983
-(magic: 2837124336, ww_self_version: (major: 0, minor: 14, patch: 0), root: (docs: [
+// shrink_wrap sha256: 912e95695ddb70020d49611191457825e82419d5efbb9144913a7e8b1217456e
+(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
     "sequence-number bookkeeping ([`max_len`], [`err_seq`]). Generated client and server code builds on these; a",
@@ -1034,7 +1034,8 @@
             "A device that queued it answers with [EventKind::Queued], and later, under the same seq, as it answers",
             "`kind`. It refuses with [ErrorKind::ClockNotLocked] while its shared clock isn\'t locked and with",
             "[ErrorKind::AtQueueFull] when no slot is free. A `t` that passed already runs at once, without `Queued`. `kind`",
-            "is any kind but `At` itself. Feature `timed`.",
+            "is a call, read, write (also of several) or `Commit`: any other, such as opening a stream, is refused with",
+            "[ErrorKind::OperationNotSupported]. Feature `timed`.",
         ], ident: "At", fields: Named([
             (ident: Some("t"), default: None, since: None, ty: Instance(type_idx: 2, args: [
                 Type(OutOfLine(type_idx: 4)),
@@ -1334,6 +1335,11 @@
         "observe",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "Every shadow holds the value of another element.",
+    ], ident: "ShadowsFull", generics: [], fields: Unit, sparse: false, path: Some([
+        "staged",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Store part of a [StreamStatus].",
     ], ident: "StoreStatus", generics: [], fields: Named([
         (ident: Some("used"), default: None, since: None, ty: Instance(type_idx: 0, args: [
@@ -1431,7 +1437,7 @@
             "Batched streams (API-41): the most a batch waits on the device before it is sent, granted for the",
             "`max_age` of [StreamOpen](crate::RequestKind::StreamOpen); `None` for a stream that isn\'t batched.",
         ], slot: None, series_opaque: false),
-        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 49)), docs: [
+        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 50)), docs: [
             "Compressed streams (API-55): the codec the device compresses this session\'s events with, `None` for events",
             "sent as they are (the host asked for `raw`, or a stream that doesn\'t compress).",
         ], slot: None, series_opaque: false),
@@ -1467,7 +1473,7 @@
         ]), docs: [
             "Bytes sent and not acknowledged yet (reliable streams).",
         ], slot: None, series_opaque: false),
-        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 48)), docs: [
+        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 49)), docs: [
             "What the store holds, `None` without one (plain and counted streams).",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
@@ -1488,4 +1494,4 @@
     Some((line: 2, revision: 0)),
     Some((line: 5, revision: 0)),
     Some((line: 1, revision: 0)),
-]), settings: None, moved_types: None, detail: None, short_name: None)
+]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

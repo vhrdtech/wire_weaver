@@ -9,6 +9,7 @@
 ### Features
 
 - `FramingRx` and `FramingRxOwned` take a sender key `K` and a slot count `N`, defaults `()` and 1 (TR-26).
+- `Hello::role_of` reads a hello's role from its magic and role bytes alone (TR-28).
 
 ### Breaking
 

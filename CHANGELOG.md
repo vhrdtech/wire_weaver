@@ -15,7 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.
 - `#[chorus_bus]` declares a bus API: roles, groups and sync points, held to append-only by the checker (CBUS-1). See `wire_weaver_derive`, `wire_weaver_evolution`.
 - `ww_can_sim` simulates a CAN and CAN FD bus with its faults for tests on the paused clock (TR-29).
-- `#[staged]` properties apply at a commit (model format 0.16.0), and requests run at a shared time (API-66). See `ww_client_server`, `wire_weaver_core`, `ww_device`, `wire_weaver_client`.
+- `#[staged]` properties apply at a commit; requests run at a shared time (API-66). See `ww_client_server`, `ww_device`, `wire_weaver_client`.
 
 ## [0.12.0] - 2026-12-20
 

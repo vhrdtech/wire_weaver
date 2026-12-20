@@ -154,6 +154,20 @@ pub fn compare_items<'a>(
             array(device_item)
         ));
     }
+    if client_item.is_staged() != device_item.is_staged() {
+        let write = |item: &ApiItemOwned| {
+            if item.is_staged() {
+                "waits for a commit"
+            } else {
+                "applies at once"
+            }
+        };
+        return Err(format!(
+            "a write {} on the {client_name}, {} on the {device_name} (#[staged])",
+            write(client_item),
+            write(device_item)
+        ));
+    }
     // types flowing from client to device, and from device to client
     let strict = |writer| {
         bounds

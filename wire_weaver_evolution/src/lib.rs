@@ -2100,6 +2100,7 @@ mod tests {
     mod root_cause;
     mod settings;
     mod short_name;
+    mod staged;
     mod superseded;
     mod trait_identity;
     mod transparent;

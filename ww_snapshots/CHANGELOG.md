@@ -33,6 +33,7 @@
 ### Features
 
 - Reads snapshots of model format 0.14.0, which have no `ApiBundle::bus` (CBUS-1).
+- Reads snapshots of model format 0.15.0 and older next to the current 0.16.0 (API-66).
 - The cache keeps snapshots as binary `.sws` files, read without a RON parse; `file::parse_binary`, `render_binary` (EVO-105).
 
 - `Resolver::inline_runs` counts the put-backs of skipped definitions, so a host can tell the work it skipped (CLT-99).

@@ -274,6 +274,9 @@ impl TreePrinter<'_> {
                 let attr = format!("#[effect({})] ", meta.effects);
                 _ = write!(self.out, "{}", style(attr).dim());
             }
+            if meta.staged {
+                _ = write!(self.out, "{}", style("#[staged] ").dim());
+            }
         }
         if let Some(errors) = item.kind.error_list() {
             let attr = format!("#[errors({})] ", escape(&fmt_error_list(errors)));

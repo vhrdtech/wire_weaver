@@ -16,6 +16,7 @@ mod settings_group;
 mod track;
 pub(crate) use crate_walker::{AliasUse, PRELUDE_REEXPORTS};
 mod snapshot;
+mod staged;
 mod stamps;
 mod ty;
 mod unit_hint;

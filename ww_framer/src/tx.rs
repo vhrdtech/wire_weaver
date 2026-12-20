@@ -221,18 +221,29 @@ where
                     self.took(full);
                     return Ok(true);
                 }
-                // message fits partially, change kind to Start: its head can be longer than the Full's, when the
-                // Full leaves its length out of band
-                self.wr.restore_state(at_head);
-                let start =
-                    match H::write(MessageKind::Start, user_kind, message.len(), &mut self.wr) {
+                // message fits partially, change kind to Start
+                let start = if packs::<H>() {
+                    // the length is in band, so the Start's head is as long as the Full's: it is written over the
+                    // Full's after the payload
+                    H::OutOfBand::default()
+                } else {
+                    // the Start's head can be longer than the Full's, which leaves its length out of band
+                    self.wr.restore_state(at_head);
+                    let start = match H::write(
+                        MessageKind::Start,
+                        user_kind,
+                        message.len(),
+                        &mut self.wr,
+                    ) {
                         Ok(out_of_band) => out_of_band,
                         Err(_) => {
                             self.wr.restore_state(at_gap);
                             return if at_frame_start { Err(()) } else { Ok(false) };
                         }
                     };
-                self.wr.align_byte();
+                    self.wr.align_byte();
+                    start
+                };
                 // Start extends till the end of the frame and must leave at least 1 byte for End
                 let take = self.wr.bytes_left().min(message.len().saturating_sub(1));
                 if take == 0 {
@@ -245,6 +256,12 @@ where
                     return Ok(false);
                 }
                 _ = self.wr.write_raw_slice(&message[..take]);
+                if packs::<H>() {
+                    let after_msg = self.wr.save_state();
+                    self.wr.restore_state(at_head);
+                    _ = H::write(MessageKind::Start, user_kind, message.len(), &mut self.wr);
+                    self.wr.restore_state(after_msg);
+                }
                 self.state = State::WroteN(take);
                 self.took(start);
                 Ok(false)

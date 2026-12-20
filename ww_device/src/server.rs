@@ -360,10 +360,6 @@ impl<
                             )
                             .await;
                             // TODO(SRV-44): serve waiting requests by priority, the highest first
-                            // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
-                            if crate::request_priority(request).is_urgent() {
-                                self.link.flush_now(slot);
-                            }
                         }
                         Some((slot, Received::Loopback { repeat, seq, data })) => {
                             let mut sink = Sink {
@@ -764,6 +760,7 @@ async fn process_request<
         return;
     }
     let len = reply.len();
+    // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
     let priority = crate::request_priority(request);
     if let Err(SendError::TooBig) = sink
         .send_to(

@@ -4753,6 +4753,8 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "ww_client_server",
+ "ww_hub",
+ "ww_local_socket",
  "ww_si",
 ]
 

@@ -364,3 +364,57 @@ async fn dynamic_client_commits_at_a_time() {
     })
     .await;
 }
+
+/// A hub (SRV-29) passes `Queued` and, under the same seq, the later answer to the client that asked.
+///
+/// On the real clock, for the hub's sockets are real: nothing here depends on how long a step takes.
+#[tokio::test]
+async fn through_a_hub() {
+    local(async {
+        let bench = Bench::start("staged/hub", true);
+        let dir = std::env::temp_dir().join(format!("ww-staged-hub-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hub = ww_hub::Bound::bind(ww_hub::HubConfig {
+            runtime_dir: dir.clone(),
+            idle_exit: Duration::from_secs(60),
+            linger: Duration::from_secs(30),
+            version: ww_hub::HUB_VERSION.into(),
+            sync: false,
+            sync_linger: None,
+            sync_options: wire_weaver_client::clock_sync::Options::default(),
+            state_dir: None,
+            adopt_attach: Duration::from_secs(5),
+            resolver: tests_common::resolver(),
+            captures: None,
+            saves_exit_wait: Duration::from_millis(100),
+        })
+        .unwrap()
+        .expect("no other hub in this dir");
+        let shutdown = hub.shutdown_handle();
+        let hub = tokio::spawn(hub.run());
+        let key = format!("inproc:{}", bench.device.path());
+        let socket = dir.join(ww_local_socket::files::HUB_SOCKET);
+        let socket = socket.display().to_string();
+        let client = StdClient::config(|c| c.hub_device_at(socket.clone(), key.clone()))
+            .connect()
+            .await
+            .expect("connect through the hub");
+
+        client.leg(0).write_duty(duty(30)).write().await.unwrap();
+        let mut commit = client
+            .commit_staged()
+            .at(bench.after(Duration::from_millis(200)))
+            .send()
+            .await
+            .unwrap();
+        assert!(commit.queued().await, "answered without waiting");
+        commit.done().await.unwrap();
+        assert_eq!(bench.applied.take(), ["leg[0].duty 30"]);
+
+        drop(client);
+        shutdown.shutdown();
+        hub.await.unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    })
+    .await;
+}

@@ -1597,6 +1597,41 @@ mod tests {
         p.feed_from_device(now, &Message::Data { channel: 0, bytes });
     }
 
+    /// Data1 and Data2 are not ww_client_server traffic: dropped, and Data0 keeps working.
+    #[test]
+    fn data1_and_data2_are_dropped() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        let mut connected = connect(&mut p, now);
+        assert!(connected.try_recv().unwrap().result.is_ok());
+        let (done_tx, _done_rx) = oneshot::channel();
+        p.cmd(
+            now,
+            Command::SendMessage {
+                bytes: request(&[0xAA]),
+                done_tx: Some((done_tx, Duration::from_secs(5))),
+                trace: None,
+            },
+        );
+        assert_eq!(p.take_sent().len(), 1);
+        assert_eq!(p.tx.in_flight(), 1);
+        let event = ww_client_server::Event {
+            seq: wire_weaver::shrink_wrap::UVlq32(1),
+            result: Ok(ww_client_server::EventKind::Value {
+                data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
+            }),
+        };
+        let mut buf = [0u8; 32];
+        let bytes =
+            wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&event, &mut buf).unwrap();
+        for channel in [1, 2] {
+            p.feed_from_device(now, &Message::Data { channel, bytes });
+            assert_eq!(p.tx.in_flight(), 1, "channel {channel} is not an answer");
+        }
+        reply(&mut p, now, 1, &[]);
+        assert_eq!(p.tx.in_flight(), 0, "Data0 still answers");
+    }
+
     /// A live handover's holder side (CLT-44): paused, nothing goes out and requests are held; relinked over the
     /// tunnel, a new link setup with the hub (new token) keeps the request in flight and its waiter, the connection
     /// isn't reported again, and the held request goes out with the next seq once the link is up.

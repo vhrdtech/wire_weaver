@@ -35,6 +35,7 @@
 
 ### Fixes
 
+- The host drops Data1 and Data2 messages with a rate-limited warning instead of feeding them to the `ww_client_server` dispatcher.
 - A USB path filter's bus of digits compares as a number: `ww --usb-path 3-1.2` finds a board on Linux bus `003` (STD-139).
 - A connect whose medium closes at once fails with the read error instead of never returning (CLT-30).
 - `connect()` in `HubMode::Auto` tells that the hub holds a device from its lock file, without a connection to the hub: about 11 ms less per connect through it (CLT-100).

@@ -224,16 +224,14 @@ impl PeerMeta {
     /// Longest program, user and host kept; longer ones are cut at a character boundary.
     pub const STR_LEN: usize = 24;
 
-    fn from_wire(meta: &ww_link::ClientMeta<'_>) -> Self {
-        PeerMeta {
-            program: cut(meta.program),
-            user: cut(meta.user),
-            host: cut(meta.host),
-            kind: Some(meta.kind),
-            pid: meta.pid,
-            instance_id: meta.instance_id,
-            app_version: cut(meta.app_version),
-        }
+    fn set_from_wire(&mut self, meta: &ww_link::ClientMeta<'_>) {
+        self.program = cut(meta.program);
+        self.user = cut(meta.user);
+        self.host = cut(meta.host);
+        self.kind = Some(meta.kind);
+        self.pid = meta.pid;
+        self.instance_id = meta.instance_id;
+        self.app_version = cut(meta.app_version);
     }
 }
 
@@ -341,9 +339,10 @@ impl<K> Session<K> {
         config: &LinkConfig<'_>,
         next_connection: &mut u32,
         now: Instant,
-        msg: Result<Message<'m>, ww_link::Error>,
+        kind: u8,
+        payload: &'m [u8],
     ) -> Option<Received<'m>> {
-        let msg = match msg {
+        let msg = match Message::decode(kind, payload) {
             Ok(msg) => msg,
             Err(ww_link::Error::Malformed(Kind::Hello)) => {
                 // a host from before the hello (its setup token alone) still understands this refusal
@@ -436,7 +435,11 @@ impl<K> Session<K> {
                         setup.host_user_version, setup.host_user_wire
                     );
                     self.remote_max_message_len = setup.host_max_message_len;
-                    self.peer_meta = setup.client_meta.as_ref().map(PeerMeta::from_wire);
+                    // filled in place: a `PeerMeta` built and moved in is a 136-byte copy
+                    match &setup.client_meta {
+                        Some(meta) => self.peer_meta.get_or_insert_default().set_from_wire(meta),
+                        None => self.peer_meta = None,
+                    }
                     self.peer_version = Some(PeerVersion::from_wire(
                         &setup.host_user_version,
                         setup.host_user_wire,
@@ -576,8 +579,9 @@ impl<K> Session<K> {
         match msg.encode(scratch) {
             Ok((kind, bytes)) => Some(Transmit::Message { kind, bytes }),
             Err(_) => {
+                // dropped, the next call goes on with the rest
                 error!("scratch buffer is too small for {:?}", msg.kind());
-                None
+                Some(Transmit::Flush)
             }
         }
     }
@@ -729,6 +733,13 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         LinkTable::new(self.config, self.max_message_len as usize)
     }
 
+    /// The index of the session in `slot`: 0 when the table holds one, so that a one-session firmware has no bounds
+    /// check or slot arithmetic.
+    #[inline(always)]
+    const fn idx(slot: usize) -> usize {
+        if N == 1 { 0 } else { slot }
+    }
+
     pub fn config(&self) -> &LinkConfig<'a> {
         &self.config
     }
@@ -745,11 +756,11 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// Phase of the session in `slot`: [Phase::Down] while the medium is, [Phase::Idle] for a free slot.
     pub fn phase(&self, slot: usize) -> Phase {
-        self.sessions[slot].phase
+        self.sessions[Self::idx(slot)].phase
     }
 
     pub fn is_up(&self, slot: usize) -> bool {
-        self.sessions[slot].is_up()
+        self.sessions[Self::idx(slot)].is_up()
     }
 
     /// Whether any session is up.
@@ -759,18 +770,22 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// The sender of the session in `slot`, `None` for a free slot.
     pub fn key(&self, slot: usize) -> Option<K> {
-        self.sessions[slot].key
+        self.sessions[Self::idx(slot)].key
     }
 
     /// The connection of the session in `slot`: new at every hello (from 1, [ConnectionId::LOCAL] is never given),
     /// so that what was meant for a previous session of the slot is told apart. Requests of the session carry it
     /// in their `CallContext`, their replies are sent only to it.
     pub fn connection(&self, slot: usize) -> ConnectionId {
-        self.sessions[slot].connection
+        self.sessions[Self::idx(slot)].connection
     }
 
     /// The slot of the session that is up on `connection`, `None` once it went down.
     pub fn slot_of(&self, connection: ConnectionId) -> Option<usize> {
+        if N == 1 {
+            let s = &self.sessions[0];
+            return (s.is_up() && s.connection == connection).then_some(0);
+        }
         self.sessions
             .iter()
             .position(|s| s.is_up() && s.connection == connection)
@@ -779,25 +794,25 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     /// Who the host of the session in `slot` (or, after it went down, of its last one) said it is, `None` if it
     /// sent nothing (a host built before [ww_link::ClientMeta]). Set before [LinkEvent::Up] is reported.
     pub fn peer_meta(&self, slot: usize) -> Option<&PeerMeta> {
-        self.sessions[slot].peer_meta.as_ref()
+        self.sessions[Self::idx(slot)].peer_meta.as_ref()
     }
 
     /// The user API version the host of the session in `slot` (or, after it went down, of its last one) connected
     /// with (CLT-55), `None` before the first link setup. Set before [LinkEvent::Up] is reported.
     pub fn peer_version(&self, slot: usize) -> Option<&PeerVersion> {
-        self.sessions[slot].peer_version.as_ref()
+        self.sessions[Self::idx(slot)].peer_version.as_ref()
     }
 
     /// Maximum message length the host of the session in `slot` accepts, valid while it is up.
     pub fn remote_max_message_len(&self, slot: usize) -> usize {
-        self.sessions[slot].remote_max_message_len as usize
+        self.sessions[Self::idx(slot)].remote_max_message_len as usize
     }
 
     /// The message limit of the session in `slot` while it is up: the smaller of this device's and the host's
     /// (CLT-55). Messages either way are at most this long; [Self::check_send] refuses a longer one.
     pub fn agreed_max_message_len(&self, slot: usize) -> usize {
         self.max_message_len
-            .min(self.sessions[slot].remote_max_message_len) as usize
+            .min(self.sessions[Self::idx(slot)].remote_max_message_len) as usize
     }
 
     /// Medium became usable (e.g., USB configured by the host).
@@ -840,16 +855,14 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             warn!("message received while transport is down, ignoring");
             return None;
         }
-        let msg = Message::decode(kind, payload);
-        let starts_session = match &msg {
-            Ok(Message::Hello(hello)) => hello.role == Role::Host,
-            Err(ww_link::Error::Malformed(Kind::Hello)) => true,
-            _ => false,
-        };
+        // any hello but a device's starts a session, a malformed one to be refused; told from its header alone, so
+        // that the message is decoded where it is handled and not moved there (550 bytes of flash on Cortex-M0+)
+        let starts_session =
+            kind == Kind::Hello as u8 && Hello::role_of(payload) != Some(Role::Device);
         let slot = self.slot_for(key, starts_session)?;
-        let s = &mut self.sessions[slot];
+        let s = &mut self.sessions[Self::idx(slot)];
         s.last_rx_at = Some(now);
-        s.handle(&self.config, &mut self.next_connection, now, msg)
+        s.handle(&self.config, &mut self.next_connection, now, kind, payload)
             .map(|received| (slot, received))
     }
 
@@ -880,7 +893,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             (Some(slot), _, _) | (None, Some((slot, _)), _) => slot,
             (None, None, Some((slot, _))) => {
                 warn!("every session is taken, the one heard from longest ago goes down");
-                self.sessions[slot].go_idle(DownReason::Evicted);
+                self.sessions[Self::idx(slot)].go_idle(DownReason::Evicted);
                 slot
             }
             (None, None, None) => {
@@ -888,7 +901,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 return None;
             }
         };
-        let s = &mut self.sessions[slot];
+        let s = &mut self.sessions[Self::idx(slot)];
         s.key = Some(key);
         s.pending = Pending::new();
         s.peer_meta = None;
@@ -925,11 +938,19 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     where
         'a: 's,
     {
-        let slot = self.sessions.iter().position(|s| !s.pending.is_empty())?;
-        let transmit =
-            self.sessions[slot].poll_transmit(&self.config, self.max_message_len, now, scratch);
-        // a message that didn't fit the scratch buffer is dropped, the next call goes on with the rest
-        Some((slot, transmit.unwrap_or(Transmit::Flush)))
+        // a session with something pending always has something to transmit
+        let slot = if N == 1 {
+            0
+        } else {
+            self.sessions.iter().position(|s| !s.pending.is_empty())?
+        };
+        let transmit = self.sessions[Self::idx(slot)].poll_transmit(
+            &self.config,
+            self.max_message_len,
+            now,
+            scratch,
+        )?;
+        Some((slot, transmit))
     }
 
     /// Whether [Self::poll_transmit] would return something.
@@ -950,7 +971,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// Check before writing a data message of `len` bytes into the framer for the session in `slot`.
     pub fn check_send(&self, slot: usize, len: usize) -> Result<(), SendError> {
-        if !self.sessions[slot].is_up() {
+        if !self.sessions[Self::idx(slot)].is_up() {
             return Err(SendError::NotConnected);
         }
         if len > self.agreed_max_message_len(slot) {
@@ -963,7 +984,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     /// end of the accumulation window, e.g. the reply to an urgent request (CLT-50). No-op if nothing is waiting to
     /// be flushed.
     pub fn flush_now(&mut self, slot: usize) {
-        let s = &mut self.sessions[slot];
+        let s = &mut self.sessions[Self::idx(slot)];
         if s.unflushed_since.is_some() {
             s.pending.flush = true;
         }
@@ -973,12 +994,12 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     /// deferred reply (SRV-42) or before it was switched to another session: ends the accumulation window and
     /// restarts the ping timer, as a [Transmit::Flush] does.
     pub fn on_flushed(&mut self, slot: usize, now: Instant) {
-        self.sessions[slot].on_flushed(&self.config, now);
+        self.sessions[Self::idx(slot)].on_flushed(&self.config, now);
     }
 
     /// A data message was written into the framer for the session in `slot`, starts the accumulation window.
     pub fn on_data_written(&mut self, slot: usize, now: Instant) {
-        let s = &mut self.sessions[slot];
+        let s = &mut self.sessions[Self::idx(slot)];
         if s.unflushed_since.is_none() {
             s.unflushed_since = Some(now);
         }

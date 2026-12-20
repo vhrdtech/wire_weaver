@@ -30,6 +30,10 @@
 - `udp::UdpPeers::stop_accepting`: no more hosts are handed out, and a new host ends no connection (SRV-75).
 - `Server::init`, `LinkTable::init` and `udp_server_init` build a server in place, its session table never on the stack (TR-28).
 
+### Performance
+
+- A one-session `LinkTable` skips session lookups and decodes each message in place: 1232 bytes less flash on Cortex-M0+ (TR-28).
+
 ### Fixes
 
 - A mount slot refuses a request whose seq is in flight already, so its answer reaches one caller (TR-28).

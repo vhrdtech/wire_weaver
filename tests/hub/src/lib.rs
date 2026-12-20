@@ -523,7 +523,7 @@ mod tests {
         new.cmd
             .send(Command::SendMessage {
                 bytes: unknown_kind_request(),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             })
             .await

@@ -13,6 +13,7 @@
 ### Features
 
 - A `#[chorus_bus]` root fills `ApiBundle::bus` from its `group!` and `sync!` items, checking roles have `ww_global` ids (CBUS-1).
+- Generated clients have `commit_staged()` on every level with a `#[staged]` property at or under it (API-66).
 - `StagedState` and `ww_commit` for APIs with `#[staged]` properties: a commit runs their handlers (API-66).
 - `#[staged]` on an rw or wo `property!` is read into the API model, refused elsewhere (API-66).
 - `codegen::promise_client::gen_promise_client`: the promise client of a local trait (CLT-102).

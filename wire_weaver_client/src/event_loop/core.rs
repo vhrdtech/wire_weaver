@@ -1499,7 +1499,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -1516,7 +1516,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xBB]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -1536,7 +1536,7 @@ mod tests {
             now + Duration::from_secs(2),
             Command::SendMessage {
                 bytes: request(&[0xCC]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -1559,7 +1559,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -1609,7 +1609,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(5))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(5))),
                 trace: None,
             },
         );
@@ -1646,7 +1646,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(5))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(5))),
                 trace: None,
             },
         );
@@ -1663,7 +1663,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xBB]),
-                done_tx: Some((held_tx, Duration::from_secs(5))),
+                done_tx: Some((held_tx.into(), Duration::from_secs(5))),
                 trace: None,
             },
         );
@@ -1916,7 +1916,7 @@ mod tests {
                 now,
                 Command::SendMessage {
                     bytes: request(&[0xAA]),
-                    done_tx: Some((done_tx, Duration::from_secs(1))),
+                    done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                     trace: None,
                 },
             );
@@ -1943,7 +1943,7 @@ mod tests {
                 now,
                 Command::SendMessage {
                     bytes: request(&[payload]),
-                    done_tx: Some((done_tx, Duration::from_secs(1))),
+                    done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                     trace: None,
                 },
             );
@@ -1976,7 +1976,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0; 512]), // device said 512, + 1 byte of seq
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -2099,7 +2099,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -2160,7 +2160,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );
@@ -2459,7 +2459,7 @@ mod tests {
             now,
             Command::SendMessage {
                 bytes: request(&[0xAA]),
-                done_tx: Some((done_tx, Duration::from_secs(1))),
+                done_tx: Some((done_tx.into(), Duration::from_secs(1))),
                 trace: None,
             },
         );

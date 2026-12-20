@@ -599,7 +599,7 @@ mod tests {
         let (tx, rx) = oneshot::channel();
         cmd.send(Command::SendMessage {
             bytes,
-            done_tx: Some((tx, SOON)),
+            done_tx: Some((tx.into(), SOON)),
             trace: None,
         })
         .await?;

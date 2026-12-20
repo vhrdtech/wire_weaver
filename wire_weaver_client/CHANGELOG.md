@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `done_tx` of `Command::SendMessage` and `OpenStream` takes `sender.into()` (API-66).
 - USB identity is `ww_usb_id`'s, re-exported: `DeviceInfo::usb` is an `Option<UsbDevice>` (`UsbLocation` is gone, `path()` is `usb.path`'s text), `usb_vid_pid(vid, pid)` is `usb_id(UsbId::new(vid, pid))`, `usb_port_chain(bus, ports)` is `usb_path(UsbPath)`, `follow::usb_id(vid, pids)` is `follow::usb_match(UsbMatch)`, `holder_of_usb_device` takes a `&UsbDevice` and `holders::DeviceRef::Usb` a `device` (STD-139).
 - A USB device without a serial number is keyed `usb:<vid>:<pid>@<bus>-<ports>` by the hub, the lock files and `DeviceList`, not `usb:<vid>:<pid>:` (or `::@<bus>-<ports>` in a list): two such boards no longer share one key and lock (STD-139).
 - Promises are `im_promise::Promise`s on the connection's runtime: `Commander::set_promise_runtime` sets it; `sync_poll` and `PromiseState` are gone (CLT-101).
@@ -26,6 +27,8 @@
 
 ### Added
 
+- `Commander::prepare_commit` and `DynResource::commit` apply staged properties; `PreparedWrite::send` returns a `PendingWrite` (API-66).
+- `.at(t)` on calls, reads, writes and `Commander` runs them at a shared time; `queued()` says whether one waits (API-66).
 - A queued timed request keeps its answer open: the timeout runs from the time it runs at (API-66).
 - Reads and property writes as promises are tried again after a timeout or a busy device; `*_promise_as(spec)` sets retry, timeout and backoff (CLT-101).
 - `Introspect::download_promise` reports the bytes received as its progress (CLT-101).

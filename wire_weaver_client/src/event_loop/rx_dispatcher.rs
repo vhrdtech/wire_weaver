@@ -19,8 +19,50 @@ use ww_client_server::ResourceIndex;
 use ww_client_server::stream::StreamCodec;
 use ww_client_server::{ErrorKind, EventKind, PathKindOwned, RequestKindOwned};
 
-pub(crate) type ResponseSender = oneshot::Sender<Result<Vec<u8>, Error>>;
 pub(crate) type ResponseReceiver = oneshot::Receiver<Result<Vec<u8>, Error>>;
+
+/// Who waits for a request's answer, made `from` the oneshot sender of it.
+// `pub` as `Command`'s fields are, not exported: `.into()` makes one
+#[derive(Debug)]
+pub struct ResponseSender {
+    done: oneshot::Sender<Result<Vec<u8>, Error>>,
+    /// Told when the device keeps a timed request until its time (API-66), dropped with the answer otherwise.
+    queued: Option<oneshot::Sender<()>>,
+}
+
+impl ResponseSender {
+    /// The answer goes to the first receiver, that the request waits for its time to the second.
+    pub(crate) fn with_queued() -> (Self, ResponseReceiver, oneshot::Receiver<()>) {
+        let (done, done_rx) = oneshot::channel();
+        let (queued, queued_rx) = oneshot::channel();
+        let sender = ResponseSender {
+            done,
+            queued: Some(queued),
+        };
+        (sender, done_rx, queued_rx)
+    }
+
+    pub(crate) fn send(self, answer: Result<Vec<u8>, Error>) -> Result<(), Result<Vec<u8>, Error>> {
+        self.done.send(answer)
+    }
+
+    fn is_closed(&self) -> bool {
+        self.done.is_closed()
+    }
+
+    fn queued(&mut self) {
+        if let Some(queued) = self.queued.take() {
+            // nobody asked whether the request waits
+            _ = queued.send(());
+        }
+    }
+}
+
+impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
+    fn from(done: oneshot::Sender<Result<Vec<u8>, Error>>) -> Self {
+        ResponseSender { done, queued: None }
+    }
+}
 
 pub(crate) type StreamUpdateSender = EventSender;
 pub(crate) type StreamUpdateReceiver = EventReceiver;
@@ -820,9 +862,12 @@ impl RxDispatcher {
 
     /// The device runs the request with `seq` after `wait` (API-66): its timeout runs from then.
     fn request_queued(&mut self, seq: SeqTy, wait: Duration) {
-        if let Some((_, prune_at, release_at)) = self.response_map.get_mut(&seq) {
+        if let Some((done_tx, prune_at, release_at)) = self.response_map.get_mut(&seq) {
             *prune_at += wait;
             *release_at += wait;
+            if let Some(done_tx) = &mut done_tx.0 {
+                done_tx.queued();
+            }
         } else if let Some(release_at) = self.timed_out.get_mut(&seq) {
             *release_at += wait;
         } else {

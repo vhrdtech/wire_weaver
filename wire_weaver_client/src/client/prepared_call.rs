@@ -1,5 +1,6 @@
 use crate::Promise;
 use crate::client::multi::CallPath;
+use crate::client::pending::QueuedAnswer;
 use crate::error_list::{self, ErrorList};
 use crate::event_loop::commander::TransportCommander;
 use crate::{CallError, DecodeReply, Error, OutcomeError};
@@ -10,6 +11,7 @@ use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_si::origins::UnixMicros;
 
 /// Self-contained struct containing all necessary information needed to perform a call:
 /// * TX ends towards transport and dispatcher event loops
@@ -79,6 +81,14 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
     /// [Self::priority] at [Priority::URGENT](crate::Priority::URGENT): sent and answered at once.
     pub fn urgent(self) -> Self {
         self.priority(crate::Priority::URGENT)
+    }
+
+    /// Run the request on the device at the shared time `t` (API-66) instead of when it arrives: a device whose
+    /// clock isn't locked to the shared one refuses it with `ClockNotLocked`, a time that passed already runs it at
+    /// once. The answer comes when it ran, the timeout runs from then.
+    pub fn at(mut self, t: UnixMicros<u64>) -> Self {
+        self.transport_cmd_tx.at = Some(t);
+        self
     }
 
     /// Use a provided timeout instead of the default one propagated from CommandSender.
@@ -183,7 +193,7 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
         let sent = async {
             self.postpone_err?;
             self.transport_cmd_tx
-                .send_request(
+                .send_request_pending(
                     self.path_kind,
                     RequestKindOwned::Call {
                         args: TailBytesOwned(self.args),
@@ -192,9 +202,10 @@ impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PreparedCall<T, E> {
                 )
                 .await
         };
-        let done_rx = sent.await.map_err(|e| E::from_client(e, resource))?;
+        let (done_rx, queued) = sent.await.map_err(|e| E::from_client(e, resource))?;
         Ok(PendingCall {
             done_rx,
+            queued,
             resource,
             error_list,
             _phantom: PhantomData,
@@ -363,12 +374,19 @@ pub(crate) fn check_error_list<T, E: OutcomeError>(
 #[must_use = "the reply is lost unless awaited with reply()"]
 pub struct PendingCall<T, E = Error> {
     done_rx: crate::event_loop::rx_dispatcher::ResponseReceiver,
+    queued: QueuedAnswer,
     resource: &'static str,
     error_list: Option<ErrorList<E>>,
     _phantom: PhantomData<T>,
 }
 
 impl<T: DeserializeShrinkWrapOwned, E: DecodeReply<T>> PendingCall<T, E> {
+    /// Wait until the device keeps a call sent with [PreparedCall::at] until its time. `false`: it has its reply
+    /// already, refused or run at once.
+    pub async fn queued(&mut self) -> bool {
+        self.queued.wait().await
+    }
+
     /// Await the reply (or the timeout given when the call was prepared).
     pub async fn reply(self) -> Result<T, E> {
         let resource = self.resource;

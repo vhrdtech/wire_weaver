@@ -172,6 +172,7 @@ impl Parts {
         let mut path = self.slot.clone();
         path.push(ResourceIndex::new(UNib32(PRESENCE)));
         self.link
+            .untimed()
             .prepare_read(as_ref(&PathKindOwned::Absolute { path }))
     }
 

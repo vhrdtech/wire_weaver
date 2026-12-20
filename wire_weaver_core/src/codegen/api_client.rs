@@ -487,15 +487,7 @@ fn level_methods(
 ) -> TokenStream {
     let (api_bundle, model, path_mode) = (ctx.api_bundle, ctx.model, ctx.path_mode);
     // the level's own path, for observing it
-    let level_chain = observable.then(|| {
-        if index_chain.is_empty() {
-            quote! { let index_chain: [ResourceIndex; 0] = []; }
-        } else if index_chain.is_dynamic() {
-            quote! { let index_chain = self.index_chain.clone(); }
-        } else {
-            quote! { let index_chain = self.index_chain; }
-        }
-    });
+    let level_chain = observable.then(|| level_chain(index_chain));
     let handlers = api_level.items.iter().map(|item| {
         level_method(
             ctx,
@@ -516,9 +508,53 @@ fn level_methods(
             &path_kind(path_mode, gid_paths),
         )
     });
+    let commit_fn =
+        reaches_staged(api_bundle, api_level).then(|| commit_fn(index_chain, path_mode, gid_paths));
     quote! {
         #(#handlers)*
         #observe_fn
+        #commit_fn
+    }
+}
+
+/// Whether a commit at `level` can reach a `#[staged]` property (API-66).
+fn reaches_staged(api_bundle: &CodegenBundle, level: &ApiLevelOwned) -> bool {
+    level.items.iter().any(|item| {
+        item.is_staged()
+            || matches!(item.kind, ApiItemKindOwned::Trait { .. })
+                && item
+                    .get_as_level(api_bundle)
+                    .is_ok_and(|level| reaches_staged(api_bundle, level))
+    })
+}
+
+/// `commit_staged()` of a level: applies what was staged at and under it.
+fn commit_fn(
+    index_chain: IndexChain,
+    path_mode: ClientPathMode,
+    gid_paths: &GidPaths,
+) -> TokenStream {
+    let chain = level_chain(index_chain);
+    let path_kind = path_kind(path_mode, gid_paths);
+    quote! {
+        /// Commit: the device applies the `#[staged]` properties written here and in the levels below since the last
+        /// commit, in the order they are declared.
+        pub fn commit_staged(&self) -> wire_weaver_client::PreparedCommit {
+            #chain
+            let path_kind = #path_kind;
+            self.cmd.prepare_commit(path_kind)
+        }
+    }
+}
+
+/// `index_chain` as the path of a level itself, not of one of its items.
+fn level_chain(index_chain: IndexChain) -> TokenStream {
+    if index_chain.is_empty() {
+        quote! { let index_chain: [ResourceIndex; 0] = []; }
+    } else if index_chain.is_dynamic() {
+        quote! { let index_chain = self.index_chain.clone(); }
+    } else {
+        quote! { let index_chain = self.index_chain; }
     }
 }
 

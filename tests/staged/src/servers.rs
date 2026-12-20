@@ -138,7 +138,11 @@ macro_rules! state {
             pub ramp: Fixed<Second, Milli, u16>,
             pub leg_duty: [Duty; LEGS as usize],
             pub fan_duty: Duty,
-            $(pub $label: String,)?
+            $(
+                pub $label: String,
+                /// With one, the link keeps timed requests.
+                pub clock: Option<tests_common::SharedClock>,
+            )?
         }
 
         impl Server {
@@ -152,7 +156,7 @@ macro_rules! state {
                     ramp: Fixed::new(0),
                     leg_duty: [OFF; LEGS as usize],
                     fan_duty: OFF,
-                    $($label: String::new(),)?
+                    $($label: String::new(), clock: None,)?
                 }
             }
         }
@@ -225,6 +229,7 @@ pub mod hosted {
             staged_api :: Staged for super::Server,
             server = true, no_alloc = false, use_async = true,
             property_model = "ramp=value_on_changed, duty=value_on_changed, label=value_on_changed, _=get_set",
+            multi_req = true,
         );
     }
 
@@ -240,6 +245,10 @@ pub mod hosted {
         ) -> Result<&'a [u8], ShrinkWrapError> {
             self.process_request_bytes(bytes, scratch, out, medium)
                 .await
+        }
+
+        fn shared_clock(&self) -> Option<tests_common::SharedClock> {
+            self.clock.clone()
         }
     }
 }

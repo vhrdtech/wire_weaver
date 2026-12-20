@@ -31,9 +31,11 @@ impl Applied {
 /// The handlers both servers have; `$maybe_async` is `async` for the one that awaits.
 macro_rules! handlers {
     ($out:ident $(, $maybe_async:ident)?) => {
+// --8<-- [start:state]
         fn staged_state(&mut self) -> &mut api_impl::StagedState {
             &mut self.staged
         }
+// --8<-- [end:state]
 
         fn valid_indices_root_delay(&mut self) -> ValidIndices<'_> {
             ValidIndices::range_u32(0..self.legs)
@@ -180,6 +182,7 @@ pub mod blocking {
         fn changed_fan_duty(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {}
     }
 
+    // --8<-- [start:codegen]
     pub mod api_impl {
         wire_weaver::ww_codegen!(
             staged_api :: Staged for super::Server,
@@ -190,6 +193,7 @@ pub mod blocking {
             multi_req = true,
         );
     }
+    // --8<-- [end:codegen]
 
     impl TestProcessEvents for Server {
         type Medium = ();

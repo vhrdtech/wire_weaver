@@ -10,6 +10,7 @@ use ww_si::{Fixed, Range};
 /// A leg's duty cycle.
 pub type Duty = Fixed<Ratio, Centi, u8, Range<0, 100>>;
 
+// --8<-- [start:api]
 #[ww_api_root]
 #[effect(edit)]
 trait Staged {
@@ -47,6 +48,7 @@ trait Leg {
 trait Fan {
     property!(rw duty: Duty);
 }
+// --8<-- [end:api]
 
 /// Why a limit was refused at the commit.
 #[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Eq, Clone, Copy), ww_repr = u4)]

@@ -175,6 +175,7 @@ nav = [
                     "std_library/errors_lists.md",
                     "api/multi_requests.md",
                     { "Chorus: one request to many nodes" = "api/chorus.md" },
+                    "advanced/staged.md",
                     { "Effects and the API model" = "api/metadata.md" },
                     "api/claims.md",
                     "api/tracks.md",

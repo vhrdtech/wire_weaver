@@ -380,6 +380,7 @@ book-budgets:
     just detail-budget > docs/generated/measured/detail.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
     just units-budget > docs/generated/measured/units_fw_z.txt
     just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
     just units-elf > docs/generated/measured/units_elf.txt

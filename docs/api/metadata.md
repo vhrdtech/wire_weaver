@@ -8,7 +8,7 @@ An [[effect]] says what using a [[method]], a writable [[property]] or a [[sink]
 
 [[Effects]], [claims, pins and labels](claims.md) and [[tracks]] ([Tracks](tracks.md)) are typed attributes next to the items. The macros check them when they load the API, so a typo is a compile error of the [[API crate]]. The device carries them in its [[introspection]] data as data, not as doc text, so the hub, `ww` and GUIs read them without parsing prose.
 
-Nothing changes on the device: the [[server]] code stays the same. Adding, changing or removing any of these attributes is wire compatible. Only the introspection data and with it the API hash change, as for a doc comment. `ww api check` reports them as compatible changes.
+Nothing changes on the device: the [[server]] code stays the same. Adding, changing or removing any of these attributes is wire compatible. Only the introspection data and with it the API hash change, as for a doc comment. `ww api check` reports them as compatible changes. `#[staged]`, also stored there, is the exception: it changes when a write takes effect, so the server and the client change with it ([Staged and timed writes](../advanced/staged.md)).
 
 ## `#[effect(..)]`: what an item does
 
@@ -95,6 +95,8 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
 
 - `ApiItemOwned::claim_mode(&bundle)` answers how a `ww_impl!` can be claimed: its own `#[claim]`, else its trait's.
 - `ApiItemOwned::label(index)` gives its [[label]], and `ApiItemOwned::effects()` its effects.
+- `staged: bool` marks a `#[staged]` property, whose write waits for a commit
+  ([Staged and timed writes](../advanced/staged.md)). Unlike the attributes above, a client must know it.
 - `Track` is a `TrackLayout`, the `dims` names and `flags`. The codegen stores on each [[stream]] its own or its
   trait's, and nothing on a stream without either (model format 0.6.0).
 

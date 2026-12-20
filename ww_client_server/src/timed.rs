@@ -87,7 +87,7 @@ pub enum Refusal {
     QueueFull,
     /// Longer than a slot.
     TooLong,
-    /// A timed request in a timed request, a kind this build doesn't know, or one that doesn't decode.
+    /// Of a kind that can't wait (only calls, reads, writes and commits do), or one that doesn't decode.
     Kind,
 }
 
@@ -317,9 +317,8 @@ fn time_start(request: &[u8], kind: &RefBox<'_, RequestKind<'_>>) -> Option<usiz
         return None;
     };
     let mut rd = *buf;
-    match RequestKind::des_shrink_wrap(&mut rd).ok()? {
-        RequestKind::At { .. } | RequestKind::Unknown(_) => return None,
-        _ => {}
+    if !RequestKind::des_shrink_wrap(&mut rd).ok()?.can_wait() {
+        return None;
     }
     let kind_start = buf.cursors_in(request)?.front_bit / 8;
     kind_start.checked_sub(T_LEN)
@@ -482,6 +481,11 @@ mod tests {
             kind: RefBox::new(&read),
         };
         assert_eq!(refusal(&at(1, 100, &nested)), Refusal::Kind);
+        // whoever forwards it keeps account of these by their kind, which a timed request hides
+        assert_eq!(
+            refusal(&at(1, 100, &RequestKind::Introspect)),
+            Refusal::Kind
+        );
         assert!(queue.is_empty());
     }
 
@@ -516,6 +520,10 @@ mod tests {
         assert!(matches!(kind(&at(1, 0, &write)), Owned::Write { .. }));
         assert!(matches!(
             kind(&at(1, 1, &write)),
+            Owned::Unknown(AT_DISCRIMINANT)
+        ));
+        assert!(matches!(
+            kind(&at(1, 0, &RequestKind::Introspect)),
             Owned::Unknown(AT_DISCRIMINANT)
         ));
     }

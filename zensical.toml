@@ -284,7 +284,8 @@ nav = [
                     "std_library/ww_date_time.md",
                     "std_library/date_time_sizes.md",
                     "std_library/ww_version.md",
-                    "std_library/version_on_the_wire.md"
+                    "std_library/version_on_the_wire.md",
+                    "std_library/ww_usb_id.md"
                 ]
             },
             { "Evolution in depth" = [

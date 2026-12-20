@@ -284,7 +284,7 @@ fn connect(
     }
     if !without_usb {
         if let Some((vid, pid)) = vid_pid {
-            config = config.usb_vid_pid(vid, pid);
+            config = config.usb_id(wire_weaver_client::UsbId::new(vid, pid));
         }
         if let Some(s) = serial {
             config = config.serial_eq(s);

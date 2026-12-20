@@ -16,7 +16,7 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use wire_weaver_client::{ClientConfig, DynClient};
+use wire_weaver_client::{ClientConfig, DynClient, UsbId};
 use wire_weaver_client_benchmarks::{sim, step_times, table};
 
 /// Times the steps of a connect to blinky devices, in-process or on USB, cold and warm.
@@ -199,8 +199,10 @@ fn config(args: &Args, n: usize, c: ClientConfig) -> ClientConfig {
     match args.transport {
         Transport::InProcess => c.no_ww_usb().in_process_path(path(n)),
         Transport::Usb => match &args.serial {
-            Some(serial) => c.usb_vid_pid(0xc0de, 0xcafe).serial_eq(serial.clone()),
-            None => c.usb_vid_pid(0xc0de, 0xcafe),
+            Some(serial) => c
+                .usb_id(UsbId::new(0xc0de, 0xcafe))
+                .serial_eq(serial.clone()),
+            None => c.usb_id(UsbId::new(0xc0de, 0xcafe)),
         },
     }
 }

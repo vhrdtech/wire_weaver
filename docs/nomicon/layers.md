@@ -19,7 +19,7 @@ The stack has eight numbered layers:
 |-------|------------------|--------------------------------------------------------------------------------|------------|
 | 0     | Wire format      | `shrink_wrap` and its derive macro                                             | [shrink_wrap](https://github.com/romixlab/shrink_wrap) |
 | 1     | Units            | `exact_units`: units, `Fixed`, points, indices                                 | [exact_units](https://github.com/romixlab/exact_units) |
-| 2     | Base types       | `ww_si`, `ww_numeric`, `ww_version`, `ww_global`, `ww_error`, `ww_date_time`, `ww_keyed`, `ww_crc` | [ww_base](https://github.com/vhrdtech/ww_base) |
+| 2     | Base types       | `ww_si`, `ww_numeric`, `ww_version`, `ww_global`, `ww_error`, `ww_date_time`, `ww_keyed`, `ww_usb_id`, `ww_crc` | [ww_base](https://github.com/vhrdtech/ww_base) |
 | 3     | Storage          | the tape format: `ww_tape` and its codecs                                      | [ww_tape](https://github.com/vhrdtech/ww_tape) |
 | 4     | API description  | the API model, the derive and codegen macros, snapshots, the evolution checker | this repository |
 | 5     | Runtime and host | servers, clients, links, transports, the hub, Python, tests and examples       | this repository |

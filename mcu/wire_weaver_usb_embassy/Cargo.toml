@@ -20,6 +20,7 @@ embassy-time = "0.5"
 defmt = "1.0"
 wire_weaver = { workspace = true, default-features = false }
 ww_device = { workspace = true, features = ["defmt", "embassy-time"] }
+ww_usb_id.workspace = true
 
 [lints]
 workspace = true

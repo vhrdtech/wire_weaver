@@ -7,7 +7,7 @@
 //! `ww_link`'s link setup payloads (`DeviceInfo`, `LinkSetup`, ...) are on its wire line, whose line is the link
 //! generation of the frozen hello (EVO-71), so a break there asks for `w2.0` and the hello follows. Consecutive saved
 //! versions of every crate are checked too. The ww_base crates (`ww_global`, `ww_si`, `ww_numeric`, `ww_version`,
-//! `ww_error`, `ww_date_time`, `ww_keyed`) are checked from the checkout `Cargo.lock` pins: ww_base has no
+//! `ww_error`, `ww_date_time`, `ww_keyed`, `ww_usb_id`) are checked from the checkout `Cargo.lock` pins: ww_base has no
 //! `wire_weaver_evolution` (its layer is below it), so this crate keeps checking them. The standard library's crates
 //! are checked in the ww_stdlib repository.
 
@@ -48,13 +48,14 @@ fn check_base(name: &str) {
 }
 
 /// The ww_base crates with API snapshots.
-const BASE_CRATES: [&str; 7] = [
+const BASE_CRATES: [&str; 8] = [
     "ww_date_time",
     "ww_error",
     "ww_global",
     "ww_keyed",
     "ww_numeric",
     "ww_si",
+    "ww_usb_id",
     "ww_version",
 ];
 
@@ -178,6 +179,11 @@ fn ww_si() {
 #[test]
 fn ww_timebase() {
     check_at(Path::new("ww_timebase"));
+}
+
+#[test]
+fn ww_usb_id() {
+    check_base("ww_usb_id");
 }
 
 #[test]

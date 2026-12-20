@@ -2,7 +2,7 @@
 //! `stm32h725ig-wasm-slot`) over USB, and of the modules its slots serve (`wasm_module_api`,
 //! `wasm_module_api_evolved`) through a view of a slot. `tests/b135b.rs` runs it against the board.
 pub use wire_weaver_client::ClientConfig;
-use wire_weaver_client::{Commander, WwClient};
+use wire_weaver_client::{Commander, UsbId, WwClient};
 
 /// The firmware's own API.
 pub struct WasmSlot {
@@ -11,7 +11,7 @@ pub struct WasmSlot {
 
 impl WwClient for WasmSlot {
     fn default_config() -> ClientConfig {
-        ClientConfig::new().usb_vid_pid(0xc0de, 0xcafe)
+        ClientConfig::new().usb_id(UsbId::new(0xc0de, 0xcafe))
     }
 
     fn try_from_cmd(cmd: Commander) -> Result<Self, wire_weaver_client::Error> {

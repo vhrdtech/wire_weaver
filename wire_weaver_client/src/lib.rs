@@ -85,7 +85,7 @@ pub use client_meta::{ClientKind, ClientMeta};
 pub use config::{ClientApi, ClientConfig, ClientLine, DEFAULT_HUB_GIVE_UP, UrlSource};
 pub use connection_event::{ConnectionEvent, ConnectionState, GapReason, RetryNow, Route};
 pub use detail::{CommonReply, DetailRenderer, DetailValue};
-pub use device_info::{ApiInfo, DeviceApiInfo, DeviceInfo, MessageLimit, UsbLocation};
+pub use device_info::{ApiInfo, DeviceApiInfo, DeviceInfo, MessageLimit};
 pub use device_move::MoveError;
 pub use event_loop::commander::Commander;
 pub use keep_trying::{Backoff, KeepTrying};
@@ -93,6 +93,7 @@ pub use selection::choice_lines;
 pub use totals::TotalsSender;
 pub use wire_weaver::Priority;
 pub use ww_stream::StreamCursor;
+pub use ww_usb_id::{UsbDevice, UsbId, UsbIdentity, UsbMatch, UsbPath, UsbSerial};
 
 #[cfg(any(
     feature = "usb",

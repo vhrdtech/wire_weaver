@@ -13,7 +13,7 @@ Read `docs/index.md` first, then `docs/serdes/shrink_wrap.md` and `wire_format.m
 `derive_reference.md`, `size_assumptions.md` and `layouts.md` (read before touching any type definition),
 `docs/serdes/showcase.md` (byte-verified tricks), `docs/api/overview.md`, `docs/advanced/generic_types.md`, and
 `docs/basic/changing_your_api.md`, `docs/evolution/versions.md`, `rules.md`, `rules_api.md` and `rules_settings.md`. The SerDes pages but the conformance ones live in the
-shrink_wrap repository, the pages of `ww_si`, `ww_numeric`, `ww_version`, `ww_error`, `ww_date_time` and the units in
+shrink_wrap repository, the pages of `ww_si`, `ww_numeric`, `ww_version`, `ww_error`, `ww_date_time`, `ww_usb_id` and the units in
 the ww_base repository, the standard library's API pages in the ww_stdlib repository: `just book-assemble` copies
 them into `docs/serdes/` and `docs/std_library/` (git-ignored) from the checkouts `Cargo.lock` pins, and
 ww_stdlib's from its `main` branch (`book_sources.toml`, `ww_book`). Tapes and logring have books of their own in
@@ -93,7 +93,7 @@ must land on its remote's default branch before `Cargo.lock` can name it). `ww_s
 writes `ww_si::..` and turns on the unit groups it needs as `ww_si` features (`time`, `electrical`, `counting`, ...).
 `shrink_wrap` and `shrink_wrap_derive` come the same way from their own repository (romixlab/shrink_wrap), with its
 size bench and fuzz targets; `cargo update -p shrink_wrap` moves them. The base crates (`ww_si`, `ww_numeric`,
-`ww_version`, `ww_global`, `ww_error`, `ww_date_time`, `ww_keyed`, `ww_crc`) come from vhrdtech/ww_base, with their
+`ww_version`, `ww_global`, `ww_error`, `ww_date_time`, `ww_keyed`, `ww_usb_id`, `ww_crc`) come from vhrdtech/ww_base, with their
 tests, feature-set checks and `api_snapshots/`; `cargo update -p ww_si` moves them, and `tests/stdlib_evolution`
 checks their snapshots in the checkout `Cargo.lock` pins. The standard library's crates (`ww_gpio`, `ww_dfu`, ...,
 `ww_bus_slave`, `ww_std_cli`) live in vhrdtech/ww_stdlib, which builds on this repository; nothing here depends on

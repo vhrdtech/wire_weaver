@@ -9,7 +9,7 @@
 //! WebSocket address instead of USB (CLT-85) the same way: no USB filters, `api` checked once connected.
 
 use crate::complete;
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, ValueHint};
 use clap_complete::{ArgValueCandidates, ArgValueCompleter};
@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use wire_weaver_client::ClientConfig;
+use wire_weaver_client::{ClientConfig, UsbId};
 
 pub const CONFIG_FILE: &str = "ww.toml";
 /// Table in ww.toml holding device selection settings.
@@ -537,7 +537,7 @@ pub fn elf_path(s: &Setting) -> PathBuf {
 /// `--probe`: a serial number or its part, VID:PID, or VID:PID:SERIAL.
 #[derive(Debug, PartialEq)]
 struct ProbeFilter {
-    vid_pid: Option<(u16, u16)>,
+    vid_pid: Option<UsbId>,
     serial: Option<String>,
 }
 
@@ -550,11 +550,11 @@ impl ProbeFilter {
                 serial: Some(serial.to_string()),
             },
             [vid, pid] => ProbeFilter {
-                vid_pid: Some(parse_vid_pid(&format!("{vid}:{pid}"))?),
+                vid_pid: Some(format!("{vid}:{pid}").parse()?),
                 serial: None,
             },
             [vid, pid, serial] => ProbeFilter {
-                vid_pid: Some(parse_vid_pid(&format!("{vid}:{pid}"))?),
+                vid_pid: Some(format!("{vid}:{pid}").parse()?),
                 serial: Some(serial.to_string()),
             },
             _ => unreachable!("splitn gives one to three parts"),
@@ -562,7 +562,7 @@ impl ProbeFilter {
     }
 
     fn matches(&self, p: &wire_weaver_client::ProbeInfo) -> bool {
-        let vid_pid_ok = self.vid_pid.is_none_or(|v| v == (p.vid, p.pid));
+        let vid_pid_ok = self.vid_pid.is_none_or(|v| v == UsbId::new(p.vid, p.pid));
         let serial_ok = self.serial.as_ref().is_none_or(|s| {
             p.serial
                 .as_ref()
@@ -573,8 +573,8 @@ impl ProbeFilter {
 
     /// Filters after [ClientConfig::rtt] pick the probe.
     fn apply(self, mut config: ClientConfig) -> ClientConfig {
-        if let Some((vid, pid)) = self.vid_pid {
-            config = config.usb_vid_pid(vid, pid);
+        if let Some(id) = self.vid_pid {
+            config = config.usb_id(id);
         }
         if let Some(serial) = self.serial {
             config = config.serial_contains(serial);
@@ -623,14 +623,8 @@ fn apply(config: ClientConfig, key: &str, value: &str) -> Result<ClientConfig> {
             let (gid, req) = parse_api(value)?;
             config.implements_api(gid, req)
         }
-        "vid_pid" => {
-            let (vid, pid) = parse_vid_pid(value)?;
-            config.usb_vid_pid(vid, pid)
-        }
-        "usb_path" => {
-            let (bus_id, port_chain) = parse_usb_path(value)?;
-            config.usb_port_chain(bus_id, port_chain)
-        }
+        "vid_pid" => config.usb_id(value.parse()?),
+        "usb_path" => config.usb_path(value.parse()?),
         "timeout_ms" => config.default_timeout(Duration::from_millis(value.parse()?)),
         "link_setup_timeout_ms" => config.link_setup_timeout(Duration::from_millis(
             value.parse::<std::num::NonZeroU64>()?.get(),
@@ -647,25 +641,6 @@ pub fn parse_api(s: &str) -> Result<(String, VersionReq)> {
         )),
         None => Ok((s.to_string(), VersionReq::STAR)),
     }
-}
-
-fn parse_vid_pid(s: &str) -> Result<(u16, u16)> {
-    let (vid, pid) = s
-        .split_once(':')
-        .ok_or(anyhow!("expected VID:PID in hex, e.g. c0de:cafe"))?;
-    let hex = |n: &str| u16::from_str_radix(n.trim_start_matches("0x"), 16);
-    Ok((hex(vid)?, hex(pid)?))
-}
-
-fn parse_usb_path(s: &str) -> Result<(String, Vec<u8>)> {
-    let (bus_id, ports) = s
-        .split_once('-')
-        .ok_or(anyhow!("expected BUS-PORTS, e.g. 3-1.2"))?;
-    let port_chain = ports
-        .split('.')
-        .map(|p| p.parse::<u8>())
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((bus_id.to_string(), port_chain))
 }
 
 /// Look for ww.toml in the current directory and its parents.
@@ -794,14 +769,14 @@ mod tests {
         assert_eq!(
             parse("0483:374b"),
             ProbeFilter {
-                vid_pid: Some((0x0483, 0x374b)),
+                vid_pid: Some(UsbId::new(0x0483, 0x374b)),
                 serial: None
             }
         );
         assert_eq!(
             parse("0483:374b:066DFF"),
             ProbeFilter {
-                vid_pid: Some((0x0483, 0x374b)),
+                vid_pid: Some(UsbId::new(0x0483, 0x374b)),
                 serial: Some("066DFF".into())
             }
         );
@@ -817,6 +792,67 @@ mod tests {
         assert!(parse("0483:374b").matches(&stlink));
         assert!(!parse("0483:374e").matches(&stlink));
         assert!(!parse("0483:374b:1234").matches(&stlink));
+    }
+
+    /// `--usb-path 3-1.2` finds a board on Linux bus `003`, as nusb names it; a Windows location path compares
+    /// exactly.
+    #[test]
+    fn usb_path_bus_of_digits_compares_as_a_number() {
+        let board = |bus: &str| wire_weaver_client::DeviceInfo {
+            location: String::new(),
+            manufacturer: String::new(),
+            product: String::new(),
+            serials: vec![],
+            user_label: String::new(),
+            api: None,
+            usb: Some(wire_weaver_client::UsbDevice {
+                id: UsbId::new(0xc0de, 0xcafe),
+                serial: None,
+                path: wire_weaver_client::UsbPath::new(bus, &[1, 2]).ok(),
+            }),
+        };
+        let finds = |flag: &str, bus: &str| {
+            client_config(&[setting("usb_path", flag, Source::Flag)])
+                .unwrap()
+                .matches(&board(bus))
+        };
+        assert!(finds("3-1.2", "003"));
+        assert!(finds("003-1.2", "3"));
+        assert!(finds("0-1.2", "000"));
+        assert!(!finds("3-1.2", "033"));
+        assert!(!finds("3-1.3", "003"));
+        let windows = "PCIROOT(0)#PCI(0103)#PCI(0000)#USBROOT(0)";
+        assert!(finds(&format!("{windows}-1.2"), windows));
+        assert!(!finds(
+            &format!("{windows}-1.2"),
+            "PCIROOT(0)#PCI(0103)#PCI(0000)#USBROOT(1)"
+        ));
+        assert!(!finds(
+            "pciroot(0)#pci(0103)#pci(0000)#usbroot(0)-1.2",
+            windows
+        ));
+    }
+
+    /// `--vid-pid` and `--usb-path` read `ww_usb_id`'s text; a wrong value says the form it wants.
+    #[test]
+    fn usb_flags_take_ww_usb_id_text() {
+        let config = |key, value| client_config(&[setting(key, value, Source::Flag)]);
+        let id = format!("{:?}", config("vid_pid", "0xC0DE:cafe").unwrap());
+        assert!(
+            id.contains("UsbId(UsbId { vid: 49374, pid: 51966 })"),
+            "{id}"
+        );
+        let path = format!("{:?}", config("usb_path", "003-1.2").unwrap());
+        assert!(path.contains("UsbPath("), "{path}");
+        for (key, value, wants) in [
+            ("vid_pid", "c0de", "VID:PID"),
+            ("vid_pid", "c0de:cafe0", "VID:PID"),
+            ("usb_path", "3", "BUS-PORTS"),
+            ("usb_path", "3-1.256", "port chain"),
+        ] {
+            let e = format!("{:#}", config(key, value).unwrap_err());
+            assert!(e.contains(wants), "{key} {value}: {e}");
+        }
     }
 
     #[test]
@@ -851,8 +887,8 @@ mod tests {
         };
         assert!(at("ImplementsApi") < at("Rtt {"));
         assert!(at("speed_hz: Some(4000000)") > at("Rtt {"));
-        assert!(at("UsbVidPid") > at("Rtt {"));
-        assert!(at("SerialContains") > at("UsbVidPid"));
+        assert!(at("UsbId") > at("Rtt {"));
+        assert!(at("SerialContains") > at("UsbId"));
         assert!(at("Elf(\"fw.elf\")") > at("SerialContains"));
         assert!(!config.contains("Usb,") && !config.contains("Usb]"));
 

@@ -101,6 +101,7 @@ ww_snapshots.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 ww_tap = { workspace = true, features = ["std"] }
 ww_timebase = { workspace = true, features = ["std"], optional = true }
+ww_usb_id = { workspace = true, features = ["std"] }
 ww_version = { workspace = true, features = ["std"] }
 
 [dev-dependencies]

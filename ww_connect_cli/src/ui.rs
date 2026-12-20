@@ -178,7 +178,7 @@ fn phase_line(span: &str, time: Duration) -> Option<String> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use wire_weaver_client::UsbLocation;
+    use wire_weaver_client::{UsbDevice, UsbId, UsbPath};
 
     fn device(serial: &str, port: u8) -> DeviceInfo {
         DeviceInfo {
@@ -188,11 +188,10 @@ mod tests {
             serials: vec![serial.into()],
             user_label: String::new(),
             api: None,
-            usb: Some(UsbLocation {
-                bus_id: "3".into(),
-                port_chain: vec![port],
-                vid: 0xc0de,
-                pid: 0xcafe,
+            usb: Some(UsbDevice {
+                id: UsbId::new(0xc0de, 0xcafe),
+                serial: serial.parse().ok(),
+                path: UsbPath::new("3", &[port]).ok(),
             }),
         }
     }

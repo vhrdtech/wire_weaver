@@ -203,11 +203,13 @@ fn with_claim_hint(e: probe_rs::probe::DebugProbeError, info: &DebugProbeInfo) -
     );
     let who = maybe_busy
         .then(|| {
-            crate::holders::holder_of_usb_device(
-                info.vendor_id,
-                info.product_id,
-                info.serial_number.as_deref(),
-            )
+            let mut device =
+                ww_usb_id::UsbDevice::new(ww_usb_id::UsbId::new(info.vendor_id, info.product_id));
+            device.serial = info
+                .serial_number
+                .as_deref()
+                .and_then(|s| ww_usb_id::UsbSerial::new(s).ok());
+            crate::holders::holder_of_usb_device(&device)
         })
         .flatten();
     // with its source: "The debug probe could not be created" alone doesn't say why

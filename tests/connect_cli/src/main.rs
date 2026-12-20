@@ -1,7 +1,7 @@
 //! Connects to one of three made-up devices, to see the list without any hardware.
 
 use anyhow::Result;
-use wire_weaver_client::{DeviceInfo, Error, UsbLocation};
+use wire_weaver_client::{DeviceInfo, Error, UsbDevice, UsbId, UsbPath};
 use ww_connect_cli::ConnectUi;
 
 fn device(serial: &str, label: &str, port: u8) -> DeviceInfo {
@@ -12,11 +12,10 @@ fn device(serial: &str, label: &str, port: u8) -> DeviceInfo {
         serials: vec![serial.to_owned()],
         user_label: label.to_owned(),
         api: None,
-        usb: Some(UsbLocation {
-            bus_id: "003".to_owned(),
-            port_chain: vec![port],
-            vid: 0xc0de,
-            pid: 0xcafe,
+        usb: Some(UsbDevice {
+            id: UsbId::new(0xc0de, 0xcafe),
+            serial: serial.parse().ok(),
+            path: UsbPath::new("003", &[port]).ok(),
         }),
     }
 }

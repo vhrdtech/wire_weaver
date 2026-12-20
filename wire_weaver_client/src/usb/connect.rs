@@ -66,9 +66,7 @@ pub(crate) fn connect(target: &UsbTarget) -> anyhow::Result<ConnectOk> {
     // Claim our own lock before claiming the interface (CLT-38): a busy error from another WireWeaver holder
     // then names who, instead of nusb's generic one.
     let key = crate::holders::key_for(crate::holders::DeviceRef::Usb {
-        vid: di.vendor_id(),
-        pid: di.product_id(),
-        serial: di.serial_number().unwrap_or_default(),
+        device: &crate::device_info::usb_device(di),
         iface: Some(ww.number),
     });
     let claim = match crate::holders::claim_offering(
@@ -254,13 +252,12 @@ pub(crate) fn try_connect_blocking(
     start_event_loop(c, nusb_info, info, route, cmd_rx, false)
 }
 
-/// The device's key in the hub's registry: `usb:<vid>:<pid>:<serial>`, without the interface number.
+/// The device's key in the hub's registry: `usb:<vid>:<pid>:<serial>` (`usb:<vid>:<pid>@<bus>-<ports>` without a
+/// serial number), without the interface number.
 #[cfg(any(feature = "hub", feature = "local_socket"))]
 pub(crate) fn hub_key(di: &DeviceInfo) -> String {
     crate::holders::key_for(crate::holders::DeviceRef::Usb {
-        vid: di.vendor_id(),
-        pid: di.product_id(),
-        serial: di.serial_number().unwrap_or_default(),
+        device: &crate::device_info::usb_device(di),
         iface: None,
     })
 }

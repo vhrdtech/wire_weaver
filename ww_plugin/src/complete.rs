@@ -64,18 +64,16 @@ pub fn serials_and_labels() -> Vec<CompletionCandidate> {
     })
 }
 
-/// Device keys of `ww hub who`, as the hub names them (`usb:<vid>:<pid>:<serial>`, `rtt:..` from lock files), with
+/// Device keys of `ww hub who`, as the hub names them (`usb:<vid>:<pid>:<serial>`, `usb:<vid>:<pid>@<bus>-<ports>`,
+/// `rtt:..` from lock files), with
 /// product and label as help.
 pub fn device_keys() -> Vec<CompletionCandidate> {
     use wire_weaver_client::holders::{self, DeviceRef};
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     for d in connected_devices() {
         let Some(u) = &d.usb else { continue };
-        let serial = d.serials.first().map(String::as_str).unwrap_or("");
         let key = holders::key_for(DeviceRef::Usb {
-            vid: u.vid,
-            pid: u.pid,
-            serial,
+            device: u,
             iface: None,
         });
         let help = if d.user_label.is_empty() {
@@ -147,22 +145,14 @@ pub fn apis() -> Vec<CompletionCandidate> {
 }
 
 pub fn vid_pids() -> Vec<CompletionCandidate> {
-    candidates(|d| {
-        d.usb
-            .iter()
-            .map(|u| format!("{:04x}:{:04x}", u.vid, u.pid))
-            .collect()
-    })
+    candidates(|d| d.usb.iter().map(|u| u.id.to_string()).collect())
 }
 
 pub fn usb_paths() -> Vec<CompletionCandidate> {
     candidates(|d| {
         d.usb
             .iter()
-            .map(|u| {
-                let ports: Vec<_> = u.port_chain.iter().map(|p| p.to_string()).collect();
-                format!("{}-{}", u.bus_id, ports.join("."))
-            })
+            .filter_map(|u| u.path.as_ref().map(ToString::to_string))
             .collect()
     })
 }

@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- USB identity is `ww_usb_id`'s, re-exported: `DeviceInfo::usb` is an `Option<UsbDevice>` (`UsbLocation` is gone, `path()` is `usb.path`'s text), `usb_vid_pid(vid, pid)` is `usb_id(UsbId::new(vid, pid))`, `usb_port_chain(bus, ports)` is `usb_path(UsbPath)`, `follow::usb_id(vid, pids)` is `follow::usb_match(UsbMatch)`, `holder_of_usb_device` takes a `&UsbDevice` and `holders::DeviceRef::Usb` a `device` (STD-139).
+- A USB device without a serial number is keyed `usb:<vid>:<pid>@<bus>-<ports>` by the hub, the lock files and `DeviceList`, not `usb:<vid>:<pid>:` (or `::@<bus>-<ports>` in a list): two such boards no longer share one key and lock (STD-139).
 - Promises are `im_promise::Promise`s on the connection's runtime: `Commander::set_promise_runtime` sets it; `sync_poll` and `PromiseState` are gone (CLT-101).
 - `Promise::take()` gives `Option<Result<T, Failure<E>>>`, `peek_error()` a `Failure<E>`; `Failure::error()` reaches the item's error (CLT-101).
 
@@ -33,6 +35,7 @@
 
 ### Fixes
 
+- A USB path filter's bus of digits compares as a number: `ww --usb-path 3-1.2` finds a board on Linux bus `003` (STD-139).
 - A connect whose medium closes at once fails with the read error instead of never returning (CLT-30).
 - `connect()` in `HubMode::Auto` tells that the hub holds a device from its lock file, without a connection to the hub: about 11 ms less per connect through it (CLT-100).
 - Disconnecting no longer waits a fixed 3 ms after the last frame: closing the medium waits until it went out (CLT-100).

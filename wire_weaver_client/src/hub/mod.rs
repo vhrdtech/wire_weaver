@@ -166,13 +166,12 @@ impl OpenCounter {
     }
 }
 
-/// The key the hub's registry knows `device` by (`usb:<vid>:<pid>:<serial>`), `None` for a device not on USB.
+/// The key the hub's registry knows `device` by (`usb:<vid>:<pid>:<serial>`, `usb:<vid>:<pid>@<bus>-<ports>`
+/// without a serial number), `None` for a device not on USB.
 pub fn key_of(device: &crate::DeviceInfo) -> Option<String> {
     let usb = device.usb.as_ref()?;
     Some(crate::holders::key_for(crate::holders::DeviceRef::Usb {
-        vid: usb.vid,
-        pid: usb.pid,
-        serial: device.serials.first().map(String::as_str).unwrap_or(""),
+        device: usb,
         iface: None,
     }))
 }

@@ -11,6 +11,7 @@ use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_self::ApiBundleOwned;
 use ww_self::inline::FromCache;
 use ww_snapshots::Resolver;
+use ww_usb_id::{UsbId, UsbPath};
 use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
 
 use crate::client::introspect::{ApiOf, inline_known_of};
@@ -416,14 +417,14 @@ pub(crate) enum InterfaceKind {
 #[derive(Clone, Debug, PartialEq, Eq, EnumDiscriminants)]
 pub(crate) enum ConfigPiece {
     /// Connect to a USB device with the specified VID:PID
-    UsbVidPid { vid: u16, pid: u16 },
-    /// Connect to a USB device at the specified path (bus_number + port chain)
-    UsbPath { bus_id: String, port_chain: Vec<u8> },
+    UsbId(UsbId),
+    /// Connect to a USB device at the specified path (bus and port chain)
+    UsbPath(UsbPath),
     /// Connect to a USB device using WireWeaver protocol, other filter pieces are required to select which one.
     Usb,
     /// Negate previous USB related filters or exclude USB from the interfaces to try.
     /// Note that this excludes WireWeaver USB protocol, but not other adapters working over it:
-    /// `.usb_vid_pid(1, 2).no_ww_usb().can()` will try to connect over CAN Bus using USB-CAN bridge
+    /// `.usb_id(UsbId::new(1, 2)).no_ww_usb().can()` will try to connect over CAN Bus using USB-CAN bridge
     NoWwUsb,
 
     /// Connect to a networked device via WebSocket, `ws://host:port/path`: the first of these that answers.
@@ -522,10 +523,11 @@ pub(crate) enum RttControlBlock {
 impl From<nusb::DeviceInfo> for ClientConfig {
     fn from(nusb_info: nusb::DeviceInfo) -> Self {
         ClientConfig {
-            pieces: vec![ConfigPiece::UsbPath {
-                bus_id: nusb_info.bus_id().to_string(),
-                port_chain: nusb_info.port_chain().to_vec(),
-            }],
+            pieces: crate::device_info::usb_device(&nusb_info)
+                .path
+                .map(ConfigPiece::UsbPath)
+                .into_iter()
+                .collect(),
             ..Default::default()
         }
     }
@@ -723,10 +725,9 @@ impl ClientConfig {
     /// the ports named before. A debug probe is named by its serial number; one without a serial changes nothing.
     pub fn only(self, device: &DeviceInfo) -> Self {
         let mut f = self;
-        if let Some(usb) = &device.usb {
-            f.pieces
-                .retain(|p| !matches!(p, ConfigPiece::UsbPath { .. }));
-            return f.usb_port_chain(usb.bus_id.clone(), usb.port_chain.clone());
+        if let Some(path) = device.usb.as_ref().and_then(|usb| usb.path.clone()) {
+            f.pieces.retain(|p| !matches!(p, ConfigPiece::UsbPath(_)));
+            return f.usb_path(path);
         }
         let rtt = f
             .pieces
@@ -753,17 +754,17 @@ impl ClientConfig {
         self
     }
 
-    /// Select USB device by VID:PID numbers
-    pub fn usb_vid_pid(self, vid: u16, pid: u16) -> Self {
+    /// Select USB device by VID:PID, `c0de:cafe` as text ([UsbId]'s `FromStr`)
+    pub fn usb_id(self, id: UsbId) -> Self {
         let mut f = self;
-        f.pieces.push(ConfigPiece::UsbVidPid { vid, pid });
+        f.pieces.push(ConfigPiece::UsbId(id));
         f
     }
 
-    /// Select USB device by bus name and port chain
-    pub fn usb_port_chain(self, bus_id: String, port_chain: Vec<u8>) -> Self {
+    /// Select USB device by bus and port chain, `003-1.2` as text ([UsbPath]'s `FromStr`)
+    pub fn usb_path(self, path: UsbPath) -> Self {
         let mut f = self;
-        f.pieces.push(ConfigPiece::UsbPath { bus_id, port_chain });
+        f.pieces.push(ConfigPiece::UsbPath(path));
         f
     }
 
@@ -1097,7 +1098,7 @@ impl ClientConfig {
     /// Connect over RTT through a debug probe (requires the `rtt` feature), `target` is the probe-rs chip name
     /// (e.g., `RP2040`, `STM32G474RETx`), `speed_hz` is the SWD / JTAG clock (probe default if None).
     ///
-    /// Filters _after_ this call select the probe: [usb_vid_pid](Self::usb_vid_pid), [serial_eq](Self::serial_eq)
+    /// Filters _after_ this call select the probe: [usb_id](Self::usb_id), [serial_eq](Self::serial_eq)
     /// and [serial_contains](Self::serial_contains), not needed if there is only one. Filters _before_ it describe
     /// the device and are not used to select the probe (the device is not known before connecting), so that
     /// `MyDevice::default_config().rtt(..)` works. WireWeaver USB is not tried when RTT is selected.
@@ -1434,12 +1435,10 @@ impl ValidatedConfig {
     /// reporting a WireWeaver API id is.
     #[cfg(feature = "usb")]
     pub(crate) fn selects_usb(&self, device: &DeviceInfo) -> bool {
-        let by_location = self.pieces.iter().any(|p| {
-            matches!(
-                p,
-                ConfigPiece::UsbVidPid { .. } | ConfigPiece::UsbPath { .. }
-            )
-        });
+        let by_location = self
+            .pieces
+            .iter()
+            .any(|p| matches!(p, ConfigPiece::UsbId(_) | ConfigPiece::UsbPath(_)));
         (by_location || device.api.is_some())
             && device.is_matching(&self.pieces)
             && runs_client_api(Some(&self.client_version), device)
@@ -1470,14 +1469,8 @@ impl ValidatedConfig {
                 Some(
                     probe.to_string()
                         + &match p {
-                            ConfigPiece::UsbVidPid { vid, pid } => {
-                                format!("USB VID:PID = {vid:04x}:{pid:04x}")
-                            }
-                            ConfigPiece::UsbPath { bus_id, port_chain } => {
-                                let ports: Vec<String> =
-                                    port_chain.iter().map(|p| p.to_string()).collect();
-                                format!("USB location = {bus_id}-{}", ports.join("."))
-                            }
+                            ConfigPiece::UsbId(id) => format!("USB VID:PID = {id}"),
+                            ConfigPiece::UsbPath(path) => format!("USB location = {path}"),
                             ConfigPiece::SerialEq { serial } => format!("serial = \"{serial}\""),
                             ConfigPiece::SerialContains { substring } => {
                                 format!("serial contains \"{substring}\"")
@@ -1599,7 +1592,7 @@ impl ValidatedConfig {
             && self.is_opted_in(
                 &[
                     ConfigPieceDiscriminants::UsbPath,
-                    ConfigPieceDiscriminants::UsbVidPid,
+                    ConfigPieceDiscriminants::UsbId,
                     ConfigPieceDiscriminants::Usb,
                 ],
                 ConfigPieceDiscriminants::NoWwUsb,
@@ -1788,9 +1781,9 @@ mod tests {
     fn rtt() {
         // device driver config (USB VID:PID of the device) re-used over RTT: USB is not tried
         let f = ClientConfig::new()
-            .usb_vid_pid(0xc0de, 0xcafe)
+            .usb_id(UsbId::new(0xc0de, 0xcafe))
             .rtt("RP2040".into(), None)
-            .usb_vid_pid(0x1366, 0x0105)
+            .usb_id(UsbId::new(0x1366, 0x0105))
             .validate()
             .unwrap();
         assert!(!f.is_usb());
@@ -1803,16 +1796,13 @@ mod tests {
         assert!(!f.is_usb()); // unless opted-in, interface is not considered
 
         let f = ClientConfig::new()
-            .usb_vid_pid(0x1, 0x2)
+            .usb_id(UsbId::new(0x1, 0x2))
             .usb()
             .validate()
             .unwrap();
         assert_eq!(
             f.pieces,
-            vec![
-                ConfigPiece::UsbVidPid { vid: 0x1, pid: 0x2 },
-                ConfigPiece::Usb
-            ]
+            vec![ConfigPiece::UsbId(UsbId::new(0x1, 0x2)), ConfigPiece::Usb]
         );
         assert!(f.is_usb());
 
@@ -1850,12 +1840,7 @@ mod tests {
                 signature: ww_version::ApiHashOwned { hash: vec![] },
                 short_name: None,
             }),
-            usb: Some(crate::UsbLocation {
-                bus_id: "1".into(),
-                port_chain: vec![2],
-                vid: 0xc0de,
-                pid: 0xcafe,
-            }),
+            usb: Some("usb:c0de:cafe@1-2".parse().unwrap()),
         }
     }
 
@@ -1873,8 +1858,8 @@ mod tests {
         assert!(c.matches(&d));
         assert!(!c.clone().user_label_eq("right".into()).matches(&d));
         assert!(c.clone().user_label_eq("LEFT".into()).matches(&d));
-        assert!(!c.clone().usb_vid_pid(0x1234, 0xcafe).matches(&d));
-        assert!(c.clone().usb_port_chain("1".into(), vec![2]).matches(&d));
+        assert!(!c.clone().usb_id(UsbId::new(0x1234, 0xcafe)).matches(&d));
+        assert!(c.clone().usb_path("1-2".parse().unwrap()).matches(&d));
         let wrong_version = ClientConfig::new()
             .implements_api("blinky_api".into(), VersionReq::parse("^0.2").unwrap());
         assert!(!wrong_version.matches(&d));

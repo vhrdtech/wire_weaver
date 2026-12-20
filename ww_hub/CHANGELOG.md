@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A USB device without a serial number is opened by its key `usb:<vid>:<pid>@<bus>-<ports>`, the one at that port, not any board of its VID:PID (STD-139).
+
 ### Features
 
 - `Claims::give_live` drains the caller's tunnel, pauses the device's link and gives it back live (CLT-98).

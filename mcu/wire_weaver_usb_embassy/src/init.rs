@@ -3,6 +3,7 @@ use defmt::{debug, info};
 use embassy_usb::driver::Driver;
 use embassy_usb::{Builder, Config, InterfaceAltBuilder, UsbDevice};
 use ww_device::{EmbassyClock, FramedRx, FramedTx, LinkConfig, RxBuffer};
+use ww_usb_id::UsbId;
 
 /// WireWeaver server over USB, see [ww_device::Server] on how to use it. `M` is the medium handlers see in their
 /// context, set with [ww_device::Server::with_medium].
@@ -46,24 +47,11 @@ impl<const MAX_USB_PACKET_LEN: usize, const MAX_MESSAGE_LEN: usize> Default
     }
 }
 
-/// USB vendor and product ID (`Config::vendor_id`/`product_id` in embassy-usb are `pub(crate)`, so they can't be
-/// set from a `config_mut` closure — pass them through [usb_init_with_ids] / [usb_init_with_endpoints_with_ids]
-/// instead). Defaults to WireWeaver's shared test ID `0xc0de:0xcafe`; use your own assigned VID:PID for a real
-/// product.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UsbIds {
-    pub vid: u16,
-    pub pid: u16,
-}
-
-impl Default for UsbIds {
-    fn default() -> Self {
-        UsbIds {
-            vid: 0xc0de,
-            pid: 0xcafe,
-        }
-    }
-}
+/// WireWeaver's shared test VID:PID, `c0de:cafe`, what [usb_init] and [usb_init_with_endpoints] use. A real product
+/// uses its own assigned VID:PID through [usb_init_with_ids] / [usb_init_with_endpoints_with_ids]
+/// (`Config::vendor_id`/`product_id` in embassy-usb are `pub(crate)`, so they can't be set from a `config_mut`
+/// closure).
+pub const TEST_USB_ID: UsbId = UsbId::new(0xc0de, 0xcafe);
 
 /// All buffers used by [usb_init].
 pub struct UsbBuffers<const MAX_USB_PACKET_LEN: usize, const MAX_MESSAGE_LEN: usize> {
@@ -174,7 +162,7 @@ pub fn usb_init<
         timings,
         link_config,
         api_id,
-        UsbIds::default(),
+        TEST_USB_ID,
         config_mut,
     )
 }
@@ -191,7 +179,7 @@ pub fn usb_init_with_ids<
     timings: UsbTimings,
     link_config: LinkConfig<'d>,
     api_id: &'static str,
-    ids: UsbIds,
+    ids: UsbId,
     config_mut: impl FnOnce(&mut Config),
 ) -> (UsbDevice<'d, D>, UsbServer<'d, D>) {
     let use_bulk = timings.use_bulk_endpoints;
@@ -254,7 +242,7 @@ pub fn usb_init_with_endpoints<
         timings,
         link_config,
         api_id,
-        UsbIds::default(),
+        TEST_USB_ID,
         config_mut,
         endpoints,
     )
@@ -274,7 +262,7 @@ pub fn usb_init_with_endpoints_with_ids<
     timings: UsbTimings,
     link_config: LinkConfig<'d>,
     api_id: &'static str,
-    ids: UsbIds,
+    ids: UsbId,
     config_mut: impl FnOnce(&mut Config),
     endpoints: impl FnOnce(&mut InterfaceAltBuilder<'_, 'd, D>) -> (D::EndpointOut, D::EndpointIn),
 ) -> (UsbDevice<'d, D>, UsbServer<'d, D>) {

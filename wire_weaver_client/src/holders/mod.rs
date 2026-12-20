@@ -29,15 +29,16 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ww_usb_id::UsbDevice;
+
 use crate::client_meta::ClientMetaOwned;
 
 /// Identifies the device a lock file is about, see [`key_for`].
 pub enum DeviceRef<'a> {
-    /// `usb:<vid>:<pid>:<serial>[:<iface>]`
+    /// `usb:<vid>:<pid>:<serial>[:<iface>]`, `usb:<vid>:<pid>@<bus>-<ports>[:<iface>]` for a device without a serial
+    /// number ([UsbDevice]'s text)
     Usb {
-        vid: u16,
-        pid: u16,
-        serial: &'a str,
+        device: &'a UsbDevice,
         /// The WireWeaver interface number, once known (connect() finds it after opening the device).
         iface: Option<u8>,
     },
@@ -52,17 +53,13 @@ pub enum DeviceRef<'a> {
 pub fn key_for(device: DeviceRef<'_>) -> String {
     match device {
         DeviceRef::Usb {
-            vid,
-            pid,
-            serial,
+            device,
             iface: Some(iface),
-        } => format!("usb:{vid:04x}:{pid:04x}:{serial}:{iface}"),
+        } => format!("{}:{iface}", device.identity_only()),
         DeviceRef::Usb {
-            vid,
-            pid,
-            serial,
+            device,
             iface: None,
-        } => format!("usb:{vid:04x}:{pid:04x}:{serial}"),
+        } => device.identity_only().to_string(),
         DeviceRef::Rtt { probe_serial, chip } => format!("rtt:{probe_serial}:{chip}"),
     }
 }
@@ -656,20 +653,34 @@ mod tests {
 
     #[test]
     fn key_for_usb_and_rtt() {
+        let mut device: UsbDevice = "usb:046d:c52b@003-1.2".parse().unwrap();
+        // without a serial number, the port tells two boards apart
         assert_eq!(
             key_for(DeviceRef::Usb {
-                vid: 0x046d,
-                pid: 0xc52b,
-                serial: "ABCD1234",
+                device: &device,
+                iface: None,
+            }),
+            "usb:046d:c52b@003-1.2"
+        );
+        assert_eq!(
+            key_for(DeviceRef::Usb {
+                device: &device,
+                iface: Some(2),
+            }),
+            "usb:046d:c52b@003-1.2:2"
+        );
+        // with one, the key stays when the board moves to another port
+        device.serial = Some("ABCD1234".parse().unwrap());
+        assert_eq!(
+            key_for(DeviceRef::Usb {
+                device: &device,
                 iface: Some(2),
             }),
             "usb:046d:c52b:ABCD1234:2"
         );
         assert_eq!(
             key_for(DeviceRef::Usb {
-                vid: 0x046d,
-                pid: 0xc52b,
-                serial: "ABCD1234",
+                device: &device,
                 iface: None,
             }),
             "usb:046d:c52b:ABCD1234"

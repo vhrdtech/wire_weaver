@@ -3,7 +3,7 @@
 //! after it re-enumerated.
 //!
 //! [Follow] does the waiting on any [Bus]: [UsbBus] for real devices, a simulated one in tests. What comes back is
-//! told by a matcher on its [DeviceInfo]: [is_wire_weaver], [usb_id] for a device known by its USB ids. The client
+//! told by a matcher on its [DeviceInfo]: [is_wire_weaver], [usb_match] for a device known by its USB ids. The client
 //! knows no boot ROM; ww_stdlib's `ww_boot_rom` finds and flashes the RP2040 / RP2350 and STM32 ones on top of this.
 //!
 //! ```ignore
@@ -19,6 +19,8 @@ use std::future::Future;
 use std::time::Duration;
 
 use tokio::time::Instant;
+
+use ww_usb_id::UsbMatch;
 
 use crate::DeviceInfo;
 
@@ -39,16 +41,12 @@ impl Bus for UsbBus {
     }
 }
 
-/// A matcher for [Follow::back] and [Follow::left]: a USB device with vendor id `vid` and one of `pids`.
+/// A matcher for [Follow::back] and [Follow::left]: a USB device that `filter` matches ([UsbMatch::matches]).
 ///
 /// A boot ROM that speaks no WireWeaver is found by its USB ids: the RP2350 in BOOTSEL mode is
-/// `usb_id(0x2e8a, &[0x000f])`.
-pub fn usb_id(vid: u16, pids: &[u16]) -> impl Fn(&DeviceInfo) -> bool + '_ {
-    move |info| {
-        info.usb
-            .as_ref()
-            .is_some_and(|u| u.vid == vid && pids.contains(&u.pid))
-    }
+/// `usb_match(UsbMatch::id(UsbId::new(0x2e8a, 0x000f)))`.
+pub fn usb_match(filter: UsbMatch) -> impl Fn(&DeviceInfo) -> bool {
+    move |info| info.usb.as_ref().is_some_and(|u| filter.matches(u))
 }
 
 /// A matcher for [Follow::back] and [Follow::left]: a device that reports a WireWeaver API.
@@ -148,7 +146,7 @@ impl Follow {
         }
     }
 
-    /// Wait for a device with the serial number that `want` accepts ([usb_id], [is_wire_weaver] or any other
+    /// Wait for a device with the serial number that `want` accepts ([usb_match], [is_wire_weaver] or any other
     /// matcher). `what` names what was waited for in the timeout's message: `"no BOOTSEL device"`.
     pub async fn back(
         &self,
@@ -193,13 +191,13 @@ impl Follow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::UsbLocation;
+    use ww_usb_id::{UsbDevice, UsbId, UsbSerial};
 
     const UPDATER_VID: u16 = 0x1209;
     const UPDATER_PID: u16 = 0x0001;
 
     fn in_updater(info: &DeviceInfo) -> bool {
-        usb_id(UPDATER_VID, &[UPDATER_PID])(info)
+        usb_match(UsbMatch::id(UsbId::new(UPDATER_VID, UPDATER_PID)))(info)
     }
 
     /// A device of [UPDATER_VID]:[UPDATER_PID] with `serial` for the first `until` listings, nothing after.
@@ -222,11 +220,10 @@ mod tests {
                 serials: vec![self.serial.into()],
                 user_label: String::new(),
                 api: None,
-                usb: Some(UsbLocation {
-                    bus_id: "sim".into(),
-                    port_chain: vec![],
-                    vid: UPDATER_VID,
-                    pid: UPDATER_PID,
+                usb: Some(UsbDevice {
+                    id: UsbId::new(UPDATER_VID, UPDATER_PID),
+                    serial: UsbSerial::new(self.serial).ok(),
+                    path: None,
                 }),
             }])
         }

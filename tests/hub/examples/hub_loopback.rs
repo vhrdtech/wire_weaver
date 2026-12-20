@@ -173,14 +173,12 @@ async fn main() {
         ClientConfig::new()
             .in_process_path(path.into())
             .resolver(tests_common::resolver())
-    } else if let Some(rest) = key.strip_prefix("usb:") {
-        let mut parts = rest.split(':');
-        let vid = u16::from_str_radix(parts.next().unwrap(), 16).unwrap();
-        let pid = u16::from_str_radix(parts.next().unwrap(), 16).unwrap();
-        let serial = parts.next().expect("usb:<vid>:<pid>:<serial>");
+    } else if key.starts_with("usb:") {
+        let device: wire_weaver_client::UsbDevice = key.parse().expect("usb:<vid>:<pid>:<serial>");
+        let serial = device.serial.expect("usb:<vid>:<pid>:<serial>");
         ClientConfig::new()
-            .usb_vid_pid(vid, pid)
-            .serial_eq(serial.into())
+            .usb_id(device.id)
+            .serial_eq(serial.as_str().into())
     } else {
         panic!("key: usb:<vid>:<pid>:<serial> or inproc:<path>");
     };

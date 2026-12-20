@@ -14,10 +14,11 @@ use embassy_futures::select::{Either, select};
 use embassy_time::{Duration, Timer};
 pub use embassy_usb::UsbDevice;
 pub use init::{
-    ServerBuffers, UsbBuffers, UsbIds, UsbServer, usb_init, usb_init_with_endpoints,
+    ServerBuffers, TEST_USB_ID, UsbBuffers, UsbServer, usb_init, usb_init_with_endpoints,
     usb_init_with_endpoints_with_ids, usb_init_with_ids,
 };
 pub use ww_device::{self, LinkConfig};
+pub use ww_usb_id::{self, UsbId};
 
 use embassy_usb::driver::{Driver, Endpoint, EndpointError, EndpointIn, EndpointOut};
 use embassy_usb::msos::windows_version;

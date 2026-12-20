@@ -16,7 +16,7 @@ use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
-use wire_weaver_client::{Commander, DeviceApiInfo, WwClient};
+use wire_weaver_client::{Commander, DeviceApiInfo, UsbId, WwClient};
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
 
 /// URL path the simulated device serves the API at.
@@ -34,7 +34,7 @@ pub struct Blinky {
 impl WwClient for Blinky {
     /// A board over USB, by the VID:PID its firmware enumerates with.
     fn default_config() -> ClientConfig {
-        ClientConfig::new().usb_vid_pid(0xc0de, 0xcafe)
+        ClientConfig::new().usb_id(UsbId::new(0xc0de, 0xcafe))
     }
 
     fn try_from_cmd(cmd: Commander) -> Result<Self, wire_weaver_client::Error> {

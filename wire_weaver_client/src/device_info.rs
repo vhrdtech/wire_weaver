@@ -4,12 +4,14 @@ use semver::Version;
 use ww_version::{ApiHashOwned, ApiHashPairOwned, ImageFacts};
 use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 
+use ww_usb_id::UsbDevice;
+
 use crate::config::{ConfigPiece, ConfigPieceDiscriminants};
 
 /// Device information available without opening it (e.g., from USB string descriptors).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
-    /// Where the device is connected, e.g. `usb 3-1.2 c0de:cafe`.
+    /// Where the device is connected, e.g. `usb 003-1.2 c0de:cafe`.
     pub location: String,
     pub manufacturer: String,
     /// Device description.
@@ -19,24 +21,8 @@ pub struct DeviceInfo {
     pub user_label: String,
     /// API implemented by the device, if it reports one (see [wire_weaver::api_id]).
     pub api: Option<ApiInfo>,
-    /// Bus, port chain and VID:PID for USB devices.
-    pub usb: Option<UsbLocation>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UsbLocation {
-    pub bus_id: String,
-    pub port_chain: Vec<u8>,
-    pub vid: u16,
-    pub pid: u16,
-}
-
-impl UsbLocation {
-    /// Bus and port chain, `003-1.2`, as `ww --usb-path` takes it.
-    pub fn path(&self) -> String {
-        let ports: Vec<String> = self.port_chain.iter().map(u8::to_string).collect();
-        format!("{}-{}", self.bus_id, ports.join("."))
-    }
+    /// VID:PID, serial number and path of a USB device.
+    pub usb: Option<UsbDevice>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,7 +177,7 @@ impl DeviceInfo {
     pub(crate) fn is_matching(&self, pieces: &[ConfigPiece]) -> bool {
         use ConfigPieceDiscriminants as D;
         const FILTERS: [D; 8] = [
-            D::UsbVidPid,
+            D::UsbId,
             D::UsbPath,
             D::SerialEq,
             D::SerialContains,
@@ -208,14 +194,11 @@ impl DeviceInfo {
 
     fn matches_filter(&self, piece: &ConfigPiece) -> bool {
         match piece {
-            ConfigPiece::UsbVidPid { vid, pid } => self
+            ConfigPiece::UsbId(id) => self.usb.as_ref().is_some_and(|u| u.id == *id),
+            ConfigPiece::UsbPath(path) => self
                 .usb
                 .as_ref()
-                .is_some_and(|u| u.vid == *vid && u.pid == *pid),
-            ConfigPiece::UsbPath { bus_id, port_chain } => self
-                .usb
-                .as_ref()
-                .is_some_and(|u| &u.bus_id == bus_id && &u.port_chain == port_chain),
+                .is_some_and(|u| u.path.as_ref() == Some(path)),
             ConfigPiece::SerialEq { serial } => self.serials.iter().any(|s| eq(s, serial)),
             ConfigPiece::SerialContains { substring } => {
                 self.serials.iter().any(|s| contains(s, substring))
@@ -245,6 +228,18 @@ fn eq(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
+/// The identity of a USB device nusb lists: its VID:PID, its serial number if it reports one, its bus and ports. A
+/// root hub (no ports) has no path.
+#[cfg(feature = "usb")]
+pub(crate) fn usb_device(info: &nusb::DeviceInfo) -> UsbDevice {
+    let mut usb = UsbDevice::new(ww_usb_id::UsbId::new(info.vendor_id(), info.product_id()));
+    usb.serial = info
+        .serial_number()
+        .and_then(|s| ww_usb_id::UsbSerial::new(s).ok());
+    usb.path = ww_usb_id::UsbPath::new(info.bus_id(), info.port_chain()).ok();
+    usb
+}
+
 #[cfg(feature = "usb")]
 impl From<&nusb::DeviceInfo> for DeviceInfo {
     fn from(info: &nusb::DeviceInfo) -> Self {
@@ -257,14 +252,13 @@ impl From<&nusb::DeviceInfo> for DeviceInfo {
             .filter_map(|i| i.interface_string())
             .chain(info.product_string())
             .find_map(wire_weaver::api_id::parse);
-        let usb = UsbLocation {
-            bus_id: info.bus_id().to_string(),
-            port_chain: info.port_chain().to_vec(),
-            vid: info.vendor_id(),
-            pid: info.product_id(),
+        let usb = usb_device(info);
+        let location = match &usb.path {
+            Some(path) => format!("usb {path} {}", usb.id),
+            None => format!("usb {}", usb.id),
         };
         DeviceInfo {
-            location: format!("usb {} {:04x}:{:04x}", usb.path(), usb.vid, usb.pid),
+            location,
             manufacturer,
             product,
             serials: vec![raw_serial],

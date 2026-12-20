@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `--vid-pid`, `--usb-path` and `--probe VID:PID` read their values with `ww_usb_id`'s `UsbId` and `UsbPath`; a USB path's bus with whitespace, `-`, `@` or `:` is refused. Device keys of serial-less boards complete as `usb:<vid>:<pid>@<bus>-<ports>` (STD-139).
 - `complete::serials` lists boot ROMs only through a registered `SerialSource` (ww_stdlib's `ww_std_cli` registers them) (CLT-21).
 
 ### Features

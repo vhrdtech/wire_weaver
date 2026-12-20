@@ -39,10 +39,10 @@ pub const HUB_TIMEOUT_DEFAULT: Duration = Duration::from_secs(3);
 /// One device, see [DeviceList::list].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListedDevice {
-    /// The key the hub and the holders' lock files know the device by: `usb:<vid>:<pid>:<serial>` (see
-    /// [crate::hub::key_of]), `rtt:<probe serial>[:<chip>]`, `usbsim:<socket>`, `ipc:<socket>`,
-    /// `inproc:<path>`, `lan:<instance>`. Unique in a list: a USB device without a serial number found directly is
-    /// `usb:<vid>:<pid>::@<bus>-<ports>`.
+    /// The key the hub and the holders' lock files know the device by: `usb:<vid>:<pid>:<serial>`,
+    /// `usb:<vid>:<pid>@<bus>-<ports>` without a serial number (see [crate::hub::key_of]),
+    /// `rtt:<probe serial>[:<chip>]`, `usbsim:<socket>`, `ipc:<socket>`, `inproc:<path>`, `lan:<instance>`. Unique in
+    /// a list.
     pub key: String,
     pub transport: Transport,
     pub reach: Reach,

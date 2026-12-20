@@ -75,8 +75,8 @@ fn choice_columns(device: &DeviceInfo) -> [String; 4] {
         Some(api) => format!("{}@{}", api.gid, api.version),
         None => device.product.clone(),
     };
-    let path = match &device.usb {
-        Some(usb) => format!("usb {}", usb.path()),
+    let path = match device.usb.as_ref().and_then(|usb| usb.path.as_ref()) {
+        Some(path) => format!("usb {path}"),
         None => device.location.clone(),
     };
     [serial, device.user_label.clone(), api, path].map(|text| escape(&text).into_owned())
@@ -85,7 +85,8 @@ fn choice_columns(device: &DeviceInfo) -> [String; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ApiInfo, UsbLocation};
+    use crate::ApiInfo;
+    use ww_usb_id::{UsbDevice, UsbId, UsbPath};
 
     fn device(serial: &str, label: &str, api: Option<(&str, &str)>, port: u8) -> DeviceInfo {
         DeviceInfo {
@@ -100,11 +101,10 @@ mod tests {
                 signature: ww_version::ApiHashOwned { hash: vec![] },
                 short_name: None,
             }),
-            usb: Some(UsbLocation {
-                bus_id: "3".into(),
-                port_chain: vec![1, port],
-                vid: 0xc0de,
-                pid: 0xcafe,
+            usb: Some(UsbDevice {
+                id: UsbId::new(0xc0de, 0xcafe),
+                serial: ww_usb_id::UsbSerial::new(serial).ok(),
+                path: UsbPath::new("3", &[1, port]).ok(),
             }),
         }
     }
@@ -151,7 +151,7 @@ mod tests {
         fn keys_client() -> ClientConfig {
             let version = FullVersionOwned::new("keys_api".into(), VersionOwned::new(0, 3, 0));
             ClientConfig::new()
-                .usb_vid_pid(0xc0de, 0xcafe)
+                .usb_id(UsbId::new(0xc0de, 0xcafe))
                 .usb()
                 .client_version(version, WireVersion::new(1, 0))
         }
@@ -169,7 +169,7 @@ mod tests {
         fn ports(devices: &[DeviceInfo]) -> Vec<u8> {
             devices
                 .iter()
-                .map(|d| d.usb.as_ref().unwrap().port_chain[1])
+                .map(|d| d.usb.as_ref().unwrap().path.as_ref().unwrap().ports()[1])
                 .collect()
         }
 
@@ -213,7 +213,7 @@ mod tests {
         #[test]
         fn a_dynamic_client_takes_any_api() {
             let dongle = device("P1", "", Some(("dongle_api", "0.9.0")), 1);
-            let dynamic = ClientConfig::new().usb_vid_pid(0xc0de, 0xcafe).usb();
+            let dynamic = ClientConfig::new().usb_id(UsbId::new(0xc0de, 0xcafe)).usb();
             assert!(select(dynamic, [dongle]).unwrap().is_ok());
         }
 
@@ -244,7 +244,7 @@ mod tests {
             ];
             let config = keys_client()
                 .serial_eq("K1".into())
-                .usb_port_chain("3".into(), vec![1, 1])
+                .usb_path(UsbPath::new("3", &[1, 1]).unwrap())
                 .only(&boards[1]);
             let ((), found) = select(config, boards).unwrap().unwrap();
             assert_eq!(ports(&[found]), [2]);

@@ -135,12 +135,10 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
 /// The registry's entry of a USB device plugged in, not opened, by its key: what enumeration tells, with the API,
 /// its hash and short name from the WireWeaver interface string. `None` for a device without a USB location.
 fn usb_entry(d: &DeviceInfo) -> Option<(String, DeviceEntryOwned)> {
-    let loc = d.usb.as_ref()?;
+    let usb = d.usb.as_ref()?;
     let serial = d.serials.first().map(String::as_str).unwrap_or("");
     let key = holders::key_for(DeviceRef::Usb {
-        vid: loc.vid,
-        pid: loc.pid,
-        serial,
+        device: usb,
         iface: None,
     });
     let entry = DeviceEntryOwned {
@@ -231,7 +229,7 @@ pub(crate) async fn watch(hub: Arc<Hub>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wire_weaver_client::{ApiInfo, UsbLocation};
+    use wire_weaver_client::ApiInfo;
 
     /// A device's interface string names its short name (API-81): the registry's entry carries it, with the API and
     /// its hash, and a device whose string has none has none.
@@ -246,12 +244,7 @@ mod tests {
             api: wire_weaver::api_id::parse(api_id)
                 .as_ref()
                 .map(ApiInfo::from),
-            usb: Some(UsbLocation {
-                bus_id: "3".into(),
-                port_chain: vec![1, 2],
-                vid: 0xc0de,
-                pid: 0xcafe,
-            }),
+            usb: Some("usb:c0de:cafe:0B135A01".parse().unwrap()),
         };
         let named = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw");
         let (key, entry) = usb_entry(&named).unwrap();

@@ -2,5 +2,6 @@
 //! bytes. Every message here fits one 8-byte frame.
 
 mod each_size;
+mod roles;
 mod round_trip;
 mod story22;

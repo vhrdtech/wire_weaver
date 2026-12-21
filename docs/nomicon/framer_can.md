@@ -18,8 +18,10 @@ messages from the frames and their identifiers.
 The framer writes the head's kind bits beside the frame instead of into it. They come back from `flush_frame` with
 the frame's length, and the CAN driver puts them in the identifier. The receiver hands them to `stage_with` with the
 frame. Without a length in the frame, a reader cannot tell where one piece ends and the next begins, so each frame
-holds a single piece. A message of up to 8 bytes is one `Full` frame. A longer one is split into a `Start`, as many
-`Continue` frames as it needs, and an `End`.
+holds a single piece.
+
+A message of up to 8 bytes is one `Full` frame. A longer one is split into a `Start`, as many `Continue` frames as it
+needs, and an `End`.
 
 This example sends a message of 8 bytes and then one of 20 bytes, both of user kind 0:
 
@@ -93,7 +95,7 @@ inside it. Here the receiver has 14 bytes from the `Start` and the `Continue`, a
 ```
 
 An `End` holds at least one byte of the message. When the rest of the message and the CRC do not fit in one frame,
-the `Continue` before the `End` leaves the last byte to it, so that `Continue` can be shorter than 8 bytes. A message
+the `Continue` before the `End` leaves the last byte to it. That `Continue` can then be shorter than 8 bytes. A message
 of 21 bytes is a `Start` of 6, a `Continue` of 8, a `Continue` of 6, and an `End` of 1 byte with its CRC.
 
 ## CAN FD

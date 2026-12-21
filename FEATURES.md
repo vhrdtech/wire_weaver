@@ -2880,6 +2880,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TEST-25 Coverage guard** — Every `ww_self::Type` variant and every wire-relevant `shrink_wrap_derive` directive
   has a conformance case or a listed gap; a new variant fails to compile until it is handled. Its gaps are INT-11 and
   SW-67. `tests/conformance/src/coverage.rs`, `tests/matrix.rs::coverage`; see `docs/serdes/conformance.md`.
+- ✅ **TEST-44 Evolution checker tests resolve without scanning `CARGO_HOME`** — `find_cargo_dirs` ran the unlocked
+  scan of the whole of `CARGO_HOME` even after the workspace lock already found the crate at another version, and
+  the evolution checker's own tests ran it for scratch crates no lock will ever pin. The scan now runs only when the
+  lock found nothing at all, and these tests resolve through a lock-only resolver. `stdlib_evolution::ww_si` went
+  from 3.9 s to 0.05 s alone; it and seven `wire_weaver_evolution`/`wire_weaver_client` tests pass
+  `--stress-count 13` in under a second total. `ww_snapshots/src/resolver.rs::find_cargo_dirs`,
+  `ww_snapshots::resolver::tests::a_crate_pinned_at_another_version_skips_the_unlocked_scan`.
 - ✅ **TEST-37 The borrowed writer and shape cases in the conformance matrix** · `v0.5` — The matrix reads and writes
   every case with the borrowed type too, so bugs of the borrowed derive such as SW-81 (EVO-81) fail it. 90 generated
   shape cases cover every list and string field kind: empty, with one and with many elements, aligned and mid-byte, last

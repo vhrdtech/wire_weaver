@@ -15,7 +15,7 @@
 
 use wire_weaver::prelude::*;
 use ww_chorus_api::{Heartbeat, NodeId, NodeInfo, UniqueId};
-use ww_si::Millis;
+use ww_si::{Micros, Millis};
 use ww_si::origins::DeviceMicros;
 use ww_si::prefix::One;
 use ww_si::units::Second;
@@ -165,7 +165,7 @@ impl<const N: usize> Roster<N> {
         if index == 0 || index >= N || node == self.own {
             return None;
         }
-        let period = self.period_us();
+        let period = self.period().get();
         let raw = u64::from(heartbeat.uptime.get().value());
         let fresh = Member {
             node,
@@ -244,7 +244,7 @@ impl<const N: usize> Roster<N> {
 
     /// Marks the nodes silent for 3 periods offline, one each call: `None` when no other is.
     pub fn poll(&mut self, now: DeviceMicros<u64>) -> Option<RosterEvent<'static>> {
-        let timeout = self.timeout_us();
+        let timeout = self.timeout().get();
         let slot = self.slots.iter_mut().flatten().find(|slot| {
             slot.member.online && now.raw().saturating_sub(slot.member.heard_at.raw()) > timeout
         })?;
@@ -297,7 +297,7 @@ impl<const N: usize> Roster<N> {
         if due {
             return DeviceMicros::from_raw(0);
         }
-        let timeout = self.timeout_us();
+        let timeout = self.timeout().get();
         let next = self
             .online()
             .map(|member| member.heard_at.raw() + timeout + 1)
@@ -306,12 +306,13 @@ impl<const N: usize> Roster<N> {
         DeviceMicros::from_raw(next)
     }
 
-    fn period_us(&self) -> u64 {
-        u64::from(self.period.get()) * 1000
+    fn period(&self) -> Micros<u64> {
+        Micros::new(u64::from(self.period.get()) * 1000)
     }
 
     /// Silence after which a node is offline: 3 periods and a half.
-    fn timeout_us(&self) -> u64 {
-        self.period_us() * OFFLINE_AFTER + self.period_us() / 2
+    fn timeout(&self) -> Micros<u64> {
+        let period = self.period().get();
+        Micros::new(period * OFFLINE_AFTER + period / 2)
     }
 }

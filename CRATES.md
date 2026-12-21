@@ -279,6 +279,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
 | [`ww_can_sim`](ww_can_sim) | runtime | Simulated CAN and CAN FD bus for tests: arbitration, bit times on tokio's paused clock, and bus faults |
 | [`ww_chorus`](ww_chorus) | runtime | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
+| [`ww_chorus_api`](ww_chorus_api) | runtime | Chorus's own bus roles: node discovery, node info and plug-and-play node ids |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
 | [`ww_connect_cli`](ww_connect_cli) | runtime | Connecting from a command line: a spinner, a list to choose one of several devices from, the time of each phase |

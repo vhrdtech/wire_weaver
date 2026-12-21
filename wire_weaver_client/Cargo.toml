@@ -89,11 +89,11 @@ tracing.workspace = true
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_evolution.workspace = true
 ww_byte_stream = { workspace = true, optional = true }
+# the sans-IO parts of discovery on a CAN bus
+ww_chorus = { workspace = true, features = ["std"], optional = true }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_date_time = { workspace = true, features = ["std"], optional = true }
 ww_device = { workspace = true, optional = true }
-# the sans-IO parts of discovery on a CAN bus
-ww_chorus = { workspace = true, features = ["std"], optional = true }
 ww_dns_sd = { workspace = true, optional = true }
 ww_error = { workspace = true, features = ["std"] }
 ww_framer = { workspace = true, features = ["std", "large"] }

@@ -885,7 +885,9 @@ impl ErrorKindOwned {
         use ErrorKindOwned as K;
         Some(match self {
             K::OperationNotSupported => "this item does not take that kind of request",
-            K::BadPath => "the device has no such item: its API differs from the one the request was made for",
+            K::BadPath => {
+                "the device has no such item: its API differs from the one the request was made for"
+            }
             K::BadIndex => "no element at this index",
             K::ExpectedArrayIndexGotNone => "the path names an array without an index",
             K::ArrayIndexDesFailed => "the device could not read the array index",
@@ -898,11 +900,15 @@ impl ErrorKindOwned {
                 "the device could not read the value: a value it does not accept, or a number type its firmware \
                  was built without"
             }
-            K::ResponseSerFailed => "the device could not write its answer: it is longer than its buffer",
+            K::ResponseSerFailed => {
+                "the device could not write its answer: it is longer than its buffer"
+            }
             K::Unimplemented => "the device does not implement it",
             K::ReadPropertyWithSeqZero => "a read asked for no answer",
             K::PathKindNotSupported => "the device takes only paths from its root",
-            K::TraitNotFound => "the device does not implement this trait, or another version of it",
+            K::TraitNotFound => {
+                "the device does not implement this trait, or another version of it"
+            }
             K::StreamNoSession => "no stream to resume: open it again",
             K::StreamStoreFailed => "the device's store of the stream failed",
             K::Overloaded => "too many requests at once: nothing ran, try again later",
@@ -912,7 +918,9 @@ impl ErrorKindOwned {
             K::Internal => "a bug in the server or a handler",
             K::Unavailable => "nothing is mounted there now: nothing ran",
             K::ClockNotLocked => "the device's shared clock is not locked to a source: nothing ran",
-            K::AtQueueFull => "every slot of the device's queue of timed requests is taken: nothing ran",
+            K::AtQueueFull => {
+                "every slot of the device's queue of timed requests is taken: nothing ran"
+            }
             _ => return None,
         })
     }

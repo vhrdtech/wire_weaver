@@ -277,7 +277,7 @@ mod tests {
             let si = q.convert(&n_s()).unwrap();
             assert_eq!(
                 (si.prefix.si().unwrap(), si.value),
-                (Prefix::Pico, NumericValue::I64(8_896_443_230_521)),
+                (Prefix::Pico, NumericValue::U64(8_896_443_230_521)),
                 "{name}"
             );
             assert_eq!(si.to_string(), "8896443230521 pN·s");

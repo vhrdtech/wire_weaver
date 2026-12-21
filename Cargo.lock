@@ -6334,6 +6334,7 @@ name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
  "wire_weaver",
+ "wire_weaver_evolution",
  "ww_client_server",
  "ww_si",
  "ww_version",

@@ -2897,6 +2897,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   instead runs `ww-wasm-compare`, which checks only the imports, exports, data segments and `ww_model` section that
   don't depend on it. `ww_wasm/src/bin/ww-wasm-compare.rs`; see
   `docs/advanced/wasm_slot.md#building-the-module-images-on-different-hosts`.
+- ✅ **TEST-46 `ww_chorus` checks its API on every commit** — `ww_chorus` had no `tests/evolution.rs` calling
+  `wire_weaver_evolution::Check`, so a wire break in it was caught only by running `ww api check` by hand.
+  `ww_chorus/tests/it/evolution.rs`; see `docs/evolution/checking_every_commit.md`.
 - ✅ **TEST-44 Evolution checker tests resolve without scanning `CARGO_HOME`** — `find_cargo_dirs` ran the unlocked
   scan of the whole of `CARGO_HOME` even after the workspace lock already found the crate at another version, and
   the evolution checker's own tests ran it for scratch crates no lock will ever pin. The scan now runs only when the

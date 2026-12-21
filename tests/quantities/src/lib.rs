@@ -1970,6 +1970,49 @@ mod tests {
 
     /// CLT-54: text written into a `Fixed` converts exactly into its scale and storage, or is refused naming the
     /// type; a plain number is the stored number.
+    /// Every property's value written as a Rust expression, `q!(..)` for a quantity, reads back as the same value.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn values_as_rust_expressions_read_back() {
+        use wire_weaver_client::expr::{parse_value, to_expr};
+        let (device, _values) = start("quantities/to_expr");
+        let (client, root) = connect(&device).await;
+        let mut written = Vec::new();
+        for item in root.children() {
+            let ApiItemKindOwned::Property { .. } = item.kind else {
+                continue;
+            };
+            let (value, ty) = read(&client, &root, &item.ident).await;
+            let Ok(text) = to_expr(&value, &ty, root.bundle()) else {
+                written.push(format!("{}: none", item.ident));
+                continue;
+            };
+            let back = parse_value(&text, &ty, root.bundle())
+                .unwrap_or_else(|e| panic!("{}: `{text}` reads back: {e:#}", item.ident));
+            let shown = |v: &ValueOwned| match DynQuantity::from_value(v, &ty, root.bundle()) {
+                Some(q) => q.to_string(),
+                None => format!("{v:?}"),
+            };
+            assert_eq!(shown(&back), shown(&value), "{}: `{text}`", item.ident);
+            written.push(format!("{}: {text}", item.ident));
+        }
+        for expected in [
+            "voltage: q!(3300 mV)",
+            "damping: q!(0.00012 N·m/(rad/s))",
+            "timeout: q!(250 ms)",
+            "heading: Point { coord: q!(\"90 °\") }",
+            "uptime: q!(1730000000000000 µs)",
+            "shunt: q!(100 mΩ)",
+            "input: 2",
+            "frame: 41",
+            "raw_sense: Fixed { value: f32::NAN }",
+        ] {
+            assert!(
+                written.iter().any(|w| w == expected),
+                "{expected} in {written:#?}"
+            );
+        }
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn fixed_written_exactly() {
         use wire_weaver_client::expr::parse_value;

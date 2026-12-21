@@ -10,6 +10,7 @@ homepage.workspace = true
 license.workspace = true
 
 [dependencies]
+anyhow.workspace = true
 shrink_wrap.workspace = true
 ww_numeric = { workspace = true, features = ["std"] }
 ww_self = { workspace = true, features = ["expr", "std"] }

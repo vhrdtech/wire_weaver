@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `expr`: values as Rust expressions with quantities, `parse_value` and `to_expr` (`q!(120 Ω)`), moved from `wire_weaver_client` (CLT-103).
+
 ### Fixes
 
 - Text writes a whole number in the narrowest type that holds it (`whole_number`), not `i32`; `float_number` (INT-30).

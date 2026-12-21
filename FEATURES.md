@@ -2516,6 +2516,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **TOOL-13 `Some(None)` in Python values** — Python, and the conformance corpus, which uses its form, writes `None`
   for both `None` and `Some(None)` of an `Option<Option<T>>`. The inner `None` therefore can't be written or told apart
   when read. Done: a marker for a present `None` (such as `ww.Some(None)`). Conformance case `option.option.some_none`.
+- ✅ **CLT-103 Values written back as Rust expressions with quantities** — `wire_weaver_client::expr::to_expr` writes
+  a value as `parse_value` reads it: a quantity as `q!(120 Ω)`, or `q!("90 °")` where Rust can't read the symbol, an
+  `Index` or `Seq` as its number; a quantity whose unit the reading doesn't know keeps its struct form.
+  The quantity hooks live in `ww_quantity::expr`, without the client's transports, so a wasm app uses them too;
+  `wire_weaver_client::expr` re-exports them. `ww_self::expr::to_expr_with` takes the `PrintHook`. Test: `values_as_rust_expressions_read_back` in
+  `tests/quantities`.
 - 🚧 **TOOL-9 Buffer visualizer / "explain" encoding** · `v0.5.x` — Traces each bit to the value it belongs to. Done: the
   dynamic decoder records every value, length, discriminant, flag and padding with its bits (`ww_self::explain`); values
   and calls are written as Rust expressions, with `ww_si` quantities (`ww_self::expr`, `wire_weaver_client::expr`,

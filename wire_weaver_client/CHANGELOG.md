@@ -72,6 +72,7 @@
 
 ### Features
 
+- `expr::to_expr`: a value as a Rust expression `parse_value` reads back, quantities as `q!(3300 mV)`; `expr` re-exports `ww_quantity::expr` (CLT-103).
 - `can` feature: `CanBus`, `CanInterface` and `ClientConfig::can` reach one node of a CAN bus by node id (TR-6).
 - `socketcan` feature: `SocketCan`, a CAN or CAN FD interface on Linux, frames in request order (`InFlight`) (TR-6).
 - `gs_usb` feature: `GsUsb`, a candleLight or other gs_usb adapter over nusb, bit rates set, CAN FD (TR-6).

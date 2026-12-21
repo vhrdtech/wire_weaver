@@ -1,0 +1,448 @@
+// ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
+// Do not edit, bump the crate version and save a new snapshot instead.
+// shrink_wrap sha256: edfd62423007d3d5101f1bd46e942e4ab820f7917431eef517b06162e7afb927
+(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+    "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
+    "",
+    "- [Heartbeat]: what every node sends once a second, in one classic CAN frame.",
+    "- [BusNode]: the role every node serves. Its [NodeInfo] answers a roll call; [BusNode::set_node_id] and",
+    "  [BusNode::set_bit_rate] configure one node by its [UniqueId], also a node that has no node id yet.",
+    "- [Allocator]: the role that hands out node ids to nodes without one (plug-and-play), served by the host or by one",
+    "  node.",
+    "",
+    "The roles have ids in the `ww_global` ledger, as every Chorus role does: a request names them by id.",
+], crate_idx: 0, trait_name: "ww_chorus_api", items: [
+    (id: 0, kind: Trait(trait_idx: 0, omitted: None), multiplicity: Flat, since: None, ident: "Allocator", docs: [], optional: None, meta: None, identity: None),
+    (id: 1, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Flat, since: None, ident: "BusNode", docs: [], optional: None, meta: None, identity: None),
+], compact_id: None, meta: None), types: [
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "A node\'s own 128-bit id: the MCU\'s unique id hashed with the product id, the same on every boot. Nodes are",
+        "configured by it before they have a node id ([BusNode::set_node_id]).",
+    ], ident: "UniqueId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: Array(len: Fixed(16), ty: NumericAny(Base(U8))), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "A node\'s id on a bus: 1..=63 on CAN, one type for every medium, narrowed by each (8 bits on RS-485, 16 over",
+        "UDP).",
+    ], ident: "NodeId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "What a node tells about itself when asked by a roll call ([BusNode::info]): enough for a host to tell boards",
+        "apart, to find the node\'s API in its cache and to know its groups.",
+    ], ident: "NodeInfo", generics: [], fields: Named([
+        (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The node\'s own id.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+            "The node\'s full API hash without doc strings (`ApiHashPair::no_docs`).",
+        ], slot: None, series_opaque: false),
+        (ident: Some("bus_wire"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
+            "The wire version of the bus API the node was built for.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("firmware"), default: None, since: None, ty: OutOfLine(type_idx: 6), docs: [
+            "The node\'s firmware version.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 7)), docs: [
+            "The groups the node is a member of, with its rank in each.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The bit rates a node uses on its bus.",
+    ], ident: "BusBitRates", generics: [], fields: Named([
+        (ident: Some("nominal"), default: None, since: None, ty: Instance(type_idx: 8, args: [
+            Type(Instance(type_idx: 9, args: [
+                Type(OutOfLine(type_idx: 10)),
+                Type(OutOfLine(type_idx: 11)),
+            ])),
+            Type(OutOfLine(type_idx: 12)),
+            Type(NumericAny(Base(U32))),
+            Type(OutOfLine(type_idx: 13)),
+        ]), docs: [
+            "The arbitration bit rate, the only one of classic CAN.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("data"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 8, args: [
+            Type(Instance(type_idx: 9, args: [
+                Type(OutOfLine(type_idx: 10)),
+                Type(OutOfLine(type_idx: 11)),
+            ])),
+            Type(OutOfLine(type_idx: 12)),
+            Type(NumericAny(Base(U32))),
+            Type(OutOfLine(type_idx: 13)),
+        ])), docs: [
+            "The data phase bit rate of CAN FD frames with bit rate switch; none on classic CAN.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 1, type_name: "ApiHash", signature: [
+        209,
+        48,
+        120,
+        19,
+        99,
+        177,
+        72,
+        183,
+        179,
+        83,
+        148,
+        22,
+        150,
+        240,
+        162,
+        2,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "WireVersion", signature: [
+        99,
+        205,
+        151,
+        217,
+        186,
+        238,
+        155,
+        200,
+        37,
+        86,
+        103,
+        110,
+        176,
+        156,
+        120,
+        226,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Version", signature: [
+        26,
+        96,
+        217,
+        146,
+        25,
+        191,
+        60,
+        219,
+        93,
+        154,
+        6,
+        169,
+        67,
+        101,
+        121,
+        107,
+    ]),
+    InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
+        "A node\'s member place in one group.",
+    ], ident: "Membership", generics: [], fields: Named([
+        (ident: Some("group"), default: None, since: None, ty: OutOfLine(type_idx: 14), docs: [
+            "The group.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("rank"), default: None, since: None, ty: Instance(type_idx: 15, args: [
+            Type(OutOfLine(type_idx: 16)),
+            Type(NumericAny(Base(U8))),
+            Type(OutOfLine(type_idx: 13)),
+        ]), docs: [
+            "The node\'s rank in it.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 2, type_name: "Fixed", signature: [
+        4,
+        137,
+        142,
+        230,
+        97,
+        204,
+        151,
+        70,
+        69,
+        174,
+        231,
+        9,
+        96,
+        26,
+        21,
+        83,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "units::Per", signature: [
+        229,
+        101,
+        226,
+        72,
+        135,
+        190,
+        152,
+        72,
+        140,
+        172,
+        180,
+        142,
+        126,
+        23,
+        249,
+        73,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "units::Bit", signature: [
+        245,
+        223,
+        39,
+        228,
+        216,
+        186,
+        45,
+        187,
+        187,
+        188,
+        134,
+        111,
+        191,
+        125,
+        24,
+        242,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "units::Second", signature: [
+        250,
+        180,
+        130,
+        117,
+        117,
+        157,
+        202,
+        166,
+        5,
+        72,
+        73,
+        3,
+        112,
+        160,
+        189,
+        4,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "prefix::One", signature: [
+        129,
+        32,
+        146,
+        214,
+        17,
+        229,
+        133,
+        62,
+        228,
+        161,
+        205,
+        166,
+        73,
+        233,
+        168,
+        205,
+    ]),
+    SkippedFullVersion(crate_idx: 2, type_name: "Unbounded", signature: [
+        243,
+        161,
+        9,
+        220,
+        151,
+        241,
+        204,
+        56,
+        210,
+        204,
+        73,
+        238,
+        123,
+        66,
+        68,
+        15,
+    ]),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "A group of the bus API, by its position in the bus API\'s list of groups. On CAN, group `g` is the destination",
+        "address `0x60 + g`.",
+    ], ident: "GroupId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U8)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 2, type_name: "Index", signature: [
+        250,
+        230,
+        168,
+        102,
+        225,
+        230,
+        180,
+        142,
+        19,
+        12,
+        150,
+        121,
+        192,
+        39,
+        194,
+        115,
+    ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A member of a group of nodes: `Index<Member, u8>` is its rank.",
+    ], ident: "Member", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus_api", name: "Member"), names: (symbol: "member", ascii: None, long: "member", plural: "members", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus_api", name: "Member"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "The first 16 bits of a node\'s API hash (its no-docs hash, `ApiHashPair::no_docs`): a host whose cache knows the",
+        "node\'s API by these bits needs no introspection; a change of them tells it to read [NodeInfo] again.",
+    ], ident: "ApiHashBits", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: Sized(size_bits: 0), repr: BitAligned(2), crate_idx: 0, docs: [
+        "How a node is doing, as Cyphal\'s heartbeat says it.",
+    ], ident: "Health", generics: [], variants: [
+        (docs: [
+            "Works normally.",
+        ], ident: "Nominal", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "Works, with a minor problem.",
+        ], ident: "Advisory", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "Works with reduced performance, or may fail soon.",
+        ], ident: "Caution", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "Does not work as it should.",
+        ], ident: "Warning", fields: Unit, discriminant: 3, since: None),
+    ], path: None, instance_of: None, future_version: Some(Off))), crate_idx: 0),
+    InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
+        "What every node sends once a second to every node, in one classic CAN frame with the Chorus kind before it",
+        "(64 bits): it is on the bus, since when, how it is doing, which board it is and which API it serves. A node",
+        "that misses 3 heartbeats is offline.",
+        "",
+        "The field widths are set here alone, so that the frame stays one classic CAN frame.",
+    ], ident: "Heartbeat", generics: [], fields: Named([
+        (ident: Some("uptime"), default: None, since: None, ty: Instance(type_idx: 8, args: [
+            Type(OutOfLine(type_idx: 11)),
+            Type(OutOfLine(type_idx: 12)),
+            Type(NumericAny(Base(UB(24)))),
+            Type(OutOfLine(type_idx: 13)),
+        ]), docs: [
+            "Time since the node started.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
+            "How the node is doing.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 20), docs: [
+            "What the node is doing.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 21), docs: [
+            "The hash of the node\'s unique id: two nodes that send with one node id compare it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 17), docs: [
+            "The first 16 bits of the node\'s API hash.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Enum((size: Sized(size_bits: 0), repr: BitAligned(2), crate_idx: 0, docs: [
+        "What a node is doing, as Cyphal\'s heartbeat says it.",
+    ], ident: "Mode", generics: [], variants: [
+        (docs: [
+            "Runs its application.",
+        ], ident: "Operational", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "Starts up, or is waiting for a node id.",
+        ], ident: "Initialization", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "Is being configured or calibrated.",
+        ], ident: "Maintenance", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "Is updating its firmware.",
+        ], ident: "Update", fields: Unit, discriminant: 3, since: None),
+    ], path: None, instance_of: None, future_version: Some(Off))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "A [UniqueId]\'s hash ([UniqueId::hash]). Two nodes that claim one node id tell each other apart by it: the lower",
+        "hash keeps the id.",
+    ], ident: "UidHash", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "[Allocator::allocate]\'s arguments.",
+    ], ident: "AllocateArgs", generics: [], fields: Named([
+        (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [], slot: None, series_opaque: false),
+        (ident: Some("preferred"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 1)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "args",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "[BusNode::set_bit_rate]\'s arguments.",
+    ], ident: "SetBitRateArgs", generics: [], fields: Named([
+        (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [], slot: None, series_opaque: false),
+        (ident: Some("rates"), default: None, since: None, ty: OutOfLine(type_idx: 3), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "args",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "[BusNode::set_node_id]\'s arguments.",
+    ], ident: "SetNodeIdArgs", generics: [], fields: Named([
+        (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [], slot: None, series_opaque: false),
+        (ident: Some("node"), default: None, since: None, ty: OutOfLine(type_idx: 1), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "args",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "[BusNode::switch_bit_rate]\'s arguments.",
+    ], ident: "SwitchBitRateArgs", generics: [], fields: Named([
+        (ident: Some("rates"), default: None, since: None, ty: OutOfLine(type_idx: 3), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "args",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+], traits: [
+    InLine(level: (docs: [
+        "The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.",
+        "",
+        "It keeps a table from unique id to node id, so a board gets the same node id each time it asks.",
+    ], crate_idx: 0, trait_name: "Allocator", items: [
+        (id: 0, kind: Method(args: [
+            (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "preferred", ty: Option(some_ty: OutOfLine(type_idx: 1)), default: Some("None"), flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "allocate", docs: [
+            "A node without a node id asks for one, from an anonymous source address to the allocator address, with no",
+            "reply. The allocator answers with [BusNode::set_node_id] to All. `preferred` is the id the node had last,",
+            "if it knows one.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+    ], compact_id: Some(57), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+    InLine(level: (docs: [
+        "The role every node of a Chorus bus serves: its node info, and its configuration by unique id.",
+        "",
+        "[BusNode::set_node_id] and [BusNode::set_bit_rate] are sent to All and name the node by its [UniqueId]: a node",
+        "that has no node id yet, or one at the wrong bit rate alone with a host on a bench, takes them too. Every other",
+        "node ignores them.",
+    ], crate_idx: 0, trait_name: "BusNode", items: [
+        (id: 0, kind: Property(ty: OutOfLine(type_idx: 2), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "info", docs: [
+            "What the node tells about itself, read by a roll call to All.",
+        ], optional: None, meta: None, identity: None),
+        (id: 1, kind: Method(args: [
+            (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "node", ty: OutOfLine(type_idx: 1), default: None, flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_node_id", docs: [
+            "The node with `unique_id` takes the node id `node` and keeps it over reboots. The allocator sends it in",
+            "answer to [Allocator::allocate]; a host sends it to re-address a node. Sessions to the node\'s old id end.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
+        (id: 2, kind: Method(args: [
+            (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "rates", ty: OutOfLine(type_idx: 3), default: None, flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_bit_rate", docs: [
+            "The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this",
+            "message on.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
+        (id: 3, kind: Method(args: [
+            (ident: "rates", ty: OutOfLine(type_idx: 3), default: None, flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "switch_bit_rate", docs: [
+            "Every node that runs it takes the bit rates `rates` and keeps them over reboots. It is sent to All inside a",
+            "timed request, so that the whole bus switches at one shared time: each node answers when it queued it, and",
+            "a host switches only once every node of its roster did.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
+    ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+], ext_crates: [
+    (crate_id: "ww_chorus_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+    (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
+    (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 2, pre: None, build: None)),
+], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
+    Some((line: 1, revision: 0)),
+    Some((line: 1, revision: 0)),
+]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

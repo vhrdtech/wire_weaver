@@ -118,3 +118,27 @@ fn a_newer_target_reads_as_unknown() {
     };
     assert!(matches!(target, ChorusTarget::Unknown(12)), "{target:?}");
 }
+
+#[test]
+fn a_heartbeat_fills_one_classic_frame() {
+    use wire_weaver::shrink_wrap::un::U24;
+    use ww_chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, UidHash, Uptime};
+    let heartbeat = Heartbeat {
+        uptime: Uptime::new(U24::new(0xff_ffff).unwrap()),
+        health: Health::Warning,
+        mode: Mode::Update,
+        uid_hash: UidHash(0xffff),
+        api_hash: ApiHashBits(0xffff),
+    };
+    let message = ChorusMessage::Heartbeat(heartbeat);
+    let bytes = to_bytes(&message);
+    assert_eq!(bytes, [0xaf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+    let ChorusMessage::Heartbeat(back) = ChorusMessage::from_ww_bytes(&bytes).unwrap() else {
+        panic!("not a heartbeat");
+    };
+    assert_eq!(back, heartbeat);
+    assert_eq!(message.seq(), None);
+    assert!(!message.is_request() && !message.is_reply());
+    let owned = ChorusMessageOwned::from_ww_bytes_owned(&bytes).unwrap();
+    assert!(matches!(owned, ChorusMessageOwned::Heartbeat(h) if h == heartbeat));
+}

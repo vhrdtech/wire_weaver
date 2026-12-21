@@ -6305,9 +6305,19 @@ name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
  "wire_weaver",
+ "ww_chorus_api",
  "ww_client_server",
  "ww_si",
  "ww_version",
+]
+
+[[package]]
+name = "ww_chorus_api"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver_evolution",
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]

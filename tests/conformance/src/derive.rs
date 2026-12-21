@@ -965,6 +965,16 @@ pub fn table() -> Vec<Typed> {
                 ww_client_server::ErrorKindOwned::OperationNotSupported,
             )),
         }),
+        case_debug("chorus.heartbeat", || {
+            use chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, UidHash, Uptime};
+            chorus::ChorusMessageOwned::Heartbeat(Heartbeat {
+                uptime: Uptime::new(wire_weaver::shrink_wrap::un::U24::new(3600).unwrap()),
+                health: Health::Advisory,
+                mode: Mode::Operational,
+                uid_hash: UidHash(0xabcd),
+                api_hash: ApiHashBits(0x1234),
+            })
+        }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(
             "disconnect_reason.hub_handover",

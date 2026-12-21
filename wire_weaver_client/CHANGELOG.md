@@ -29,6 +29,7 @@
 
 ### Added
 
+- `can::BitRate`, the bit rate of `BusBitRates`; `gs_usb::BitRate` is the same type (TR-38).
 - `can::AdapterName`: the `PREFIX[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` bus name of gs_usb, shared with other adapters (TR-38).
 - `can::CanOpener`: crates register CAN interfaces by bus-name prefix with `inventory`, opened on connect (TR-38).
 - `CanInterface::set_bit_rates`, `CanBus::set_bit_rates`: gs_usb switches its bit rates while open (CBUS-15).

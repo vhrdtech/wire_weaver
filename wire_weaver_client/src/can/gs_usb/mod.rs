@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use exact_units::Fixed;
 use exact_units::prefix::One;
-use exact_units::units::{BitPerSecond, Hertz};
+use exact_units::units::Hertz;
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
 use nusb::{DeviceInfo, Endpoint, Interface, MaybeFuture};
@@ -32,8 +32,7 @@ use super::in_flight::{InFlight, TxWindow};
 use super::{AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError};
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
 
-/// A bit rate of the bus.
-pub type BitRate = Fixed<BitPerSecond, One, u32>;
+pub use super::BitRate;
 /// The adapter's CAN clock.
 pub type ClockRate = Fixed<Hertz, One, u32>;
 

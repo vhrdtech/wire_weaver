@@ -5,8 +5,7 @@ use std::fmt;
 
 use ww_si::Fixed;
 
-use super::BusBitRates;
-use ww_chorus::ww_chorus_api::BitRate;
+use super::{BitRate, BusBitRates};
 
 /// A bus name of the form `PREFIX[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]`, a bit rate as digits with an optional
 /// `k` or `M`: `gs_usb@500k` is the first channel of the only adapter, `gs_usb:0035003A5642#1@1M/5M` channel 1 of

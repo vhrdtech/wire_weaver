@@ -47,7 +47,7 @@ use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned,
 
 pub use in_flight::InFlight;
 pub use name::{AdapterName, ParseNameError};
-pub use ww_chorus::ww_chorus_api::BusBitRates;
+pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
 pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
 pub mod discovery;

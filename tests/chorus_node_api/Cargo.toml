@@ -16,12 +16,12 @@ description = "Test APIs of tests/chorus: a joint and a torso board on the bus o
 
 [features]
 default = ["std"]
-# switches the derived types from borrowed to owned (Vec/String); this crate itself always builds with std
-std = []
+# turns no_std off, switches the derived types from borrowed to owned, and forwards std to the bus API
+std = ["chorus_bus_api/std"]
 
 [dependencies]
-chorus_bus_api.workspace = true
-ww_api = { workspace = true, features = ["std"] }
+chorus_bus_api = { path = "../chorus_bus_api", default-features = false }
+ww_api.workspace = true
 
 [lints]
 workspace = true

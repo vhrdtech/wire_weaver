@@ -1,4 +1,5 @@
 //! Two boards on the bus of `chorus_bus_api` (CBUS-3): their APIs differ, the roles in them are the bus's.
+#![cfg_attr(not(feature = "std"), no_std)]
 
 /// The board on each joint.
 pub mod joint_board {

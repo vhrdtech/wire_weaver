@@ -119,7 +119,7 @@ fn start_device(
     let dev = tokio::task::spawn_local(async move {
         let mut tx_frame = [0u8; CLASSIC_FRAME_LEN];
         let mut assembly = vec![0u8; 3 * SLOT + CLASSIC_FRAME_LEN];
-        let sink = CanSink::new(
+        let sink = CanSink::<_, CanFraming>::new(
             SimDriver {
                 node: node.clone(),
                 lost: 0,

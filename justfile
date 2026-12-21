@@ -221,10 +221,11 @@ check-core:
 [working-directory('mcu')]
 check-mcu:
     # Checking mcu
-    @cargo check --workspace --exclude ww_ecc_flash
-    # ww_ecc_flash needs its MCU family
+    @cargo check --workspace --exclude ww_ecc_flash --exclude wire_weaver_can_mcan
+    # ww_ecc_flash and wire_weaver_can_mcan need their MCU family (the G0 one builds in nucleo_g0b1re's can bin)
     @cargo check -p ww_ecc_flash --features nmi-handler --target thumbv6m-none-eabi
     @cargo check -p ww_ecc_flash --features stm32h7 --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features h7,defmt --target thumbv7em-none-eabihf
 
 # cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example
 check-wasm:
@@ -278,6 +279,7 @@ check-examples-mcu-nucleo-g0b1re:
     @cargo check --no-default-features --features nucleo_g0b1re,rtt_target
     @cargo check --no-default-features --features nucleo_g0b1re,rtt_target,settings
     @cargo check --features thermometer
+    @cargo check --bin nucleo-g0b1re-can-blinky --no-default-features --features b129a_cannify,defmt_rtt,can
 
 [working-directory('examples_mcu/ecc_flash_g0b1')]
 check-examples-mcu-ecc-flash-g0b1:

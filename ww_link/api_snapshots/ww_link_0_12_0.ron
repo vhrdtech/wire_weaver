@@ -1,6 +1,6 @@
 // ww_link 0.12.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 0ceabe401a97563fef8e7a70949515b9788a6faf8e91b500cc358bc3f6061ab1
+// shrink_wrap sha256: 51a15101ca060b8f043e4e9ee9ad71f2e5f9ea044ec56a1a713db7fb24a10c61
 (magic: 2837124336, ww_self_version: (major: 0, minor: 15, patch: 0), root: (docs: [
     "WireWeaver link layer: message kinds and their payloads carried over [ww_framer] frames.",
     "",
@@ -12,6 +12,10 @@
     "prefixed with a [U2Head] carrying [Kind] as `user_kind`. Data messages use the compact 2-bit",
     "user kind form, all the rest use the extended one.",
 ], crate_idx: 0, trait_name: "ww_link", items: [], compact_id: None, meta: None), types: [
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "CAN FD: the heads in band ([CanFdHead]), as many messages per frame as fit, the frame padded with zero bytes to",
+        "the length of its DLC, see the [module docs](self).",
+    ], ident: "CanFdFraming", generics: [], fields: Unit, sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Classic CAN: one message, or one piece of it, per frame, its head in the identifier ([CanId]).",
     ], ident: "CanFraming", generics: [], fields: Unit, sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
@@ -53,7 +57,7 @@
         (ident: Some("label"), default: None, since: None, ty: String, docs: [
             "A name the user gave this client, empty if none.",
         ], slot: None, series_opaque: false),
-        (ident: Some("kind"), default: None, since: None, ty: OutOfLine(type_idx: 1), docs: [], slot: None, series_opaque: false),
+        (ident: Some("kind"), default: None, since: None, ty: OutOfLine(type_idx: 2), docs: [], slot: None, series_opaque: false),
         (ident: Some("pid"), default: None, since: None, ty: NumericAny(Base(U32)), docs: [
             "Operating system process id, 0 if unknown.",
         ], slot: None, series_opaque: false),
@@ -74,16 +78,16 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Sent from device to host after its [Kind::Hello], when every generation matched the host\'s.",
     ], ident: "DeviceInfo", generics: [], fields: Named([
-        (ident: Some("dev_link_version"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+        (ident: Some("dev_link_version"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
             "This crate version on the device side",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_model_version"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+        (ident: Some("api_model_version"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
             "E.g., ww_client_server version on the device side",
         ], slot: None, series_opaque: false),
-        (ident: Some("user_api_version"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
+        (ident: Some("user_api_version"), default: None, since: None, ty: OutOfLine(type_idx: 6), docs: [
             "User API crate version on the device side, for display: nothing decides on it, see [DeviceInfo::user_api_wire]",
         ], slot: None, series_opaque: false),
-        (ident: Some("hash"), default: None, since: None, ty: OutOfLine(type_idx: 6), docs: [
+        (ident: Some("hash"), default: None, since: None, ty: OutOfLine(type_idx: 7), docs: [
             "First 8 bytes for SHA256 of ww_self bytes with and without doc comments",
         ], slot: None, series_opaque: false),
         (ident: Some("dev_max_message_len"), default: None, since: None, ty: NumericAny(Base(U32)), docs: [
@@ -95,11 +99,11 @@
         (ident: Some("token"), default: Some(Bool(false)), since: None, ty: NumericAny(Base(U64)), docs: [
             "The token of the host\'s [Kind::Hello] this answers, see [Message::Hello].",
         ], slot: None, series_opaque: false),
-        (ident: Some("image_facts"), default: Some(Bool(false)), since: None, ty: OutOfLine(type_idx: 7), docs: [
+        (ident: Some("image_facts"), default: Some(Bool(false)), since: None, ty: OutOfLine(type_idx: 8), docs: [
             "What this firmware image chose at build time and the API doesn\'t show, outside [DeviceInfo::hash]. All zero",
             "from a device built before it existed: the host asks as usual, and the device\'s answers still decide.",
         ], slot: None, series_opaque: false),
-        (ident: Some("user_api_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 8)), docs: [
+        (ident: Some("user_api_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 9)), docs: [
             "Wire version of the device\'s API root (EVO-25), what the host decides on: the same line connects, another",
             "line is refused, and `#[since]` items newer than its revision are refused before anything is sent.",
             "[DeviceInfo::user_api_version] is the crate version, for display only. `None` from a device built before it",
@@ -205,7 +209,7 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Sent from host to device after receiving [DeviceInfo].",
     ], ident: "LinkSetup", generics: [], fields: Named([
-        (ident: Some("host_user_version"), default: None, since: None, ty: OutOfLine(type_idx: 5), docs: [
+        (ident: Some("host_user_version"), default: None, since: None, ty: OutOfLine(type_idx: 6), docs: [
             "User API crate version on the host side, empty crate id for a dynamic host",
         ], slot: None, series_opaque: false),
         (ident: Some("host_max_message_len"), default: None, since: None, ty: NumericAny(Base(U32)), docs: [
@@ -215,18 +219,18 @@
             "The host\'s setup token, echoed in [Message::LinkReady]. 0 from a host built before the token existed, which",
             "the device refuses.",
         ], slot: None, series_opaque: false),
-        (ident: Some("client_meta"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 2)), docs: [
+        (ident: Some("client_meta"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 3)), docs: [
             "Who connects (CLT-41): program, user, host, pid. `None` from a host built before it existed, or one that",
             "chose not to say. The device may log it (`ww_device`\'s `DeviceLink::peer_meta`), a hub shows it.",
         ], slot: None, series_opaque: false),
-        (ident: Some("host_user_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 8)), docs: [
+        (ident: Some("host_user_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 9)), docs: [
             "Wire version of the API root the host\'s client was generated from (EVO-25), what the device decides on: the",
             "same line connects, another line is refused with [DisconnectReason::IncompatibleVersion].",
             "[LinkSetup::host_user_version] is the crate version, for display only. `None` from a dynamic host (an empty",
             "crate id, it works through introspection), which every device takes, and from a host with a generated client",
             "built before it existed, which the device refuses.",
         ], slot: None, series_opaque: false),
-        (ident: Some("host_model_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 8)), docs: [
+        (ident: Some("host_model_wire"), default: Some(Bool(false)), since: None, ty: Option(some_ty: OutOfLine(type_idx: 9)), docs: [
             "Wire version of the host\'s `ww_client_server` (`ww_client_server::WIRE_VERSION`, SRV-47): a device answers",
             "with the error kinds this version reads, older ones get their text instead. `None` from a host built before",
             "it existed, which reads none of the kinds added since `w2.0`.",
@@ -245,7 +249,7 @@
 ], traits: [], ext_crates: [
     (crate_id: "ww_link", version: (major: 0, minor: 12, patch: 0, pre: None, build: None)),
     (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
-], root_omitted: None, wire: Some((line: 1, revision: 1)), ext_wire: Some([
-    Some((line: 1, revision: 1)),
+], root_omitted: None, wire: Some((line: 1, revision: 2)), ext_wire: Some([
+    Some((line: 1, revision: 2)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

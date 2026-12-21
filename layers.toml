@@ -300,6 +300,7 @@ rp2 = { layer = "runtime", workspace = "examples_mcu/rp2", unsafe = true }
 size_bench_reply = { layer = "runtime", workspace = "examples_mcu/size_bench_reply" }
 usb_fdcan_h725ig = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", unsafe = true }
 wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }
+wire_weaver_can_mcan = { layer = "runtime", workspace = "mcu" }
 wire_weaver_usb_embassy = { layer = "runtime", workspace = "mcu" }
 ww_wasm = { layer = "runtime", workspace = "ww_wasm", no_std = true, unsafe = true }
 ww_ecc_flash = { layer = "runtime", workspace = "mcu", unsafe = true }
@@ -324,6 +325,7 @@ cnt_core = { git = "https://github.com/romixlab/cnt", role = "runtime" }
 bedrock_led = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
 bedrock_crash = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
 im_promise = { git = "https://github.com/romixlab/im_promise", branch = "next", role = "runtime" }
+mcan = { git = "https://github.com/romixlab/canzone", role = "runtime" }
 
 # API crates (R1): a crate that defines `#[ww_trait]` APIs describes an API and never runs one. Its normal
 # dependencies, direct or transitive, reach no layer-5 crate (`wire_weaver` first of all) beyond what `ww_api`'s

@@ -5,6 +5,7 @@ use shrink_wrap::{BufWriter, buf_writer::BufWriterState};
 use crate::prefix::{FrameCtx, FramePrefix, MAX_PREFIX_LEN, NopPrefix};
 use crate::traits::{
     Checksum, FrameWriter, Head, Header, MAX_COVERED_HEAD, MessageKind, Tail, WrError, packs,
+    padded_len,
 };
 
 /// Packs messages into frames, see the crate docs. `P` is the [frame prefix](crate::prefix) written at the start of
@@ -53,11 +54,20 @@ where
 {
     /// Create new framer from the provided assembly buffer.
     /// Buffer must be exactly the length of the maximum frame (or DMA size).
+    ///
+    /// # Panics
+    ///
+    /// On a medium with padded frames ([Head::FRAME_LENS]), when the buffer is not one of its frame lengths: a
+    /// Start or Continue fills the frame, and padding after it would be read as its bytes.
     pub fn new(assembly_buf: &'i mut [u8]) -> Self {
         const { assert!(P::LEN <= MAX_PREFIX_LEN) };
         const { assert!(H::MAX_HEAD_SIZE <= MAX_COVERED_HEAD) };
         #[cfg(not(test))] // to catch potentially incorrect H::MIN_FRAME_SIZE in tests
         debug_assert!(assembly_buf.len() >= H::MIN_FRAME_SIZE + P::LEN);
+        assert!(
+            padded_len::<H>(assembly_buf.len()) == Some(assembly_buf.len()),
+            "the frame buffer is one of the medium's frame lengths"
+        );
         Tx {
             wr: BufWriter::new(assembly_buf),
             state: State::Gap,
@@ -396,8 +406,20 @@ where
     /// Same as [Self::flush], with the out-of-band head bits of the frame's message ([Head::OutOfBand], `Default`
     /// for a head all in-band), to send in the medium's metadata. None if nothing was written since the last
     /// flush; a frame can be empty and still hold an empty message, when its head is all out of band.
+    ///
+    /// On a medium with padded frames ([Head::FRAME_LENS]), the frame is padded with zero bytes up to the next
+    /// length the medium sends, and the length returned includes them.
     pub fn flush_frame(&mut self) -> Option<(usize, H::OutOfBand)> {
-        let len = self.wr.pos().0;
+        let mut len = self.wr.pos().0;
+        if len > 0 && !H::FRAME_LENS.is_empty() {
+            // new() checked that the buffer is one of the lengths, so a frame in it always has one
+            let padded = padded_len::<H>(len);
+            debug_assert!(padded.is_some(), "a frame no longer than the buffer");
+            if let Some(padded) = padded {
+                while self.wr.pos().0 < padded && self.wr.write_u8(0).is_ok() {}
+                len = self.wr.pos().0;
+            }
+        }
         self.wr.reset();
         let out_of_band = if packs::<H>() {
             if len == 0 {

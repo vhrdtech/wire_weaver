@@ -17,6 +17,12 @@ pub trait Head {
     const MAX_HEAD_SIZE: usize;
     /// Smallest frame that can carry anything: the longest head plus one payload byte.
     const MIN_FRAME_SIZE: usize = Self::MAX_HEAD_SIZE + 1;
+    /// The frame lengths of a medium that can't send every length (CAN FD's DLC steps), shortest first: [Tx]
+    /// pads a frame with zero bytes up to the next one, and [Self::read] takes a zero byte where a head would start
+    /// for the start of the padding ([RdError::Padding]). Empty for a medium that sends a frame as long as it is.
+    ///
+    /// [Tx]: crate::Tx
+    const FRAME_LENS: &'static [usize] = &[];
 
     /// Write the head's in-band bytes, returning its out-of-band bits.
     ///
@@ -56,6 +62,16 @@ pub enum HeadLen {
 #[inline(always)]
 pub(crate) const fn packs<H: Head>() -> bool {
     core::mem::size_of::<H::OutOfBand>() == 0
+}
+
+/// The length a frame of `len` bytes goes out with: the shortest of [Head::FRAME_LENS] that holds it, or `len`
+/// itself when the medium sends every length. None when no frame of the medium is that long.
+#[inline(always)]
+pub(crate) fn padded_len<H: Head>(len: usize) -> Option<usize> {
+    if H::FRAME_LENS.is_empty() {
+        return Some(len);
+    }
+    H::FRAME_LENS.iter().copied().find(|l| *l >= len)
 }
 
 // Message bytes
@@ -180,6 +196,9 @@ pub enum RdError {
     BadTail,
     BadLength,
     ChecksumMismatch,
+    /// A zero byte where a head would start, on a medium whose frames are padded ([Head::FRAME_LENS]): the frame's
+    /// messages ended before it.
+    Padding,
 }
 
 pub struct NopChecksum;

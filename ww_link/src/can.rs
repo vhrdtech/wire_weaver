@@ -1,5 +1,6 @@
-//! The bus link on CAN: [CanFraming] and the 29-bit identifier ([CanId]) that carries a frame's priority, its
-//! framer head ([CanHeadBits]), its destination and source, and a transfer count.
+//! The bus link on CAN: [CanFraming] (classic CAN) and [CanFdFraming] (CAN FD), and the 29-bit identifier ([CanId])
+//! that carries a frame's priority, its framer head ([CanHeadBits]), its destination and source, and a transfer
+//! count.
 //!
 //! | Bits  | Field                                                                                    |
 //! |-------|------------------------------------------------------------------------------------------|
@@ -7,13 +8,18 @@
 //! | 25-24 | channel, the head's `uu`: user kind 0..=2, or 3 with the user kind in the first byte    |
 //! | 23    | always 1, so that Cyphal nodes discard the frame                                         |
 //! | 22-21 | the head's `mm`: Full, Start, Continue or End                                            |
-//! | 20    | packed: a CAN FD frame with in-band heads, several messages (0 on classic CAN)           |
+//! | 20    | packed: a CAN FD frame with in-band heads, several messages (0 on classic CAN)          |
 //! | 19-13 | destination: a node 0x01..=0x3F, a group 0x60..=0x7D, the allocator 0x7E, everyone 0x7F |
 //! | 12-6  | source                                                                                   |
 //! | 5-0   | transfer count, per source and priority                                                  |
 //!
-//! The DLC gives a frame's length, so a Full or a Continue fills all 8 bytes of a classic frame, a Start 6 after its
-//! 2-byte total length and an End 6 before the CRC-16 of the whole message (split messages only).
+//! On classic CAN the DLC gives a frame's length, so a Full or a Continue fills all 8 bytes of a classic frame, a
+//! Start 6 after its 2-byte total length and an End 6 before the CRC-16 of the whole message (split messages only).
+//!
+//! On CAN FD the DLC gives only a step (12, 16, 20, 24, 32, 48 or 64 bytes above 8), so a frame keeps its heads in
+//! band ([CanFdHead]) and sets the packed bit. It holds as many messages as fit, and zero bytes pad it to the
+//! length of its DLC. The identifier's head bits repeat those of the frame's first piece. A bus carries one form:
+//! a receiver drops frames of the other one.
 //!
 //! A bxCAN controller in priority mode (TXFP = 0) sends its mailboxes lowest ID first, so the frames of a split
 //! message overtake each other where the count wraps from 63 to 0: a driver for it sends in request order (TXFP = 1).
@@ -23,12 +29,14 @@
 //! [CanReceiver] keeps the frames to its node, drops repeats and finds gaps with a count table ([RxCounts]), and
 //! counts what it drops ([CanStats]).
 
-use ww_framer::can::{CanHead, CanHeadBits};
+use core::marker::PhantomData;
+use ww_framer::can::{CanFdHead, CanHead, CanHeadBits};
+
 use ww_framer::crc::{Crc16Usb, CrcChecksum};
 use ww_framer::prefix::NopPrefix;
 use ww_framer::traits::{MessageKind, NopTail};
 
-use crate::Framing;
+use crate::{Framing, OutOfBand};
 use wire_weaver::Priority;
 
 /// The head bits go in the identifier, the length is the DLC: one message per frame, see [CanHead].
@@ -50,8 +58,66 @@ impl Framing for CanFraming {
     type Prefix = CanPrefix;
 }
 
+/// CAN FD: the heads in band ([CanFdHead]), as many messages per frame as fit, the frame padded with zero bytes to
+/// the length of its DLC, see the [module docs](self).
+pub struct CanFdFraming;
+
+impl Framing for CanFdFraming {
+    type Head = CanFdHead;
+    type Checksum = CanChecksum;
+    type Tail = CanTail;
+    type Prefix = CanPrefix;
+}
+
+/// A form of the bus link's frames on CAN: [CanFraming] on classic CAN, [CanFdFraming] on CAN FD.
+pub trait CanForm: Framing {
+    /// The longest frame, in bytes.
+    const FRAME_LEN: usize;
+    /// Whether a frame keeps its heads in band and holds several messages: the identifier's packed bit.
+    const PACKED: bool;
+
+    /// The head bits of the identifier of `frame`, which the framer sent with `out_of_band`.
+    fn id_head(frame: &[u8], out_of_band: OutOfBand<Self>) -> CanHeadBits;
+
+    /// What the framer takes of a received frame's identifier head bits ([Delivery::head]).
+    fn out_of_band(head: CanHeadBits) -> OutOfBand<Self>;
+}
+
+impl CanForm for CanFraming {
+    const FRAME_LEN: usize = CLASSIC_FRAME_LEN;
+    const PACKED: bool = false;
+
+    #[inline(always)]
+    fn id_head(_frame: &[u8], out_of_band: CanHeadBits) -> CanHeadBits {
+        out_of_band
+    }
+
+    #[inline(always)]
+    fn out_of_band(head: CanHeadBits) -> CanHeadBits {
+        head
+    }
+}
+
+impl CanForm for CanFdFraming {
+    const FRAME_LEN: usize = FD_FRAME_LEN;
+    const PACKED: bool = true;
+
+    /// The `mm` and `uu` bits of the first piece's head, its first byte (`mmuu_....`).
+    #[inline(always)]
+    fn id_head(frame: &[u8], _: ()) -> CanHeadBits {
+        let first = frame.first().copied().unwrap_or_default();
+        CanHeadBits::from_bits(first >> 4)
+    }
+
+    /// Nothing: the heads are in the frame.
+    #[inline(always)]
+    fn out_of_band(_head: CanHeadBits) {}
+}
+
 /// Payload bytes of a classic CAN frame.
 pub const CLASSIC_FRAME_LEN: usize = 8;
+/// Payload bytes of the longest CAN FD frame.
+pub const FD_FRAME_LEN: usize = ww_framer::can::FD_FRAME_LEN;
 
 /// Destination of a frame for every node.
 pub const ALL: u8 = 0x7F;
@@ -277,7 +343,8 @@ pub struct CanStats {
     pub duplicates: u32,
     /// Frames after a gap in their sender's counts ([Sequence::Gap]): frames to other destinations, or lost ones.
     pub gaps: u32,
-    /// Frames of other protocols: a standard identifier, bit 23 clear (Cyphal), a packed or too long frame.
+    /// Frames of other protocols: a standard identifier, bit 23 clear (Cyphal), a frame of the other form (packed
+    /// on classic CAN, not packed on CAN FD) or too long.
     pub foreign: u32,
     /// Frames of the bus link for another destination, from a source that is no node id, or from this node itself.
     pub not_for_us: u32,
@@ -295,16 +362,16 @@ pub struct Delivery {
     pub gap: bool,
 }
 
-/// The receiving end of the bus link on CAN, the same on a node and on a host: keeps the frames for this node,
-/// checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
-#[derive(Clone, Debug)]
-pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize> {
+/// The receiving end of the bus link on CAN, the same on a node and on a host: keeps the frames of form `F` for
+/// this node, checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
+pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize, F = CanFraming> {
     own: CanNodeId,
     counts: RxCounts<SOURCES, LEVELS>,
     stats: CanStats,
+    _form: PhantomData<fn() -> F>,
 }
 
-impl<const SOURCES: usize, const LEVELS: usize> CanReceiver<SOURCES, LEVELS> {
+impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES, LEVELS, F> {
     /// A receiver for node `own`: it takes frames to `own` and to [ALL].
     pub const fn new(own: CanNodeId) -> Self {
         CanReceiver {
@@ -317,6 +384,7 @@ impl<const SOURCES: usize, const LEVELS: usize> CanReceiver<SOURCES, LEVELS> {
                 foreign: 0,
                 not_for_us: 0,
             },
+            _form: PhantomData,
         }
     }
 
@@ -338,8 +406,8 @@ impl<const SOURCES: usize, const LEVELS: usize> CanReceiver<SOURCES, LEVELS> {
     /// A received frame with identifier `id` (`extended` for 29 bits) and `len` bytes: its sender and head when it
     /// is for this node, None when it is dropped (counted in [CanStats]).
     pub fn receive(&mut self, id: u32, extended: bool, len: usize) -> Option<Delivery> {
-        let Some(can_id) =
-            CanId::from_raw(id).filter(|i| extended && !i.packed && len <= CLASSIC_FRAME_LEN)
+        let Some(can_id) = CanId::from_raw(id)
+            .filter(|i| extended && i.packed == F::PACKED && len <= F::FRAME_LEN)
         else {
             self.stats.foreign = self.stats.foreign.wrapping_add(1);
             return None;
@@ -383,16 +451,16 @@ impl<const SOURCES: usize, const LEVELS: usize> CanReceiver<SOURCES, LEVELS> {
     }
 }
 
-/// The sending end of the bus link on CAN: the identifier of each frame a node sends, with the next count of its
-/// priority level ([TxCounts]). Frames go on the bus in the order identifiers are made: a driver sends them in
-/// request order (bxCAN `TXFP = 1`, M_CAN's TX FIFO mode), see the [module docs](self).
-#[derive(Clone, Debug)]
-pub struct CanTransmitter {
+/// The sending end of the bus link on CAN: the identifier of each frame of form `F` a node sends, with the next
+/// count of its priority level ([TxCounts]). Frames go on the bus in the order identifiers are made: a driver
+/// sends them in request order (bxCAN `TXFP = 1`, M_CAN's TX FIFO mode), see the [module docs](self).
+pub struct CanTransmitter<F = CanFraming> {
     own: CanNodeId,
     counts: TxCounts,
+    _form: PhantomData<fn() -> F>,
 }
 
-impl CanTransmitter {
+impl<F: CanForm> CanTransmitter<F> {
     /// A transmitter for node `own`, the source of its frames.
     pub const fn new(own: CanNodeId) -> Self {
         Self::with_counts(own, TxCounts::new())
@@ -400,7 +468,11 @@ impl CanTransmitter {
 
     /// A transmitter for node `own` whose counts start at `counts`.
     pub const fn with_counts(own: CanNodeId, counts: TxCounts) -> Self {
-        CanTransmitter { own, counts }
+        CanTransmitter {
+            own,
+            counts,
+            _form: PhantomData,
+        }
     }
 
     /// The node it sends for.
@@ -408,12 +480,12 @@ impl CanTransmitter {
         self.own
     }
 
-    /// The identifier of the next frame to `destination` (7 bits) with `head` and `priority`.
+    /// The identifier of the next frame to `destination` (7 bits) with `head` and `priority`, packed on CAN FD.
     pub fn next_id(&mut self, destination: u8, head: CanHeadBits, priority: Priority) -> CanId {
         CanId {
             priority,
             head,
-            packed: false,
+            packed: F::PACKED,
             destination,
             source: self.own.0,
             count: self.counts.next(priority),
@@ -533,7 +605,7 @@ mod tests {
     #[test]
     fn transmit_counts_run_per_level() {
         let own = CanNodeId::new(0x3F).unwrap();
-        let mut tx = CanTransmitter::new(own);
+        let mut tx = CanTransmitter::<CanFraming>::new(own);
         let head = CanHeadBits {
             kind: MessageKind::Full,
             channel: 0,
@@ -551,7 +623,7 @@ mod tests {
 
         let mut first = [0; PRIORITY_LEVELS];
         first[2] = 0xFF;
-        let mut tx = CanTransmitter::with_counts(own, TxCounts::starting_at(first));
+        let mut tx = CanTransmitter::<CanFraming>::with_counts(own, TxCounts::starting_at(first));
         assert_eq!(tx.next_id(5, head, level(2)).count, 63);
         assert_eq!(tx.next_id(5, head, level(2)).count, 0);
         assert_eq!(tx.next_id(5, head, level(4)).count, 0);
@@ -644,6 +716,58 @@ mod tests {
                 gaps: 1,
                 foreign: 2,
                 not_for_us: 3,
+                ..CanStats::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_can_fd_frame_is_packed_with_its_first_heads_bits_in_the_identifier() {
+        let own = CanNodeId::new(0x3F).unwrap();
+        let mut tx = CanTransmitter::<CanFdFraming>::new(own);
+        // a Start of user kind 2 (`0110_1000`, a 2-byte length) ahead of the frame's other bytes
+        let head = CanFdFraming::id_head(&[0b0110_1000, 100, 1, 2], ());
+        assert_eq!(
+            head,
+            CanHeadBits {
+                kind: MessageKind::Start,
+                channel: 2
+            }
+        );
+        let id = tx.next_id(5, head, Priority::NORMAL);
+        assert!(id.packed);
+        assert_eq!(CanId::from_raw(id.to_raw()), Some(id));
+        // an extended user kind: channel 3, as on classic CAN
+        assert_eq!(
+            CanFdFraming::id_head(&[0b0011_0000, 0x40, 0], ()).channel,
+            CanHeadBits::EXTENDED
+        );
+    }
+
+    #[test]
+    fn a_can_fd_receiver_takes_packed_frames_up_to_64_bytes() {
+        let node = CanNodeId::new(5).unwrap();
+        let mut rx = CanReceiver::<64, 8, CanFdFraming>::new(node);
+        let id = |packed, count| {
+            CanId {
+                priority: Priority::NORMAL,
+                head: CanHeadBits::default(),
+                packed,
+                destination: 5,
+                source: 0x3F,
+                count,
+            }
+            .to_raw()
+        };
+        assert!(rx.receive(id(true, 0), true, 64).is_some());
+        assert!(rx.receive(id(true, 1), true, 12).is_some());
+        // dropped: a classic frame of the bus link, a frame longer than CAN FD's
+        assert!(rx.receive(id(false, 2), true, 8).is_none());
+        assert!(rx.receive(id(true, 2), true, 65).is_none());
+        assert_eq!(
+            rx.stats(),
+            CanStats {
+                foreign: 2,
                 ..CanStats::default()
             }
         );

@@ -5,15 +5,16 @@
 //! Frames go to the host of the session being answered, events to each host in turn. The source keeps the frames
 //! to this node and to every node, drops repeats and tells the framer of a gap in a sender's counts, which drops
 //! that sender's split message; [CanSource::stats] says what it dropped.
+//!
+//! Both take the bus's form: `ww_link::CanFraming` (classic CAN, the default) or `ww_link::CanFdFraming` (CAN FD,
+//! frames up to 64 bytes with several messages each).
 
 use core::future::Future;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::CanFraming;
-use ww_link::can::{
-    ALL, CLASSIC_FRAME_LEN, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter,
-};
+use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter};
+use ww_link::{CanForm, CanFraming, OutOfBand};
 
 use wire_weaver::{NodeId, Peer};
 
@@ -25,7 +26,8 @@ use crate::transport::{FrameMeta, PacketSink, PacketSource, ReceivedFrame};
 pub trait CanTx {
     type Error;
 
-    /// Queue a frame with the 29-bit identifier `id`. Frames go on the bus in the order they are queued, never by
+    /// Queue a frame with the 29-bit identifier `id`, a CAN FD one when `data` is longer than 8 bytes or the
+    /// bus is CAN FD (its length is then one of the DLC lengths). Frames go on the bus in the order they are queued, never by
     /// identifier: a split message's count wraps from 63 to 0 and would overtake the frames before it (bxCAN
     /// `TXFP = 1`, M_CAN's TX FIFO mode). Waits while the controller's queue is full.
     fn send(&mut self, id: u32, data: &[u8]) -> impl Future<Output = Result<(), Self::Error>>;
@@ -46,7 +48,7 @@ pub struct CanRxFrame {
 pub trait CanRx {
     type Error;
 
-    /// Read the next frame into `buf` (at least 8 bytes). Must be cancel-safe.
+    /// Read the next frame into `buf` (at least 8 bytes, 64 on CAN FD). Must be cancel-safe.
     fn receive(&mut self, buf: &mut [u8]) -> impl Future<Output = Result<CanRxFrame, Self::Error>>;
 
     /// How many times the controller lost frames to a full receive FIFO since the last call (M_CAN `RF0L`, bxCAN
@@ -62,15 +64,15 @@ impl SessionKey for CanNodeId {
 }
 
 /// [PacketSink] on CAN: each frame gets the identifier of its head bits, priority, the host it goes to and the
-/// next count of its priority.
-pub struct CanSink<D> {
+/// next count of its priority. `F` is the bus's form, classic CAN or CAN FD.
+pub struct CanSink<D, F = CanFraming> {
     driver: D,
-    transmitter: CanTransmitter,
+    transmitter: CanTransmitter<F>,
     /// The host frames go to, every node before the first session.
     to: u8,
 }
 
-impl<D: CanTx> CanSink<D> {
+impl<D: CanTx, F: CanForm> CanSink<D, F> {
     /// Frames of node `own` through `driver`.
     pub const fn new(driver: D, own: CanNodeId) -> Self {
         CanSink {
@@ -85,9 +87,9 @@ impl<D: CanTx> CanSink<D> {
     }
 }
 
-impl<D: CanTx> PacketSink for CanSink<D> {
+impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
     type Error = D::Error;
-    type Framing = CanFraming;
+    type Framing = F;
     type Key = CanNodeId;
     const USES_PRIORITY: bool = true;
 
@@ -95,7 +97,8 @@ impl<D: CanTx> PacketSink for CanSink<D> {
         self.to = to.get();
     }
 
-    /// A frame without head bits, sent as a Full one of channel 0.
+    /// A frame without head bits, sent as a Full one of channel 0 on classic CAN, with the bits of its first byte
+    /// on CAN FD.
     fn write_packet(&mut self, packet: &[u8]) -> impl Future<Output = Result<(), D::Error>> {
         let head = CanHeadBits {
             kind: MessageKind::Full,
@@ -104,7 +107,7 @@ impl<D: CanTx> PacketSink for CanSink<D> {
         self.write_frame(
             packet,
             FrameMeta {
-                out_of_band: head,
+                out_of_band: F::out_of_band(head),
                 priority: Priority::NORMAL,
             },
         )
@@ -113,24 +116,26 @@ impl<D: CanTx> PacketSink for CanSink<D> {
     fn write_frame(
         &mut self,
         frame: &[u8],
-        meta: FrameMeta<CanHeadBits>,
+        meta: FrameMeta<OutOfBand<F>>,
     ) -> impl Future<Output = Result<(), D::Error>> {
-        let id = self
-            .transmitter
-            .next_id(self.to, meta.out_of_band, meta.priority);
+        let head = F::id_head(frame, meta.out_of_band);
+        let id = self.transmitter.next_id(self.to, head, meta.priority);
         self.driver.send(id.to_raw(), frame)
     }
 }
 
 /// [PacketSource] on CAN: keeps the frames for this node, by sender (source and priority class, see
 /// `ww_link::can::RxCounts`). `SOURCES` node ids from 0 have a count table entry, `LEVELS` (3..=8) priority
-/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (24 B).
-pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8> {
+/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (24 B). `F` is the bus's
+/// form: frames of the other one are dropped as foreign.
+pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8, F = CanFraming> {
     driver: D,
-    receiver: CanReceiver<SOURCES, LEVELS>,
+    receiver: CanReceiver<SOURCES, LEVELS, F>,
 }
 
-impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> CanSource<D, SOURCES, LEVELS> {
+impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
+    CanSource<D, SOURCES, LEVELS, F>
+{
     /// Frames to node `own` through `driver`.
     pub const fn new(driver: D, own: CanNodeId) -> Self {
         CanSource {
@@ -151,7 +156,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> CanSource<D, SOURCES, 
     async fn next(
         &mut self,
         buf: &mut [u8],
-    ) -> Result<ReceivedFrame<CanSender, CanHeadBits>, D::Error> {
+    ) -> Result<ReceivedFrame<CanSender, OutOfBand<F>>, D::Error> {
         loop {
             let frame = self.driver.receive(buf).await?;
             self.receiver.count_rx_lost(self.driver.take_rx_overflows());
@@ -159,7 +164,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> CanSource<D, SOURCES, 
                 return Ok(ReceivedFrame {
                     len: frame.len,
                     key: delivery.sender,
-                    out_of_band: delivery.head,
+                    out_of_band: F::out_of_band(delivery.head),
                     gap: delivery.gap,
                 });
             }
@@ -167,15 +172,16 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> CanSource<D, SOURCES, 
     }
 }
 
-impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> PacketSource
-    for CanSource<D, SOURCES, LEVELS>
+impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSource
+    for CanSource<D, SOURCES, LEVELS, F>
 {
     type Error = D::Error;
-    type Framing = CanFraming;
+    type Framing = F;
     type Key = CanSender;
 
+    /// 8 bytes on classic CAN, 64 on CAN FD.
     fn max_packet_len(&self) -> usize {
-        CLASSIC_FRAME_LEN
+        F::FRAME_LEN
     }
 
     async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, CanSender), D::Error> {
@@ -186,7 +192,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize> PacketSource
     fn read_frame(
         &mut self,
         buf: &mut [u8],
-    ) -> impl Future<Output = Result<ReceivedFrame<CanSender, CanHeadBits>, D::Error>> {
+    ) -> impl Future<Output = Result<ReceivedFrame<CanSender, OutOfBand<F>>, D::Error>> {
         self.next(buf)
     }
 

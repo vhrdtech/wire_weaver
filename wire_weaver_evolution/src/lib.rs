@@ -2108,6 +2108,31 @@ mod tests {
     mod wire_lines;
     mod ww_si_fixed;
 
+    /// [compare], through [crate::compat::tests::workspace_resolver] instead of [Resolver::global]: a test's own
+    /// scratch crates are never in any `Cargo.lock`, so the host's unlocked `CARGO_HOME` scan found nothing for
+    /// them and paid for it every time regardless (TEST-27). Shadows the crate-level `compare` for every test
+    /// module below (they reach it through `use super::*;`), while the real API still leans on `Resolver::global`.
+    fn compare(old: &ApiBundleOwned, new: &ApiBundleOwned) -> Result<Report, String> {
+        compare_with(resolver(), old, new, true, &[], &[])
+    }
+
+    /// [compare_moved], through [resolver].
+    fn compare_moved(
+        old: &ApiBundleOwned,
+        new: &ApiBundleOwned,
+        moves: &[Move],
+    ) -> Result<Report, String> {
+        compare_with(resolver(), old, new, true, moves, &[])
+    }
+
+    /// Built once per process and shared by every test: the scan it skips ([CargoScan::unlocked] off) is what makes
+    /// the difference, not the resolver's own (cheap) construction.
+    fn resolver() -> &'static Resolver {
+        static RESOLVER: std::sync::LazyLock<Resolver> =
+            std::sync::LazyLock::new(crate::compat::tests::workspace_resolver);
+        &RESOLVER
+    }
+
     /// A crate of the ww_base repository, from the checkout `Cargo.lock` pins.
     fn base_dir(name: &str) -> PathBuf {
         let mut sources = ww_snapshots::cargo::CargoSources::default();

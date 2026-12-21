@@ -28,6 +28,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -44,6 +45,7 @@ use ww_link::can::{
 use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
 pub use in_flight::InFlight;
+pub use ww_chorus::ww_chorus_api::BusBitRates;
 pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
 pub mod discovery;
@@ -182,6 +184,47 @@ pub trait CanInterface: Send + Sync + 'static {
 
     /// Whether the interface sends and receives CAN FD frames.
     fn is_fd(&self) -> bool;
+
+    /// Whether [CanInterface::set_bit_rates] switches the interface; `false` unless it is implemented.
+    fn sets_bit_rates(&self) -> bool {
+        false
+    }
+
+    /// Switches the interface to `rates`, now: frames it holds may be lost. Called by [CanBus::set_bit_rates] only when
+    /// [CanInterface::sets_bit_rates] says it can, with a data bit rate on a CAN FD interface only.
+    fn set_bit_rates(
+        &self,
+        rates: BusBitRates,
+    ) -> impl Future<Output = std::io::Result<()>> + Send {
+        _ = rates;
+        std::future::ready(Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "the CAN interface can't switch its bit rates",
+        )))
+    }
+}
+
+/// [CanInterface::set_bit_rates] of a [CanBus]'s interface, whatever its type.
+trait BitRates: Send + Sync {
+    fn sets(&self) -> bool;
+
+    fn set(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+}
+
+impl<I: CanInterface> BitRates for I {
+    fn sets(&self) -> bool {
+        self.sets_bit_rates()
+    }
+
+    fn set(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(self.set_bit_rates(rates))
+    }
 }
 
 /// How a [CanBus] takes part in the bus.
@@ -243,6 +286,7 @@ struct Shared {
     routes: Arc<Routes>,
     chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
+    bit_rates: Arc<dyn BitRates>,
     tasks: [AbortHandle; 2],
 }
 
@@ -368,6 +412,7 @@ impl CanBus {
             bail!("a CAN bus is attached as {name} already");
         }
         let interface = Arc::new(interface);
+        let bit_rates: Arc<dyn BitRates> = interface.clone();
         let routes = Arc::new(Routes::default());
         let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
@@ -409,6 +454,7 @@ impl CanBus {
             routes,
             chorus,
             to_bus,
+            bit_rates,
             tasks: [send.abort_handle(), receive.abort_handle()],
         });
         buses.insert(name, Arc::downgrade(&shared));
@@ -435,6 +481,34 @@ impl CanBus {
     /// The bus link's frames, classic or CAN FD.
     pub fn format(&self) -> CanFormat {
         self.shared.format
+    }
+
+    /// Whether [CanBus::set_bit_rates] can switch the interface.
+    pub fn sets_bit_rates(&self) -> bool {
+        self.shared.bit_rates.sets()
+    }
+
+    /// Switches the host's interface to `rates` now, frames it holds may be lost: after the nodes were told to, alone
+    /// with one board ([BusDiscovery::set_bit_rate](discovery::BusDiscovery::set_bit_rate)) or the whole bus at once
+    /// ([BusDiscovery::switch_bit_rate](discovery::BusDiscovery::switch_bit_rate)).
+    ///
+    /// # Errors
+    ///
+    /// The interface can't switch ([CanBus::sets_bit_rates]), `rates` has a data bit rate on classic CAN or none on
+    /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
+    pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        check_rates(self.shared.format, rates)?;
+        if !self.shared.bit_rates.sets() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!(
+                    "the interface of CAN bus {} can't switch its bit rates",
+                    self.shared.name
+                ),
+            ));
+        }
+        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
+        self.shared.bit_rates.set(rates).await
     }
 
     /// What the bus dropped so far, frames the controller lost included.
@@ -717,6 +791,21 @@ fn format_of(interface: &impl CanInterface) -> CanFormat {
         CanFormat::Fd { rate_switch: true }
     } else {
         CanFormat::Classic
+    }
+}
+
+/// `rates` keep the bus's format: a data bit rate on CAN FD only.
+fn check_rates(format: CanFormat, rates: BusBitRates) -> std::io::Result<()> {
+    match (format, rates.data) {
+        (CanFormat::Classic, None) | (CanFormat::Fd { .. }, Some(_)) => Ok(()),
+        (CanFormat::Classic, Some(_)) => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "a data bit rate on a classic CAN bus: the bus keeps the format it was attached with",
+        )),
+        (CanFormat::Fd { .. }, None) => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "no data bit rate on a CAN FD bus: the bus keeps the format it was attached with",
+        )),
     }
 }
 

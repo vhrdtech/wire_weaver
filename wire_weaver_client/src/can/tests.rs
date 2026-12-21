@@ -19,12 +19,17 @@ mod discovery;
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
 
+/// Bit-rate switches of a [SimInterface], with the time of each: the simulated bus keeps its bit rate.
+type Switches = Arc<Mutex<Vec<(tokio::time::Instant, BusBitRates)>>>;
+
 /// The host's side of a simulated node.
 struct SimInterface {
     node: Node,
     fd: bool,
     /// The node's lost frames already reported
     lost: AtomicU64,
+    /// None: it can't switch its bit rates
+    switches: Option<Switches>,
 }
 
 impl SimInterface {
@@ -34,6 +39,15 @@ impl SimInterface {
             node,
             fd,
             lost: AtomicU64::new(0),
+            switches: Some(Switches::default()),
+        }
+    }
+
+    /// One that can't switch its bit rates, as SocketCAN.
+    fn fixed_rates(node: Node, fd: bool) -> Self {
+        SimInterface {
+            switches: None,
+            ..Self::new(node, fd)
         }
     }
 }
@@ -69,6 +83,20 @@ impl CanInterface for SimInterface {
 
     fn is_fd(&self) -> bool {
         self.fd
+    }
+
+    fn sets_bit_rates(&self) -> bool {
+        self.switches.is_some()
+    }
+
+    async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        let switches = self
+            .switches
+            .as_ref()
+            .expect("called only when it sets them");
+        let now = tokio::time::Instant::now();
+        switches.lock().expect("not poisoned").push((now, rates));
+        Ok(())
     }
 }
 

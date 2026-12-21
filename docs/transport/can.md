@@ -201,6 +201,11 @@ them once every online node of its roster did. A node that refused or did not an
 reaches it later on a bench with `BusNode::set_bit_rate`, which names one node by its unique id. A staged change can't
 be called back.
 
+The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
+change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
+`ww_can_bus` can do this. A SocketCAN interface can't yet, because the change needs the `CAP_NET_ADMIN` capability
+and netlink (TR-39).
+
 ### On a node
 
 A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
@@ -247,6 +252,14 @@ shares its node id with another board, and serves the allocator role if the conf
 `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
 id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether every node staged it
 (`SwitchStatus`).
+
+When every node staged the change, `switch_bit_rate` waits for the shared time and switches the host's interface
+with `CanBus::set_bit_rates`, then returns. Tokio's timer has a step of 1 ms, so the host switches up to 1 ms after
+the nodes. The shared time is the host's UTC by default, for nodes whose clocks are synced to it.
+`DiscoveryConfig::clock(SharedClock::Since(start))` counts from a tokio instant instead, for simulated nodes. Before
+it sends anything, `switch_bit_rate` refuses an interface that can't switch, and bit rates that don't keep the format
+the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches the host alone, for
+example after `set_bit_rate` moved the only board on a bench.
 
 ### Who may re-address a node
 

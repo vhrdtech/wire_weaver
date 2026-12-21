@@ -1597,6 +1597,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
+- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
+  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
+  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
@@ -1687,6 +1690,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 4.4 KB of
   flash to a node on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/transport/can.md#discovery`; who may
   re-address a node is CBUS-12.
+- ✅ **CBUS-15 The host follows a bit-rate switch of the whole bus** — `BusDiscovery::switch_bit_rate` waits for the
+  shared time of a switch every node staged and switches the host's interface with `CanBus::set_bit_rates`
+  (`CanInterface::set_bit_rates`, on gs_usb and `ww_can_bus` boards), and refuses an interface that can't before
+  it sends anything. The shared time is UTC or a tokio instant (`SharedClock`). See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), `can::tests::discovery`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without

@@ -26,7 +26,7 @@ use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
 pub use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, NodeInfoOwned, UniqueId};
 use ww_si::Millis;
-use ww_si::origins::DeviceMicros;
+use ww_si::origins::{DeviceMicros, UnixMicros};
 
 use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId};
 
@@ -47,6 +47,29 @@ const PRIORITY: Priority = Priority::NORMAL;
 pub struct DiscoveryConfig {
     heartbeat_period: Millis<u16>,
     allocator: bool,
+    clock: SharedClock,
+}
+
+/// Where the host reads the bus's shared time, which a bit-rate switch of the whole bus is staged at.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum SharedClock {
+    /// The host's UTC: nodes whose clocks are synced to it.
+    Utc,
+    /// Microseconds on tokio's clock since this instant: simulated nodes counting from the same instant.
+    Since(Instant),
+}
+
+impl SharedClock {
+    /// How long until the shared time `t`, zero when it passed.
+    fn until(self, t: UnixMicros<u64>) -> Duration {
+        let now = match self {
+            SharedClock::Utc => std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default(),
+            SharedClock::Since(start) => start.elapsed(),
+        };
+        Duration::from_micros(t.raw()).saturating_sub(now)
+    }
 }
 
 impl Default for DiscoveryConfig {
@@ -61,7 +84,14 @@ impl DiscoveryConfig {
         DiscoveryConfig {
             heartbeat_period: Millis::new(1000),
             allocator: false,
+            clock: SharedClock::Utc,
         }
+    }
+
+    /// The bus's shared time, [SharedClock::Utc] by default.
+    pub const fn clock(mut self, clock: SharedClock) -> Self {
+        self.clock = clock;
+        self
     }
 
     /// The nodes' heartbeat period: a node is offline after 3 and a half without one.
@@ -111,6 +141,7 @@ struct Shared {
     wake: Notify,
     switch_answered: Notify,
     start: Instant,
+    clock: SharedClock,
 }
 
 /// Discovery on a bus, see the [module docs](self). Dropping it stops its task.
@@ -145,6 +176,7 @@ impl BusDiscovery {
             wake: Notify::new(),
             switch_answered: Notify::new(),
             start: Instant::now(),
+            clock: config.clock,
         });
         let task = tokio::spawn(run(bus.chorus(), shared.clone())).abort_handle();
         BusDiscovery {
@@ -242,18 +274,45 @@ impl BusDiscovery {
         self.bus.chorus().send(ALL, PRIORITY, &bytes).await
     }
 
-    /// Stages a switch of every node to `rates` at the bus's shared time `t` (UTC), and waits until every online node of
-    /// the roster queued it, one refused, or `wait` passed. On [SwitchStatus::Queued] the host switches its own
-    /// interface at `t` too; otherwise the nodes that queued it switch anyway (a queued switch can't be called
-    /// back), and those that didn't are reached later with [BusDiscovery::set_bit_rate].
+    /// Stages a switch of every node to `rates` at the bus's shared time `t` ([DiscoveryConfig::clock]), and waits until
+    /// every online node of the roster queued it, one refused, or `wait` passed. On [SwitchStatus::Queued] it waits
+    /// for `t` (on tokio's 1 ms timer) and switches the host's interface too ([CanBus::set_bit_rates]), then returns. Otherwise the nodes that
+    /// queued it switch anyway (a queued switch can't be called back) and the host stays: those that didn't are
+    /// reached later with [BusDiscovery::set_bit_rate].
     ///
     /// # Errors
     ///
-    /// The bus is closed.
+    /// The host's interface can't switch or `rates` don't keep the bus's format (nothing is sent then), the bus is
+    /// closed, or the interface failed to switch at `t`.
     pub async fn switch_bit_rate(
         &self,
         rates: BusBitRates,
-        t: ww_si::origins::UnixMicros<u64>,
+        t: UnixMicros<u64>,
+        wait: Duration,
+    ) -> Result<SwitchStatus, String> {
+        if !self.bus.sets_bit_rates() {
+            return Err(format!(
+                "the interface of CAN bus {} can't switch its bit rates",
+                self.bus.name()
+            ));
+        }
+        super::check_rates(self.bus.format(), rates).map_err(|e| e.to_string())?;
+        let status = self.stage_switch(rates, t, wait).await?;
+        if status == SwitchStatus::Queued {
+            tokio::time::sleep(self.shared.clock.until(t)).await;
+            self.bus
+                .set_bit_rates(rates)
+                .await
+                .map_err(|e| format!("the nodes switched, the host's interface did not: {e}"))?;
+        }
+        Ok(status)
+    }
+
+    /// Sends the switch and waits for the roster's answers, see [BusDiscovery::switch_bit_rate].
+    async fn stage_switch(
+        &self,
+        rates: BusBitRates,
+        t: UnixMicros<u64>,
         wait: Duration,
     ) -> Result<SwitchStatus, String> {
         let mut buf = [0u8; MESSAGE_MAX];

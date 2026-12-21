@@ -18,6 +18,9 @@ This test sends a frame to a node that answers with the same frame:
 --8<-- "ww_can_sim/tests/it/book.rs:ping"
 ```
 
+A device under test serves its API on a node through `ww_can_sim::Driver` (feature `ww_device`), the node as the
+CAN driver of `ww_device`'s `CanSink` and `CanSource`. A host reaches it through a `CanInterface` on another node.
+
 ## Time on the bus
 
 The bus needs tokio's paused clock (`start_paused = true`), and no real time passes in a test. While something is on

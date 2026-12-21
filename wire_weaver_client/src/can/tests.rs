@@ -7,10 +7,10 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use ww_can_sim::{
-    Attempt, BitRate, Bus, BusConfig, Fault, Frame, Id, Node, NodeConfig, NodeKey, TxOrder,
+    Attempt, BitRate, Bus, BusConfig, Driver, Fault, Frame, Id, Node, NodeConfig, NodeKey, TxOrder,
 };
 use ww_device::LinkEvent;
-use ww_device::can::{CanRxFrame, CanSink, CanSource};
+use ww_device::can::{CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
@@ -101,50 +101,6 @@ impl CanInterface for SimInterface {
     }
 }
 
-/// The device's side of a simulated node: one for the sink, one for the source.
-struct SimDriver {
-    node: Node,
-    lost: u64,
-    /// Sends CAN FD frames with a rate switch
-    fd: bool,
-}
-
-impl ww_device::can::CanTx for SimDriver {
-    type Error = ww_can_sim::SendError;
-
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Self::Error> {
-        let id = Id::extended(id).expect("29 bits");
-        let frame = if self.fd {
-            Frame::fd(id, data, true).expect("a DLC length")
-        } else {
-            Frame::classic(id, data).expect("a classic frame")
-        };
-        self.node.send(frame).await
-    }
-}
-
-impl ww_device::can::CanRx for SimDriver {
-    type Error = std::convert::Infallible;
-
-    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
-        let frame = self.node.recv().await.frame;
-        let data = frame.data();
-        buf[..data.len()].copy_from_slice(data);
-        Ok(CanRxFrame {
-            id: frame.id().raw(),
-            extended: frame.id().is_extended(),
-            len: data.len(),
-        })
-    }
-
-    fn take_rx_overflows(&mut self) -> u32 {
-        let lost = self.node.stats().rx_lost;
-        let new = lost - self.lost;
-        self.lost = lost;
-        u32::try_from(new).expect("a few frames")
-    }
-}
-
 fn node_id(id: u8) -> CanNodeId {
     CanNodeId::new(id).unwrap()
 }
@@ -174,7 +130,13 @@ fn start_device_in<F: CanForm + 'static>(
     let dev = tokio::task::spawn_local(async move {
         let mut tx_frame = vec![0u8; F::FRAME_LEN];
         let mut assembly = vec![0u8; 3 * SLOT + F::FRAME_LEN];
-        let driver = |node| SimDriver { node, lost: 0, fd };
+        let driver = |node| {
+            if fd {
+                Driver::fd(node, true)
+            } else {
+                Driver::new(node)
+            }
+        };
         let sink = CanSink::<_, F>::new(driver(node.clone()), own);
         let source = CanSource::<_, 64, 3, F>::new(driver(node), own);
         let rx = ww_device::FramedRx::<

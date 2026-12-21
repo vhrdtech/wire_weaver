@@ -1626,7 +1626,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
   recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
   nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
-  `CanId` and `CanFraming`). Not simulated: remote frames, sample points, classic nodes on an FD bus.
+  `CanId` and `CanFraming`). `Driver` (feature `ww_device`) runs a `ww_device` server on a node. Not simulated:
+  remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
   no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
   per bus, with replies unicast to the requester.

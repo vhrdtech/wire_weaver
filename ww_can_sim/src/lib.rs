@@ -52,6 +52,8 @@
 
 mod bus;
 mod controller;
+#[cfg(feature = "ww_device")]
+mod device;
 mod fault;
 mod frame;
 mod layout;
@@ -61,6 +63,8 @@ mod node;
 mod timing;
 
 pub use bus::{Bus, BusConfig};
+#[cfg(feature = "ww_device")]
+pub use device::Driver;
 pub use fault::{Attempt, Fault, Field};
 pub use frame::{CLASSIC_LEN_MAX, FD_LEN_MAX, Filter, Format, Frame, FrameError, Id};
 pub use log::{Event, LogEntry};

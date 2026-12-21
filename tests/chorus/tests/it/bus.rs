@@ -2,7 +2,6 @@
 //! link session.
 
 use std::cell::RefCell;
-use std::convert::Infallible;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -16,13 +15,13 @@ use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SwitchSt
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{
-    BitRate, Bus, BusConfig, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
+    BitRate, Bus, BusConfig, Driver, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
 };
 use ww_chorus::discovery::{Event, NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
 use ww_chorus::ww_chorus_api::{BusBitRates, UniqueId};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
-use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanSink, CanSource, CanTx};
+use ww_device::can::{CanFilter, CanSink, CanSource, CanTx};
 use ww_device::transport::RxFramer;
 use ww_device::{
     Clock, FrameMeta, FramedRx, FramedTx, Instant, LinkConfig, MessageRx, MessageTx, PacketSink,
@@ -49,53 +48,6 @@ const HOST: u8 = 0x30;
 
 fn node_id(id: u8) -> CanNodeId {
     CanNodeId::new(id).expect("a node id")
-}
-
-/// The driver of a node of the simulated bus, one for each direction.
-struct Driver {
-    node: SimNode,
-    lost: u64,
-}
-
-impl Driver {
-    fn new(node: &SimNode) -> Self {
-        Driver {
-            node: node.clone(),
-            lost: 0,
-        }
-    }
-}
-
-impl CanTx for Driver {
-    type Error = SendError;
-
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), SendError> {
-        let id = Id::extended(id).expect("29 bits");
-        let frame = Frame::classic(id, data).expect("a classic frame");
-        self.node.send(frame).await
-    }
-}
-
-impl CanRx for Driver {
-    type Error = Infallible;
-
-    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
-        let frame = self.node.recv().await.frame;
-        let data = frame.data();
-        buf[..data.len()].copy_from_slice(data);
-        Ok(CanRxFrame {
-            id: frame.id().raw(),
-            extended: frame.id().is_extended(),
-            len: data.len(),
-        })
-    }
-
-    fn take_rx_overflows(&mut self) -> u32 {
-        let lost = self.node.stats().rx_lost;
-        let new = lost - self.lost;
-        self.lost = lost;
-        u32::try_from(new).expect("a few frames")
-    }
 }
 
 /// A board's clock, the bus's to the microsecond.
@@ -213,11 +165,11 @@ async fn serve<const N: usize, B: Board>(
         move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
     };
     // --8<-- [start:server]
-    let source = CanSource::<_, 64, 3>::new(Driver::new(&sim), id).with_groups();
+    let source = CanSource::<_, 64, 3>::new(Driver::new(sim.clone()), id).with_groups();
     let mut server = Server::new(
         config,
         FramedTx::new(
-            CanSink::<_, CanFraming>::new(Driver::new(&sim), id),
+            CanSink::<_, CanFraming>::new(Driver::new(sim.clone()), id),
             &mut frame,
         ),
         Rx::with_slots(source, &mut assembly, MESSAGE),
@@ -352,11 +304,11 @@ impl Host {
             ..NodeConfig::default()
         });
         let sink = HostSink {
-            driver: Driver::new(&sim),
+            driver: Driver::new(sim.clone()),
             transmitter: CanTransmitter::new(id),
             to: ALL,
         };
-        let source = CanSource::new(Driver::new(&sim), id);
+        let source = CanSource::new(Driver::new(sim.clone()), id);
         Host {
             bus: bus.clone(),
             tx: FramedTx::new(sink, vec![0; 8].leak()),
@@ -679,8 +631,9 @@ async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec
     };
     let mut discovery = NodeDiscovery::new(about, None, None, seed);
     // --8<-- [start:discovery]
-    let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(&sim)).with_groups();
-    let sink = CanSink::<_, CanFraming>::anonymous(Driver::new(&sim), AnonymousId::from_bits(0));
+    let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
+    let sink =
+        CanSink::<_, CanFraming>::anonymous(Driver::new(sim.clone()), AnonymousId::from_bits(0));
     let mut server = Server::new(
         config,
         FramedTx::new(sink, &mut frame),

@@ -10,10 +10,16 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[features]
+default = []
+# `Driver`: a simulated node as the CAN driver of a ww_device server or link
+ww_device = ["dep:ww_device"]
+
 [dependencies]
 thiserror.workspace = true
 # test-util: the bus moves the paused clock
 tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
+ww_device = { workspace = true, optional = true }
 
 [dev-dependencies]
 book_outputs.workspace = true

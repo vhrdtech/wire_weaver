@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww_can_sim::Driver` runs a `ww_device` server on a simulated node, for tests here and in ww_stdlib (TR-29). See `ww_can_sim`.
 - Other crates register CAN interfaces that a bus name opens, such as `ww_can@500k` (TR-38). See `wire_weaver_client`.
 - A bus-wide CAN bit-rate switch switches the host's interface at the same time (CBUS-15). See `wire_weaver_client`.
 - A CAN node alone on its bus no longer hangs: a frame waits at most 100 ms, then the link goes down (TR-6). See `wire_weaver_can_mcan`.

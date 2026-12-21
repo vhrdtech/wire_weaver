@@ -126,7 +126,14 @@ fn call(index: u32, args: &[u8], buf: &mut [u8]) -> Vec<u8> {
     request.to_ww_bytes(buf).unwrap().to_vec()
 }
 
-fn run(process: impl FnOnce(&[u8], &mut [u8], &mut wire_weaver::EventQueue<'_, wire_weaver::NoopRawMutex>) -> Vec<u8>, request: &[u8]) {
+fn run(
+    process: impl FnOnce(
+        &[u8],
+        &mut [u8],
+        &mut wire_weaver::EventQueue<'_, wire_weaver::NoopRawMutex>,
+    ) -> Vec<u8>,
+    request: &[u8],
+) {
     let mut scratch = [0u8; 256];
     let mut queue_buf = [0u8; 256];
     let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
@@ -220,7 +227,12 @@ fn allocate_args_reach_the_generated_handler() {
             &mut request_buf,
         );
         run(
-            |r, s, o| allocator.process_request_bytes(r, s, o, ()).unwrap().to_vec(),
+            |r, s, o| {
+                allocator
+                    .process_request_bytes(r, s, o, ())
+                    .unwrap()
+                    .to_vec()
+            },
             &request,
         );
     }

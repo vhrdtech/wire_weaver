@@ -15,10 +15,10 @@
 
 use wire_weaver::prelude::*;
 use ww_chorus_api::{Heartbeat, NodeId, NodeInfo, UniqueId};
-use ww_si::{Micros, Millis};
 use ww_si::origins::DeviceMicros;
 use ww_si::prefix::One;
 use ww_si::units::Second;
+use ww_si::{Micros, Millis};
 
 use super::{Destination, Source, Transmit, request};
 use crate::ChorusMessage;

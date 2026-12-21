@@ -223,8 +223,8 @@ time of the `At` request. A node whose clock is not locked refuses such a change
 longer locked at that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.8 KB of flash and 256 bytes of static
-memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 3,000 instructions.
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,300 instructions.
 
 ### Host side
 

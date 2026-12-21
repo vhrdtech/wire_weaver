@@ -287,6 +287,9 @@ impl<'a> NodeDiscovery<'a> {
         message: &[u8],
         shared: impl FnOnce() -> SharedTime,
     ) -> Taken {
+        if let Some(uid_hash) = wire::heartbeat_uid_hash(message) {
+            return Taken::Mine(self.heard(now, source, uid_hash));
+        }
         self.take(now, source, &mut BufReader::new(message), shared)
             .unwrap_or(Taken::NotMine)
     }
@@ -298,11 +301,6 @@ impl<'a> NodeDiscovery<'a> {
         rd: &mut BufReader<'_>,
         shared: impl FnOnce() -> SharedTime,
     ) -> Result<Taken, WireError> {
-        if rd.clone().read_nib_value()? == kind::HEARTBEAT {
-            rd.read_nib_value()?;
-            let heartbeat = rd.read::<Heartbeat>()?;
-            return Ok(Taken::Mine(self.heard(now, source, &heartbeat)));
-        }
         let Some((kind, seq)) = wire::request_head(rd)? else {
             return Ok(Taken::NotMine);
         };
@@ -394,15 +392,15 @@ impl<'a> NodeDiscovery<'a> {
         &mut self,
         now: DeviceMicros<u64>,
         source: Source,
-        heartbeat: &Heartbeat,
+        uid_hash: UidHash,
     ) -> Option<Event> {
         let Source::Node(from) = source else {
             return None;
         };
-        if Some(from) != self.node || heartbeat.uid_hash == self.uid_hash {
+        if Some(from) != self.node || uid_hash == self.uid_hash {
             return None;
         }
-        if self.uid_hash < heartbeat.uid_hash {
+        if self.uid_hash < uid_hash {
             // keeps the id: the other node hears this one at once and backs off
             self.next_at = Some(now.raw());
             return None;
@@ -533,11 +531,12 @@ impl<'a> NodeDiscovery<'a> {
                     uid_hash: self.uid_hash,
                     api_hash: ApiHashBits::of(self.config.api_hash),
                 };
-                let len = wire::heartbeat(buf, &heartbeat).ok()?;
+                let bytes = buf.get_mut(..wire::HEARTBEAT_LEN)?;
+                bytes.copy_from_slice(&wire::heartbeat(&heartbeat));
                 Some(Transmit {
                     source: Source::Node(node),
                     destination: Destination::All,
-                    bytes: &buf[..len],
+                    bytes,
                 })
             }
             None => {
@@ -603,13 +602,9 @@ impl<'a> NodeDiscovery<'a> {
         Some((Destination::Node(reply.to), len.ok()?))
     }
 
-    /// Whole seconds since boot at `now` µs, counted on from the last call without a division.
+    /// Whole seconds since boot at `now` µs, counted on from the last call without a division: a heartbeat a
+    /// period comes a second or so after the last.
     fn uptime(&mut self, now: u64) -> u32 {
-        const CHUNK: u64 = 4_294 * 1_000_000;
-        while now.saturating_sub(self.second_at) >= CHUNK {
-            self.second_at += CHUNK;
-            self.uptime = self.uptime.wrapping_add(4_294);
-        }
         while now.saturating_sub(self.second_at) >= 1_000_000 {
             self.second_at += 1_000_000;
             self.uptime = self.uptime.wrapping_add(1);

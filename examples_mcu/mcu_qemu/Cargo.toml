@@ -35,6 +35,12 @@ framer-keyed = []
 # requests at a shared time (API-66): qemu-staged needs them, qemu-flash-staged-link is weighed with and without; the
 # flash and dispatch budgets build without them, as a firmware with no shared clock does
 timed = ["ww_device/timed"]
+# a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
+chorus = ["ww_device/chorus"]
+# qemu-flash-chorus-link without link sessions: a device that serves Chorus only
+chorus-alone = ["chorus"]
+# qemu-flash-chorus-link with a queue for requests at a shared time in its node
+chorus-timed = ["chorus"]
 
 [dependencies]
 cortex-m = "0.7"
@@ -48,6 +54,8 @@ ww_client_server = { path = "../../ww_client_server", default-features = false }
 ww_stream = { path = "../../ww_stream", default-features = false }
 ww_framer = { path = "../../ww_framer" }
 ww_link = { path = "../../ww_link" }
+# NoTap, which names the framer of the CAN receiver (qemu-chorus)
+ww_tap = { path = "../../ww_tap", default-features = false }
 # for its table-* features (the CRC-32 of ww_link's UDP framing), e.g. `--features ww_crc/table-256`
 ww_crc = { git = "https://github.com/vhrdtech/ww_base" }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "angle", "dimensionless", "information", "counting", "time", "i32", "u32"] }
@@ -67,6 +75,10 @@ ww_device = { path = "../../ww_device" }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
 # the server of qemu-staged and qemu-flash-staged-link (API-66)
 staged_api = { path = "../../tests/staged_api", default-features = false }
+# the board of qemu-chorus and qemu-flash-chorus-link (CBUS-3)
+chorus_bus_api = { path = "../../tests/chorus_bus_api", default-features = false }
+chorus_node_api = { path = "../../tests/chorus_node_api", default-features = false }
+ww_chorus = { path = "../../ww_chorus", default-features = false }
 # qemu-mount-module's parent table of its own traits (SRV-82), as its generated has_global_trait has it
 ww_global = { git = "https://github.com/vhrdtech/ww_base", default-features = false }
 
@@ -494,6 +506,22 @@ bench = false
 [[bin]]
 name = "qemu-flash-staged16"
 path = "src/bin/flash_staged16.rs"
+test = false
+doctest = false
+bench = false
+
+# a Chorus node behind the bus link on CAN (CBUS-3): `fw_budget --chorus` (`just chorus-budget`)
+[[bin]]
+name = "qemu-chorus"
+path = "src/bin/chorus.rs"
+required-features = ["chorus"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-chorus-link"
+path = "src/bin/flash_chorus_link.rs"
 test = false
 doctest = false
 bench = false

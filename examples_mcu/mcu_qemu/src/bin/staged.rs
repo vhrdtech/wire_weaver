@@ -13,6 +13,8 @@ extern crate panic_semihosting;
 
 #[path = "../staged_server.rs"]
 mod staged_server;
+#[path = "../steps.rs"]
+mod steps;
 
 use core::cell::Cell;
 use core::fmt::Write;
@@ -22,6 +24,7 @@ use cortex_m_semihosting::hio::HostStream;
 use cortex_m_semihosting::{debug, hio};
 use staged_server::{Applied, MESSAGE_LEN_MAX, PACKET_LEN, Packets, PowerStage, api_impl};
 use static_cell::ConstStaticCell;
+use steps::{high_water, mark_end, mark_start, paint};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
@@ -33,11 +36,6 @@ use ww_device::transport::{RxFramer, TxFramer};
 use ww_device::{Instant, blocking};
 use ww_link::{Hello, Kind, LinkSetup, Message, Role, UsbFraming};
 use ww_si::origins::UnixMicros;
-
-/// Bytes of stack painted below `main`'s frame before each measured step: more than any step here takes.
-const PAINT_BYTES: usize = 8 * 1024;
-/// The paint pattern.
-const PAINT: u32 = 0xA5A5_A5A5;
 
 /// The shared time at the start: far from the server's own clock, so that a mix-up shows.
 const EPOCH: u64 = 1_700_000_000_000_000;
@@ -303,40 +301,4 @@ fn main() -> ! {
     writeln!(bench.stdout, "staged: ok").expect("semihosting write");
     debug::exit(debug::EXIT_SUCCESS);
     loop {}
-}
-
-/// Paints [PAINT_BYTES] below the caller's stack pointer and returns that stack pointer.
-#[inline(never)]
-fn paint() -> usize {
-    let top = cortex_m::register::msp::read() as usize;
-    // this function's own frame sits right below `top`: left alone
-    for addr in (top - PAINT_BYTES..top - 64).step_by(4) {
-        // SAFETY: free stack below the live frames (64 KB of RAM, the bench's frames take a few KB), written
-        // before the measured step uses it
-        unsafe { (addr as *mut u32).write_volatile(PAINT) }
-    }
-    top
-}
-
-/// Bytes below `top` written since [paint]: the deepest stack of the steps in between.
-#[inline(never)]
-fn high_water(top: usize) -> usize {
-    let mut addr = top - PAINT_BYTES;
-    // SAFETY: the same painted range as in `paint`
-    while addr < top && unsafe { (addr as *const u32).read_volatile() } == PAINT {
-        addr += 4;
-    }
-    top - addr
-}
-
-#[inline(never)]
-fn mark_start() {
-    // SAFETY: a `nop` touches no memory, stack or flags
-    unsafe { core::arch::asm!("nop", options(nostack, preserves_flags)) }
-}
-
-#[inline(never)]
-fn mark_end() {
-    // SAFETY: two `nop`s touch no memory, stack or flags
-    unsafe { core::arch::asm!("nop", "nop", options(nostack, preserves_flags)) }
 }

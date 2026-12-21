@@ -392,6 +392,8 @@ book-budgets:
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
+    just chorus-budget > docs/generated/measured/chorus.txt
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/chorus_commit.txt
     just units-budget > docs/generated/measured/units_fw_z.txt
     just units-budget --profile fw-3 > docs/generated/measured/units_fw_3.txt
     just units-elf > docs/generated/measured/units_elf.txt
@@ -498,6 +500,12 @@ detail-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 staged-budget *args:
     cargo run -q --release -- --staged {{ args }}
+
+# A Chorus node on CAN (CBUS-3) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions and stack of each
+# message, under QEMU; `--qemu-host HOST` runs QEMU there
+[working-directory('examples_mcu/fw_budget')]
+chorus-budget *args:
+    cargo run -q --release -- --chorus {{ args }}
 
 # Zero-cost check (TEST-34): API bundle digests and firmware section hashes (every examples_mcu board, `fw-z` and
 # `fw-3`) of BASE_DIR, a checkout the caller made, and of this tree, compared; `--boards B1,B2` or `none` builds fewer

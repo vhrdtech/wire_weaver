@@ -242,7 +242,7 @@ impl BusDiscovery {
         self.bus.chorus().send(ALL, PRIORITY, &bytes).await
     }
 
-    /// Stages a switch of every node to `rates` at the bus's shared time `t`, and waits until every online node of
+    /// Stages a switch of every node to `rates` at the bus's shared time `t` (UTC), and waits until every online node of
     /// the roster queued it, one refused, or `wait` passed. On [SwitchStatus::Queued] the host switches its own
     /// interface at `t` too; otherwise the nodes that queued it switch anyway (a queued switch can't be called
     /// back), and those that didn't are reached later with [BusDiscovery::set_bit_rate].
@@ -253,7 +253,7 @@ impl BusDiscovery {
     pub async fn switch_bit_rate(
         &self,
         rates: BusBitRates,
-        t: ww_si::Second,
+        t: ww_si::origins::UnixMicros<u64>,
         wait: Duration,
     ) -> Result<SwitchStatus, String> {
         let mut buf = [0u8; MESSAGE_MAX];

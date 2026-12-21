@@ -29,6 +29,18 @@ impl NodeKey for ww_link::can::CanNodeId {
     }
 }
 
+/// A node id, or the address a node without one sends from (CBUS-2). Replies go to node ids only: on CAN an anonymous
+/// source shares its address with a group's destination.
+impl NodeKey for ww_link::can::SourceId {
+    fn from_node(node: NodeId) -> Option<Self> {
+        ww_link::can::CanNodeId::from_node(node).map(Self::Node)
+    }
+
+    fn node(self) -> NodeId {
+        NodeId(u16::from(self.get()))
+    }
+}
+
 /// A message to send on Data1.
 #[derive(Copy, Clone, Debug)]
 pub struct BusReply<'b, K> {
@@ -327,5 +339,20 @@ mod node {
                 message: translate(event, self.0)?,
             })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NodeKey;
+    use wire_weaver::NodeId;
+    use ww_link::can::{CanNodeId, SourceId};
+
+    #[test]
+    fn replies_go_to_node_ids_only() {
+        let node = CanNodeId::new(5).map(SourceId::Node);
+        assert_eq!(SourceId::from_node(NodeId(5)), node);
+        assert_eq!(SourceId::from_node(NodeId(0x61)), None);
+        assert_eq!(SourceId::new(0x61).map(NodeKey::node), Some(NodeId(0x61)));
     }
 }

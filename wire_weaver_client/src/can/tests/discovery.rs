@@ -340,7 +340,7 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
                 nominal: BitRate::new(500_000),
                 data: None,
             };
-            let t = ww_si::Second::new(ww_si::Prefix::Milli, 10_000u32);
+            let t = ww_si::origins::UnixMicros::from_raw(10_000_000);
             let status = discovery
                 .switch_bit_rate(rates, t, Duration::from_secs(1))
                 .await

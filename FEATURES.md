@@ -347,6 +347,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **SRV-103 Delegated id blocks** — An organisation or a private project can't assign ids without publishing its
   trait names in `ww_global`. Done looks like blocks the registry records with their owner, like IEEE OUIs, and the
   owner's own file listing the names, which codegen and `ww api check` read.
+  First case: firmware made from cannify_micro_template. Its owner adds a bus role of their own, and renaming the
+  crate changes the role's `crate::Trait` key.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
   or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the

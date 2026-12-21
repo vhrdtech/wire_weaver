@@ -1,15 +1,14 @@
 //! The node side of Chorus (CBUS-3): a [Node] turns the messages of the bus into requests for the node's own API,
 //! which its generated server runs as any other, and the server's answers into the replies the bus expects.
 
-use crate::{ChorusError, ChorusMessage, ChorusTarget, GroupId, SyncSeq, Table, units};
-use wire_weaver::shrink_wrap::{
-    DeserializeShrinkWrap, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes,
-};
+use crate::wire::{self, Refusal, kind, target};
+use crate::{GroupId, Role, Table, units};
+use wire_weaver::shrink_wrap::{self, BufReader, RefBox, UNib32};
 use wire_weaver::{CallContext, ConnectionId, NodeId, Peer, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::held::{Held, PutError, SharedTime, Waiting};
-use ww_client_server::util::{Reply, read_reply};
-use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
+use ww_client_server::util::{ErrorBytes, Reply, read_reply};
+use ww_client_server::{ErrorKindDiscriminants, ResourceIndex, err_seq};
 use ww_si::{Fixed, Micros, origins::UnixMicros, prefix::One};
 use ww_version::GlobalTypeId;
 
@@ -63,7 +62,7 @@ pub struct Received<'m> {
     pub to: Destination,
     /// Its priority, which the replies take over.
     pub priority: Priority,
-    /// The serialized [ChorusMessage].
+    /// The serialized [ChorusMessage](crate::ChorusMessage).
     pub message: &'m [u8],
 }
 
@@ -74,7 +73,7 @@ pub struct Answer<'b> {
     pub to: NodeId,
     /// The request's priority.
     pub priority: Priority,
-    /// The serialized [ChorusMessage].
+    /// The serialized [ChorusMessage](crate::ChorusMessage).
     pub message: &'b [u8],
 }
 
@@ -167,17 +166,27 @@ struct Job {
 }
 
 /// Why a message runs nothing.
-enum Stop<'i> {
-    /// It is not for this node.
+enum Stop {
+    /// It is not for this node, or can't be read.
     Ignore,
     /// The requester is told why.
-    Refuse(ChorusError<'i>),
+    Refuse(Refusal),
+    /// The requester is told what a point-to-point request gets: which site refused it, and the error.
+    Request(u32, ErrorKindDiscriminants),
+}
+
+/// A message that can't be read is ignored.
+impl From<shrink_wrap::Error> for Stop {
+    fn from(_: shrink_wrap::Error) -> Self {
+        Stop::Ignore
+    }
 }
 
 /// An item of a role in the node's own API.
 struct Item<'p> {
     /// Position of the role in [Table::roles].
-    role: usize,
+    number: u8,
+    role: &'static Role,
     /// Its path inside the role's trait.
     inside: &'p [ResourceIndex],
     /// Its absolute path.
@@ -205,7 +214,7 @@ struct Item<'p> {
 /// [new](Self::new) is `const`, so a node is set up in place in a `static`. `GROUPS` entries hold its groups and
 /// ranks, `SYNCS` is at least the number of sync points of the bus API, `BYTES` holds the longest request.
 ///
-/// `AT` requests can wait for a shared time ([ChorusMessage::At]); [due](Self::due) hands them out. The default is
+/// `AT` requests can wait for a shared time ([ChorusMessage::At](crate::ChorusMessage::At)); [due](Self::due) hands them out. The default is
 /// none, for a device without a shared clock: it refuses them and has no code for them.
 pub struct Node<
     const GROUPS: usize = GROUPS_DEFAULT,
@@ -369,7 +378,7 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
 
     /// Take a message from the bus. The reply it returns, written into `out`, is a refusal or says that a request
     /// waits for its time; what runs now comes from [next_request](Self::next_request). `shared` is only asked for a
-    /// [ChorusMessage::At].
+    /// [ChorusMessage::At](crate::ChorusMessage::At).
     ///
     /// Nothing happens for a message to a group the node isn't in, one to more nodes for a role this node lacks, and
     /// one that is no request or doesn't decode. A message in work is given up.
@@ -384,59 +393,61 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         if let Destination::Group(group) = to {
             self.rank(group)?;
         }
-        let message = ChorusMessage::from_ww_bytes(received.message).ok()?;
+        let mut rd = BufReader::new(received.message);
         // no reply is ever answered: two nodes would do so without end
-        if !message.is_request() {
-            return None;
-        }
+        let (kind, seq) = wire::request_head(&mut rd).ok()??;
         self.job.from = received.from;
         self.job.priority = received.priority;
-        self.job.seq = message.seq()?.0;
-        let started = if let ChorusMessage::At { t, inner, .. } = &message {
-            match inner.read() {
-                Ok(inner) => self.hold(to, *t, &inner, shared),
-                Err(_) => return None,
-            }
+        self.job.seq = seq;
+        let started = if kind == kind::AT {
+            self.hold(to, &mut rd, shared)
         } else {
-            self.start(to, &message)
+            self.start(to, kind, &mut rd)
         };
         match started {
-            Ok(Work::None) => self.reply(TailBytes(&[]), out),
+            Ok(Work::None) => self.answer(|out, seq| wire::value(out, seq, &[]), out),
             Ok(work) => {
                 self.job.work = work;
                 None
             }
             Err(Stop::Ignore) => None,
-            Err(Stop::Refuse(error)) => self.refuse(error, out),
+            Err(Stop::Refuse(why)) => self.refuse(why, out),
+            Err(Stop::Request(err_seq, kind)) => {
+                let kind = &[kind.discriminant()];
+                let error = ErrorBytes { err_seq, kind };
+                self.answer(|out, seq| wire::request_failed(out, seq, error), out)
+            }
         }
     }
 
-    /// Keeps what `inner` makes the node run until `t`. It is looked up now, so that the requester learns at once of a
-    /// request that can't run.
-    fn hold<'i>(
+    /// Keeps what the request inside an `At` makes the node run until its time. It is looked up now, so that the
+    /// requester learns at once of a request that can't run.
+    fn hold(
         &mut self,
         to: Destination,
-        t: UnixMicros<u64>,
-        inner: &ChorusMessage<'i>,
+        rd: &mut BufReader<'_>,
         shared: impl FnOnce() -> SharedTime,
-    ) -> Result<Work, Stop<'i>> {
-        let seq = match inner {
-            ChorusMessage::At { .. } => None,
-            inner if inner.is_request() => inner.seq(),
-            _ => None,
+    ) -> Result<Work, Stop> {
+        let t = UnixMicros::from_raw(rd.read_u64()?);
+        let RefBox::Buf { buf: mut inner } = rd.read::<RefBox<'_, crate::ChorusMessage<'_>>>()?
+        else {
+            return Err(Stop::Ignore);
         };
-        let seq = seq.ok_or(Stop::Refuse(ChorusError::NotTimed))?.0;
+        let (kind, seq) = match wire::request_head(&mut inner)? {
+            Some((kind, seq)) if kind != kind::AT => (kind, seq),
+            _ => return Err(Stop::Refuse(Refusal::NotTimed)),
+        };
         let outer = core::mem::replace(&mut self.job.seq, seq);
-        let work = self.start(to, inner);
+        let work = self.start(to, kind, &mut inner);
         if outer != 0 {
             self.job.seq = outer;
         }
         let work = work?;
         if AT == 0 {
-            return Err(Stop::Refuse(ChorusError::AtQueueFull));
+            return Err(Stop::Refuse(Refusal::AtQueueFull));
         }
         if !matches!(shared(), SharedTime::Locked(_)) {
-            return Err(Stop::Refuse(ChorusError::ClockNotLocked));
+            return Err(Stop::Refuse(Refusal::ClockNotLocked));
         }
         let point;
         let message = match work {
@@ -458,8 +469,8 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
                 self.job.seq = outer;
                 Ok(Work::None)
             }
-            Err(PutError::Full) => Err(Stop::Refuse(ChorusError::AtQueueFull)),
-            Err(PutError::TooLong) => Err(refused(Error::not_supported(err_seq::BUS_TOO_LONG))),
+            Err(PutError::Full) => Err(Stop::Refuse(Refusal::AtQueueFull)),
+            Err(PutError::TooLong) => Err(TOO_LONG),
         }
     }
 
@@ -487,7 +498,7 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
                 }
                 None if seq == 0 => continue,
                 None => {
-                    let answer = self.refuse(ChorusError::ClockNotLocked, out);
+                    let answer = self.refuse(Refusal::ClockNotLocked, out);
                     return answer.map_or(Due::Nothing, Due::Refused);
                 }
             }
@@ -507,69 +518,63 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         self.held.clear();
     }
 
-    /// What `message` makes the node run, its request in the buffer.
-    fn start<'i>(
-        &mut self,
-        to: Destination,
-        message: &ChorusMessage<'i>,
-    ) -> Result<Work, Stop<'i>> {
+    /// What the request of `kind` whose fields `rd` holds makes the node run, its request in the buffer.
+    fn start(&mut self, to: Destination, kind: u8, rd: &mut BufReader<'_>) -> Result<Work, Stop> {
+        if kind == kind::SYNC {
+            let point = rd.read_unib32()?;
+            let n = rd.read_u8()?;
+            return self.sync(to, point as usize, n);
+        }
         let mut path = [const { ResourceIndex::new(UNib32(0)) }; DEPTH_MAX];
-        let (target, kind) = match message {
-            ChorusMessage::Call { target, args, .. } => (target, PlainKind::Call(args.0)),
-            ChorusMessage::Read { target, .. } => (target, PlainKind::Read),
-            ChorusMessage::Write { target, data, .. } => (target, PlainKind::Write(data.0)),
-            ChorusMessage::WriteEach { target, values, .. } => {
-                let item = find(self.table, to, target, &mut path)?;
-                let value = self.own_value(to, &item, values.0)?;
-                return self.write(item.path, PlainKind::Write(value));
-            }
-            ChorusMessage::Sync { point, n, .. } => {
-                return self.sync(to, point.get().0 as usize, *n);
-            }
-            _ => return Err(Stop::Refuse(ChorusError::KindNotSupported)),
+        let item = find(self.table, to, rd, &mut path)?;
+        let data = rd.read_raw_slice(rd.bytes_left())?;
+        let kind = match kind {
+            kind::CALL => PlainKind::Call(data),
+            kind::READ => PlainKind::Read,
+            kind::WRITE => PlainKind::Write(data),
+            kind::WRITE_EACH => PlainKind::Write(self.own_value(to, &item, data)?),
+            _ => return Err(Stop::Refuse(Refusal::KindNotSupported)),
         };
-        let item = find(self.table, to, target, &mut path)?;
-        self.write(item.path, kind)
-    }
-
-    fn write<'i>(&mut self, path: &[ResourceIndex], kind: PlainKind<'_>) -> Result<Work, Stop<'i>> {
         let Job { seq, priority, .. } = self.job;
-        match write_request(&mut self.request, seq, priority, path, kind) {
+        match write_request(&mut self.request, seq, priority, item.path, kind) {
             Ok(request) => Ok(Work::Request(request.len())),
-            Err(_) => Err(refused(Error::not_supported(err_seq::BUS_TOO_LONG))),
+            Err(_) => Err(TOO_LONG),
         }
     }
 
     /// This node's value among those of a `WriteEach` for `item`.
-    fn own_value<'v, 'i>(
+    fn own_value<'v>(
         &self,
         to: Destination,
         item: &Item<'_>,
         values: &'v [u8],
-    ) -> Result<&'v [u8], Stop<'i>> {
-        let role = &self.table.roles[item.role];
-        let each = role.each.iter().find(|each| each.path == item.inside);
+    ) -> Result<&'v [u8], Stop> {
+        let each = item.role.each.iter().find(|each| each.path == item.inside);
         let size = each.map_or(0, |each| usize::from(each.size));
         if size == 0 {
-            return Err(Stop::Refuse(ChorusError::KindNotSupported));
+            return Err(Stop::Refuse(Refusal::KindNotSupported));
         }
         let rank = match to {
             Destination::Node => None,
             Destination::Group(group) => self.rank(group),
-            Destination::All => self.rank_of(Member::ROLE | item.role as u8),
+            Destination::All => self.rank_of(Member::ROLE | item.number),
         };
-        let value = rank.and_then(|rank| values.chunks_exact(size).nth(usize::from(rank)));
-        value.ok_or(Stop::Refuse(ChorusError::NoSlot))
+        let start = usize::from(rank.ok_or(Stop::Refuse(Refusal::NoSlot))?) * size;
+        let value = values.get(start..start + size);
+        value.ok_or(Stop::Refuse(Refusal::NoSlot))
     }
 
-    fn sync<'i>(&mut self, to: Destination, point: usize, n: SyncSeq) -> Result<Work, Stop<'i>> {
+    fn sync(&mut self, to: Destination, point: usize, n: u8) -> Result<Work, Stop> {
         let Some(commits) = self.table.sync_points.get(point) else {
-            return Err(Stop::Refuse(ChorusError::UnknownSyncPoint));
+            return Err(Stop::Refuse(Refusal::UnknownSyncPoint));
         };
         if commits.is_empty() {
             return Err(not_here(to));
         }
-        self.syncs[point].applied(self.job.from, n.get());
+        // `new` checked that every sync point has one
+        if let Some(sync) = self.syncs.get_mut(point) {
+            sync.applied(self.job.from, n);
+        }
         Ok(Work::Sync(point as u8, 0))
     }
 
@@ -619,38 +624,38 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         if self.job.seq == 0 || event.is_empty() {
             return None;
         }
-        let failed = matches!(read_reply(event), Ok((_, Reply::Failed(_))));
-        if self.job.work != Work::None && !failed {
+        let (seq, reply) = read_reply(event).ok()?;
+        if self.job.work != Work::None && !matches!(reply, Reply::Failed(_)) {
             return None;
         }
-        let message = translate(event, out)?;
+        let len = translate_reply(seq, reply, out)?;
         self.job.seq = 0;
-        Some(Answer {
-            to: self.job.from,
-            priority: self.job.priority,
-            message,
-        })
+        Some(self.to_requester(out.get(..len)?))
     }
 
-    fn reply<'b>(&self, data: TailBytes<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
-        let seq = UNib32(self.job.seq);
-        self.send(&ChorusMessage::Value { seq, data }, out)
+    fn refuse<'b>(&self, why: Refusal, out: &'b mut [u8]) -> Option<Answer<'b>> {
+        self.answer(|out, seq| wire::refused(out, seq, why), out)
     }
 
-    fn refuse<'b>(&self, error: ChorusError<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
-        let seq = UNib32(self.job.seq);
-        self.send(&ChorusMessage::Refused { seq, error }, out)
-    }
-
-    fn send<'b>(&self, message: &ChorusMessage<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
+    /// The reply `write` writes, `None` when nobody waits for one or it doesn't fit.
+    fn answer<'b>(
+        &self,
+        write: impl FnOnce(&mut [u8], u32) -> Result<usize, shrink_wrap::Error>,
+        out: &'b mut [u8],
+    ) -> Option<Answer<'b>> {
         if self.job.seq == 0 {
             return None;
         }
-        Some(Answer {
+        let len = write(out, self.job.seq).ok()?;
+        Some(self.to_requester(out.get(..len)?))
+    }
+
+    fn to_requester<'b>(&self, message: &'b [u8]) -> Answer<'b> {
+        Answer {
             to: self.job.from,
             priority: self.job.priority,
-            message: message.to_ww_bytes(out).ok()?,
-        })
+            message,
+        }
     }
 }
 
@@ -660,82 +665,68 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
 /// For the events of handlers that answer later: their route names the connection, [requester] the node to send it to.
 pub fn translate<'b>(event: &[u8], out: &'b mut [u8]) -> Option<&'b [u8]> {
     let (seq, reply) = read_reply(event).ok()?;
-    if seq == 0 {
-        return None;
-    }
-    let seq = UNib32(seq);
-    let message = match reply {
-        Reply::Ran(data) => ChorusMessage::Value {
-            seq,
-            data: TailBytes(data),
-        },
-        Reply::Failed(error) => ChorusMessage::Refused {
-            seq,
-            error: ChorusError::Request(error),
-        },
-        Reply::Other => return None,
-    };
-    let len = match message.to_ww_bytes(out) {
-        Ok(bytes) => bytes.len(),
-        Err(_) => {
-            let error = Error::response_ser_failed(err_seq::REPLY_OVER_LIMIT);
-            let error = ChorusError::Request(error);
-            let refused = ChorusMessage::Refused { seq, error };
-            refused.to_ww_bytes(out).ok()?.len()
-        }
-    };
+    let len = translate_reply(seq, reply, out)?;
     out.get(..len)
 }
 
-/// The item `target` names, found in the node's API; its path is put together in `path`.
-fn find<'p, 'i>(
+fn translate_reply(seq: u32, reply: Reply<'_>, out: &mut [u8]) -> Option<usize> {
+    if seq == 0 {
+        return None;
+    }
+    let written = match reply {
+        Reply::Ran(data) => wire::value(out, seq, data),
+        Reply::Failed(error) => wire::request_failed(out, seq, error),
+        Reply::Other => return None,
+    };
+    if let Ok(len) = written {
+        return Some(len);
+    }
+    let over_limit = ErrorBytes {
+        err_seq: err_seq::REPLY_OVER_LIMIT,
+        kind: &[ErrorKindDiscriminants::ResponseSerFailed.discriminant()],
+    };
+    wire::request_failed(out, seq, over_limit).ok()
+}
+
+/// The item the [ChorusTarget](crate::ChorusTarget) at `rd` names, found in the node's API; its path is put together
+/// in `path`.
+fn find<'p>(
     table: &'static Table,
     to: Destination,
-    target: &ChorusTarget<'i>,
+    rd: &mut BufReader<'_>,
     path: &'p mut [ResourceIndex; DEPTH_MAX],
-) -> Result<Item<'p>, Stop<'i>> {
-    let gid = match target {
-        ChorusTarget::Item { trait_gid, .. } | ChorusTarget::Path { trait_gid, .. } => *trait_gid,
-        ChorusTarget::GroupItem(_) | ChorusTarget::GroupPath(_) => {
+) -> Result<Item<'p>, Stop> {
+    let form = rd.read_nib_value()?;
+    let gid = match form {
+        target::ITEM | target::PATH => GlobalTypeId::new(rd.read_unib32()?),
+        target::GROUP_ITEM | target::GROUP_PATH => {
             let group = match to {
                 Destination::Group(group) => table.groups.get(usize::from(group.0)),
                 Destination::Node | Destination::All => None,
             };
-            let group = group.ok_or(Stop::Refuse(ChorusError::TargetNotSupported))?;
+            let group = group.ok_or(Stop::Refuse(Refusal::TargetNotSupported))?;
             group.gid
         }
-        ChorusTarget::Unknown(_) => return Err(Stop::Refuse(ChorusError::TargetNotSupported)),
+        _ => return Err(Stop::Refuse(Refusal::TargetNotSupported)),
     };
-    let role = role_of(table, gid).ok_or_else(|| not_here(to))?;
-    let role = usize::from(role);
-    let base = table.roles[role].base;
-    let mut len = 0;
-    let mut push = |id: ResourceIndex| {
-        let too_deep = || Error::new(err_seq::REQUEST_PATH_TOO_DEEP, ErrorKind::BadPath);
-        *path.get_mut(len).ok_or_else(|| refused(too_deep()))? = id;
-        len += 1;
-        Ok::<(), Stop<'i>>(())
+    let inside = match form {
+        target::GROUP_PATH | target::PATH => rd.read_rev_len()?,
+        _ => 1,
     };
-    for id in base {
-        push(*id)?;
+    let number = role_of(table, gid).ok_or_else(|| not_here(to))?;
+    let role = table.roles.get(usize::from(number));
+    let role = role.ok_or_else(|| not_here(to))?;
+    let base = role.base;
+    let len = base.len().saturating_add(inside);
+    let path = path.get_mut(..len).ok_or(TOO_DEEP)?;
+    for (at, id) in path.iter_mut().enumerate() {
+        *id = match base.get(at) {
+            Some(id) => *id,
+            None => ResourceIndex::new(UNib32(rd.read_unib32()?)),
+        };
     }
-    match target {
-        ChorusTarget::GroupItem(item) | ChorusTarget::Item { item, .. } => push(*item)?,
-        ChorusTarget::GroupPath(inside) | ChorusTarget::Path { path: inside, .. } => {
-            for id in inside.iter() {
-                let bad = |_| {
-                    refused(Error::new(
-                        err_seq::LEVEL_BAD_PATH,
-                        ErrorKind::PathDesFailed,
-                    ))
-                };
-                push(id.map_err(bad)?)?;
-            }
-        }
-        ChorusTarget::Unknown(_) => {}
-    }
-    let path = &path[..len];
     Ok(Item {
+        number,
         role,
         inside: &path[base.len()..],
         path,
@@ -743,16 +734,24 @@ fn find<'p, 'i>(
 }
 
 /// The answer to a request for a role the node lacks: its own requester learns it, a multicast is for others.
-fn not_here<'i>(to: Destination) -> Stop<'i> {
+fn not_here(to: Destination) -> Stop {
     match to {
-        Destination::Node => Stop::Refuse(ChorusError::TraitNotHere),
+        Destination::Node => Stop::Refuse(Refusal::TraitNotHere),
         Destination::Group(_) | Destination::All => Stop::Ignore,
     }
 }
 
-fn refused(error: Error<'_>) -> Stop<'_> {
-    Stop::Refuse(ChorusError::Request(error))
-}
+/// The request doesn't fit the node's buffer.
+const TOO_LONG: Stop = Stop::Request(
+    err_seq::BUS_TOO_LONG,
+    ErrorKindDiscriminants::OperationNotSupported,
+);
+
+/// The path has more levels than the dispatcher takes.
+const TOO_DEEP: Stop = Stop::Request(
+    err_seq::REQUEST_PATH_TOO_DEEP,
+    ErrorKindDiscriminants::BadPath,
+);
 
 /// The position of the role `gid` in [Table::roles].
 const fn role_of(table: &Table, gid: GlobalTypeId) -> Option<u8> {

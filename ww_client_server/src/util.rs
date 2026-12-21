@@ -38,9 +38,45 @@ pub enum Reply<'i> {
     /// It ran: the serialized [EventKind::Value], empty for [EventKind::Written].
     Ran(&'i [u8]),
     /// It failed.
-    Failed(super::Error<'i>),
+    Failed(ErrorBytes<'i>),
     /// Not the reply of a call, read, write or commit: a stream's item, an update, [EventKind::Queued].
     Other,
+}
+
+/// An [Error](super::Error) with its kind as bytes: passed on, a newer kind included, without linking the codec of
+/// every [ErrorKind](super::ErrorKind).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ErrorBytes<'i> {
+    /// Which site raised it, see [err_seq](crate::err_seq).
+    pub err_seq: u32,
+    /// The serialized [ErrorKind](super::ErrorKind): for one without fields its discriminant alone.
+    pub kind: &'i [u8],
+}
+
+impl<'i> ErrorBytes<'i> {
+    /// Read what a serialized [Error](super::Error) holds.
+    ///
+    /// # Errors
+    ///
+    /// When it is cut short.
+    pub fn read(rd: &mut BufReader<'i>) -> Result<Self, Error> {
+        let err_seq = rd.read_unib32()?;
+        let len = rd.read_rev_len()?;
+        let kind = rd.read_raw_slice(len)?;
+        Ok(ErrorBytes { err_seq, kind })
+    }
+
+    /// Write the bytes of the [Error](super::Error).
+    ///
+    /// # Errors
+    ///
+    /// When they don't fit.
+    pub fn write(&self, wr: &mut BufWriter<'_>) -> Result<(), Error> {
+        wr.write_unib32(self.err_seq)?;
+        wr.write_raw_slice(self.kind)?;
+        wr.write_rev_len(self.kind.len())?;
+        Ok(())
+    }
 }
 
 /// The seq of an event and what it says as a reply, without linking the decoder of every [EventKind].
@@ -52,7 +88,7 @@ pub fn read_reply(event: &[u8]) -> Result<(u32, Reply<'_>), Error> {
     let mut rd = BufReader::new(event);
     let seq = rd.read_uvlq32()?;
     if !rd.read_bool()? {
-        return Ok((seq, Reply::Failed(rd.read()?)));
+        return Ok((seq, Reply::Failed(ErrorBytes::read(&mut rd)?)));
     }
     let kind = rd.read_nib_value()?;
     let reply = if kind == EventKindDiscriminants::Value.discriminant() {
@@ -141,7 +177,7 @@ pub fn ser_stream_sideband_event<'a>(
 mod tests {
     use super::*;
     use crate::{Error as WwError, ErrorKind};
-    use wire_weaver::shrink_wrap::{UNib32, UVlq64};
+    use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32, UVlq64};
 
     fn whole<'a, 'i>(
         buf: &'a mut [u8],
@@ -180,8 +216,9 @@ mod tests {
             else {
                 panic!("not the error");
             };
-            assert_eq!((s, error.err_seq()), (seq, 300));
-            assert!(matches!(error.kind, ErrorKind::UserStr("no")));
+            assert_eq!((s, error.err_seq), (seq, 300));
+            let kind = ErrorKind::from_ww_bytes(error.kind).unwrap();
+            assert!(matches!(kind, ErrorKind::UserStr("no")));
         }
         let item = EventKind::StreamData {
             path: RefVec::Slice { slice: PATHS[1] },
@@ -190,6 +227,26 @@ mod tests {
         let other = read_reply(whole(&mut buf, 0, Ok(item))).unwrap();
         assert!(matches!(other, (0, Reply::Other)));
         assert!(read_reply(&[]).is_err());
+    }
+
+    #[test]
+    fn error_bytes_are_the_error() {
+        let detail = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let kinds = [
+            ErrorKind::BadPath,
+            ErrorKind::UserStr(""),
+            ErrorKind::UserStr("a longer text, two nibbles of length"),
+            ErrorKind::UserBytes(RefVec::Slice { slice: &detail }),
+        ];
+        for (kind, err_seq) in kinds.into_iter().zip([0, 7, 300, u32::MAX]) {
+            let (mut a, mut b) = ([0u8; 64], [0u8; 64]);
+            let error = WwError::new(err_seq, kind);
+            let expected = error.to_ww_bytes(&mut a).unwrap();
+            let bytes = ErrorBytes::read(&mut BufReader::new(expected)).unwrap();
+            let mut wr = BufWriter::new(&mut b);
+            bytes.write(&mut wr).unwrap();
+            assert_eq!(wr.finish_and_take().unwrap(), expected);
+        }
     }
 
     const PATHS: [&[ResourceIndex]; 3] = [

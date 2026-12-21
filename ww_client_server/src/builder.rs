@@ -1,6 +1,6 @@
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
-    BufWriter, Error, RefVec,
+    BufWriter, Error,
     buf_writer::{BufWriterState, UnsizedBuilder},
     tail_bytes::TailBytes,
 };
@@ -60,7 +60,10 @@ pub fn write_request<'b>(
     wr.write_bool(false)?;
     // `PathKind::Absolute`
     wr.write_nib_masked(0)?;
-    wr.write(&RefVec::Slice { slice: path })?;
+    wr.write_rev_len(path.len())?;
+    for id in path {
+        wr.write_unib32(id.get().0)?;
+    }
     wr.write_nib_masked(discriminant)?;
     if matches!(kind, PlainKind::Call(_) | PlainKind::Write(_)) {
         wr.write(&TailBytes(data))?;

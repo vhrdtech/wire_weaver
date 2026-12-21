@@ -6,6 +6,7 @@
 
 mod node;
 mod table;
+mod wire;
 
 pub use node::{
     Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,

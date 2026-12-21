@@ -406,3 +406,56 @@ fn a_node_joins_the_groups_of_its_roles() {
     assert_eq!(torso.join(leg(0), 0), Err(JoinError::RoleNotHere));
     assert_eq!(KNEE.groups().collect::<Vec<_>>(), [LEG]);
 }
+
+/// The node reads a message field by field (its own reader, a third of the derived one's flash): what it runs, the
+/// derived decoder takes as a request too.
+#[test]
+fn a_damaged_message_runs_only_when_it_decodes() {
+    let values = torques(&[1; 12]);
+    let call = freeze(3);
+    let path = resource_path([0]);
+    let messages = [
+        freeze(300),
+        read(1, item(JOINT, 0)),
+        read(1, group_item(1)),
+        write(
+            0,
+            ChorusTarget::GroupPath(RefVec::Slice { slice: &path }),
+            &[1, 2],
+        ),
+        write_each(7, item(JOINT, 1), &values),
+        step(9, 200),
+        at(1, 0, &call),
+    ];
+    let mut damaged = vec![];
+    for message in messages {
+        let whole = message.to_ww_bytes(&mut [0; 128]).unwrap().to_vec();
+        damaged.extend((0..whole.len()).map(|len| whole[..len].to_vec()));
+        damaged.extend((0..whole.len() * 8).map(|bit| {
+            let mut flipped = whole.clone();
+            flipped[bit / 8] ^= 1 << (bit % 8);
+            flipped
+        }));
+        damaged.push(whole);
+    }
+    let mut knee = knee();
+    let (mut ran, mut out) = (0, [0; 128]);
+    for message in &damaged {
+        for to in [Destination::Node, Destination::Group(LEG), Destination::All] {
+            let received = Received {
+                from: HOST,
+                to,
+                priority: Priority::NORMAL,
+                message,
+            };
+            knee.node.receive(&received, || knee.shared, &mut out);
+            if knee.node.has_work() {
+                ran += 1;
+                let decoded = ChorusMessage::from_ww_bytes(message);
+                assert!(decoded.is_ok_and(|m| m.is_request()), "{message:02x?}");
+            }
+            knee.node.clear();
+        }
+    }
+    assert!(ran > 100, "{ran}");
+}

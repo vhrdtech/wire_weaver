@@ -8,6 +8,8 @@
 [![docs.rs](https://img.shields.io/docsrs/ww_connect_cli)](https://docs.rs/ww_connect_cli)
 [![crates.io](https://img.shields.io/crates/v/ww_chorus)](https://crates.io/crates/ww_chorus)
 [![docs.rs](https://img.shields.io/docsrs/ww_chorus)](https://docs.rs/ww_chorus)
+[![crates.io](https://img.shields.io/crates/v/ww_chorus_api)](https://crates.io/crates/ww_chorus_api)
+[![docs.rs](https://img.shields.io/docsrs/ww_chorus_api)](https://docs.rs/ww_chorus_api)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate's layer from `layers.toml` and the description from its `Cargo.toml`. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails `spl check`. [Architecture](https://ww.vhrd.tech/architecture/) groups the crates by what they do.
 
@@ -91,6 +93,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`chorus`](tests/chorus) | runtime | Tests of the Chorus node runtime (CBUS-3): the generated table, and nodes on the simulated CAN bus |
 | [`chorus_bus_api`](tests/chorus_bus_api) | runtime | A bus API (CBUS-1): roles with ww_global ids, groups and sync points of a #[chorus_bus] root |
 | [`chorus_node_api`](tests/chorus_node_api) | runtime | Test APIs of tests/chorus: a joint and a torso board on the bus of chorus_bus_api (CBUS-3) |
+| [`client_docs`](tests/client_docs) | runtime | deny(missing_docs) check that the generated std client has a doc on every public item (TEST-47) |
+| [`client_docs_api`](tests/client_docs_api) | runtime | Fixture for the generated std client's own doc comments (TEST-47): a root method and an undocumented nested level |
 | [`common_detail`](tests/common_detail) | runtime | Tests typed common-error details (API-80) through a generated server and the generated client |
 | [`common_detail_api`](tests/common_detail_api) | runtime | A device's common-error detail type (API-80) and a mounted stand-in trait that refuses with it |
 | [`common_error`](tests/common_error) | runtime | Tests common errors (STD-16) through a generated server, the generated client and the dynamic client |

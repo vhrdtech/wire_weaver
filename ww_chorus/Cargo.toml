@@ -35,5 +35,8 @@ ww_si = { workspace = true, features = ["time", "counting"] }
 # trait ids of the ww_global ledger
 ww_version = { workspace = true, default-features = false }
 
+[dev-dependencies]
+wire_weaver_evolution = { workspace = true, features = ["source"] }
+
 [lints]
 workspace = true

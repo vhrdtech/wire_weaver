@@ -2901,6 +2901,19 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TEST-25 Coverage guard** — Every `ww_self::Type` variant and every wire-relevant `shrink_wrap_derive` directive
   has a conformance case or a listed gap; a new variant fails to compile until it is handled. Its gaps are INT-11 and
   SW-67. `tests/conformance/src/coverage.rs`, `tests/matrix.rs::coverage`; see `docs/serdes/conformance.md`.
+- ✅ **TEST-45 Wasm module check works across hosts** — `wasm32-unknown-unknown`'s LLVM backend orders and inlines
+  functions differently by host even from the identical rustc commit and LLVM version, so the committed
+  `examples_mcu/usb_stm32h725ig/modules/*.wasm` are built and compared byte for byte only on
+  `x86_64-unknown-linux-gnu` (CI's host); `just wasm-modules` refuses elsewhere. `just check-wasm-modules` there
+  instead runs `ww-wasm-compare`, which checks only the imports, exports, data segments and `ww_model` section that
+  don't depend on it. `ww_wasm/src/bin/ww-wasm-compare.rs`; see
+  `docs/advanced/wasm_slot.md#building-the-module-images-on-different-hosts`.
+- ✅ **TEST-46 `ww_chorus` checks its API on every commit** — `ww_chorus` had no `tests/evolution.rs` calling
+  `wire_weaver_evolution::Check`, so a wire break in it was caught only by running `ww api check` by hand.
+  `ww_chorus/tests/it/evolution.rs`; see `docs/evolution/checking_every_commit.md`.
+- ✅ **TEST-47 Generated std client's own items get a doc** — `new`, `config` and a level accessor had no doc
+  comment, and `disconnect`'s was garbled, so `#![deny(missing_docs)]` failed in a consuming crate.
+  `wire_weaver_core/src/codegen/api_client.rs`; `tests/client_docs`.
 - ✅ **TEST-44 Evolution checker tests resolve without scanning `CARGO_HOME`** — `find_cargo_dirs` ran the unlocked
   scan of the whole of `CARGO_HOME` even after the workspace lock already found the crate at another version, and
   the evolution checker's own tests ran it for scratch crates no lock will ever pin. The scan now runs only when the

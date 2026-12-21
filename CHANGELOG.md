@@ -14,6 +14,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A CAN node alone on its bus no longer hangs: a frame waits at most 100 ms, then the link goes down (TR-6). See `wire_weaver_can_mcan`.
 - The CAN controller of an STM32G0 filters out frames for other nodes, as the H7's does (CBUS-3). See `wire_weaver_can_mcan`.
 - Chorus discovery: heartbeats, a host roster, plug-and-play node ids, a bus-wide bit-rate change (CBUS-2). See `ww_chorus_api`, `ww_chorus`, `ww_link`, `ww_device`, `wire_weaver_client`.
+- Generated std client: `new`, `config`, `attachment`, level accessors get a doc (TEST-47). See `wire_weaver_core`.
+- `ww_chorus` checks its API against a snapshot on every commit (TEST-46). See `ww_chorus`.
+- Wasm module images are compared exactly only on `x86_64-unknown-linux-gnu`, their build host (TEST-45). See `ww_wasm`.
 - A device serves Chorus messages of a CAN bus and its link sessions alike (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.
 - Breaking: the time in a Chorus `At` is a `UnixMicros<u64>`, other bytes on the wire (EVO-106). See `ww_chorus`.
 - `ww_codegen!(.., chorus = bus_api::Bus)` generates the table of a Chorus node (CBUS-3). See `wire_weaver_derive`, `ww_chorus`.

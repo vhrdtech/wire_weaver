@@ -1,0 +1,18 @@
+[package]
+name = "client_docs"
+version = "0.1.0"
+description = "deny(missing_docs) check that the generated std client has a doc on every public item (TEST-47)"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+client_docs_api = { workspace = true, features = ["std"] }
+wire_weaver.workspace = true
+wire_weaver_client.workspace = true
+
+[lints]
+workspace = true

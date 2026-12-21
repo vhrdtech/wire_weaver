@@ -4,6 +4,7 @@
 mod discovery;
 mod discovery_host;
 mod each_size;
+mod evolution;
 mod roles;
 mod round_trip;
 mod story22;

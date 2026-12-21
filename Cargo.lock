@@ -863,6 +863,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "client_docs"
+version = "0.1.0"
+dependencies = [
+ "client_docs_api",
+ "wire_weaver",
+ "wire_weaver_client",
+]
+
+[[package]]
+name = "client_docs_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+]
+
+[[package]]
 name = "cnt"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6335,6 +6351,7 @@ name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
  "wire_weaver",
+ "wire_weaver_evolution",
  "ww_chorus_api",
  "ww_client_server",
  "ww_si",

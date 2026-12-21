@@ -13,6 +13,8 @@
 
 ### Fixes
 
+- `find_cargo_dirs` skips the unlocked `CARGO_HOME` scan once the workspace lock already found the crate (TEST-44).
+
 - `cache::store_file` compares lengths first and no longer reads a cached file of another length whole.
 
 - A miss in Cargo's git checkouts reads their packages from `snapshots/cargo_checkouts.txt`: 13 ms instead of 0.6-4 s (EVO-80).

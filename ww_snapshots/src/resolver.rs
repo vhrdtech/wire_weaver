@@ -701,11 +701,15 @@ impl Resolver {
             if let Some(Ok(found)) = sources.as_mut().map(|s| s.locate_crate(&version.crate_id)) {
                 dirs.extend(found);
             }
-            if scan.unlocked
-                && let Some(home) = &scan.cargo_home
-            {
-                dirs.extend(self.fetched(index, home).find(&version.crate_id, &semver));
-            }
+        }
+        // the unlocked scan of the whole of `cargo_home` is paid only when the lock found nothing at all: a crate
+        // the lock does pin, just not at this version, already has its directory above (EVO's own scratch test
+        // crates never appear in any lock, so this still scans for them, finding nothing, same as before)
+        if dirs.is_empty()
+            && scan.unlocked
+            && let Some(home) = &scan.cargo_home
+        {
+            dirs.extend(self.fetched(index, home).find(&version.crate_id, &semver));
         }
         dirs.dedup();
         dirs.retain(|dir| Dir::of_crate(dir).exists());
@@ -1473,5 +1477,26 @@ mod tests {
             "Second"
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A crate the lock pins, just not at the version asked for, is found through [cargo::CargoSources::locate_crate]
+    /// alone: the unlocked scan of the whole of `CARGO_HOME` is for a crate the lock does not know at all, and must
+    /// not run when the cheaper lookup above it already answered.
+    #[test]
+    fn a_crate_pinned_at_another_version_skips_the_unlocked_scan() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let resolver = Resolver::new();
+        let scan = CargoScan {
+            workspace: Some(root.join("ww_timebase")),
+            cargo_home: cargo::default_cargo_home().ok(),
+            unlocked: true,
+        };
+        let version = FullVersionOwned::new("ww_timebase".into(), VersionOwned::new(99, 0, 0));
+        let dirs = resolver.find_cargo_dirs(0, &scan, &version);
+        assert_eq!(dirs, vec![root.join("ww_timebase")]);
+        assert!(
+            resolver.fetched.locked().is_empty(),
+            "the lock already found ww_timebase: the unlocked CARGO_HOME scan must not have run"
+        );
     }
 }

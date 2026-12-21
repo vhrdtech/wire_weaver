@@ -573,6 +573,11 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         Ok(Work::Sync(point as u8, 0))
     }
 
+    /// Whether [next_request](Self::next_request) has one.
+    pub fn has_work(&self) -> bool {
+        self.job.work != Work::None
+    }
+
     /// The next request of the message in work: who asked, for the server's `process_request_from`, and its bytes.
     /// `None` when there is nothing more to run.
     pub fn next_request(&mut self) -> Option<(CallContext, &[u8])> {

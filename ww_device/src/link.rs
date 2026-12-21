@@ -664,6 +664,9 @@ pub struct SessionEvent {
 ///   every session is up, the up one heard from longest ago, which goes down with [DownReason::Evicted]. Anything
 ///   else from a new sender is dropped.
 ///
+/// A table of no sessions (`N = 0`) is for a device that only serves Chorus: hosts can't connect to it, and the code
+/// for sessions is left out.
+///
 /// [DeviceLink] is the table of one session on a medium with one sender (USB, RTT, a WebSocket).
 pub struct LinkTable<'a, K, const N: usize> {
     config: LinkConfig<'a>,
@@ -679,7 +682,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     /// `max_message_len` is the longest message this device can receive (reported to the host),
     /// usually determined by the receive buffer size.
     pub const fn new(config: LinkConfig<'a>, max_message_len: usize) -> Self {
-        const { assert!(N > 0, "a link table holds at least one session") };
         LinkTable {
             config,
             max_message_len: if max_message_len > u32::MAX as usize {
@@ -700,7 +702,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         config: LinkConfig<'a>,
         max_message_len: usize,
     ) -> &'s mut Self {
-        const { assert!(N > 0, "a link table holds at least one session") };
         // every field is written below: a new one fails to compile here until it is
         let _ = |s: Self| {
             let LinkTable {
@@ -851,6 +852,9 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         kind: u8,
         payload: &'m [u8],
     ) -> Option<(usize, Received<'m>)> {
+        if N == 0 {
+            return None;
+        }
         if !self.transport_up {
             warn!("message received while transport is down, ignoring");
             return None;
@@ -938,6 +942,9 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     where
         'a: 's,
     {
+        if N == 0 {
+            return None;
+        }
         // a session with something pending always has something to transmit
         let slot = if N == 1 {
             0
@@ -971,7 +978,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// Check before writing a data message of `len` bytes into the framer for the session in `slot`.
     pub fn check_send(&self, slot: usize, len: usize) -> Result<(), SendError> {
-        if !self.sessions[Self::idx(slot)].is_up() {
+        if N == 0 || !self.sessions[Self::idx(slot)].is_up() {
             return Err(SendError::NotConnected);
         }
         if len > self.agreed_max_message_len(slot) {

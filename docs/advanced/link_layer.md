@@ -39,7 +39,8 @@ A link message is a kind and a payload. The kind is a number from 0 to 12, and t
 | Kind | Name | Sent by | Payload |
 |---|---|---|---|
 | 0 | `Data0` | both | Bytes of your API. |
-| 1, 2 | `Data1`, `Data2` | nobody yet | Kept for later; a device drops them today. |
+| 1 | `Data1` | hosts and nodes of a bus | [Chorus](../api/chorus.md) messages, to a node, a group or every node; they need no session. A device without a Chorus node drops them. |
+| 2 | `Data2` | nobody yet | Kept for later; a device drops it today. |
 | 3 | `Nop` | both | None: sent alone right before a hello. |
 | 4 | `Hello` | both | The frozen hello, see [Link sessions](link_sessions.md). |
 | 5 | `DeviceInfo` | device | Its versions, its API hash, its largest message. |

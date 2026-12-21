@@ -8,6 +8,8 @@
 
 ### Features
 
+- `CanReceiver::with_groups` takes frames to groups; `Delivery` says the destination and priority (CBUS-3).
+- `CanFilter`: the acceptance filters of a node for a CAN controller (CBUS-3).
 - `TxCounts::starting_at` and `CanTransmitter::with_counts`: a host starts its counts at random (TR-6).
 - `CanFdFraming`: CAN FD frames with the packed bit, in-band heads, several messages each, zero padding (TR-34).
 - `CanForm` names a CAN framing's frame length and packed bit; `CanReceiver` and `CanTransmitter` take one (TR-34).

@@ -28,6 +28,34 @@ pub type TxFramer<'a, F = UsbFraming> = FramingTx<'a, F>;
 /// Framer used by [FramedRx] with the [Framing] `F` of its [PacketSource], USB by default.
 pub type RxFramer<'a, F = UsbFraming, K = (), const N: usize = 1> = FramingRx<'a, F, K, N>;
 
+/// Whom a received message was sent to and how urgent it is, from the medium's own header (a CAN identifier).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Addressed {
+    pub to: Destination,
+    pub priority: Priority,
+}
+
+impl Addressed {
+    /// To this device, [Priority::NORMAL]: a medium whose messages carry neither.
+    pub const DEVICE: Addressed = Addressed {
+        to: Destination::Device,
+        priority: Priority::NORMAL,
+    };
+}
+
+/// Whom a message was sent to on a medium that has more than one device.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Destination {
+    /// This device alone.
+    Device,
+    /// The members of a group, by its number from 0.
+    Group(u8),
+    /// Every device.
+    All,
+}
+
 /// Message tx half.
 pub trait MessageTx {
     type Error;
@@ -100,6 +128,11 @@ pub trait MessageRx {
 
     /// Message received by [wait_message](Self::wait_message), if any, with its sender.
     fn message(&self) -> Option<(Self::Key, u8, &[u8])>;
+
+    /// Whom that message was sent to. [Addressed::DEVICE] by default, for media whose messages don't say.
+    fn addressed(&self) -> Addressed {
+        Addressed::DEVICE
+    }
 
     /// Done with the current message, next [wait_message](Self::wait_message) moves to the next one.
     fn consume(&mut self);
@@ -243,6 +276,12 @@ pub trait PacketSource {
                 gap: false,
             })
         }
+    }
+
+    /// Whom the last frame read was sent to, which holds for every message it completes: a sender addresses a whole
+    /// frame, and the pieces of a message, alike. [Addressed::DEVICE] by default, for media whose frames don't say.
+    fn addressed(&self) -> Addressed {
+        Addressed::DEVICE
     }
 
     /// Wait until the medium is usable. Must be cancel-safe.
@@ -670,6 +709,11 @@ impl<
                 .map(|(key, kind, message)| (key.session(), kind, message)),
             _ => None,
         }
+    }
+
+    // a frame is read only once every message of those before it was handed out
+    fn addressed(&self) -> Addressed {
+        self.source.addressed()
     }
 
     fn consume(&mut self) {

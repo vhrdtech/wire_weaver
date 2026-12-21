@@ -6399,6 +6399,7 @@ dependencies = [
  "shrink_wrap",
  "tokio",
  "wire_weaver",
+ "ww_chorus",
  "ww_client_server",
  "ww_error",
  "ww_framer",

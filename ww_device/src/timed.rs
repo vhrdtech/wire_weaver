@@ -119,7 +119,8 @@ mod queue {
     }
 
     impl<'a, F: Fn() -> SharedTime, const SLOTS: usize, const BYTES: usize> Timed<'a, F, SLOTS, BYTES> {
-        pub(crate) fn new(queue: &'a mut AtQueue<SLOTS, BYTES>, shared: F) -> Self {
+        /// `queue`, a `static` of the firmware, with what waited in it forgotten.
+        pub fn new(queue: &'a mut AtQueue<SLOTS, BYTES>, shared: F) -> Self {
             queue.clear();
             Timed {
                 queue,

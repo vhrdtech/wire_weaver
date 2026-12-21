@@ -3,14 +3,18 @@
 
 use core::future::{Future, pending};
 use core::mem::MaybeUninit;
+use core::ops::Range;
 use core::ptr::addr_of_mut;
 
 use embassy_futures::select::{Either, select};
 use wire_weaver::{
-    CallContext, EventBuffer, EventWriter, MessageSink, Peer, Priority, SerializedEvent,
-    WireWeaverAsyncApiBackend,
+    CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
+    SerializedEvent, WireWeaverAsyncApiBackend,
 };
 
+#[cfg(feature = "chorus")]
+use crate::chorus::Chorus;
+use crate::chorus::{BusNext, BusReply, BusRequests, LaterReplies, NoChorus};
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
@@ -19,7 +23,7 @@ use crate::time::Instant;
 #[cfg(feature = "timed")]
 use crate::timed::Timed;
 use crate::timed::{Next, NoTimed, TimedRequests};
-use crate::transport::{MessageRx, MessageTx};
+use crate::transport::{Destination, MessageRx, MessageTx};
 
 /// Time source and timer for [Server].
 pub trait Clock {
@@ -101,7 +105,19 @@ enum ReadyKind {
 /// On a medium several hosts share (a bus, UDP), one server serves up to `N` of them at once, see
 /// [with_sessions](Self::with_sessions) and [LinkTable]: a request's reply goes only to the session it came on (and
 /// is dropped once that session is gone), any other event to every session that is up (TR-28).
-pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 1, Q = NoTimed> {
+///
+/// On a bus, `with_chorus` (feature `chorus`) gives the server the device's Chorus node: requests on Data1 then run
+/// through the same backend, with no session. A device that serves nothing else has no sessions, `N = 0`.
+pub struct Server<
+    'a,
+    Tx: MessageTx,
+    Rx: MessageRx,
+    C,
+    M = (),
+    const N: usize = 1,
+    Q = NoTimed,
+    H = NoChorus,
+> {
     link: LinkTable<'a, Rx::Key, N>,
     out: Out<Tx, N>,
     rx: Rx,
@@ -113,6 +129,8 @@ pub struct Server<'a, Tx: MessageTx, Rx: MessageRx, C, M = (), const N: usize = 
     medium: M,
     /// Requests that wait for their shared time (API-66), of every session
     timed: Q,
+    /// The Chorus node (CBUS-3)
+    bus: H,
 }
 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
@@ -138,16 +156,18 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
             event_scratch,
             medium: (),
             timed: NoTimed,
+            bus: NoChorus,
         }
     }
 }
 
-impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests>
-    Server<'a, Tx, Rx, C, M, 1, Q>
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests, H>
+    Server<'a, Tx, Rx, C, M, 1, Q, H>
 {
     /// Serve up to `N2` hosts at once on a medium that tells them apart ([MessageRx::Key]): a session each, see
-    /// [LinkTable]. Before the medium is up.
-    pub fn with_sessions<const N2: usize>(self) -> Server<'a, Tx, Rx, C, M, N2, Q> {
+    /// [LinkTable]. With 0 no host can connect and the code for it is left out: a device that only serves Chorus.
+    /// Before the medium is up.
+    pub fn with_sessions<const N2: usize>(self) -> Server<'a, Tx, Rx, C, M, N2, Q, H> {
         Server {
             link: self.link.with_sessions(),
             out: Out::new(self.out.tx),
@@ -157,6 +177,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests>
             event_scratch: self.event_scratch,
             medium: self.medium,
             timed: self.timed,
+            bus: self.bus,
         }
     }
 }
@@ -182,6 +203,34 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
         event_scratch: &'a mut [u8],
         medium: M,
     ) -> &'s mut Self {
+        let scratch = (scratch, event_scratch);
+        Self::init_with(
+            slot, config, tx, rx, clock, scratch, medium, NoTimed, NoChorus,
+        )
+    }
+}
+
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H>
+    Server<'a, Tx, Rx, C, M, N, Q, H>
+{
+    /// [init](Server::init) with what [with_timed](Server::with_timed) and `with_chorus` add: `timed` is a
+    /// [Timed](crate::timed::Timed) or [NoTimed], `bus` a `Chorus` or [NoChorus]. `scratch` holds both buffers, the
+    /// one for events second.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what the constructors take, written in place"
+    )]
+    pub fn init_with<'s>(
+        slot: &'s mut MaybeUninit<Self>,
+        config: LinkConfig<'a>,
+        tx: Tx,
+        rx: Rx,
+        clock: C,
+        scratch: (&'a mut [u8], &'a mut [u8]),
+        medium: M,
+        timed: Q,
+        bus: H,
+    ) -> &'s mut Self {
         // every field is written below: a new one fails to compile here until it is
         let _ = |s: Self| {
             let Server {
@@ -193,6 +242,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
                 event_scratch: _,
                 medium: _,
                 timed: _,
+                bus: _,
             } = s;
         };
         let max_message_len = rx.max_message_len();
@@ -208,14 +258,19 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
             addr_of_mut!((*at).out).write(Out::new(tx));
             addr_of_mut!((*at).rx).write(rx);
             addr_of_mut!((*at).clock).write(clock);
-            addr_of_mut!((*at).scratch).write(scratch);
-            addr_of_mut!((*at).event_scratch).write(event_scratch);
+            addr_of_mut!((*at).scratch).write(scratch.0);
+            addr_of_mut!((*at).event_scratch).write(scratch.1);
             addr_of_mut!((*at).medium).write(medium);
-            addr_of_mut!((*at).timed).write(NoTimed);
+            addr_of_mut!((*at).timed).write(timed);
+            addr_of_mut!((*at).bus).write(bus);
             slot.assume_init_mut()
         }
     }
+}
 
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, H>
+    Server<'a, Tx, Rx, C, M, N, NoTimed, H>
+{
     /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
     /// `shared` says its time came. The sessions share the queue; each request's answer goes to the session it came
     /// on, and goes when that session does. Without a queue such requests are refused.
@@ -226,7 +281,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
         self,
         queue: &'a mut ww_client_server::timed::AtQueue<SLOTS, BYTES>,
         shared: F,
-    ) -> Server<'a, Tx, Rx, C, M, N, Timed<'a, F, SLOTS, BYTES>>
+    ) -> Server<'a, Tx, Rx, C, M, N, Timed<'a, F, SLOTS, BYTES>, H>
     where
         F: Fn() -> ww_client_server::timed::SharedTime,
     {
@@ -239,15 +294,64 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize>
             event_scratch: self.event_scratch,
             medium: self.medium,
             timed: Timed::new(queue, shared),
+            bus: self.bus,
         }
     }
 }
 
-impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q: TimedRequests>
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q>
     Server<'a, Tx, Rx, C, M, N, Q>
 {
+    /// Serves the bus with `node`, a `static` of the firmware: requests on Data1 ([ww_link::Kind::Data1]) run through
+    /// the same backend as those of the sessions, and need none. `shared` is the clock of requests that wait for a
+    /// shared time; a node that takes none (`AT = 0`) never asks for it.
+    ///
+    /// The medium's source must take the frames to groups (`CanSource::with_groups`). A reply on the bus is at most as
+    /// long as the buffer for events, one of a handler that answers later about as long as the node's longest request:
+    /// it is put together in a part of the reply buffer, which is that much shorter.
+    #[cfg(feature = "chorus")]
+    pub fn with_chorus<
+        F,
+        const GROUPS: usize,
+        const SYNCS: usize,
+        const BYTES: usize,
+        const AT: usize,
+    >(
+        self,
+        node: &'a mut ww_chorus::Node<GROUPS, SYNCS, BYTES, AT>,
+        shared: F,
+    ) -> Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT>>
+    where
+        Rx::Key: crate::chorus::NodeKey,
+        F: Fn() -> ww_client_server::held::SharedTime,
+    {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: Chorus::new(node, shared),
+        }
+    }
+}
+
+impl<
+    'a,
+    Tx: MessageTx,
+    Rx: MessageRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key>,
+> Server<'a, Tx, Rx, C, M, N, Q, H>
+{
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q> {
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q, H> {
         Server {
             link: self.link,
             out: self.out,
@@ -257,6 +361,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q: Tim
             event_scratch: self.event_scratch,
             medium,
             timed: self.timed,
+            bus: self.bus,
         }
     }
 
@@ -271,6 +376,11 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q: Tim
     /// Whether any session is up.
     pub fn is_up(&self) -> bool {
         self.link.any_up()
+    }
+
+    /// The server's Chorus node, given with `with_chorus`.
+    pub fn bus_mut(&mut self) -> &mut H {
+        &mut self.bus
     }
 
     pub fn tx_mut(&mut self) -> &mut Tx {
@@ -317,6 +427,14 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q: Tim
                 kind = other_kind;
             }
         }
+        // a node's requests need no session, so its deadline stands apart from the link's
+        if H::SERVES
+            && let Some(at) = self.bus.wake()
+            && timer_at.is_none_or(|first| at < first)
+        {
+            timer_at = Some(at);
+            kind = ReadyKind::Timed;
+        }
         let timer = async {
             match timer_at {
                 Some(at) => clock.wait_until(at).await,
@@ -345,7 +463,8 @@ impl<
     M: Copy,
     const N: usize,
     Q: TimedRequests,
-> Server<'a, Tx, Rx, C, M, N, Q>
+    H: BusRequests<Rx::Key>,
+> Server<'a, Tx, Rx, C, M, N, Q, H>
 {
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
     /// Returns a session's link state change, if any; the next one, if several sessions changed at once, comes
@@ -371,11 +490,13 @@ impl<
                 self.rx.reset();
                 self.out.tx.reset();
                 self.link.on_transport_up(now);
+                self.bus.clear();
             }
             ReadyKind::TransportDown => {
                 warn!("receive failed, transport down");
                 self.link.on_transport_down();
                 self.timed.clear();
+                self.bus.clear();
             }
             ReadyKind::Timeout => self.link.handle_timeout(now),
             ReadyKind::Timed => {}
@@ -383,73 +504,103 @@ impl<
             ReadyKind::Message => {
                 received = true;
                 if let Some((key, kind, message)) = self.rx.message() {
-                    match self.link.handle_message(now, key, kind, message) {
-                        Some((slot, Received::Data(data))) => request = Some((slot, key, data)),
-                        Some((slot, Received::Loopback { repeat, seq, data })) => {
-                            let mut sink = Sink {
-                                link: &mut self.link,
-                                out: &mut self.out,
-                                clock: &self.clock,
-                            };
-                            sink.loopback(slot, repeat, seq, data, self.scratch).await;
+                    let addressed = self.rx.addressed();
+                    if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
+                        // no session: the caller needn't have one (CBUS-3)
+                        if let Some(reply) = self.bus.receive(key, addressed, message, self.scratch)
+                        {
+                            send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
                         }
-                        None => {}
+                    } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
+                        debug!("a message of kind {} to a group, dropped", kind);
+                    } else {
+                        match self.link.handle_message(now, key, kind, message) {
+                            Some((slot, Received::Data(data))) => request = Some((slot, key, data)),
+                            Some((slot, Received::Loopback { repeat, seq, data })) => {
+                                let mut sink = Sink {
+                                    link: &mut self.link,
+                                    out: &mut self.out,
+                                    clock: &self.clock,
+                                    later: NoChorus,
+                                };
+                                sink.loopback(slot, repeat, seq, data, self.scratch).await;
+                            }
+                            None => {}
+                        }
                     }
                 }
             }
         }
-        // the request that arrived, then the ones whose shared time came (API-66): through one call of
-        // `process_request`, which this future then holds once
+        // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
+        // call of `process_request`, which this future then holds once
         loop {
-            let (slot, peer, next, answer_priority) = match request.take() {
-                Some((slot, key, request)) => {
-                    let connection = self.link.connection(slot);
-                    let next = match self.timed.arrived(request, connection, self.scratch) {
-                        None => Next::Run(connection, request),
-                        Some(answer) => Next::Answer(connection, answer),
-                    };
+            let step = if let Some((slot, key, request)) = request.take() {
+                let connection = self.link.connection(slot);
+                match self.timed.arrived(request, connection, self.scratch) {
+                    None => Step::session(slot, key.peer(), connection, request),
                     // a request's answer from the queue goes out as its reply would (CLT-50)
-                    (slot, key.peer(), next, crate::request_priority(request))
+                    Some(answer) => Step::Answer(slot, crate::request_priority(request), answer),
                 }
-                None if !self.link.any_up() => break,
-                None => {
-                    let Some(next) = self.timed.next(self.scratch) else {
-                        break;
-                    };
-                    let (Next::Run(connection, _) | Next::Answer(connection, _)) = next;
-                    // its session went down since, and its answer with it
-                    let Some(slot) = self.link.slot_of(connection) else {
-                        continue;
-                    };
-                    let peer = self.link.key(slot).map_or(Peer::Unknown, |key| key.peer());
-                    (slot, peer, next, Priority::NORMAL)
+            } else if let Some(next) = self.bus.next(self.event_scratch) {
+                match next {
+                    BusNext::Run(origin, request) => Step::Run(None, origin, request),
+                    BusNext::Reply(reply) => Step::Reply(reply),
                 }
-            };
-            let mut sink = Sink {
-                link: &mut self.link,
-                out: &mut self.out,
-                clock: &self.clock,
-            };
-            let (connection, request) = match next {
-                Next::Run(connection, request) => (connection, request),
-                Next::Answer(_, answer) => {
-                    if !answer.is_empty() {
-                        let kind = LinkTable::<Rx::Key, N>::data_kind();
-                        _ = sink
-                            .send_to(Some(slot), kind, answer_priority, answer)
-                            .await;
+            } else {
+                if !self.link.any_up() {
+                    break;
+                }
+                let Some(next) = self.timed.next(self.scratch) else {
+                    break;
+                };
+                let (Next::Run(connection, _) | Next::Answer(connection, _)) = next;
+                // its session went down since, and its answer with it
+                let Some(slot) = self.link.slot_of(connection) else {
+                    continue;
+                };
+                match next {
+                    Next::Run(_, request) => {
+                        let peer = self.link.key(slot).map_or(Peer::Unknown, |key| key.peer());
+                        Step::session(slot, peer, connection, request)
                     }
+                    Next::Answer(_, answer) => Step::Answer(slot, Priority::NORMAL, answer),
+                }
+            };
+            let (slot, origin, request) = match step {
+                Step::Run(slot, origin, request) => (slot, origin, request),
+                Step::Answer(slot, priority, answer) => {
+                    if !answer.is_empty() {
+                        let mut sink = Sink {
+                            link: &mut self.link,
+                            out: &mut self.out,
+                            clock: &self.clock,
+                            later: NoChorus,
+                        };
+                        let kind = LinkTable::<Rx::Key, N>::data_kind();
+                        _ = sink.send_to(Some(slot), kind, priority, answer).await;
+                    }
+                    continue;
+                }
+                Step::Reply(reply) => {
+                    send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
                     continue;
                 }
             };
             // a reply over the link's limit is refused when sent: the call is answered with an error
-            let max_message_len = sink.link.agreed_max_message_len(slot);
-            let origin = CallContext::new(0)
-                .with_peer(peer)
-                .with_connection(connection);
+            let max_message_len = match slot {
+                Some(slot) => self.link.agreed_max_message_len(slot),
+                None => self.link.max_message_len(),
+            };
+            let (scratch, later) = H::split(self.scratch);
+            let mut sink = Sink {
+                link: &mut self.link,
+                out: &mut self.out,
+                clock: &self.clock,
+                later,
+            };
             let events =
                 EventBuffer::new(&mut *self.event_scratch).max_message_len(max_message_len);
-            process_request(
+            let reply = process_request(
                 &events,
                 &mut sink,
                 backend,
@@ -457,9 +608,17 @@ impl<
                 slot,
                 self.medium,
                 request,
-                self.scratch,
+                scratch,
             )
             .await;
+            // it holds a part of `scratch`
+            drop(sink);
+            if H::SERVES && slot.is_none() {
+                let reply = self.scratch.get(reply).unwrap_or_default();
+                if let Some(reply) = self.bus.answered(reply, self.event_scratch) {
+                    send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
+                }
+            }
             // TODO(SRV-44): serve waiting requests by priority, the highest first
         }
         if received {
@@ -477,6 +636,7 @@ impl<
             self.timed.forget(connection);
         }
         self.timed.rearm(self.clock.now());
+        self.bus.rearm(self.clock.now());
         event
     }
 
@@ -494,12 +654,13 @@ impl<
     /// `stream_data_ser().<name>_send(&value, &mut server.sink())`. Messages share frames within the
     /// accumulation window, a deferred reply (`<method>_send_return`) to an urgent request goes out at once (SRV-42);
     /// [Sink::flush] sends what was written so far now.
-    pub fn sink(&mut self) -> EventWriter<'_, Sink<'_, 'a, Tx, C, Rx::Key, N>> {
+    pub fn sink(&mut self) -> EventWriter<'_, Sink<'_, 'a, Tx, C, Rx::Key, N, H::Later<'_>>> {
         EventWriter::new(
             Sink {
                 link: &mut self.link,
                 out: &mut self.out,
                 clock: &self.clock,
+                later: H::split(self.scratch).1,
             },
             self.event_scratch,
         )
@@ -627,15 +788,16 @@ impl<Tx: MessageTx, const N: usize> Out<Tx, N> {
 
 /// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
 /// request are drained into it. A reply goes to the session of its request, dropped once that session is gone; any
-/// other event to every session that is up (TR-28).
-pub struct Sink<'s, 'a, Tx: MessageTx, C, K, const N: usize> {
+/// other event to every session that is up (TR-28). `L` sends what answers a request of the bus later (CBUS-3).
+pub struct Sink<'s, 'a, Tx: MessageTx, C, K, const N: usize, L = NoChorus> {
     link: &'s mut LinkTable<'a, K, N>,
     out: &'s mut Out<Tx, N>,
     clock: &'s C,
+    later: L,
 }
 
-impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
-    Sink<'_, '_, Tx, C, K, N>
+impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
+    Sink<'_, '_, Tx, C, K, N, L>
 {
     /// Whether any session is up.
     pub fn is_up(&self) -> bool {
@@ -760,8 +922,8 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>
     }
 }
 
-impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> MessageSink
-    for Sink<'_, '_, Tx, C, K, N>
+impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L: LaterReplies<K>>
+    MessageSink for Sink<'_, '_, Tx, C, K, N, L>
 {
     /// An urgent message goes out at once instead of at the end of the accumulation window, as an
     /// immediate one does (SRV-42).
@@ -771,6 +933,14 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> Mess
             Some(connection) => match self.link.slot_of(connection) {
                 Some(slot) => Some(slot),
                 None => {
+                    if L::SERVES
+                        && let Some(reply) =
+                            self.later
+                                .reply(connection, event.priority(), event.bytes())
+                    {
+                        send_reply(self.link, self.out, self.clock, reply).await;
+                        return Ok(());
+                    }
                     debug!("reply to a session that is gone, dropped");
                     return Ok(());
                 }
@@ -786,6 +956,60 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize> Mess
         .map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
         })
+    }
+}
+
+/// What a round of [Server::handle] does next.
+enum Step<'q, 's, K> {
+    /// Run a request of the session in the slot, `None` for one of the bus.
+    Run(Option<usize>, CallContext, &'q [u8]),
+    /// Send the timed queue's answer to the session in the slot.
+    Answer(usize, Priority, &'s [u8]),
+    /// Send a node its reply.
+    Reply(BusReply<'s, K>),
+}
+
+impl<'q, K> Step<'q, '_, K> {
+    fn session(slot: usize, peer: Peer, connection: ConnectionId, request: &'q [u8]) -> Self {
+        let origin = CallContext::new(0)
+            .with_peer(peer)
+            .with_connection(connection);
+        Step::Run(Some(slot), origin, request)
+    }
+}
+
+/// Sends a node its reply at once, after flushing what a session's host is still to get. The bus has no session, so
+/// the transmit side then sends to none.
+async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize>(
+    link: &mut LinkTable<'_, K, N>,
+    out: &mut Out<Tx, N>,
+    clock: &C,
+    reply: BusReply<'_, K>,
+) {
+    let mut written = Ok(());
+    if let Some((slot, _)) = out.to {
+        written = out.tx.flush().await;
+        if written.is_ok() {
+            link.on_flushed(slot, clock.now());
+        }
+    }
+    if written.is_ok() {
+        let left = out.tx.switch_to(reply.to, Tx::PeerState::default());
+        if let Some((slot, _)) = out.to.take() {
+            out.peers[slot] = left;
+        }
+        let kind = ww_link::Kind::Data1 as u8;
+        written = out
+            .tx
+            .write_message(kind, reply.priority, reply.message)
+            .await;
+    }
+    if written.is_ok() {
+        written = out.tx.flush().await;
+    }
+    if written.is_err() {
+        warn!("write failed, transport down");
+        link.on_transport_down();
     }
 }
 
@@ -809,7 +1033,8 @@ impl<F: Future> Future for PollOutOfLine<F> {
 }
 
 /// Serve one request that came on the session in `slot`: the events the backend's handlers send go through `events`
-/// to `sink`, then the reply, to that session only.
+/// to `sink`, then the reply, to that session only. With no slot it is a request of the bus, whose reply is left
+/// in `scratch`: this returns where, an empty range when there is none.
 #[expect(
     clippy::too_many_arguments,
     reason = "one request's state, borrowed field by field"
@@ -821,18 +1046,21 @@ async fn process_request<
     C: Clock,
     K,
     const N: usize,
+    L: LaterReplies<K>,
 >(
     events: &'e EventBuffer<'e, B::Lock>,
-    sink: &mut Sink<'_, '_, Tx, C, K, N>,
+    sink: &mut Sink<'_, '_, Tx, C, K, N, L>,
     backend: &mut B,
     origin: &CallContext,
-    slot: usize,
+    slot: Option<usize>,
     medium: B::Medium,
     request: &[u8],
     scratch: &mut [u8],
-) where
+) -> Range<usize>
+where
     K: Copy + PartialEq,
 {
+    let (base, size) = (scratch.as_ptr() as usize, scratch.len());
     let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
         backend.global_into_mount(request, buf)
     });
@@ -852,14 +1080,17 @@ async fn process_request<
         Err(e) => {
             error!("process_bytes failed: {:?}", e);
             let Some(reply) = crate::generic_error_reply(request, scratch) else {
-                return;
+                return 0..0;
             };
             reply
         }
     };
     if reply.is_empty() {
-        return;
+        return 0..0;
     }
+    let Some(slot) = slot else {
+        return crate::sub_range(base, size, reply).map_or(0..0, |(at, len)| at..at + len);
+    };
     let len = reply.len();
     // the reply to an urgent request goes out at once, the rest within the window (CLT-50)
     let priority = crate::request_priority(request);
@@ -888,4 +1119,5 @@ async fn process_request<
                 .await;
         }
     }
+    0..0
 }

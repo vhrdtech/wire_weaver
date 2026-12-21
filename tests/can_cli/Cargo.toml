@@ -21,7 +21,6 @@ wire_weaver_client = { workspace = true, features = ["can"] }
 ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["chorus", "std"] }
-ww_framer.workspace = true
 ww_link.workspace = true
 ww_si.workspace = true
 ww_tap.workspace = true

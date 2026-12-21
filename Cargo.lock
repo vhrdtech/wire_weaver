@@ -630,7 +630,6 @@ dependencies = [
  "ww_chorus",
  "ww_client_server",
  "ww_device",
- "ww_framer",
  "ww_link",
  "ww_si",
  "ww_tap",

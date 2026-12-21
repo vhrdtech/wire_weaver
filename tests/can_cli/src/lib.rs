@@ -2,14 +2,16 @@
 //! the prefix [PREFIX] puts a joint board of `chorus_node_api` behind an in-process wire. Unlike `ww_can_sim`, the
 //! wire runs on the real clock, as the `ww` binary's runtime does.
 
+use std::collections::VecDeque;
 use std::io::{self, Write as _};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use chorus::joint_board::JointBoard;
 use chorus_node_api::joint_board as board_api;
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::{Notify, mpsc};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface, OpenFuture};
 use ww_chorus::discovery::{NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
@@ -37,48 +39,81 @@ pub const BOARD_UID: UniqueId = UniqueId([
 ]);
 /// How often the board sends its heartbeat: often, so a short listen hears it.
 const HEARTBEAT: Millis<u16> = Millis::new(100);
-/// Frames on the wire that a slow reader may lag behind before it loses them.
+/// Frames each direction of the wire holds for a slow reader before it loses them.
 const WIRE_FRAMES_MAX: usize = 1024;
 /// The board's largest message.
 const MESSAGE_LEN_MAX: usize = 256;
 
-/// A frame on the wire, with who sent it: every endpoint hears the others' frames, not its own.
-#[derive(Clone, Debug)]
+/// A frame on the wire.
+#[derive(Debug)]
 struct WireFrame {
-    from: Endpoint,
     id: u32,
     data: Vec<u8>,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum Endpoint {
-    Host,
-    Board,
 }
 
 /// Opens a bus of this crate: a wire with a board serving on it, its own thread, and the host's interface.
 pub fn open(name: String) -> OpenFuture {
     Box::pin(async move {
-        let (wire, board_rx) = broadcast::channel(WIRE_FRAMES_MAX);
+        let (to_board, board_rx) = mpsc::channel(WIRE_FRAMES_MAX);
+        let to_host = Arc::new(ToHost::default());
+        let board_lost = Arc::new(AtomicU32::new(0));
+        let board_rx = BoardRx {
+            rx: board_rx,
+            lost: board_lost.clone(),
+        };
         let host = HostInterface {
-            rx: Mutex::new(wire.subscribe()),
-            wire: wire.clone(),
-            lost: AtomicU32::new(0),
+            to_board,
+            to_host: to_host.clone(),
+            board_lost,
             marks: std::env::var_os(MARKS_ENV).map(PathBuf::from),
         };
         std::thread::Builder::new()
             .name("loop board".into())
-            .spawn(move || board_thread(wire, board_rx))?;
+            .spawn(move || board_thread(to_host, board_rx))?;
         host.mark("opened")?;
         CanBus::attach(name, host, CanBusConfig::new())
     })
 }
 
+/// The frames the board sent and the host has not read yet: at most [WIRE_FRAMES_MAX], newer ones are lost and
+/// counted. A queue with a wake-up rather than a channel, as [CanInterface::receive] takes `&self`.
+#[derive(Default)]
+struct ToHost {
+    frames: std::sync::Mutex<VecDeque<WireFrame>>,
+    lost: AtomicU32,
+    arrived: Notify,
+}
+
+impl ToHost {
+    fn push(&self, frame: WireFrame) {
+        let mut frames = self.frames.lock().expect("not poisoned");
+        if frames.len() < WIRE_FRAMES_MAX {
+            frames.push_back(frame);
+            drop(frames);
+            self.arrived.notify_one();
+        } else {
+            self.lost.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// The next frame, cancel-safe: a frame is taken only when it is returned.
+    async fn pop(&self) -> WireFrame {
+        loop {
+            let arrived = self.arrived.notified();
+            if let Some(frame) = self.frames.lock().expect("not poisoned").pop_front() {
+                return frame;
+            }
+            arrived.await;
+        }
+    }
+}
+
 /// The host's side of the wire.
 struct HostInterface {
-    wire: broadcast::Sender<WireFrame>,
-    rx: Mutex<broadcast::Receiver<WireFrame>>,
-    lost: AtomicU32,
+    to_board: mpsc::Sender<WireFrame>,
+    to_host: Arc<ToHost>,
+    /// Frames the board's side had no room for, the board's to count
+    board_lost: Arc<AtomicU32>,
     marks: Option<PathBuf>,
 }
 
@@ -98,37 +133,27 @@ impl HostInterface {
 impl CanInterface for HostInterface {
     async fn send(&self, frame: &CanFrame) -> io::Result<()> {
         let frame = WireFrame {
-            from: Endpoint::Host,
             id: frame.id,
             data: frame.data().to_vec(),
         };
-        // nobody listening is a bus without a board: the frame is lost, as on a wire
-        _ = self.wire.send(frame);
-        Ok(())
-    }
-
-    async fn receive(&self) -> io::Result<CanFrame> {
-        let mut rx = self.rx.lock().await;
-        loop {
-            match rx.recv().await {
-                Ok(frame) if frame.from == Endpoint::Host => {}
-                Ok(frame) => {
-                    return CanFrame::new(frame.id, true, &frame.data)
-                        .ok_or_else(|| io::Error::other("a frame longer than 8 bytes"));
-                }
-                Err(broadcast::error::RecvError::Lagged(lost)) => {
-                    let lost = u32::try_from(lost).unwrap_or(u32::MAX);
-                    self.lost.fetch_add(lost, Ordering::Relaxed);
-                }
-                Err(broadcast::error::RecvError::Closed) => {
-                    return Err(io::Error::other("the wire is gone"));
-                }
+        match self.to_board.try_send(frame) {
+            // a board gone or behind loses the frame, as on a wire
+            Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => Ok(()),
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                self.board_lost.fetch_add(1, Ordering::Relaxed);
+                Ok(())
             }
         }
     }
 
+    async fn receive(&self) -> io::Result<CanFrame> {
+        let frame = self.to_host.pop().await;
+        CanFrame::new(frame.id, true, &frame.data)
+            .ok_or_else(|| io::Error::other("a frame longer than 8 bytes"))
+    }
+
     fn take_rx_overflows(&self) -> u32 {
-        self.lost.swap(0, Ordering::Relaxed)
+        self.to_host.lost.swap(0, Ordering::Relaxed)
     }
 
     fn is_fd(&self) -> bool {
@@ -141,56 +166,43 @@ impl CanInterface for HostInterface {
 }
 
 /// The board's transmit side.
-struct BoardTx(broadcast::Sender<WireFrame>);
+struct BoardTx(Arc<ToHost>);
 
 impl CanTx for BoardTx {
     type Error = ();
 
     async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), ()> {
-        let frame = WireFrame {
-            from: Endpoint::Board,
+        self.0.push(WireFrame {
             id,
             data: data.to_vec(),
-        };
-        _ = self.0.send(frame);
+        });
         Ok(())
     }
 }
 
 /// The board's receive side.
 struct BoardRx {
-    rx: broadcast::Receiver<WireFrame>,
-    lost: u32,
+    rx: mpsc::Receiver<WireFrame>,
+    /// Frames the host sent that found the board's side full
+    lost: Arc<AtomicU32>,
 }
 
 impl CanRx for BoardRx {
     type Error = ();
 
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, ()> {
-        loop {
-            match self.rx.recv().await {
-                Ok(frame) if frame.from == Endpoint::Board => {}
-                Ok(frame) => {
-                    let len = frame.data.len();
-                    buf.get_mut(..len).ok_or(())?.copy_from_slice(&frame.data);
-                    return Ok(CanRxFrame {
-                        id: frame.id,
-                        extended: true,
-                        len,
-                    });
-                }
-                Err(broadcast::error::RecvError::Lagged(lost)) => {
-                    self.lost = self
-                        .lost
-                        .saturating_add(u32::try_from(lost).unwrap_or(u32::MAX));
-                }
-                Err(broadcast::error::RecvError::Closed) => return Err(()),
-            }
-        }
+        let frame = self.rx.recv().await.ok_or(())?;
+        let len = frame.data.len();
+        buf.get_mut(..len).ok_or(())?.copy_from_slice(&frame.data);
+        Ok(CanRxFrame {
+            id: frame.id,
+            extended: true,
+            len,
+        })
     }
 
     fn take_rx_overflows(&mut self) -> u32 {
-        std::mem::take(&mut self.lost)
+        self.lost.swap(0, Ordering::Relaxed)
     }
 }
 
@@ -200,7 +212,7 @@ struct RealClock(tokio::time::Instant);
 
 impl Clock for RealClock {
     fn now(&self) -> Instant {
-        Instant::from_micros(micros(self.0.elapsed()))
+        Instant::from_micros(0) + self.0.elapsed()
     }
 
     async fn wait_until(&self, at: Instant) {
@@ -208,24 +220,28 @@ impl Clock for RealClock {
     }
 }
 
-fn micros(d: Duration) -> u64 {
-    u64::try_from(d.as_micros()).unwrap_or(u64::MAX)
+/// The host's wall clock as the board's shared time.
+fn unix_now() -> UnixMicros<u64> {
+    let since_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    UnixMicros::from_raw(u64::try_from(since_epoch.as_micros()).unwrap_or(u64::MAX))
 }
 
 /// Runs the board until the process ends.
-fn board_thread(wire: broadcast::Sender<WireFrame>, rx: broadcast::Receiver<WireFrame>) {
+fn board_thread(to_host: Arc<ToHost>, rx: BoardRx) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("a runtime for the board");
-    runtime.block_on(serve(wire, rx));
+    runtime.block_on(serve(to_host, rx));
 }
 
 type Rx<'a> =
     FramedRx<'a, CanSource<BoardRx, 64, 3>, ww_tap::NoTap, RxFramer<'a, CanFraming, CanSender, 3>>;
 
 /// Serves a joint board that kept node id [BOARD_NODE] and takes part in discovery.
-async fn serve(wire: broadcast::Sender<WireFrame>, rx: broadcast::Receiver<WireFrame>) {
+async fn serve(to_host: Arc<ToHost>, rx: BoardRx) {
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE_LEN_MAX + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE_LEN_MAX], [0; MESSAGE_LEN_MAX]);
     let api_hash = chorus::joint_board::api_impl::api_hash();
@@ -238,12 +254,7 @@ async fn serve(wire: broadcast::Sender<WireFrame>, rx: broadcast::Receiver<WireF
     );
     let table: &'static Table = JointBoard::CHORUS;
     let mut node = Node::<8, 4, 64, 2>::new(table);
-    let shared = || {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        SharedTime::Locked(UnixMicros::from_raw(micros(now)))
-    };
+    let shared = || SharedTime::Locked(unix_now());
     let about = DiscoveryNodeConfig {
         unique_id: BOARD_UID,
         api_hash: api_hash.no_docs.hash.as_slice(),
@@ -256,8 +267,8 @@ async fn serve(wire: broadcast::Sender<WireFrame>, rx: broadcast::Receiver<WireF
     };
     let kept = NodeId(UNib32(u32::from(BOARD_NODE)));
     let mut discovery = NodeDiscovery::new(about, Some(kept), None, u32::from(BOARD_UID.0[0]));
-    let source = CanSource::<_, 64, 3>::unaddressed(BoardRx { rx, lost: 0 }).with_groups();
-    let sink = CanSink::<_, CanFraming>::anonymous(BoardTx(wire), AnonymousId::from_bits(0));
+    let source = CanSource::<_, 64, 3>::unaddressed(rx).with_groups();
+    let sink = CanSink::<_, CanFraming>::anonymous(BoardTx(to_host), AnonymousId::from_bits(0));
     let rx: Rx<'_> = Rx::with_slots(source, &mut assembly, MESSAGE_LEN_MAX);
     let mut server = Server::new(
         config,

@@ -501,6 +501,10 @@ impl Bound {
                 let _ = handle.tx.send(device::ToDevice::Close);
             }
         }
+        // CAN interfaces put their controllers back before the process ends
+        if let Err(e) = wire_weaver_client::can::close_all().await {
+            warn!("ww hub: closing the CAN buses failed: {e}");
+        }
         // replies (to `handover`, `shutdown`) and `Disconnect`s still go out; hub.lock goes with `self`
         if tokio::time::timeout(EXIT_DRAIN, api_server).await.is_err() {
             warn!("ww hub: the API's clients took longer than {EXIT_DRAIN:?} to leave");

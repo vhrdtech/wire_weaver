@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- The hub closes its CAN buses before it exits, so a `ww_can` channel gets its configuration back (TR-40).
 - A USB device without a serial number is opened by its key `usb:<vid>:<pid>@<bus>-<ports>`, the one at that port, not any board of its VID:PID (STD-139).
 
 ### Features

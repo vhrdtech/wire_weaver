@@ -9,7 +9,7 @@
 //!   no dedicated TX buffers). This also keeps the frames out of ES0548 2.15.2 "Tx FIFO messages inverted under
 //!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO.
 //! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
-//!   no filter. A lost frame (IR.RF0L) is counted by [McanRx::take_rx_overflows]. Remote frames carry no data and
+//!   no filter; on the H7, [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by [McanRx::take_rx_overflows]. Remote frames carry no data and
 //!   are skipped.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
@@ -22,11 +22,47 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use mcan::pac::message_ram::FrameFormat;
+#[cfg(feature = "h7")]
+use mcan::{ConfigMode, ExtendedFilter, FilterAction, FilterMatch, config::GlobalFilter};
 use mcan::{
     ExtendedId, FdCan, FdCanInstance, Id, InterruptLine, Interrupts, NormalOperationMode, RxFifo,
     TxFrameHeader,
 };
+#[cfg(feature = "h7")]
+use ww_device::can::CanFilter;
 use ww_device::can::{CanRx, CanRxFrame, CanTx};
+
+/// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
+/// the node is not interrupted by the traffic of others. The filters written before are dropped.
+///
+/// A node takes `CanFilter::to_node(own)` and `CanFilter::ALL`, a Chorus node `CanFilter::to_node(own)` and
+/// `CanFilter::MULTICAST`.
+///
+/// Fails when the message RAM layout of `can` has fewer 29-bit filters; the frames that match none are not rejected
+/// then. The G0 controllers are not supported: mcan has no filter elements for them.
+#[cfg(feature = "h7")]
+pub fn set_filters(can: &mut FdCan<ConfigMode>, filters: &[CanFilter]) -> Result<(), Error> {
+    let (_, elements) = can.filter_counts();
+    let mut filters = filters.iter();
+    for index in 0..elements {
+        let element = match filters.next() {
+            Some(filter) => Some(ExtendedFilter {
+                matching: FilterMatch::Mask {
+                    id: ExtendedId::new(filter.id).ok_or(Error::Identifier)?,
+                    mask: ExtendedId::new(filter.mask).ok_or(Error::Identifier)?,
+                },
+                action: FilterAction::StoreInFifo0,
+            }),
+            None => None,
+        };
+        can.set_extended_filter(index, element)?;
+    }
+    if filters.next().is_some() {
+        return Err(Error::Driver(mcan::Error::FilterIndexOutOfRange));
+    }
+    can.set_global_filter(GlobalFilter::reject_all());
+    Ok(())
+}
 
 /// The frame kind [McanTx] sends.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

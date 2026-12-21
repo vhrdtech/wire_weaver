@@ -1145,6 +1145,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
   [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- 📋 **CLT-105 `connect_keep_trying()` without a wait on its caller's thread** — It makes the client at once, so it
+  waits for the client's own API (a learned record or snapshots) on the caller's thread: a tokio worker when called
+  from a task. Done means the client starts with the API pending and learns it on the blocking pool, as `connect()`
+  does (CLT-104).
 - 📋 **CLT-91 Property write errors by path from a client** — A `Commander` by path answers a property's write
   error (the wire's `UserBytes`) as `ErrorKind::Internal`, without its bytes, where `PlantByPath` answers
   `Result<(), E>`. Done looks like the client's raw write answering the same `Result<(), E>` bytes, built from the
@@ -1351,6 +1355,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
   their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
   the first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
+- ✅ **CLT-104 Connect reads snapshots off the runtime's threads** · `v0.5.x` — `connect()`, a reconnect and a mount
+  view check the config, load the client's API, the device's cached introspection data and learned records, and put
+  back what a device left out on tokio's blocking pool. Other tasks of the runtime, a current-thread one included, go
+  on while snapshots load. Pointers: `wire_weaver_client` (`blocking::off_runtime`), `tests/hub`
+  (`stall::connect_of_*`). `connect_keep_trying()` still waits on its caller's thread (CLT-105).
 - ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`,
   which learns the mounted API through the slot, follows its backends as they come and go (CLT-81 per mount) and
   resumes its streams after a gap. Generated clients, the dynamic client, `ww observe` and `ww stream` reach into

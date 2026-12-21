@@ -9,6 +9,7 @@ use std::time::Duration;
 extern crate self as wire_weaver_client;
 
 pub mod adopt;
+mod blocking;
 mod client;
 pub mod client_meta;
 #[cfg(feature = "clock_sync")]

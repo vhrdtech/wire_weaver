@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::Promise;
 use crate::Stream;
+use crate::blocking::off_runtime;
 use crate::config::IntrospectBundle;
 use crate::event_loop::commander::TransportCommander;
 use crate::learned;
@@ -87,7 +88,8 @@ impl Introspect {
     /// Same as [Introspect::get], but returns introspection data as sent by the device (without traits and types
     /// known from snapshots put back) and its size.
     pub(crate) async fn get_as_sent(self) -> Result<Option<(ApiBundleOwned, usize)>> {
-        if let Some(sized) = load_cached(self.resolver, &self.version, &self.hash) {
+        let (resolver, version, hash) = (self.resolver, self.version.clone(), self.hash.clone());
+        if let Some(sized) = off_runtime(move || load_cached(resolver, &version, &hash)).await {
             return Ok(Some(sized));
         }
         self.cache_miss_msg();
@@ -188,7 +190,8 @@ impl Introspect {
         let ww_self_bytes = stream
             .recv_all_bytes_counted(self.timeout, received)
             .await?;
-        decode_and_cache(&ww_self_bytes, &self.hash, self.resolver)
+        let (hash, resolver) = (self.hash, self.resolver);
+        off_runtime(move || decode_and_cache(&ww_self_bytes, &hash, resolver)).await
     }
 
     fn download_as_sent_blocking(self) -> Result<Option<(ApiBundleOwned, usize)>> {
@@ -299,9 +302,7 @@ async fn inlined_blocking(
     bundle: ApiBundleOwned,
     resolver: &'static Resolver,
 ) -> Result<ApiBundleOwned> {
-    tokio::task::spawn_blocking(move || inlined(bundle, resolver))
-        .await
-        .context("inlining introspection data")?
+    off_runtime(move || inlined(bundle, resolver)).await
 }
 
 /// Put back traits and types that a device left out of its introspection data, because they are known from

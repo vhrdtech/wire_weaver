@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::{any::Any, marker::PhantomData};
 
+use crate::blocking::off_runtime;
 use crate::client::introspect::ApiOf;
 use crate::compat::{ApiCompat, ApiMatch};
 use crate::config::InterfaceKind;
@@ -95,7 +96,8 @@ impl<T: WwClient> PreparedConnection<T> {
     }
 
     async fn connect_steps(self, first: Vec<Command>) -> Result<T> {
-        let config = debug_span!(spans::VALIDATE).in_scope(|| self.config.validate())?;
+        let (prepared, span) = (self.config, debug_span!(spans::VALIDATE));
+        let config = off_runtime(move || span.in_scope(|| prepared.validate())).await?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         for cmd in first {
             // queued: the event loop takes them before the Connect
@@ -217,7 +219,9 @@ impl<T: WwClient> PreparedConnection<T> {
     /// speaks several); the first connect learns the device's API as `connect()` does. A device on another wire line,
     /// then or on a later reconnect, ends the trying with [ConnectionEvent::GaveUp](crate::ConnectionEvent::GaveUp):
     /// make a new client for it. Another revision of the API on the same line is learned again (CLT-81), and only
-    /// what still holds on it resumes, see [Commander::reconnect]. Runs on the caller's tokio runtime.
+    /// what still holds on it resumes, see [Commander::reconnect]. Runs on the caller's tokio runtime. It loads the
+    /// client's own API (a learned record, else snapshots) on the caller's thread: called from an async task, that
+    /// thread's other tasks wait meanwhile (CLT-105).
     pub fn connect_keep_trying(self) -> Result<T> {
         if tokio::runtime::Handle::try_current().is_err() {
             return Err(anyhow::anyhow!(
@@ -1690,7 +1694,8 @@ pub(crate) async fn create_commander(
     cmd_tx: mpsc::Sender<Command>,
     device_api_info: DeviceApiInfo,
 ) -> Result<Commander, crate::Error> {
-    let commander = create_commander_inner(config, cmd_tx, device_api_info.clone())?;
+    let info = device_api_info.clone();
+    let commander = off_runtime(move || create_commander_inner(config, cmd_tx, info)).await?;
     let facts = learn_facts(&commander, device_api_info).await?;
     commander.publish(facts);
     Ok(commander)
@@ -1703,53 +1708,80 @@ fn create_commander_blocking(
     device_api_info: DeviceApiInfo,
 ) -> Result<Commander, crate::Error> {
     let commander = create_commander_inner(config, cmd_tx, device_api_info.clone())?;
-    let mut facts = commander.facts_of(device_api_info);
-    let mut no_introspection = false;
-    let mut checked = None;
-    if facts.device_introspect.is_none() && !commander.traits_only {
-        match learned_before(&commander, &facts) {
-            Some(hit) => {
-                facts.device_introspect = Some(hit.bundle);
-                checked = hit.compat;
-            }
-            None => {
-                let sent = debug_span!(spans::INTROSPECT).in_scope(|| {
-                    introspect(&commander, &facts.connected_device).get_as_sent_blocking()
-                });
-                no_introspection = take_sent(&commander, &mut facts, sent);
-            }
-        }
-    }
-    let facts = finish_learning(&commander, facts, no_introspection, checked)?;
+    let learning = learn_known(&commander, device_api_info);
+    let sent = learning.ask.then(|| {
+        debug_span!(spans::INTROSPECT).in_scope(|| {
+            introspect(&commander, &learning.facts.connected_device).get_as_sent_blocking()
+        })
+    });
+    let facts = learn_sent(&commander, learning, sent)?;
     commander.publish(facts);
     Ok(commander)
 }
 
 /// What `commander` learns of the device `info` describes, as a connect does, without publishing it: its
 /// introspection data unless the client has it, the global trait paths, how the client's resources match the
-/// device's. A reconnect onto another revision of the device's API learns it the same way (CLT-81).
+/// device's. A reconnect onto another revision of the device's API learns it the same way (CLT-81). What reads files
+/// runs on the blocking pool, so the runtime's other tasks go on meanwhile.
 async fn learn_facts(
     commander: &Commander,
     info: DeviceApiInfo,
 ) -> Result<DeviceFacts, crate::Error> {
+    let local = commander.clone();
+    let learning = off_runtime(move || learn_known(&local, info)).await;
+    let sent = match learning.ask {
+        true => Some(
+            introspect(commander, &learning.facts.connected_device)
+                .get_as_sent()
+                .instrument(debug_span!(spans::INTROSPECT))
+                .await,
+        ),
+        false => None,
+    };
+    let local = commander.clone();
+    off_runtime(move || learn_sent(&local, learning, sent)).await
+}
+
+/// What a connect knows of a device before asking it for its introspection data, see [learn_known].
+struct Learning {
+    facts: DeviceFacts,
+    /// The comparison a learned record kept
+    checked: Option<ApiCompat>,
+    /// The device is to be asked: neither the client nor a learned record has its introspection data
+    ask: bool,
+}
+
+/// What `commander` knows of the device `info` describes without asking it: the client's own API, a record learned
+/// before. Reads files.
+fn learn_known(commander: &Commander, info: DeviceApiInfo) -> Learning {
     let mut facts = commander.facts_of(info);
-    let mut no_introspection = false;
-    let mut checked = None;
+    let (mut checked, mut ask) = (None, false);
     if facts.device_introspect.is_none() && !commander.traits_only {
         match learned_before(commander, &facts) {
             Some(hit) => {
                 facts.device_introspect = Some(hit.bundle);
                 checked = hit.compat;
             }
-            None => {
-                let sent = introspect(commander, &facts.connected_device)
-                    .get_as_sent()
-                    .instrument(debug_span!(spans::INTROSPECT))
-                    .await;
-                no_introspection = take_sent(commander, &mut facts, sent);
-            }
+            None => ask = true,
         }
     }
+    Learning {
+        facts,
+        checked,
+        ask,
+    }
+}
+
+/// [finish_learning] with what the device `sent` when it was asked. Reads and writes files.
+fn learn_sent(
+    commander: &Commander,
+    learning: Learning,
+    sent: Option<Result<Option<(ww_self::ApiBundleOwned, usize)>>>,
+) -> Result<DeviceFacts, crate::Error> {
+    let Learning {
+        mut facts, checked, ..
+    } = learning;
+    let no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
     finish_learning(commander, facts, no_introspection, checked)
 }
 

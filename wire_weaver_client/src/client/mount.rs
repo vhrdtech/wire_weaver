@@ -2,6 +2,7 @@
 //! time. A [MountSlot] reads the slot's `presence` and names the path of the mounted API's root, which a view of the
 //! mounted API prefixes its own paths with.
 
+use crate::blocking::off_runtime;
 use crate::client::keyed::{as_ref, path_mut, to_owned};
 use crate::client::observe::{
     LevelUpdate, ObserveEvent, Observer, PreparedObserve, Second, on_change,
@@ -95,27 +96,33 @@ impl MountSlot<'_> {
     /// from then on (see [MountView]). Needs a tokio runtime, which runs the follower.
     /// The view knows no client API: the dynamic client's, or a tool's that walks the mounted API's introspection data.
     pub async fn view(&self) -> Result<MountView, Error> {
-        self.parts(None)?.start().await
+        self.parts()?.start().await
     }
 
     /// Blocking variant of [Self::view], from outside an async task with a tokio runtime entered.
     pub fn view_blocking(&self) -> Result<MountView, Error> {
-        self.parts(None)?.start_blocking()
+        self.parts()?.start_blocking()
     }
 
     /// A view of the API mounted at this slot for a generated client of `line` (its `client_line()`): calls are
     /// checked against the mounted API as a connect checks them against a device's, and the client is made with its
     /// generated `on_mount(&view)`. Otherwise as [Self::view].
     pub async fn view_for(&self, line: &ClientLine) -> Result<MountView, Error> {
-        self.parts(Some(line))?.start().await
+        let mut parts = self.parts()?;
+        let client = client_bundle(line.clone(), parts.view.resolver);
+        parts.view.set_client_introspect(off_runtime(client).await?);
+        parts.start().await
     }
 
     /// Blocking variant of [Self::view_for].
     pub fn view_for_blocking(&self, line: &ClientLine) -> Result<MountView, Error> {
-        self.parts(Some(line))?.start_blocking()
+        let mut parts = self.parts()?;
+        let client = client_bundle(line.clone(), parts.view.resolver);
+        parts.view.set_client_introspect(client()?);
+        parts.start_blocking()
     }
 
-    fn parts(&self, line: Option<&ClientLine>) -> Result<Parts, Error> {
+    fn parts(&self) -> Result<Parts, Error> {
         let (slot, _) = self.cmd.to_ww_client_server_path(as_ref(&self.slot))?;
         let PathKindOwned::Absolute { path: slot } = slot else {
             return Err(Error::User(format!(
@@ -124,22 +131,23 @@ impl MountSlot<'_> {
         };
         let mut api = slot.clone();
         api.push(ResourceIndex::new(UNib32(API)));
-        let mut view = self.cmd.mount_view(api);
-        if let Some(line) = line {
-            let bundle = IntrospectBundle::from_client(
-                line.ww_self_bytes,
-                line.api_hash.clone(),
-                line.detail.clone(),
-                view.resolver,
-            )
-            .map_err(|e| Error::Other(format!("{e:#}")))?;
-            view.set_client_introspect(bundle);
-        }
+        let view = self.cmd.mount_view(api);
         Ok(Parts {
             link: self.cmd.clone(),
             view,
             slot,
         })
+    }
+}
+
+/// Makes the introspection data of a generated client of `line`, with what it left out put back: reads snapshots.
+fn client_bundle(
+    line: ClientLine,
+    resolver: &'static ww_snapshots::Resolver,
+) -> impl FnOnce() -> Result<IntrospectBundle, Error> + Send + 'static {
+    move || {
+        IntrospectBundle::from_client(line.ww_self_bytes, line.api_hash, line.detail, resolver)
+            .map_err(|e| Error::Other(format!("{e:#}")))
     }
 }
 

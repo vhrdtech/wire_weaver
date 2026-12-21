@@ -1,9 +1,11 @@
 //! The hub decodes a device's introspection data off its own thread: a slow resolver (a cold snapshot read, a scan of
 //! `CARGO_HOME`) never stops the hub's other devices. The hub runs on a current-thread runtime of its own, as in a
-//! program that hosts it; the resolver's lookups wait at a [Gate] until the test opens it.
+//! program that hosts it; the resolver's lookups wait at a [Gate] until the test opens it. A program's `connect()`
+//! loads snapshots off its runtime's threads the same way (CLT-104).
 
 use std::thread::ThreadId;
 
+use wire_weaver_client::connect_spans;
 use wire_weaver_client::snapshots::Resolver;
 use wire_weaver_client::snapshots::gate::Gate;
 
@@ -162,4 +164,105 @@ async fn decode_never_stops_the_hub() {
     );
     drop((a, b));
     Arc::into_inner(hub).expect("the only handle").stop();
+}
+
+/// Tells each time a connect enters its learning step ([connect_spans::LEARN]).
+struct Learning(std::sync::mpsc::Sender<()>);
+
+impl<S> tracing_subscriber::Layer<S> for Learning
+where
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+{
+    fn on_enter(&self, id: &tracing::span::Id, ctx: tracing_subscriber::layer::Context<'_, S>) {
+        if ctx
+            .metadata(id)
+            .is_some_and(|m| m.name() == connect_spans::LEARN)
+        {
+            let _ = self.0.send(());
+        }
+    }
+}
+
+/// Connects the client `prepare` makes with a resolver on a current-thread runtime, the resolver's lookups held at a
+/// closed gate. Once the first lookup is held and the connect learns the device's API, a task on the same
+/// runtime must still run: the connect waits for the lookup without blocking its thread. Panics when a lookup ran on
+/// the runtime's thread; a connect that blocks its thread instead hangs here.
+fn connect_at_gate<C: WwClient + Send + 'static>(
+    prepare: impl FnOnce(&'static Resolver) -> wire_weaver_client::PreparedConnection<C>,
+) -> C {
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+
+    let gate = Arc::new(Gate::closed());
+    let resolver = gated(&gate);
+    let runtime = std::thread::current().id();
+    let (learning_tx, learning) = std::sync::mpsc::channel();
+    let _traced = tracing_subscriber::registry()
+        .with(Learning(learning_tx))
+        .set_default();
+    let (ping_tx, mut ping) = tokio::sync::mpsc::unbounded_channel::<()>();
+    let (pong_tx, pong) = std::sync::mpsc::channel();
+    let observer = std::thread::spawn({
+        let gate = gate.clone();
+        move || {
+            let held = gate.wait_held();
+            if held != runtime {
+                learning
+                    .recv()
+                    .expect("the connect learns the device's API");
+                ping_tx.send(()).expect("the runtime's task");
+                pong.recv().expect("the runtime's answer");
+            }
+            gate.open();
+            held
+        }
+    });
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let connect = prepare(resolver).connect();
+    let client = rt.block_on(async move {
+        tokio::spawn(async move {
+            while ping.recv().await.is_some() {
+                let _ = pong_tx.send(());
+            }
+        });
+        connect.await.expect("connected")
+    });
+    let held = observer.join().unwrap();
+    assert_ne!(
+        held, runtime,
+        "the connect resolved on its runtime's thread"
+    );
+    assert!(
+        !gate.threads().contains(&runtime),
+        "the connect resolved on its runtime's thread"
+    );
+    client
+}
+
+/// A generated client's connect: its own API loads at the gate while the connect learns.
+#[test]
+fn connect_of_a_generated_client_never_stops_its_runtime() {
+    let _device = device("hub/stall-generated");
+    connect_at_gate(|resolver| {
+        Client::config(|c| {
+            c.in_process_path("hub/stall-generated".into())
+                .resolver(resolver)
+        })
+    });
+}
+
+/// A dynamic client's connect: the device's API is looked up, then put back, at the gate.
+#[test]
+fn connect_of_a_dynamic_client_never_stops_its_runtime() {
+    let _device = device("hub/stall-dynamic");
+    connect_at_gate(|resolver| {
+        wire_weaver_client::DynClient::from_config(
+            ClientConfig::new()
+                .in_process_path("hub/stall-dynamic".into())
+                .resolver(resolver),
+        )
+    });
 }

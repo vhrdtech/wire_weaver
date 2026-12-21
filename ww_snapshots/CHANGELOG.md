@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Feature `test-support`: `Resolver::with_gate` holds lookups at a `gate::Gate`, naming the threads that came (SRV-106).
+
 ### Breaking
 
 - `Snapshot` has no `text` field and a new `saved_hash`: the cache keeps snapshots in binary form (EVO-105).

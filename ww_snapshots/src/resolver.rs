@@ -132,6 +132,9 @@ pub struct Resolver {
     files_read: Mutex<BTreeSet<PathBuf>>,
     /// Calls of [Self::inline_skipped], [Self::inline_runs].
     inline_runs: AtomicUsize,
+    /// What every lookup and inlining passes first, [Self::with_gate].
+    #[cfg(feature = "test-support")]
+    gate: Option<Arc<crate::gate::Gate>>,
 }
 
 impl Default for Resolver {
@@ -158,6 +161,8 @@ impl Resolver {
             fetched: Mutex::new(HashMap::new()),
             files_read: Mutex::new(BTreeSet::new()),
             inline_runs: AtomicUsize::new(0),
+            #[cfg(feature = "test-support")]
+            gate: None,
         }
     }
 
@@ -305,8 +310,24 @@ impl Resolver {
         self
     }
 
+    /// Puts `gate` in front of every lookup and inlining: a test holds them there (feature `test-support`).
+    #[cfg(feature = "test-support")]
+    pub fn with_gate(mut self, gate: Arc<crate::gate::Gate>) -> Self {
+        self.gate = Some(gate);
+        self
+    }
+
+    /// Waits at the gate of [Self::with_gate], if there is one.
+    fn pass_gate(&self) {
+        #[cfg(feature = "test-support")]
+        if let Some(gate) = &self.gate {
+            gate.pass();
+        }
+    }
+
     /// The sources with their position, the embedded sets expanded.
     fn places(&self) -> Vec<(usize, Place<'_>)> {
+        self.pass_gate();
         let mut places = vec![];
         for (index, source) in self.sources.iter().enumerate() {
             match source {
@@ -861,6 +882,7 @@ impl Resolver {
     /// Puts the skipped definitions of `bundle` back from the snapshots this resolver finds, and by signature where a
     /// snapshot has a definition under another one ([ww_self::inline::inline_skipped_by_signature]).
     pub fn inline_skipped(&self, bundle: &mut ApiBundleOwned) -> Inlined {
+        self.pass_gate();
         self.inline_runs.fetch_add(1, Ordering::Relaxed);
         inline::inline_skipped_by_signature(
             bundle,

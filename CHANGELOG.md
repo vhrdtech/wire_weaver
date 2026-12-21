@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The hub decodes a device's API off its own thread: no device waits for a slow snapshot read (SRV-106). See `ww_hub`.
+
 ## [0.14.0] - 2026-12-21
 
 - A lone CAN node no longer hangs: a frame waits 100 ms, then the link drops (TR-6). See `wire_weaver_can_mcan`.

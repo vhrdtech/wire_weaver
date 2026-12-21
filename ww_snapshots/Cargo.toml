@@ -13,6 +13,8 @@ license.workspace = true
 default = []
 # the last step of the chain: a snapshot fetched from crates.io or the crate's git repository, TLS through rustls
 fetch = ["dep:flate2", "dep:rustls", "dep:tar", "dep:ureq"]
+# a gate that holds lookups until a test opens it (`gate`), for tests of programs that resolve
+test-support = []
 
 [dependencies]
 anyhow.workspace = true

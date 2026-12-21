@@ -2362,6 +2362,7 @@ dependencies = [
  "ww_hub_api",
  "ww_local_socket",
  "ww_si",
+ "ww_snapshots",
  "ww_tap",
  "ww_timebase",
 ]

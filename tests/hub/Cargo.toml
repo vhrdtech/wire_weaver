@@ -23,6 +23,7 @@ ww_hub.workspace = true
 ww_hub_api = { workspace = true, features = ["std"] }
 ww_local_socket.workspace = true
 ww_si = { workspace = true, features = ["std", "time"] }
+ww_snapshots = { workspace = true, features = ["test-support"] }
 ww_tap.workspace = true
 ww_timebase = { workspace = true, features = ["std"] }
 

@@ -501,6 +501,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   claimable. A claim belongs to the client instance (CLT-41) and drops with its last connection or at its ttl. Pointers:
   `docs/api/claims.md`, `docs/advanced/hub_claims.md#hub-claims-and-device-claims`, `tests/hub` (`claim*`), `ww_hub`
   (`claims`), `tests/traits` (`meta_in_introspection`). Later attributes: API-58 (effects), API-57.
+- ✅ **SRV-106 Hub decodes a device's API off its thread** · `v0.5.x` — The hub decodes a device's introspection data
+  (snapshot reads, a scan of `CARGO_HOME`) on a blocking thread, once per device, for claims and clock steering. Its
+  other devices and clients go on meanwhile; a claimed device's requests wait for the decode in their order. Pointers:
+  `ww_hub` (`device::State::api`), `tests/hub` (`stall::decode_never_stops_the_hub`), `ww_snapshots` (`gate`).
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC

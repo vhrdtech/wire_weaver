@@ -393,7 +393,7 @@ async fn start(
         streams: HashMap::new(),
         observed: HashMap::new(),
         introspect: Introspect::None,
-        bundle: None,
+        api: Arc::default(),
         bundle_waiters: vec![],
         key: key.to_string(),
         resolver: hub.resolver,
@@ -607,6 +607,23 @@ impl Level {
     }
 }
 
+/// The device's API, see [State::api].
+enum Api {
+    /// Decoded, or no introspection data cached to decode
+    Known(Option<Arc<ApiBundleOwned>>),
+    /// The task that decodes it on a blocking thread
+    Decoding(tokio::task::JoinHandle<Option<Arc<ApiBundleOwned>>>),
+}
+
+/// Whether a client's request may go to the device, see [Device::refused].
+enum Verdict {
+    Go,
+    /// Another program's claim refuses it: the answer, with the request's seq
+    Refused(u32, Vec<u8>),
+    /// The device's API decides it, and its decode runs
+    Decode(tokio::task::JoinHandle<Option<Arc<ApiBundleOwned>>>),
+}
+
 enum Introspect {
     None,
     /// Asked the device for a client (`requester`, with its seq): the answers so far (after their seq), the request,
@@ -629,8 +646,9 @@ struct State {
     streams: HashMap<Vec<u32>, Stream>,
     observed: HashMap<Vec<u32>, Level>,
     introspect: Introspect,
-    /// The device's API decoded from the cached introspection data, once someone needed it (SRV-34)
-    bundle: Option<Arc<ApiBundleOwned>>,
+    /// The device's API decoded from the cached introspection data, once someone needed it (SRV-34), see
+    /// [State::api]
+    api: Arc<tokio::sync::OnceCell<Option<Arc<ApiBundleOwned>>>>,
     /// Asked for the API while the introspection data is on its way
     bundle_waiters: Vec<oneshot::Sender<Option<Arc<ApiBundleOwned>>>>,
     /// The device's key, for messages
@@ -667,42 +685,70 @@ impl Device {
     /// batch now, with the flush right behind the request, so the event loop takes both in one go.
     pub(crate) async fn request(&self, id: u32, bytes: Vec<u8>, last: bool) -> Result<(), ()> {
         let mut state = self.state.lock().await;
-        if let Some((seq, reply)) = self.refused(&mut state, id, &bytes) {
-            if seq != 0
-                && let Some(queue) = state.tunnels.get(&id)
-            {
-                queue.push(Kind::Data0, reply);
+        let mut decoded = None;
+        loop {
+            match self.refused(&state, id, &bytes, decoded.take()) {
+                Verdict::Go => break,
+                Verdict::Refused(seq, reply) => {
+                    if seq != 0
+                        && let Some(queue) = state.tunnels.get(&id)
+                    {
+                        queue.push(Kind::Data0, reply);
+                    }
+                    return Ok(());
+                }
+                // the lock is let go meanwhile: this tunnel's next request waits for this one, its order holds
+                Verdict::Decode(decoding) => {
+                    drop(state);
+                    decoded = Some(decoding.await.ok().flatten());
+                    state = self.state.lock().await;
+                }
             }
-            return Ok(());
         }
         state.request(id, bytes)?;
         self.send_out(&mut state, false).await?;
         self.flush_if(last).await
     }
 
-    /// The answer to a request another program's claim refuses (SRV-34) with the request's seq, `None` when it may
-    /// go to the device.
-    fn refused(&self, state: &mut State, id: u32, bytes: &[u8]) -> Option<(u32, Vec<u8>)> {
+    /// Whether another program's claim refuses a client's request (SRV-34). When the device's API decides it and is
+    /// not decoded yet, the verdict is its decode: the caller awaits it without the state lock and asks again with
+    /// what it gave in `decoded`.
+    fn refused(
+        &self,
+        state: &State,
+        id: u32,
+        bytes: &[u8],
+        decoded: Option<Option<Arc<ApiBundleOwned>>>,
+    ) -> Verdict {
         let owner = {
             let hub = self.hub.state.locked();
             if !hub.claims.any_on(&self.key) {
-                return None;
+                return Verdict::Go;
             }
             crate::owner_of(&hub, id)
         };
-        let (seq, _) = envelope::split_seq(bytes)?;
+        let Some((seq, _)) = envelope::split_seq(bytes) else {
+            return Verdict::Go;
+        };
         let (access, target) = match target::target(bytes) {
-            Ok(t) if t.access == Access::Introspect => return None,
+            Ok(t) if t.access == Access::Introspect => return Verdict::Go,
             Ok(target::Target {
                 access,
                 place,
                 multi,
                 ..
             }) => {
+                let bundle = match decoded {
+                    Some(bundle) => bundle,
+                    None => match state.api() {
+                        Api::Known(bundle) => bundle,
+                        Api::Decoding(decoding) => return Verdict::Decode(decoding),
+                    },
+                };
                 let path = match place {
                     Place::Absolute(path) => Some(path),
-                    Place::Trait(trait_ref, from_trait) => state
-                        .bundle()
+                    Place::Trait(trait_ref, from_trait) => bundle
+                        .as_deref()
                         .and_then(|b| {
                             b.trait_path(|level, bundle| {
                                 trait_ref.matches(
@@ -722,10 +768,7 @@ impl Device {
                     (Some(p), true) => Target::Under(p.clone()),
                     (None, _) => Target::Anywhere,
                 };
-                (
-                    target.access_seen(access, state.bundle().as_deref()),
-                    target,
-                )
+                (target.access_seen(access, bundle.as_deref()), target)
             }
             // a newer envelope than this build: it can't be placed, so not past a claim
             Err(Unplaced::Unreadable | Unplaced::NoResource) => (Access::Call, Target::Anywhere),
@@ -739,13 +782,16 @@ impl Device {
                 .map(|c| c.by());
             drop(hub);
             self.hub.claims_released(&expired);
-            by?
+            by
+        };
+        let Some(by) = by else {
+            return Verdict::Go;
         };
         debug!(
             "ww hub: {} refused for client {id}: in use by {by}",
             self.key
         );
-        Some((seq, claims::in_use_reply(&by, seq)))
+        Verdict::Refused(seq, claims::in_use_reply(&by, seq))
     }
 
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard
@@ -1020,6 +1066,29 @@ impl Task {
     }
 }
 
+/// Decodes a device's introspection data `bytes` on a blocking thread.
+async fn decode(
+    bytes: Vec<u8>,
+    resolver: &'static wire_weaver_client::snapshots::Resolver,
+    key: String,
+) -> Option<Arc<ApiBundleOwned>> {
+    let decoded = tokio::task::spawn_blocking(move || {
+        wire_weaver_client::decode_introspection(&bytes, resolver)
+    })
+    .await;
+    match decoded {
+        Ok(Ok(bundle)) => bundle.map(Arc::new),
+        Ok(Err(e)) => {
+            warn!("ww hub: introspection data of {key}: {e:#}");
+            None
+        }
+        Err(e) => {
+            warn!("ww hub: introspection data of {key} not decoded: {e}");
+            None
+        }
+    }
+}
+
 impl State {
     fn on_message(&mut self, msg: ToDevice) -> Result<(), ()> {
         match msg {
@@ -1035,9 +1104,7 @@ impl State {
             ToDevice::GiveBack { done, .. } => _ = done.send(Err("taken by the task".into())),
             ToDevice::Tunnels { reply } => _ = reply.send(self.tunnels.keys().copied().collect()),
             ToDevice::Bundle { reply } => match &self.introspect {
-                Introspect::Cached(_) => {
-                    let _ = reply.send(self.bundle());
-                }
+                Introspect::Cached(_) => self.answer_api(vec![reply]),
                 Introspect::Fetching { .. } => self.bundle_waiters.push(reply),
                 Introspect::None => {
                     self.bundle_waiters.push(reply);
@@ -1217,18 +1284,42 @@ impl State {
         Ok(())
     }
 
-    /// The device's API, decoded from the cached introspection data on first use.
-    fn bundle(&mut self) -> Option<Arc<ApiBundleOwned>> {
-        if self.bundle.is_none()
-            && let Introspect::Cached(events) = &self.introspect
-        {
-            let bytes = envelope::introspection_bytes(events);
-            match wire_weaver_client::decode_introspection(&bytes, self.resolver) {
-                Ok(bundle) => self.bundle = bundle.map(Arc::new),
-                Err(e) => warn!("ww hub: introspection data of {}: {e:#}", self.key),
+    /// The device's API, decoded from the cached introspection data on first use. The decode reads snapshots
+    /// (files, a scan of `CARGO_HOME`), so it runs on a blocking thread: the hub's thread goes on with every device
+    /// meanwhile. It runs once, for everyone who asks while it runs.
+    fn api(&self) -> Api {
+        let Introspect::Cached(events) = &self.introspect else {
+            return Api::Known(None);
+        };
+        if let Some(bundle) = self.api.get() {
+            return Api::Known(bundle.clone());
+        }
+        let (api, bytes) = (self.api.clone(), envelope::introspection_bytes(events));
+        let (resolver, key) = (self.resolver, self.key.clone());
+        Api::Decoding(tokio::spawn(async move {
+            api.get_or_init(|| decode(bytes, resolver, key))
+                .await
+                .clone()
+        }))
+    }
+
+    /// Answers each of `replies` with the device's API once it is decoded.
+    fn answer_api(&self, replies: Vec<oneshot::Sender<Option<Arc<ApiBundleOwned>>>>) {
+        match self.api() {
+            Api::Known(bundle) => {
+                for reply in replies {
+                    let _ = reply.send(bundle.clone());
+                }
+            }
+            Api::Decoding(decoding) => {
+                tokio::spawn(async move {
+                    let bundle = decoding.await.ok().flatten();
+                    for reply in replies {
+                        let _ = reply.send(bundle.clone());
+                    }
+                });
             }
         }
-        self.bundle.clone()
     }
 
     fn answer_written(&self, id: u32, seq: u32) {
@@ -1466,10 +1557,8 @@ impl State {
                 }
                 self.introspect = Introspect::Cached(events);
                 if !self.bundle_waiters.is_empty() {
-                    let bundle = self.bundle();
-                    for reply in self.bundle_waiters.drain(..) {
-                        let _ = reply.send(bundle.clone());
-                    }
+                    let waiters = std::mem::take(&mut self.bundle_waiters);
+                    self.answer_api(waiters);
                 }
             }
             None => {
@@ -1673,7 +1762,7 @@ mod capture_tests {
             streams: HashMap::new(),
             observed: HashMap::new(),
             introspect: Introspect::None,
-            bundle: None,
+            api: Arc::default(),
             bundle_waiters: vec![],
             key: "dev".into(),
             resolver: wire_weaver_client::snapshots::Resolver::global(),

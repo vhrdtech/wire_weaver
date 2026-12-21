@@ -48,7 +48,7 @@ pub fn resolver() -> &'static wire_weaver_client::snapshots::Resolver {
 /// A directory of the workspace whose test runs: the `CARGO_MANIFEST_DIR` Cargo and nextest give a test binary when
 /// they run it, else the current directory. Never this crate's own directory, which is inside WireWeaver's git
 /// checkout for a workspace that takes tests_common by git: its `Cargo.lock` lists none of that workspace's crates.
-fn test_workspace() -> std::path::PathBuf {
+pub fn test_workspace() -> std::path::PathBuf {
     match std::env::var_os("CARGO_MANIFEST_DIR") {
         Some(dir) => dir.into(),
         None => std::env::current_dir()

@@ -19,7 +19,7 @@ use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx};
 use crate::transport::{
     FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
 };
-use ww_link::can::{CanNodeId, CanStats, SourceId};
+use ww_link::can::{AnonymousId, CanNodeId, CanStats, SourceId};
 
 type Bus = Rc<RefCell<VecDeque<(FrameMeta<CanHeadBits>, Vec<u8>)>>>;
 
@@ -486,4 +486,60 @@ fn a_can_fd_node_drops_classic_frames() {
             ..CanStats::default()
         }
     );
+}
+
+#[test]
+fn a_node_without_an_id_sends_anonymously_until_it_gets_one() {
+    let wire = Wire::default();
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let pseudo = AnonymousId::new(0x65).unwrap();
+    let mut sink = CanSink::<_, CanFraming>::anonymous(driver, pseudo);
+    assert_eq!(sink.source(), SourceId::Anonymous(pseudo));
+    block(sink.write_packet(&[1])).unwrap();
+    sink.set_source(sender(7));
+    block(sink.write_packet(&[2])).unwrap();
+    let sources: Vec<(u8, u8)> = wire
+        .borrow()
+        .iter()
+        .map(|(id, ..)| {
+            let id = CanId::from_raw(*id).expect("a CBUS identifier");
+            (id.source, id.destination)
+        })
+        .collect();
+    assert_eq!(sources, [(0x65, ALL), (7, ALL)]);
+}
+
+#[test]
+fn a_source_without_an_id_keeps_frames_to_every_node_only() {
+    let wire = Wire::default();
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let mut host = CanSink::<_, CanFraming>::new(driver, node(0x3F));
+    let mut frame_to = |to: u8| {
+        host.switch_to(SourceId::new(to).unwrap());
+        block(host.write_packet(&[to])).unwrap();
+    };
+    frame_to(7);
+    frame_to(ALL);
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let mut source = CanSource::<_, 64, 3, CanFraming>::unaddressed(driver);
+    assert_eq!(source.own(), None);
+    let mut buf = [0u8; CLASSIC_FRAME_LEN];
+    let (len, from) = block(source.read_packet(&mut buf)).unwrap();
+    assert_eq!((&buf[..len], from.source), (&[ALL][..], sender(0x3F)));
+    assert_eq!(source.stats().not_for_us, 1);
+
+    source.set_own(Some(node(7)));
+    assert_eq!(source.own(), Some(node(7)));
+    frame_to(7);
+    let (len, _) = block(source.read_packet(&mut buf)).unwrap();
+    assert_eq!(&buf[..len], &[7]);
 }

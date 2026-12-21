@@ -8,10 +8,12 @@ pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
-use ww_chorus_api::Heartbeat;
 pub use ww_chorus_api;
+use ww_chorus_api::Heartbeat;
 use ww_client_server::ResourceIndex;
 use ww_version::GlobalTypeId;
+
+pub mod discovery;
 
 /// Units of this protocol that no other crate needs.
 pub mod units {

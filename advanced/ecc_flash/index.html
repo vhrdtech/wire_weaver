@@ -4203,6 +4203,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4616,6 +4620,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8191,6 +8249,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8388,6 +8450,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11576,6 +11692,8 @@
       
         
       
+        
+      
     
     
     
@@ -11770,6 +11888,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14990,7 +15135,7 @@ skipped, and a half-erased page is erased again. On STM32 parts whose flash has 
 outcome. It stops a device from booting unless the flash driver handles it.</p>
 <p>This page explains that outcome and the
 driver that handles it, <code>ww_ecc_flash</code>. The settings firmware of the Nucleo G0B1RE,
-<a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a>, uses it.</p>
+<a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a>, uses it.</p>
 <h2 id="a-word-that-cant-be-read">A word that can't be read<a class="headerlink" href="#a-word-that-cant-be-read" title="Permanent link">&para;</a></h2>
 <p>Flash with <abbr title="error-correcting code">ECC</abbr> stores a few check bits next to every <a aria-describedby="vz-card-term-flash-word-b45b70" class="vz-ref vz-term" data-vz-card="vz-card-term-flash-word-b45b70" href="/glossary/#term-flash-word">flash word</a>. When it reads the word, it corrects a single
 wrong bit. The word is 8 bytes on the STM32G0, G4 and L4. It is 32 bytes on the STM32H74x, H75x, H72x and H73x, and
@@ -15032,30 +15177,32 @@ reads as zeros. Writes and erases go to the wrapped driver unchanged.</p>
 <li>a page marker of zeros counts as written, which is a legal outcome of a cut marker write.</li>
 </ul>
 <p><code>EccSafeFlash</code> implements both the blocking <code>NorFlash</code> and the async one of <code>embedded-storage-async</code>, so it serves
-a <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/ww_settings/ww_settings/src/store.rs#L137-L143"><code>ww_settings::Store</code></a> of <code>ww_settings</code> as well as <code>sequential-storage</code>. It never implements <code>MultiwriteNorFlash</code>, because <abbr title="error-correcting code">ECC</abbr>
+a <a aria-describedby="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" class="vz-ref vz-code" data-vz-card="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/ww_settings/ww_settings/src/store.rs#L137-L143"><code>ww_settings::Store</code></a> of <code>ww_settings</code> as well as <code>sequential-storage</code>. It never implements <code>MultiwriteNorFlash</code>, because <abbr title="error-correcting code">ECC</abbr>
 flash doesn't allow a word to be programmed twice. <code>ww_ecc_flash::ecc_errors()</code> counts the words that failed their
 <abbr title="error-correcting code">ECC</abbr> check since boot, a number worth reporting in a device's diagnostics.</p>
 <h2 id="on-the-stm32g0">On the STM32G0<a class="headerlink" href="#on-the-stm32g0" title="Permanent link">&para;</a></h2>
 <p>The Nucleo firmware wraps the second bank of the flash, then opens the store on it:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bank2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Flash</span><span class="p">::</span><span class="nf">new_blocking</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="no">FLASH</span><span class="p">).</span><span class="nf">into_blocking_regions</span><span class="p">().</span><span class="n">bank2_region</span><span class="p">;</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="nf">base</span><span class="p">(),</span><span class="w"> </span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="n">size</span><span class="p">);</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="no">PAGE_SIZE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="no">PAGES</span><span class="p">)</span><span class="o">..</span><span class="n">size</span><span class="p">;</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1">// SAFETY: offset 0 of embassy&#39;s bank 2 region is the bank&#39;s absolute base address</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">flash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">EccSafeFlash</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">bank2</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">:</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nc">Store</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">flash</span><span class="p">,</span><span class="w"> </span><span class="n">range</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;range is page aligned, at least 2 pages&quot;</span><span class="p">);</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">settings</span><span class="p">:</span><span class="w"> </span><span class="nc">Settings</span><span class="o">&lt;</span><span class="nc">UserSettings</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Settings</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nc">Key</span><span class="p">::</span><span class="no">USER</span><span class="p">,</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">        </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">1_000</span><span class="p">,</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">        </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">10_000</span><span class="p">,</span>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="p">);</span>
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">settings</span>
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">    </span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">)</span>
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;flash read does not fail&quot;</span><span class="p">);</span>
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="fm">info!</span><span class="p">(</span><span class="s">&quot;settings loaded: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">report</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bank2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Flash</span><span class="p">::</span><span class="nf">new_blocking</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="no">FLASH</span><span class="p">)</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">into_blocking_regions</span><span class="p">()</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="n">bank2_region</span><span class="p">;</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="nf">base</span><span class="p">(),</span><span class="w"> </span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="no">PAGE_SIZE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="no">PAGES</span><span class="p">)</span><span class="o">..</span><span class="n">size</span><span class="p">;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1">// SAFETY: offset 0 of embassy&#39;s bank 2 region is the bank&#39;s absolute base address</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="kd">let</span><span class="w"> </span><span class="n">flash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">EccSafeFlash</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">bank2</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">:</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nc">Store</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">flash</span><span class="p">,</span><span class="w"> </span><span class="n">range</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;range is page aligned, at least 2 pages&quot;</span><span class="p">);</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">settings</span><span class="p">:</span><span class="w"> </span><span class="nc">Settings</span><span class="o">&lt;</span><span class="nc">UserSettings</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Settings</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nc">Key</span><span class="p">::</span><span class="no">USER</span><span class="p">,</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">        </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">1_000</span><span class="p">,</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">        </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">10_000</span><span class="p">,</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="p">);</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">settings</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">)</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;flash read does not fail&quot;</span><span class="p">);</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="fm">info!</span><span class="p">(</span><span class="s">&quot;settings loaded: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">report</span><span class="p">);</span>
 </span></code></pre></div>
 <p><code>EccSafeFlash::new</code> takes the address at which the wrapped driver's offset 0 sits in memory, here the start of bank
 2. It reads the flash at these addresses directly, not through the driver. That is why it is <code>unsafe</code>: with a wrong
@@ -15107,7 +15254,7 @@ range with a torn word in it:</p>
 <ul>
 <li><a href="../ecc_flash_hardware/"><abbr title="error-correcting code">ECC</abbr> flash on real hardware</a>: what the hardware checks show, and how to run them.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
 <span class="sd">//! `ww_rtt.rs`), `meter_window` / `led_on_at_boot` kept in the last 4 pages of bank 2 (`memory.x`) through</span>
 <span class="sd">//! `ww_settings`. `led_on_at_boot` also drives the board&#39;s user LED live, so a change is visible without a</span>
 <span class="sd">//! reboot.</span>
@@ -15123,15 +15270,15 @@ range with a torn word in it:</p>
 <span class="cp">#![feature(impl_trait_in_assoc_type)]</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">cortex_m_rt</span><span class="p">::</span><span class="n">exception</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">230 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-246</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-uncorrectable-ecc-error-55a08e" role="tooltip"><strong>uncorrectable ECC error</strong>: A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/ww_settings/ww_settings/src/store.rs#L137-L143">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div></div><div class="vz-card-more">234 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-250</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-flash-word-b45b70" role="tooltip"><strong>flash word</strong>: The smallest unit a flash programs at once, and the unit of its ECC: 8 bytes on the STM32G0, 32 on most STM32H7, 1 on SPI NOR flash.</div><div class="vz-card vz-card-term" id="vz-card-term-uncorrectable-ecc-error-55a08e" role="tooltip"><strong>uncorrectable ECC error</strong>: A flash word whose data and check bits disagree in more than one bit, left by a power cut: reading it faults on STM32G0 and STM32H7.</div><div class="vz-card vz-card-code" id="vz-card-item-ww-settings-store-ww-settings-ww-settings-s-f4e64a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/ww_settings/ww_settings/src/store.rs#L137-L143">struct ww_settings::Store</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">S</span><span class="p">:</span><span class="w"> </span><span class="nc">NorFlash</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">K</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">flash</span><span class="p">:</span><span class="w"> </span><span class="nc">S</span><span class="p">,</span>
 <span class="w">    </span><span class="n">range</span><span class="p">:</span><span class="w"> </span><span class="nc">Range</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="w">    </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="n">B</span><span class="p">],</span>
 <span class="w">    </span><span class="n">entries</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">Entry</span><span class="o">&gt;</span><span class="p">;</span><span class="w"> </span><span class="n">K</span><span class="p">],</span>
 <span class="w">    </span><span class="n">state</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">State</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="p">}</span>
-</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/ww_settings/ww_settings/src/store.rs#L66-L66">Key</a>; see the
-module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:137</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/ww_settings/ww_settings/src/store.rs#L137-L143">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-torn-word-cafe43" role="tooltip"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match.</div></div>
+</code></pre></div></div><div class="vz-card-doc"><p>The records of every settings group in <code>range</code> of <code>flash</code>, one current record per <a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/ww_settings/ww_settings/src/store.rs#L66-L66">Key</a>; see the
+module docs for the layout and how it survives power cuts.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">ww_settings/ww_settings/src/store.rs:137</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/ww_settings/ww_settings/src/store.rs#L137-L143">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/ww_settings/ww_settings/src/store.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-firmware-image-258cec" role="tooltip"><strong>firmware image</strong>: The bytes of one version of a program, as they are stored in flash and run.</div><div class="vz-card vz-card-term" id="vz-card-term-torn-word-cafe43" role="tooltip"><strong>torn word</strong>: A flash word whose programming or erase a power cut interrupted, so its data and ECC check bits no longer match.</div></div>
 
 
 
@@ -15224,7 +15371,7 @@ module docs for the layout and how it survives power cuts.</p></div><div class="
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

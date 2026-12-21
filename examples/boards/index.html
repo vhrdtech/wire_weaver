@@ -4195,6 +4195,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4605,6 +4609,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8050,6 +8108,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8244,6 +8306,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11426,6 +11542,8 @@
       
         
       
+        
+      
     
     
     
@@ -11620,6 +11738,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -15023,7 +15168,7 @@ targets, a byte-wise <code>memcpy</code> saves about 320 bytes, at a cost: see
 <p>Run it, from the repository root:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>examples_mcu/nucleo_g0b1re<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>nucleo-g0b1re-usb-blinky<span class="w"> </span>--features<span class="w"> </span>usb
 </span></code></pre></div>
-<p>Used in: <a href="../../basic/first_device/">A device on your PC</a>, <a href="../../basic/board/">On a real board</a>, <a href="../../basic/settings/">Settings that survive a reboot</a>, <a href="../../basic/usb/">USB</a>, <a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>, <a href="../../basic/your_own_project/">Your own project</a>, <a href="../../advanced/settings_store/">The settings store</a>, <a href="../../advanced/settings_writes/">When settings are written</a>, <a href="../../advanced/settings_flash/">Flash for the store</a>, <a href="../../advanced/ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a>, <a href="../../transport/usb/">USB in depth</a>, <a href="../../advanced/usb_inside/">USB inside</a>, <a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a>.</p>
+<p>Used in: <a href="../../basic/first_device/">A device on your PC</a>, <a href="../../basic/board/">On a real board</a>, <a href="../../basic/settings/">Settings that survive a reboot</a>, <a href="../../basic/usb/">USB</a>, <a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>, <a href="../../basic/your_own_project/">Your own project</a>, <a href="../../advanced/settings_store/">The settings store</a>, <a href="../../advanced/settings_writes/">When settings are written</a>, <a href="../../advanced/settings_flash/">Flash for the store</a>, <a href="../../advanced/ecc_flash/"><abbr title="error-correcting code">ECC</abbr>-safe flash</a>, <a href="../../transport/usb/">USB in depth</a>, <a href="../../advanced/usb_inside/">USB inside</a>, <a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a>, <a href="../../transport/can/"><abbr title="Controller Area Network">CAN</abbr></a>.</p>
 <h2 id="raspberry-pi-pico-2">Raspberry Pi Pico 2<a class="headerlink" href="#raspberry-pi-pico-2" title="Permanent link">&para;</a></h2>
 <p>Blinky and the thermometer on the RP2350 over USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, and UDP or WebSocket on a network over USB.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/rp2"><code>examples_mcu/rp2</code></a>.</p>
@@ -15065,7 +15210,7 @@ targets, a byte-wise <code>memcpy</code> saves about 320 bytes, at a cost: see
 <p>Run it, from the repository root:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">cd</span><span class="w"> </span>examples_mcu/mcu_qemu<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--release<span class="w"> </span>--bin<span class="w"> </span>qemu-bounded
 </span></code></pre></div>
-<p>Used in: <a href="../../advanced/observe_cells/">Sampling in an interrupt</a>, <a href="../../advanced/forwarding/">Forwarding</a>, <a href="../../advanced/module_slot/">A module slot</a>, <a href="../../advanced/module_cost/">Limits and cost</a>, <a href="../../nomicon/flash_harness/">How flash is measured</a>, <a href="../../articles/units_budget/">What <code>Fixed</code> costs on a microcontroller</a>, <a href="../../nomicon/addressing_global_compact/">Compact global paths</a>.</p>
+<p>Used in: <a href="../../advanced/staged/">Staged and timed writes</a>, <a href="../../advanced/observe_cells/">Sampling in an interrupt</a>, <a href="../../advanced/forwarding/">Forwarding</a>, <a href="../../advanced/module_slot/">A module slot</a>, <a href="../../advanced/module_cost/">Limits and cost</a>, <a href="../../nomicon/flash_harness/">How flash is measured</a>, <a href="../../articles/units_budget/">What <code>Fixed</code> costs on a microcontroller</a>, <a href="../../nomicon/addressing_global_compact/">Compact global paths</a>.</p>
 <h2 id="firmware-budgets">Firmware budgets<a class="headerlink" href="#firmware-budgets" title="Permanent link">&para;</a></h2>
 <p>The flash, stack, instructions and cycles of servers and unit types, measured by the runners behind the Nomicon's cost chapters.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/fw_budget"><code>examples_mcu/fw_budget</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/qemu_icount"><code>examples_mcu/qemu_icount</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/size_bench_reply"><code>examples_mcu/size_bench_reply</code></a>.</p>
@@ -15168,7 +15313,7 @@ targets, a byte-wise <code>memcpy</code> saves about 320 bytes, at a cost: see
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -4195,6 +4195,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4605,6 +4609,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8050,6 +8108,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8244,6 +8306,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11426,6 +11542,8 @@
       
         
       
+        
+      
     
     
     
@@ -11620,6 +11738,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14870,33 +15015,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>439 of 439</td>
+<td>457 of 457</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>435 of 439</td>
+<td>453 of 457</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>370 of 439</td>
-<td>69</td>
+<td>370 of 457</td>
+<td>87</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>370 of 439</td>
-<td>69</td>
+<td>370 of 457</td>
+<td>87</td>
 </tr>
 <tr>
 <td>python</td>
-<td>368 of 439</td>
-<td>71</td>
+<td>368 of 457</td>
+<td>89</td>
 </tr>
 <tr>
 <td>c</td>
-<td>49 of 439</td>
-<td>390</td>
+<td>49 of 457</td>
+<td>408</td>
 </tr>
 </tbody>
 </table>
@@ -16940,6 +17085,160 @@
 <td>gap -</td>
 </tr>
 <tr>
+<td><code>chorus.call.item</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.call.path</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.read.group</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.write.group_path</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.write_each</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.sync</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.at</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.publish</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.publish_path</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.value</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.refused.trait_not_here</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.refused.request</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.error.clock_not_locked</code></td>
+<td><code>Error</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.error.at_queue_full</code></td>
+<td><code>Error</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
 <td><code>disconnect_reason.hub_handover</code></td>
 <td><code>DisconnectReason</code></td>
 <td>both</td>
@@ -17138,7 +17437,51 @@
 <td>gap -</td>
 </tr>
 <tr>
+<td><code>client_server.request.commit</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.request.at_write</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.request.at_commit</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
 <td><code>client_server.event.stream_data_path</code></td>
+<td><code>Event</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>client_server.event.queued</code></td>
 <td><code>Event</code></td>
 <td>both</td>
 <td>✅</td>
@@ -20758,13 +21101,18 @@
 </tr>
 <tr>
 <td>c</td>
+<td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code></td>
+</tr>
+<tr>
+<td>c</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
 </tr>
 <tr>
 <td>c</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.common_error</code></td>
+<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -20774,7 +21122,7 @@
 <tr>
 <td>c</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code>, <code>client_server.request.commit</code>, <code>client_server.request.at_write</code>, <code>client_server.request.at_commit</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -20853,13 +21201,18 @@
 </tr>
 <tr>
 <td>dynamic</td>
+<td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code></td>
+</tr>
+<tr>
+<td>dynamic</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.common_error</code></td>
+<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -20869,7 +21222,7 @@
 <tr>
 <td>dynamic</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code>, <code>client_server.request.commit</code>, <code>client_server.request.at_write</code>, <code>client_server.request.at_commit</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -20948,13 +21301,18 @@
 </tr>
 <tr>
 <td>explain</td>
+<td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code></td>
+</tr>
+<tr>
+<td>explain</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
 </tr>
 <tr>
 <td>explain</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.common_error</code></td>
+<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -20964,7 +21322,7 @@
 <tr>
 <td>explain</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code>, <code>client_server.request.commit</code>, <code>client_server.request.at_write</code>, <code>client_server.request.at_commit</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -21043,13 +21401,18 @@
 </tr>
 <tr>
 <td>python</td>
+<td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code></td>
+</tr>
+<tr>
+<td>python</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
-<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code></td>
+<td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
 </tr>
 <tr>
 <td>python</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.common_error</code></td>
+<td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -21059,7 +21422,7 @@
 <tr>
 <td>python</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model</td>
-<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code></td>
+<td><code>client_server.request.absolute_path</code>, <code>client_server.request.global_path</code>, <code>client_server.request.urgent</code>, <code>client_server.request.highest_reserved</code>, <code>client_server.request.context_deadline</code>, <code>client_server.request.context_trace</code>, <code>client_server.request.context_forwarded_unix</code>, <code>client_server.request.context_forwarded_addr</code>, <code>client_server.request.context_forwarded_unknown</code>, <code>client_server.request.context_principal</code>, <code>client_server.request.cancel</code>, <code>client_server.request.commit</code>, <code>client_server.request.at_write</code>, <code>client_server.request.at_commit</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -21394,7 +21757,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

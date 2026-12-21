@@ -1,0 +1,4 @@
+frame 0: Full,     identifier 0x148FE040, DLC 8, data 01 02 03 04 05 06 07 08
+frame 1: Start,    identifier 0x14AFE041, DLC 8, data 00 14 01 02 03 04 05 06
+frame 2: Continue, identifier 0x14CFE042, DLC 8, data 07 08 09 0a 0b 0c 0d 0e
+frame 3: End,      identifier 0x14EFE043, DLC 8, data 0f 10 11 12 13 14 2f 94

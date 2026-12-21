@@ -35,6 +35,11 @@ short = "A record in flash, one bit per plan step, in which a bootloader marks e
 chapter = "../std_library/ww_dfu_one_slot/"
 
 [[term]]
+name = "arbitration"
+short = "How a CAN bus decides between nodes that start to send at the same time: the frame with the lowest identifier goes on, and the others wait for the next free bus."
+chapter = "../transport/simulated_can/"
+
+[[term]]
 name = "array"
 forms = ["arrays"]
 short = "An item of an API trait marked `[]`, such as `channel[]`: one resource per index, with the valid indices decided by the device at run time."
@@ -103,6 +108,11 @@ short = "A hash of the linked firmware that the linker stores in the image; a ho
 chapter = "../std_library/ww_counters/"
 
 [[term]]
+name = "bus-off"
+short = "The state of a CAN node that saw too many errors while sending: it neither sends nor receives until it has seen 128 sequences of 11 recessive bits."
+chapter = "../transport/simulated_can/#faults"
+
+[[term]]
 name = "byte stream"
 forms = ["byte streams"]
 short = "A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths."
@@ -136,6 +146,12 @@ name = "codec restart"
 forms = ["codec restarts"]
 short = "An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there."
 chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "commit"
+forms = ["commits"]
+short = "A request that applies every staged value at or under its path at once, in the order the API declares the properties."
+chapter = "../advanced/staged/"
 
 [[term]]
 name = "common error"
@@ -285,6 +301,11 @@ name = "dispatcher"
 forms = ["dispatchers"]
 short = "The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler."
 chapter = "../articles/flash_budget/"
+
+[[term]]
+name = "double reception"
+short = "A CAN frame that arrives twice: an error in its last bit makes the sender repeat it after the receivers have accepted it."
+chapter = "../transport/simulated_can/#faults"
 
 [[term]]
 name = "dynamic client"
@@ -574,6 +595,12 @@ short = "One request that reads, writes or calls several resources of one level,
 chapter = "../api/multi_requests/"
 
 [[term]]
+name = "node id"
+forms = ["node ids"]
+short = "A node's 7-bit address on a CAN bus, 1 to 63, which the bus link puts in each frame's identifier as its source or destination."
+chapter = "../transport/can/"
+
+[[term]]
 name = "observe"
 forms = ["observes", "observing", "observed"]
 short = "To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled."
@@ -814,6 +841,12 @@ short = "A saved description of an API at one version, which the evolution check
 chapter = "../evolution/snapshots/"
 
 [[term]]
+name = "staged property"
+forms = ["staged properties"]
+short = "A writable property marked `#[staged]`: a write to it is checked and kept, and takes effect at the next commit."
+chapter = "../advanced/staged/"
+
+[[term]]
 name = "standard library"
 short = "Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API."
 chapter = "../std_library/using/"
@@ -906,6 +939,12 @@ chapter = "../serdes/wire_format_encodings/"
 name = "Timed"
 short = "A value together with the time it was taken: `Timed<V, Tm>`, whose time `t` is a point on a time scale."
 chapter = "../basic/temperatures/"
+
+[[term]]
+name = "timed request"
+forms = ["timed requests"]
+short = "A request that carries a time and another request, which the device runs when its shared clock reaches that time."
+chapter = "../advanced/staged/"
 
 [[term]]
 name = "token bucket"

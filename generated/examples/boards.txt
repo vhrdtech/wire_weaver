@@ -10,7 +10,7 @@ Run it, from the repository root:
 cd examples_mcu/nucleo_g0b1re && cargo run --release --bin nucleo-g0b1re-usb-blinky --features usb
 ```
 
-Used in: [A device on your PC](../basic/first_device.md), [On a real board](../basic/board.md), [Settings that survive a reboot](../basic/settings.md), [USB](../basic/usb.md), [RTT](../basic/rtt.md), [Your own project](../basic/your_own_project.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [Flash for the store](../advanced/settings_flash.md), [ECC-safe flash](../advanced/ecc_flash.md), [USB in depth](../transport/usb.md), [USB inside](../advanced/usb_inside.md), [RTT in depth](../transport/rtt.md).
+Used in: [A device on your PC](../basic/first_device.md), [On a real board](../basic/board.md), [Settings that survive a reboot](../basic/settings.md), [USB](../basic/usb.md), [RTT](../basic/rtt.md), [Your own project](../basic/your_own_project.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [Flash for the store](../advanced/settings_flash.md), [ECC-safe flash](../advanced/ecc_flash.md), [USB in depth](../transport/usb.md), [USB inside](../advanced/usb_inside.md), [RTT in depth](../transport/rtt.md), [CAN](../transport/can.md).
 
 ## Raspberry Pi Pico 2
 
@@ -94,7 +94,7 @@ Run it, from the repository root:
 cd examples_mcu/mcu_qemu && cargo run --release --bin qemu-bounded
 ```
 
-Used in: [Sampling in an interrupt](../advanced/observe_cells.md), [Forwarding](../advanced/forwarding.md), [A module slot](../advanced/module_slot.md), [Limits and cost](../advanced/module_cost.md), [How flash is measured](../nomicon/flash_harness.md), [What `Fixed` costs on a microcontroller](../articles/units_budget.md), [Compact global paths](../nomicon/addressing_global_compact.md).
+Used in: [Staged and timed writes](../advanced/staged.md), [Sampling in an interrupt](../advanced/observe_cells.md), [Forwarding](../advanced/forwarding.md), [A module slot](../advanced/module_slot.md), [Limits and cost](../advanced/module_cost.md), [How flash is measured](../nomicon/flash_harness.md), [What `Fixed` costs on a microcontroller](../articles/units_budget.md), [Compact global paths](../nomicon/addressing_global_compact.md).
 
 ## Firmware budgets
 

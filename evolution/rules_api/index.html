@@ -4203,6 +4203,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4616,6 +4620,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -7978,6 +8036,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-bus-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A bus API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choices-of-one-firmware-image" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8257,6 +8326,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8454,6 +8527,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11642,6 +11769,8 @@
       
         
       
+        
+      
     
     
     
@@ -11836,6 +11965,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14959,6 +15115,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-bus-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A bus API
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choices-of-one-firmware-image" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15261,6 +15428,9 @@ to the device and is not part of the API, so changing it breaks nothing.</p>
 <p>Making a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> <code>+batched</code>, or taking that away, changes the slot that <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a> it fills, which also breaks the
 API crate. <a href="../../advanced/lossless/">Streams that lose nothing</a> and <a href="../../advanced/batched_streams/">Batching streams</a> describe these
 kinds.</p>
+<p>Making a property <code>#[staged]</code>, or taking that away, also breaks the API crate. The bytes of a write stay the same, but
+the write takes effect at another moment: a client of the other version would not send the commit, or would expect a
+write to apply at once. <a href="../../advanced/staged/">Staged and timed writes</a> describes staged properties.</p>
 <h2 id="keyed-arrays">Keyed arrays<a class="headerlink" href="#keyed-arrays" title="Permanent link">&para;</a></h2>
 <p>A <code>keyed!</code> companion of an <a href="../../api/keyed_arrays/">array</a> is a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> of its own. Adding it at the end is a new revision, and removing it is
 a break. Its <a aria-describedby="vz-card-term-key-a70504" class="vz-ref vz-term" data-vz-card="vz-card-term-key-a70504" href="/glossary/#term-key">key</a> type travels both ways, so the key changes only as a type read by both versions may change. Across a
@@ -15298,6 +15468,20 @@ handlers and the client's side. The checker treats the type in three ways:</p>
 <p>An API root may declare the device's <a aria-describedby="vz-card-term-short-name-53338e" class="vz-ref vz-term" data-vz-card="vz-card-term-short-name-53338e" href="/glossary/#term-short-name">short name</a>: <code>#[ww_api_root(short_name = "pw")]</code>. No request or reply
 carries it, so declaring, changing, or removing it is compatible. The checker lists each of these changes among the
 compatible ones, since applications that name devices from it show other names afterwards.</p>
+<h2 id="a-bus-api">A bus API<a class="headerlink" href="#a-bus-api" title="Permanent link">&para;</a></h2>
+<p>A <a href="../../api/chorus/">bus API</a> (<code>#[chorus_bus]</code>) names its groups and sync points on the wire by their position:
+group ids count up from the first <code>group!</code>, and a <code>Sync</code> message carries the index of its sync point. Nodes on one
+bus often run different firmware, so the checker holds both lists to what every node can agree on:</p>
+<ul>
+<li>A group or sync point added at the end is compatible. Older nodes don't know it and never join it.</li>
+<li>Removing one, or putting one before another, breaks the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>: every id after it moves.</li>
+<li>A group's role, its count (<code>leg[4]</code>) and its members per group never change. A node of the old version would
+  take a <code>WriteEach</code> slice or a group request meant for another role.</li>
+<li>A sync point's staged items never change. Nodes of the two versions would apply a write at different times.</li>
+<li>Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.</li>
+</ul>
+<p>The roles are the root's <code>ww_impl!</code> items, so the rules for resources and
+<a href="../../nomicon/addressing_global_compact/">ww_global ids</a> apply to them as to any other item.</p>
 <h2 id="choices-of-one-firmware-image">Choices of one firmware image<a class="headerlink" href="#choices-of-one-firmware-image" title="Permanent link">&para;</a></h2>
 <p>Some choices belong to a <a aria-describedby="vz-card-term-firmware-image-258cec" class="vz-ref vz-term" data-vz-card="vz-card-term-firmware-image-258cec" href="/glossary/#term-firmware-image">firmware image</a> and not to its API, such as building without <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> samples. Two
 images of one API have the same <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> and API hash. So these choices travel in <code>ImageFacts</code>, a field of the device's link
@@ -15401,7 +15585,7 @@ ordinary case. A choice that changes what a <a aria-describedby="vz-card-term-cl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

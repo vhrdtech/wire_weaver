@@ -4203,6 +4203,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4616,6 +4620,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8078,6 +8136,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8275,6 +8337,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11576,6 +11692,8 @@
       
         
       
+        
+      
     
     
     
@@ -11770,6 +11888,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14964,6 +15109,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -15166,10 +15315,10 @@ frame outside the framer, so a peer with a framer of another generation still re
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>framer generation differs: ours 1, the device&#39;s 2
 </span></code></pre></div>
-<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L77-L82"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
+<p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> returns this as <a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L77-L82"><code>wire_weaver_client::Error::IncompatibleGeneration</code></a>, with advice for the host: a device in the field is
 stuck with its firmware, a host can be updated. A <code>Hello</code> or <code>DeviceInfo</code> the host can't read at all is
-<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L90-L90"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
-<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L57-L57"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
+<a aria-describedby="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L90-L90"><code>wire_weaver_client::Error::UnknownPeerFormat</code></a>, with its bytes. A device built before the hello existed gives
+<a aria-describedby="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L57-L57"><code>wire_weaver_client::Error::IncompatibleLinkVersion</code></a>.</p>
 <h2 id="how-the-host-runs-a-session">How the host runs a session<a class="headerlink" href="#how-the-host-runs-a-session" title="Permanent link">&para;</a></h2>
 <p>The host's <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> runs each session as two tasks, one per direction. The sending task drives link setup, decides
 when to send a <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a>, and sends pings. The receiving task decodes messages and checks the versions. It hands
@@ -15188,28 +15337,33 @@ thermometer of the Basic chapters serves its API this way:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Serves `thermometer` on `server` until `stop` resolves: the one event loop of the simulated device, the firmware</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="sd">/// and the tests. Between requests it sleeps until its own next deadline: a sample, the end of a triggered</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="sd">/// conversion, or an observer due. A firmware that never stops passes [core::future::pending].</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve</span><span class="o">&lt;</span><span class="nc">Tx</span><span class="p">:</span><span class="w"> </span><span class="nc">MessageTx</span><span class="p">,</span><span class="w"> </span><span class="nc">Rx</span><span class="p">:</span><span class="w"> </span><span class="nc">MessageRx</span><span class="p">,</span><span class="w"> </span><span class="nc">C</span><span class="p">:</span><span class="w"> </span><span class="nc">Clock</span><span class="o">&gt;</span><span class="p">(</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="n">server</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Server</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">Tx</span><span class="p">,</span><span class="w"> </span><span class="nc">Rx</span><span class="p">,</span><span class="w"> </span><span class="nc">C</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="n">thermometer</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">,</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="n">stop</span><span class="p">:</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Future</span><span class="o">&lt;</span><span class="nc">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">pin!</span><span class="p">(</span><span class="n">stop</span><span class="p">);</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="n">thermometer</span><span class="p">.</span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">now</span><span class="p">();</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">thermometer</span><span class="p">.</span><span class="nf">next_wake</span><span class="p">();</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">ready</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="nf">wait_until</span><span class="p">(</span><span class="n">at</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">stop</span><span class="p">).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">            </span><span class="nc">Either</span><span class="p">::</span><span class="nc">First</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">ready</span><span class="p">,</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">            </span><span class="nc">Either</span><span class="p">::</span><span class="nc">Second</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="p">,</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">        </span><span class="p">};</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="n">thermometer</span><span class="p">.</span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">now</span><span class="p">();</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">ready</span><span class="p">.</span><span class="nf">is_due</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">is_up</span><span class="p">();</span>
-</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">            </span><span class="n">thermometer</span><span class="p">.</span><span class="nf">tick</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">(),</span><span class="w"> </span><span class="n">up</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="n">thermometer</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="p">}</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve</span><span class="o">&lt;</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nc">Tx</span><span class="p">:</span><span class="w"> </span><span class="nc">MessageTx</span><span class="o">&lt;</span><span class="nc">Key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rx</span><span class="p">::</span><span class="nc">Key</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nc">Rx</span><span class="p">:</span><span class="w"> </span><span class="nc">MessageRx</span><span class="o">&lt;</span><span class="nc">Key</span><span class="p">:</span><span class="w"> </span><span class="nc">SessionKey</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nc">C</span><span class="p">:</span><span class="w"> </span><span class="nc">Clock</span><span class="p">,</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="nc">N</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="o">&gt;</span><span class="p">(</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="n">server</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Server</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">Tx</span><span class="p">,</span><span class="w"> </span><span class="nc">Rx</span><span class="p">,</span><span class="w"> </span><span class="nc">C</span><span class="p">,</span><span class="w"> </span><span class="p">(),</span><span class="w"> </span><span class="nc">N</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="n">thermometer</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Thermometer</span><span class="p">,</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="n">stop</span><span class="p">:</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Future</span><span class="o">&lt;</span><span class="nc">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">pin!</span><span class="p">(</span><span class="n">stop</span><span class="p">);</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">        </span><span class="n">thermometer</span><span class="p">.</span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">now</span><span class="p">();</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">thermometer</span><span class="p">.</span><span class="nf">next_wake</span><span class="p">();</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">ready</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="nf">wait_until</span><span class="p">(</span><span class="n">at</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">stop</span><span class="p">).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">            </span><span class="nc">Either</span><span class="p">::</span><span class="nc">First</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">ready</span><span class="p">,</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">            </span><span class="nc">Either</span><span class="p">::</span><span class="nc">Second</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="p">,</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">        </span><span class="p">};</span>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">        </span><span class="n">thermometer</span><span class="p">.</span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">now</span><span class="p">();</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">ready</span><span class="p">.</span><span class="nf">is_due</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">is_up</span><span class="p">();</span>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">            </span><span class="n">thermometer</span><span class="p">.</span><span class="nf">tick</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">(),</span><span class="w"> </span><span class="n">up</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="n">thermometer</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>wait_until</code> only waits: for a message, for the server's next deadline, or for the time given. It can be cancelled
 without losing a message. <code>handle</code> then runs to completion: link setup, your <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>, the replies. A hello while the
@@ -15221,7 +15375,7 @@ link is up means the host program started again without disconnecting: the old s
 <li><a href="../framer/">The framer</a> explains the <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> the link messages travel in.</li>
 <li><a href="../follow_reboot/">Following a reboot</a> keeps a host connected while the device starts again.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L77-L82">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-shrinkwrap-07fd93" role="tooltip"><strong>ShrinkWrap</strong>: The wire format of WireWeaver: dense down to single bits, readable without an allocator, and evolvable.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-generation-980fcb" role="tooltip"><strong>generation</strong>: A number per layer below the API (framer, link, shrink_wrap, API model) that counts the breaks of that layer's bytes; the hello of link setup carries one for each, and peers that differ refuse each other by name.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblegenera-5ad456" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L77-L82">variant wire_weaver_client::Error::IncompatibleGeneration</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleGeneration</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sd">/// `framer`, `link`, `shrink_wrap` or `API model`</span>
 <span class="w">    </span><span class="n">layer</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">&#39;</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">,</span>
 <span class="w">    </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span>
@@ -15229,10 +15383,10 @@ link is up means the host program started again without disconnecting: the old s
 <span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device's hello (EVO-23) names another generation of a foundation layer: link setup stops there, neither
 side can read the other's messages after it. The device in the field is stuck and the host is not, so the
-advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:77</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L77-L82">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L90-L90">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
+advice is always about the host.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:77</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L77-L82">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-unknownpeerformat--3cb7aa" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L90-L90">variant wire_weaver_client::Error::UnknownPeerFormat</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">UnknownPeerFormat</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">kind</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;</span><span class="w"> </span><span class="p">},</span>
 </code></pre></div></div><div class="vz-card-doc"><p>The device answered link setup with bytes this host can't read as a hello or <code>DeviceInfo</code>: firmware of a
-WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L90-L90">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L57-L57">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
-</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:57</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs#L57-L57">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
+WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class="vz-card-where">wire_weaver_client/src/error.rs:90</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L90-L90">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-error-incompatiblelinkve-8e83f8" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L57-L57">variant wire_weaver_client::Error::IncompatibleLinkVersion</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="n">IncompatibleLinkVersion</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">device</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">host</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">},</span>
+</code></pre></div></div><div class="vz-card-where">wire_weaver_client/src/error.rs:57</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs#L57-L57">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/wire_weaver_client/src/error.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -15325,7 +15479,7 @@ WireWeaver this host doesn't know, or not WireWeaver at all.</p></div><div class
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

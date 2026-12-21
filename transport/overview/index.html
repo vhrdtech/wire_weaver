@@ -4203,6 +4203,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4616,6 +4620,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8078,6 +8136,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8366,6 +8428,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11554,6 +11670,8 @@
       
         
       
+        
+      
     
     
     
@@ -11748,6 +11866,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14920,6 +15065,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -15010,6 +15159,12 @@ page lists the host features and device crates of every transport, and the stage
 <td><code>ww_device</code>, <code>udp</code> feature</td>
 </tr>
 <tr>
+<td><a href="../can/"><abbr title="Controller Area Network">CAN</abbr></a></td>
+<td>several devices on a <abbr title="Controller Area Network">CAN</abbr> or <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus, by node id</td>
+<td><code>can</code>, with <code>socketcan</code> or <code>gs_usb</code></td>
+<td><code>ww_device</code>, <code>can</code> module</td>
+</tr>
+<tr>
 <td>in-process</td>
 <td>tests and simulators: the device runs in the same process</td>
 <td><code>in_process</code></td>
@@ -15017,7 +15172,7 @@ page lists the host features and device crates of every transport, and the stage
 </tr>
 </tbody>
 </table>
-<p><abbr title="Controller Area Network">CAN</abbr> bus, <abbr title="Inter-Integrated Circuit bus">I2C</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> as <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are planned (the <code>can</code>, <code>i2c</code> and <code>uart</code> features of <code>wire_weaver_client</code> are
+<p><abbr title="Inter-Integrated Circuit bus">I2C</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> as <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are planned (the <code>i2c</code> and <code>uart</code> features of <code>wire_weaver_client</code> are
 placeholders without code yet).</p>
 <h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
 <p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> config names the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>; the rest of the code doesn't change:</p>
@@ -15189,7 +15344,7 @@ keeps the session alive with pings and ends it with a reason. It also runs the d
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

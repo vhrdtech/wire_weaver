@@ -19,7 +19,7 @@
         <link rel="prev" href="../websocket/">
       
       
-        <link rel="next" href="../byte_streams/">
+        <link rel="next" href="../can/">
       
       
         
@@ -4203,6 +4203,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4616,6 +4620,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8078,6 +8136,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8359,6 +8421,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#hosts-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hosts on a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -8401,6 +8474,60 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -11582,6 +11709,8 @@
       
         
       
+        
+      
     
     
     
@@ -11776,6 +11905,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14822,6 +14978,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#hosts-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hosts on a computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -14976,6 +15143,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -15046,89 +15217,81 @@ connecting.</p>
 else. If nothing listens on the device port, the <abbr title="Internet Control Message Protocol">ICMP</abbr> error fails the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> right away on Linux and macOS.
 It doesn't wait for the link setup retries.</p>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
-<p>The <code>udp</code> feature of <code>ww_device</code> is the device end. <code>ww_device::udp::UdpSink</code> / <code>UdpSource</code> send and receive
-<a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a> on any <code>DatagramSocket</code>, which receives from anyone and sends to an address. <code>FramedTx</code> /
-<code>FramedRx</code> do the framing on top, as over USB. They run the same <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> loop
-(<a href="../../advanced/link_sessions/#how-the-device-runs-a-session">how the device runs a session</a>). The <code>embassy-net</code>
-feature adds <code>EmbassyNetUdpSocket</code> on an <code>embassy-net</code> UDP socket, and <code>udp_server()</code> puts it all together:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">UdpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_meta</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_meta</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">EmbassyNetUdpSocket</span><span class="p">::</span><span class="nf">bind</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="mi">9000</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">UDP_CONNECTION</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">));</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">udp_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;*</span><span class="n">conn</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="no">UDP_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">server</span><span class="p">.</span><span class="nf">run</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<p>The <code>udp</code> feature of <code>ww_device</code> is the device end. <code>udp_server()</code> serves up to <code>N</code> hosts on one <code>DatagramSocket</code>, a
+socket that receives from anyone and sends to an address, with one <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. <code>SocketSource</code> receives every
+<a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> of the socket and keys it by its sender's address. <code>SocketSink</code> sends to the host the server answers at
+the moment. <code>FramedTx</code> / <code>FramedRx</code> do the framing on top, as over USB, with a <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> slot per host. The
+<code>embassy-net</code> feature adds <code>EmbassyNetUdpSocket</code> on an <code>embassy-net</code> UDP socket. A firmware sets the server up with
+<code>udp_server_init()</code>, in a <code>static</code>: its table of sessions is written where it stays, never copied on the stack.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">UDP_SOCKET</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="fm">unwrap!</span><span class="p">(</span><span class="nc">EmbassyNetUdpSocket</span><span class="p">::</span><span class="nf">bind</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="no">UDP_PORT</span><span class="p">)));</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">udp_server_init</span><span class="p">(</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="no">SERVER</span><span class="p">.</span><span class="nf">uninit</span><span class="p">(),</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">link_config</span><span class="p">(),</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="o">&amp;*</span><span class="n">socket</span><span class="p">,</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nc">EmbassyClock</span><span class="p">,</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="no">UDP_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()),</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">);</span>
 </span></code></pre></div>
 <h3 id="several-hosts-on-one-port">Several hosts on one port<a class="headerlink" href="#several-hosts-on-one-port" title="Permanent link">&para;</a></h3>
-<p>UDP itself has no <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>, so the device tells hosts (peers) apart by their address. It serves
-each host from a slot of a <code>UdpPeers&lt;Socket, PEERS&gt;</code>: one socket for up to <code>PEERS</code> hosts, a number chosen at build
-time. <code>UdpConnection</code> is the table for one host. Each slot has its own <code>UdpSink</code> / <code>UdpSource</code>, a <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> for
-each direction and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. Each host therefore has a link of its own, with its own pings, peer timeout and <code>LinkEvent</code>s.</p>
-<p>The slots are handed out by these rules:</p>
+<p>UDP itself has no <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connections</a>, so the device tells hosts (<a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peers</a>) apart by their address. The
+server keeps a <a aria-describedby="vz-card-term-link-session-73b3fb" class="vz-ref vz-term" data-vz-card="vz-card-term-link-session-73b3fb" href="/glossary/#term-link-session">link session</a> per host in a table of <code>N</code> sessions, a number chosen at build time
+(<code>UdpBuffers&lt;MAX_MESSAGE_LEN, N&gt;</code>). Each session has its own link setup, pings, peer timeout and <code>LinkEvent</code>s, and a
+<code>ConnectionId</code> new at every hello (<a href="../../advanced/link_sessions/#how-the-device-runs-a-session">how the device runs a session</a>).
+A call's reply goes to the session that asked, and is dropped when that session is gone. An <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of a
+<a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> goes to every session that is up.</p>
+<p>The sessions are handed out by these rules:</p>
 <ul>
-<li>A host gets a slot when it starts link setup. Its <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagram</a> then has a <code>Nop</code> first, or is the
-  <a href="../../advanced/link_sessions/#the-hello">frozen hello</a>, which the host sends alone before anything else.</li>
-<li>If the slot's server served another host, it reports <code>LinkEvent::Down(DownReason::Transport)</code> and starts over. It
-  then handles the datagram that started the new link, so the new host connects without waiting for a retry.</li>
-<li>The device drops datagrams from a host without a slot.</li>
-<li>With every slot taken, the host heard from least recently gives its slot up. A host that is gone stops pinging, so
-  it is the first to go. With one slot, any host that starts link setup takes it over, as if another process opened
-  a USB device.</li>
+<li>A datagram from a host that has a session goes to that session.</li>
+<li>A datagram from a new host takes a free session.</li>
+<li>Otherwise only a host's hello gets in, the <a href="../../advanced/link_sessions/#the-hello">frozen hello</a> that a host sends
+  alone before anything else. It takes the idle session heard from longest ago. With every session up, it takes the
+  one heard from longest ago, which goes down with <code>LinkEvent::Down(DownReason::Evicted)</code>. A host that is gone stops
+  pinging, so it is the first to go.</li>
+<li>The device drops anything else from a new host. A late datagram of an evicted host therefore can't take the session
+  of a host in link setup.</li>
 </ul>
-<p>A firmware runs one server per slot for good and waits on all of their <code>wait()</code>s in one <code>select</code>. It passes the same
-state to every <code>handle()</code>, as with <a href="../../advanced/link_sessions/#how-the-device-runs-a-session">several media</a>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">static</span><span class="w"> </span><span class="no">PEERS</span><span class="p">:</span><span class="w"> </span><span class="nc">StaticCell</span><span class="o">&lt;</span><span class="nc">UdpPeers</span><span class="o">&lt;</span><span class="nc">EmbassyNetUdpSocket</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StaticCell</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;*</span><span class="no">PEERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpPeers</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">));</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">udp_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">peers</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="no">BUFFERS_A</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">udp_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">peers</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="no">BUFFERS_B</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">UdpBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="nf">wait</span><span class="p">(),</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="nf">wait</span><span class="p">()).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="nc">Either</span><span class="p">::</span><span class="nc">First</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">,</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="nc">Either</span><span class="p">::</span><span class="nc">Second</span><span class="p">(</span><span class="n">ready</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">,</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>In a table of several slots, a slot served for good is up from the start. Its server reports the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> up
-before any host is heard, and serves the first host whose datagrams reach it. (<code>UdpConnection</code> waits for its first
-host.) A host that starts link setup waits in its slot until that slot's server takes it. Hosts that connect at the
-same time therefore don't push each other out.</p>
+<p>With one session, any host's hello takes the device over, as if another process opened a USB device. A failed
+receive drops that datagram only, so one host's bad datagram doesn't end the others' sessions. <code>RECV_ERRORS_MAX</code>
+failed receives in a row end the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>.</p>
+<h3 id="hosts-on-a-computer">Hosts on a computer<a class="headerlink" href="#hosts-on-a-computer" title="Permanent link">&para;</a></h3>
 <p>A program on a computer instead takes a connection per host, with its own state, as a WebSocket server accepts
 <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a>. <code>wire_weaver_server</code>'s <code>UdpListener</code> (feature <code>udp</code>) does it all; see
 <a href="../../advanced/service_udp_calloop/#hosts-on-udp">Hosts on UDP</a>.</p>
-<p>To do it by hand, call <code>peers.accept(&amp;mut buf)</code>,
-which hands out the slot of each new host and its address. The program makes that slot's server and drops it when its
-link goes down, which frees the slot. With every slot taken, a new host ends the connection heard from least
-recently. It gets the slot from its next hello, once the program dropped that connection.</p>
-<p>On a computer the table is a <code>LockedUdpPeers</code> (feature <code>std</code>). A mutex, held only between awaits, makes it <code>Sync</code>, so
-connections run on any thread of a multi-threaded runtime. <code>OwnedFramedTx::owned</code> and <code>OwnedFramedRx::owned</code> are
-framers that own their buffers. A connection then holds no borrow of the program's memory, and the program can spawn
-it as a task:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LockedUdpPeers</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">));</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">new</span><span class="p">([</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="no">UDP_MAX_DATAGRAM_LEN</span><span class="p">]);</span><span class="w"> </span><span class="c1">// received into while no connection does</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">peers</span><span class="p">.</span><span class="nf">accept</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="c1">// the source first: it holds the slot, and adopts the host when its server starts</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">rx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OwnedFramedRx</span><span class="p">::</span><span class="nf">owned</span><span class="p">(</span><span class="nc">UdpSource</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">peers</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">slot</span><span class="p">),</span><span class="w"> </span><span class="no">MAX_MESSAGE_LEN</span><span class="p">);</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OwnedFramedTx</span><span class="p">::</span><span class="nf">owned</span><span class="p">(</span><span class="nc">UdpSink</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">peers</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">slot</span><span class="p">),</span><span class="w"> </span><span class="no">UDP_MAX_DATAGRAM_LEN</span><span class="p">);</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="nf">spawn</span><span class="p">(</span><span class="nf">serve</span><span class="p">(</span><span class="n">tx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">));</span><span class="w"> </span><span class="c1">// a server on them until LinkEvent::Down</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
+<p>To do it by hand, use a <code>UdpPeers&lt;Socket, PEERS&gt;</code> (feature <code>std</code>): a table of up to <code>PEERS</code> hosts on one socket, a
+slot each. Call <code>peers.accept(&amp;mut buf)</code>, which hands out the slot of each new host and its address. The program
+serves that slot with a <code>UdpSource</code> / <code>UdpSink</code> pair and a server of its own, and drops them when its link goes
+down, which frees the slot. With every slot taken, a new host ends the connection heard from least recently. It gets
+the slot from its next hello, once the program dropped that connection.</p>
+<p>The table is behind a mutex, held only between awaits, so connections run on any thread of a multi-threaded
+runtime. <code>OwnedFramedTx::owned</code> and <code>OwnedFramedRx::owned</code> are framers that own their buffers. A connection then
+holds no borrow of the program's memory, and the program can spawn it as a task:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">UdpPeers</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">));</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">new</span><span class="p">([</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="no">UDP_MAX_DATAGRAM_LEN</span><span class="p">]);</span><span class="w"> </span><span class="c1">// received into while no connection does</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">peers</span><span class="p">.</span><span class="nf">accept</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="c1">// the source first: it holds the slot, and adopts the host when its server starts</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">rx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OwnedFramedRx</span><span class="p">::</span><span class="nf">owned</span><span class="p">(</span><span class="nc">UdpSource</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">peers</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">slot</span><span class="p">),</span><span class="w"> </span><span class="no">MAX_MESSAGE_LEN</span><span class="p">);</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">OwnedFramedTx</span><span class="p">::</span><span class="nf">owned</span><span class="p">(</span><span class="nc">UdpSink</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">peers</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">slot</span><span class="p">),</span><span class="w"> </span><span class="no">UDP_MAX_DATAGRAM_LEN</span><span class="p">);</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="nf">spawn</span><span class="p">(</span><span class="nf">serve</span><span class="p">(</span><span class="n">tx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">,</span><span class="w"> </span><span class="n">from</span><span class="p">));</span><span class="w"> </span><span class="c1">// a server on them until LinkEvent::Down</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The <code>std</code> feature adds <code>StdUdpSocket</code> for such a program: a <code>DatagramSocket</code> on Rust's <code>std::net::UdpSocket</code>, on
 any <a aria-describedby="vz-card-term-event-loop-068271" class="vz-ref vz-term" data-vz-card="vz-card-term-event-loop-068271" href="/glossary/#term-event-loop">event loop</a>. The socket is nonblocking. The event loop says when it is readable through <code>Readiness</code> (calloop's
 <code>Async</code>, tokio's <code>readable()</code>, <code>async-io</code>), usually on a clone of the socket (<code>UdpSocket::try_clone</code>). Sends never
 wait: the socket drops a datagram the kernel has no room for, as the network may drop it.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Calloop</span><span class="p">(</span><span class="nc">RefCell</span><span class="o">&lt;</span><span class="n">calloop</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="nc">Async</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="nc">UdpSocket</span><span class="o">&gt;&gt;</span><span class="p">);</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Readiness</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Calloop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">readable</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">borrow_mut</span><span class="p">().</span><span class="nf">readable</span><span class="p">().</span><span class="k">await</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">}</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">UdpSocket</span><span class="p">::</span><span class="nf">bind</span><span class="p">(</span><span class="s">&quot;0.0.0.0:7591&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">watched</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Calloop</span><span class="p">(</span><span class="nc">RefCell</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">handle</span><span class="p">.</span><span class="nf">adapt_io</span><span class="p">(</span><span class="n">socket</span><span class="p">.</span><span class="nf">try_clone</span><span class="p">()</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">));</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">UdpPeers</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">StdUdpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="n">watched</span><span class="p">)</span><span class="o">?</span><span class="p">));</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Calloop</span><span class="p">(</span><span class="nc">RefCell</span><span class="o">&lt;</span><span class="n">calloop</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="nc">Async</span><span class="o">&lt;&#39;</span><span class="nb">static</span><span class="p">,</span><span class="w"> </span><span class="nc">UdpSocket</span><span class="o">&gt;&gt;</span><span class="p">);</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Readiness</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Calloop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">readable</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">borrow_mut</span><span class="p">().</span><span class="nf">readable</span><span class="p">().</span><span class="k">await</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">}</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">UdpSocket</span><span class="p">::</span><span class="nf">bind</span><span class="p">(</span><span class="s">&quot;0.0.0.0:7591&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">watched</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Calloop</span><span class="p">(</span><span class="nc">RefCell</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">handle</span><span class="p">.</span><span class="nf">adapt_io</span><span class="p">(</span><span class="n">socket</span><span class="p">.</span><span class="nf">try_clone</span><span class="p">()</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">));</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="kd">let</span><span class="w"> </span><span class="n">peers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Rc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">UdpPeers</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">StdUdpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="n">watched</span><span class="p">)</span><span class="o">?</span><span class="p">));</span>
 </span></code></pre></div>
-<p>One slot at a time reads the socket. With one slot, it receives straight into its framer. With several, the slot
-that waits receives into its own framer too. A datagram for another slot goes into the table's shared buffer, and
+<p>One slot at a time reads the socket. The slot that waits receives into its own framer. A datagram for another slot goes into the table's shared buffer, and
 that slot copies it out. Until it does, the table receives nothing more.</p>
 <p>A server that doesn't wait therefore holds
 up the others, but no datagram is lost to it.</p>
@@ -15137,25 +15300,24 @@ tests, and <code>tests/host_server</code> many hosts on one port.</p>
 <p>There is no authentication: anyone who can reach the port can take a slot. Put the device on a trusted network, or
 use a medium with access control.</p>
 <ul>
-<li>No allocation: <code>UdpBuffers&lt;MAX_MESSAGE_LEN&gt;</code> holds a slot's reassembly, tx datagram and scratch buffers
-  (<code>3 * MAX_MESSAGE_LEN + 2 * UDP_MAX_DATAGRAM_LEN</code> bytes). A table of several slots adds one datagram buffer
-  (<code>UDP_MAX_DATAGRAM_LEN</code>) and about 60 bytes per slot.</li>
+<li>No allocation: <code>UdpBuffers&lt;MAX_MESSAGE_LEN, N&gt;</code> holds the reassembly buffer of each of the <code>N</code> hosts, a tx
+  datagram and scratch buffers (<code>(N + 2) * MAX_MESSAGE_LEN + 2 * UDP_MAX_DATAGRAM_LEN</code> bytes). A <code>UdpPeers</code> adds one
+  datagram buffer (<code>UDP_MAX_DATAGRAM_LEN</code>) and about 60 bytes per slot.</li>
 <li>Device datagrams are <code>UDP_MAX_DATAGRAM_LEN</code> at most too. The socket's own buffers must fit at least one such
   datagram each way.</li>
 <li><code>server.wait()</code> is cancel-safe, so a <code>select</code> can wait on it together with anything else.</li>
 <li><code>EmbassyNetUdpSocket</code> gives up on a send after 1 s (<code>set_send_timeout</code>), for example when the network interface is
   down. The link then goes down instead of blocking the event loop.</li>
-<li><code>UdpPeers</code> and <code>UdpConnection</code> are not <code>Send</code> (no lock, one executor), as with the other <code>embassy</code> based media. On
-  <code>tokio</code>, run them on a <code>LocalSet</code>, or use <code>LockedUdpPeers</code>. <code>wire_weaver_client/src/udp.rs</code> has a device on
-  <code>tokio::net::UdpSocket</code> in its tests.</li>
+<li>A <code>udp_server()</code> borrows its socket and is not <code>Send</code>, as with the other <code>embassy</code> based media. On <code>tokio</code>, run it
+  on a <code>LocalSet</code>. <code>wire_weaver_client/src/udp.rs</code> has a device on <code>tokio::net::UdpSocket</code> in its tests.</li>
 </ul>
 <h2 id="simulated-udp-in-tests">Simulated UDP in tests<a class="headerlink" href="#simulated-udp-in-tests" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_client::in_process::udp_device(path)</code> registers a device that speaks UDP <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a>
 without the kernel (TR-21). The host connects with <code>ClientConfig::in_process_path(path)</code> and packs messages exactly as
 the <code>udp</code> <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> does. It writes a <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> counter and a <abbr title="cyclic redundancy check">CRC</abbr>-32 on every message, in datagrams of at most
-<code>UDP_MAX_DATAGRAM_LEN</code>. The device serves the returned <code>UdpPort</code> with <code>UdpConnection</code>, <code>UdpSink</code> and <code>UdpSource</code>
-(slot 0), as it would a real socket. Every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> is a new host address, so a reconnect is a peer takeover,
-as over UDP.</p>
+<code>UDP_MAX_DATAGRAM_LEN</code>. The device serves the returned <code>UdpPort</code> with <code>SocketSink</code> and <code>SocketSource</code>, as it would a
+real socket. Every <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> is a new host address, so with one session a reconnect takes the device over, as
+over UDP.</p>
 <p>A test on tokio's paused clock (<code>start_paused</code>) can't use a real socket. The runtime can't see a datagram that is
 still in the kernel, so the clock can jump past it. On the simulated socket, a datagram is in the device's queue as
 soon as the host sends it. The paused clock then drives both ends' accumulation windows and the host's link setup
@@ -15213,7 +15375,7 @@ starts link setup, and takes the device over from another host, only when its <a
 <p>The host sends datagrams of at most 1452 bytes (<code>ww_link::UDP_MAX_DATAGRAM_LEN</code>). That is the Ethernet <abbr title="maximum transmission unit">MTU</abbr> minus the IPv6
 and UDP headers, so that nothing is fragmented over IPv4 or IPv6. The device must be able to receive datagrams of
 this size. The host accepts datagrams of any size, so the device picks its own frame size.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-prefix-0cfbe9" role="tooltip"><strong>frame prefix</strong>: One or more bytes at the start of every frame, before the first head, that the receiver uses to find lost, repeated and stale frames.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div><div class="vz-card vz-card-term" id="vz-card-term-event-loop-068271" role="tooltip"><strong>event loop</strong>: The loop that waits for whatever comes next, such as a message, a timer or a flush, and handles it: <code>run()</code> of a device's server or the firmware's own loop, or the client's tasks on a host.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-running-totals-ff2836" role="tooltip"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had.</div><div class="vz-card vz-card-term" id="vz-card-term-setup-token-1f3c46" role="tooltip"><strong>setup token</strong>: A random, non-zero 64 bit number a host picks per connection and the device echoes in link setup, so that nothing left of a previous session is taken for the new one.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-prefix-0cfbe9" role="tooltip"><strong>frame prefix</strong>: One or more bytes at the start of every frame, before the first head, that the receiver uses to find lost, repeated and stale frames.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div></div>
 
 
 
@@ -15274,13 +15436,13 @@ this size. The host accepts datagrams of any size, so the device picks its own f
         
         
           
-          <a href="../byte_streams/" class="md-footer__link md-footer__link--next" aria-label="Next: Byte streams in depth">
+          <a href="../can/" class="md-footer__link md-footer__link--next" aria-label="Next: CAN">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Byte streams in depth
+                CAN
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -15306,7 +15468,7 @@ this size. The host accepts datagrams of any size, so the device picks its own f
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

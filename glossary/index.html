@@ -4195,6 +4195,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4605,6 +4609,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8050,6 +8108,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8244,6 +8306,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11426,6 +11542,8 @@
       
         
       
+        
+      
     
     
     
@@ -11620,6 +11738,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14704,6 +14849,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-apply-journal"><strong>apply journal</strong>: A record in flash, one bit per plan step, in which a bootloader marks each finished step of a stored update plan, so that it can resume after a power cut. <a href="../../std_library/ww_dfu_one_slot/">More</a></p>
 
+<p class="vz-gloss" id="term-arbitration"><strong>arbitration</strong>: How a CAN bus decides between nodes that start to send at the same time: the frame with the lowest identifier goes on, and the others wait for the next free bus. <a href="../../transport/simulated_can/">More</a></p>
+
 <p class="vz-gloss" id="term-array"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time. <a href="../../basic/channels/">More</a></p>
 
 <p class="vz-gloss" id="term-attachment"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device. <a href="../../nomicon/attachments/">More</a></p>
@@ -14728,6 +14875,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-build-id"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it. <a href="../../std_library/ww_counters/">More</a></p>
 
+<p class="vz-gloss" id="term-bus-off"><strong>bus-off</strong>: The state of a CAN node that saw too many errors while sending: it neither sends nor receives until it has seen 128 sequences of 11 recessive bits. <a href="../../transport/simulated_can/#faults">More</a></p>
+
 <p class="vz-gloss" id="term-byte-stream"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths. <a href="../../basic/byte_streams/">More</a></p>
 
 <p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time. <a href="../../api/claims/">More</a></p>
@@ -14739,6 +14888,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-codec"><strong>codec</strong>: A marker for a non-linear code, such as G.711 μ-law: the wire holds the code, the model holds how a client turns it into a number. <a href="../../std_library/coded_numbers/">More</a></p>
 
 <p class="vz-gloss" id="term-codec-restart"><strong>codec restart</strong>: An event of a compressed stream that copies from nothing before it and is marked so: the device and the host start their history over there. <a href="../../advanced/stream_compression/">More</a></p>
+
+<p class="vz-gloss" id="term-commit"><strong>commit</strong>: A request that applies every staged value at or under its path at once, in the order the API declares the properties. <a href="../../advanced/staged/">More</a></p>
 
 <p class="vz-gloss" id="term-common-error"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own. <a href="../../basic/errors/">More</a></p>
 
@@ -14791,6 +14942,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-discriminant"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order. <a href="../../basic/structs_and_enums/">More</a></p>
 
 <p class="vz-gloss" id="term-dispatcher"><strong>dispatcher</strong>: The generated server code that reads a request's path and kind, decodes its argument and calls the matching handler. <a href="../../articles/flash_budget/">More</a></p>
+
+<p class="vz-gloss" id="term-double-reception"><strong>double reception</strong>: A CAN frame that arrives twice: an error in its last bit makes the sender repeat it after the receivers have accepted it. <a href="../../transport/simulated_can/#faults">More</a></p>
 
 <p class="vz-gloss" id="term-dynamic-client"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time. <a href="../../api/dynamic_client/">More</a></p>
 
@@ -14892,6 +15045,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-multi-request"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own. <a href="../../api/multi_requests/">More</a></p>
 
+<p class="vz-gloss" id="term-node-id"><strong>node id</strong>: A node's 7-bit address on a CAN bus, 1 to 63, which the bus link puts in each frame's identifier as its source or destination. <a href="../../transport/can/">More</a></p>
+
 <p class="vz-gloss" id="term-observe"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled. <a href="../../basic/observing/">More</a></p>
 
 <p class="vz-gloss" id="term-observe-budget"><strong>observe budget</strong>: The bytes per second an observed level's updates may take, granted by the device and kept with a token bucket. <a href="../../advanced/observe_budget/">More</a></p>
@@ -14974,6 +15129,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-snapshot"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with. <a href="../../evolution/snapshots/">More</a></p>
 
+<p class="vz-gloss" id="term-staged-property"><strong>staged property</strong>: A writable property marked <code>#[staged]</code>: a write to it is checked and kept, and takes effect at the next commit. <a href="../../advanced/staged/">More</a></p>
+
 <p class="vz-gloss" id="term-standard-library"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API. <a href="../../std_library/using/">More</a></p>
 
 <p class="vz-gloss" id="term-steer-point"><strong>steer point</strong>: A message from a host that steers a device's clock: the time and rate the host's fit gives the device, and which host sends it. <a href="../../std_library/ww_timebase/">More</a></p>
@@ -15005,6 +15162,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-tag-run"><strong>tag run</strong>: The column of a <code>Series</code> that holds an enum's variant per item, written as the first value and then only the changes. <a href="../../serdes/wire_format_encodings/">More</a></p>
 
 <p class="vz-gloss" id="term-timed"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale. <a href="../../basic/temperatures/">More</a></p>
+
+<p class="vz-gloss" id="term-timed-request"><strong>timed request</strong>: A request that carries a time and another request, which the device runs when its shared clock reaches that time. <a href="../../advanced/staged/">More</a></p>
 
 <p class="vz-gloss" id="term-token-bucket"><strong>token bucket</strong>: A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes. <a href="../../advanced/observe_budget/">More</a></p>
 
@@ -15123,7 +15282,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

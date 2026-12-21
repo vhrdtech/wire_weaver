@@ -4353,6 +4353,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4763,6 +4767,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8208,6 +8266,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8402,6 +8464,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11584,6 +11700,8 @@
       
         
       
+        
+      
     
     
     
@@ -11778,6 +11896,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -15003,8 +15148,8 @@
 <p>Most devices keep a few values that a user sets once: a calibration, a name, the averaging window of a sensor. They
 must still be there after the power was off. This chapter keeps two such settings in flash with <code>ww_settings</code>,
 serves them as ordinary <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, and reboots the device to show that they survive.</p>
-<p>The chapter uses the settings example. <code>settings_api</code> holds the API in <a aria-describedby="vz-card-file-examples-settings-api-src-lib-rs-363107" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-api-src-lib-rs-363107" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings_api/src/lib.rs"><code>examples/settings_api/src/lib.rs</code></a>, and
-<code>settings</code> the device on a simulated flash in <a aria-describedby="vz-card-file-examples-settings-src-lib-rs-880152" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-src-lib-rs-880152" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/src/lib.rs"><code>examples/settings/src/lib.rs</code></a>. The same API runs on a Nucleo
+<p>The chapter uses the settings example. <code>settings_api</code> holds the API in <a aria-describedby="vz-card-file-examples-settings-api-src-lib-rs-363107" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-api-src-lib-rs-363107" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings_api/src/lib.rs"><code>examples/settings_api/src/lib.rs</code></a>, and
+<code>settings</code> the device on a simulated flash in <a aria-describedby="vz-card-file-examples-settings-src-lib-rs-880152" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-src-lib-rs-880152" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/src/lib.rs"><code>examples/settings/src/lib.rs</code></a>. The same API runs on a Nucleo
 G0B1RE, with the settings in the chip's own flash.</p>
 <h2 id="settings-are-properties">Settings are properties<a class="headerlink" href="#settings-are-properties" title="Permanent link">&para;</a></h2>
 <p>To a host, a setting is a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> like any other. The settings example has two:</p>
@@ -15171,7 +15316,7 @@ nothing.</p>
 </figure>
 
 <h2 id="a-reboot-on-your-pc">A reboot on your PC<a class="headerlink" href="#a-reboot-on-your-pc" title="Permanent link">&para;</a></h2>
-<p>The example program <a aria-describedby="vz-card-file-examples-settings-examples-reboot-rs-56116b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-examples-reboot-rs-56116b" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/examples/reboot.rs"><code>examples/settings/examples/reboot.rs</code></a> boots the device on a simulated flash, changes both
+<p>The example program <a aria-describedby="vz-card-file-examples-settings-examples-reboot-rs-56116b" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-settings-examples-reboot-rs-56116b" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/examples/reboot.rs"><code>examples/settings/examples/reboot.rs</code></a> boots the device on a simulated flash, changes both
 settings from a host, and waits past the <a aria-describedby="vz-card-term-debounce-0e3eb1" class="vz-ref vz-term" data-vz-card="vz-card-term-debounce-0e3eb1" href="/glossary/#term-debounce">debounce</a>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">flash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Flash</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="no">PAGES</span><span class="p">);</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">device</span><span class="p">,</span><span class="w"> </span><span class="n">stop</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">boot</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">flash</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
@@ -15207,27 +15352,29 @@ but what the flash holds:</p>
 <p>The first boot serves the defaults, because the flash is empty. The second boot serves the values the host wrote.
 Power the device off before the debounce is over, and the second boot serves the defaults again.</p>
 <h2 id="on-a-board">On a board<a class="headerlink" href="#on-a-board" title="Permanent link">&para;</a></h2>
-<p>The Nucleo G0B1RE firmware <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a> serves the same API over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>. Its
+<p>The Nucleo G0B1RE firmware <a aria-describedby="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs"><code>examples_mcu/nucleo_g0b1re/src/bin/settings.rs</code></a> serves the same API over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>. Its
 store takes the last four pages of the chip's second flash bank, 8 KiB:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bank2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Flash</span><span class="p">::</span><span class="nf">new_blocking</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="no">FLASH</span><span class="p">).</span><span class="nf">into_blocking_regions</span><span class="p">().</span><span class="n">bank2_region</span><span class="p">;</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="nf">base</span><span class="p">(),</span><span class="w"> </span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="n">size</span><span class="p">);</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="no">PAGE_SIZE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="no">PAGES</span><span class="p">)</span><span class="o">..</span><span class="n">size</span><span class="p">;</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1">// SAFETY: offset 0 of embassy&#39;s bank 2 region is the bank&#39;s absolute base address</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">flash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">EccSafeFlash</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">bank2</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">:</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="nc">Store</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">flash</span><span class="p">,</span><span class="w"> </span><span class="n">range</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;range is page aligned, at least 2 pages&quot;</span><span class="p">);</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">settings</span><span class="p">:</span><span class="w"> </span><span class="nc">Settings</span><span class="o">&lt;</span><span class="nc">UserSettings</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Settings</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">    </span><span class="nc">Key</span><span class="p">::</span><span class="no">USER</span><span class="p">,</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">    </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">        </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">1_000</span><span class="p">,</span>
-</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">        </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">10_000</span><span class="p">,</span>
-</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="p">);</span>
-</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">settings</span>
-</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="w">    </span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">)</span>
-</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
-</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;flash read does not fail&quot;</span><span class="p">);</span>
-</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="fm">info!</span><span class="p">(</span><span class="s">&quot;settings loaded: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">report</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">bank2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Flash</span><span class="p">::</span><span class="nf">new_blocking</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="no">FLASH</span><span class="p">)</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">into_blocking_regions</span><span class="p">()</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="p">.</span><span class="n">bank2_region</span><span class="p">;</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="nf">base</span><span class="p">(),</span><span class="w"> </span><span class="n">bank2</span><span class="p">.</span><span class="mf">0.</span><span class="n">size</span><span class="p">);</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="no">PAGE_SIZE</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="no">PAGES</span><span class="p">)</span><span class="o">..</span><span class="n">size</span><span class="p">;</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="c1">// SAFETY: offset 0 of embassy&#39;s bank 2 region is the bank&#39;s absolute base address</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="kd">let</span><span class="w"> </span><span class="n">flash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">EccSafeFlash</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">bank2</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">:</span><span class="w"> </span><span class="nc">Store</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">    </span><span class="nc">Store</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">flash</span><span class="p">,</span><span class="w"> </span><span class="n">range</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;range is page aligned, at least 2 pages&quot;</span><span class="p">);</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">settings</span><span class="p">:</span><span class="w"> </span><span class="nc">Settings</span><span class="o">&lt;</span><span class="nc">UserSettings</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Settings</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">    </span><span class="nc">Key</span><span class="p">::</span><span class="no">USER</span><span class="p">,</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">    </span><span class="nc">Debounce</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">        </span><span class="n">quiet_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">1_000</span><span class="p">,</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="w">        </span><span class="n">max_ms</span><span class="p">:</span><span class="w"> </span><span class="mi">10_000</span><span class="p">,</span>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="p">);</span>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">settings</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="w">    </span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">store</span><span class="p">)</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="w">    </span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;flash read does not fail&quot;</span><span class="p">);</span>
+</span><span id="__span-10-21"><a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a><span class="fm">info!</span><span class="p">(</span><span class="s">&quot;settings loaded: {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">report</span><span class="p">);</span>
 </span></code></pre></div>
 <p>Everything else is the code of the <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated device</a>: the same group, the same <code>changed_</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>, and the same
 check in the main loop. Flash it with <code>just run nucleo settings</code>, as <a href="../board/">On a real board</a> shows for blinky.
@@ -15243,7 +15390,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
   rules there: add fields at new slots, and never reuse a removed field's slot.</li>
 <li><a href="../transports/">Choosing a transport</a>, the next chapter, starts the chapters on connecting a device.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-api-src-lib-rs-363107" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings_api/src/lib.rs">examples/settings_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the settings example: two properties kept across a reboot by `ww_settings`, see `examples/settings`, and</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-api-src-lib-rs-363107" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings_api/src/lib.rs">examples/settings_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the settings example: two properties kept across a reboot by `ww_settings`, see `examples/settings`, and</span>
 <span class="sd">//! the groups of settings the device keeps: [UserSettings] behind the properties, [FactorySettings] from production.</span>
 <span class="cp">#![no_std]</span>
 
@@ -15259,7 +15406,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
 <span class="c1">// --8&lt;-- [start:api]</span>
 <span class="sd">/// Two user settings kept across a reboot by `ww_settings` (see `examples/settings` and the book&#39;s chapter</span>
 <span class="sd">/// &quot;Settings that survive a reboot&quot;): written once changed and left alone for a debounce window, not on every write.</span>
-</code></pre></div></div><div class="vz-card-more">48 more lines in the source</div><div class="vz-card-where">examples/settings_api/src/lib.rs:1-64</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-src-lib-rs-880152" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/src/lib.rs">examples/settings/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Two settings kept across a reboot by `ww_settings`, on a simulated flash, over the real client/server codepath</span>
+</code></pre></div></div><div class="vz-card-more">48 more lines in the source</div><div class="vz-card-where">examples/settings_api/src/lib.rs:1-64</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-src-lib-rs-880152" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/src/lib.rs">examples/settings/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Two settings kept across a reboot by `ww_settings`, on a simulated flash, over the real client/server codepath</span>
 <span class="sd">//! (the book&#39;s chapter &quot;Settings that survive a reboot&quot;): [Device] holds `meter_window` / `led_on_at_boot` as plain</span>
 <span class="sd">//! fields, written directly by the generated `value_on_changed` property setters; `changed_&lt;name&gt;` tells</span>
 <span class="sd">//! [struct@Settings] about the change, and [serve]&#39;s periodic tick writes it once the [Debounce] is over. The example</span>
@@ -15275,7 +15422,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">WireWeaverAsyncApiBackend</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">ww_version</span><span class="p">::</span><span class="n">FullVersion</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">209 more lines in the source</div><div class="vz-card-where">examples/settings/src/lib.rs:1-225</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-settings-group-b79b20" role="tooltip"><strong>settings group</strong>: A struct of settings a device keeps together in flash as one record, made with <code>#[derive(ww_settings::Settings)]</code>: a slot and a default per field.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-property-model-fe6a97" role="tooltip"><strong>property model</strong>: How a server serves a property, chosen in <code>ww_codegen!</code>: <code>get_set</code> calls a read and a write handler, <code>value_on_changed</code> keeps a plain field.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-examples-reboot-rs-56116b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/examples/reboot.rs">examples/settings/examples/reboot.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Two settings across a reboot, on a simulated flash: the device boots on its defaults, a host changes both</span>
+</code></pre></div></div><div class="vz-card-more">210 more lines in the source</div><div class="vz-card-where">examples/settings/src/lib.rs:1-226</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-settings-group-b79b20" role="tooltip"><strong>settings group</strong>: A struct of settings a device keeps together in flash as one record, made with <code>#[derive(ww_settings::Settings)]</code>: a slot and a default per field.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-simulated-device-341056" role="tooltip"><strong>simulated device</strong>: A device's code running on a PC with stand-ins for its hardware, served over WebSocket, so that hosts and tests use it as they would a board.</div><div class="vz-card vz-card-term" id="vz-card-term-property-model-fe6a97" role="tooltip"><strong>property model</strong>: How a server serves a property, chosen in <code>ww_codegen!</code>: <code>get_set</code> calls a read and a write handler, <code>value_on_changed</code> keeps a plain field.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-debounce-0e3eb1" role="tooltip"><strong>debounce</strong>: How long <code>ww_settings</code> waits before it writes a changed group: until it was left alone for <code>quiet_ms</code>, at most <code>max_ms</code> after the first change.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-settings-examples-reboot-rs-56116b" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/examples/reboot.rs">examples/settings/examples/reboot.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Two settings across a reboot, on a simulated flash: the device boots on its defaults, a host changes both</span>
 <span class="sd">//! settings, the device writes them to flash once they settle, and after a reboot from the same flash it serves the</span>
 <span class="sd">//! new values.</span>
 <span class="sd">//!</span>
@@ -15291,7 +15438,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
 <span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">task</span><span class="p">::</span><span class="n">JoinHandle</span><span class="p">;</span>
 
 <span class="sd">/// Where the device serves, in this process.</span>
-</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/settings/examples/reboot.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples/settings/examples/reboot.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
+</code></pre></div></div><div class="vz-card-more">67 more lines in the source</div><div class="vz-card-where">examples/settings/examples/reboot.rs:1-83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples/settings/examples/reboot.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-nucleo-g0b1re-src-bin-settings-98e9f7" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">examples_mcu/nucleo_g0b1re/src/bin/settings.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! `settings_api::SettingsDemo` over RTT (next to defmt logging on another RTT channel, same layout as</span>
 <span class="sd">//! `ww_rtt.rs`), `meter_window` / `led_on_at_boot` kept in the last 4 pages of bank 2 (`memory.x`) through</span>
 <span class="sd">//! `ww_settings`. `led_on_at_boot` also drives the board&#39;s user LED live, so a change is visible without a</span>
 <span class="sd">//! reboot.</span>
@@ -15307,7 +15454,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
 <span class="cp">#![feature(impl_trait_in_assoc_type)]</span>
 
 <span class="k">use</span><span class="w"> </span><span class="n">cortex_m_rt</span><span class="p">::</span><span class="n">exception</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">230 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-246</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/87c507708a44773ed9b7a06341c3ac39ef79c696/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div></div>
+</code></pre></div></div><div class="vz-card-more">234 more lines in the source</div><div class="vz-card-where">examples_mcu/nucleo_g0b1re/src/bin/settings.rs:1-250</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c04786e13165e15b6838026b62761b03d432aea0/examples_mcu/nucleo_g0b1re/src/bin/settings.rs">File on GitHub</a></div></div></div>
 
 
 
@@ -15400,7 +15547,7 @@ flash</a> explains why, and how the driver turns such a word into one the store 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

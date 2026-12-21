@@ -202,6 +202,9 @@
         <loc>https://ww.vhrd.tech/advanced/settings_writes/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/staged/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/stream_compression/</loc>
       </url>
       <url>
@@ -227,6 +230,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/arrays/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/api/chorus/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/api/claims/</loc>
@@ -572,6 +578,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/nomicon/flash_reply_paths/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/nomicon/framer_can/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/nomicon/framer_checksum/</loc>
@@ -1105,6 +1114,9 @@
         <loc>https://ww.vhrd.tech/transport/byte_streams/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/can/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/keep_trying/</loc>
       </url>
       <url>
@@ -1112,6 +1124,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/rtt/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/transport/simulated_can/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/udp/</loc>

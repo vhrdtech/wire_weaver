@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../multi_requests/">
+        <link rel="prev" href="../../advanced/staged/">
       
       
         <link rel="next" href="../claims/">
@@ -4205,6 +4205,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4618,6 +4622,60 @@
     
   
   Multi requests
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/staged/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Staged and timed writes
 
     
   </span>
@@ -8175,6 +8233,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -8372,6 +8434,60 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/simulated_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Simulated CAN bus
 
     
   </span>
@@ -11560,6 +11676,8 @@
       
         
       
+        
+      
     
     
     
@@ -11754,6 +11872,33 @@
     
   
   The frame prefix
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nomicon/framer_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The framer on CAN
 
     
   </span>
@@ -14930,6 +15075,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -14981,7 +15130,7 @@
 <h1 id="effects-and-the-api-model">Effects and the API model<a class="headerlink" href="#effects-and-the-api-model" title="Permanent link">&para;</a></h1>
 <p>An <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effect</a> says what using a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, a writable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> does. A <abbr title="graphical user interface">GUI</abbr> uses it to know which buttons it may press freely. An agent or a script uses it to know what to confirm first, and the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> to know which calls only read. <a href="../../basic/effects/">What a call does</a> introduces effects on the bench supply; this page is the reference.</p>
 <p><a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">Effects</a>, <a href="../claims/">claims, pins and labels</a> and <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a> (<a href="../tracks/">Tracks</a>) are typed attributes next to the items. The macros check them when they load the API, so a typo is a compile error of the <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. The device carries them in its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data as data, not as doc text, so the hub, <code>ww</code> and GUIs read them without parsing prose.</p>
-<p>Nothing changes on the device: the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> code stays the same. Adding, changing or removing any of these attributes is wire compatible. Only the introspection data and with it the API hash change, as for a doc comment. <code>ww api check</code> reports them as compatible changes.</p>
+<p>Nothing changes on the device: the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> code stays the same. Adding, changing or removing any of these attributes is wire compatible. Only the introspection data and with it the API hash change, as for a doc comment. <code>ww api check</code> reports them as compatible changes. <code>#[staged]</code>, also stored there, is the exception: it changes when a write takes effect, so the server and the client change with it (<a href="../../advanced/staged/">Staged and timed writes</a>).</p>
 <h2 id="effect-what-an-item-does"><code>#[effect(..)]</code>: what an item does<a class="headerlink" href="#effect-what-an-item-does" title="Permanent link">&para;</a></h2>
 <p>Every <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>, writable <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> and <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> says what using it does. It names one or more <a aria-describedby="vz-card-term-effect-48d8e2" class="vz-ref vz-term" data-vz-card="vz-card-term-effect-48d8e2" href="/glossary/#term-effect">effects</a>, on the item or on its trait:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#[ww_trait]</span>
@@ -15112,6 +15261,8 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
 <ul>
 <li><code>ApiItemOwned::claim_mode(&amp;bundle)</code> answers how a <code>ww_impl!</code> can be claimed: its own <code>#[claim]</code>, else its trait's.</li>
 <li><code>ApiItemOwned::label(index)</code> gives its <a aria-describedby="vz-card-term-label-bbd71d" class="vz-ref vz-term" data-vz-card="vz-card-term-label-bbd71d" href="/glossary/#term-label">label</a>, and <code>ApiItemOwned::effects()</code> its effects.</li>
+<li><code>staged: bool</code> marks a <code>#[staged]</code> property, whose write waits for a commit
+  (<a href="../../advanced/staged/">Staged and timed writes</a>). Unlike the attributes above, a client must know it.</li>
 <li><code>Track</code> is a <code>TrackLayout</code>, the <code>dims</code> names and <code>flags</code>. The codegen stores on each <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> its own or its
   trait's, and nothing on a stream without either (model format 0.6.0).</li>
 </ul>
@@ -15162,7 +15313,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../multi_requests/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Multi requests">
+          <a href="../../advanced/staged/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Staged and timed writes">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -15172,7 +15323,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
                 Previous
               </span>
               <div class="md-ellipsis">
-                Multi requests
+                Staged and timed writes
               </div>
             </div>
           </a>
@@ -15211,7 +15362,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797795644">wire_weaver 0.12.0 · 87c5077 · built 2026-12-20 19:40 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

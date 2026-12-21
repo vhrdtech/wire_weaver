@@ -159,4 +159,4 @@ Run it, from the repository root:
 cargo run -p link_tour --example link_tour
 ```
 
-Used in: [The link layer](../advanced/link_layer.md), [Link sessions](../advanced/link_sessions.md), [The framer](../advanced/framer.md), [The framer's head](../nomicon/framer_head.md), [Small messages in one frame](../nomicon/framer_small.md), [A split message](../nomicon/framer_split.md), [Checksum and tail](../nomicon/framer_checksum.md), [The frame prefix](../nomicon/framer_prefix.md).
+Used in: [CAN](../transport/can.md), [The link layer](../advanced/link_layer.md), [Link sessions](../advanced/link_sessions.md), [The framer](../advanced/framer.md), [The framer's head](../nomicon/framer_head.md), [Small messages in one frame](../nomicon/framer_small.md), [A split message](../nomicon/framer_split.md), [Checksum and tail](../nomicon/framer_checksum.md), [The frame prefix](../nomicon/framer_prefix.md), [The framer on CAN](../nomicon/framer_can.md).

@@ -1882,12 +1882,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   could be a float. A node compares it with its clock as it is, and it is the type of API-66's `RequestKind::At`.
   Conformance case `chorus.at`; the nodes are CBUS-3.
 - ✅ **EVO-108 Lookups by signature read each snapshot once** · `v0.5.x` — `Resolver::by_signature` remembers what
-  it found, a miss until `forget_misses`, and keeps a definition found in a snapshot in the definition cache, so the
-  next process reads no snapshot for it. A lookup through every source parses each distinct file once: Cargo's
-  checkouts hold the same snapshot many times. A superseded miss is forgotten by `forget_misses` too. Decoding a
-  b200 device's API: 56 ms to 10 ms in a process that decoded it before, 111 ms to 71 ms in the next one (alma-2tv,
-  warm page cache). Tests `ww_snapshots` `identical_snapshots_in_checkouts_are_parsed_once`,
-  `a_definition_found_by_signature_is_kept`, `a_missed_definition_is_found_once_saved`.
+  it found for the process and keeps it in the definition cache, so the next process reads no snapshot for it. A
+  miss lasts one `inline_skipped` run: a device that connects again finds a snapshot saved meanwhile, and the
+  places of one API that name the definition cost one search. `Resolver::superseded` remembers hits only. A lookup
+  through every source parses each distinct file once: Cargo's checkouts hold the same snapshot many times. Decoding
+  a b200 device's API in the next process: 111 ms to 71 ms (alma-2tv, warm page cache). Tests `ww_snapshots`
+  `identical_snapshots_in_checkouts_are_parsed_once`, `a_definition_found_by_signature_is_kept`,
+  `a_missed_definition_is_found_once_saved`, `a_missed_definition_is_looked_for_once_per_run`.
 - ✅ **EVO-109 No `CARGO_HOME` scan for path crates** · `v0.5.x` — `Resolver::with_path_crates` names crates the
   caller has from a path: no lookup of them, also through a fallback, scans `CARGO_HOME`'s checkouts, whose crates of
   that name belong to other projects. The evolution checker names its walked crates outside `CARGO_HOME`

@@ -5,13 +5,13 @@
 ### Features
 
 - `Resolver::with_path_crates` and `cargo::path_crates`: lookups of path crates never scan `CARGO_HOME` (EVO-109).
-- `Resolver::by_signature` remembers its answers and keeps definitions it finds in the definition cache (EVO-108).
+- `Resolver::by_signature` remembers found definitions and keeps them in the definition cache; misses last one `inline_skipped` run (EVO-108).
 - A lookup through every source parses each distinct snapshot file once (EVO-108).
 - Feature `test-support`: `Resolver::with_gate` holds lookups at a `gate::Gate`, naming the threads that came (SRV-106).
 
 ### Fixes
 
-- `Resolver::forget_misses` forgets superseded definitions looked for in vain too (EVO-108).
+- `Resolver::superseded` looks for a missed definition again, so one saved later is found (EVO-108).
 
 ### Breaking
 

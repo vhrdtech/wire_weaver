@@ -11,6 +11,7 @@ use crate::set::Set;
 use anyhow::Result;
 use elsa::sync::FrozenMap;
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -107,6 +108,10 @@ pub struct CargoScan {
 /// Lookup key of a definition by signature: kind, crate version, name, reference.
 type DefinitionKey = (Kind, FullVersionOwned, String, Vec<u8>);
 
+/// Definitions one run of lookups ([Resolver::inline_skipped]) looked for in vain: a type a device's API names in
+/// several places is looked for once per run, and the next run finds a snapshot saved meanwhile.
+type Misses = RefCell<HashSet<DefinitionKey>>;
+
 /// The SHA-256 of every snapshot file one lookup read.
 type Seen = HashSet<[u8; 32]>;
 
@@ -127,13 +132,14 @@ pub struct Resolver {
     cache_root: Option<PathBuf>,
     definitions: Option<PathBuf>,
     memo: FrozenMap<FullVersionOwned, Box<ApiBundleOwned>>,
-    /// Superseded definitions found by [Self::superseded].
+    /// Superseded definitions found by [Self::superseded]; a miss is looked for again.
     superseded: FrozenMap<DefinitionKey, Box<ApiBundleOwned>>,
-    /// What [Self::superseded] looked for in vain, until [Self::forget_misses].
-    superseded_misses: Mutex<HashSet<DefinitionKey>>,
-    /// What [Self::by_signature] found, a miss until [Self::forget_misses]: a type a device's API names in several
-    /// places is looked up once, and a miss reads the same snapshots of every source again.
-    by_signature: Mutex<HashMap<DefinitionKey, Option<ApiBundleOwned>>>,
+    /// Definitions found by [Self::by_signature], so a device that connects again reads no snapshot for them; a miss
+    /// is looked for again in the next run ([Misses]).
+    by_signature: Mutex<HashMap<DefinitionKey, ApiBundleOwned>>,
+    /// Searches of [Self::find_by_signature], for tests.
+    #[cfg(test)]
+    searches: AtomicUsize,
     /// Device bundles found by [Self::device_bundle], by hash; a miss is looked for again.
     bundles: FrozenMap<bundles::Hash, Box<DeviceBundle>>,
     origins: Mutex<HashMap<FullVersionOwned, Origin>>,
@@ -174,8 +180,9 @@ impl Resolver {
             definitions: None,
             memo: FrozenMap::new(),
             superseded: FrozenMap::new(),
-            superseded_misses: Mutex::new(HashSet::new()),
             by_signature: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            searches: AtomicUsize::new(0),
             bundles: FrozenMap::new(),
             origins: Mutex::new(HashMap::new()),
             missing: Mutex::new(HashSet::new()),
@@ -593,14 +600,10 @@ impl Resolver {
         self.files_read.locked().insert(path);
     }
 
-    /// Forgets which versions and definitions had no snapshot, so the next lookup tries the sources again (a set was
-    /// embedded, a file arrived).
+    /// Forgets which versions had no snapshot, so the next lookup tries the sources again (a set was embedded, a file
+    /// arrived). A definition looked up by signature is looked for again anyway.
     pub fn forget_misses(&self) {
         self.missing.locked().clear();
-        self.superseded_misses.locked().clear();
-        self.by_signature
-            .locked()
-            .retain(|_, found| found.is_some());
         self.cargo_dirs.locked().clear();
         self.fetched.locked().clear();
         self.read_errors.locked().clear();
@@ -820,9 +823,22 @@ impl Resolver {
     /// The canonical bundle of the `kind` named `name` of `version` that `reference` (a `Skipped*` location's
     /// signature bytes) names, when the snapshot found has the definition under another signature: each source's
     /// `superseded/` (EVO-68), the definition cache, then the same version's snapshot in the other sources. `Ok(None)`
-    /// when no source has it; a damaged file is named in the log and skipped.
+    /// when no source has it; a damaged file is named in the log and skipped. A definition found is remembered for the
+    /// process, a miss is looked for again.
     pub fn by_signature(
         &self,
+        kind: Kind,
+        version: &FullVersionOwned,
+        name: &str,
+        reference: &[u8],
+    ) -> Result<Option<ApiBundleOwned>> {
+        self.by_signature_in(&Misses::default(), kind, version, name, reference)
+    }
+
+    /// [Self::by_signature] in a run that remembers its misses in `misses`.
+    fn by_signature_in(
+        &self,
+        misses: &Misses,
         kind: Kind,
         version: &FullVersionOwned,
         name: &str,
@@ -839,10 +855,20 @@ impl Resolver {
         }
         let key = (kind, version.clone(), name.to_owned(), reference.to_vec());
         if let Some(found) = self.by_signature.locked().get(&key) {
-            return Ok(found.clone());
+            return Ok(Some(found.clone()));
+        }
+        if misses.borrow().contains(&key) {
+            return Ok(None);
         }
         let found = self.find_by_signature(kind, version, name, reference)?;
-        self.by_signature.locked().insert(key, found.clone());
+        match &found {
+            Some(found) => {
+                self.by_signature.locked().insert(key, found.clone());
+            }
+            None => {
+                misses.borrow_mut().insert(key);
+            }
+        }
         Ok(found)
     }
 
@@ -855,6 +881,8 @@ impl Resolver {
         name: &str,
         reference: &[u8],
     ) -> Result<Option<ApiBundleOwned>> {
+        #[cfg(test)]
+        self.searches.fetch_add(1, Ordering::Relaxed);
         let reach = self.reach(version, Reach::Unlocked);
         if let Some(found) = self.superseded_within(kind, version, name, reference, reach) {
             return Ok(Some(found.clone()));
@@ -890,7 +918,7 @@ impl Resolver {
     }
 
     /// A superseded definition (EVO-68) of `version` that `reference` names, from the first source that keeps one;
-    /// looked up once per key, a miss remembered until [Self::forget_misses].
+    /// remembered for the process once found, a miss is looked for again.
     pub fn superseded(
         &self,
         kind: Kind,
@@ -901,7 +929,7 @@ impl Resolver {
         self.superseded_within(kind, version, name, reference, Reach::Unlocked)
     }
 
-    /// [Self::superseded] going no further than `asked`; a miss is remembered as [Self::snapshot_within] does.
+    /// [Self::superseded] going no further than `asked`.
     fn superseded_within(
         &self,
         kind: Kind,
@@ -916,20 +944,12 @@ impl Resolver {
         }
         if !file::is_plain_crate_name(&version.crate_id)
             || !definition_cache::is_plain_definition_name(name)
-            || self.superseded_misses.locked().contains(&key)
         {
             return None;
         }
         let reach = self.reach(version, asked);
-        match self.find_superseded(kind, version, name, reference, reach) {
-            Some(found) => Some(self.superseded.insert(key, Box::new(found))),
-            None => {
-                if asked == Reach::Unlocked {
-                    self.superseded_misses.locked().insert(key);
-                }
-                None
-            }
-        }
+        let found = self.find_superseded(kind, version, name, reference, reach)?;
+        Some(self.superseded.insert(key, Box::new(found)))
     }
 
     fn find_superseded(
@@ -1014,15 +1034,17 @@ impl Resolver {
     }
 
     /// Puts the skipped definitions of `bundle` back from the snapshots this resolver finds, and by signature where a
-    /// snapshot has a definition under another one ([ww_self::inline::inline_skipped_by_signature]).
+    /// snapshot has a definition under another one ([ww_self::inline::inline_skipped_by_signature]). One run: a
+    /// definition looked for in vain is not looked for again in it.
     pub fn inline_skipped(&self, bundle: &mut ApiBundleOwned) -> Inlined {
         self.pass_gate();
         self.inline_runs.fetch_add(1, Ordering::Relaxed);
+        let misses = Misses::default();
         inline::inline_skipped_by_signature(
             bundle,
             &|v| self.snapshot(v),
             Some(&|kind, version, name, reference| {
-                self.by_signature(kind, version, name, reference)
+                self.by_signature_in(&misses, kind, version, name, reference)
             }),
         )
     }
@@ -1629,8 +1651,8 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
-    /// A definition looked for in vain is not looked for again in the process until [Resolver::forget_misses], and
-    /// no process remembers the miss: a snapshot or superseded definition saved after it is found.
+    /// A definition looked for in vain is found by the same resolver once its snapshot or superseded definition is
+    /// saved: a device that connects again to a long-running program finds it.
     #[test]
     fn a_missed_definition_is_found_once_saved() {
         let root = scratch("by_signature_miss");
@@ -1640,39 +1662,63 @@ mod tests {
         let other = dep_with("other");
         let (version, reference) = (other.ext_crates[0].clone(), reference_to_dep(&other));
         let resolver = Resolver::new()
-            .with_definitions(definitions.clone())
+            .with_definitions(definitions)
             .with_dir(dir.clone());
-        let lookup = |resolver: &Resolver| {
+        let lookup = || {
             resolver
                 .by_signature(Kind::Type, &version, "Dep", &reference)
                 .unwrap()
                 .is_some()
         };
-        assert!(!lookup(&resolver), "nothing saved yet");
+        assert!(!lookup(), "nothing saved yet");
         write_snapshot(&root.join("dep"), &other);
-        assert!(!lookup(&resolver), "the miss is remembered in the process");
-        let next = Resolver::new()
-            .with_definitions(definitions.clone())
-            .with_dir(dir.clone());
-        assert!(lookup(&next), "the next process finds the saved snapshot");
-        resolver.forget_misses();
-        assert!(lookup(&resolver), "found once the misses are forgotten");
+        assert!(lookup(), "found once the snapshot is saved");
 
         let superseded = dep_with("superseded");
         let reference = reference_to_dep(&superseded);
-        let found = |resolver: &Resolver| {
+        let found = || {
             resolver
                 .superseded(Kind::Type, &version, "Dep", &reference)
                 .is_some()
         };
-        assert!(!found(&resolver));
+        assert!(!found());
         let bytes =
             signature::canonical_type_bytes(&superseded, 0, &signature::no_resolve).unwrap();
         definition_cache::store(&dir.superseded_dir(), Kind::Type, &version, "Dep", &bytes)
             .unwrap();
-        assert!(!found(&resolver), "the miss is remembered in the process");
-        resolver.forget_misses();
-        assert!(found(&resolver), "found once the misses are forgotten");
+        assert!(found(), "found once the superseded definition is saved");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// One run of [Resolver::inline_skipped] looks for a missing definition its bundle names twice once; the next run
+    /// looks again.
+    #[test]
+    fn a_missed_definition_is_looked_for_once_per_run() {
+        let root = scratch("by_signature_run");
+        let dir = Dir::of_crate(&root.join("dep"));
+        fs::create_dir_all(dir.path()).unwrap();
+        let (built_with, saved) = (dep_with("built_with"), dep_with("saved"));
+        write_snapshot(&root.join("dep"), &saved);
+        let (_, mut device) = mid_and_device(&built_with);
+        let skipped = TypeLocationOwned::SkippedFullVersion {
+            crate_idx: 1.into(),
+            type_name: "Dep".to_owned(),
+            signature: signature::type_signatures(&built_with, 0, &signature::no_resolve)
+                .unwrap()
+                .reference(true),
+        };
+        device.ext_crates[1] = built_with.ext_crates[0].clone();
+        device.types = vec![
+            struct_of("A", "dep", TypeOwned::OutOfLine { type_idx: 1.into() }),
+            skipped.clone(),
+            struct_of("B", "dep", TypeOwned::OutOfLine { type_idx: 3.into() }),
+            skipped,
+        ];
+        let resolver = Resolver::new().with_dir(dir);
+        resolver.inline_skipped(&mut device.clone());
+        assert_eq!(resolver.searches.load(Ordering::Relaxed), 1);
+        resolver.inline_skipped(&mut device);
+        assert_eq!(resolver.searches.load(Ordering::Relaxed), 2);
         fs::remove_dir_all(&root).unwrap();
     }
 

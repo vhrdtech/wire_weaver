@@ -49,6 +49,7 @@
 
 ### Fixes
 
+- The checker never scans `CARGO_HOME` for crates it walked from a path (EVO-109).
 - Unit tests resolve through the workspace lock, not a host-wide `CARGO_HOME` scan: several seconds faster each (TEST-44).
 - A generic dependency type named by a superseded signature is compared by its kept definition, not refused as unknown (EVO-68).
 - A snapshot's definition over a dependency refreshed in place keeps its signature: no false wire break (EVO-68).

@@ -1188,10 +1188,18 @@ fn design_line_warnings(crate_path: &Path, bundle: &ApiBundleOwned) -> Result<Ve
 /// [compare_recorded], those of the source a side was loaded from.
 /// The resolver a check compares with: the walked crates' own `api_snapshots/` (`crate_dirs`,
 /// `SourceNotes::crate_dirs`) first, then what this machine has ([Resolver::local], never the network) for a frozen snapshot
-/// that names a crate the walk didn't reach; never the network.
+/// that names a crate the walk didn't reach; never the network. A walked crate from a path is not looked for in other
+/// projects' checkouts ([Resolver::with_path_crates]).
 pub(crate) fn resolver_for<P: AsRef<Path>>(crate_dirs: impl IntoIterator<Item = P>) -> Resolver {
+    let crate_dirs: Vec<P> = crate_dirs.into_iter().collect();
+    // without a CARGO_HOME no lookup scans one: every walked crate counts as a path crate
+    let cargo_home = ww_snapshots::cargo::default_cargo_home().ok();
     Resolver::new()
-        .with_crate_dirs(crate_dirs)
+        .with_crate_dirs(&crate_dirs)
+        .with_path_crates(ww_snapshots::cargo::path_crates(
+            &crate_dirs,
+            cargo_home.as_deref(),
+        ))
         .with_fallback(Resolver::local())
 }
 

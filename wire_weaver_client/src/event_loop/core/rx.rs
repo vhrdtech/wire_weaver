@@ -519,6 +519,11 @@ impl RxCore {
             }
             Message::Ping | Message::Nop => {}
             Message::Hello(hello) => {
+                // the same token: the device answers one of the hellos resent while it was slow
+                if self.token_seen && hello.token == self.token && hello.role == Role::Device {
+                    debug!("dropping the answer to a resent hello in {:?}", self.phase);
+                    return Ok(None);
+                }
                 if self.phase != Phase::LinkSetup || self.token_seen || hello.role != Role::Device {
                     warn!("unexpected hello in {:?}, ignoring: {hello:?}", self.phase);
                     return Ok(None);
@@ -540,6 +545,13 @@ impl RxCore {
                 self.token_seen = true;
             }
             Message::DeviceInfo(info) => {
+                if self.info_seen && info.token == self.token {
+                    debug!(
+                        "dropping DeviceInfo answering a resent hello in {:?}",
+                        self.phase
+                    );
+                    return Ok(None);
+                }
                 if self.phase != Phase::LinkSetup || !self.token_seen || self.info_seen {
                     warn!("unexpected DeviceInfo in {:?}, ignoring", self.phase);
                     return Ok(None);

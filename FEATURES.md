@@ -501,6 +501,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   claimable. A claim belongs to the client instance (CLT-41) and drops with its last connection or at its ttl. Pointers:
   `docs/api/claims.md`, `docs/advanced/hub_claims.md#hub-claims-and-device-claims`, `tests/hub` (`claim*`), `ww_hub`
   (`claims`), `tests/traits` (`meta_in_introspection`). Later attributes: API-58 (effects), API-57.
+- ✅ **SRV-106 Hub decodes a device's API off its thread** · `v0.5.x` — The hub decodes a device's introspection data
+  (snapshot reads, a scan of `CARGO_HOME`) on a blocking thread, once per device, for claims and clock steering. Its
+  other devices and clients go on meanwhile; a claimed device's requests wait for the decode in their order. Pointers:
+  `ww_hub` (`device::State::api`), `tests/hub` (`stall::decode_never_stops_the_hub`), `ww_snapshots` (`gate`).
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC
@@ -1141,6 +1145,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
   [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- 📋 **CLT-105 `connect_keep_trying()` without a wait on its caller's thread** — It makes the client at once, so it
+  waits for the client's own API (a learned record or snapshots) on the caller's thread: a tokio worker when called
+  from a task. Done means the client starts with the API pending and learns it on the blocking pool, as `connect()`
+  does (CLT-104).
 - 📋 **CLT-91 Property write errors by path from a client** — A `Commander` by path answers a property's write
   error (the wire's `UserBytes`) as `ErrorKind::Internal`, without its bytes, where `PlantByPath` answers
   `Result<(), E>`. Done looks like the client's raw write answering the same `Result<(), E>` bytes, built from the
@@ -1347,6 +1355,15 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
   their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
   the first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
+- ✅ **CLT-104 Connect reads snapshots off the runtime's threads** · `v0.5.x` — `connect()`, a reconnect and a mount
+  view check the config, load the client's API, the device's cached introspection data and learned records, and put
+  back what a device left out on tokio's blocking pool. Other tasks of the runtime, a current-thread one included, go
+  on while snapshots load. Pointers: `wire_weaver_client` (`blocking::off_runtime`), `tests/hub`
+  (`stall::connect_of_*`). `connect_keep_trying()` still waits on its caller's thread (CLT-105).
+- ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
+  answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
+  setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.
+  Pointers: `wire_weaver_client` (`Command::Device`, `event_loop::core::tests::a_slow_device_*`).
 - ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`,
   which learns the mounted API through the slot, follows its backends as they come and go (CLT-81 per mount) and
   resumes its streams after a gap. Generated clients, the dynamic client, `ww observe` and `ww stream` reach into
@@ -1864,6 +1881,20 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   release has a Chorus node: its time was a `ww_si::Second`, which names a prefix and a number type on the wire and
   could be a float. A node compares it with its clock as it is, and it is the type of API-66's `RequestKind::At`.
   Conformance case `chorus.at`; the nodes are CBUS-3.
+- ✅ **EVO-108 Lookups by signature read each snapshot once** · `v0.5.x` — `Resolver::by_signature` remembers what
+  it found for the process and keeps it in the definition cache, so the next process reads no snapshot for it. A
+  miss lasts one `inline_skipped` run: a device that connects again finds a snapshot saved meanwhile, and the
+  places of one API that name the definition cost one search. `Resolver::superseded` remembers hits only. A lookup
+  through every source parses each distinct file once: Cargo's checkouts hold the same snapshot many times. Decoding
+  a b200 device's API in the next process: 111 ms to 71 ms (alma-2tv, warm page cache). Tests `ww_snapshots`
+  `identical_snapshots_in_checkouts_are_parsed_once`, `a_definition_found_by_signature_is_kept`,
+  `a_missed_definition_is_found_once_saved`, `a_missed_definition_is_looked_for_once_per_run`.
+- ✅ **EVO-109 No `CARGO_HOME` scan for path crates** · `v0.5.x` — `Resolver::with_path_crates` names crates the
+  caller has from a path: no lookup of them, also through a fallback, scans `CARGO_HOME`'s checkouts, whose crates of
+  that name belong to other projects. The evolution checker names its walked crates outside `CARGO_HOME`
+  (`ww_snapshots::cargo::path_crates`); a miss of a narrowed lookup is not remembered by the fallback. Test
+  `shared_dependency_type_is_named_once_for_every_item_it_reaches`: 3.0 s to 0.05 s. Tests `ww_snapshots`
+  `a_path_crate_is_not_looked_for_in_other_projects_checkouts`, `path_crates_are_the_crates_outside_cargo_home`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

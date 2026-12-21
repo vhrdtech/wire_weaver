@@ -61,6 +61,9 @@ pub enum Command {
     /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
     /// path, its common error carries it.
     DetailRenderers(Arc<crate::detail::DetailRenderers>),
+    /// The device the next [Command::Connect] reaches, as the log lines of its link setup name it. Sent before it on
+    /// every connect; without it they name no device.
+    Device(Box<str>),
     /// Whether the link goes through the ww hub, for [Commander::connection_state](crate::Commander::connection_state):
     /// sent before [Command::Connect] on every connect of a connection with a keeper. The event loop sets it when a
     /// live handover moves the link to the hub or back (CLT-44, CLT-97).
@@ -256,6 +259,7 @@ impl Command {
             | Command::Adopt { .. }
             | Command::GlobalPaths(_)
             | Command::DetailRenderers(_)
+            | Command::Device(_)
             | Command::Route(_)
             | Command::MoveToHub { .. }
             | Command::StopAttempt

@@ -17,6 +17,7 @@
 //! lookup can't do. One [GlobalPaths] per connection; a reconnect onto another revision of the device's API (CLT-81)
 //! forgets the API and the paths found in it.
 
+use crate::blocking::off_runtime;
 use crate::client::introspect::ApiOf;
 use crate::config::IntrospectBundle;
 use crate::event_loop::command::{Command, StreamOpenHook};
@@ -181,13 +182,17 @@ impl GlobalPaths {
                 let Some((sent, size)) = sent else {
                     return Ok::<_, Error>(None);
                 };
-                let bundle = IntrospectBundle::from_sent(
-                    sent,
-                    api_hash,
-                    size,
-                    self.resolver,
-                    ApiOf::Device { client: None },
-                )
+                let resolver = self.resolver;
+                let bundle = off_runtime(move || {
+                    IntrospectBundle::from_sent(
+                        sent,
+                        api_hash,
+                        size,
+                        resolver,
+                        ApiOf::Device { client: None },
+                    )
+                })
+                .await
                 .map_err(|e| Error::Other(format!("{e:#}")))?;
                 Ok(Some(bundle.api_bundle))
             })
@@ -207,7 +212,9 @@ impl GlobalPaths {
     pub(crate) fn resend_absolute(self: Arc<Self>, retry: AbsoluteRetry) {
         tokio::spawn(async move {
             self.api().await;
-            match self.absolute_request(&retry.bytes) {
+            // finding the trait may read snapshots
+            let (paths, bytes) = (self.clone(), retry.bytes.clone());
+            match off_runtime(move || paths.absolute_request(&bytes)).await {
                 Some(bytes) => {
                     let transport = {
                         let link = self.link.lock().unwrap_or_else(|e| e.into_inner());

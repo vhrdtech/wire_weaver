@@ -43,6 +43,8 @@
 
 ### Fixes
 
+- Resent hellos and their answers log at debug level; one warning names a device a second late (CLT-106).
+- `connect()`, reconnects, `MountSlot::view_for` and global trait paths read snapshots on the blocking pool, not the runtime's threads (CLT-104).
 - `ApiCompat`'s tests resolve through the workspace lock, not a host-wide `CARGO_HOME` scan: seconds faster (TEST-44).
 - A hub link lost right after `connect()` is reconnected, also when the keeper sees the loop's exit first (CLT-40).
 - The host drops Data1 and Data2 messages with a rate-limited warning instead of feeding them to the `ww_client_server` dispatcher.

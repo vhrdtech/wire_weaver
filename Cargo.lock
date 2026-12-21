@@ -2352,6 +2352,7 @@ dependencies = [
  "hub_api",
  "tests_common",
  "tokio",
+ "tracing",
  "tracing-subscriber",
  "wire_weaver",
  "wire_weaver_client",
@@ -2362,6 +2363,7 @@ dependencies = [
  "ww_hub_api",
  "ww_local_socket",
  "ww_si",
+ "ww_snapshots",
  "ww_tap",
  "ww_timebase",
 ]
@@ -6141,6 +6143,7 @@ dependencies = [
  "tokio-tungstenite",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "trybuild",
  "windows-sys 0.61.2",
  "wire_weaver",

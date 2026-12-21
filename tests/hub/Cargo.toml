@@ -13,6 +13,7 @@ description = "Device tunnels through the ww hub (SRV-29): several clients of on
 hub_api.workspace = true
 tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
+tracing.workspace = true
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "local_socket", "usb"] }
@@ -23,6 +24,7 @@ ww_hub.workspace = true
 ww_hub_api = { workspace = true, features = ["std"] }
 ww_local_socket.workspace = true
 ww_si = { workspace = true, features = ["std", "time"] }
+ww_snapshots = { workspace = true, features = ["test-support"] }
 ww_tap.workspace = true
 ww_timebase = { workspace = true, features = ["std"] }
 

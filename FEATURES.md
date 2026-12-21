@@ -1677,7 +1677,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   global trait id to the base path in the node's own tree. `ww_chorus::Node`, a static, runs each Data1 request
   through the existing `process_request` with the caller in the context; `ww_device`'s `Server::with_chorus` serves
   it, with link sessions or without (`with_sessions::<0>`). A sync is the commit of API-66, `At` waits in its slots.
-  `ww_link`'s `CanFilter` gives the controller filters, set by `wire_weaver_can_mcan` on the H7. A node costs 3.4 KB
+  `ww_link`'s `CanFilter` gives the controller filters, set by `wire_weaver_can_mcan` on the H7. A node costs 3.6 KB
   of flash on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/api/chorus.md`, tests `tests/chorus`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,

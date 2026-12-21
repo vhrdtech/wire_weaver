@@ -205,9 +205,12 @@ them.
     --8<-- "docs/generated/measured/chorus.txt:23:42"
     ```
 
-At `fw-z`, the node adds about 3.4 KB of flash to a device that already serves link sessions. A device that serves
-the bus only is about 5.5 KB smaller than one that serves sessions only. A request for a role that the node lacks
+At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
+the bus only is about 5.7 KB smaller than one that serves sessions only. A request for a role that the node lacks
 costs a third of one that runs.
+
+The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
+its own stack. In firmware that future is part of an embassy task, which is in static memory.
 
 ## What comes next
 

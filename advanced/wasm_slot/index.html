@@ -6741,6 +6741,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The guest">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#building-the-module-images-on-different-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Building the module images on different hosts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -14916,6 +14933,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The guest">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#building-the-module-images-on-different-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Building the module images on different hosts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15165,6 +15199,8 @@
 </ul>
 <p>The host copies each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> into the guest's buffer and the reply out of it, and checks both against the buffer's size. A trap, wasmi running out of fuel, or a reply outside the buffer is a <code>ModuleError::Fault</code>. The slot then unloads the module, and the parent goes on.</p>
 <p><code>just wasm-modules</code> builds the guest for both of its APIs, <code>wasm_module_api</code> and <code>wasm_module_api_evolved</code>. wasefire-interpreter needs the binary prepared on the host first, and <code>ww-wasm-prepare</code> adds its side table; the recipe does that too.</p>
+<h3 id="building-the-module-images-on-different-hosts">Building the module images on different hosts<a class="headerlink" href="#building-the-module-images-on-different-hosts" title="Permanent link">&para;</a></h3>
+<p><code>wasm32-unknown-unknown</code>'s <abbr title="the compiler back end that rustc uses">LLVM</abbr> backend orders and inlines functions differently by host (one more or fewer function, different local-variable numbering), even from the identical rustc commit and <abbr title="the compiler back end that rustc uses">LLVM</abbr> version: two hosts' raw builds of the same source and <code>Cargo.lock</code> are not byte for byte equal, though the active data segments, the imports, the exports and the <code>ww_model</code> custom section are. Nothing in <code>wire_weaver</code>'s own code, build scripts or proc macros causes this; it is <code>wasm32-unknown-unknown</code>'s codegen itself. For that reason the committed images (<code>examples_mcu/usb_stm32h725ig/modules/*.wasm</code>) are built and compared byte for byte only on <code>x86_64-unknown-linux-gnu</code> (CI's host, <code>ubuntu-latest</code>): <code>just wasm-modules</code> refuses to write them elsewhere. <code>just check-wasm-modules</code> still builds the guest on any host; on one other than <code>x86_64-unknown-linux-gnu</code> it instead checks the parts that don't depend on the backend's ordering (<code>ww-wasm-compare</code>), and says the full byte-for-byte check runs in CI.</p>
 <h2 id="the-interpreters">The interpreters<a class="headerlink" href="#the-interpreters" title="Permanent link">&para;</a></h2>
 <p>Each of the firmware's slots runs one interpreter. Loading a module instantiates it with that interpreter, then hands it to the slot. wasefire-interpreter takes the memory the module gets:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="cp">#[cfg(feature = </span><span class="s">&quot;wasefire&quot;</span><span class="cp">)]</span>
@@ -15349,7 +15385,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797868668">wire_weaver 0.14.0 · ac0e70b · built 2026-12-21 15:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

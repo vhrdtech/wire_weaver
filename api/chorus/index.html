@@ -4744,6 +4744,89 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-nodes-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A node's table
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#serving-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Serving the bus
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Serving the bus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-node-does-with-a-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a node does with a request
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#requests-at-a-shared-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requests at a shared time
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filtering-in-the-can-controller" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Filtering in the CAN controller
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discovery-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Discovery roles
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14961,6 +15044,89 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-nodes-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A node's table
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#serving-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Serving the bus
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Serving the bus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-node-does-with-a-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What a node does with a request
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#requests-at-a-shared-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requests at a shared time
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filtering-in-the-can-controller" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Filtering in the CAN controller
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What it costs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discovery-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Discovery roles
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15177,40 +15343,43 @@ with the handlers they already have. A trait with an id below 64 takes one byte 
   Each member has a rank, 0 to 2 here. A request to a group names no trait, since the group's role fixes it.
   Group ids count up from 0 in declaration order: <code>leg</code> takes 0 to 3 and <code>spine</code> takes 4. On <abbr title="Controller Area Network">CAN</abbr>, group <code>g</code> is
   the destination address <code>0x60 + g</code>. A bus has 30 group addresses, so a bus API declares 30 groups at most.</li>
-<li>The sync points come from <code>sync!</code>. <code>sync!(step: joint.torque, joint.limits.max)</code> names the role properties whose
-  writes wait for the sync point's next <code>Sync</code> message. Each node then applies them together.</li>
+<li>The sync points come from <code>sync!</code>. <code>sync!(step: joint.torque, joint.limits.max)</code> names the role properties that the
+  sync point's <code>Sync</code> message applies together on every node. Each one is a <a href="../../advanced/staged/"><code>#[staged]</code></a> property: its
+  writes wait on the node, and a <code>Sync</code> is a commit of them.</li>
 </ul>
 <p>The roles are ordinary traits:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// A joint of the robot.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#[effect(edit)]</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Joint</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// The torque the joint applies, staged for the next step.</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">torque</span><span class="p">:</span><span class="w"> </span><span class="nc">JointTorque</span><span class="p">);</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="sd">/// The joint&#39;s angle.</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">angle</span><span class="p">:</span><span class="w"> </span><span class="nc">Angle</span><span class="p">);</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="sd">/// Holds the joint where it is.</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">freeze</span><span class="p">();</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="sd">/// The joint&#39;s limits.</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">limits</span><span class="p">:</span><span class="w"> </span><span class="nc">Limits</span><span class="p">);</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="sd">/// Limits of a joint.</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="cp">#[effect(edit)]</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Limits</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="sd">/// The highest torque.</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">max</span><span class="p">:</span><span class="w"> </span><span class="nc">JointTorque</span><span class="p">);</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="p">}</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>
-</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="sd">/// An inertial sensor.</span>
-</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="cp">#[effect(read)]</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Imu</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="w">    </span><span class="sd">/// The body&#39;s tilt.</span>
-</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">tilt</span><span class="p">:</span><span class="w"> </span><span class="nc">Angle</span><span class="p">);</span>
-</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="p">}</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// The torque the joint applies, from the next step on.</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="cp">#[staged]</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">torque</span><span class="p">:</span><span class="w"> </span><span class="nc">JointTorque</span><span class="p">);</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="sd">/// The joint&#39;s angle.</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">angle</span><span class="p">:</span><span class="w"> </span><span class="nc">Angle</span><span class="p">);</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="sd">/// Holds the joint where it is.</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="cp">#[effect(actuate)]</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">freeze</span><span class="p">();</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="sd">/// The joint&#39;s limits.</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">limits</span><span class="p">:</span><span class="w"> </span><span class="nc">Limits</span><span class="p">);</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">}</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="sd">/// Limits of a joint.</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="cp">#[effect(edit)]</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Limits</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="sd">/// The highest torque, from the next step on.</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="w">    </span><span class="cp">#[staged]</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">max</span><span class="p">:</span><span class="w"> </span><span class="nc">JointTorque</span><span class="p">);</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="p">}</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="sd">/// An inertial sensor.</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="cp">#[effect(read)]</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Imu</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="sd">/// The body&#39;s tilt.</span>
+</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">tilt</span><span class="p">:</span><span class="w"> </span><span class="nc">Angle</span><span class="p">);</span>
+</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The root's wire version lives in its crate's <code>Cargo.toml</code>, as for any API root. The groups and sync points go into
 the API model (<code>ApiBundle::bus</code>). The evolution checker keeps them <a href="../../evolution/rules_api/#a-bus-api">append-only</a>.</p>
@@ -15274,6 +15443,11 @@ the API model (<code>ApiBundle::bus</code>). The evolution checker keeps them <a
 <td><code>Refused</code></td>
 <td>node</td>
 <td>a reply: the request did not run, or failed, with a <code>ChorusError</code></td>
+</tr>
+<tr>
+<td><code>Heartbeat</code></td>
+<td>node</td>
+<td>a node's sign of life to All, for <a href="#discovery-roles">discovery</a></td>
 </tr>
 </tbody>
 </table>
@@ -15401,16 +15575,228 @@ joint trait with a low <code>ww_global</code> id. The payload of a classic <abbr
 </tr>
 <tr>
 <td><code>freeze()</code> at 1 s on the shared clock</td>
-<td><code>50 23 40 42 0f 00 00 1a 60 03</code></td>
-<td>10 B</td>
+<td><code>50</code>, 8 B of time, <code>00 1a 60 03</code></td>
+<td>13 B</td>
+</tr>
+<tr>
+<td>a heartbeat: up 1 h, <code>Advisory</code>, <code>Operational</code></td>
+<td><code>a0 00 e1 04 cd ab 34 12</code></td>
+<td>8 B</td>
 </tr>
 </tbody>
 </table>
 <p>The hot messages fit one classic <abbr title="Controller Area Network">CAN</abbr> frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame or a multi-frame transfer.</p>
+<h2 id="a-nodes-table">A node's table<a class="headerlink" href="#a-nodes-table" title="Permanent link">&para;</a></h2>
+<p>The firmware of a node keeps its own API, in which the bus's roles are ordinary <code>ww_impl!</code> items at any depth. The
+<code>chorus</code> argument names the bus API its server also serves:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// The generated server.</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">mod</span><span class="w"> </span><span class="nn">api_impl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="n">chorus_node_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="n">joint_board</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">JointBoard</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">JointBoard</span><span class="p">,</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">no_alloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">use_async</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="n">method_model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;joint.freeze=deferred, _=immediate&quot;</span><span class="p">,</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="n">chorus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">chorus_bus_api</span><span class="p">::</span><span class="nc">Robot</span><span class="p">,</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="p">);</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>This generates <code>JointBoard::CHORUS</code>, a table kept in flash:</p>
+<ul>
+<li>where each role of the bus is in the node's API, found by its <code>ww_global</code> id;</li>
+<li>the role and the number of members of every group;</li>
+<li>the staged properties that each sync point commits, by their paths in the node's API.</li>
+</ul>
+<p>Each <code>group!</code> also becomes a const: <code>JointBoard::CHORUS_LEG.at(1)</code> is the second leg. The roles have to come from the
+same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.</p>
+<h2 id="serving-the-bus">Serving the bus<a class="headerlink" href="#serving-the-bus" title="Permanent link">&para;</a></h2>
+<p>A <code>ww_chorus::Node</code> holds the state of one node: the table, the groups it is in with its rank in each, and the last
+sync number of every sync point. It has a <code>const fn new</code>, so it is built in place in a <code>static</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">static</span><span class="w"> </span><span class="no">NODE</span><span class="p">:</span><span class="w"> </span><span class="nc">ConstStaticCell</span><span class="o">&lt;</span><span class="nc">BoardNode</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ConstStaticCell</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nc">Node</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">JointBoard</span><span class="p">::</span><span class="no">CHORUS</span><span class="p">)</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">in_group</span><span class="p">(</span><span class="nc">JointBoard</span><span class="p">::</span><span class="no">CHORUS_LEG</span><span class="p">.</span><span class="nf">at</span><span class="p">(</span><span class="no">LEG</span><span class="p">),</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">in_role</span><span class="p">(</span><span class="no">JOINT</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">);</span>
+</span></code></pre></div>
+<p>This board is the second member of its leg, rank 1. It is also number 4 of all joints, for a <code>WriteEach</code> that is sent
+to every joint by trait. A membership that the bus API doesn't allow fails to compile here. Firmware that learns its
+place at run time, from its settings for example, calls <code>join</code>, <code>join_role</code>, and <code>leave</code> instead.</p>
+<p>The node's id on the bus is not part of <code>Node</code>. It belongs to the medium, which puts it in every frame.</p>
+<p>The server of <code>ww_device</code> takes the node with <code>with_chorus</code> (feature <code>chorus</code>):</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">CanSource</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sim</span><span class="p">),</span><span class="w"> </span><span class="n">id</span><span class="p">).</span><span class="nf">with_groups</span><span class="p">();</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Server</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">config</span><span class="p">,</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nc">FramedTx</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="nc">CanSink</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="nc">CanFraming</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sim</span><span class="p">),</span><span class="w"> </span><span class="n">id</span><span class="p">),</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p">),</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nc">Rx</span><span class="p">::</span><span class="nf">with_slots</span><span class="p">(</span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">assembly</span><span class="p">,</span><span class="w"> </span><span class="no">MESSAGE</span><span class="p">),</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="nc">BusClock</span><span class="p">(</span><span class="n">bus</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="p">,</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">event_scratch</span><span class="p">,</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">)</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="p">.</span><span class="nf">with_sessions</span><span class="p">::</span><span class="o">&lt;</span><span class="nc">N</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">.</span><span class="nf">with_chorus</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">shared</span><span class="p">);</span>
+</span></code></pre></div>
+<ul>
+<li><code>with_groups</code> makes the source accept frames to groups. Without it, the node only takes frames to itself and to all.</li>
+<li><code>with_sessions::&lt;N&gt;</code> sets how many hosts can hold a <a href="../../advanced/link_layer/">link session</a> for point-to-point
+  requests. With <code>N = 0</code> the device serves the bus only, and the code for sessions is left out.</li>
+<li><code>shared</code> returns the shared time, or says that the clock is not locked.</li>
+</ul>
+<p>The server then runs each bus request through the same generated dispatcher and the same handlers as a point-to-point
+request. A handler sees the node that asked in <code>cx.call().peer</code>. A deferred method works too: its later answer goes to the
+node that asked.</p>
+<h3 id="what-a-node-does-with-a-request">What a node does with a request<a class="headerlink" href="#what-a-node-does-with-a-request" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Sent to this node alone</th>
+<th>Sent to a group or to all</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>For a role that the node has</td>
+<td>runs, then replies</td>
+<td>runs, then replies</td>
+</tr>
+<tr>
+<td>For a role that the node lacks</td>
+<td>refused, <code>TraitNotHere</code></td>
+<td>ignored</td>
+</tr>
+<tr>
+<td>To a group that the node is not in</td>
+<td></td>
+<td>ignored</td>
+</tr>
+<tr>
+<td>With <code>seq</code> 0</td>
+<td>runs, no reply</td>
+<td>runs, no reply</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>Sync</code> runs the <a href="../../advanced/staged/">commit</a> of each staged property of the sync point that the node has. A
+property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
+numbers, and <code>missed_syncs</code> returns the count.</p>
+<h3 id="requests-at-a-shared-time">Requests at a shared time<a class="headerlink" href="#requests-at-a-shared-time" title="Permanent link">&para;</a></h3>
+<p><code>At</code> needs a place to wait. <code>Node&lt;8, 4, 64, 2&gt;</code> keeps two requests of up to 64 bytes each. The last parameter is 0 by
+default: such a node refuses every <code>At</code> and has no code for it. The time is a <code>UnixMicros&lt;u64&gt;</code>, microseconds since
+the Unix epoch.</p>
+<h3 id="filtering-in-the-can-controller">Filtering in the <abbr title="Controller Area Network">CAN</abbr> controller<a class="headerlink" href="#filtering-in-the-can-controller" title="Permanent link">&para;</a></h3>
+<p>A node on a busy bus should not wake for frames that are meant for others. <code>ww_link::can::CanFilter</code> gives the
+identifier and mask pairs for the controller's filters: <code>to_node(own)</code> for the node itself, and <code>MULTICAST</code> for the
+groups and all. On the STM32G0 and H7, <code>wire_weaver_can_mcan::set_filters</code> writes them.
+A node that gets another node id or bit rate while it runs writes them again in <code>McanCan::reconfigure</code>.</p>
+<h3 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h3>
+<p>The figures are of the joint board above, for a Cortex-M0+ in <abbr title="Quick Emulator">QEMU</abbr>, with <abbr title="Controller Area Network">CAN</abbr> frames passed in memory. They count
+instructions, not cycles, from the first received frame until the reply is queued. <code>just chorus-budget</code> measures
+them.</p>
+<p>commit 0102a9b76 of 21 Dec 2026</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="go">  image with a link session, no node               41078 B</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="go">  the node, with_chorus                             3652 B</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="go">  requests at a shared time in the node             1932 B</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="go">  image with the node, no session                  35450 B</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="go">  discovery in the node, with_discovery             4372 B</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="go">  static memory, Node                                136 B</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="go">  static memory, Node, four requests at a time       520 B</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="go">  static memory, the session of a host               312 B</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="go">  through the link:                               instr.   stack</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="go">  call to all, no reply                             6737    2280 B</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="go">  call to the board, reply                          8670    2280 B</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="go">  read to all, reply                                8515    2280 B</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="go">  read to all of a role it lacks                    2188    1872 B</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="go">  read to the board of a role it lacks              3241    1904 B</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="go">  sync, nothing staged                             10347    2280 B</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="go">  write to each of its leg, staged                  6768    2280 B</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="go">  sync of one property                             10534    2280 B</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="go">  call at a time, arrives                           8248    2048 B</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="go">  call at a time, runs                              4337    2280 B</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="go">  wait, nothing to do                                316    1560 B</span>
+</span></code></pre></div>
+<details class="note">
+<summary>At <code>fw-3</code></summary>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">  image with a link session, no node               48346 B</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="go">  the node, with_chorus                             5788 B</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="go">  requests at a shared time in the node             2388 B</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="go">  image with the node, no session                  43030 B</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="go">  discovery in the node, with_discovery             6672 B</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="go">  static memory, Node                                136 B</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="go">  static memory, Node, four requests at a time       520 B</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="go">  static memory, the session of a host               312 B</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="go">  through the link:                               instr.   stack</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="go">  call to all, no reply                             4675    2128 B</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="go">  call to the board, reply                          5951    2128 B</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="go">  read to all, reply                                5841    2128 B</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="go">  read to all of a role it lacks                    1694    1976 B</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="go">  read to the board of a role it lacks              2439    1976 B</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="go">  sync, nothing staged                              6840    2120 B</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="go">  write to each of its leg, staged                  4665    2128 B</span>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="go">  sync of one property                              6987    2120 B</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="go">  call at a time, arrives                           5520    2128 B</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="go">  call at a time, runs                              2934    2120 B</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="go">  wait, nothing to do                                219    1440 B</span>
+</span></code></pre></div>
+</details>
+<p>At <code>fw-z</code>, the node adds about 3.6 <abbr title="kilobyte">KB</abbr> of flash to a device that already serves link sessions. A device that serves
+the bus only is about 5.7 <abbr title="kilobyte">KB</abbr> smaller than one that serves sessions only. A request for a role that the node lacks
+costs a third of one that runs.</p>
+<p>The stack figures include the future of the async server, about 1.2 <abbr title="kilobyte">KB</abbr>, because the measured program polls it from
+its own stack. In firmware that future is part of an embassy task, which is in static memory.</p>
+<h2 id="discovery-roles">Discovery roles<a class="headerlink" href="#discovery-roles" title="Permanent link">&para;</a></h2>
+<p>Two roles of <code>ww_chorus_api</code> serve discovery (CBUS-2): every node serves <code>BusNode</code> (<code>ww_global</code> id 56), and the host
+or one node serves <code>Allocator</code> (id 57). A node serves them itself, without generated dispatch, through
+<code>ww_chorus::discovery::NodeDiscovery</code>, which the server takes with <code>with_discovery</code>.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// The role every node of a Chorus bus serves: its node info, and its configuration by unique id.</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="sd">///</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="sd">/// [BusNode::set_node_id] and [BusNode::set_bit_rate] are sent to All and name the node by its [UniqueId]: a node</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="sd">/// that has no node id yet, or one at the wrong bit rate alone with a host on a bench, takes them too. Every other</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="sd">/// node ignores them.</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="cp">#[effect(edit)]</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">BusNode</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="sd">/// What the node tells about itself, read by a roll call to All.</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">info</span><span class="p">:</span><span class="w"> </span><span class="nc">NodeInfo</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="sd">/// The node with `unique_id` takes the node id `node` and keeps it over reboots. The allocator sends it in</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">    </span><span class="sd">/// answer to [Allocator::allocate]; a host sends it to re-address a node. Sessions to the node&#39;s old id end.</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">    </span><span class="cp">#[effect(edit, persist, reset)]</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_node_id</span><span class="p">(</span><span class="n">unique_id</span><span class="p">:</span><span class="w"> </span><span class="nc">UniqueId</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">:</span><span class="w"> </span><span class="nc">NodeId</span><span class="p">);</span>
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="w">    </span><span class="sd">/// The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this</span>
+</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="w">    </span><span class="sd">/// message on.</span>
+</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="w">    </span><span class="cp">#[effect(edit, persist, reset)]</span>
+</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_bit_rate</span><span class="p">(</span><span class="n">unique_id</span><span class="p">:</span><span class="w"> </span><span class="nc">UniqueId</span><span class="p">,</span><span class="w"> </span><span class="n">rates</span><span class="p">:</span><span class="w"> </span><span class="nc">BusBitRates</span><span class="p">);</span>
+</span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>
+</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="w">    </span><span class="sd">/// Every node that runs it takes the bit rates `rates` and keeps them over reboots. It is sent to All inside a</span>
+</span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a><span class="w">    </span><span class="sd">/// timed request, so that the whole bus switches at one shared time: each node answers when it queued it, and</span>
+</span><span id="__span-7-24"><a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a><span class="w">    </span><span class="sd">/// a host switches only once every node of its roster did.</span>
+</span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a><span class="w">    </span><span class="cp">#[effect(edit, persist, reset)]</span>
+</span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">switch_bit_rate</span><span class="p">(</span><span class="n">rates</span><span class="p">:</span><span class="w"> </span><span class="nc">BusBitRates</span><span class="p">);</span>
+</span><span id="__span-7-27"><a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a><span class="p">}</span>
+</span><span id="__span-7-28"><a id="__codelineno-7-28" name="__codelineno-7-28" href="#__codelineno-7-28"></a>
+</span><span id="__span-7-29"><a id="__codelineno-7-29" name="__codelineno-7-29" href="#__codelineno-7-29"></a><span class="sd">/// The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.</span>
+</span><span id="__span-7-30"><a id="__codelineno-7-30" name="__codelineno-7-30" href="#__codelineno-7-30"></a><span class="sd">///</span>
+</span><span id="__span-7-31"><a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a><span class="sd">/// It keeps a table from unique id to node id, so a board gets the same node id each time it asks.</span>
+</span><span id="__span-7-32"><a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-7-33"><a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a><span class="cp">#[effect(edit)]</span>
+</span><span id="__span-7-34"><a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Allocator</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-35"><a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a><span class="w">    </span><span class="sd">/// A node without a node id asks for one, from an anonymous source address to the allocator address, with no</span>
+</span><span id="__span-7-36"><a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a><span class="w">    </span><span class="sd">/// reply. The allocator answers with [BusNode::set_node_id] to All. `preferred` is the id the node had last,</span>
+</span><span id="__span-7-37"><a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="w">    </span><span class="sd">/// if it knows one.</span>
+</span><span id="__span-7-38"><a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">allocate</span><span class="p">(</span><span class="n">unique_id</span><span class="p">:</span><span class="w"> </span><span class="nc">UniqueId</span><span class="p">,</span><span class="w"> </span><span class="n">preferred</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">NodeId</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-7-39"><a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A <code>Heartbeat</code> message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
+<a href="../../transport/can/#discovery">Discovery on <abbr title="Controller Area Network">CAN</abbr></a> shows the addresses, node ids by plug-and-play, the roster of a
+host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
-<p>This page covers the wire model. A node's dispatch of Chorus requests to its handlers (CBUS-3) and the generated bus
-client that collects replies (CBUS-4) build on it.</p>
+<p>A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for <code>At</code>
+(CBUS-5) is planned too.</p>
 <ul>
 <li><a href="../traits/">Traits</a> shows the <code>ww_impl!</code> items that roles are.</li>
 <li><a href="../../evolution/rules_api/#a-bus-api">Rules for an API</a> lists what a bus API may change.</li>
@@ -15507,7 +15893,7 @@ client that collects replies (CBUS-4) build on it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797868668">wire_weaver 0.14.0 · ac0e70b · built 2026-12-21 15:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

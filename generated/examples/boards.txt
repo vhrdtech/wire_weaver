@@ -94,7 +94,7 @@ Run it, from the repository root:
 cd examples_mcu/mcu_qemu && cargo run --release --bin qemu-bounded
 ```
 
-Used in: [Staged and timed writes](../advanced/staged.md), [Sampling in an interrupt](../advanced/observe_cells.md), [Forwarding](../advanced/forwarding.md), [A module slot](../advanced/module_slot.md), [Limits and cost](../advanced/module_cost.md), [How flash is measured](../nomicon/flash_harness.md), [What `Fixed` costs on a microcontroller](../articles/units_budget.md), [Compact global paths](../nomicon/addressing_global_compact.md).
+Used in: [Chorus: one request to many nodes](../api/chorus.md), [Staged and timed writes](../advanced/staged.md), [Sampling in an interrupt](../advanced/observe_cells.md), [Forwarding](../advanced/forwarding.md), [A module slot](../advanced/module_slot.md), [Limits and cost](../advanced/module_cost.md), [How flash is measured](../nomicon/flash_harness.md), [What `Fixed` costs on a microcontroller](../articles/units_budget.md), [Compact global paths](../nomicon/addressing_global_compact.md).
 
 ## Firmware budgets
 

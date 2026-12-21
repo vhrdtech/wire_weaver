@@ -15140,14 +15140,15 @@ and the other two are planned in the
   speak.</li>
 <li><strong>Calls to one node</strong> (TR-6, planned). A host calls one node of a <abbr title="Controller Area Network">CAN</abbr> or <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus by its node id, as it calls a
   USB device. The source, the destination and the priority go into the 29-bit <abbr title="Controller Area Network">CAN</abbr> identifier.</li>
-<li><strong>Chorus</strong> (CBUS-1 to CBUS-10, planned), the bus counterpart of the one-to-one protocol. A request goes to one node,
+<li><strong>Chorus</strong> (CBUS-1 to CBUS-10, partly built), the bus counterpart of the one-to-one protocol. A request goes to one node,
   a group or all nodes, and the host collects one reply from each. Nodes run different firmware and share traits,
   which a request names by a short global id.</li>
 </ul>
 <p>Chorus is the part that Zenoh resembles: both send one request to many nodes and gather the answers. They differ in
 scale. Zenoh routes between networks of any size, while Chorus serves the nodes of one bus with tight timing.</p>
 <h2 id="side-by-side">Side by side<a class="headerlink" href="#side-by-side" title="Permanent link">&para;</a></h2>
-<p>The WireWeaver column describes Chorus, which is planned, unless a cell says otherwise.</p>
+<p>The WireWeaver column describes Chorus, unless a cell says otherwise. Its messages and the node side are built, while the
+host client, discovery, and time sync are planned.</p>
 <table>
 <thead>
 <tr>
@@ -15498,7 +15499,7 @@ fit the nodes of one bus that act together on tight timing.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797831036">wire_weaver 0.13.0 · c04786e · built 2026-12-21 05:30 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797868668">wire_weaver 0.14.0 · ac0e70b · built 2026-12-21 15:57 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

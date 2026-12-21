@@ -91,8 +91,8 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The crates whose `api_snapshots/` are saved here: ww_tap, ww_link, ww_timebase, ww_client_server, ww_chorus and
-/// ww_trace_context, then the ww_base crates from the checkout `Cargo.lock` pins.
+/// The crates whose `api_snapshots/` are saved here: ww_tap, ww_link, ww_timebase, ww_client_server, ww_chorus,
+/// ww_chorus_api and ww_trace_context, then the ww_base crates from the checkout `Cargo.lock` pins.
 fn crate_dirs() -> Vec<PathBuf> {
     let root = root();
     let mut crate_dirs = vec![
@@ -101,6 +101,7 @@ fn crate_dirs() -> Vec<PathBuf> {
         root.join("ww_timebase"),
         root.join("ww_client_server"),
         root.join("ww_chorus"),
+        root.join("ww_chorus_api"),
         root.join("ww_trace_context"),
     ];
     crate_dirs.extend(BASE_CRATES.map(base_dir));
@@ -155,6 +156,11 @@ fn saved_snapshots_evolve_correctly() {
 #[test]
 fn ww_chorus() {
     check_at(Path::new("ww_chorus"));
+}
+
+#[test]
+fn ww_chorus_api() {
+    check_at(Path::new("ww_chorus_api"));
 }
 
 #[test]

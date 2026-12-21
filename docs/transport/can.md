@@ -123,8 +123,9 @@ by its timeout.
 
 ## CAN FD
 
-On a CAN FD bus, `CanSink`, `CanSource`, and the host's `CanBus` take the packed form, `ww_link::CanFdFraming`. A
-frame then holds up to 64 bytes and several messages, each with its head in the data.
+On a CAN FD bus, `CanSink`, `CanSource`, and the host's `CanBus` take the packed form, `ww_link::CanFdFraming`. The
+host picks it with `CanBusConfig::format`, and a bus opened by name takes it when its interface has CAN FD. A frame
+then holds up to 64 bytes and several messages, each with its head in the data.
 [The framer on CAN](../nomicon/framer_can.md#can-fd) shows the frames. A bus carries the link's classic frames or its
 packed ones, never both. A receiver of one form drops the frames of the other as foreign.
 
@@ -168,4 +169,5 @@ covers what the simulation leaves out:
 - The bit timing: 1 Mbit/s from the 12 MHz crystal, with the sample point at 83 %, against other nodes.
 - Recovery from [[bus-off]].
 - The 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
-- The SocketCAN and gs_usb backends of the host, against B135.
+- The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
+  interface, `vcan0`, which root adds first.

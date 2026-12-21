@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Wasm module images are compared exactly only on `x86_64-unknown-linux-gnu`, their build host (TEST-45). See `ww_wasm`.
 - A device serves Chorus messages of a CAN bus and its link sessions alike (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.
 - Breaking: the time in a Chorus `At` is a `UnixMicros<u64>`, other bytes on the wire (EVO-106). See `ww_chorus`.
 - `ww_codegen!(.., chorus = bus_api::Bus)` generates the table of a Chorus node (CBUS-3). See `wire_weaver_derive`, `ww_chorus`.

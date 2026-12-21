@@ -92,20 +92,38 @@ test-ecc-flash:
 test-wasm:
     cargo test -q --features wasefire,wasmi
 
+# The host the committed module images are built and compared on byte for byte (docs/advanced/wasm_slot.md):
+# LLVM's wasm32 backend orders and inlines functions differently by host, even from the identical rustc commit and
+# LLVM version, so a build elsewhere wouldn't match what CI (ubuntu-latest, x86_64) compares.
+wasm-modules-canonical-host := "x86_64-unknown-linux-gnu"
+
 # Build the wasm module example (examples_mcu/wasm_module) into `out` (default: the B135B firmware's modules/):
-# wasm_module_api and wasm_module_api_evolved, each with wasefire-interpreter's side table (SRV-85)
+# wasm_module_api and wasm_module_api_evolved, each with wasefire-interpreter's side table (SRV-85). Refuses to
+# write `out` on a host other than wasm-modules-canonical-host, since the images it would write wouldn't match
+# what check-wasm-modules compares in CI (docs/advanced/wasm_slot.md).
+wasm-modules-host := `rustc -vV | sed -n 's/^host: //p'`
 wasm-modules out="examples_mcu/usb_stm32h725ig/modules":
+    {{ if wasm-modules-host == wasm-modules-canonical-host { "true" } else { error("wasm-modules writes the committed module images only on " + wasm-modules-canonical-host + " (this host: " + wasm-modules-host + "): LLVM's wasm32 backend orders and inlines functions differently by host, so images built here wouldn't match what check-wasm-modules compares in CI. See docs/advanced/wasm_slot.md.") } }}
     cd examples_mcu/wasm_module && cargo build -q --release
     cd examples_mcu/wasm_module && cargo build -q --release --no-default-features --features evolved --target-dir target/evolved
     mkdir -p {{ out }}
     cd ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../examples_mcu/wasm_module/target/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc.wasm
     cd ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../examples_mcu/wasm_module/target/evolved/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc_evolved.wasm
 
-# The committed module images are the ones examples_mcu/wasm_module builds now, byte for byte: `just wasm-modules`
-# refreshes them
-check-wasm-modules: (wasm-modules "target/wasm-modules")
-    cmp target/wasm-modules/calc.wasm examples_mcu/usb_stm32h725ig/modules/calc.wasm
-    cmp target/wasm-modules/calc_evolved.wasm examples_mcu/usb_stm32h725ig/modules/calc_evolved.wasm
+# The committed module images are the ones examples_mcu/wasm_module builds now. On wasm-modules-canonical-host
+# (CI's host) this is byte for byte: `just wasm-modules` refreshes them there. Elsewhere LLVM's wasm32 backend
+# orders and inlines functions differently by host (docs/advanced/wasm_slot.md), so ww-wasm-compare instead checks
+# the parts that don't depend on that: imports and exports (by name, not by the index a different function count
+# renumbers), the data segments and the `ww_model` custom section, byte for byte.
+check-wasm-modules:
+    cd examples_mcu/wasm_module && cargo build -q --release
+    cd examples_mcu/wasm_module && cargo build -q --release --no-default-features --features evolved --target-dir target/evolved
+    mkdir -p target/wasm-modules
+    cd ww_wasm && cargo build -q --features wasefire --bin ww-wasm-prepare --bin ww-wasm-compare
+    ww_wasm/target/debug/ww-wasm-prepare examples_mcu/wasm_module/target/wasm32-unknown-unknown/release/wasm_module.wasm target/wasm-modules/calc.wasm
+    ww_wasm/target/debug/ww-wasm-prepare examples_mcu/wasm_module/target/evolved/wasm32-unknown-unknown/release/wasm_module.wasm target/wasm-modules/calc_evolved.wasm
+    ww_wasm/target/debug/ww-wasm-compare --host {{ wasm-modules-host }} --canonical-host {{ wasm-modules-canonical-host }} target/wasm-modules/calc.wasm examples_mcu/usb_stm32h725ig/modules/calc.wasm
+    ww_wasm/target/debug/ww-wasm-compare --host {{ wasm-modules-host }} --canonical-host {{ wasm-modules-canonical-host }} target/wasm-modules/calc_evolved.wasm examples_mcu/usb_stm32h725ig/modules/calc_evolved.wasm
 
 # facade! and facade_line!: what they accept and their compile errors (CLT-64), with trybuild; TRYBUILD=overwrite to update
 test-facade-ui:

@@ -30,6 +30,10 @@ The host copies each [[request]] into the guest's buffer and the reply out of it
 
 `just wasm-modules` builds the guest for both of its APIs, `wasm_module_api` and `wasm_module_api_evolved`. wasefire-interpreter needs the binary prepared on the host first, and `ww-wasm-prepare` adds its side table; the recipe does that too.
 
+### Building the module images on different hosts
+
+`wasm32-unknown-unknown`'s LLVM backend orders and inlines functions differently by host (one more or fewer function, different local-variable numbering), even from the identical rustc commit and LLVM version: two hosts' raw builds of the same source and `Cargo.lock` are not byte for byte equal, though the active data segments, the imports, the exports and the `ww_model` custom section are. Nothing in `wire_weaver`'s own code, build scripts or proc macros causes this; it is `wasm32-unknown-unknown`'s codegen itself. For that reason the committed images (`examples_mcu/usb_stm32h725ig/modules/*.wasm`) are built and compared byte for byte only on `x86_64-unknown-linux-gnu` (CI's host, `ubuntu-latest`): `just wasm-modules` refuses to write them elsewhere. `just check-wasm-modules` still builds the guest on any host; on one other than `x86_64-unknown-linux-gnu` it instead checks the parts that don't depend on the backend's ordering (`ww-wasm-compare`), and says the full byte-for-byte check runs in CI.
+
 ## The interpreters
 
 Each of the firmware's slots runs one interpreter. Loading a module instantiates it with that interpreter, then hands it to the slot. wasefire-interpreter takes the memory the module gets:

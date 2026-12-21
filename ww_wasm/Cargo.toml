@@ -8,6 +8,13 @@ description = "WireWeaver servers compiled to wasm, run by an interpreter in a m
 license = "MIT"
 repository = "https://github.com/vhrdtech/wire_weaver"
 
+[[bin]]
+name = "ww-wasm-prepare"
+required-features = ["wasefire"]
+
+[[bin]]
+name = "ww-wasm-compare"
+
 [features]
 default = []
 # The guest side: a server compiled to wasm32 exports the module ABI (`guest_module!`)
@@ -26,20 +33,16 @@ wasmi = { version = "2.0", default-features = false, features = ["auto-dispatch"
 wire_weaver = { version = "0.13.0", path = "../wire_weaver", default-features = false, optional = true }
 ww_device = { version = "0.13.0", path = "../ww_device", optional = true }
 
+[dev-dependencies]
+wat = "1"
+wire_weaver = { version = "0.13.0", path = "../wire_weaver", features = ["std"] }
+ww_client_server = { version = "0.2.0", path = "../ww_client_server" }
+ww_device = { version = "0.13.0", path = "../ww_device" }
+
 # The guest's exports are unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.
 [lints.rust]
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
 
-[dev-dependencies]
-wire_weaver = { version = "0.13.0", path = "../wire_weaver", features = ["std"] }
-ww_client_server = { version = "0.2.0", path = "../ww_client_server" }
-ww_device = { version = "0.13.0", path = "../ww_device" }
-wat = "1"
-
 [[test]]
 name = "interpreters"
 required-features = ["wasefire", "wasmi"]
-
-[[bin]]
-name = "ww-wasm-prepare"
-required-features = ["wasefire"]

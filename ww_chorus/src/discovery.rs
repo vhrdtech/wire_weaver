@@ -17,6 +17,9 @@
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
 //!   or without a node id; `switch_bit_rate` by every node (the caller passes it on only from a timed request).
 //!
+//! The host's side, also sans-IO: [roster::Roster] follows the nodes, [allocator::IdAllocator] serves the allocator
+//! role, [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
+//!
 //! Who may re-address a node: any sender on the bus. The checks a security pass looks at are listed in
 //! `docs/transport/can.md`.
 
@@ -24,7 +27,8 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::un::U24;
 use ww_chorus_api::args::{
-    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator, bus_node,
+    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator as allocator_items,
+    bus_node,
 };
 use ww_chorus_api::{
     ApiHashBits, BusBitRates, Health, Heartbeat, Membership, Mode, NodeId, NodeInfo, UidHash,
@@ -36,6 +40,11 @@ use ww_si::{Micros, Millis};
 use ww_version::{ApiHash, GlobalTypeId, Version, WireVersion};
 
 use crate::{ChorusError, ChorusMessage, ChorusTarget};
+
+pub mod allocator;
+pub mod bit_rate;
+pub mod request;
+pub mod roster;
 
 /// [ww_chorus_api::BusNode]'s id in the `ww_global` ledger.
 pub const BUS_NODE_GID: GlobalTypeId = match ww_chorus_api::BUS_NODE_COMPACT_GID {
@@ -414,7 +423,7 @@ impl<'a> NodeDiscovery<'a> {
                     seq: UNib32(0),
                     target: ChorusTarget::Item {
                         trait_gid: ALLOCATOR_GID,
-                        item: ResourceIndex::new(UNib32(allocator::ALLOCATE)),
+                        item: ResourceIndex::new(UNib32(allocator_items::ALLOCATE)),
                     },
                     args: TailBytes(args),
                 };

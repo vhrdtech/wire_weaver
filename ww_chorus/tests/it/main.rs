@@ -2,6 +2,7 @@
 //! bytes. Every message here fits one 8-byte frame.
 
 mod discovery;
+mod discovery_host;
 mod roles;
 mod round_trip;
 mod story22;

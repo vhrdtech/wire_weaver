@@ -14,6 +14,8 @@ use ww_device::can::{CanRxFrame, CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
+mod discovery;
+
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
 

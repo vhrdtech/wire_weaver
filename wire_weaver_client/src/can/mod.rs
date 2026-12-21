@@ -46,6 +46,7 @@ use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned,
 pub use in_flight::InFlight;
 pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
+pub mod discovery;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
 mod in_flight;
@@ -978,7 +979,7 @@ impl MessageRx for CanRx {
 }
 
 /// Chorus messages on a [CanBus]: every Data1 message the bus receives from the moment the port is made, and Data1
-/// messages from the host to any destination. Each port gets every message; one that falls [CHORUS_QUEUE_MAX]
+/// messages from the host to any destination. Each port gets every message; one that falls 1024
 /// messages behind misses the oldest ones.
 pub struct ChorusPort {
     bus: CanBus,

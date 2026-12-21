@@ -10,7 +10,7 @@ Run it, from the repository root:
 cd examples_mcu/nucleo_g0b1re && cargo run --release --bin nucleo-g0b1re-usb-blinky --features usb
 ```
 
-Used in: [A device on your PC](../basic/first_device.md), [On a real board](../basic/board.md), [Settings that survive a reboot](../basic/settings.md), [USB](../basic/usb.md), [RTT](../basic/rtt.md), [Your own project](../basic/your_own_project.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [Flash for the store](../advanced/settings_flash.md), [ECC-safe flash](../advanced/ecc_flash.md), [USB in depth](../transport/usb.md), [USB inside](../advanced/usb_inside.md), [RTT in depth](../transport/rtt.md).
+Used in: [A device on your PC](../basic/first_device.md), [On a real board](../basic/board.md), [Settings that survive a reboot](../basic/settings.md), [USB](../basic/usb.md), [RTT](../basic/rtt.md), [Your own project](../basic/your_own_project.md), [The settings store](../advanced/settings_store.md), [When settings are written](../advanced/settings_writes.md), [Flash for the store](../advanced/settings_flash.md), [ECC-safe flash](../advanced/ecc_flash.md), [USB in depth](../transport/usb.md), [USB inside](../advanced/usb_inside.md), [RTT in depth](../transport/rtt.md), [CAN](../transport/can.md).
 
 ## Raspberry Pi Pico 2
 

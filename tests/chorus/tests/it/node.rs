@@ -6,10 +6,12 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::{NodeId, NoopRawMutex, Peer};
 use ww_chorus::{
-    ChorusError, ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, ChorusTarget, Destination,
-    GroupId, JoinError, Node, SyncPointIndex, SyncSeq,
+    Answer, ChorusError, ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, ChorusTarget,
+    Destination, Due, GroupId, JoinError, Node, Received, SyncPointIndex, SyncSeq,
 };
+use ww_client_server::held::SharedTime;
 use ww_client_server::{ErrorKindOwned, ResourceIndex, resource_path};
+use ww_si::{Micros, origins::UnixMicros};
 use ww_version::GlobalTypeId;
 
 const JOINT: GlobalTypeId = GlobalTypeId::new(517);
@@ -24,8 +26,13 @@ static KNEE: Node = Node::new(JointBoard::CHORUS)
 
 /// A board and its node.
 struct Board<S> {
-    node: Node,
+    node: Node<8, 4, 64, 2>,
     server: S,
+    shared: SharedTime,
+}
+
+fn locked(now: u64) -> SharedTime {
+    SharedTime::Locked(UnixMicros::from_raw(now))
 }
 
 fn knee() -> Board<JointBoard> {
@@ -35,6 +42,7 @@ fn knee() -> Board<JointBoard> {
     Board {
         node,
         server: JointBoard::new(),
+        shared: locked(1000),
     }
 }
 
@@ -48,16 +56,34 @@ macro_rules! board {
                 message: ChorusMessage<'_>,
             ) -> Vec<ChorusMessageOwned> {
                 let (mut buf, mut out) = ([0; 128], [0; 128]);
-                let bytes = message.to_ww_bytes(&mut buf).unwrap();
-                let mut replies = vec![];
-                let mut reply = |answer: Option<ww_chorus::Answer<'_>>| {
-                    let Some(answer) = answer else { return };
-                    assert_eq!((answer.to, answer.priority), (HOST, Priority::URGENT));
-                    let message = ChorusMessageOwned::from_ww_bytes_owned(answer.message);
-                    replies.push(message.unwrap());
+                let received = Received {
+                    from: HOST,
+                    to,
+                    priority: Priority::URGENT,
+                    message: message.to_ww_bytes(&mut buf).unwrap(),
                 };
-                let priority = Priority::URGENT;
-                reply(self.node.receive(HOST, to, priority, bytes, &mut out));
+                let answer = self.node.receive(&received, || self.shared, &mut out);
+                let mut replies: Vec<_> = answer.iter().map(reply).collect();
+                replies.extend(self.run().await);
+                replies
+            }
+
+            /// Runs what is due at the shared time and returns every reply.
+            async fn due(&mut self) -> Vec<ChorusMessageOwned> {
+                let mut out = [0; 128];
+                let mut replies = vec![];
+                loop {
+                    match self.node.due(self.shared, &mut out) {
+                        Due::Nothing => return replies,
+                        Due::Run => replies.extend(self.run().await),
+                        Due::Refused(answer) => replies.push(reply(&answer)),
+                    }
+                }
+            }
+
+            async fn run(&mut self) -> Vec<ChorusMessageOwned> {
+                let mut out = [0; 128];
+                let mut replies = vec![];
                 while let Some((origin, request)) = self.node.next_request() {
                     let mut scratch = [0; 128];
                     let mut buffer = [0; 128];
@@ -71,7 +97,7 @@ macro_rules! board {
                         (),
                     );
                     let event = event.await.unwrap();
-                    reply(self.node.answered(event, &mut out));
+                    replies.extend(self.node.answered(event, &mut out).iter().map(reply));
                 }
                 replies
             }
@@ -80,6 +106,11 @@ macro_rules! board {
 }
 board!(JointBoard);
 board!(Torso);
+
+fn reply(answer: &Answer<'_>) -> ChorusMessageOwned {
+    assert_eq!((answer.to, answer.priority), (HOST, Priority::URGENT));
+    ChorusMessageOwned::from_ww_bytes_owned(answer.message).unwrap()
+}
 
 fn item(trait_gid: GlobalTypeId, item: u32) -> ChorusTarget<'static> {
     ChorusTarget::Item {
@@ -126,6 +157,14 @@ fn step(seq: u32, n: u8) -> ChorusMessage<'static> {
         seq: UNib32(seq),
         point: SyncPointIndex::new(UNib32(0)),
         n: SyncSeq::new(n),
+    }
+}
+
+fn at<'i>(seq: u32, t: u64, inner: &'i ChorusMessage<'i>) -> ChorusMessage<'i> {
+    ChorusMessage::At {
+        seq: UNib32(seq),
+        t: UnixMicros::from_raw(t),
+        inner: RefBox::new(inner),
     }
 }
 
@@ -186,6 +225,7 @@ async fn a_role_the_board_lacks_is_answered_only_to_it_alone() {
     let mut torso = Board {
         node: Node::new(Torso::CHORUS),
         server: Torso::default(),
+        shared: SharedTime::Free,
     };
     assert!(torso.get(Destination::All, freeze(5)).await.is_empty());
     assert!(torso.get(Destination::All, step(5, 1)).await.is_empty());
@@ -194,6 +234,10 @@ async fn a_role_the_board_lacks_is_answered_only_to_it_alone() {
         assert!(matches!(error, ChorusErrorOwned::TraitNotHere), "{error:?}");
     }
     assert!(torso.get(Destination::Node, freeze(0)).await.is_empty());
+    let later = freeze(5);
+    let later = torso.get(Destination::All, at(6, 2000, &later)).await;
+    assert!(later.is_empty());
+    assert!(torso.due().await.is_empty(), "nothing waits");
     // the role it has is two levels down in its API
     let tilt = value(torso.get(Destination::All, read(6, item(IMU, 0))).await, 6);
     assert_eq!(Angle::from_ww_bytes(&tilt).unwrap(), Angle::new(0));
@@ -267,6 +311,76 @@ async fn a_jump_in_the_numbers_counts_the_syncs_that_were_missed() {
 }
 
 #[tokio::test]
+async fn a_request_waits_for_its_time() {
+    let mut knee = knee();
+    let torque = torques(&[7, 8, 9]);
+    // one after the other in time, not as they came
+    let step = step(12, 1);
+    let replies = knee.get(Destination::All, at(1, 3000, &step)).await;
+    assert_eq!(value(replies, 1), [], "it waits");
+    let write = write_each(0, group_item(0), &torque);
+    let write = at(0, 2000, &write);
+    assert!(knee.get(Destination::Group(LEG), write).await.is_empty());
+    let one_more = freeze(3);
+    let error = refusal(knee.get(Destination::All, at(2, 9, &one_more)).await, 2);
+    assert!(matches!(error, ChorusErrorOwned::AtQueueFull));
+
+    assert!(knee.due().await.is_empty());
+    assert_eq!(knee.node.sleep(knee.shared), Some(Micros::new(999)));
+    knee.shared = locked(2999);
+    assert!(knee.due().await.is_empty(), "the write wanted no reply");
+    assert_eq!(knee.server.torque, JointTorque::new(0));
+    // the time still runs after the source is gone
+    knee.shared = SharedTime::Holdover(UnixMicros::from_raw(3000));
+    assert_eq!(value(knee.due().await, 12), []);
+    assert_eq!(knee.server.torque, JointTorque::new(8));
+    assert_eq!(knee.node.sleep(knee.shared), None);
+}
+
+#[tokio::test]
+async fn a_request_that_cannot_wait_is_refused_at_once() {
+    let mut knee = knee();
+    let freeze = freeze(4);
+    let nested = at(5, 2000, &freeze);
+    let error = refusal(knee.get(Destination::All, at(6, 2000, &nested)).await, 6);
+    assert!(matches!(error, ChorusErrorOwned::NotTimed), "{error:?}");
+    let nothing = write_each(0, item(JOINT, 0), &[]);
+    let error = refusal(knee.get(Destination::All, at(6, 2000, &nothing)).await, 6);
+    assert!(matches!(error, ChorusErrorOwned::NoSlot), "{error:?}");
+    // for a role it lacks: as without a time
+    let tilt = read(4, item(IMU, 0));
+    let to_all = knee.get(Destination::All, at(6, 2000, &tilt)).await;
+    assert!(to_all.is_empty());
+
+    // one that waits is refused when the time is lost, by its own seq
+    assert_eq!(
+        value(knee.get(Destination::All, at(6, 2000, &freeze)).await, 6),
+        []
+    );
+    knee.shared = SharedTime::Free;
+    let error = refusal(knee.due().await, 4);
+    assert!(matches!(error, ChorusErrorOwned::ClockNotLocked));
+    // and a new one by the inner seq when the outer is 0
+    let error = refusal(knee.get(Destination::All, at(0, 2000, &freeze)).await, 4);
+    assert!(matches!(error, ChorusErrorOwned::ClockNotLocked));
+    assert_eq!(knee.server.freezes, 0);
+
+    let mut none = Node::<8>::new(JointBoard::CHORUS);
+    let (mut buf, mut out) = ([0; 64], [0; 64]);
+    let received = Received {
+        from: HOST,
+        to: Destination::All,
+        priority: Priority::URGENT,
+        message: at(1, 2000, &freeze).to_ww_bytes(&mut buf).unwrap(),
+    };
+    let answer = none
+        .receive(&received, || panic!("asked"), &mut out)
+        .unwrap();
+    let error = refusal(vec![reply(&answer)], 1);
+    assert!(matches!(error, ChorusErrorOwned::AtQueueFull));
+}
+
+#[tokio::test]
 async fn errors_of_the_items_come_back_as_they_are_on_data0() {
     let mut knee = knee();
     let request_error = |error| match error {
@@ -323,9 +437,13 @@ async fn what_is_no_request_for_the_node_is_ignored() {
     let mut out = [0; 64];
     for garbage in [&[][..], &[0xff], &[0xff; 9], &[0x01]] {
         let to = Destination::Node;
-        let answer = knee
-            .node
-            .receive(HOST, to, Priority::NORMAL, garbage, &mut out);
+        let received = Received {
+            from: HOST,
+            to,
+            priority: Priority::NORMAL,
+            message: garbage,
+        };
+        let answer = knee.node.receive(&received, || panic!("asked"), &mut out);
         assert!(answer.is_none());
         assert!(knee.node.next_request().is_none(), "{garbage:?}");
     }

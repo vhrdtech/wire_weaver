@@ -7,9 +7,10 @@ use wire_weaver::shrink_wrap::{
 };
 use wire_weaver::{CallContext, ConnectionId, NodeId, Peer, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
+use ww_client_server::held::{Held, PutError, SharedTime, Waiting};
 use ww_client_server::util::{Reply, read_reply};
 use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
-use ww_si::{Fixed, prefix::One};
+use ww_si::{Fixed, Micros, origins::UnixMicros, prefix::One};
 use ww_version::GlobalTypeId;
 
 /// Groups a [Node] can be in unless the firmware names another number, its ranks among a role's nodes included.
@@ -53,6 +54,19 @@ pub enum Destination {
     All,
 }
 
+/// A message that came from the bus.
+#[derive(Clone, Copy, Debug)]
+pub struct Received<'m> {
+    /// Who sent it.
+    pub from: NodeId,
+    /// Whom it was sent to.
+    pub to: Destination,
+    /// Its priority, which the replies take over.
+    pub priority: Priority,
+    /// The serialized [ChorusMessage].
+    pub message: &'m [u8],
+}
+
 /// A reply to send to the node that asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Answer<'b> {
@@ -62,6 +76,17 @@ pub struct Answer<'b> {
     pub priority: Priority,
     /// The serialized [ChorusMessage].
     pub message: &'b [u8],
+}
+
+/// What [Node::due] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Due<'b> {
+    /// Nothing yet.
+    Nothing,
+    /// A request whose time came: [Node::next_request] has it.
+    Run,
+    /// A request that was dropped, for the shared time is gone; its requester is told.
+    Refused(Answer<'b>),
 }
 
 /// Why [Node::join] or [Node::join_role] refused.
@@ -127,7 +152,7 @@ enum Work {
     None,
     /// The request in the buffer, this long.
     Request(usize),
-    /// The commits of a sync point from the second number on.
+    /// The commits of the sync point with the first number, from the second number on.
     Sync(u8, u8),
 }
 
@@ -166,7 +191,7 @@ struct Item<'p> {
 /// hands back what that returned ([answered](Self::answered)); each step may have a reply to send:
 ///
 /// ```ignore
-/// if let Some(answer) = node.receive(from, to, priority, message, &mut reply) {
+/// if let Some(answer) = node.receive(&received, shared_time, &mut reply) {
 ///     send(answer);
 /// }
 /// while let Some((origin, request)) = node.next_request() {
@@ -179,19 +204,27 @@ struct Item<'p> {
 ///
 /// [new](Self::new) is `const`, so a node is set up in place in a `static`. `GROUPS` entries hold its groups and
 /// ranks, `SYNCS` is at least the number of sync points of the bus API, `BYTES` holds the longest request.
+///
+/// `AT` requests can wait for a shared time ([ChorusMessage::At]); [due](Self::due) hands them out. The default is
+/// none, for a device without a shared clock: it refuses them and has no code for them.
 pub struct Node<
     const GROUPS: usize = GROUPS_DEFAULT,
     const SYNCS: usize = SYNCS_DEFAULT,
     const BYTES: usize = BYTES_DEFAULT,
+    const AT: usize = 0,
 > {
     table: &'static Table,
     members: [Member; GROUPS],
     syncs: [SyncState; SYNCS],
     job: Job,
     request: [u8; BYTES],
+    /// What waits for its time: a request for the server, or the one byte of a sync point.
+    held: Held<AT, BYTES>,
 }
 
-impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize> Node<GROUPS, SYNCS, BYTES> {
+impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize>
+    Node<GROUPS, SYNCS, BYTES, AT>
+{
     /// A node in no group that serves the roles in `table`, the generated `Server::CHORUS`.
     ///
     /// # Panics
@@ -218,6 +251,7 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize> Node<GROUPS, S
                 work: Work::None,
             },
             request: [0; BYTES],
+            held: Held::new(),
         }
     }
 
@@ -333,32 +367,41 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize> Node<GROUPS, S
         Some(Fixed::new(self.syncs[point].missed))
     }
 
-    /// Take a message the node `from` sent to `to`. The reply it returns, written into `out`, is a refusal; the
-    /// requests of a message that runs come from [next_request](Self::next_request).
+    /// Take a message from the bus. The reply it returns, written into `out`, is a refusal or says that a request
+    /// waits for its time; what runs now comes from [next_request](Self::next_request). `shared` is only asked for a
+    /// [ChorusMessage::At].
     ///
     /// Nothing happens for a message to a group the node isn't in, one to more nodes for a role this node lacks, and
     /// one that is no request or doesn't decode. A message in work is given up.
     pub fn receive<'b>(
         &mut self,
-        from: NodeId,
-        to: Destination,
-        priority: Priority,
-        message: &[u8],
+        received: &Received<'_>,
+        shared: impl FnOnce() -> SharedTime,
         out: &'b mut [u8],
     ) -> Option<Answer<'b>> {
         self.job.work = Work::None;
+        let to = received.to;
         if let Destination::Group(group) = to {
             self.rank(group)?;
         }
-        let message = ChorusMessage::from_ww_bytes(message).ok()?;
+        let message = ChorusMessage::from_ww_bytes(received.message).ok()?;
         // no reply is ever answered: two nodes would do so without end
         if !message.is_request() {
             return None;
         }
-        self.job.from = from;
-        self.job.priority = priority;
+        self.job.from = received.from;
+        self.job.priority = received.priority;
         self.job.seq = message.seq()?.0;
-        match self.start(to, &message) {
+        let started = if let ChorusMessage::At { t, inner, .. } = &message {
+            match inner.read() {
+                Ok(inner) => self.hold(to, *t, &inner, shared),
+                Err(_) => return None,
+            }
+        } else {
+            self.start(to, &message)
+        };
+        match started {
+            Ok(Work::None) => self.reply(TailBytes(&[]), out),
             Ok(work) => {
                 self.job.work = work;
                 None
@@ -366,6 +409,102 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize> Node<GROUPS, S
             Err(Stop::Ignore) => None,
             Err(Stop::Refuse(error)) => self.refuse(error, out),
         }
+    }
+
+    /// Keeps what `inner` makes the node run until `t`. It is looked up now, so that the requester learns at once of a
+    /// request that can't run.
+    fn hold<'i>(
+        &mut self,
+        to: Destination,
+        t: UnixMicros<u64>,
+        inner: &ChorusMessage<'i>,
+        shared: impl FnOnce() -> SharedTime,
+    ) -> Result<Work, Stop<'i>> {
+        let seq = match inner {
+            ChorusMessage::At { .. } => None,
+            inner if inner.is_request() => inner.seq(),
+            _ => None,
+        };
+        let seq = seq.ok_or(Stop::Refuse(ChorusError::NotTimed))?.0;
+        let outer = core::mem::replace(&mut self.job.seq, seq);
+        let work = self.start(to, inner);
+        if outer != 0 {
+            self.job.seq = outer;
+        }
+        let work = work?;
+        if AT == 0 {
+            return Err(Stop::Refuse(ChorusError::AtQueueFull));
+        }
+        if !matches!(shared(), SharedTime::Locked(_)) {
+            return Err(Stop::Refuse(ChorusError::ClockNotLocked));
+        }
+        let point;
+        let message = match work {
+            Work::None => return Ok(Work::None),
+            Work::Request(len) => &self.request[..len],
+            Work::Sync(number, _) => {
+                point = [number];
+                &point
+            }
+        };
+        let waiting = Waiting {
+            seq,
+            priority: self.job.priority,
+        };
+        let connection = connection(self.job.from);
+        match self.held.put(message, t, connection, waiting) {
+            Ok(_) => {
+                // its own seq is for when it ran
+                self.job.seq = outer;
+                Ok(Work::None)
+            }
+            Err(PutError::Full) => Err(Stop::Refuse(ChorusError::AtQueueFull)),
+            Err(PutError::TooLong) => Err(refused(Error::not_supported(err_seq::BUS_TOO_LONG))),
+        }
+    }
+
+    /// Look for a request whose time came at `shared`, to run as one that just arrived. Call it again until there is
+    /// [nothing](Due::Nothing), then sleep for [sleep](Self::sleep).
+    pub fn due<'b>(&mut self, shared: SharedTime, out: &'b mut [u8]) -> Due<'b> {
+        if AT == 0 {
+            return Due::Nothing;
+        }
+        self.job.work = Work::None;
+        while let Some(released) = self.held.pop(shared) {
+            // only `hold` fills it, with a connection of the bus
+            let Some(from) = requester(released.connection) else {
+                continue;
+            };
+            let Waiting { seq, priority } = released.waiting;
+            self.job.from = from;
+            self.job.priority = priority;
+            self.job.seq = seq;
+            match released.message {
+                Some([point]) => self.job.work = Work::Sync(*point, 0),
+                Some(request) => {
+                    self.request[..request.len()].copy_from_slice(request);
+                    self.job.work = Work::Request(request.len());
+                }
+                None if seq == 0 => continue,
+                None => {
+                    let answer = self.refuse(ChorusError::ClockNotLocked, out);
+                    return answer.map_or(Due::Nothing, Due::Refused);
+                }
+            }
+            return Due::Run;
+        }
+        Due::Nothing
+    }
+
+    /// How long the owner may sleep before it asks for what is [due](Self::due) again: `None` while nothing waits,
+    /// zero when something is due or the shared time is gone. See [Held::sleep].
+    pub fn sleep(&self, shared: SharedTime) -> Option<Micros<u64>> {
+        self.held.sleep(shared)
+    }
+
+    /// Forget every request that waits for its time, with no answer: the node leaves the bus, or takes another id.
+    pub fn clear(&mut self) {
+        self.held.clear();
     }
 
     /// What `message` makes the node run, its request in the buffer.
@@ -488,17 +627,24 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize> Node<GROUPS, S
         })
     }
 
-    fn refuse<'b>(&mut self, error: ChorusError<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
+    fn reply<'b>(&self, data: TailBytes<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
+        let seq = UNib32(self.job.seq);
+        self.send(&ChorusMessage::Value { seq, data }, out)
+    }
+
+    fn refuse<'b>(&self, error: ChorusError<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
+        let seq = UNib32(self.job.seq);
+        self.send(&ChorusMessage::Refused { seq, error }, out)
+    }
+
+    fn send<'b>(&self, message: &ChorusMessage<'_>, out: &'b mut [u8]) -> Option<Answer<'b>> {
         if self.job.seq == 0 {
             return None;
         }
-        let seq = UNib32(self.job.seq);
         Some(Answer {
             to: self.job.from,
             priority: self.job.priority,
-            message: ChorusMessage::Refused { seq, error }
-                .to_ww_bytes(out)
-                .ok()?,
+            message: message.to_ww_bytes(out).ok()?,
         })
     }
 }

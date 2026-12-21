@@ -8,8 +8,8 @@ mod node;
 mod table;
 
 pub use node::{
-    Answer, BYTES_DEFAULT, Destination, GROUPS_DEFAULT, JoinError, Node, SYNCS_DEFAULT, connection,
-    requester, translate,
+    Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,
+    SYNCS_DEFAULT, connection, requester, translate,
 };
 pub use table::{EachItem, GroupId, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
@@ -17,6 +17,7 @@ pub use wire_weaver;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
 use ww_client_server::ResourceIndex;
+use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
 /// Units of this protocol that no other crate needs.
@@ -92,14 +93,15 @@ pub enum ChorusMessage<'i> {
         /// Which sync of the sync point this is.
         n: SyncSeq,
     } = 4,
-    /// Run `inner` when the node's shared time reaches `t`. A node answers `seq` when it queued `inner` or refused
-    /// it, and `inner`'s own `seq` when it ran. A node whose shared clock is not locked refuses with
+    /// Run `inner` when the node's shared time reaches `t`. A node answers `seq` with an empty
+    /// [ChorusMessage::Value] when it queued `inner`, and `inner`'s own `seq` when it ran. A refusal goes to `seq`, or
+    /// to `inner`'s when that is 0 or the clock was lost while `inner` waited. A node whose shared clock is not locked refuses with
     /// [ChorusError::ClockNotLocked]; `inner` is a request other than `At` ([ChorusError::NotTimed]).
     At {
         /// Request id, 0 for no reply.
         seq: UNib32,
-        /// When, on the bus's shared clock.
-        t: ww_si::Second,
+        /// When, on the bus's shared clock (UTC); a time that passed runs at once.
+        t: UnixMicros<u64>,
         /// The request to run then, decoded when it is read.
         inner: RefBox<'i, ChorusMessage<'i>>,
     } = 5,

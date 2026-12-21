@@ -99,6 +99,14 @@ impl TxWindow {
         }
     }
 
+    /// The controller dropped every frame in flight (a restart): all places are free.
+    #[cfg(feature = "gs_usb")]
+    pub(crate) fn clear(&self) {
+        let free = self.permits.available_permits();
+        self.permits
+            .add_permits(usize::from(self.config.frames.get()).saturating_sub(free));
+    }
+
     /// The controller confirmed a frame. A confirmation of nothing in flight (a frame sent before a restart) is
     /// ignored.
     pub(crate) fn confirm(&self) {

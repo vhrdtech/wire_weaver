@@ -4,4 +4,5 @@
 
 ### Features
 
+- `Driver` (feature `ww_device`): a simulated node as the CAN driver of a `ww_device` server or link (TR-29).
 - New crate (TR-29): `Bus`, `Node`, `Frame` and `Fault` simulate a CAN and CAN FD bus on tokio's paused clock.

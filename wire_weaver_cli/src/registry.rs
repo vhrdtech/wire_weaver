@@ -493,12 +493,16 @@ pub(crate) async fn run() -> Result<()> {
         program: program(),
         device_use,
     };
-    let ran = (def.run)(run).await?;
-    if ran.disconnect
-        && let Some(device) = device
-    {
-        device.disconnect().asynch().await?;
-    }
+    let ran = (def.run)(run).await;
+    let disconnected = match (&ran, device) {
+        (Ok(ran), Some(device)) if ran.disconnect => device.disconnect().asynch().await,
+        _ => Ok(()),
+    };
+    // the CAN interfaces the command opened put their controllers back before the program ends
+    let closed = wire_weaver_client::can::close_all().await;
+    let ran = ran?;
+    disconnected?;
+    closed.context("closing the CAN buses")?;
     if !ran.passed {
         // a test that found a fault, after disconnecting
         std::process::exit(1);

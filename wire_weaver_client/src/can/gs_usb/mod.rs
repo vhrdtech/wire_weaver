@@ -9,33 +9,31 @@
 //! An adapter the kernel's gs_usb driver holds is its SocketCAN interface (`can0`); this backend opens only one that
 //! no driver claimed.
 
-mod name;
 mod protocol;
 
-use std::collections::VecDeque;
 use std::io;
+use std::str::FromStr;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use exact_units::Fixed;
 use exact_units::prefix::One;
-use exact_units::units::{BitPerSecond, Hertz};
+use exact_units::units::Hertz;
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
 use nusb::{DeviceInfo, Endpoint, Interface, MaybeFuture};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
-use super::{CanFrame, CanInterface};
+use super::{
+    AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError, RxQueue,
+};
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
 
-pub use name::ParseNameError;
-
-/// A bit rate of the bus.
-pub type BitRate = Fixed<BitPerSecond, One, u32>;
+pub use super::BitRate;
 /// The adapter's CAN clock.
 pub type ClockRate = Fixed<Hertz, One, u32>;
 
@@ -105,6 +103,31 @@ impl GsUsbConfig {
     }
 }
 
+/// Parses `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` ([AdapterName]): `gs_usb@500k` is channel 0 of the only
+/// adapter, `gs_usb:0035003A5642500920363357#1@1M/5M` channel 1 of that adapter, CAN FD with a 5 Mbit/s data phase.
+impl FromStr for GsUsbConfig {
+    type Err = ParseNameError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        let AdapterName {
+            serial,
+            channel,
+            rates,
+        } = AdapterName::parse(GS_USB_PREFIX, name)?;
+        let channel = u8::try_from(channel.unwrap_or(0)).map_err(|_too_big| {
+            ParseNameError::new(GS_USB_PREFIX, name, "the channel is above 255")
+        })?;
+        let mut config = GsUsbConfig::new(rates.nominal).channel(channel);
+        if let Some(serial) = serial {
+            config = config.serial(serial);
+        }
+        if let Some(data) = rates.data {
+            config = config.data_bit_rate(data);
+        }
+        Ok(config)
+    }
+}
+
 /// An opened channel of a gs_usb adapter, see the [module docs](self).
 pub struct GsUsb {
     shared: Arc<Shared>,
@@ -112,6 +135,8 @@ pub struct GsUsb {
     channel: u8,
     fd: bool,
     layout: TxLayout,
+    /// The channel's bit timing limits, for [CanInterface::set_bit_rates]
+    limits: BitTimingConst,
     echo_ids: AtomicU32,
     tasks: [AbortHandle; 2],
     /// Stops the channel when dropped
@@ -121,33 +146,7 @@ pub struct GsUsb {
 /// What the reader and writer tasks share with the [GsUsb].
 struct Shared {
     window: TxWindow,
-    frames: Mutex<VecDeque<CanFrame>>,
-    /// A frame was queued, or the adapter is gone
-    frame_ready: Notify,
-    /// A frame was taken from a full queue
-    room: Notify,
-    lost: AtomicU32,
-    /// Why the adapter is gone
-    closed: Mutex<Option<String>>,
-}
-
-impl Shared {
-    fn close(&self, reason: String) {
-        debug!("gs_usb: {reason}");
-        self.closed
-            .lock()
-            .expect("not poisoned")
-            .get_or_insert(reason);
-        self.frame_ready.notify_one();
-    }
-
-    fn closed(&self) -> io::Error {
-        let reason = self.closed.lock().expect("not poisoned");
-        io::Error::new(
-            io::ErrorKind::BrokenPipe,
-            format!("gs_usb: {}", reason.as_deref().unwrap_or("closed")),
-        )
-    }
+    received: RxQueue,
 }
 
 impl GsUsb {
@@ -187,11 +186,7 @@ impl GsUsb {
 
         let shared = Arc::new(Shared {
             window: TxWindow::new(config.in_flight),
-            frames: Mutex::new(VecDeque::new()),
-            frame_ready: Notify::new(),
-            room: Notify::new(),
-            lost: AtomicU32::new(0),
-            closed: Mutex::new(None),
+            received: RxQueue::new("gs_usb", RX_QUEUE_MAX),
         });
         let (to_adapter, from_host) = mpsc::channel(usize::from(frames));
         let reader = tokio::spawn(read_frames(ep_in, shared.clone(), config.channel));
@@ -202,6 +197,7 @@ impl GsUsb {
             channel: config.channel,
             fd: config.data_bit_rate.is_some(),
             layout: TxLayout::of(setup.features),
+            limits: setup,
             echo_ids: AtomicU32::new(0),
             tasks: [reader.abort_handle(), writer.abort_handle()],
             interface,
@@ -252,40 +248,45 @@ impl CanInterface for GsUsb {
         self.to_adapter
             .send(bytes[..len].to_vec())
             .await
-            .map_err(|_closed| self.shared.closed())
+            .map_err(|_closed| self.shared.received.closed_error())
     }
 
-    /// Cancel-safe: a frame is taken from the queue and returned without an await between.
     async fn receive(&self) -> io::Result<CanFrame> {
-        loop {
-            let ready = self.shared.frame_ready.notified();
-            tokio::pin!(ready);
-            ready.as_mut().enable();
-            let frame = {
-                let mut frames = self.shared.frames.lock().expect("not poisoned");
-                let full = frames.len() >= RX_QUEUE_MAX;
-                let frame = frames.pop_front();
-                if full && frame.is_some() {
-                    self.shared.room.notify_one();
-                }
-                frame
-            };
-            if let Some(frame) = frame {
-                return Ok(frame);
-            }
-            if self.shared.closed.lock().expect("not poisoned").is_some() {
-                return Err(self.shared.closed());
-            }
-            ready.await;
-        }
+        self.shared.received.receive().await
     }
 
     fn take_rx_overflows(&self) -> u32 {
-        self.shared.lost.swap(0, Ordering::Relaxed)
+        self.shared.received.take_overflows()
     }
 
     fn is_fd(&self) -> bool {
         self.fd
+    }
+
+    fn sets_bit_rates(&self) -> bool {
+        true
+    }
+
+    /// Resets the channel, sets its bit timings and starts it again; frames in flight are lost.
+    async fn set_bit_rates(&self, rates: BusBitRates) -> io::Result<()> {
+        if rates.data.is_some() != self.fd {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the gs_usb channel keeps the format it was opened with: a data bit rate on CAN FD only",
+            ));
+        }
+        let requests = start_requests(&self.limits, rates.nominal, rates.data)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        for (request, data) in requests {
+            let out = control_out(request, self.channel, &self.interface, &data);
+            self.interface
+                .control_out(out, CONTROL_TIMEOUT)
+                .await
+                .map_err(io::Error::other)?;
+        }
+        // the reset dropped the frames in flight, no echo confirms them
+        self.shared.window.clear();
+        Ok(())
     }
 }
 
@@ -406,8 +407,7 @@ fn setup(interface: &Interface, config: &GsUsbConfig) -> Result<BitTimingConst, 
     let limits = receive(request::BT_CONST, config.channel, BitTimingConst::LEN)?;
     let mut limits = BitTimingConst::parse(&limits)
         .ok_or_else(|| anyhow::anyhow!("gs_usb: short bit timing limits"))?;
-    let mut flags = 0;
-    if let Some(data_bit_rate) = config.data_bit_rate {
+    if config.data_bit_rate.is_some() {
         anyhow::ensure!(
             limits.features & feature::FD != 0,
             "the gs_usb adapter has no CAN FD"
@@ -423,31 +423,40 @@ fn setup(interface: &Interface, config: &GsUsbConfig) -> Result<BitTimingConst, 
         )?;
         limits = BitTimingConst::parse(&extended)
             .ok_or_else(|| anyhow::anyhow!("gs_usb: short data bit timing limits"))?;
-        let data_limits = limits.data.expect("the extended form has them");
-        let timing = protocol::bit_timing(limits.clock, data_bit_rate, &data_limits)?;
-        send(
-            request::MODE,
-            config.channel,
-            &protocol::mode(protocol::MODE_RESET, 0),
-        )?;
-        send(request::DATA_BITTIMING, config.channel, &timing.to_bytes())?;
-        flags |= feature::FD;
-    } else {
-        send(
-            request::MODE,
-            config.channel,
-            &protocol::mode(protocol::MODE_RESET, 0),
-        )?;
     }
-    let timing = protocol::bit_timing(limits.clock, config.bit_rate, &limits.nominal)?;
-    debug!("gs_usb: {timing:?} from a {} Hz clock", limits.clock.get());
-    send(request::BITTIMING, config.channel, &timing.to_bytes())?;
-    send(
-        request::MODE,
-        config.channel,
-        &protocol::mode(protocol::MODE_START, flags),
-    )?;
+    for (request, data) in start_requests(&limits, config.bit_rate, config.data_bit_rate)? {
+        send(request, config.channel, &data)?;
+    }
     Ok(limits)
+}
+
+/// The control writes that reset a channel, set its bit timings and start it, CAN FD with `data_bit_rate`.
+fn start_requests(
+    limits: &BitTimingConst,
+    bit_rate: BitRate,
+    data_bit_rate: Option<BitRate>,
+) -> Result<Vec<(u8, Vec<u8>)>, anyhow::Error> {
+    let mut requests = vec![(
+        request::MODE,
+        protocol::mode(protocol::MODE_RESET, 0).to_vec(),
+    )];
+    let mut flags = 0;
+    if let Some(data_bit_rate) = data_bit_rate {
+        let data_limits = limits
+            .data
+            .ok_or_else(|| anyhow::anyhow!("the gs_usb adapter has no CAN FD"))?;
+        let timing = protocol::bit_timing(limits.clock, data_bit_rate, &data_limits)?;
+        requests.push((request::DATA_BITTIMING, timing.to_bytes().to_vec()));
+        flags |= feature::FD;
+    }
+    let timing = protocol::bit_timing(limits.clock, bit_rate, &limits.nominal)?;
+    debug!("gs_usb: {timing:?} from a {} Hz clock", limits.clock.get());
+    requests.push((request::BITTIMING, timing.to_bytes().to_vec()));
+    requests.push((
+        request::MODE,
+        protocol::mode(protocol::MODE_START, flags).to_vec(),
+    ));
+    Ok(requests)
 }
 
 /// Keeps bulk IN transfers submitted and sorts what they bring: frames into the queue, echoes to the window.
@@ -460,36 +469,19 @@ async fn read_frames(mut ep: Endpoint<Bulk, In>, shared: Arc<Shared>, channel: u
     loop {
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.close(format!("bulk IN: {e}"));
+            shared.received.close(format!("bulk IN: {e}"));
             return;
         }
         let bytes = &completion.buffer[..completion.actual_len];
         trace!("gs_usb rx {bytes:02x?}");
         let (received, overflow) = protocol::decode(bytes, channel);
         if overflow {
-            shared.lost.fetch_add(1, Ordering::Relaxed);
+            shared.received.overflow();
         }
         match received {
-            Received::Data(frame) => {
-                loop {
-                    let room = shared.room.notified();
-                    tokio::pin!(room);
-                    room.as_mut().enable();
-                    {
-                        let mut frames = shared.frames.lock().expect("not poisoned");
-                        if frames.len() < RX_QUEUE_MAX {
-                            frames.push_back(frame);
-                            break;
-                        }
-                    }
-                    room.await;
-                }
-                shared.frame_ready.notify_one();
-            }
+            Received::Data(frame) => shared.received.push(frame).await,
             Received::Echo => shared.window.confirm(),
-            Received::RxOverflow => {
-                shared.lost.fetch_add(1, Ordering::Relaxed);
-            }
+            Received::RxOverflow => shared.received.overflow(),
             Received::Other => {}
         }
         let mut buffer = completion.buffer;
@@ -510,8 +502,92 @@ async fn write_frames(
         ep.submit(buffer);
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.close(format!("bulk OUT: {e}"));
+            shared.received.close(format!("bulk OUT: {e}"));
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::protocol::TimingLimits;
+    use super::*;
+
+    fn parse(name: &str) -> GsUsbConfig {
+        name.parse().expect("a gs_usb bus name")
+    }
+
+    #[test]
+    fn a_bus_name_says_the_adapter_channel_and_bit_rates() {
+        assert_eq!(
+            parse("gs_usb@500k"),
+            GsUsbConfig::new(BitRate::new(500_000))
+        );
+        let expected = GsUsbConfig::new(BitRate::new(1_000_000))
+            .serial("0035003A5642")
+            .channel(1)
+            .data_bit_rate(BitRate::new(5_000_000));
+        assert_eq!(parse("gs_usb:0035003A5642#1@1M/5M"), expected);
+    }
+
+    #[test]
+    fn a_gs_usb_channel_is_one_byte() {
+        let error = "gs_usb#256@500k"
+            .parse::<GsUsbConfig>()
+            .expect_err("channel 256");
+        assert!(error.to_string().contains("above 255"), "{error}");
+    }
+
+    /// candleLight's limits, a 48 MHz clock
+    fn limits(fd: bool) -> BitTimingConst {
+        let limits = TimingLimits {
+            tseg1_min: 1,
+            tseg1_max: 16,
+            tseg2_min: 1,
+            tseg2_max: 8,
+            sjw_max: 4,
+            brp_min: 1,
+            brp_max: 1024,
+            brp_inc: 1,
+        };
+        BitTimingConst {
+            features: if fd { feature::FD } else { 0 },
+            clock: ClockRate::new(48_000_000),
+            nominal: limits,
+            data: fd.then_some(limits),
+        }
+    }
+
+    fn kinds(requests: &[(u8, Vec<u8>)]) -> Vec<u8> {
+        requests.iter().map(|(request, _)| *request).collect()
+    }
+
+    #[test]
+    fn a_start_resets_sets_the_timings_and_starts() {
+        let classic = start_requests(&limits(false), BitRate::new(500_000), None).unwrap();
+        let expected = [request::MODE, request::BITTIMING, request::MODE];
+        assert_eq!(kinds(&classic), expected);
+        assert_eq!(classic[0].1, protocol::mode(protocol::MODE_RESET, 0));
+        assert_eq!(classic[2].1, protocol::mode(protocol::MODE_START, 0));
+
+        let fd = BitRate::new(2_000_000);
+        let fd = start_requests(&limits(true), BitRate::new(500_000), Some(fd)).unwrap();
+        let expected = [
+            request::MODE,
+            request::DATA_BITTIMING,
+            request::BITTIMING,
+            request::MODE,
+        ];
+        assert_eq!(kinds(&fd), expected);
+        assert_eq!(fd[3].1, protocol::mode(protocol::MODE_START, feature::FD));
+    }
+
+    #[test]
+    fn a_start_is_refused_for_rates_the_adapter_does_not_have() {
+        let fd = Some(BitRate::new(2_000_000));
+        let error = start_requests(&limits(false), BitRate::new(500_000), fd).unwrap_err();
+        assert!(error.to_string().contains("no CAN FD"), "{error}");
+        // no prescaler of 48 MHz gives it exactly
+        assert!(start_requests(&limits(false), BitRate::new(333_333), None).is_err());
     }
 }

@@ -16,7 +16,9 @@ use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{Version, WireVersion};
 
 use super::*;
-use crate::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent, SwitchStatus};
+use crate::can::discovery::{
+    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus,
+};
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
 
@@ -323,7 +325,18 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
         .run_until(async {
             let start = Instant::now();
             let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
-            let (_host, discovery) = host_discovery("discovery bit rate", &bus);
+            let interface = SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false);
+            let switches = interface.switches.clone().unwrap();
+            let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+            let host = CanBus::attach("discovery bit rate", interface, config).unwrap();
+            // the boards' shared clocks start with the test's
+            let config = DiscoveryConfig::new()
+                .allocator(true)
+                .clock(SharedClock::Since {
+                    start,
+                    at: UnixMicros::from_raw(0),
+                });
+            let discovery = BusDiscovery::start(&host, config);
             let boards: Vec<Board> = (1..=2)
                 .map(|n| Board::plug(&bus, uid(n), Some(id(u32::from(n))), u32::from(n)))
                 .collect();
@@ -332,15 +345,26 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
                 nominal: BitRate::new(500_000),
                 data: None,
             };
-            let t = ww_si::origins::UnixMicros::from_raw(10_000_000);
-            let status = discovery
-                .switch_bit_rate(rates, t, Duration::from_secs(1))
-                .await
-                .unwrap();
-            assert_eq!(status, SwitchStatus::Queued);
-            assert!(boards.iter().all(|board| board.events().is_empty()));
-            // the boards' shared clocks started with the test's
-            sleep_until(start + Duration::from_millis(10_010)).await;
+            let t = UnixMicros::from_raw(10_000_000);
+            let before_t = async {
+                sleep_until(start + Duration::from_millis(9_990)).await;
+                assert!(boards.iter().all(|board| board.events().is_empty()));
+                assert!(switches.lock().unwrap().is_empty());
+            };
+            let (status, ()) = tokio::join!(
+                discovery.switch_bit_rate(rates, t, Duration::from_secs(1)),
+                before_t
+            );
+            assert_eq!(status.unwrap(), SwitchStatus::Queued);
+            // it returns once the host's interface switched, at t on tokio's 1 ms timer
+            let at_t = start + Duration::from_secs(10);
+            let [(at, switched)] = switches.lock().unwrap()[..] else {
+                panic!("one switch");
+            };
+            assert_eq!(switched, rates);
+            assert!(at >= at_t, "{:?} early", at_t - at);
+            assert!(at < at_t + Duration::from_millis(1), "{:?} late", at - at_t);
+            sleep_until(at_t + Duration::from_millis(10)).await;
             for board in &boards {
                 assert_eq!(board.events(), [Event::SwitchBitRate(rates)]);
             }
@@ -356,6 +380,57 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             assert_eq!(boards[0].node(), Some(id(40)));
             assert_eq!(online(&discovery), [id(2), id(40)]);
             assert_eq!(discovery.allocations(), [(id(40), uid(1))]);
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_switch_is_refused_before_it_is_sent_when_the_host_can_not_follow() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let interface =
+                SimInterface::fixed_rates(bus.attach(ww_can_sim::NodeConfig::default()), false);
+            let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+            let host = CanBus::attach("discovery fixed rates", interface, config).unwrap();
+            let discovery = BusDiscovery::start(&host, DiscoveryConfig::new());
+            let board = Board::plug(&bus, uid(1), Some(id(1)), 1);
+            sleep(Duration::from_secs(2)).await;
+            let classic = BusBitRates {
+                nominal: BitRate::new(500_000),
+                data: None,
+            };
+            let t = UnixMicros::from_raw(10_000_000);
+            let refused = discovery.switch_bit_rate(classic, t, Duration::from_secs(1));
+            assert!(
+                refused
+                    .await
+                    .unwrap_err()
+                    .contains("can't switch its bit rates")
+            );
+            let error = host.set_bit_rates(classic).await.unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
+            sleep(Duration::from_secs(10)).await;
+            assert!(board.events().is_empty(), "nothing was sent");
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_switch_keeps_the_format_of_the_bus() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (host, discovery) = host_discovery("discovery format", &bus);
+            let fd = BusBitRates {
+                nominal: BitRate::new(500_000),
+                data: Some(BitRate::new(2_000_000)),
+            };
+            let t = UnixMicros::from_raw(10_000_000);
+            let refused = discovery.switch_bit_rate(fd, t, Duration::from_secs(1));
+            assert!(refused.await.unwrap_err().contains("classic CAN bus"));
+            let error = host.set_bit_rates(fd).await.unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         })
         .await
 }

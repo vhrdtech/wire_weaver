@@ -77,6 +77,51 @@ async fn one_hub_per_user() {
     assert_eq!(second.await.unwrap(), Exit::Shutdown);
 }
 
+/// A CAN interface that only counts its closes.
+struct ClosingInterface(Arc<std::sync::atomic::AtomicU32>);
+
+impl wire_weaver_client::can::CanInterface for ClosingInterface {
+    async fn send(&self, _: &wire_weaver_client::can::CanFrame) -> io::Result<()> {
+        Ok(())
+    }
+
+    async fn receive(&self) -> io::Result<wire_weaver_client::can::CanFrame> {
+        std::future::pending().await
+    }
+
+    fn take_rx_overflows(&self) -> u32 {
+        0
+    }
+
+    fn is_fd(&self) -> bool {
+        false
+    }
+
+    async fn close(&self) -> io::Result<()> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+/// The CAN buses of the hub's process are closed before it exits: their interfaces put the controllers back.
+#[tokio::test]
+async fn shutdown_closes_the_can_buses() {
+    use wire_weaver_client::can::{CanBus, CanBusConfig};
+    let dir = runtime_dir("can");
+    let closes = Arc::default();
+    let bus = CanBus::attach(
+        "hub-test",
+        ClosingInterface(Arc::clone(&closes)),
+        CanBusConfig::new(),
+    )
+    .unwrap();
+    let (hub, shutdown) = start(&dir, 60_000).await;
+    shutdown.shutdown();
+    assert_eq!(hub.await.unwrap(), Exit::Shutdown);
+    assert_eq!(closes.load(std::sync::atomic::Ordering::Relaxed), 1);
+    assert!(CanBus::find(bus.name()).is_none(), "closed");
+}
+
 #[tokio::test]
 async fn hub_answers_preambles() {
     let dir = runtime_dir("answers");

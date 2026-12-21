@@ -111,6 +111,23 @@ The next connection to a node of that bus shares it.
 |---|---|---|
 | `can0`, `vcan0`, any other name | The SocketCAN interface of that name on Linux, already set up and up | `socketcan` |
 | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A gs_usb adapter, for example `gs_usb@500k` or `gs_usb:0035003A#1@1M/5M` for CAN FD | `gs_usb` |
+| `ww_can[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A board that serves the `ww_can_bus` API, for example `ww_can@500k`, through ww_stdlib's `ww_can_bridge` | `can` |
+
+Other crates add kinds of interfaces without a dependency in either direction (TR-38). A crate registers a
+`CanOpener` with `inventory::submit!`: a prefix of bus names and a function that opens the interface and attaches it
+as the bus name. A name that is the prefix, or starts with it and one of `:`, `#`, and `@`, goes to that opener,
+before the built-in gs_usb and SocketCAN names. The opener runs on the tokio runtime of the connection, so it can
+connect to a device itself. A program gets an opener by linking the crate that registers it: the `ww` tool links
+ww_stdlib's `ww_std_cli`, which registers `ww_can`.
+
+```rust
+--8<-- "wire_weaver_client/src/can/tests/openers.rs:register"
+```
+
+An interface that changes its controller's setup when it opens, such as `ww_can`, puts it back in
+`CanInterface::close`. `CanBus::close` stops the bus for every holder, then awaits that close. A program awaits
+`can::close_all()` before it ends: `ww` does after each command, the hub before it exits. Dropping the last
+`CanBus` only stops its tasks, and a restore started there may not finish before the program ends (TR-40).
 
 The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in decimal: `can:can0:16`.
 
@@ -201,6 +218,11 @@ them once every online node of its roster did. A node that refused or did not an
 reaches it later on a bench with `BusNode::set_bit_rate`, which names one node by its unique id. A staged change can't
 be called back.
 
+The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
+change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
+`ww_can_bus` can do this. A SocketCAN interface can't yet, because the change needs the `CAP_NET_ADMIN` capability
+and netlink (TR-39).
+
 ### On a node
 
 A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
@@ -247,6 +269,15 @@ shares its node id with another board, and serves the allocator role if the conf
 `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
 id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether every node staged it
 (`SwitchStatus`).
+
+When every node staged the change, `switch_bit_rate` waits for the shared time and switches the host's interface
+with `CanBus::set_bit_rates`, then returns. Tokio's timer has a step of 1 ms, so the host switches up to 1 ms after
+the nodes. The shared time is the host's UTC by default, for nodes whose clocks are synced to it.
+`DiscoveryConfig::clock(SharedClock::Since { start, at })` counts on tokio's clock instead, from the shared time `at`
+at the instant `start`, for simulated nodes. Before
+it sends anything, `switch_bit_rate` refuses an interface that can't switch, and bit rates that don't keep the format
+the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches the host alone, for
+example after `set_bit_rate` moved the only board on a bench.
 
 ### Who may re-address a node
 
@@ -311,3 +342,4 @@ covers what the simulation leaves out:
 - The 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
+- The `ww_can` backend: `ww` reaches a B129 node through a B135 that serves `ww_can_bus`.

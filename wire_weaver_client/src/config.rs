@@ -864,7 +864,8 @@ impl ClientConfig {
     /// [CanBus::attach](crate::can::CanBus::attach)). The hub's key of the node is `can:<bus>:<node>`.
     ///
     /// No bus attached as `bus`: the interface it names is opened and attached, `can0` with the `socketcan` feature,
-    /// `gs_usb@500k` with the `gs_usb` feature ([can](crate::can) has the names).
+    /// `gs_usb@500k` with the `gs_usb` feature, a name another crate registered (`CanOpener`) ([can](crate::can) has
+    /// the names).
     ///
     /// Device filters (serial, label, etc.) are not checked, the node is not known before connecting. Its API is
     /// checked during link setup anyway.

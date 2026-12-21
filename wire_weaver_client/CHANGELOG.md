@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- `can::gs_usb::ParseNameError` is `can::ParseNameError`, the error of `can::AdapterName` (TR-38).
+- `BusDiscovery::switch_bit_rate` switches the host's interface at `t`, and refuses one that can't (SocketCAN) before sending (CBUS-15).
 - `done_tx` of `Command::SendMessage` and `OpenStream` takes `sender.into()` (API-66).
 - USB identity is `ww_usb_id`'s, re-exported: `DeviceInfo::usb` is an `Option<UsbDevice>` (`UsbLocation` is gone, `path()` is `usb.path`'s text), `usb_vid_pid(vid, pid)` is `usb_id(UsbId::new(vid, pid))`, `usb_port_chain(bus, ports)` is `usb_path(UsbPath)`, `follow::usb_id(vid, pids)` is `follow::usb_match(UsbMatch)`, `holder_of_usb_device` takes a `&UsbDevice` and `holders::DeviceRef::Usb` a `device` (STD-139).
 - A USB device without a serial number is keyed `usb:<vid>:<pid>@<bus>-<ports>` by the hub, the lock files and `DeviceList`, not `usb:<vid>:<pid>:` (or `::@<bus>-<ports>` in a list): two such boards no longer share one key and lock (STD-139).
@@ -27,6 +29,12 @@
 
 ### Added
 
+- `can::RxQueue`: the bounded, cancel-safe receive queue of gs_usb, for interfaces other crates write (TR-38).
+- `can::BitRate`, the bit rate of `BusBitRates`; `gs_usb::BitRate` is the same type (TR-38).
+- `can::AdapterName`: the `PREFIX[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` bus name of gs_usb, shared with other adapters (TR-38).
+- `can::CanOpener`: crates register CAN interfaces by bus-name prefix with `inventory`, opened on connect (TR-38).
+- `CanInterface::set_bit_rates`, `CanBus::set_bit_rates`: gs_usb switches its bit rates while open (CBUS-15).
+- `DiscoveryConfig::clock` takes a `SharedClock`, UTC or tokio's clock from a given time, for bus-wide switches (CBUS-15).
 - `CanBus::chorus` gives a `ChorusPort`: Data1 messages from any source, anonymous ones included, and sends to any destination (CBUS-2).
 - `can::discovery::BusDiscovery`: a CAN bus's roster, the allocator role, node conflicts and bus-wide bit-rate switches (CBUS-2).
 - `in_process::UdpAddr` is a `ww_device::SessionKey`: a simulated UDP device serves several hosts (TR-28).
@@ -75,6 +83,7 @@
 ### Features
 
 - `expr::to_expr`: a value as a Rust expression `parse_value` reads back, quantities as `q!(3300 mV)`; `expr` re-exports `ww_quantity::expr` (CLT-103).
+- `CanBus::close` and `can::close_all` await `CanInterface::close`, which puts the controller back as it was (TR-40).
 - `can` feature: `CanBus`, `CanInterface` and `ClientConfig::can` reach one node of a CAN bus by node id (TR-6).
 - `socketcan` feature: `SocketCan`, a CAN or CAN FD interface on Linux, frames in request order (`InFlight`) (TR-6).
 - `gs_usb` feature: `GsUsb`, a candleLight or other gs_usb adapter over nusb, bit rates set, CAN FD (TR-6).

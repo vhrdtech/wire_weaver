@@ -1610,6 +1610,15 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`Head::FRAME_LENS`). `CanSink` and `CanSource` take the bus's form, 64-byte frames on FD, and drop frames of the
   other form. Other firmware grows by 4 B on a Cortex-M0+ at `fw-z`. Pointers:
   [the framer on CAN](docs/nomicon/framer_can.md#can-fd), `ww_can_sim` `packed` tests, `ww_device` `tests::can`.
+- ✅ **TR-38 CAN interfaces registered by other crates** — A crate registers a `CanOpener` with `inventory`: a
+  prefix of bus names and a function that opens the interface and attaches it. A connection to a bus of such a name
+  opens it, so a program gets a kind of interface by linking the crate (ww_stdlib's `ww_can_bridge`, `ww_can@500k`).
+  See [CAN, host side](docs/transport/can.md#host-side), `can::tests::openers`.
+- ✅ **TR-40 An awaited close of a CAN bus** — `CanBus::close` closes the bus for every holder and awaits
+  `CanInterface::close`, which puts the controller back as the interface found it; `can::close_all` closes every bus
+  of the process. `ww` closes them after a command, the hub before it exits. A restore in `Drop` alone did not finish
+  when the program ended right after. See [CAN, host side](docs/transport/can.md#host-side), `can::tests`,
+  `ww_hub` `tests::shutdown_closes_the_can_buses`.
 - 🧪 **TR-6 CAN** · `v0.5.x` — A client reaches the server on one node of a CAN or CAN FD bus by its node id, with
   `ww_client_server` on Data0 over the bus link: the 29-bit ID carries priority, framer head, destination, source
   and a count, a split message ends with a CRC-16. Nodes use `ww_device::can` (`mcu/wire_weaver_can_mcan` on M_CAN,
@@ -1618,6 +1627,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
+- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
+  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
+  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
@@ -1640,7 +1652,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
   recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
   nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
-  `CanId` and `CanFraming`). Not simulated: remote frames, sample points, classic nodes on an FD bus.
+  `CanId` and `CanFraming`). `Driver` (feature `ww_device`) runs a `ww_device` server on a node. Not simulated:
+  remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
   no ID field. RS-485 replies come in time slots by rank (half-duplex, no arbitration); UDP uses one multicast group
   per bus, with replies unicast to the requester.
@@ -1708,6 +1721,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 4.4 KB of
   flash to a node on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/transport/can.md#discovery`; who may
   re-address a node is CBUS-12.
+- ✅ **CBUS-15 The host follows a bit-rate switch of the whole bus** — `BusDiscovery::switch_bit_rate` waits for the
+  shared time of a switch every node staged and switches the host's interface with `CanBus::set_bit_rates`
+  (`CanInterface::set_bit_rates`, on gs_usb and `ww_can_bus` boards), and refuses an interface that can't before
+  it sends anything. The shared time is UTC or a tokio instant (`SharedClock`). See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), `can::tests::discovery`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without
@@ -1718,7 +1736,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
   bridge, with the timing checked by a logic analyzer. It also checks TR-6 on B129 nodes and the B135 bridge: edge
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
-  recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN and gs_usb backends
+  recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
 - 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
   collected and parts resent to the nodes that missed them.
@@ -2974,6 +2992,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
+- 📋 **TEST-48 `ww` closes a CAN bus, end to end** — `ww` awaits `can::close_all` after a command (TR-40), but no
+  test runs the `ww` binary on a CAN bus: a simulated bus lives in one process. Done means a test that runs a `ww`
+  command through a registered interface and sees it closed when the process ends.
 - 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` replays in `just test`
   (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
   `batch-seal` have no smoke run and no seeds in git, and the last three build only under `cargo fuzz` (`cfg(fuzzing)`

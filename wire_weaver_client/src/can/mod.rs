@@ -23,11 +23,13 @@
 //!
 //! | Bus name | Interface | Feature |
 //! |---|---|---|
+//! | a prefix registered with a [CanOpener] | what that crate opens: `ww_can@500k` a board serving `ww_can_bus` (ww_stdlib's `ww_can_bridge`) | `can` |
 //! | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | a gs_usb adapter (`gs_usb::GsUsbConfig`): `gs_usb@500k`, `gs_usb:0035003A#1@1M/5M` (CAN FD) | `gs_usb` |
 //! | any other, `can0`, `vcan0` | the SocketCAN interface of that name on Linux, set up and up | `socketcan` |
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -44,12 +46,17 @@ use ww_link::can::{
 use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
 pub use in_flight::InFlight;
+pub use name::{AdapterName, ParseNameError};
+pub use rx_queue::RxQueue;
+pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
 pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
 pub mod discovery;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
 mod in_flight;
+mod name;
+mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
 
@@ -182,6 +189,60 @@ pub trait CanInterface: Send + Sync + 'static {
 
     /// Whether the interface sends and receives CAN FD frames.
     fn is_fd(&self) -> bool;
+
+    /// Whether [CanInterface::set_bit_rates] switches the interface; `false` unless it is implemented.
+    fn sets_bit_rates(&self) -> bool {
+        false
+    }
+
+    /// Switches the interface to `rates`, now: frames it holds may be lost. Called by [CanBus::set_bit_rates] only when
+    /// [CanInterface::sets_bit_rates] says it can, with a data bit rate on a CAN FD interface only.
+    fn set_bit_rates(
+        &self,
+        rates: BusBitRates,
+    ) -> impl Future<Output = std::io::Result<()>> + Send {
+        _ = rates;
+        std::future::ready(Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "the CAN interface can't switch its bit rates",
+        )))
+    }
+
+    /// Puts the controller back as the interface found it. Called once, by [CanBus::close], which a program awaits
+    /// before it ends. An interface that changed nothing does nothing. A restore in `Drop` alone can't finish when
+    /// the program ends right after.
+    fn close(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
+}
+
+/// What a [CanBus] calls on its interface besides sending and receiving, whatever the interface's type.
+trait Control: Send + Sync {
+    fn sets(&self) -> bool;
+
+    fn set(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+}
+
+impl<I: CanInterface> Control for I {
+    fn sets(&self) -> bool {
+        self.sets_bit_rates()
+    }
+
+    fn set(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(self.set_bit_rates(rates))
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(CanInterface::close(self))
+    }
 }
 
 /// How a [CanBus] takes part in the bus.
@@ -243,7 +304,10 @@ struct Shared {
     routes: Arc<Routes>,
     chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
+    control: Arc<dyn Control>,
     tasks: [AbortHandle; 2],
+    /// [CanBus::close] ran
+    closed: AtomicBool,
 }
 
 impl Drop for Shared {
@@ -368,6 +432,7 @@ impl CanBus {
             bail!("a CAN bus is attached as {name} already");
         }
         let interface = Arc::new(interface);
+        let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::default());
         let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
@@ -409,7 +474,9 @@ impl CanBus {
             routes,
             chorus,
             to_bus,
+            control,
             tasks: [send.abort_handle(), receive.abort_handle()],
+            closed: AtomicBool::new(false),
         });
         buses.insert(name, Arc::downgrade(&shared));
         Ok(CanBus { shared })
@@ -435,6 +502,63 @@ impl CanBus {
     /// The bus link's frames, classic or CAN FD.
     pub fn format(&self) -> CanFormat {
         self.shared.format
+    }
+
+    /// Whether [CanBus::set_bit_rates] can switch the interface.
+    pub fn sets_bit_rates(&self) -> bool {
+        self.shared.control.sets()
+    }
+
+    /// Switches the host's interface to `rates` now, frames it holds may be lost: after the nodes were told to, alone
+    /// with one board ([BusDiscovery::set_bit_rate](discovery::BusDiscovery::set_bit_rate)) or the whole bus at once
+    /// ([BusDiscovery::switch_bit_rate](discovery::BusDiscovery::switch_bit_rate)).
+    ///
+    /// # Errors
+    ///
+    /// The interface can't switch ([CanBus::sets_bit_rates]), `rates` has a data bit rate on classic CAN or none on
+    /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
+    pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        check_rates(self.shared.format, rates)?;
+        if !self.shared.control.sets() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!(
+                    "the interface of CAN bus {} can't switch its bit rates",
+                    self.shared.name
+                ),
+            ));
+        }
+        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
+        self.shared.control.set(rates).await
+    }
+
+    /// Closes the bus for every holder of it, then awaits the interface's [CanInterface::close], which puts the
+    /// controller back as it found it. The bus's tasks stop, connections to its nodes end, and its name is free for
+    /// another [CanBus::attach]. A program closes its buses before it ends ([close_all]): dropping the last holder
+    /// only stops the tasks. Closing again does nothing.
+    ///
+    /// # Errors
+    ///
+    /// The interface failed to put the controller back.
+    pub async fn close(&self) -> std::io::Result<()> {
+        if self.shared.closed.swap(true, Ordering::AcqRel) {
+            return Ok(());
+        }
+        self.shared.routes.close("closed by the host".to_owned());
+        for task in &self.shared.tasks {
+            task.abort();
+        }
+        {
+            let mut buses = BUSES.lock().expect("not poisoned");
+            let ours = buses
+                .get(&self.shared.name)
+                .is_some_and(|bus| std::ptr::eq(bus.as_ptr(), Arc::as_ptr(&self.shared)));
+            if ours {
+                buses.remove(&self.shared.name);
+            }
+        }
+        debug!("CAN bus {}: closing its interface", self.shared.name);
+        self.shared.control.close().await
     }
 
     /// What the bus dropped so far, frames the controller lost included.
@@ -638,22 +762,63 @@ impl Assembly {
     }
 }
 
-/// Selects the node of a [ConfigPiece::Can] on a bus attached in this process and starts its event loop.
-pub(crate) fn try_connect(
+/// The bus and node of the last [ConfigPiece::Can] of `c`.
+fn can_piece(c: &ValidatedConfig) -> Option<(String, CanNodeId)> {
+    c.pieces.iter().rev().find_map(|p| match p {
+        ConfigPiece::Can { bus, node } => Some((bus.clone(), *node)),
+        _ => None,
+    })
+}
+
+/// Selects the node of a [ConfigPiece::Can] on a bus attached in this process, or opened by its name, and starts its
+/// event loop.
+pub(crate) async fn try_connect(
     c: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
-    let Some((name, node)) = c.pieces.iter().rev().find_map(|p| match p {
-        ConfigPiece::Can { bus, node } => Some((bus.clone(), *node)),
-        _ => None,
-    }) else {
+    let Some((name, node)) = can_piece(c) else {
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
-    let bus = find_or_open(&name)?;
+    let bus = find_or_open(&name).await?;
+    start_node(bus, &name, node, cmd_rx)
+}
+
+/// [try_connect] for `connect_blocking()`: a registered interface ([CanOpener]) opens on a multi-thread runtime only,
+/// which runs its I/O while this thread waits.
+pub(crate) fn try_connect_blocking(
+    c: &ValidatedConfig,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected, anyhow::Error> {
+    let Some((name, node)) = can_piece(c) else {
+        return Ok(Selected::NotFound { unmatched: vec![] });
+    };
+    let bus = match CanBus::find(&name) {
+        Some(bus) => bus,
+        None if opener(&name)?.is_some() => {
+            let runtime = tokio::runtime::Handle::current();
+            if runtime.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+                bail!(
+                    "connect_blocking() opens the CAN bus {name} on a multi-thread tokio runtime only"
+                );
+            }
+            runtime.block_on(find_or_open(&name))?
+        }
+        None => found_or(&name, open_builtin(&name))?,
+    };
+    start_node(bus, &name, node, cmd_rx)
+}
+
+/// Starts the event loop of `node` on `bus`.
+fn start_node(
+    bus: CanBus,
+    name: &str,
+    node: CanNodeId,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected, anyhow::Error> {
     let Some(cmd_rx) = cmd_rx.take() else {
         bail!("Internal error: cmd_rx is None");
     };
-    let info = device_info(&name, node);
+    let info = device_info(name, node);
     tokio::spawn(async move {
         debug!("can worker started");
         crate::event_loop::core::worker(cmd_rx, CanTransport).await;
@@ -666,24 +831,131 @@ pub(crate) fn try_connect(
     })
 }
 
+/// Closes every bus attached in this process ([CanBus::close]): what a program awaits before it ends, so each
+/// interface puts its controller back.
+///
+/// # Errors
+///
+/// The first interface that failed to put its controller back; the others are closed all the same.
+pub async fn close_all() -> std::io::Result<()> {
+    let buses: Vec<CanBus> = {
+        let buses = BUSES.lock().expect("not poisoned");
+        buses
+            .values()
+            .filter_map(Weak::upgrade)
+            .map(|shared| CanBus { shared })
+            .collect()
+    };
+    let mut result = Ok(());
+    for bus in buses {
+        if let Err(e) = bus.close().await {
+            tracing::warn!("CAN bus {}: {e}", bus.name());
+            if result.is_ok() {
+                result = Err(e);
+            }
+        }
+    }
+    result
+}
+
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).
 const GS_USB_PREFIX: &str = "gs_usb";
 
-/// The bus attached as `name`, or else the interface `name` names, opened and attached with the default
-/// [CanBusConfig]: the next connection to a node of that bus shares it.
-fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
+/// The bus attached as `name`, or else the interface `name` names, opened and attached: the next connection to a
+/// node of that bus shares it.
+async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
     }
-    match open_and_attach(name) {
-        Ok(bus) => Ok(bus),
-        // another connection opened it meanwhile, and holds the adapter or the name
-        Err(e) => CanBus::find(name).ok_or(e),
+    let opened = match opener(name)? {
+        Some(opener) => opener.open(name).await,
+        None => open_builtin(name),
+    };
+    found_or(name, opened)
+}
+
+/// `opened`, or the bus another connection opened meanwhile: it holds the adapter or the name.
+fn found_or(name: &str, opened: Result<CanBus, anyhow::Error>) -> Result<CanBus, anyhow::Error> {
+    opened.or_else(|e| CanBus::find(name).ok_or(e))
+}
+
+/// What an [OpenFn] returns: the bus it attached.
+pub type OpenFuture = Pin<Box<dyn Future<Output = Result<CanBus, anyhow::Error>> + Send>>;
+
+/// What [CanOpener::new] takes: opens the interface a bus name names and attaches it as that name.
+pub type OpenFn = fn(String) -> OpenFuture;
+
+/// A kind of CAN interface another crate opens by bus name, registered with `inventory::submit!` (TR-38). A connection
+/// to a bus no [CanBus] is attached as, whose name is the prefix or starts with it and one of `:`, `#` and `@`, runs
+/// its [OpenFn]; registered prefixes come before the built-in gs_usb and SocketCAN names.
+///
+/// ```ignore
+/// inventory::submit! {
+///     wire_weaver_client::can::CanOpener::new(ww_can_bridge::PREFIX, ww_can_bridge::open)
+/// }
+/// ```
+pub struct CanOpener {
+    prefix: &'static str,
+    open: OpenFn,
+}
+
+inventory::collect!(CanOpener);
+
+impl CanOpener {
+    /// Bus names that are `prefix` or start with it and one of `:`, `#` and `@` are opened with `open`, which
+    /// attaches the interface it opens as the name it is given ([CanBus::attach]).
+    pub const fn new(prefix: &'static str, open: OpenFn) -> Self {
+        CanOpener { prefix, open }
+    }
+
+    /// The start of the bus names it opens.
+    pub fn prefix(&self) -> &'static str {
+        self.prefix
+    }
+
+    /// Whether it opens the bus `name`.
+    fn opens(&self, name: &str) -> bool {
+        name.strip_prefix(self.prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '#', '@']))
+    }
+
+    /// Opens the interface `name` names and checks it was attached as `name`.
+    async fn open(&self, name: &str) -> Result<CanBus, anyhow::Error> {
+        let bus = (self.open)(name.to_owned()).await?;
+        if bus.name() != name {
+            bail!(
+                "the {} opener attached the CAN bus {name} as {}",
+                self.prefix,
+                bus.name()
+            );
+        }
+        Ok(bus)
     }
 }
 
-/// Opens the interface `name` names (see the [module docs](self)) and attaches it as `name`.
-fn open_and_attach(name: &str) -> Result<CanBus, anyhow::Error> {
+/// The registered [CanOpener] of the bus `name`, if any.
+///
+/// # Errors
+///
+/// Two openers of different crates take the name.
+fn opener(name: &str) -> Result<Option<&'static CanOpener>, anyhow::Error> {
+    let mut openers = inventory::iter::<CanOpener>
+        .into_iter()
+        .filter(|o| o.opens(name));
+    let first = openers.next();
+    if let (Some(first), Some(second)) = (first, openers.next()) {
+        bail!(
+            "two CAN openers take the bus name {name}: {} and {}",
+            first.prefix,
+            second.prefix
+        );
+    }
+    Ok(first)
+}
+
+/// Opens the interface `name` names (gs_usb or SocketCAN, see the [module docs](self)) with the default
+/// [CanBusConfig] and [InFlight], and attaches it as `name`.
+fn open_builtin(name: &str) -> Result<CanBus, anyhow::Error> {
     if name.starts_with(GS_USB_PREFIX) {
         #[cfg(feature = "gs_usb")]
         {
@@ -717,6 +989,21 @@ fn format_of(interface: &impl CanInterface) -> CanFormat {
         CanFormat::Fd { rate_switch: true }
     } else {
         CanFormat::Classic
+    }
+}
+
+/// `rates` keep the bus's format: a data bit rate on CAN FD only.
+fn check_rates(format: CanFormat, rates: BusBitRates) -> std::io::Result<()> {
+    match (format, rates.data) {
+        (CanFormat::Classic, None) | (CanFormat::Fd { .. }, Some(_)) => Ok(()),
+        (CanFormat::Classic, Some(_)) => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "a data bit rate on a classic CAN bus: the bus keeps the format it was attached with",
+        )),
+        (CanFormat::Fd { .. }, None) => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "no data bit rate on a CAN FD bus: the bus keeps the format it was attached with",
+        )),
     }
 }
 

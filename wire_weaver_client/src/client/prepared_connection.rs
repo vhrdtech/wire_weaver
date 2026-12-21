@@ -154,7 +154,7 @@ impl<T: WwClient> PreparedConnection<T> {
                 InterfaceKind::Rtt => try_select_rtt(&config, &mut cmd_rx)?,
                 InterfaceKind::WebSocket => try_select_ws(&config, &mut cmd_rx)?,
                 InterfaceKind::Udp => try_select_udp(&config, &mut cmd_rx)?,
-                InterfaceKind::Can => try_select_can(&config, &mut cmd_rx)?,
+                InterfaceKind::Can => try_select_can_blocking(&config, &mut cmd_rx)?,
                 InterfaceKind::Ipc => {
                     // the tunnel is opened before the event loop runs (CLT-40), on the runtime the event loop runs
                     // on, which a multi-thread one drives while this thread waits
@@ -566,7 +566,7 @@ async fn connect_one(
                 InterfaceKind::Rtt => try_select_rtt_routed(config, cmd_rx).await,
                 InterfaceKind::WebSocket => try_select_ws(config, cmd_rx),
                 InterfaceKind::Udp => try_select_udp(config, cmd_rx),
-                InterfaceKind::Can => try_select_can(config, cmd_rx),
+                InterfaceKind::Can => try_select_can(config, cmd_rx).await,
                 InterfaceKind::Ipc => try_select_local_socket(config, cmd_rx, true).await,
                 InterfaceKind::ByteStream => try_select_byte_stream(config, cmd_rx).await,
             }
@@ -1557,19 +1557,37 @@ fn try_select_udp(
     }
 }
 
-fn try_select_can(
+async fn try_select_can(
     config: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected> {
     #[cfg(feature = "can")]
-    return crate::can::try_connect(config, cmd_rx);
+    return crate::can::try_connect(config, cmd_rx).await;
     #[cfg(not(feature = "can"))]
     {
         _ = (config, cmd_rx);
-        Err(anyhow::anyhow!(
-            "a CAN node selected in the client config, but wire_weaver_client is built without the `can` feature"
-        ))
+        Err(no_can())
     }
+}
+
+fn try_select_can_blocking(
+    config: &ValidatedConfig,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected> {
+    #[cfg(feature = "can")]
+    return crate::can::try_connect_blocking(config, cmd_rx);
+    #[cfg(not(feature = "can"))]
+    {
+        _ = (config, cmd_rx);
+        Err(no_can())
+    }
+}
+
+#[cfg(not(feature = "can"))]
+fn no_can() -> anyhow::Error {
+    anyhow::anyhow!(
+        "a CAN node selected in the client config, but wire_weaver_client is built without the `can` feature"
+    )
 }
 
 fn try_select_in_process(

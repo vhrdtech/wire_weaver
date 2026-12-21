@@ -19,6 +19,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - `wire_weaver_client::expr::to_expr` writes values as Rust expressions with quantities as `q!(120 Ω)` (CLT-103); they live in `ww_quantity::expr`. See `ww_quantity`, `wire_weaver_client`, `ww_self`.
 - A device's error prints what it means after its site, e.g. that it could not read the arguments (SRV-105). See `ww_client_server`, `wire_weaver`.
 - A host writes a quantity's whole number in the narrowest type, `u8` first, so firmware with few number types reads it (INT-30). See `ww_quantity`, `ww_self`, `wire_weaver_py`.
+- `ww` and the hub close CAN buses with an awaited `CanBus::close` that restores the interface (TR-40). See `wire_weaver_client`.
+- `ww_can_sim::Driver` runs a `ww_device` server on a simulated node, for tests here and in ww_stdlib (TR-29). See `ww_can_sim`.
+- Other crates register CAN interfaces that a bus name opens, such as `ww_can@500k` (TR-38). See `wire_weaver_client`.
+- A bus-wide CAN bit-rate switch switches the host's interface at the same time (CBUS-15). See `wire_weaver_client`.
 
 ## [0.14.0] - 2026-12-21
 

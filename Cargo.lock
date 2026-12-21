@@ -6132,6 +6132,7 @@ dependencies = [
  "futures-util",
  "hex",
  "im_promise",
+ "inventory",
  "libc",
  "nusb",
  "probe-rs",
@@ -6345,6 +6346,7 @@ dependencies = [
  "book_outputs",
  "thiserror 2.0.20",
  "tokio",
+ "ww_device",
  "ww_framer",
  "ww_link",
 ]

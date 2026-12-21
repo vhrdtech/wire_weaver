@@ -1,23 +1,27 @@
 //! Host event loops against [ww_device::Server]s on a simulated CAN bus (`ww_can_sim`): the device side's
 //! [CanSink](ww_device::can::CanSink) and [CanSource](ww_device::can::CanSource), the host's [CanBus].
 
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU32, AtomicU64};
 use std::time::Duration;
 
 use tokio::sync::oneshot;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use ww_can_sim::{
-    Attempt, BitRate, Bus, BusConfig, Fault, Frame, Id, Node, NodeConfig, NodeKey, TxOrder,
+    Attempt, BitRate, Bus, BusConfig, Driver, Fault, Frame, Id, Node, NodeConfig, NodeKey, TxOrder,
 };
 use ww_device::LinkEvent;
-use ww_device::can::{CanRxFrame, CanSink, CanSource};
+use ww_device::can::{CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod discovery;
+mod openers;
 
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
+
+/// Bit-rate switches of a [SimInterface], with the time of each: the simulated bus keeps its bit rate.
+type Switches = Arc<Mutex<Vec<(tokio::time::Instant, BusBitRates)>>>;
 
 /// The host's side of a simulated node.
 struct SimInterface {
@@ -25,6 +29,10 @@ struct SimInterface {
     fd: bool,
     /// The node's lost frames already reported
     lost: AtomicU64,
+    /// None: it can't switch its bit rates
+    switches: Option<Switches>,
+    /// How many times [CanInterface::close] ran
+    closes: Arc<AtomicU32>,
 }
 
 impl SimInterface {
@@ -34,6 +42,16 @@ impl SimInterface {
             node,
             fd,
             lost: AtomicU64::new(0),
+            switches: Some(Switches::default()),
+            closes: Arc::default(),
+        }
+    }
+
+    /// One that can't switch its bit rates, as SocketCAN.
+    fn fixed_rates(node: Node, fd: bool) -> Self {
+        SimInterface {
+            switches: None,
+            ..Self::new(node, fd)
         }
     }
 }
@@ -70,49 +88,24 @@ impl CanInterface for SimInterface {
     fn is_fd(&self) -> bool {
         self.fd
     }
-}
 
-/// The device's side of a simulated node: one for the sink, one for the source.
-struct SimDriver {
-    node: Node,
-    lost: u64,
-    /// Sends CAN FD frames with a rate switch
-    fd: bool,
-}
-
-impl ww_device::can::CanTx for SimDriver {
-    type Error = ww_can_sim::SendError;
-
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Self::Error> {
-        let id = Id::extended(id).expect("29 bits");
-        let frame = if self.fd {
-            Frame::fd(id, data, true).expect("a DLC length")
-        } else {
-            Frame::classic(id, data).expect("a classic frame")
-        };
-        self.node.send(frame).await
-    }
-}
-
-impl ww_device::can::CanRx for SimDriver {
-    type Error = std::convert::Infallible;
-
-    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
-        let frame = self.node.recv().await.frame;
-        let data = frame.data();
-        buf[..data.len()].copy_from_slice(data);
-        Ok(CanRxFrame {
-            id: frame.id().raw(),
-            extended: frame.id().is_extended(),
-            len: data.len(),
-        })
+    fn sets_bit_rates(&self) -> bool {
+        self.switches.is_some()
     }
 
-    fn take_rx_overflows(&mut self) -> u32 {
-        let lost = self.node.stats().rx_lost;
-        let new = lost - self.lost;
-        self.lost = lost;
-        u32::try_from(new).expect("a few frames")
+    async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        let switches = self
+            .switches
+            .as_ref()
+            .expect("called only when it sets them");
+        let now = tokio::time::Instant::now();
+        switches.lock().expect("not poisoned").push((now, rates));
+        Ok(())
+    }
+
+    async fn close(&self) -> std::io::Result<()> {
+        self.closes.fetch_add(1, Ordering::Relaxed);
+        Ok(())
     }
 }
 
@@ -145,7 +138,13 @@ fn start_device_in<F: CanForm + 'static>(
     let dev = tokio::task::spawn_local(async move {
         let mut tx_frame = vec![0u8; F::FRAME_LEN];
         let mut assembly = vec![0u8; 3 * SLOT + F::FRAME_LEN];
-        let driver = |node| SimDriver { node, lost: 0, fd };
+        let driver = |node| {
+            if fd {
+                Driver::fd(node, true)
+            } else {
+                Driver::new(node)
+            }
+        };
         let sink = CanSink::<_, F>::new(driver(node.clone()), own);
         let source = CanSource::<_, 64, 3, F>::new(driver(node), own);
         let rx = ww_device::FramedRx::<
@@ -453,14 +452,17 @@ async fn other_protocols_share_the_bus() {
 async fn an_attached_bus_is_found_by_name() {
     let sim = Bus::new(BusConfig::classic(BitRate::M1));
     let (host, _) = attach_host("sim:find", &sim);
-    let found = find_or_open("sim:find").expect("attached");
+    let found = find_or_open("sim:find").await.expect("attached");
     assert!(Arc::ptr_eq(&found.shared, &host.shared));
 }
 
 /// The bus name picks the interface opened: a gs_usb name or a SocketCAN interface.
 #[tokio::test]
 async fn a_bus_name_opens_its_interface() {
-    let gs_usb = find_or_open("gs_usb@0").err().expect("no bit rate of 0");
+    let gs_usb = find_or_open("gs_usb@0")
+        .await
+        .err()
+        .expect("no bit rate of 0");
     #[cfg(feature = "gs_usb")]
     assert!(
         gs_usb.to_string().contains("is not a gs_usb bus name"),
@@ -472,7 +474,10 @@ async fn a_bus_name_opens_its_interface() {
         "{gs_usb}"
     );
 
-    let socketcan = find_or_open("ww_none0").err().expect("no such interface");
+    let socketcan = find_or_open("ww_none0")
+        .await
+        .err()
+        .expect("no such interface");
     #[cfg(all(feature = "socketcan", target_os = "linux"))]
     assert!(
         socketcan
@@ -534,6 +539,29 @@ async fn host_and_device_talk_over_can_fd() {
             assert_eq!(host.stats(), CanStats::default(), "nothing dropped");
         })
         .await
+}
+
+/// Closing a bus closes it for every holder, awaits its interface's close once and frees its name.
+#[tokio::test(start_paused = true)]
+async fn closing_a_bus_closes_its_interface_once() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface::new(sim.attach(NodeConfig::default()), false);
+    let closes = interface.closes.clone();
+    let host = CanBus::attach("sim:close", interface, CanBusConfig::new()).unwrap();
+    let other = CanBus::find("sim:close").expect("attached");
+
+    host.close().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1);
+    assert!(CanBus::find("sim:close").is_none(), "the name is free");
+    other.close().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1, "closed once");
+
+    let interface = SimInterface::new(sim.attach(NodeConfig::default()), false);
+    let again = interface.closes.clone();
+    let _host = CanBus::attach("sim:close", interface, CanBusConfig::new()).unwrap();
+    close_all().await.unwrap();
+    assert_eq!(again.load(Ordering::Relaxed), 1, "close_all closes it");
+    assert!(CanBus::find("sim:close").is_none());
 }
 
 #[tokio::test(start_paused = true)]

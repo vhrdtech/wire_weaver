@@ -147,6 +147,21 @@ impl<const N: usize> Roster<N> {
         self.roll_call_due = true;
     }
 
+    /// Reads the node info of `node` alone with the next [Roster::poll_transmit], also on a [Roster::listen_only]
+    /// roster: `false` when `node` isn't online.
+    pub fn read_info(&mut self, node: NodeId) -> bool {
+        let Some(slot) = self
+            .slots
+            .get_mut(node.0.0 as usize)
+            .and_then(Option::as_mut)
+            .filter(|slot| slot.member.online)
+        else {
+            return false;
+        };
+        slot.info_due = true;
+        true
+    }
+
     /// Takes a Chorus message received from `source`; `None` from one the roster doesn't follow.
     pub fn handle<'m>(
         &mut self,

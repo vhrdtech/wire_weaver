@@ -8,6 +8,7 @@
 
 ### Features
 
+- `Roster::read_info` asks one online node for its info.
 - `Roster::listen_only`: a roster that reads no node info by itself, only a roll call's answers.
 - `discovery::roster::Roster`, `allocator::IdAllocator`, `bit_rate::BitRateSwitch`, `request`: the host's sans-IO discovery side (CBUS-2).
 - `discovery::NodeDiscovery`: a node's sans-IO heartbeat, plug-and-play node id, roll-call answer, conflicts and staged bit-rate switch (CBUS-2).

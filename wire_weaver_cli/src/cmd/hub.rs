@@ -263,13 +263,14 @@ async fn status() -> Result<()> {
     if !devices.is_empty() {
         println!();
         print_table(
-            &["KEY", "PRODUCT", "STATE", "CONNECTIONS"],
+            &["KEY", "PRODUCT", "SERIAL", "STATE", "CONNECTIONS"],
             devices
                 .iter()
                 .map(|d| {
                     vec![
                         d.key.clone(),
                         escape(&d.product).into_owned(),
+                        serial_cell(d),
                         device_state(d),
                         d.tunnels.to_string(),
                     ]
@@ -282,6 +283,15 @@ async fn status() -> Result<()> {
         print_clients(&clients);
     }
     Ok(())
+}
+
+/// A device's serial, unless its key ends with it already (a USB key does); a CAN node's serial is its unique id.
+fn serial_cell(d: &DeviceEntryOwned) -> String {
+    if d.serial.is_empty() || d.key.ends_with(&d.serial) {
+        "-".to_string()
+    } else {
+        escape(&d.serial).into_owned()
+    }
 }
 
 fn idle_line(st: &ww_hub_api::HubStatusOwned) -> String {
@@ -587,6 +597,25 @@ pub(crate) fn print_table(header: &[&str], rows: Vec<Vec<String>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_serial_is_shown_where_the_key_lacks_it() {
+        let entry = |key: &str, serial: &str| DeviceEntryOwned {
+            key: key.into(),
+            product: String::new(),
+            serial: serial.into(),
+            api: None,
+            state: DeviceStateOwned::Open,
+            tunnels: 0,
+            location: None,
+            label: None,
+            api_hash: None,
+            short_name: None,
+        };
+        assert_eq!(serial_cell(&entry("usb:c0de:cafe:A1", "A1")), "-");
+        assert_eq!(serial_cell(&entry("can:vcan0:3", "1e0038")), "1e0038");
+        assert_eq!(serial_cell(&entry("can:vcan0:3", "")), "-");
+    }
 
     #[test]
     fn keep_durations() {

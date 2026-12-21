@@ -15,6 +15,7 @@
 
 mod adopt;
 mod api;
+mod can_nodes;
 mod captures;
 mod claims;
 pub mod client;
@@ -633,6 +634,8 @@ pub(crate) struct State {
     pub(crate) open: BTreeMap<String, u32>,
     /// Claims on resources of devices (SRV-34)
     pub(crate) claims: claims::Claims,
+    /// What the CAN nodes the hub opened told, by key
+    pub(crate) can_nodes: BTreeMap<String, can_nodes::CanNode>,
 }
 
 /// Client ids stay below this: a forwarded request's tag carries its client in 31 bits (`device::direct_tag`), and a
@@ -649,6 +652,7 @@ impl State {
             keep_until: None,
             open: BTreeMap::new(),
             claims: Default::default(),
+            can_nodes: BTreeMap::new(),
         }
     }
 

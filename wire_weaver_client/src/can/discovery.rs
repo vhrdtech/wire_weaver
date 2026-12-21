@@ -208,6 +208,33 @@ pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
     heard
 }
 
+/// The node info of `node` on `bus`, read from it alone once its heartbeat is heard, sending nothing else; `None`
+/// when it isn't heard or doesn't answer within `wait`.
+///
+/// # Panics
+///
+/// Outside of a tokio runtime.
+pub async fn node_info(bus: &CanBus, node: NodeId, wait: Duration) -> Option<NodeInfoOwned> {
+    let discovery = BusDiscovery::start(bus, DiscoveryConfig::new().listen_only(true));
+    let mut events = discovery.events();
+    let deadline = Instant::now() + wait;
+    let mut asked = discovery.read_info(node);
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => event,
+            () = tokio::time::sleep_until(deadline) => return None,
+        };
+        match event {
+            Ok(DiscoveryEvent::Info { node: from, info }) if from == node => return Some(info),
+            Ok(DiscoveryEvent::Joined(from)) if from == node && !asked => {
+                asked = discovery.read_info(node);
+            }
+            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+            Err(broadcast::error::RecvError::Closed) => return None,
+        }
+    }
+}
+
 struct State {
     roster: Roster<NODES>,
     allocator: Option<IdAllocator<NODES>>,
@@ -279,6 +306,20 @@ impl BusDiscovery {
     /// What discovery notices from now on.
     pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
         self.shared.events.subscribe()
+    }
+
+    /// Asks `node` alone for its node info: the answer comes as [DiscoveryEvent::Info]. `false` when `node` isn't
+    /// online.
+    pub fn read_info(&self, node: NodeId) -> bool {
+        let asked = self
+            .shared
+            .state
+            .lock()
+            .expect("not poisoned")
+            .roster
+            .read_info(node);
+        self.shared.wake.notify_one();
+        asked
     }
 
     /// Asks every node for its node info in one request; the answers come as [DiscoveryEvent::Info], and two from

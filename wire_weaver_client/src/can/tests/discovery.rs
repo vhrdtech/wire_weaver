@@ -17,7 +17,7 @@ use ww_version::{Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus, listen,
+    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus, listen, node_info,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -470,6 +470,11 @@ async fn listening_sends_nothing_and_a_roll_call_reads_every_node() {
             assert_eq!(infos, [(id(3), Some(uid(1))), (id(9), Some(uid(2)))]);
             assert!(heard.conflicts.is_empty());
             assert!(sent_by(&bus, key) > 0);
+
+            let info = node_info(&host, id(9), Duration::from_secs(3)).await;
+            assert_eq!(info.map(|i| i.unique_id), Some(uid(2)));
+            let absent = node_info(&host, id(20), Duration::from_secs(3)).await;
+            assert!(absent.is_none());
         })
         .await
 }

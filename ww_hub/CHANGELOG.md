@@ -10,6 +10,7 @@
 
 ### Features
 
+- The registry names an open CAN node's product, API and serial (its unique id, read from the node).
 - Key `can:<bus>:<node>` opens a node of a CAN bus attached in the hub's process (TR-6).
 - `Claims::give_live` drains the caller's tunnel, pauses the device's link and gives it back live (CLT-98).
 - `Claims::give` closes a device and ends the caller's tunnels as moved, refusing while other programs use it (CLT-97).

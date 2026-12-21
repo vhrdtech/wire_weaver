@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww hub status` shows a CAN node's product and serial. See `ww_hub`, `wire_weaver_cli`.
 - `ww list --can BUS` lists the nodes of a CAN bus, passively unless `--roll-call`. See `wire_weaver_cli`.
 - `ww` commands select a CAN node with `--can BUS:NODE`. See `ww_plugin`, `wire_weaver_cli`.
 - `ww sync` and other tunnels by key ask a program holding the device to hand it over. See `wire_weaver_client`.

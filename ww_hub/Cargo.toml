@@ -14,6 +14,7 @@ libc.workspace = true
 
 [dependencies]
 futures-lite.workspace = true
+hex = { workspace = true, features = ["std"] }
 futures-util = { workspace = true, features = ["io", "std"] }
 nusb.workspace = true
 semver.workspace = true

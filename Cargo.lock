@@ -6507,6 +6507,7 @@ version = "0.15.0"
 dependencies = [
  "futures-lite",
  "futures-util",
+ "hex",
  "libc",
  "nusb",
  "semver",

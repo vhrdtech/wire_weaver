@@ -175,6 +175,13 @@ fn a_listen_only_roster_sends_only_a_roll_call() {
         Some(RosterEvent::Info { node: from, .. }) if from == node(5)
     ));
     assert_eq!(roster.get(node(5)).unwrap().unique_id, Some(uid));
+
+    // one node alone, once heard
+    assert!(!roster.read_info(node(6)));
+    assert!(roster.read_info(node(5)));
+    let read = reads(&mut roster, ms(2000));
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].0, Destination::Node(node(5)));
 }
 
 #[test]

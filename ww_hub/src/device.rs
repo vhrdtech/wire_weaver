@@ -384,6 +384,7 @@ async fn start(
         "ww hub: opened {key}: {:?}",
         cmd.device_api_info().user_api_version
     );
+    crate::can_nodes::opened(hub, key, &cmd.device_api_info());
     let info = Arc::new(DeviceLinkInfo::new(cmd.device_api_info().clone()));
     let (tx, rx) = mpsc::unbounded_channel();
     let mut state = State {

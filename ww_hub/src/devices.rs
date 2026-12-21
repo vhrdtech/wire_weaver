@@ -129,6 +129,13 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
             }
         }
     }
+    // CAN nodes, known from what the hub opened only
+    let can_nodes = hub.state.locked().can_nodes.clone();
+    for (key, entry) in &mut entries {
+        if let Some(node) = can_nodes.get(key) {
+            node.fill(entry);
+        }
+    }
     entries.into_values().collect()
 }
 

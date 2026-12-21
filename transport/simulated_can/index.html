@@ -15149,6 +15149,8 @@ nobody acknowledges is sent again. What the identifier's bits mean is up to the 
 </span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">bus</span><span class="p">.</span><span class="nf">now</span><span class="p">(),</span><span class="w"> </span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_micros</span><span class="p">(</span><span class="mi">147</span><span class="p">));</span>
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="p">}</span>
 </span></code></pre></div>
+<p>A device under test serves its API on a node through <code>ww_can_sim::Driver</code> (feature <code>ww_device</code>), the node as the
+<abbr title="Controller Area Network">CAN</abbr> driver of <code>ww_device</code>'s <code>CanSink</code> and <code>CanSource</code>. A host reaches it through a <code>CanInterface</code> on another node.</p>
 <h2 id="time-on-the-bus">Time on the bus<a class="headerlink" href="#time-on-the-bus" title="Permanent link">&para;</a></h2>
 <p>The bus needs tokio's paused clock (<code>start_paused = true</code>), and no real time passes in a test. While something is on
 the wire, the bus moves the clock to the nanosecond at which the next thing happens. Before that, it lets every other
@@ -15336,7 +15338,7 @@ reception, where the second line is the error in the end of the first frame:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797868668">wire_weaver 0.14.0 · ac0e70b · built 2026-12-21 15:57 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

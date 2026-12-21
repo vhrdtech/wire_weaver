@@ -15642,8 +15642,8 @@ arguments that don't decode and an answer that doesn't fit. The error holds an <
 of the site in the generated <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> that raised it (SRV-22). The host also knows the firmware build (its
 <a aria-describedby="vz-card-term-build-id-72618f" class="vz-ref vz-term" data-vz-card="vz-card-term-build-id-72618f" href="/glossary/#term-build-id">build id</a> or git <abbr title="Secure Hash Algorithm">SHA</abbr>) and the <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s path. Together they pinpoint one place, and the host prints them as one
 line:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>Remote device returned Unimplemented at item site 2 (handler)
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>Remote device returned BadPath at level site 40 (no such item)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>Remote device returned Unimplemented at item site 2 (handler): the device does not implement it
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>Remote device returned BadPath at level site 40 (no such item): the device has no such item: its API differs from the one the request was made for
 </span></code></pre></div>
 <p>The numbers are the same in every server, defined in <code>ww_client_server::err_seq</code>:</p>
 <table>
@@ -15839,7 +15839,7 @@ call locally, without a round trip. <a href="../optional_items/">Optional items<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797868668">wire_weaver 0.14.0 · ac0e70b · built 2026-12-21 15:57 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -187,6 +187,7 @@ the Unix epoch.
 A node on a busy bus should not wake for frames that are meant for others. `ww_link::can::CanFilter` gives the
 identifier and mask pairs for the controller's filters: `to_node(own)` for the node itself, and `MULTICAST` for the
 groups and all. On the STM32G0 and H7, `wire_weaver_can_mcan::set_filters` writes them.
+A node that gets another node id or bit rate while it runs writes them again in `McanCan::reconfigure`.
 
 ### What it costs
 

@@ -15,6 +15,8 @@
 //! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
 //!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
+//! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
+//!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 
@@ -89,6 +91,8 @@ pub enum Error {
     /// No room in the TX FIFO within the send timeout: no other node acknowledges, the controller is bus-off, or
     /// more urgent frames hold the bus. The frames in the FIFO were dropped too.
     SendTimeout,
+    /// The controller did not come back on the bus after [McanCan::reconfigure].
+    OffBus,
 }
 
 impl From<mcan::Error> for Error {
@@ -129,9 +133,18 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     wakers.rx.wake();
 }
 
+/// Where the controller is.
+enum State {
+    Running(FdCan<NormalOperationMode>),
+    /// A reconfigure could not bring it back on the bus.
+    Stopped(FdCan<ConfigMode>),
+    /// A reconfigure has it.
+    Taken,
+}
+
 /// An FDCAN instance in normal operation, shared by its [McanTx] and [McanRx].
 pub struct McanCan {
-    can: Mutex<CriticalSectionRawMutex, RefCell<FdCan<NormalOperationMode>>>,
+    can: Mutex<CriticalSectionRawMutex, RefCell<State>>,
     instance: FdCanInstance,
     format: TxFormat,
     send_timeout: Duration,
@@ -146,7 +159,7 @@ impl McanCan {
         );
         Self {
             instance: can.instance(),
-            can: Mutex::new(RefCell::new(can)),
+            can: Mutex::new(RefCell::new(State::Running(can))),
             format,
             send_timeout: SEND_TIMEOUT,
         }
@@ -169,9 +182,57 @@ impl McanCan {
     }
 
     /// Runs `f` on the driver, e.g. to read the error counters or the protocol status. Interrupts are masked
-    /// meanwhile.
-    pub fn lock<R>(&self, f: impl FnOnce(&mut FdCan<NormalOperationMode>) -> R) -> R {
-        self.can.lock(|can| f(&mut can.borrow_mut()))
+    /// meanwhile. `None` while [McanCan::reconfigure] has the controller, or after it failed to come back.
+    pub fn lock<R>(&self, f: impl FnOnce(&mut FdCan<NormalOperationMode>) -> R) -> Option<R> {
+        self.can.lock(|can| match &mut *can.borrow_mut() {
+            State::Running(can) => Some(f(can)),
+            State::Stopped(_) | State::Taken => None,
+        })
+    }
+
+    /// Takes the controller off the bus, runs `f` on it and goes back on the bus: [set_filters] after the node got
+    /// another node id, a new bit timing after a bit rate change.
+    ///
+    /// Frames still in the FIFOs are dropped, so flush what must go out first. The controller goes back on the bus
+    /// also when `f` fails, with what `f` had set by then. When it can't, [McanTx] fails with [Error::OffBus] until a
+    /// later call succeeds. Interrupts are not masked meanwhile.
+    pub fn reconfigure<R>(
+        &self,
+        f: impl FnOnce(&mut FdCan<ConfigMode>) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        let put = |state| self.can.lock(|can| can.replace(state));
+        let mut can = match put(State::Taken) {
+            State::Running(can) => match can.into_config_mode() {
+                Ok(can) => can,
+                Err((e, can)) => {
+                    put(State::Running(can));
+                    return Err(e.into());
+                }
+            },
+            State::Stopped(can) => can,
+            State::Taken => return Err(Error::OffBus),
+        };
+        let result = f(&mut can);
+        let back = match can.into_normal() {
+            Ok(can) => {
+                put(State::Running(can));
+                Ok(())
+            }
+            Err((e, can)) => {
+                put(State::Stopped(can));
+                Err(Error::from(e))
+            }
+        };
+        let wakers = wakers(self.instance);
+        wakers.tx.wake();
+        wakers.rx.wake();
+        back.and(result)
+    }
+
+    /// Whether a reconfigure left the controller off the bus.
+    fn is_stopped(&self) -> bool {
+        self.can
+            .lock(|can| matches!(&*can.borrow(), State::Stopped(_)))
     }
 
     fn header(&self, id: u32) -> Result<TxFrameHeader, Error> {
@@ -203,12 +264,17 @@ impl CanTx for McanTx<'_> {
         let queued = poll_fn(|cx| {
             // Registered before the check, so a transmission that finishes in between still wakes this task.
             waker.register(cx.waker());
-            self.can.lock(|can| {
+            let sent = self.can.lock(|can| {
                 if can.tx_queue_is_full() {
                     return Poll::Pending;
                 }
                 Poll::Ready(can.transmit(header, data).map(drop).map_err(Error::from))
-            })
+            });
+            match sent {
+                Some(poll) => poll,
+                None if self.can.is_stopped() => Poll::Ready(Err(Error::OffBus)),
+                None => Poll::Pending,
+            }
         });
         match with_timeout(self.can.send_timeout, queued).await {
             Ok(result) => result,
@@ -235,7 +301,7 @@ impl CanRx for McanRx<'_> {
         let waker = &wakers(self.can.instance).rx;
         poll_fn(|cx| {
             waker.register(cx.waker());
-            self.can.lock(|can| {
+            let read = self.can.lock(|can| {
                 loop {
                     match can.receive_fifo(RxFifo::Fifo0, buf) {
                         Ok(Some((header, _))) if header.rtr => continue,
@@ -250,7 +316,9 @@ impl CanRx for McanRx<'_> {
                         Err(e) => return Poll::Ready(Err(e.into())),
                     }
                 }
-            })
+            });
+            // off the bus nothing comes in, `reconfigure` wakes this task when it is back
+            read.unwrap_or(Poll::Pending)
         })
         .await
     }
@@ -259,5 +327,6 @@ impl CanRx for McanRx<'_> {
     fn take_rx_overflows(&mut self) -> u32 {
         self.can
             .lock(|can| u32::from(can.take_rx_fifo_message_lost(RxFifo::Fifo0)))
+            .unwrap_or_default()
     }
 }

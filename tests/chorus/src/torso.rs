@@ -2,6 +2,7 @@
 
 use chorus_bus_api::Angle;
 use wire_weaver::prelude::*;
+use wire_weaver::{CallContext, EventQueue, NoopRawMutex, WireWeaverAsyncApiBackend};
 
 /// A torso board.
 #[derive(Default)]
@@ -33,5 +34,26 @@ impl Torso {
         _cx: &mut Context<'_, impl EventOut>,
     ) -> GetResult<Angle, CommonError<'_>> {
         Value(self.tilt)
+    }
+}
+
+impl WireWeaverAsyncApiBackend for Torso {
+    type Medium = ();
+    type Lock = NoopRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut EventQueue<'_, NoopRawMutex>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        chorus_node_api::torso::TORSO_FULL_GID
     }
 }

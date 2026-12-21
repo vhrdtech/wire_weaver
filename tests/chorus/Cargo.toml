@@ -24,7 +24,14 @@ ww_si.workspace = true
 ww_version.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt"] }
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
+wire_weaver_client = { workspace = true, features = ["can"] }
+ww_can_sim.workspace = true
+ww_device = { workspace = true, features = ["chorus", "std"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+ww_tap.workspace = true
 
 [lints]
 workspace = true

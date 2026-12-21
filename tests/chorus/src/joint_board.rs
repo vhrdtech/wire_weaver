@@ -1,8 +1,10 @@
 //! The board on each joint.
 
 use chorus_bus_api::{Angle, JointTorque};
-use wire_weaver::Peer;
 use wire_weaver::prelude::*;
+use wire_weaver::{
+    CallContext, EventQueue, NoopRawMutex, Peer, ReplyTo, WireWeaverAsyncApiBackend,
+};
 
 /// A joint board and what its handlers did.
 pub struct JointBoard {
@@ -17,6 +19,10 @@ pub struct JointBoard {
     pub freezes: u32,
     /// Who asked last.
     pub asked_by: Option<Peer>,
+    /// The joint takes a while to stop: the call is answered once it did, with [JointBoard::stopped].
+    pub slow: bool,
+    /// Who waits for the joint to stop.
+    pub stopping: Option<ReplyTo>,
 }
 
 // --8<-- [start:codegen]
@@ -25,6 +31,7 @@ pub mod api_impl {
     wire_weaver::ww_codegen!(
         chorus_node_api :: joint_board :: JointBoard for super::JointBoard,
         server = true, no_alloc = true, use_async = true,
+        method_model = "joint.freeze=deferred, _=immediate",
         chorus = chorus_bus_api::Robot,
     );
 }
@@ -40,6 +47,8 @@ impl JointBoard {
             angle: Angle::new(0),
             freezes: 0,
             asked_by: None,
+            slow: false,
+            stopping: None,
         }
     }
 
@@ -61,7 +70,18 @@ impl JointBoard {
     async fn joint_freeze(&mut self, cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
         self.asked_by = Some(cx.call().peer);
         self.freezes += 1;
+        if self.slow {
+            self.stopping = cx.reply_to();
+            return Deferred;
+        }
         Ready(())
+    }
+
+    /// Answers the call that waits for the joint to stop.
+    pub async fn stopped(&mut self, out: &mut impl EventOut) {
+        if let Some(reply_to) = self.stopping.take() {
+            _ = Self::joint_freeze_send_return(out, reply_to, ()).await;
+        }
     }
 
     async fn get_joint_angle(
@@ -102,6 +122,27 @@ impl JointBoard {
     ) -> SetResult<CommonError<'_>> {
         self.max = value;
         Set
+    }
+}
+
+impl WireWeaverAsyncApiBackend for JointBoard {
+    type Medium = ();
+    type Lock = NoopRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut EventQueue<'_, NoopRawMutex>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        chorus_node_api::joint_board::JOINT_BOARD_FULL_GID
     }
 }
 

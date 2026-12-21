@@ -12,10 +12,11 @@ use ww_chorus::{
 use ww_client_server::held::SharedTime;
 use ww_client_server::{ErrorKindOwned, ResourceIndex, resource_path};
 use ww_si::{Micros, origins::UnixMicros};
-use ww_version::GlobalTypeId;
 
-const JOINT: GlobalTypeId = GlobalTypeId::new(517);
-const IMU: GlobalTypeId = GlobalTypeId::new(518);
+use crate::message::{
+    IMU, JOINT, at, freeze, group_item, item, read, step, torques, write, write_each,
+};
+
 const HOST: NodeId = NodeId(1);
 const LEG: GroupId = JointBoard::CHORUS_LEG.at(1);
 
@@ -112,62 +113,6 @@ fn reply(answer: &Answer<'_>) -> ChorusMessageOwned {
     ChorusMessageOwned::from_ww_bytes_owned(answer.message).unwrap()
 }
 
-fn item(trait_gid: GlobalTypeId, item: u32) -> ChorusTarget<'static> {
-    ChorusTarget::Item {
-        trait_gid,
-        item: ResourceIndex::new(UNib32(item)),
-    }
-}
-
-fn group_item(item: u32) -> ChorusTarget<'static> {
-    ChorusTarget::GroupItem(ResourceIndex::new(UNib32(item)))
-}
-
-fn read(seq: u32, target: ChorusTarget<'_>) -> ChorusMessage<'_> {
-    let seq = UNib32(seq);
-    ChorusMessage::Read { seq, target }
-}
-
-fn write<'a>(seq: u32, target: ChorusTarget<'a>, data: &'a [u8]) -> ChorusMessage<'a> {
-    ChorusMessage::Write {
-        seq: UNib32(seq),
-        target,
-        data: TailBytes(data),
-    }
-}
-
-fn write_each<'a>(seq: u32, target: ChorusTarget<'a>, values: &'a [u8]) -> ChorusMessage<'a> {
-    ChorusMessage::WriteEach {
-        seq: UNib32(seq),
-        target,
-        values: TailBytes(values),
-    }
-}
-
-fn freeze(seq: u32) -> ChorusMessage<'static> {
-    ChorusMessage::Call {
-        seq: UNib32(seq),
-        target: item(JOINT, 2),
-        args: TailBytes(&[]),
-    }
-}
-
-fn step(seq: u32, n: u8) -> ChorusMessage<'static> {
-    ChorusMessage::Sync {
-        seq: UNib32(seq),
-        point: SyncPointIndex::new(UNib32(0)),
-        n: SyncSeq::new(n),
-    }
-}
-
-fn at<'i>(seq: u32, t: u64, inner: &'i ChorusMessage<'i>) -> ChorusMessage<'i> {
-    ChorusMessage::At {
-        seq: UNib32(seq),
-        t: UnixMicros::from_raw(t),
-        inner: RefBox::new(inner),
-    }
-}
-
 /// The one reply, a value of `seq`.
 fn value(replies: Vec<ChorusMessageOwned>, seq: u32) -> Vec<u8> {
     match &replies[..] {
@@ -183,18 +128,6 @@ fn refusal(mut replies: Vec<ChorusMessageOwned>, seq: u32) -> ChorusErrorOwned {
         ChorusMessageOwned::Refused { seq: s, error } if s.0 == seq => error,
         other => panic!("not a refusal of {seq}: {other:?}"),
     }
-}
-
-/// `values` one after another, as a `WriteEach` has them.
-fn torques(values: &[i16]) -> Vec<u8> {
-    let bytes = values.iter().flat_map(|value| {
-        let mut buf = [0; 4];
-        JointTorque::new(*value)
-            .to_ww_bytes(&mut buf)
-            .unwrap()
-            .to_vec()
-    });
-    bytes.collect()
 }
 
 #[tokio::test]

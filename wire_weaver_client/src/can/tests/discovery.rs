@@ -29,6 +29,7 @@ fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         groups: &[],
         max_node_id: NodeId(UNib32(63)),
         heartbeat_period: Millis::new(1000),
+        can_run_at: |_| true,
     }
 }
 

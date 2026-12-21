@@ -838,7 +838,7 @@ impl DynQuantity {
         if x == 0 {
             return Ok(DynQuantity::new(
                 Prefix::Unit,
-                NumericValue::I32(0),
+                whole_number(0),
                 unit.clone(),
             ));
         }
@@ -865,11 +865,11 @@ impl DynQuantity {
                     "no SI prefix holds it as a whole number (convert a float for a rounded value)",
                 )
             })?;
-        let value = match i32::try_from(y) {
-            Ok(y) => NumericValue::I32(y),
-            Err(_) => NumericValue::I64(y),
-        };
-        Ok(DynQuantity::new(prefix, value, unit.clone()))
+        Ok(DynQuantity::new(
+            prefix,
+            whole_number(y.into()),
+            unit.clone(),
+        ))
     }
 
     /// The value in coherent SI through the unit's scale (90 ° is 1.5708 rad, 20 °C is 293.15 K through its origin),
@@ -946,10 +946,39 @@ fn parse_name(s: &str, depth: usize) -> Result<(DynUnit, &str), String> {
     }
 }
 
+/// The whole number `i` in the narrowest type that holds it: `u8`, `u16`, `u32`, `u64` or `u128` when it is not
+/// negative, else `i8`, `i16`, `i32`, `i64` or `i128`. A firmware enables only the number types it uses (ww_numeric's
+/// features) and only `u8` is always there, so a host writes what a typed client would: `Ohm::base(120u8)`.
+pub fn whole_number(i: i128) -> NumericValue {
+    if i >= 0 {
+        if let Ok(n) = u8::try_from(i) {
+            NumericValue::U8(n)
+        } else if let Ok(n) = u16::try_from(i) {
+            NumericValue::U16(n)
+        } else if let Ok(n) = u32::try_from(i) {
+            NumericValue::U32(n)
+        } else if let Ok(n) = u64::try_from(i) {
+            NumericValue::U64(n)
+        } else {
+            NumericValue::U128(i.unsigned_abs())
+        }
+    } else if let Ok(n) = i8::try_from(i) {
+        NumericValue::I8(n)
+    } else if let Ok(n) = i16::try_from(i) {
+        NumericValue::I16(n)
+    } else if let Ok(n) = i32::try_from(i) {
+        NumericValue::I32(n)
+    } else if let Ok(n) = i64::try_from(i) {
+        NumericValue::I64(n)
+    } else {
+        NumericValue::I128(i)
+    }
+}
+
 /// A quantity written as text, `3300 mV`, `3.3 V`, `-5 V`, `1.2e-4 N·m/(rad/s)`: a number, then the unit's symbol with
 /// a prefix in front of it or none. Spaces don't matter, `*` stands for `·` and `u` for `µ`. `unit` is the unit the
 /// value must be in (a `Quantity<U>`), the number alone is in the unit itself; `None` (an `AnyQuantity`) takes any
-/// named unit of `ww_si` by its symbol. Integers are stored as `i32` (`i64`, `u64`, `i128` or `u128` when larger),
+/// named unit of `ww_si` by its symbol. Integers are stored in the narrowest type that holds them ([whole_number]),
 /// other numbers as `f32` when that keeps the number as written, else `f64`.
 pub fn parse_quantity(text: &str, unit: Option<&DynUnit>) -> Result<DynQuantity, String> {
     parse_quantity_in(text, unit, None)
@@ -1143,28 +1172,22 @@ fn number_len(text: &str) -> usize {
 
 fn number_value(text: &str) -> Option<NumericValue> {
     let text = text.replace('_', "");
-    if let Ok(i) = text.parse::<i64>() {
-        return Some(match i32::try_from(i) {
-            Ok(i) => NumericValue::I32(i),
-            Err(_) => NumericValue::I64(i),
-        });
-    }
-    // past i64: still exact, a `u64` counter's top half or an `i128`
-    if let Ok(i) = text.parse::<u64>() {
-        return Some(NumericValue::U64(i));
-    }
     if let Ok(i) = text.parse::<i128>() {
-        return Some(NumericValue::I128(i));
+        return Some(whole_number(i));
     }
     if let Ok(i) = text.parse::<u128>() {
         return Some(NumericValue::U128(i));
     }
-    let f: f64 = text.parse().ok()?;
-    // f32, the storage every device has, when its shortest text is the same number
-    Some(match (f as f32).to_string().parse::<f64>() == Ok(f) {
+    Some(float_number(text.parse().ok()?))
+}
+
+/// The number `f` as an `f32` when that keeps it as written (its shortest text is the same number), else as an `f64`:
+/// a firmware that reads fractions mostly enables `f32` alone.
+pub fn float_number(f: f64) -> NumericValue {
+    match (f as f32).to_string().parse::<f64>() == Ok(f) {
         true => NumericValue::F32(f as f32),
         false => NumericValue::F64(f),
-    })
+    }
 }
 
 /// `3300 mV`, the number as stored with its prefix; `{:#}` writes it in the unit itself: `3.3 V`. The same text as
@@ -1864,13 +1887,10 @@ mod tests {
         // °C is a point, not a unit (TODO(STD-74): text input of points)
         assert_eq!(
             any("293 K"),
-            (Prefix::Unit, NumericValue::I32(293), "K".into())
+            (Prefix::Unit, NumericValue::U16(293), "K".into())
         );
         // an exponent only with digits after it: 5 electron volt
-        assert_eq!(
-            any("5eV"),
-            (Prefix::Unit, NumericValue::I32(5), "eV".into())
-        );
+        assert_eq!(any("5eV"), (Prefix::Unit, NumericValue::U8(5), "eV".into()));
         assert_eq!(
             any("1e3 eV"),
             (Prefix::Unit, NumericValue::F32(1000.0), "eV".into())
@@ -1886,7 +1906,7 @@ mod tests {
             any("3.141592653589793 m").1,
             NumericValue::F64(std::f64::consts::PI)
         );
-        assert_eq!(any("3_000_000_000 m").1, NumericValue::I64(3_000_000_000));
+        assert_eq!(any("3_000_000_000 m").1, NumericValue::U32(3_000_000_000));
         assert!(parse_quantity("20 furlongs", None).is_err());
         assert!(parse_quantity("V", None).is_err());
         // a number alone, or with a ratio's prefix, is a ratio: the form a ratio is written in (INT-21)
@@ -1906,6 +1926,44 @@ mod tests {
         );
     }
 
+    /// A whole number is written in the narrowest type that holds it, so a firmware built with few number types
+    /// (`u8`, `u16`, `u32`, `uvlq32` and `f32`, as a CAN adapter's) reads what a person types.
+    #[test]
+    fn whole_numbers_take_the_narrowest_type() {
+        let cases = [
+            (0, NumericValue::U8(0)),
+            (120, NumericValue::U8(120)),
+            (256, NumericValue::U16(256)),
+            (70_000, NumericValue::U32(70_000)),
+            (1 << 40, NumericValue::U64(1 << 40)),
+            (-1, NumericValue::I8(-1)),
+            (-300, NumericValue::I16(-300)),
+            (-70_000, NumericValue::I32(-70_000)),
+            (-(1 << 40), NumericValue::I64(-(1 << 40))),
+        ];
+        for (i, expected) in cases {
+            assert_eq!(whole_number(i), expected, "{i}");
+        }
+        let firmware = [
+            NumericBaseType::U8,
+            NumericBaseType::U16,
+            NumericBaseType::U32,
+            NumericBaseType::UVlq32,
+            NumericBaseType::F32,
+        ];
+        for text in [
+            "0 Ω",
+            "120 Ω",
+            "0.12 kΩ",
+            "120.5 Ω",
+            "4700 Ω",
+            "3_000_000_000 Ω",
+        ] {
+            let q = parse_quantity(text, Some(&DynUnit::from_name("Ohm").unwrap())).unwrap();
+            assert!(firmware.contains(&q.value.ty()), "{text}: {:?}", q.value);
+        }
+    }
+
     /// Text in another unit of the expected one's quantity reads in the unit written; a write converts it (INT-29).
     #[test]
     fn text_in_another_unit_of_the_quantity() {
@@ -1914,12 +1972,9 @@ mod tests {
             let q = parse_quantity(text, Some(&unit(expected))).unwrap();
             (q.value, q.unit.symbol())
         };
-        assert_eq!(read("1 d", "Hour"), (NumericValue::I32(1), "d".into()));
-        assert_eq!(
-            read("2 min", "Second"),
-            (NumericValue::I32(2), "min".into())
-        );
-        assert_eq!(read("90 s", "Minute"), (NumericValue::I32(90), "s".into()));
+        assert_eq!(read("1 d", "Hour"), (NumericValue::U8(1), "d".into()));
+        assert_eq!(read("2 min", "Second"), (NumericValue::U8(2), "min".into()));
+        assert_eq!(read("90 s", "Minute"), (NumericValue::U8(90), "s".into()));
         // the expected unit's own symbol and prefixes first: `ms` is milli second, not a unit `ms`
         assert_eq!(read("5 ms", "Second").1, "s");
         // another dimension, or the same dimension in another kind, is refused naming the expected unit

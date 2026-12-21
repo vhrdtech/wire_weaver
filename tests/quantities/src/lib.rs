@@ -1523,7 +1523,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .voltage
-                .same_repr(&Volt::micro(-1500i32))
+                .same_repr(&Volt::micro(-1500i16))
         );
         let v = write("voltage", "q!(3.3 kV)").await.unwrap();
         assert_eq!(
@@ -1533,7 +1533,7 @@ mod tests {
         let v = write("voltage", "5").await.unwrap();
         assert_eq!(
             (v.prefix, v.value),
-            (Prefix::Unit.into(), NumericValue::I32(5))
+            (Prefix::Unit.into(), NumericValue::U8(5))
         );
         let b = write("damping", "q!(1.2e-4 N*m/(rad/s))").await.unwrap();
         assert_eq!(b.to_string(), "0.00012 N·m/(rad/s)");

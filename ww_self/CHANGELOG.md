@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- The default of a quantity's number is 0 as a `u8`, which every firmware reads, not an `i32` (INT-30).
+
 ### Features
 
 - Model format 0.16.0: `Meta::staged`, `ApiItemOwned::is_staged`: a property whose writes wait for a commit (API-66).

@@ -101,10 +101,10 @@ fn input_refuses_what_does_not_convert_exactly() {
 
 #[test]
 fn quantity_of_a_unit_takes_its_unit_or_a_number_of_it() {
-    // `Quantity<U>` stores any number: text is read as an `i32` or an `f32`
+    // `Quantity<U>` stores any number: a whole number is read in the narrowest type that holds it, others as an `f32`
     assert_eq!(
         write("voltage", json!("3300 mV")).unwrap(),
-        bytes(Volt::milli(3300i32))
+        bytes(Volt::milli(3300u16))
     );
     assert_eq!(
         write("voltage", json!("3.3 V")).unwrap(),
@@ -382,7 +382,7 @@ fn scaled_output_leaves_what_does_not_scale() {
         scaled("buffer", Fixed::<Byte, Kibi, u16>::new(4_096)),
         json!("4096 KiB")
     );
-    assert_eq!(scaled("voltage", Volt::milli(3300i32)), json!("3300 mV"));
+    assert_eq!(scaled("voltage", Volt::milli(3300u16)), json!("3300 mV"));
     assert_eq!(scaled_stored("survey", 1_500), json!("1500 γ"));
     let bundle = quantities();
     let codec = Codec::new(bundle).scaled();
@@ -562,7 +562,7 @@ fn the_clock_codec_writes_times_as_clock_text() {
     );
     // other quantities as before, scaled where that is set too
     assert_eq!(
-        written("voltage", bytes(Volt::milli(3300i32))),
+        written("voltage", bytes(Volt::milli(3300u16))),
         json!("3300 mV")
     );
     let both = Codec::new(bundle).clock().scaled();

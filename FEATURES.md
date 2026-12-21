@@ -1834,6 +1834,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   number of minutes). The kind counts, not only the dimension: a becquerel is no hertz, a radian no ratio
   (`ww_quantity::same_quantity`). Tests `ww_quantity` (`text_in_another_unit_of_the_quantity`), `ww_json` (`toml`,
   `quantities`); [JSON and TOML for any API](docs/api/json.md#quantities).
+- ✅ **INT-30 Whole numbers in the narrowest type** — A host writes a whole number of a quantity in the narrowest
+  number type that holds it, as a typed client does: `120 Ω` is a `u8`, `-300` an `i16`. A firmware enables only the
+  number types it uses (ww_numeric's features, `u8` always), so an `i32` was refused with `ArgsDesFailed` by a device
+  built without it. Text (`ww_json`, the dynamic client, `q!(..)`), Python's numbers and the default of a quantity go
+  through `ww_quantity::whole_number`; Python's floats through `float_number`. Tests `ww_quantity`
+  (`whole_numbers_take_the_narrowest_type`), `ww_json` (`quantities`).
 - 📋 **INT-23 Bundles from the firmware ELF** — The build keeps the bundle in a non-allocated `.ww_self` section of the
   ELF; `ww api bundle add ELF` and `ww api bundle keep` put it into the cache or a crate's `api_snapshots/bundles/`.
 - 📋 **INT-24 Bundle mirror** — An online mirror of bundles by hash, the last source of the chain. Publishing to it and

@@ -201,6 +201,7 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
                 }],
                 max_node_id: NodeId(wire_weaver::shrink_wrap::UNib32(63)),
                 heartbeat_period: ww_si::Millis::new(1000),
+                can_run_at: |_| true,
             },
             Some(NodeId(wire_weaver::shrink_wrap::UNib32(5))),
             None,

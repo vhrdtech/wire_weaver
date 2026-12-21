@@ -101,10 +101,11 @@ impl From<mcan::Error> for Error {
     }
 }
 
-/// Wakers of the two halves of one instance.
+/// Wakers of one instance: of its two halves and of a reconfigure that waits for the last frame to go out.
 struct Wakers {
     tx: AtomicWaker,
     rx: AtomicWaker,
+    idle: AtomicWaker,
 }
 
 impl Wakers {
@@ -112,6 +113,7 @@ impl Wakers {
         Self {
             tx: AtomicWaker::new(),
             rx: AtomicWaker::new(),
+            idle: AtomicWaker::new(),
         }
     }
 }
@@ -131,6 +133,7 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     let wakers = wakers(instance);
     wakers.tx.wake();
     wakers.rx.wake();
+    wakers.idle.wake();
 }
 
 /// Where the controller is.
@@ -193,13 +196,24 @@ impl McanCan {
     /// Takes the controller off the bus, runs `f` on it and goes back on the bus: [set_filters] after the node got
     /// another node id, a new bit timing after a bit rate change.
     ///
-    /// Frames still in the FIFOs are dropped, so flush what must go out first. The controller goes back on the bus
-    /// also when `f` fails, with what `f` had set by then. When it can't, [McanTx] fails with [Error::OffBus] until a
+    /// The frames in the TX FIFO go out first, for at most the send timeout: the answer to the request that asked for
+    /// the change is one of them. What is left then, and frames received but not read, are dropped. The controller
+    /// goes back on the bus also when `f` fails, with what `f` had set by then. When it can't, [McanTx] fails with [Error::OffBus] until a
     /// later call succeeds. Interrupts are not masked meanwhile.
-    pub fn reconfigure<R>(
+    pub async fn reconfigure<R>(
         &self,
         f: impl FnOnce(&mut FdCan<ConfigMode>) -> Result<R, Error>,
     ) -> Result<R, Error> {
+        let waker = &wakers(self.instance).idle;
+        let sent = poll_fn(|cx| {
+            waker.register(cx.waker());
+            match self.lock(|can| can.is_idle()) {
+                Some(false) => Poll::Pending,
+                Some(true) | None => Poll::Ready(()),
+            }
+        });
+        // nobody acknowledges them: they are dropped
+        let _ = with_timeout(self.send_timeout, sent).await;
         let put = |state| self.can.lock(|can| can.replace(state));
         let mut can = match put(State::Taken) {
             State::Running(can) => match can.into_config_mode() {

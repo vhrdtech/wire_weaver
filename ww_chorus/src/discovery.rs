@@ -141,16 +141,22 @@ pub struct NodeConfig<'a> {
     pub max_node_id: NodeId,
     /// Time between heartbeats, 1 s by default.
     pub heartbeat_period: Millis<u16>,
+    /// Whether the node's controller can run at these bit rates: a request for others is refused, so the node stays
+    /// on the bus and a host sees it before the whole bus switches.
+    pub can_run_at: fn(BusBitRates) -> bool,
 }
 
 /// The kind of [ww_client_server::ErrorKind::UserStr] with this text, as the derived codec writes it.
 const NODE_ID_OUT_OF_RANGE: &[u8] = b"\x0dnode id out of range\x4a";
+/// As [NODE_ID_OUT_OF_RANGE].
+const BIT_RATE_NOT_SUPPORTED: &[u8] = b"\x0dbit rate not supported\x6a";
 
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
     Info,
     Done,
     NodeIdOutOfRange,
+    BitRateNotSupported,
     ArgsDesFailed,
     Refused(Refusal),
 }
@@ -357,6 +363,10 @@ impl<'a> NodeDiscovery<'a> {
             self.reply(now, source, seq, refusal);
             return;
         }
+        if !(self.config.can_run_at)(args.rates) {
+            self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
+            return;
+        }
         self.switch = Some((t, args.rates));
         self.reply(now, source, seq, ReplyKind::Done);
     }
@@ -450,6 +460,10 @@ impl<'a> NodeDiscovery<'a> {
                     return None;
                 };
                 if args.unique_id != self.config.unique_id {
+                    return None;
+                }
+                if !(self.config.can_run_at)(args.rates) {
+                    self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
                     return None;
                 }
                 self.reply(now, source, seq, ReplyKind::Done);
@@ -580,6 +594,9 @@ impl<'a> NodeDiscovery<'a> {
                 failed(buf, err_seq::method::ARGS, kind)
             }
             ReplyKind::NodeIdOutOfRange => failed(buf, err_seq::USER_ERROR, NODE_ID_OUT_OF_RANGE),
+            ReplyKind::BitRateNotSupported => {
+                failed(buf, err_seq::USER_ERROR, BIT_RATE_NOT_SUPPORTED)
+            }
             ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
                 let (head, tail) = buf.split_at_mut(buf.len() / 2);

@@ -1,6 +1,7 @@
 //! What a node serves of its bus: the table `ww_codegen!(.., chorus = bus_api::Bus)` makes, all of it in flash.
 
 use wire_weaver::shrink_wrap::{ElementSize, MaxSize, SerializeShrinkWrap};
+use ww_chorus_api::GroupId;
 use ww_client_server::ResourceIndex;
 use ww_version::GlobalTypeId;
 
@@ -47,10 +48,6 @@ pub struct GroupRole {
     /// Members of the group: ranks go from 0 to `members - 1`.
     pub members: u8,
 }
-
-/// A group of a bus, by its id: 0 is the first group the bus API declares.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GroupId(pub u8);
 
 /// The groups of one `group!` of a bus API, the generated `Server::CHORUS_LEG`: `CHORUS_LEG.at(1)` is the second leg.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

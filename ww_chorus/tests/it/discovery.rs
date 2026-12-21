@@ -40,6 +40,7 @@ pub(crate) fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         groups: &GROUPS,
         max_node_id: NodeId(UNib32(63)),
         heartbeat_period: Millis::new(1000),
+        can_run_at: |rates| rates.nominal.get() <= 1_000_000,
     }
 }
 
@@ -312,6 +313,52 @@ fn bit_rates_by_unique_id_and_for_the_whole_bus() {
     assert_eq!(handle(&mut d, ms(0), Source::Node(HOST), &call), None);
     let (_, _, bytes) = sent(&mut d, ms(0)).unwrap();
     assert_eq!(reply_of(&bytes), (UNib32(2), Err("NotTimed".into())));
+}
+
+/// Bit rates the node's controller can't run at ([config]).
+fn too_fast() -> BusBitRates {
+    BusBitRates {
+        nominal: BitRate::new(2_000_000),
+        ..rates()
+    }
+}
+
+#[test]
+fn refuses_bit_rates_its_controller_cannot_run_at() {
+    let uid = unique_id(7);
+    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    all_sent(&mut d, ms(0));
+    let host = Source::Node(HOST);
+    let refused = |d: &mut NodeDiscovery<'_>| {
+        let (_, _, bytes) = sent(d, ms(0)).unwrap();
+        match ChorusMessage::from_ww_bytes(&bytes).unwrap() {
+            ChorusMessage::Refused {
+                seq,
+                error: ChorusError::Request(error),
+            } => (seq, format!("{:?}", error.kind())),
+            other => panic!("not refused: {other:?}"),
+        }
+    };
+    let why = format!("{:?}", ErrorKind::UserStr("bit rate not supported"));
+
+    let mut buf = [0u8; 96];
+    let set = SetBitRateArgs {
+        unique_id: uid,
+        rates: too_fast(),
+    }
+    .to_ww_bytes(&mut buf)
+    .unwrap()
+    .to_vec();
+    let call = bus_node_call(3, bus_node::SET_BIT_RATE, &set);
+    assert_eq!(handle(&mut d, ms(0), host, &call), None);
+    assert_eq!(refused(&mut d), (UNib32(3), why.clone()));
+
+    let locked = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+    let t = UnixMicros::from_raw(10_000_000);
+    let at = request::switch_bit_rate_at(UNib32(4), t, too_fast(), &mut buf).unwrap();
+    d.receive(ms(0), host, at, || locked);
+    assert_eq!(refused(&mut d), (UNib32(4), why));
+    assert_eq!(d.due(SharedTime::Locked(t)), None, "nothing is staged");
 }
 
 #[test]

@@ -675,6 +675,7 @@ async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec
         groups: &[],
         max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
         heartbeat_period: Millis::new(1000),
+        can_run_at: |_| true,
     };
     let mut discovery = NodeDiscovery::new(about, None, None, seed);
     // --8<-- [start:discovery]

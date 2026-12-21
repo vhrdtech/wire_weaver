@@ -217,10 +217,11 @@ allocation requests and the heartbeats by itself, and answers the info reads and
 generated dispatcher sees them. When the node id changes, the server sets the new one as the source of the sink and
 as the own address of the receiver.
 
-`take_event` returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a new
-bit rate, which it sets in its CAN controller. A bit-rate change of the whole bus comes as its event at the shared
-time of the `At` request. A node whose clock is not locked refuses such a change, and a node whose clock is no
-longer locked at that time drops it.
+`take_event` returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a
+new bit rate, which it sets in its CAN controller. A bit-rate change of the whole bus comes as its event at the
+shared time of the `At` request. A node refuses bit rates its controller can't run at
+(`NodeConfig::can_run_at`), so a host knows before the bus changes. A node whose clock is not locked refuses
+such a change, and a node whose clock is no longer locked at that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
 envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static

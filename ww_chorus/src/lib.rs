@@ -12,13 +12,13 @@ pub use node::{
     Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,
     SYNCS_DEFAULT, connection, requester, translate,
 };
-pub use table::{EachItem, GroupId, GroupRole, Groups, Role, Table, each_size};
+pub use table::{EachItem, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
-pub use ww_chorus_api;
 use ww_chorus_api::Heartbeat;
+pub use ww_chorus_api::{self, GroupId};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;

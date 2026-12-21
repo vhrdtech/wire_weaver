@@ -198,13 +198,13 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:21"
+--8<-- "docs/generated/measured/chorus.txt:2:22"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:23:42"
+    --8<-- "docs/generated/measured/chorus.txt:44:64"
     ```
 
 At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves

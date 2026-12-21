@@ -226,6 +226,13 @@ The node reads discovery messages with the same small reader as its other bus re
 envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static
 memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,300 instructions.
 
+Discovery reads every message before the node does, so each step of the board costs about 800 instructions more.
+The figures below come from the same program as those of Chorus, with discovery added:
+
+```console
+--8<-- "docs/generated/measured/chorus.txt:23:42"
+```
+
 ### Host side
 
 `wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:

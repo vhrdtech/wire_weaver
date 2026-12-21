@@ -2,8 +2,8 @@
 thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
   one more property, read and write                  151 B
   one more staged property, read and write           389 B
-  eight staged ones over eight plain ones           1452 B
-  the queue, with_timed                             3744 B
+  eight staged ones over eight plain ones           1448 B
+  the queue, with_timed                             3736 B
   static memory, AtQueue                             392 B
   static memory, StagedState                          80 B
   through the link:                               instr.   stack
@@ -26,7 +26,7 @@ thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
   one more property, read and write                  273 B
   one more staged property, read and write           602 B
   eight staged ones over eight plain ones           2928 B
-  the queue, with_timed                             4008 B
+  the queue, with_timed                             4000 B
   static memory, AtQueue                             392 B
   static memory, StagedState                          80 B
   through the link:                               instr.   stack

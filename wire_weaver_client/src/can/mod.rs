@@ -313,6 +313,7 @@ struct TxMessage {
     frames: Vec<(CanHeadBits, CanFrame)>,
 }
 
+// spirit-level: allow(static-interior-mutability) K: a name registry that sync callers (ClientConfig::can) reach; the lock covers a map lookup or insert, no I/O and no await
 /// The buses attached in this process, by name: [CanBus::attach] adds one, [ClientConfig::can](crate::ClientConfig::can)
 /// finds it. Owned by this module; an entry goes with the bus's last handle.
 static BUSES: Mutex<BTreeMap<String, Weak<Shared>>> = Mutex::new(BTreeMap::new());

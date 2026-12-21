@@ -110,6 +110,15 @@ type DefinitionKey = (Kind, FullVersionOwned, String, Vec<u8>);
 /// The SHA-256 of every snapshot file one lookup read.
 type Seen = HashSet<[u8; 32]>;
 
+/// How far a lookup goes into Cargo's sources.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Reach {
+    /// What the lock places, then the unlocked scan of `CARGO_HOME` where its [CargoScan] allows one.
+    Unlocked,
+    /// What the lock places only: the asking resolver has the crate from a path ([Resolver::with_path_crates]).
+    Locked,
+}
+
 /// Finds snapshots by crate name and version through its sources, in the order they were added, each found once per
 /// version. Shared between threads: a host keeps one for the process, [Resolver::global].
 pub struct Resolver {
@@ -135,13 +144,15 @@ pub struct Resolver {
     read_errors: Mutex<HashMap<FullVersionOwned, String>>,
     /// [Self::cargo_dirs] by source position and version: a scan of `CARGO_HOME` looks into thousands of
     /// directories, and every superseded definition of a version asks for the same ones.
-    cargo_dirs: Mutex<HashMap<(usize, FullVersionOwned), Vec<PathBuf>>>,
+    cargo_dirs: Mutex<HashMap<(usize, FullVersionOwned, Reach), Vec<PathBuf>>>,
     /// What each [Source::Cargo] scan found under its `CARGO_HOME`, by source position, scanned on first need.
     fetched: Mutex<HashMap<usize, Arc<cargo::Fetched>>>,
     /// The snapshot and bundle files read from directories, [Self::files_read].
     files_read: Mutex<BTreeSet<PathBuf>>,
     /// Calls of [Self::inline_skipped], [Self::inline_runs].
     inline_runs: AtomicUsize,
+    /// [Self::with_path_crates].
+    path_crates: HashSet<String>,
     /// What every lookup and inlining passes first, [Self::with_gate].
     #[cfg(feature = "test-support")]
     gate: Option<Arc<crate::gate::Gate>>,
@@ -173,6 +184,7 @@ impl Resolver {
             fetched: Mutex::new(HashMap::new()),
             files_read: Mutex::new(BTreeSet::new()),
             inline_runs: AtomicUsize::new(0),
+            path_crates: HashSet::new(),
             #[cfg(feature = "test-support")]
             gate: None,
         }
@@ -322,6 +334,24 @@ impl Resolver {
         self
     }
 
+    /// Names crates the caller has from a path, outside `CARGO_HOME`: their snapshots are in their own
+    /// `api_snapshots/`, which the caller adds ([Self::with_crate_dirs]). No lookup of them, also through a fallback,
+    /// scans `CARGO_HOME` for crates of that name in other projects: a path crate's name says nothing about which
+    /// crate of that name a checkout holds.
+    pub fn with_path_crates<S: Into<String>>(mut self, names: impl IntoIterator<Item = S>) -> Self {
+        self.path_crates.extend(names.into_iter().map(Into::into));
+        self
+    }
+
+    /// How far a lookup of `version` goes, asked with `reach`: no further than [Reach::Locked] for a path crate.
+    fn reach(&self, version: &FullVersionOwned, reach: Reach) -> Reach {
+        if self.path_crates.contains(&version.crate_id) {
+            Reach::Locked
+        } else {
+            reach
+        }
+    }
+
     /// Puts `gate` in front of every lookup and inlining: a test holds them there (feature `test-support`).
     #[cfg(feature = "test-support")]
     pub fn with_gate(mut self, gate: Arc<crate::gate::Gate>) -> Self {
@@ -376,6 +406,12 @@ impl Resolver {
 
     /// The snapshot of `version`, the first source that has one. Found once: later calls answer from memory.
     pub fn snapshot(&self, version: &FullVersionOwned) -> Option<&ApiBundleOwned> {
+        self.snapshot_within(version, Reach::Unlocked)
+    }
+
+    /// [Self::snapshot] going no further than `reach`; a miss is remembered only when nothing narrowed the lookup
+    /// but this resolver's own [Self::with_path_crates].
+    fn snapshot_within(&self, version: &FullVersionOwned, asked: Reach) -> Option<&ApiBundleOwned> {
         if let Some(bundle) = self.memo.get(version) {
             return Some(bundle);
         }
@@ -389,8 +425,9 @@ impl Resolver {
         if self.missing.locked().contains(version) {
             return None;
         }
+        let reach = self.reach(version, asked);
         match self
-            .every_snapshot(version, true, &mut Seen::new())
+            .every_snapshot(version, true, &mut Seen::new(), reach)
             .into_iter()
             .next()
         {
@@ -404,7 +441,9 @@ impl Resolver {
                 Some(self.memo.insert(version.clone(), Box::new(bundle)))
             }
             None => {
-                self.missing.locked().insert(version.clone());
+                if asked == Reach::Unlocked {
+                    self.missing.locked().insert(version.clone());
+                }
                 None
             }
         }
@@ -456,7 +495,7 @@ impl Resolver {
                         .map(|hit| found(origin, hit))
                 }
                 Place::Cargo(scan) => version.and_then(|version| {
-                    self.cargo_dirs(index, scan, version)
+                    self.cargo_dirs(index, scan, version, self.reach(version, Reach::Unlocked))
                         .into_iter()
                         .find_map(|crate_dir| {
                             let hit =
@@ -575,6 +614,7 @@ impl Resolver {
         version: &FullVersionOwned,
         first: bool,
         seen: &mut Seen,
+        reach: Reach,
     ) -> Vec<(Origin, ApiBundleOwned)> {
         let mut found = vec![];
         let mut past_cache = false;
@@ -603,7 +643,7 @@ impl Resolver {
                     }
                 }
                 Place::Cargo(scan) => {
-                    for crate_dir in self.cargo_dirs(index, scan, version) {
+                    for crate_dir in self.cargo_dirs(index, scan, version, reach) {
                         let dir = Dir::of_crate(&crate_dir);
                         if let Some(snapshot) = self.read_snapshot(&dir, version, seen) {
                             if first && past_cache {
@@ -624,12 +664,13 @@ impl Resolver {
                 }
                 Place::Fallback(resolver) => {
                     if first {
-                        if let Some(bundle) = resolver.snapshot(version) {
+                        if let Some(bundle) = resolver.snapshot_within(version, reach) {
                             let origin = resolver.origin(version).unwrap_or(Origin::Set(index));
                             found.push((origin, bundle.clone()));
                         }
                     } else {
-                        found.extend(resolver.every_snapshot(version, false, seen));
+                        let reach = resolver.reach(version, reach);
+                        found.extend(resolver.every_snapshot(version, false, seen, reach));
                     }
                 }
             }
@@ -703,12 +744,13 @@ impl Resolver {
         index: usize,
         scan: &CargoScan,
         version: &FullVersionOwned,
+        reach: Reach,
     ) -> Vec<PathBuf> {
-        let key = (index, version.clone());
+        let key = (index, version.clone(), reach);
         if let Some(dirs) = self.cargo_dirs.locked().get(&key) {
             return dirs.clone();
         }
-        let dirs = self.find_cargo_dirs(index, scan, version);
+        let dirs = self.find_cargo_dirs(index, scan, version, reach);
         self.cargo_dirs.locked().insert(key, dirs.clone());
         dirs
     }
@@ -737,6 +779,7 @@ impl Resolver {
         index: usize,
         scan: &CargoScan,
         version: &FullVersionOwned,
+        reach: Reach,
     ) -> Vec<PathBuf> {
         let v = &version.version;
         let semver = semver::Version::new(v.major.0.into(), v.minor.0.into(), v.patch.0.into());
@@ -764,6 +807,7 @@ impl Resolver {
         // crates never appear in any lock, so this still scans for them, finding nothing, same as before)
         if dirs.is_empty()
             && scan.unlocked
+            && reach == Reach::Unlocked
             && let Some(home) = &scan.cargo_home
         {
             dirs.extend(self.fetched(index, home).find(&version.crate_id, &semver));
@@ -811,7 +855,8 @@ impl Resolver {
         name: &str,
         reference: &[u8],
     ) -> Result<Option<ApiBundleOwned>> {
-        if let Some(found) = self.superseded(kind, version, name, reference) {
+        let reach = self.reach(version, Reach::Unlocked);
+        if let Some(found) = self.superseded_within(kind, version, name, reference, reach) {
             return Ok(Some(found.clone()));
         }
         if let Some(definitions) = &self.definitions
@@ -821,7 +866,7 @@ impl Resolver {
             return Ok(Some(found));
         }
         let origin = self.origin(version);
-        for (candidate, bundle) in self.every_snapshot(version, false, &mut Seen::new()) {
+        for (candidate, bundle) in self.every_snapshot(version, false, &mut Seen::new(), reach) {
             if origin.as_ref() == Some(&candidate) {
                 continue;
             }
@@ -853,6 +898,18 @@ impl Resolver {
         name: &str,
         reference: &[u8],
     ) -> Option<&ApiBundleOwned> {
+        self.superseded_within(kind, version, name, reference, Reach::Unlocked)
+    }
+
+    /// [Self::superseded] going no further than `asked`; a miss is remembered as [Self::snapshot_within] does.
+    fn superseded_within(
+        &self,
+        kind: Kind,
+        version: &FullVersionOwned,
+        name: &str,
+        reference: &[u8],
+        asked: Reach,
+    ) -> Option<&ApiBundleOwned> {
         let key = (kind, version.clone(), name.to_owned(), reference.to_vec());
         if let Some(found) = self.superseded.get(&key) {
             return Some(found);
@@ -863,10 +920,13 @@ impl Resolver {
         {
             return None;
         }
-        match self.find_superseded(kind, version, name, reference) {
+        let reach = self.reach(version, asked);
+        match self.find_superseded(kind, version, name, reference, reach) {
             Some(found) => Some(self.superseded.insert(key, Box::new(found))),
             None => {
-                self.superseded_misses.locked().insert(key);
+                if asked == Reach::Unlocked {
+                    self.superseded_misses.locked().insert(key);
+                }
                 None
             }
         }
@@ -878,6 +938,7 @@ impl Resolver {
         version: &FullVersionOwned,
         name: &str,
         reference: &[u8],
+        reach: Reach,
     ) -> Option<ApiBundleOwned> {
         for (index, place) in self.places() {
             let dirs = match place {
@@ -889,7 +950,7 @@ impl Resolver {
                 }
                 Place::Dir(dir, _) => vec![dir.clone()],
                 Place::Cargo(scan) => self
-                    .cargo_dirs(index, scan, version)
+                    .cargo_dirs(index, scan, version, reach)
                     .iter()
                     .map(|d| Dir::of_crate(d))
                     .collect(),
@@ -901,7 +962,9 @@ impl Resolver {
                     continue;
                 }
                 Place::Fallback(resolver) => {
-                    if let Some(found) = resolver.superseded(kind, version, name, reference) {
+                    if let Some(found) =
+                        resolver.superseded_within(kind, version, name, reference, reach)
+                    {
                         return Some(found.clone());
                     }
                     continue;
@@ -1066,7 +1129,7 @@ mod tests {
         );
         assert_eq!(
             resolver
-                .every_snapshot(&version, false, &mut Seen::new())
+                .every_snapshot(&version, false, &mut Seen::new(), Reach::Unlocked)
                 .len(),
             2
         );
@@ -1199,7 +1262,7 @@ mod tests {
         assert_eq!(resolver.origin(&version), Some(Origin::Set(0)));
         assert_eq!(
             resolver
-                .every_snapshot(&version, false, &mut Seen::new())
+                .every_snapshot(&version, false, &mut Seen::new(), Reach::Unlocked)
                 .len(),
             2
         );
@@ -1532,7 +1595,8 @@ mod tests {
         }
         checkout(&home, "ddddddd", &[&other]);
         let resolver = Resolver::new().with_cargo_scan(scan(&home));
-        let found = resolver.every_snapshot(&one.ext_crates[0], false, &mut Seen::new());
+        let found =
+            resolver.every_snapshot(&one.ext_crates[0], false, &mut Seen::new(), Reach::Unlocked);
         let fields: Vec<String> = found
             .iter()
             .map(|(_, bundle)| format!("{:?}", bundle.types[0]))
@@ -1609,6 +1673,36 @@ mod tests {
         assert!(!found(&resolver), "the miss is remembered in the process");
         resolver.forget_misses();
         assert!(found(&resolver), "found once the misses are forgotten");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A crate the caller has from a path is not looked for in `CARGO_HOME`'s checkouts, also through a fallback that
+    /// scans them; the fallback still finds the crate for a caller without the path crate, its miss not remembered.
+    #[test]
+    fn a_path_crate_is_not_looked_for_in_other_projects_checkouts() {
+        let root = scratch("path_crate");
+        let home = root.join("cargo_home");
+        let other = dep_with("other");
+        checkout(&home, "fffffff", &[&other]);
+        let (version, reference) = (other.ext_crates[0].clone(), reference_to_dep(&other));
+        let local: &'static Resolver =
+            Box::leak(Box::new(Resolver::new().with_cargo_scan(scan(&home))));
+        let checker = Resolver::new()
+            .with_path_crates(["dep"])
+            .with_fallback(local);
+        assert!(checker.snapshot(&version).is_none());
+        let by_signature = checker.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(by_signature.unwrap().is_none());
+        assert!(
+            local.fetched.locked().is_empty(),
+            "CARGO_HOME was scanned for a path crate"
+        );
+        let by_signature = local.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(
+            by_signature.unwrap().is_some(),
+            "found without the path crate"
+        );
+        assert!(local.snapshot(&version).is_some());
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1694,7 +1788,7 @@ mod tests {
             unlocked: true,
         };
         let version = FullVersionOwned::new("ww_timebase".into(), VersionOwned::new(99, 0, 0));
-        let dirs = resolver.find_cargo_dirs(0, &scan, &version);
+        let dirs = resolver.find_cargo_dirs(0, &scan, &version, Reach::Unlocked);
         assert_eq!(dirs, vec![root.join("ww_timebase")]);
         assert!(
             resolver.fetched.locked().is_empty(),

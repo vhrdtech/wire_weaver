@@ -15,6 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A client's connect loads snapshots off its runtime's threads: other tasks go on meanwhile (CLT-104). See `wire_weaver_client`.
 - The hub decodes a device's API off its thread, so no device waits for it (SRV-106). See `ww_hub`.
 - A lookup by signature reads each snapshot once and keeps what it finds (EVO-108). See `ww_snapshots`.
+- The evolution checker never scans `CARGO_HOME` for crates it has from a path (EVO-109). See `wire_weaver_evolution`.
 
 ## [0.14.0] - 2026-12-21
 

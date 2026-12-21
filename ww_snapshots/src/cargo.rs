@@ -1103,6 +1103,34 @@ impl CargoSources {
     }
 }
 
+/// The package names of the crate directories in `crate_dirs` outside `cargo_home`: crates a build has from a path,
+/// for [crate::Resolver::with_path_crates]. A directory without a readable manifest is left out.
+pub fn path_crates<P: AsRef<Path>>(
+    crate_dirs: impl IntoIterator<Item = P>,
+    cargo_home: Option<&Path>,
+) -> Vec<String> {
+    let cargo_home = cargo_home.and_then(|home| home.canonicalize().ok());
+    let mut names = vec![];
+    for dir in crate_dirs {
+        let dir = dir.as_ref();
+        let Ok(dir) = dir.canonicalize() else {
+            continue;
+        };
+        if cargo_home
+            .as_ref()
+            .is_some_and(|home| dir.starts_with(home))
+        {
+            continue;
+        }
+        // the budget of one directory reads the crate's own manifest and nothing under it
+        match packages_under(&dir, &mut 1) {
+            Ok(packages) => names.extend(packages.into_iter().map(|p| p.name)),
+            Err(e) => tracing::debug!("{}: {e:#}", dir.display()),
+        }
+    }
+    names
+}
+
 /// `CARGO_HOME`: the environment's, else `~/.cargo`.
 pub fn default_cargo_home() -> Result<PathBuf> {
     if let Some(home) = std::env::var_os("CARGO_HOME") {
@@ -1504,6 +1532,34 @@ mod tests {
         let found = sources.patched_dir(&lock, "units").unwrap();
         fs::remove_dir_all(&top).unwrap();
         assert_eq!(found, Some(top.join("units")));
+    }
+
+    /// Crate directories under `CARGO_HOME` are no path crates; one without a manifest names none.
+    #[test]
+    fn path_crates_are_the_crates_outside_cargo_home() {
+        let root = std::env::temp_dir().join(format!("ww_path_crates_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let home = root.join("cargo_home");
+        let write = |dir: &Path, name: &str| {
+            fs::create_dir_all(dir).unwrap();
+            fs::write(
+                dir.join("Cargo.toml"),
+                format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
+            )
+            .unwrap();
+        };
+        let (fetched, own, bare) = (
+            home.join("registry/src/index-1/fetched-0.1.0"),
+            root.join("own"),
+            root.join("bare"),
+        );
+        write(&fetched, "fetched");
+        write(&own, "own");
+        write(&own.join("nested"), "nested");
+        fs::create_dir_all(&bare).unwrap();
+        let names = path_crates([&fetched, &own, &bare, &root.join("gone")], Some(&home));
+        assert_eq!(names, vec!["own".to_owned()]);
+        fs::remove_dir_all(&root).unwrap();
     }
 
     fn ws_version(name: &str) -> semver::Version {

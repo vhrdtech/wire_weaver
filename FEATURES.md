@@ -1888,6 +1888,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   b200 device's API: 56 ms to 10 ms in a process that decoded it before, 111 ms to 71 ms in the next one (alma-2tv,
   warm page cache). Tests `ww_snapshots` `identical_snapshots_in_checkouts_are_parsed_once`,
   `a_definition_found_by_signature_is_kept`, `a_missed_definition_is_found_once_saved`.
+- ✅ **EVO-109 No `CARGO_HOME` scan for path crates** · `v0.5.x` — `Resolver::with_path_crates` names crates the
+  caller has from a path: no lookup of them, also through a fallback, scans `CARGO_HOME`'s checkouts, whose crates of
+  that name belong to other projects. The evolution checker names its walked crates outside `CARGO_HOME`
+  (`ww_snapshots::cargo::path_crates`); a miss of a narrowed lookup is not remembered by the fallback. Test
+  `shared_dependency_type_is_named_once_for_every_item_it_reaches`: 3.0 s to 0.05 s. Tests `ww_snapshots`
+  `a_path_crate_is_not_looked_for_in_other_projects_checkouts`, `path_crates_are_the_crates_outside_cargo_home`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

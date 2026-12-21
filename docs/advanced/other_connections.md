@@ -4,9 +4,9 @@ level: advanced
 
 # Devices that are not on USB
 
-`ww` searches USB unless you tell it otherwise. Two settings make it connect another way: `--websocket` takes the
-address of a device, and `--rtt` reaches a board through a [[debug probe]]. Both work with every command that
-connects, and both can be kept in [`ww.toml`](ww_toml.md).
+`ww` searches USB unless you tell it otherwise. Three settings make it connect another way: `--websocket` takes the
+address of a device, `--rtt` reaches a board through a [[debug probe]], and `--can` reaches a node on a CAN bus. All
+three work with every command that connects, and all three can be kept in [`ww.toml`](ww_toml.md).
 
 ## Over WebSocket
 
@@ -70,14 +70,39 @@ Only one program at a time can use a probe. If another WireWeaver program has it
 process ID. On Linux, the error also names other programs, such as `probe-rs run` or OpenOCD. The
 [[hub]] lets several programs share one probe: see [`ww hub take`](../reference/cli/hub.md).
 
+## On a CAN bus
+
+`--can BUS:NODE` reaches the node with id `NODE` on the bus `BUS`. The environment variable is `WW_CAN`, the `ww.toml`
+setting `can`. The bus name says which interface `ww` opens:
+
+| Bus name                         | Interface                                                              |
+|----------------------------------|------------------------------------------------------------------------|
+| `ww_can@1M`, `ww_can:SERIAL@1M`  | a USB board that serves the `ww_can_bus` API, at 1 Mbit/s              |
+| `gs_usb@500k`, `gs_usb:SERIAL#1@1M/5M` | a gs_usb adapter: its channel, bit rate and CAN FD data bit rate |
+| `can0`, `vcan0`, any other       | the SocketCAN interface of that name on Linux, already set up and up   |
+
+```sh
+ww --can ww_can@1M:16 info               # node 16, through the only USB board serving ww_can_bus
+ww --can ww_can@1M:16 call identify
+ww --can can0:3 introspect
+```
+
+Without a serial number, `ww_can@RATE` takes the only USB device that serves `ww_can_bus`. With several, the error
+lists them, each with the name to type. `ww` opens the bus for the command and closes it when the command ends. The
+board then gets its configuration back. Ctrl-C closes the bus too, and `ww` exits with code 130. A second Ctrl-C exits
+at once and leaves the bus as it is.
+
+`ww list --can BUS` lists the nodes of a bus, see [`ww list`](../reference/cli/devices.md#ww-list).
+
 ## What happens to the USB filters
 
 The filters `serial`, `label`, `product`, `manufacturer`, `vid_pid` and `usb_path` describe a USB device. A device
-behind a probe or at an address has none of these. What `ww` does with such a filter depends on where it comes from:
+behind a probe, at an address or on a CAN bus has none of these. What `ww` does with such a filter depends on where it
+comes from:
 
 | The filter comes from                                  | Example                                  | Result                  |
 |--------------------------------------------------------|------------------------------------------|-------------------------|
-| a weaker place than `--rtt` or `--websocket`           | a `label` filter in `ww.toml`, `--rtt` on the command line | left out, and `ww` names it in its messages |
+| a weaker place than `--rtt`, `--websocket` or `--can`  | a `label` filter in `ww.toml`, `--rtt` on the command line | left out, and `ww` names it in its messages |
 | the same place, or a stronger one                      | both on the command line                 | refused                 |
 
 A refused filter looks like this:
@@ -86,7 +111,7 @@ A refused filter looks like this:
 --8<-- "docs/generated/thermometer/usb_filter_with_websocket.txt"
 ```
 
-For the same reason, `--rtt` and `--websocket` together are refused.
+For the same reason, any two of `--rtt`, `--websocket` and `--can` together are refused.
 
 ## Where to go next
 

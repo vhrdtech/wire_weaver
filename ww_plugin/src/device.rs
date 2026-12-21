@@ -429,8 +429,9 @@ impl Source {
 /// Settings that pick a transport other than USB: a debug probe, a WebSocket address or a CAN node.
 const TRANSPORT_KEYS: [&str; 3] = ["rtt", "websocket", "can"];
 
-/// Settings used and left out. With `rtt` or `websocket`, the USB filters from a source that comes after it (ww.toml
-/// under `--rtt`) are left out, the ones from the same or a stronger one are an error: they'd select a USB device.
+/// Settings used and left out. With `rtt`, `websocket` or `can`, the USB filters from a source that comes after it
+/// (ww.toml under `--rtt`) are left out, the ones from the same or a stronger one are an error: they'd select a USB
+/// device.
 /// Without `rtt`, a probe setting is an error; two of `rtt`, `websocket` and `can` together are one too.
 fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting>)> {
     if let Some(s) = settings.iter().find(|s| PROBE_KEYS.contains(&s.key))

@@ -54,6 +54,19 @@ STLink V2-1  0483:374b  066DFF485671664867023837  held by g0b1re (pid 4242) for 
 The device behind a probe is not known before connecting, so this table has no API column. `ww --rtt CHIP info` shows
 it.
 
+`--can BUS` lists the nodes of a [CAN bus](../../advanced/other_connections.md#on-a-can-bus). By default `ww` only
+listens: each node sends a heartbeat once a second with its node id, state, uptime and hashes of its API and unique id.
+`ww` sends no frame of its own, though its controller acknowledges frames, as every controller on the bus does.
+`--listen-ms` sets how long it listens. `--roll-call` then sends one node info read to every node, and each answers
+with its API hash, unique id and firmware version. The `PRODUCT` column is the API's short name, else its crate name,
+or `unknown API` with the hash when no snapshot of the API is found. `SERIAL` is the unique id in hex, the same text as
+a USB serial number. [`ww hub status`](hub.md) shows the product and serial of the CAN nodes the hub has open.
+
+```sh
+ww list --can ww_can@1M                  # listen only
+ww list --can can0 --roll-call           # also read every node's product, serial and firmware
+```
+
 ```text title="ww list --help"
 --8<-- "docs/generated/cli/list.txt"
 ```

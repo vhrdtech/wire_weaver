@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A CAN bus closes with an awaited `CanBus::close`, used by `ww` and the hub to restore the interface (TR-40). See `wire_weaver_client`.
+- `ww` and the hub close CAN buses with an awaited `CanBus::close` that restores the interface (TR-40). See `wire_weaver_client`.
 - `ww_can_sim::Driver` runs a `ww_device` server on a simulated node, for tests here and in ww_stdlib (TR-29). See `ww_can_sim`.
 - Other crates register CAN interfaces that a bus name opens, such as `ww_can@500k` (TR-38). See `wire_weaver_client`.
 - A bus-wide CAN bit-rate switch switches the host's interface at the same time (CBUS-15). See `wire_weaver_client`.

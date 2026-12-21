@@ -18,18 +18,18 @@ use ww_si::Millis;
 use ww_si::origins::DeviceMicros;
 use ww_version::{Version, WireVersion};
 
-const API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
+pub(crate) const API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
 const GROUPS: [Membership; 1] = [Membership {
     group: GroupId(2),
     rank: Rank::new(1),
 }];
-const HOST: NodeId = NodeId(UNib32(0x3f));
+pub(crate) const HOST: NodeId = NodeId(UNib32(0x3f));
 
-fn unique_id(byte: u8) -> UniqueId {
+pub(crate) fn unique_id(byte: u8) -> UniqueId {
     UniqueId([byte; 16])
 }
 
-fn config(unique_id: UniqueId) -> NodeConfig<'static> {
+pub(crate) fn config(unique_id: UniqueId) -> NodeConfig<'static> {
     NodeConfig {
         unique_id,
         api_hash: &API_HASH,
@@ -41,11 +41,11 @@ fn config(unique_id: UniqueId) -> NodeConfig<'static> {
     }
 }
 
-fn node(id: u32) -> NodeId {
+pub(crate) fn node(id: u32) -> NodeId {
     NodeId(UNib32(id))
 }
 
-fn ms(ms: u64) -> DeviceMicros<u64> {
+pub(crate) fn ms(ms: u64) -> DeviceMicros<u64> {
     DeviceMicros::from_raw(ms * 1000)
 }
 
@@ -110,7 +110,7 @@ fn handle(
     d.handle(now, source, &message)
 }
 
-fn rates() -> BusBitRates {
+pub(crate) fn rates() -> BusBitRates {
     BusBitRates {
         nominal: BitRate::new(1_000_000),
         data: Some(BitRate::new(5_000_000)),
@@ -340,7 +340,7 @@ fn a_roll_call_gets_the_node_info() {
     );
 }
 
-fn heartbeat_from(uid_hash: UidHash) -> Vec<u8> {
+pub(crate) fn heartbeat_from(uid_hash: UidHash) -> Vec<u8> {
     let mut buf = [0u8; 8];
     ChorusMessage::Heartbeat(Heartbeat {
         uptime: ww_chorus::ww_chorus_api::Uptime::new(

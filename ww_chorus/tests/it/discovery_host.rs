@@ -1,0 +1,672 @@
+//! The host's side of discovery: the roster, the allocator and a bus-wide bit-rate switch, driven by hand and on a
+//! bus of nodes in memory.
+
+use wire_weaver::shrink_wrap::un::U24;
+use wire_weaver::shrink_wrap::{UNib32, prelude::*};
+use ww_chorus::discovery::allocator::IdAllocator;
+use ww_chorus::discovery::bit_rate::{BitRateSwitch, SwitchStatus};
+use ww_chorus::discovery::roster::{Roster, RosterEvent};
+use ww_chorus::discovery::{Destination, Event, NodeDiscovery, Source};
+use ww_chorus::ww_chorus_api::args::{AllocateArgs, SetNodeIdArgs, allocator, bus_node};
+use ww_chorus::ww_chorus_api::{
+    ApiHashBits, Health, Heartbeat, Mode, NodeId, NodeInfo, UidHash, UniqueId, Uptime,
+};
+use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
+use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
+use ww_si::Millis;
+use ww_si::origins::DeviceMicros;
+use ww_version::{ApiHash, Version, WireVersion};
+
+use super::discovery::{API_HASH, HOST, config, ms, node, rates, unique_id};
+
+const N: usize = 64;
+
+fn roster() -> Roster<N> {
+    Roster::new(HOST, Millis::new(1000))
+}
+
+fn heartbeat(uptime: u32, uid_hash: UidHash, api_hash: u16) -> ChorusMessage<'static> {
+    ChorusMessage::Heartbeat(Heartbeat {
+        uptime: Uptime::new(U24::new(uptime).unwrap()),
+        health: Health::Nominal,
+        mode: Mode::Operational,
+        uid_hash,
+        api_hash: ApiHashBits(api_hash),
+    })
+}
+
+/// The node info reads the roster sends at `now`: their destination and request id.
+fn reads(roster: &mut Roster<N>, now: DeviceMicros<u64>) -> Vec<(Destination, UNib32)> {
+    let mut buf = [0u8; 96];
+    let mut reads = Vec::new();
+    while let Some(transmit) = roster.poll_transmit(now, &mut buf) {
+        assert_eq!(transmit.source, Source::Node(HOST));
+        let ChorusMessage::Read { seq, target } =
+            ChorusMessage::from_ww_bytes(transmit.bytes).unwrap()
+        else {
+            panic!("not a read");
+        };
+        assert!(matches!(
+            target,
+            ChorusTarget::Item { item, .. } if item.get().0 == bus_node::INFO
+        ));
+        reads.push((transmit.destination, seq));
+    }
+    reads
+}
+
+fn info_bytes(unique_id: UniqueId) -> Vec<u8> {
+    let mut buf = [0u8; 96];
+    NodeInfo {
+        unique_id,
+        api_hash: ApiHash {
+            hash: RefVec::new_bytes(&API_HASH),
+        },
+        bus_wire: WireVersion::new(1, 0),
+        firmware: Version::new(0, 3, 1),
+        groups: RefVec::Slice { slice: &[] },
+    }
+    .to_ww_bytes(&mut buf)
+    .unwrap()
+    .to_vec()
+}
+
+fn answer<'m>(
+    roster: &mut Roster<N>,
+    from: NodeId,
+    seq: UNib32,
+    info: &'m [u8],
+) -> Option<RosterEvent<'m>> {
+    let value = ChorusMessage::Value {
+        seq,
+        data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(info),
+    };
+    roster.handle(ms(0), Source::Node(from), &value)
+}
+
+#[test]
+fn a_node_joins_answers_its_info_read_and_goes_offline_after_3_missed_heartbeats() {
+    let mut roster = roster();
+    let uid = unique_id(1);
+    let hb = heartbeat(10, uid.hash(), 0xabcd);
+    assert_eq!(
+        roster.handle(ms(0), Source::Node(node(5)), &hb),
+        Some(RosterEvent::Joined(node(5)))
+    );
+    assert_eq!(roster.poll_at(), ms(0));
+    let read = reads(&mut roster, ms(0));
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].0, Destination::Node(node(5)));
+
+    let info = info_bytes(uid);
+    let Some(RosterEvent::Info { node: from, info }) =
+        answer(&mut roster, node(5), read[0].1, &info)
+    else {
+        panic!("no info");
+    };
+    assert_eq!((from, info.unique_id), (node(5), uid));
+    let member = *roster.get(node(5)).unwrap();
+    assert!(member.online);
+    assert_eq!(member.unique_id, Some(uid));
+    assert_eq!(member.uptime.get(), 10);
+
+    // heard each second up to 2 s, then silent: offline 3.5 periods after the last
+    for s in 1..=2 {
+        assert_eq!(
+            roster.handle(
+                ms(s * 1000),
+                Source::Node(node(5)),
+                &heartbeat(10 + s as u32, uid.hash(), 0xabcd)
+            ),
+            None
+        );
+    }
+    assert!(
+        reads(&mut roster, ms(2000)).is_empty(),
+        "answered: no read again"
+    );
+    assert_eq!(roster.poll_at(), DeviceMicros::from_raw(5_500_001));
+    assert_eq!(roster.poll(ms(5_500)), None);
+    assert_eq!(
+        roster.poll(DeviceMicros::from_raw(5_500_001)),
+        Some(RosterEvent::Offline(node(5)))
+    );
+    assert_eq!(roster.poll(ms(9_000)), None);
+    assert_eq!(roster.online().count(), 0);
+
+    // back: joined again, read again
+    assert_eq!(
+        roster.handle(
+            ms(9_000),
+            Source::Node(node(5)),
+            &heartbeat(20, uid.hash(), 0xabcd)
+        ),
+        Some(RosterEvent::Joined(node(5)))
+    );
+    assert_eq!(reads(&mut roster, ms(9_000)).len(), 1);
+}
+
+#[test]
+fn uptime_unwraps_past_24_bits_and_a_drop_is_a_reboot() {
+    let mut roster = roster();
+    let hash = unique_id(1).hash();
+    let top = (1 << 24) - 1;
+    roster.handle(ms(0), Source::Node(node(5)), &heartbeat(top, hash, 0));
+    reads(&mut roster, ms(0));
+    assert_eq!(
+        roster.handle(ms(1000), Source::Node(node(5)), &heartbeat(0, hash, 0)),
+        None
+    );
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), 1 << 24);
+    assert_eq!(
+        roster.handle(ms(2000), Source::Node(node(5)), &heartbeat(1, hash, 0)),
+        None
+    );
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), (1 << 24) + 1);
+
+    assert_eq!(
+        roster.handle(ms(3000), Source::Node(node(5)), &heartbeat(0, hash, 0)),
+        Some(RosterEvent::Rebooted(node(5)))
+    );
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), 0);
+    assert_eq!(
+        reads(&mut roster, ms(3000)).len(),
+        1,
+        "read again after a reboot"
+    );
+}
+
+#[test]
+fn a_read_goes_again_until_answered_and_after_an_api_change() {
+    let mut roster = roster();
+    let uid = unique_id(1);
+    roster.handle(ms(0), Source::Node(node(5)), &heartbeat(1, uid.hash(), 1));
+    let first = reads(&mut roster, ms(0));
+    roster.handle(ms(500), Source::Node(node(5)), &heartbeat(1, uid.hash(), 1));
+    assert!(reads(&mut roster, ms(500)).is_empty(), "less than a period");
+    roster.handle(
+        ms(1000),
+        Source::Node(node(5)),
+        &heartbeat(2, uid.hash(), 1),
+    );
+    let second = reads(&mut roster, ms(1000));
+    assert_eq!(second.len(), 1);
+    assert_ne!(first[0].1, second[0].1);
+
+    let info = info_bytes(uid);
+    assert_eq!(
+        answer(&mut roster, node(5), first[0].1, &info),
+        None,
+        "an old request id"
+    );
+    assert!(matches!(
+        answer(&mut roster, node(5), second[0].1, &info),
+        Some(RosterEvent::Info { .. })
+    ));
+    roster.handle(
+        ms(2000),
+        Source::Node(node(5)),
+        &heartbeat(3, uid.hash(), 1),
+    );
+    assert!(reads(&mut roster, ms(2000)).is_empty());
+    roster.handle(
+        ms(3000),
+        Source::Node(node(5)),
+        &heartbeat(4, uid.hash(), 2),
+    );
+    assert_eq!(reads(&mut roster, ms(3000)).len(), 1, "another API");
+}
+
+#[test]
+fn two_boards_answering_as_one_node_id_are_a_conflict() {
+    let mut roster = roster();
+    roster.handle(ms(0), Source::Node(node(5)), &heartbeat(1, UidHash(7), 0));
+    roster.roll_call();
+    let read = reads(&mut roster, ms(0));
+    assert_eq!(read[0].0, Destination::All, "the roll call first");
+    assert_eq!(read[1].0, Destination::Node(node(5)));
+    let (a, b) = (info_bytes(unique_id(1)), info_bytes(unique_id(2)));
+    assert!(matches!(
+        answer(&mut roster, node(5), read[0].1, &a),
+        Some(RosterEvent::Info { .. })
+    ));
+    assert_eq!(
+        answer(&mut roster, node(5), read[0].1, &b),
+        Some(RosterEvent::Conflict {
+            node: node(5),
+            unique_ids: [unique_id(1), unique_id(2)]
+        })
+    );
+    assert_eq!(roster.get(node(5)).unwrap().unique_id, Some(unique_id(1)));
+    assert_eq!(
+        answer(&mut roster, node(6), read[0].1, &b),
+        None,
+        "not heard yet"
+    );
+}
+
+fn allocate(uid: UniqueId, preferred: Option<NodeId>) -> Vec<u8> {
+    let mut args_buf = [0u8; 32];
+    let args = AllocateArgs {
+        unique_id: uid,
+        preferred,
+    }
+    .to_ww_bytes(&mut args_buf)
+    .unwrap();
+    let mut buf = [0u8; 64];
+    ChorusMessage::Call {
+        seq: UNib32(0),
+        target: ChorusTarget::Item {
+            trait_gid: ww_chorus::discovery::ALLOCATOR_GID,
+            item: ResourceIndex::new(UNib32(allocator::ALLOCATE)),
+        },
+        args: wire_weaver::shrink_wrap::tail_bytes::TailBytes(args),
+    }
+    .to_ww_bytes(&mut buf)
+    .unwrap()
+    .to_vec()
+}
+
+/// The node id the allocator's answer gives, checking it is `set_node_id` to All for `uid`.
+fn given(transmit: Option<ww_chorus::discovery::Transmit<'_>>, uid: UniqueId) -> Option<NodeId> {
+    let transmit = transmit?;
+    assert_eq!(transmit.source, Source::Node(HOST));
+    assert_eq!(transmit.destination, Destination::All);
+    let ChorusMessage::Call {
+        target: ChorusTarget::Item { item, .. },
+        args,
+        ..
+    } = ChorusMessage::from_ww_bytes(transmit.bytes).unwrap()
+    else {
+        panic!("not a call");
+    };
+    assert_eq!(item.get().0, bus_node::SET_NODE_ID);
+    let args = SetNodeIdArgs::from_ww_bytes(args.0).unwrap();
+    assert_eq!(args.unique_id, uid);
+    Some(args.node)
+}
+
+fn ask(
+    allocator: &mut IdAllocator<N>,
+    roster: &mut Roster<N>,
+    uid: UniqueId,
+    preferred: Option<NodeId>,
+) -> Option<NodeId> {
+    let bytes = allocate(uid, preferred);
+    let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
+    let mut buf = [0u8; 96];
+    given(allocator.handle(&message, roster, &mut buf), uid)
+}
+
+#[test]
+fn the_allocator_keeps_a_board_on_its_id_and_hands_out_free_ones_from_the_top() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (a, b, c) = (unique_id(1), unique_id(2), unique_id(3));
+    assert_eq!(
+        ask(&mut table, &mut roster, a, None),
+        Some(node(62)),
+        "63 is the host's"
+    );
+    assert_eq!(
+        ask(&mut table, &mut roster, a, Some(node(4))),
+        Some(node(62)),
+        "the table first"
+    );
+    assert_eq!(
+        ask(&mut table, &mut roster, b, Some(node(4))),
+        Some(node(4)),
+        "then the preferred id"
+    );
+    assert_eq!(
+        ask(&mut table, &mut roster, c, Some(node(4))),
+        Some(node(61)),
+        "4 is b's"
+    );
+    assert_eq!(
+        ask(&mut table, &mut roster, c, Some(node(63))),
+        Some(node(61))
+    );
+    assert_eq!(table.node_of(b), Some(node(4)));
+    assert_eq!(
+        table.entries().collect::<Vec<_>>(),
+        [(node(4), b), (node(61), c), (node(62), a)]
+    );
+
+    // a static node on 60, and another on 59 that went offline: neither is handed out while a free one is left
+    roster.handle(ms(0), Source::Node(node(60)), &heartbeat(1, UidHash(1), 0));
+    roster.handle(ms(0), Source::Node(node(59)), &heartbeat(1, UidHash(2), 0));
+    roster.handle(
+        ms(4000),
+        Source::Node(node(60)),
+        &heartbeat(5, UidHash(1), 0),
+    );
+    while roster.poll(ms(4000)).is_some() {}
+    assert!(!roster.get(node(59)).unwrap().online);
+    let d = unique_id(4);
+    assert_eq!(
+        ask(&mut table, &mut roster, d, Some(node(60))),
+        Some(node(58))
+    );
+
+    // the table's id of a board is not given back while another board is heard on it
+    roster.handle(
+        ms(4000),
+        Source::Node(node(62)),
+        &heartbeat(1, UidHash(9), 0),
+    );
+    assert_eq!(ask(&mut table, &mut roster, a, None), Some(node(57)));
+    assert_eq!(table.node_of(a), Some(node(57)));
+
+    // full: ids of offline nodes go last, then none
+    for byte in 10..=200u8 {
+        if ask(&mut table, &mut roster, unique_id(byte), None).is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        table.entries().count(),
+        60,
+        "1..=62 but 60 and 62, heard online"
+    );
+    assert!(table.entries().any(|(id, _)| id == node(59)));
+    assert!(!table.insert(unique_id(1), HOST));
+    assert!(!table.insert(unique_id(1), node(64)));
+}
+
+#[test]
+fn a_conflict_moves_the_board_the_table_doesnt_have_on_that_id() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (low, high) = (unique_id(1), unique_id(2));
+    let mut buf = [0u8; 96];
+    assert!(table.insert(high, node(5)));
+    let moved = given(
+        table.resolve(node(5), [low, high], &mut roster, &mut buf),
+        low,
+    );
+    assert_eq!(moved, Some(node(62)));
+    assert_eq!(table.node_of(high), Some(node(5)));
+
+    // neither in the table: the lower unique id keeps it
+    let mut table = IdAllocator::<N>::new(HOST);
+    let moved = given(
+        table.resolve(node(7), [high, low], &mut roster, &mut buf),
+        high,
+    );
+    assert_eq!(moved, Some(node(62)));
+    assert_eq!(table.node_of(low), Some(node(7)));
+}
+
+#[test]
+fn a_bit_rate_switch_waits_for_every_online_node() {
+    let mut roster = roster();
+    for id in [3, 4] {
+        roster.handle(
+            ms(0),
+            Source::Node(node(id)),
+            &heartbeat(1, UidHash(id as u16), 0),
+        );
+    }
+    let t = ww_si::origins::UnixMicros::from_raw(5_000_000);
+    let mut switch = BitRateSwitch::<N>::new(rates(), t);
+    let mut buf = [0u8; 96];
+    let transmit = switch.request(&mut roster, &mut buf).unwrap();
+    assert_eq!(transmit.destination, Destination::All);
+    let ChorusMessage::At { seq, inner, .. } =
+        ChorusMessage::from_ww_bytes(transmit.bytes).unwrap()
+    else {
+        panic!("not timed");
+    };
+    let ChorusMessage::Call {
+        seq: inner_seq,
+        target: ChorusTarget::Item { item, .. },
+        ..
+    } = inner.read().unwrap()
+    else {
+        panic!("not a call");
+    };
+    assert_eq!(inner_seq, UNib32(0), "no answer when it runs");
+    assert_eq!(item.get().0, bus_node::SWITCH_BIT_RATE);
+
+    let queued = ChorusMessage::Value {
+        seq,
+        data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
+    };
+    assert_eq!(switch.status(&roster), SwitchStatus::Waiting(node(3)));
+    assert!(switch.handle(Source::Node(node(3)), &queued));
+    assert_eq!(switch.status(&roster), SwitchStatus::Waiting(node(4)));
+    let other = ChorusMessage::Value {
+        seq: UNib32(seq.0 + 1),
+        data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
+    };
+    assert!(!switch.handle(Source::Node(node(4)), &other));
+    assert!(switch.handle(Source::Node(node(4)), &queued));
+    assert_eq!(switch.status(&roster), SwitchStatus::Queued);
+
+    let refused = ChorusMessage::Refused {
+        seq,
+        error: ChorusError::Request(Error::new(err_seq::USER_ERROR, ErrorKind::UserStr("no"))),
+    };
+    assert!(switch.handle(Source::Node(node(4)), &refused));
+    assert_eq!(switch.status(&roster), SwitchStatus::Refused(node(4)));
+}
+
+/// A bus in memory: the host (roster and allocator) and nodes running [NodeDiscovery], every message delivered to
+/// whom its destination reaches.
+struct Bus {
+    now: u64,
+    roster: Roster<N>,
+    table: IdAllocator<N>,
+    nodes: Vec<Option<NodeDiscovery<'static>>>,
+    events: Vec<RosterEvent<'static>>,
+}
+
+impl Bus {
+    fn new() -> Self {
+        Bus {
+            now: 0,
+            roster: roster(),
+            table: IdAllocator::new(HOST),
+            nodes: Vec::new(),
+            events: Vec::new(),
+        }
+    }
+
+    fn plug(&mut self, uid: UniqueId, id: Option<NodeId>) -> usize {
+        let seed = self.nodes.len() as u32 * 7919 + 1;
+        self.nodes
+            .push(Some(NodeDiscovery::new(config(uid), id, None, seed)));
+        self.nodes.len() - 1
+    }
+
+    fn unplug(&mut self, index: usize) {
+        self.nodes[index] = None;
+    }
+
+    fn id_of(&self, index: usize) -> Option<NodeId> {
+        self.nodes[index].as_ref()?.node()
+    }
+
+    /// Runs the bus for `millis` ms in 1 ms steps.
+    fn run(&mut self, millis: u64) {
+        for _ in 0..millis {
+            self.now += 1000;
+            let now = DeviceMicros::from_raw(self.now);
+            let mut frames: Vec<(Option<usize>, Source, Destination, Vec<u8>)> = Vec::new();
+            let mut buf = [0u8; 128];
+            for (index, node) in self.nodes.iter_mut().enumerate() {
+                let Some(node) = node else { continue };
+                while let Some(t) = node.poll_transmit(now, &mut buf) {
+                    frames.push((Some(index), t.source, t.destination, t.bytes.to_vec()));
+                }
+            }
+            while let Some(event) = self.roster.poll(now) {
+                self.events.push(event);
+            }
+            while let Some(t) = self.roster.poll_transmit(now, &mut buf) {
+                frames.push((None, t.source, t.destination, t.bytes.to_vec()));
+            }
+            for (sender, source, destination, bytes) in frames {
+                self.deliver(sender, source, destination, &bytes);
+            }
+        }
+    }
+
+    /// Delivers a message of node `sender` (`None`: the host) to every other.
+    fn deliver(
+        &mut self,
+        sender: Option<usize>,
+        source: Source,
+        destination: Destination,
+        bytes: &[u8],
+    ) {
+        let now = DeviceMicros::from_raw(self.now);
+        let message = ChorusMessage::from_ww_bytes(bytes).unwrap();
+        let to_host = match destination {
+            Destination::All | Destination::Allocator => true,
+            Destination::Node(id) => id == HOST,
+        };
+        if to_host {
+            let mut buf = [0u8; 128];
+            let mut answers = Vec::new();
+            match self.roster.handle(now, source, &message) {
+                Some(RosterEvent::Conflict { node, unique_ids }) => {
+                    self.events.push(RosterEvent::Conflict { node, unique_ids });
+                    if let Some(t) =
+                        self.table
+                            .resolve(node, unique_ids, &mut self.roster, &mut buf)
+                    {
+                        answers.push(t.bytes.to_vec());
+                    }
+                }
+                Some(RosterEvent::Info { .. }) => {}
+                Some(event) => self.events.push(owned(event)),
+                None => {}
+            }
+            if destination == Destination::Allocator
+                && let Some(t) = self.table.handle(&message, &mut self.roster, &mut buf)
+            {
+                answers.push(t.bytes.to_vec());
+            }
+            for answer in answers {
+                self.deliver(None, Source::Node(HOST), Destination::All, &answer);
+            }
+        }
+        if destination == Destination::Allocator {
+            return;
+        }
+        for (index, node) in self.nodes.iter_mut().enumerate() {
+            let Some(node) = node else { continue };
+            let reached = match destination {
+                Destination::Node(id) => node.node() == Some(id),
+                _ => true,
+            };
+            if reached && sender != Some(index) {
+                // a node's replies and new id go out with its next poll
+                let _: Option<Event> = node.handle(now, source, &message);
+            }
+        }
+    }
+}
+
+fn owned(event: RosterEvent<'_>) -> RosterEvent<'static> {
+    match event {
+        RosterEvent::Joined(node) => RosterEvent::Joined(node),
+        RosterEvent::Rebooted(node) => RosterEvent::Rebooted(node),
+        RosterEvent::Offline(node) => RosterEvent::Offline(node),
+        RosterEvent::Conflict { node, unique_ids } => RosterEvent::Conflict { node, unique_ids },
+        RosterEvent::Info { .. } => unreachable!("kept by the caller"),
+    }
+}
+
+#[test]
+fn nodes_plugged_in_without_ids_get_distinct_ids_and_leave_when_unplugged() {
+    let mut bus = Bus::new();
+    let boards: Vec<usize> = (1..=5)
+        .map(|byte| bus.plug(unique_id(byte), None))
+        .collect();
+    let fixed = bus.plug(unique_id(9), Some(node(62)));
+    bus.run(4_000);
+    let mut ids: Vec<NodeId> = boards
+        .iter()
+        .map(|b| bus.id_of(*b).expect("allocated"))
+        .collect();
+    ids.push(bus.id_of(fixed).unwrap());
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 6, "distinct: {ids:?}");
+    assert_eq!(
+        bus.id_of(fixed),
+        Some(node(62)),
+        "the static node keeps its id"
+    );
+    assert_eq!(bus.roster.online().count(), 6);
+    assert!(bus.roster.online().all(|member| member.unique_id.is_some()));
+
+    // hot-plug: one leaves, a new board comes, the one that left comes back to its id
+    let gone = bus.id_of(boards[2]).unwrap();
+    bus.unplug(boards[2]);
+    bus.run(4_000);
+    assert!(bus.events.contains(&RosterEvent::Offline(gone)));
+    let newcomer = bus.plug(unique_id(20), None);
+    bus.run(3_000);
+    assert_ne!(
+        bus.id_of(newcomer).unwrap(),
+        gone,
+        "the table keeps it for its board"
+    );
+    let back = bus.plug(unique_id(3), None);
+    bus.run(3_000);
+    assert_eq!(bus.id_of(back), Some(gone));
+    assert_eq!(bus.roster.online().count(), 7);
+}
+
+/// Two unique ids with one hash: the case heartbeats can't tell.
+fn equal_hashes() -> (UniqueId, UniqueId) {
+    let mut seen = std::collections::HashMap::new();
+    for i in 0u32.. {
+        let mut bytes = [0u8; 16];
+        bytes[..4].copy_from_slice(&i.to_le_bytes());
+        let uid = UniqueId(bytes);
+        if let Some(other) = seen.insert(uid.hash(), uid) {
+            return (other, uid);
+        }
+    }
+    unreachable!()
+}
+
+#[test]
+fn two_boards_on_one_static_id_end_up_on_two() {
+    // other hashes: the nodes settle it themselves, the lower hash keeps the id
+    let mut bus = Bus::new();
+    let (a, b) = (unique_id(1), unique_id(2));
+    let (ia, ib) = (bus.plug(a, Some(node(5))), bus.plug(b, Some(node(5))));
+    bus.run(5_000);
+    let (low, high) = if a.hash() < b.hash() {
+        (ia, ib)
+    } else {
+        (ib, ia)
+    };
+    assert_eq!(bus.id_of(low), Some(node(5)));
+    let moved = bus.id_of(high).expect("allocated");
+    assert_ne!(moved, node(5));
+    assert_eq!(bus.roster.online().count(), 2);
+
+    // equal hashes: the host's info read gets two answers, the allocator moves one
+    let mut bus = Bus::new();
+    let (a, b) = equal_hashes();
+    let (ia, ib) = (bus.plug(a, Some(node(5))), bus.plug(b, Some(node(5))));
+    bus.run(5_000);
+    assert!(
+        bus.events
+            .iter()
+            .any(|event| matches!(event, RosterEvent::Conflict { node: at, .. } if *at == node(5))),
+        "{:?}",
+        bus.events
+    );
+    let (ida, idb) = (bus.id_of(ia).unwrap(), bus.id_of(ib).unwrap());
+    assert_ne!(ida, idb);
+    assert!(ida == node(5) || idb == node(5));
+    assert_eq!(bus.roster.online().count(), 2);
+}

@@ -1,0 +1,317 @@
+//! The nodes a host (or a node with the allocator role) hears on its bus, sans-IO: who is online, since when, which
+//! board each is, and two boards on one node id.
+//!
+//! [Roster] is fed every Chorus message received ([Roster::handle]), polled for nodes gone silent ([Roster::poll])
+//! and for the node info reads it sends ([Roster::poll_transmit]), at [Roster::poll_at] at the latest.
+//!
+//! - **Online:** from a node's first heartbeat until it misses 3 ([OFFLINE_AFTER] periods).
+//! - **Uptime:** the heartbeat's 24-bit uptime, unwrapped. A drop of less than half its range is a reboot.
+//! - **Node info:** read from the node when it joins, reboots or tells another API hash, again with each heartbeat
+//!   until it answers. [Roster::roll_call] asks every node at once.
+//! - **Conflict:** two answers from one node id with other unique ids, the case heartbeats can't tell (equal
+//!   hashes). [super::allocator::IdAllocator::resolve] moves one of the two boards.
+//!
+//! Requests number from [Roster::next_seq]: whoever shares the host's node id on the bus takes other numbers.
+
+use wire_weaver::prelude::*;
+use ww_chorus_api::{Heartbeat, NodeId, NodeInfo, UniqueId};
+use ww_si::Millis;
+use ww_si::origins::DeviceMicros;
+use ww_si::prefix::One;
+use ww_si::units::Second;
+
+use super::{Destination, Source, Transmit, request};
+use crate::ChorusMessage;
+
+/// A node is offline after this many heartbeat periods without one, the half a period of slack added.
+pub const OFFLINE_AFTER: u64 = 3;
+
+/// The highest request id discovery takes before it starts again from 1: it stays two bytes on the wire.
+const SEQ_MAX: u32 = 0x3fff;
+
+/// The span of a heartbeat's uptime: it wraps after 2^24 s.
+const UPTIME_SPAN: u64 = 1 << 24;
+
+/// Time since a node started, unwrapped.
+pub type LongUptime = ww_si::Fixed<Second, One, u64>;
+
+/// One node of a [Roster].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    /// Its node id.
+    pub node: NodeId,
+    /// Its last heartbeat.
+    pub heartbeat: Heartbeat,
+    /// When it was heard last.
+    pub heard_at: DeviceMicros<u64>,
+    /// Its uptime, unwrapped from the heartbeats.
+    pub uptime: LongUptime,
+    /// Whether it sent a heartbeat in the last 3 periods.
+    pub online: bool,
+    /// Its unique id, once it answered a node info read.
+    pub unique_id: Option<UniqueId>,
+}
+
+#[derive(Copy, Clone, Debug)]
+struct Slot {
+    member: Member,
+    /// The request id of the last node info read to it, and when it was sent
+    info_seq: Option<(UNib32, u64)>,
+    info_due: bool,
+}
+
+/// What a [Roster] noticed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RosterEvent<'m> {
+    /// A node came online: its first heartbeat, its first after it was offline, or one with another unique-id hash
+    /// (another board on that node id).
+    Joined(NodeId),
+    /// An online node's uptime started again.
+    Rebooted(NodeId),
+    /// A node missed 3 heartbeats.
+    Offline(NodeId),
+    /// A node answered a node info read.
+    Info { node: NodeId, info: NodeInfo<'m> },
+    /// Two boards answered as one node id: the one the roster knew first, then the other.
+    Conflict {
+        node: NodeId,
+        unique_ids: [UniqueId; 2],
+    },
+}
+
+/// The nodes of a bus by node id, `N - 1` the highest (64 on CAN). In a `static` on a node (`const fn new`).
+pub struct Roster<const N: usize> {
+    own: NodeId,
+    period: Millis<u16>,
+    slots: [Option<Slot>; N],
+    next_seq: u32,
+    roll_call: Option<UNib32>,
+    roll_call_due: bool,
+}
+
+impl<const N: usize> Roster<N> {
+    /// An empty roster of the node `own` (the host's node id), for nodes that send a heartbeat each `period`.
+    pub const fn new(own: NodeId, period: Millis<u16>) -> Self {
+        Roster {
+            own,
+            period,
+            slots: [None; N],
+            next_seq: 1,
+            roll_call: None,
+            roll_call_due: false,
+        }
+    }
+
+    /// The node it runs on.
+    pub const fn own(&self) -> NodeId {
+        self.own
+    }
+
+    /// The node `node`, online or not, if it was ever heard.
+    pub fn get(&self, node: NodeId) -> Option<&Member> {
+        self.slots
+            .get(node.0.0 as usize)?
+            .as_ref()
+            .map(|slot| &slot.member)
+    }
+
+    /// Every node ever heard, by node id.
+    pub fn members(&self) -> impl Iterator<Item = &Member> {
+        self.slots.iter().flatten().map(|slot| &slot.member)
+    }
+
+    /// The nodes online now, by node id.
+    pub fn online(&self) -> impl Iterator<Item = &Member> {
+        self.members().filter(|member| member.online)
+    }
+
+    /// The next request id of discovery's own requests: the roster's node info reads, the allocator's answers and
+    /// a bit-rate switch.
+    pub fn next_seq(&mut self) -> UNib32 {
+        let seq = self.next_seq;
+        self.next_seq = if seq >= SEQ_MAX { 1 } else { seq + 1 };
+        UNib32(seq)
+    }
+
+    /// Asks every node for its node info in one request, with the next [Roster::poll_transmit].
+    pub fn roll_call(&mut self) {
+        self.roll_call_due = true;
+    }
+
+    /// Takes a Chorus message received from `source`; `None` from one the roster doesn't follow.
+    pub fn handle<'m>(
+        &mut self,
+        now: DeviceMicros<u64>,
+        source: Source,
+        message: &ChorusMessage<'m>,
+    ) -> Option<RosterEvent<'m>> {
+        let Source::Node(node) = source else {
+            return None;
+        };
+        match message {
+            ChorusMessage::Heartbeat(heartbeat) => self.heard(now.raw(), node, heartbeat),
+            ChorusMessage::Value { seq, data } => self.answered(node, *seq, data.0),
+            _ => None,
+        }
+    }
+
+    fn heard(
+        &mut self,
+        now: u64,
+        node: NodeId,
+        heartbeat: &Heartbeat,
+    ) -> Option<RosterEvent<'static>> {
+        let index = node.0.0 as usize;
+        if index == 0 || index >= N || node == self.own {
+            return None;
+        }
+        let period = self.period_us();
+        let raw = u64::from(heartbeat.uptime.get().value());
+        let fresh = Member {
+            node,
+            heartbeat: *heartbeat,
+            heard_at: DeviceMicros::from_raw(now),
+            uptime: LongUptime::new(raw),
+            online: true,
+            unique_id: None,
+        };
+        let slot = &mut self.slots[index];
+        let Some(slot) = slot else {
+            *slot = Some(Slot {
+                member: fresh,
+                info_seq: None,
+                info_due: true,
+            });
+            return Some(RosterEvent::Joined(node));
+        };
+        let member = &mut slot.member;
+        if !member.online || member.heartbeat.uid_hash != heartbeat.uid_hash {
+            *slot = Slot {
+                member: fresh,
+                info_seq: None,
+                info_due: true,
+            };
+            return Some(RosterEvent::Joined(node));
+        }
+        let last = u64::from(member.heartbeat.uptime.get().value());
+        let api_changed = member.heartbeat.api_hash != heartbeat.api_hash;
+        member.heartbeat = *heartbeat;
+        member.heard_at = DeviceMicros::from_raw(now);
+        let rebooted = if raw >= last {
+            member.uptime = LongUptime::new(member.uptime.get() + (raw - last));
+            false
+        } else if last - raw > UPTIME_SPAN / 2 {
+            member.uptime = LongUptime::new(member.uptime.get() + raw + UPTIME_SPAN - last);
+            false
+        } else {
+            member.uptime = LongUptime::new(raw);
+            true
+        };
+        let unanswered = member.unique_id.is_none()
+            && slot
+                .info_seq
+                .is_none_or(|(_, sent_at)| now.saturating_sub(sent_at) >= period);
+        if rebooted || api_changed || unanswered {
+            slot.info_due = true;
+        }
+        rebooted.then_some(RosterEvent::Rebooted(node))
+    }
+
+    fn answered<'m>(
+        &mut self,
+        node: NodeId,
+        seq: UNib32,
+        data: &'m [u8],
+    ) -> Option<RosterEvent<'m>> {
+        let roll_call = self.roll_call;
+        let slot = self.slots.get_mut(node.0.0 as usize)?.as_mut()?;
+        let asked = slot.info_seq.is_some_and(|(info_seq, _)| info_seq == seq);
+        if !asked && roll_call != Some(seq) {
+            return None;
+        }
+        let info = NodeInfo::from_ww_bytes(data).ok()?;
+        match slot.member.unique_id {
+            Some(known) if known != info.unique_id => Some(RosterEvent::Conflict {
+                node,
+                unique_ids: [known, info.unique_id],
+            }),
+            _ => {
+                slot.member.unique_id = Some(info.unique_id);
+                Some(RosterEvent::Info { node, info })
+            }
+        }
+    }
+
+    /// Marks the nodes silent for 3 periods offline, one each call: `None` when no other is.
+    pub fn poll(&mut self, now: DeviceMicros<u64>) -> Option<RosterEvent<'static>> {
+        let timeout = self.timeout_us();
+        let slot = self.slots.iter_mut().flatten().find(|slot| {
+            slot.member.online && now.raw().saturating_sub(slot.member.heard_at.raw()) > timeout
+        })?;
+        slot.member.online = false;
+        slot.info_due = false;
+        Some(RosterEvent::Offline(slot.member.node))
+    }
+
+    /// The next node info read to send, written into `buf`, or `None` until [Roster::poll_at].
+    pub fn poll_transmit<'b>(
+        &mut self,
+        now: DeviceMicros<u64>,
+        buf: &'b mut [u8],
+    ) -> Option<Transmit<'b>> {
+        let source = Source::Node(self.own);
+        if self.roll_call_due {
+            self.roll_call_due = false;
+            let seq = self.next_seq();
+            self.roll_call = Some(seq);
+            return Some(Transmit {
+                source,
+                destination: Destination::All,
+                bytes: request::read_info(seq, buf)?,
+            });
+        }
+        let index = self.slots.iter().position(|slot| {
+            slot.as_ref()
+                .is_some_and(|slot| slot.info_due && slot.member.online)
+        })?;
+        let seq = self.next_seq();
+        let slot = self.slots[index].as_mut().expect("found above");
+        slot.info_due = false;
+        slot.info_seq = Some((seq, now.raw()));
+        Some(Transmit {
+            source,
+            destination: Destination::Node(slot.member.node),
+            bytes: request::read_info(seq, buf)?,
+        })
+    }
+
+    /// When to call [Roster::poll] and [Roster::poll_transmit] next, at the latest: time 0 (at once) while a
+    /// read waits to be sent.
+    pub fn poll_at(&self) -> DeviceMicros<u64> {
+        let due = self.roll_call_due
+            || self
+                .slots
+                .iter()
+                .flatten()
+                .any(|slot| slot.info_due && slot.member.online);
+        if due {
+            return DeviceMicros::from_raw(0);
+        }
+        let timeout = self.timeout_us();
+        let next = self
+            .online()
+            .map(|member| member.heard_at.raw() + timeout + 1)
+            .min()
+            .unwrap_or(u64::MAX);
+        DeviceMicros::from_raw(next)
+    }
+
+    fn period_us(&self) -> u64 {
+        u64::from(self.period.get()) * 1000
+    }
+
+    /// Silence after which a node is offline: 3 periods and a half.
+    fn timeout_us(&self) -> u64 {
+        self.period_us() * OFFLINE_AFTER + self.period_us() / 2
+    }
+}

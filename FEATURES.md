@@ -174,8 +174,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-66 Staged and timed actions** · `v0.5.x` — A write of a `#[staged]` property is checked and kept until a
   `RequestKind::Commit` at or above its path applies every staged value together, in declaration order. A request
   wrapped in `RequestKind::At` runs when the device's shared clock (`ww_timebase`) reaches its time, from a const-size
-  static queue per link, and is refused with `ClockNotLocked` while the clock isn't locked. Chorus (CBUS-1) is to
-  carry the same model on a bus. Docs `docs/advanced/staged.md`; tests `tests/staged`, `qemu-staged`; budget
+  static queue per link, and is refused with `ClockNotLocked` while the clock isn't locked. Chorus (CBUS-3) carries
+  the same model on a bus. Docs `docs/advanced/staged.md`; tests `tests/staged`, `qemu-staged`; budget
   `just staged-budget`.
 - ✅ **API-68 `ww_api`, the API crate prelude** · `v0.5` — An API crate depends on `ww_api` and writes `use
   ww_api::prelude::*`, never on the `wire_weaver` runtime; servers and clients keep `use wire_weaver::prelude::*`, which
@@ -1673,10 +1673,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
   conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus
   yet.
-- 📋 **CBUS-3 Node runtime and server codegen** — A table from global trait id to the base path in the node's own
-  tree, and dispatch through the existing `process_request` with the caller in the context. Hardware filters for the
-  own id, groups and all; staged shadows applied at a sync; a small at-time queue. All state is static and measured
-  for stack, flash and cycles.
+- ✅ **CBUS-3 Node runtime and server codegen** — `ww_codegen!(.., chorus = bus_api::Bus)` generates a table from
+  global trait id to the base path in the node's own tree. `ww_chorus::Node`, a static, runs each Data1 request
+  through the existing `process_request` with the caller in the context; `ww_device`'s `Server::with_chorus` serves
+  it, with link sessions or without (`with_sessions::<0>`). A sync is the commit of API-66, `At` waits in its slots.
+  `ww_link`'s `CanFilter` gives the controller filters, set by `wire_weaver_can_mcan` on the H7. A node costs 3.4 KB
+  of flash on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/api/chorus.md`, tests `tests/chorus`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without
@@ -1698,6 +1700,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
   node that misses one, not only after missed heartbeats.
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
+- 📋 **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server` drops Data1. It gets the node as the
+  async server does; until then a super-loop drives the sans-IO `ww_chorus::Node` itself.
+- 📋 **CBUS-14 Chorus on servers with `no_alloc = false`** — The `chorus` argument of `ww_codegen!` needs
+  `no_alloc = true`.
 
 ## Introspection (`ww_self`, `INT`)
 

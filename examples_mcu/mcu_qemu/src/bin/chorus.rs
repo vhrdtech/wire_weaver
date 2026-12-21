@@ -251,16 +251,20 @@ fn step(n: u8) -> ChorusMessage<'static> {
 #[exception]
 unsafe fn HardFault(_frame: &ExceptionFrame) -> ! {
     debug::exit(debug::EXIT_FAILURE);
-    loop {}
+    loop {
+        cortex_m::asm::wfi();
+    }
 }
 
 #[entry]
 fn main() -> ! {
+    // --8<-- [start:node]
     static NODE: ConstStaticCell<BoardNode> = ConstStaticCell::new(
         Node::new(JointBoard::CHORUS)
             .in_group(JointBoard::CHORUS_LEG.at(LEG), 1)
             .in_role(JOINT, 4),
     );
+    // --8<-- [end:node]
     static NOW: ConstStaticCell<Cell<u64>> = ConstStaticCell::new(Cell::new(0));
     static SCRIPT_FRAME: ConstStaticCell<[u8; 8]> = ConstStaticCell::new([0; 8]);
     static SCRIPT_ASSEMBLY: ConstStaticCell<Assembly> =
@@ -356,7 +360,7 @@ fn main() -> ! {
         );
         let torque = 100 + run as i16;
         let mut values = [0; 6];
-        for (value, bytes) in [1, torque, 3].iter().zip(values.chunks_exact_mut(2)) {
+        for (value, bytes) in [1, torque, 3].iter().zip(values.as_chunks_mut::<2>().0) {
             JointTorque::new(*value)
                 .to_ww_bytes(bytes)
                 .expect("2 bytes");
@@ -396,5 +400,7 @@ fn main() -> ! {
     }
     writeln!(bench.stdout, "chorus: ok").expect("semihosting write");
     debug::exit(debug::EXIT_SUCCESS);
-    loop {}
+    loop {
+        cortex_m::asm::wfi();
+    }
 }

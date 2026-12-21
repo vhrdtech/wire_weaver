@@ -9,8 +9,8 @@
 //!   no dedicated TX buffers). This also keeps the frames out of ES0548 2.15.2 "Tx FIFO messages inverted under
 //!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO.
 //! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
-//!   no filter; on the H7, [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by [McanRx::take_rx_overflows]. Remote frames carry no data and
-//!   are skipped.
+//!   no filter; on the H7, `set_filters` keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
+//!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 

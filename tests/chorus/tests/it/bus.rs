@@ -206,6 +206,7 @@ async fn serve<const N: usize, B: Board>(
         let bus = bus.clone();
         move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
     };
+    // --8<-- [start:server]
     let source = CanSource::<_, 64, 3>::new(Driver::new(&sim), id).with_groups();
     let mut server = Server::new(
         config,
@@ -220,6 +221,7 @@ async fn serve<const N: usize, B: Board>(
     )
     .with_sessions::<N>()
     .with_chorus(&mut node, shared);
+    // --8<-- [end:server]
     let mut stopped = None;
     loop {
         let ready = server.wait_until(stopped).await;

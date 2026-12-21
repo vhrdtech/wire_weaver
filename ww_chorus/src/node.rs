@@ -214,8 +214,9 @@ struct Item<'p> {
 /// [new](Self::new) is `const`, so a node is set up in place in a `static`. `GROUPS` entries hold its groups and
 /// ranks, `SYNCS` is at least the number of sync points of the bus API, `BYTES` holds the longest request.
 ///
-/// `AT` requests can wait for a shared time ([ChorusMessage::At](crate::ChorusMessage::At)); [due](Self::due) hands them out. The default is
-/// none, for a device without a shared clock: it refuses them and has no code for them.
+/// `AT` requests can wait for a shared time ([ChorusMessage::At](crate::ChorusMessage::At));
+/// [due](Self::due) hands them out. The default is none, for a device without a shared clock: it refuses them and has
+/// no code for them.
 pub struct Node<
     const GROUPS: usize = GROUPS_DEFAULT,
     const SYNCS: usize = SYNCS_DEFAULT,
@@ -381,7 +382,8 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
     /// [ChorusMessage::At](crate::ChorusMessage::At).
     ///
     /// Nothing happens for a message to a group the node isn't in, one to more nodes for a role this node lacks, and
-    /// one that is no request or doesn't decode. A message in work is given up.
+    /// one that is no request. A message that doesn't decode never runs; it may be refused for what comes before the
+    /// damage. A message in work is given up.
     pub fn receive<'b>(
         &mut self,
         received: &Received<'_>,

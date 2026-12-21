@@ -35,7 +35,7 @@ and the other two are planned in the
   speak.
 - **Calls to one node** (TR-6, planned). A host calls one node of a CAN or CAN FD bus by its node id, as it calls a
   USB device. The source, the destination and the priority go into the 29-bit CAN identifier.
-- **Chorus** (CBUS-1 to CBUS-10, planned), the bus counterpart of the one-to-one protocol. A request goes to one node,
+- **Chorus** (CBUS-1 to CBUS-10, partly built), the bus counterpart of the one-to-one protocol. A request goes to one node,
   a group or all nodes, and the host collects one reply from each. Nodes run different firmware and share traits,
   which a request names by a short global id.
 
@@ -44,7 +44,8 @@ scale. Zenoh routes between networks of any size, while Chorus serves the nodes 
 
 ## Side by side
 
-The WireWeaver column describes Chorus, which is planned, unless a cell says otherwise.
+The WireWeaver column describes Chorus, unless a cell says otherwise. Its messages and the node side are built, while the
+host client, discovery, and time sync are planned.
 
 | | Zenoh | WireWeaver on a bus |
 |---|---|---|

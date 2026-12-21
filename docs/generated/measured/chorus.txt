@@ -1,0 +1,42 @@
+
+thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
+  image with a link session, no node               44566 B
+  the node, with_chorus                             3416 B
+  requests at a shared time in the node             2900 B
+  image with the node, no session                  39082 B
+  static memory, Node                                136 B
+  static memory, Node, four requests at a time       520 B
+  static memory, the session of a host               312 B
+  through the link:                               instr.   stack
+  call to all, no reply                             6829    2552 B
+  call to the board, reply                          8686    2552 B
+  read to all, reply                                8532    2552 B
+  read to all of a role it lacks                    2171    2376 B
+  read to the board of a role it lacks              3163    2408 B
+  sync, nothing staged                             10555    2376 B
+  write to each of its leg, staged                  6867    2552 B
+  sync of one property                             10752    2376 B
+  call at a time, arrives                           8157    2552 B
+  call at a time, runs                              4508    2296 B
+  wait, nothing to do                                317    1608 B
+
+thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
+  image with a link session, no node               51178 B
+  the node, with_chorus                             5832 B
+  requests at a shared time in the node             2224 B
+  image with the node, no session                  46078 B
+  static memory, Node                                136 B
+  static memory, Node, four requests at a time       520 B
+  static memory, the session of a host               312 B
+  through the link:                               instr.   stack
+  call to all, no reply                             4722    2608 B
+  call to the board, reply                          5931    2608 B
+  read to all, reply                                5818    2608 B
+  read to all of a role it lacks                    1656    2456 B
+  read to the board of a role it lacks              2379    2456 B
+  sync, nothing staged                              6954    2452 B
+  write to each of its leg, staged                  4710    2608 B
+  sync of one property                              7097    2452 B
+  call at a time, arrives                           5376    2608 B
+  call at a time, runs                              3068    2116 B
+  wait, nothing to do                                219    1492 B

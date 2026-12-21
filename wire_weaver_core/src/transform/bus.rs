@@ -292,6 +292,12 @@ fn staged_item(
                         dotted(path)
                     ));
                 }
+                if !item.is_staged() {
+                    return Err(anyhow!(
+                        "`{}` is written at once: mark the property `#[staged]`, so that its writes wait for the sync",
+                        dotted(path)
+                    ));
+                }
             }
             (ApiItemKindOwned::Trait { trait_idx, .. }, false)
                 if matches!(item.multiplicity, Multiplicity::Flat) =>

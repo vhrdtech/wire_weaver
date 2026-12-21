@@ -132,6 +132,10 @@ pub(crate) struct ImplExtArgs {
     /// `sub_levels = [ww_indication::Indication => crate::IndicationClient, ..]` (CLT-68), parsed before darling.
     #[darling(skip)]
     pub(crate) sub_levels: Vec<SharedSubLevel>,
+
+    /// `chorus = robot_bus_api::Robot` (CBUS-3): the bus API this server is a node of, parsed before darling.
+    #[darling(skip)]
+    pub(crate) chorus: Option<Path>,
 }
 
 impl Parse for ApiArgs {
@@ -167,9 +171,14 @@ impl Parse for ImplExtArgs {
         let mut rest = TokenStream::new();
         let mut omit = vec![];
         let mut sub_levels = vec![];
+        let mut chorus = None;
         for arg in split_args(ts) {
             if let Some(s) = parse_sub_levels(&arg)? {
                 sub_levels.extend(s);
+                continue;
+            }
+            if let Some(bus) = parse_chorus(&arg)? {
+                chorus = Some(bus);
                 continue;
             }
             match parse_omit(&arg)? {
@@ -184,6 +193,7 @@ impl Parse for ImplExtArgs {
         let mut ext_args = ImplExtArgs::from_list(&attr_args)?;
         ext_args.omit = omit;
         ext_args.sub_levels = sub_levels;
+        ext_args.chorus = chorus;
         Ok(ext_args)
     }
 }
@@ -236,6 +246,28 @@ fn parse_sub_levels(arg: &[TokenTree]) -> Result<Option<Vec<SharedSubLevel>>> {
             })
             .collect(),
     ))
+}
+
+/// `chorus = robot_bus_api::Robot` (CBUS-3), `None` for any other argument.
+fn parse_chorus(arg: &[TokenTree]) -> Result<Option<Path>> {
+    let [TokenTree::Ident(ident), rest @ ..] = arg else {
+        return Ok(None);
+    };
+    if ident != "chorus" {
+        return Ok(None);
+    }
+    let expected = "expected the bus API with its crate: chorus = robot_bus_api::Robot";
+    let path: Path = match rest {
+        [TokenTree::Punct(eq), value @ ..] if eq.as_char() == '=' => {
+            syn::parse2(value.iter().cloned().collect())
+                .map_err(|_| Error::new(ident.span(), expected))?
+        }
+        _ => return Err(Error::new(ident.span(), expected)),
+    };
+    if path.segments.len() < 2 {
+        return Err(Error::new_spanned(&path, expected));
+    }
+    Ok(Some(path))
 }
 
 /// `dep::Trait => path::SharedClient`

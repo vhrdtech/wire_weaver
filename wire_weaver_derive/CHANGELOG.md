@@ -10,6 +10,7 @@
 
 ### Features
 
+- `ww_codegen!(.., chorus = bus_api::Bus)`: `CHORUS`, the table a bus node is served from, and a const per `group!` (CBUS-3).
 - `#[chorus_bus]`: a bus API root with roles, `group!` and `sync!` items (CBUS-1).
 - `#[staged]` on a `property!`: its writes wait for a commit (API-66).
 - `ww_codegen!`: `staged_elements = K` elements of a staged property under an array wait at once, default 4 (API-66).

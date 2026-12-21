@@ -4,6 +4,9 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![doc = include_str!("../README.md")]
 
+mod table;
+
+pub use table::{EachItem, GroupId, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;

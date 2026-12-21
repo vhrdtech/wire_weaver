@@ -37,8 +37,9 @@ A bus API crate declares what the nodes of one bus share. Its root is a `#[choru
   Each member has a rank, 0 to 2 here. A request to a group names no trait, since the group's role fixes it.
   Group ids count up from 0 in declaration order: `leg` takes 0 to 3 and `spine` takes 4. On CAN, group `g` is
   the destination address `0x60 + g`. A bus has 30 group addresses, so a bus API declares 30 groups at most.
-* The sync points come from `sync!`. `sync!(step: joint.torque, joint.limits.max)` names the role properties whose
-  writes wait for the sync point's next `Sync` message. Each node then applies them together.
+* The sync points come from `sync!`. `sync!(step: joint.torque, joint.limits.max)` names the role properties that the
+  sync point's `Sync` message applies together on every node. Each one is a [`#[staged]`](../advanced/staged.md) property: its
+  writes wait on the node, and a `Sync` is a commit of them.
 
 The roles are ordinary traits:
 
@@ -111,6 +112,24 @@ joint trait with a low `ww_global` id. The payload of a classic CAN frame is 8 b
 
 The hot messages fit one classic CAN frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a CAN FD frame or a multi-frame transfer.
+
+## A node's table
+
+The firmware of a node keeps its own API, in which the bus's roles are ordinary `ww_impl!` items at any depth. The
+`chorus` argument names the bus API its server also serves:
+
+```rust
+--8<-- "tests/chorus/src/joint_board.rs:codegen"
+```
+
+This generates `JointBoard::CHORUS`, a table kept in flash:
+
+* where each role of the bus is in the node's API, found by its `ww_global` id;
+* the role and the number of members of every group;
+* the staged properties that each sync point commits, by their paths in the node's API.
+
+Each `group!` also becomes a const: `JointBoard::CHORUS_LEG.at(1)` is the second leg. The roles have to come from the
+same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.
 
 ## What comes next
 

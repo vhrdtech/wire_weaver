@@ -762,12 +762,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "chorus"
+version = "0.1.0"
+dependencies = [
+ "chorus_bus_api",
+ "chorus_node_api",
+ "wire_weaver",
+ "ww_chorus",
+ "ww_client_server",
+ "ww_si",
+ "ww_version",
+]
+
+[[package]]
 name = "chorus_bus_api"
 version = "0.1.0"
 dependencies = [
  "wire_weaver_core",
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "chorus_node_api"
+version = "0.1.0"
+dependencies = [
+ "chorus_bus_api",
+ "ww_api",
 ]
 
 [[package]]

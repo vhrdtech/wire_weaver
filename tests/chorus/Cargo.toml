@@ -1,0 +1,27 @@
+[package]
+name = "chorus"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of the Chorus node runtime (CBUS-3): the generated table, and nodes on the simulated CAN bus"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dependencies]
+chorus_bus_api.workspace = true
+chorus_node_api.workspace = true
+wire_weaver.workspace = true
+ww_chorus = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_si.workspace = true
+ww_version.workspace = true
+
+[lints]
+workspace = true

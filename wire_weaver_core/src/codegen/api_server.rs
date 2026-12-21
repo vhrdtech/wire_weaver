@@ -3,6 +3,7 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::omit::{Omission, Omissions, Omit};
+use crate::codegen::server::chorus::chorus_items;
 use crate::codegen::server::observe::Observe;
 use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
@@ -234,6 +235,9 @@ pub struct GenServerConfigRaw {
     /// batched stream's `max_age_<name>`) instead of through a `stream_<name>()` state: what `serve_trait`
     /// generates (CLT-77, CLT-89). Needs `use_async`.
     pub positioned_stream_handlers: bool,
+    /// The bus API whose roles this server is a node of (CBUS-3), `chorus = robot_bus_api::Robot`: generates its
+    /// `CHORUS` table. Needs `no_alloc`.
+    pub chorus: Option<ww_self::ApiBundleOwned>,
 }
 
 impl From<GenServerConfig> for GenServerConfigRaw {
@@ -264,6 +268,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             keys_stream_handlers: false,
             observe_watches: false,
             positioned_stream_handlers: false,
+            chorus: None,
         }
     }
 }
@@ -541,6 +546,15 @@ pub fn gen_server(
         Ok(items) => items,
         Err(e) => return quote! { compile_error!(#e); },
     };
+    let chorus_items = match config
+        .chorus
+        .as_ref()
+        .map(|bus| chorus_items(api_bundle, bus, &omissions, config.no_alloc))
+    {
+        Some(Ok(items)) => items,
+        Some(Err(e)) => return quote! { compile_error!(#e); },
+        None => quote! {},
+    };
     let is_shared = maybe_quote_cl(with_shared, || {
         let (arms, _) = global_trait_path(api_bundle, global_paths, &quote! { return false })
             .expect("checked above");
@@ -671,6 +685,8 @@ pub fn gen_server(
             #poll_streams
 
             #observe_methods
+
+            #chorus_items
         }
 
         #observe_items
@@ -4654,6 +4670,7 @@ mod tests {
             keys_stream_handlers: false,
             observe_watches: false,
             positioned_stream_handlers: false,
+            chorus: None,
         };
         gen_server(&bundle, config).to_string()
     }

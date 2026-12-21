@@ -18,7 +18,8 @@ pub type Angle = Fixed<Degree, Centi, i16>;
 #[ww_trait]
 #[effect(edit)]
 pub trait Joint {
-    /// The torque the joint applies, staged for the next step.
+    /// The torque the joint applies, from the next step on.
+    #[staged]
     property!(rw torque: JointTorque);
     /// The joint's angle.
     property!(ro angle: Angle);
@@ -33,7 +34,8 @@ pub trait Joint {
 #[ww_trait]
 #[effect(edit)]
 pub trait Limits {
-    /// The highest torque.
+    /// The highest torque, from the next step on.
+    #[staged]
     property!(rw max: JointTorque);
 }
 

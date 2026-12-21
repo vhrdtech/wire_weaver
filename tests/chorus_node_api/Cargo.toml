@@ -1,0 +1,27 @@
+[package]
+name = "chorus_node_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Test APIs of tests/chorus: a joint and a torso board on the bus of chorus_bus_api (CBUS-3)"
+
+# Two boards in one crate: one root per module, each with its own wire version (EVO-37)
+[package.metadata.wire_weaver.roots]
+"joint_board::JointBoard" = "w1.0"
+"torso::Torso" = "w1.0"
+
+[features]
+default = ["std"]
+# switches the derived types from borrowed to owned (Vec/String); this crate itself always builds with std
+std = []
+
+[dependencies]
+chorus_bus_api.workspace = true
+ww_api = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

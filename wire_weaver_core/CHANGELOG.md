@@ -13,6 +13,8 @@
 
 ### Features
 
+- `chorus = bus_api::Bus` generates the table of the bus roles a server has (CBUS-3).
+- `sync!` refuses a property that is not `#[staged]` (CBUS-3).
 - A `#[chorus_bus]` root fills `ApiBundle::bus` from its `group!` and `sync!` items, checking roles have `ww_global` ids (CBUS-1).
 - Generated clients have `commit_staged()` on every level with a `#[staged]` property at or under it (API-66).
 - `StagedState` and `ww_commit` for APIs with `#[staged]` properties: a commit runs their handlers (API-66).

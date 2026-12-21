@@ -18,6 +18,7 @@ defmt = ["dep:defmt", "mcan/defmt", "ww_device/defmt"]
 [dependencies]
 defmt = { version = "1.0", optional = true }
 embassy-sync = "0.8"
+embassy-time = "0.5"
 # canzone's crate; by git without a rev, Cargo.lock pins the commit
 mcan = { version = "0.2.1", git = "https://github.com/romixlab/canzone", default-features = false }
 ww_device.workspace = true

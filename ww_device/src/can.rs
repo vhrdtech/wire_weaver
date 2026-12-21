@@ -37,7 +37,11 @@ pub trait CanTx {
     /// Queue a frame with the 29-bit identifier `id`, a CAN FD one when `data` is longer than 8 bytes or the
     /// bus is CAN FD (its length is then one of the DLC lengths). Frames go on the bus in the order they are queued, never by
     /// identifier: a split message's count wraps from 63 to 0 and would overtake the frames before it (bxCAN
-    /// `TXFP = 1`, M_CAN's TX FIFO mode). Waits while the controller's queue is full.
+    /// `TXFP = 1`, M_CAN's TX FIFO mode).
+    ///
+    /// Waits while the controller's queue is full, but never without a limit: a controller repeats a frame no node
+    /// acknowledges for ever, and a server that waits for it serves none of its links. After the limit, drop the
+    /// frames in the queue and return an error.
     fn send(&mut self, id: u32, data: &[u8]) -> impl Future<Output = Result<(), Self::Error>>;
 }
 

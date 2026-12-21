@@ -8,6 +8,10 @@
 //! - **Order.** Frames go through the TX FIFO only, so they leave in the order they were queued (TXBC.TFQM = 0,
 //!   no dedicated TX buffers). This also keeps the frames out of ES0548 2.15.2 "Tx FIFO messages inverted under
 //!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO.
+//! - **Nobody listens.** A controller repeats a frame no node acknowledges for ever, so on a bus without another
+//!   node the TX FIFO never empties. A frame that finds no room within the send timeout ([SEND_TIMEOUT], or
+//!   [McanCan::with_send_timeout]) fails with [Error::SendTimeout] and the waiting frames are dropped, so the server
+//!   goes on serving its other links.
 //! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
 //!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
@@ -21,6 +25,7 @@ use core::task::Poll;
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
+use embassy_time::{Duration, with_timeout};
 use mcan::pac::message_ram::FrameFormat;
 use mcan::{
     ConfigMode, ExtendedFilter, ExtendedId, FdCan, FdCanInstance, FilterAction, FilterMatch, Id,
@@ -59,6 +64,10 @@ pub fn set_filters(can: &mut FdCan<ConfigMode>, filters: &[CanFilter]) -> Result
     Ok(())
 }
 
+/// How long [McanTx] waits for room in the TX FIFO by default. Every frame of a busy bus goes out within it: at 125
+/// kbit/s the three classic frames of the G0's FIFO take 4 ms, the 32 of an H7's 40 ms.
+pub const SEND_TIMEOUT: Duration = Duration::from_millis(100);
+
 /// The frame kind [McanTx] sends.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -77,6 +86,9 @@ pub enum Error {
     Driver(mcan::Error),
     /// The identifier is wider than 29 bits.
     Identifier,
+    /// No room in the TX FIFO within the send timeout: no other node acknowledges, the controller is bus-off, or
+    /// more urgent frames hold the bus. The frames in the FIFO were dropped too.
+    SendTimeout,
 }
 
 impl From<mcan::Error> for Error {
@@ -122,6 +134,7 @@ pub struct McanCan {
     can: Mutex<CriticalSectionRawMutex, RefCell<FdCan<NormalOperationMode>>>,
     instance: FdCanInstance,
     format: TxFormat,
+    send_timeout: Duration,
 }
 
 impl McanCan {
@@ -135,6 +148,17 @@ impl McanCan {
             instance: can.instance(),
             can: Mutex::new(RefCell::new(can)),
             format,
+            send_timeout: SEND_TIMEOUT,
+        }
+    }
+
+    /// How long a frame waits for room in the TX FIFO instead of [SEND_TIMEOUT]: longer on a slow bus with much
+    /// traffic of a higher priority.
+    #[must_use]
+    pub fn with_send_timeout(self, send_timeout: Duration) -> Self {
+        Self {
+            send_timeout,
+            ..self
         }
     }
 
@@ -171,11 +195,12 @@ pub struct McanTx<'a> {
 impl CanTx for McanTx<'_> {
     type Error = Error;
 
-    /// Waits for a free TX FIFO element, then queues the frame with an extended identifier.
+    /// Waits for a free TX FIFO element, then queues the frame with an extended identifier. Without one within the
+    /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
     async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Error> {
         let header = self.can.header(id)?;
         let waker = &wakers(self.can.instance).tx;
-        poll_fn(|cx| {
+        let queued = poll_fn(|cx| {
             // Registered before the check, so a transmission that finishes in between still wakes this task.
             waker.register(cx.waker());
             self.can.lock(|can| {
@@ -184,8 +209,14 @@ impl CanTx for McanTx<'_> {
                 }
                 Poll::Ready(can.transmit(header, data).map(drop).map_err(Error::from))
             })
-        })
-        .await
+        });
+        match with_timeout(self.can.send_timeout, queued).await {
+            Ok(result) => result,
+            Err(_) => {
+                self.can.lock(|can| can.cancel_pending());
+                Err(Error::SendTimeout)
+            }
+        }
     }
 }
 

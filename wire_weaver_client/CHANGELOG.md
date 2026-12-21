@@ -68,6 +68,7 @@
 - `socketcan` feature: `SocketCan`, a CAN or CAN FD interface on Linux, frames in request order (`InFlight`) (TR-6).
 - `gs_usb` feature: `GsUsb`, a candleLight or other gs_usb adapter over nusb, bit rates set, CAN FD (TR-6).
 - `ClientConfig::can` opens the bus its name names when none is attached: `can0`, `gs_usb@500k` (TR-6).
+- `CanBusConfig::format` runs a `CanBus` on CAN FD, packed frames of up to 64 bytes (TR-6).
 - A repeat connect loads a learned API from `~/.wire_weaver/learned/`: about 1 ms instead of 16 ms (CLT-99).
 - `Commander::move_to_direct()` takes a USB device's live link back from the hub on Linux, calls in flight answered (CLT-98).
 - `UsbSimControl::wait_claims_waiting` waits until a number of claims wait for their answer (CLT-98).

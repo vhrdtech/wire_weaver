@@ -10,11 +10,13 @@
 //! Frames carry their framer head, priority, destination, source and a count in the 29-bit identifier; a split
 //! message has a CRC-16. The bus sends each message's frames together, in the order the event loops wrote them: a
 //! node that keeps few priority classes would otherwise see two of the host's messages interleaved in one class.
+//! On CAN FD ([CanBusConfig::format]) frames hold up to 64 bytes and carry the heads in band, packed.
 //!
 //! The hub reaches a node by the key `can:<bus>:<node>`, the node id in decimal.
 //!
 //! A connection to a bus no [CanBus] is attached as opens the interface the bus name names, with the default
-//! [CanBusConfig] and [InFlight], and attaches it; the next connection to a node of that bus shares it:
+//! [CanBusConfig] and [InFlight], CAN FD where the interface has it, and attaches it; the next connection to a node
+//! of that bus shares it:
 //!
 //! | Bus name | Interface | Feature |
 //! |---|---|---|
@@ -32,10 +34,11 @@ use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
+use ww_framer::prefix::FrameReport;
 use ww_link::can::{
     CLASSIC_FRAME_LEN, CanReceiver, CanTransmitter, Delivery, PRIORITY_LEVELS, TxCounts,
 };
-use ww_link::{CanFraming, FramingRxOwned, FramingTxOwned};
+use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned};
 
 pub use in_flight::InFlight;
 pub use ww_link::can::{CanNodeId, CanStats};
@@ -167,6 +170,9 @@ pub trait CanInterface: Send + Sync + 'static {
     /// How many times the controller lost frames to a full receive queue since the last call, at least one frame
     /// each.
     fn take_rx_overflows(&self) -> u32;
+
+    /// Whether the interface sends and receives CAN FD frames.
+    fn is_fd(&self) -> bool;
 }
 
 /// How a [CanBus] takes part in the bus.
@@ -174,6 +180,7 @@ pub trait CanInterface: Send + Sync + 'static {
 pub struct CanBusConfig {
     own: CanNodeId,
     first_counts: Option<[u8; PRIORITY_LEVELS]>,
+    format: CanFormat,
 }
 
 impl Default for CanBusConfig {
@@ -183,12 +190,20 @@ impl Default for CanBusConfig {
 }
 
 impl CanBusConfig {
-    /// The host is node [DEFAULT_HOST_NODE], its counts start at random.
+    /// The host is node [DEFAULT_HOST_NODE], its counts start at random, classic CAN.
     pub const fn new() -> Self {
         CanBusConfig {
             own: DEFAULT_HOST_NODE,
             first_counts: None,
+            format: CanFormat::Classic,
         }
+    }
+
+    /// The bus link's frames: classic CAN ([CanFraming]), or packed CAN FD frames of up to 64 bytes
+    /// ([CanFdFraming]) on an interface that has CAN FD. The nodes of the bus use the same form.
+    pub const fn format(mut self, format: CanFormat) -> Self {
+        self.format = format;
+        self
     }
 
     /// The host's node id: the source of its frames, and the destination of the nodes' answers.
@@ -215,6 +230,7 @@ pub struct CanBus {
 struct Shared {
     name: String,
     own: CanNodeId,
+    format: CanFormat,
     routes: Arc<Routes>,
     to_bus: mpsc::Sender<TxMessage>,
     tasks: [AbortHandle; 2],
@@ -307,7 +323,7 @@ impl CanBus {
     ///
     /// # Errors
     ///
-    /// Another bus of this process is attached as `name`.
+    /// Another bus of this process is attached as `name`, or `config` asks for CAN FD on a classic interface.
     ///
     /// # Panics
     ///
@@ -318,6 +334,9 @@ impl CanBus {
         config: CanBusConfig,
     ) -> Result<CanBus, anyhow::Error> {
         let name = name.into();
+        if config.format != CanFormat::Classic && !interface.is_fd() {
+            bail!("CAN bus {name}: CAN FD asked for, the interface sends classic frames only");
+        }
         let mut buses = BUSES.lock().expect("not poisoned");
         buses.retain(|_, bus| bus.strong_count() > 0);
         if buses.contains_key(&name) {
@@ -326,18 +345,39 @@ impl CanBus {
         let interface = Arc::new(interface);
         let routes = Arc::new(Routes::default());
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
-        let counts = config.first_counts.unwrap_or_else(random_counts);
-        let transmitter = CanTransmitter::with_counts(config.own, TxCounts::starting_at(counts));
-        let send = tokio::spawn(send_frames(
-            interface.clone(),
-            messages,
-            transmitter,
-            routes.clone(),
-        ));
-        let receive = tokio::spawn(receive_frames(interface, config.own, routes.clone()));
+        let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
+        let (send, receive) = match config.format {
+            CanFormat::Classic => (
+                tokio::spawn(send_frames(
+                    interface.clone(),
+                    messages,
+                    CanTransmitter::<CanFraming>::with_counts(config.own, counts),
+                    routes.clone(),
+                )),
+                tokio::spawn(receive_frames::<_, CanFraming>(
+                    interface,
+                    config.own,
+                    routes.clone(),
+                )),
+            ),
+            CanFormat::Fd { .. } => (
+                tokio::spawn(send_frames(
+                    interface.clone(),
+                    messages,
+                    CanTransmitter::<CanFdFraming>::with_counts(config.own, counts),
+                    routes.clone(),
+                )),
+                tokio::spawn(receive_frames::<_, CanFdFraming>(
+                    interface,
+                    config.own,
+                    routes.clone(),
+                )),
+            ),
+        };
         let shared = Arc::new(Shared {
             name: name.clone(),
             own: config.own,
+            format: config.format,
             routes,
             to_bus,
             tasks: [send.abort_handle(), receive.abort_handle()],
@@ -361,6 +401,11 @@ impl CanBus {
     /// The host's node id on this bus.
     pub fn own(&self) -> CanNodeId {
         self.shared.own
+    }
+
+    /// The bus link's frames, classic or CAN FD.
+    pub fn format(&self) -> CanFormat {
+        self.shared.format
     }
 
     /// What the bus dropped so far, frames the controller lost included.
@@ -405,17 +450,14 @@ impl CanBus {
         let tx = CanTx {
             bus: self.clone(),
             node,
-            framer: FramingTxOwned::<CanFraming>::new(CLASSIC_FRAME_LEN),
+            framer: TxFramer::new(self.shared.format),
         };
         let rx = CanRx {
             bus: self.clone(),
             node,
             frames,
             overrun,
-            framer: FramingRxOwned::<CanFraming, u8, PRIORITY_LEVELS>::with_slots(
-                max_message_len,
-                CLASSIC_FRAME_LEN,
-            ),
+            framer: RxFramer::new(self.shared.format, max_message_len),
         };
         Ok((tx, rx))
     }
@@ -428,10 +470,10 @@ fn random_counts() -> [u8; PRIORITY_LEVELS] {
     hasher.finish().to_le_bytes()
 }
 
-async fn send_frames<I: CanInterface>(
+async fn send_frames<I: CanInterface, F: CanForm>(
     interface: Arc<I>,
     mut messages: mpsc::Receiver<TxMessage>,
-    mut transmitter: CanTransmitter,
+    mut transmitter: CanTransmitter<F>,
     routes: Arc<Routes>,
 ) {
     while let Some(message) = messages.recv().await {
@@ -447,8 +489,12 @@ async fn send_frames<I: CanInterface>(
     }
 }
 
-async fn receive_frames<I: CanInterface>(interface: Arc<I>, own: CanNodeId, routes: Arc<Routes>) {
-    let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS>::new(own);
+async fn receive_frames<I: CanInterface, F: CanForm>(
+    interface: Arc<I>,
+    own: CanNodeId,
+    routes: Arc<Routes>,
+) {
+    let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, F>::new(own);
     loop {
         let frame = match interface.receive().await {
             Ok(frame) => frame,
@@ -517,7 +563,8 @@ fn open_and_attach(name: &str) -> Result<CanBus, anyhow::Error> {
         {
             let config: gs_usb::GsUsbConfig = name.parse()?;
             let adapter = gs_usb::GsUsb::open(&config)?;
-            return CanBus::attach(name, adapter, CanBusConfig::new());
+            let config = CanBusConfig::new().format(format_of(&adapter));
+            return CanBus::attach(name, adapter, config);
         }
         #[cfg(not(feature = "gs_usb"))]
         bail!(
@@ -527,13 +574,24 @@ fn open_and_attach(name: &str) -> Result<CanBus, anyhow::Error> {
     #[cfg(all(feature = "socketcan", target_os = "linux"))]
     {
         let socket = socketcan::SocketCan::open(name, InFlight::new())?;
-        CanBus::attach(name, socket, CanBusConfig::new())
+        let config = CanBusConfig::new().format(format_of(&socket));
+        CanBus::attach(name, socket, config)
     }
     #[cfg(not(all(feature = "socketcan", target_os = "linux")))]
     bail!(
         "no CAN bus is attached as {name} (CanBus::attach), and opening a SocketCAN interface needs Linux and the \
          socketcan feature"
     )
+}
+
+/// CAN FD with a rate switch on an interface that has it, classic CAN otherwise.
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
+fn format_of(interface: &impl CanInterface) -> CanFormat {
+    if interface.is_fd() {
+        CanFormat::Fd { rate_switch: true }
+    } else {
+        CanFormat::Classic
+    }
 }
 
 /// The hub's key of `node` on the bus `name`.
@@ -582,10 +640,14 @@ impl Transport for CanTransport {
         let peer = key(to.bus.name(), to.node);
         let mut tap = tap;
         // TODO(TR-36): frames are not recorded, the tap has no CAN medium and framer
+        let frame_len = match to.bus.format() {
+            CanFormat::Classic => CanFraming::FRAME_LEN,
+            CanFormat::Fd { .. } => CanFdFraming::FRAME_LEN,
+        };
         tap.session(&crate::tap::host_session(
             ww_tap::Medium::Other,
             ww_tap::Framer::None,
-            CLASSIC_FRAME_LEN,
+            frame_len,
             &peer,
         ));
         Ok(Opened { tx, rx })
@@ -596,17 +658,68 @@ impl Transport for CanTransport {
 pub(crate) struct CanTx {
     bus: CanBus,
     node: CanNodeId,
-    framer: FramingTxOwned<CanFraming>,
+    framer: TxFramer,
+}
+
+/// The framer of one form of the bus link's frames.
+enum TxFramer {
+    Classic(FramingTxOwned<CanFraming>),
+    Fd {
+        framer: FramingTxOwned<CanFdFraming>,
+        rate_switch: bool,
+    },
+}
+
+impl TxFramer {
+    fn new(format: CanFormat) -> Self {
+        match format {
+            CanFormat::Classic => {
+                TxFramer::Classic(FramingTxOwned::<CanFraming>::new(CanFraming::FRAME_LEN))
+            }
+            CanFormat::Fd { rate_switch } => TxFramer::Fd {
+                framer: FramingTxOwned::<CanFdFraming>::new(CanFdFraming::FRAME_LEN),
+                rate_switch,
+            },
+        }
+    }
+
+    fn write(&mut self, kind: u8, message: &[u8]) -> Result<bool, ()> {
+        match self {
+            TxFramer::Classic(framer) => framer.write(kind, message),
+            TxFramer::Fd { framer, .. } => framer.write(kind, message),
+        }
+    }
+
+    /// The frame the framer filled, and the head bits of its identifier.
+    fn flush_frame(&mut self) -> Option<(CanHeadBits, CanFrame)> {
+        match self {
+            TxFramer::Classic(framer) => {
+                let (len, head) = framer.flush_frame()?;
+                let frame = CanFrame::new(0, true, &framer.buf()[..len]).expect("a classic frame");
+                Some((head, frame))
+            }
+            TxFramer::Fd {
+                framer,
+                rate_switch,
+            } => {
+                let (len, ()) = framer.flush_frame()?;
+                let data = &framer.buf()[..len];
+                let head = CanFdFraming::id_head(data, ());
+                let frame = CanFrame::fd(0, true, data, *rate_switch)
+                    .expect("the framer pads a frame to a DLC length");
+                Some((head, frame))
+            }
+        }
+    }
 }
 
 impl CanTx {
     fn take_frame(&mut self, frames: &mut Vec<(CanHeadBits, CanFrame)>) -> Result<(), String> {
-        let (len, head) = self
+        let frame = self
             .framer
             .flush_frame()
             .ok_or("framing error: cannot progress")?;
-        let frame = CanFrame::new(0, true, &self.framer.buf()[..len]).expect("a classic frame");
-        frames.push((head, frame));
+        frames.push(frame);
         Ok(())
     }
 }
@@ -658,7 +771,71 @@ pub(crate) struct CanRx {
     node: CanNodeId,
     frames: mpsc::Receiver<NodeFrame>,
     overrun: Arc<AtomicBool>,
-    framer: FramingRxOwned<CanFraming, u8, PRIORITY_LEVELS>,
+    framer: RxFramer,
+}
+
+/// The deframer of one form of the bus link's frames, a slot per priority class.
+enum RxFramer {
+    Classic(FramingRxOwned<CanFraming, u8, PRIORITY_LEVELS>),
+    Fd(FramingRxOwned<CanFdFraming, u8, PRIORITY_LEVELS>),
+}
+
+impl RxFramer {
+    fn new(format: CanFormat, max_message_len: usize) -> Self {
+        match format {
+            CanFormat::Classic => RxFramer::Classic(FramingRxOwned::<
+                CanFraming,
+                u8,
+                PRIORITY_LEVELS,
+            >::with_slots(
+                max_message_len, CanFraming::FRAME_LEN
+            )),
+            CanFormat::Fd { .. } => RxFramer::Fd(
+                FramingRxOwned::<CanFdFraming, u8, PRIORITY_LEVELS>::with_slots(
+                    max_message_len,
+                    CanFdFraming::FRAME_LEN,
+                ),
+            ),
+        }
+    }
+
+    fn reassemble(&mut self) {
+        match self {
+            RxFramer::Classic(framer) => framer.reassemble(),
+            RxFramer::Fd(framer) => framer.reassemble(),
+        }
+    }
+
+    fn message(&self) -> Option<(u8, &[u8])> {
+        match self {
+            RxFramer::Classic(framer) => framer.message(),
+            RxFramer::Fd(framer) => framer.message(),
+        }
+    }
+
+    fn reset(&mut self) {
+        match self {
+            RxFramer::Classic(framer) => framer.reset(),
+            RxFramer::Fd(framer) => framer.reset(),
+        }
+    }
+
+    fn abort(&mut self, class: u8) {
+        match self {
+            RxFramer::Classic(framer) => framer.abort(class),
+            RxFramer::Fd(framer) => framer.abort(class),
+        };
+    }
+
+    fn stage_with(&mut self, class: u8, head: CanHeadBits, data: &[u8]) -> Result<FrameReport, ()> {
+        match self {
+            RxFramer::Classic(framer) => {
+                framer.stage_with(class, CanFraming::out_of_band(head), data)
+            }
+            // the heads are in the frame
+            RxFramer::Fd(framer) => framer.stage_with(class, (), data),
+        }
+    }
 }
 
 impl Drop for CanRx {

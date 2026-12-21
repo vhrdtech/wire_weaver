@@ -20,14 +20,17 @@ use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
 /// The host's side of a simulated node.
 struct SimInterface {
     node: Node,
+    fd: bool,
     /// The node's lost frames already reported
     lost: AtomicU64,
 }
 
 impl SimInterface {
-    fn new(node: Node) -> Self {
+    /// The host's side of `node`, CAN FD when the bus has a data phase.
+    fn new(node: Node, fd: bool) -> Self {
         SimInterface {
             node,
+            fd,
             lost: AtomicU64::new(0),
         }
     }
@@ -61,12 +64,18 @@ impl CanInterface for SimInterface {
         let before = self.lost.swap(lost, Ordering::Relaxed);
         u32::try_from(lost - before).expect("a few frames")
     }
+
+    fn is_fd(&self) -> bool {
+        self.fd
+    }
 }
 
 /// The device's side of a simulated node: one for the sink, one for the source.
 struct SimDriver {
     node: Node,
     lost: u64,
+    /// Sends CAN FD frames with a rate switch
+    fd: bool,
 }
 
 impl ww_device::can::CanTx for SimDriver {
@@ -74,9 +83,12 @@ impl ww_device::can::CanTx for SimDriver {
 
     async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Self::Error> {
         let id = Id::extended(id).expect("29 bits");
-        self.node
-            .send(Frame::classic(id, data).expect("a classic frame"))
-            .await
+        let frame = if self.fd {
+            Frame::fd(id, data, true).expect("a DLC length")
+        } else {
+            Frame::classic(id, data).expect("a classic frame")
+        };
+        self.node.send(frame).await
     }
 }
 
@@ -114,23 +126,30 @@ fn start_device(
     mpsc::UnboundedReceiver<LinkEvent>,
     tokio::task::JoinHandle<()>,
 ) {
+    start_device_in::<CanFraming>(node, own)
+}
+
+/// [start_device] with the bus link's frames of form `F`.
+fn start_device_in<F: CanForm + 'static>(
+    node: Node,
+    own: CanNodeId,
+) -> (
+    mpsc::UnboundedReceiver<LinkEvent>,
+    tokio::task::JoinHandle<()>,
+) {
     const SLOT: usize = DEV_MAX_MESSAGE;
     let (events_tx, events_rx) = mpsc::unbounded_channel();
+    let fd = F::FRAME_LEN > CLASSIC_FRAME_LEN;
     let dev = tokio::task::spawn_local(async move {
-        let mut tx_frame = [0u8; CLASSIC_FRAME_LEN];
-        let mut assembly = vec![0u8; 3 * SLOT + CLASSIC_FRAME_LEN];
-        let sink = CanSink::<_, CanFraming>::new(
-            SimDriver {
-                node: node.clone(),
-                lost: 0,
-            },
-            own,
-        );
-        let source = CanSource::<_, 64, 3>::new(SimDriver { node, lost: 0 }, own);
+        let mut tx_frame = vec![0u8; F::FRAME_LEN];
+        let mut assembly = vec![0u8; 3 * SLOT + F::FRAME_LEN];
+        let driver = |node| SimDriver { node, lost: 0, fd };
+        let sink = CanSink::<_, F>::new(driver(node.clone()), own);
+        let source = CanSource::<_, 64, 3, F>::new(driver(node), own);
         let rx = ww_device::FramedRx::<
             _,
             _,
-            ww_device::transport::RxFramer<'_, CanFraming, ww_link::can::CanSender, 3>,
+            ww_device::transport::RxFramer<'_, F, ww_link::can::CanSender, 3>,
         >::with_slots(source, &mut assembly, SLOT);
         serve(ww_device::FramedTx::new(sink, &mut tx_frame), rx, events_tx).await
     });
@@ -183,7 +202,7 @@ fn attach_host_with(name: &str, bus: &Bus, config: NodeConfig) -> (CanBus, NodeK
     let node = bus.attach(config);
     let key = node.key();
     let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
-    let host = CanBus::attach(name, SimInterface::new(node), config).unwrap();
+    let host = CanBus::attach(name, SimInterface::new(node, false), config).unwrap();
     (host, key)
 }
 
@@ -464,4 +483,64 @@ async fn a_bus_name_opens_its_interface() {
         socketcan.to_string().contains("socketcan feature"),
         "{socketcan}"
     );
+}
+
+/// The bus link on CAN FD: a host and a node exchange packed frames of up to 64 bytes.
+#[tokio::test(start_paused = true)]
+async fn host_and_device_talk_over_can_fd() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::fd(BitRate::M1, BitRate::M5));
+            let fifo_32 = NodeConfig {
+                rx_fifo_len: 32,
+                ..NodeConfig::default()
+            };
+            let (mut events_rx, _dev) =
+                start_device_in::<CanFdFraming>(bus.attach(fifo_32), node_id(1));
+            let fd = CanFormat::Fd { rate_switch: true };
+            let config = CanBusConfig::new().format(fd);
+            let interface = SimInterface::new(bus.attach(NodeConfig::default()), true);
+            let host = CanBus::attach("fd", interface, config).unwrap();
+            assert_eq!(host.format(), fd);
+            let (cmd_tx, _host_loop) = start_host(&host, node_id(1));
+            let info = connect(&cmd_tx, (0, 3)).await.result.unwrap();
+            assert_eq!(info.max_message_size, DEV_MAX_MESSAGE);
+            assert_eq!(events_rx.recv().await, Some(LinkEvent::Up));
+
+            let start = bus.log().len();
+            for n in 0..WINDOW as u32 {
+                let reply = request(&cmd_tx, &n.to_le_bytes(), Duration::from_secs(1))
+                    .await
+                    .unwrap();
+                assert_eq!((&reply[..4], reply.len()), (&n.to_le_bytes()[..], 300));
+            }
+            let frames: Vec<Frame> = bus.log()[start..]
+                .iter()
+                .filter_map(|entry| match entry.event {
+                    ww_can_sim::Event::Frame { frame, .. } => Some(frame),
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                frames
+                    .iter()
+                    .all(|f| f.is_fd() && f.id().raw() & 1 << 20 != 0),
+                "packed CAN FD frames only"
+            );
+            // a request and a 300 B reply: one frame and 5 of up to 64 bytes, not 1 and 43 classic ones
+            assert_eq!(frames.len(), WINDOW * 6);
+            assert_eq!(host.stats(), CanStats::default(), "nothing dropped");
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn can_fd_on_a_classic_interface_is_refused() {
+    let bus = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface::new(bus.attach(NodeConfig::default()), false);
+    let config = CanBusConfig::new().format(CanFormat::Fd { rate_switch: false });
+    let Err(e) = CanBus::attach("fd on classic", interface, config) else {
+        panic!("a classic interface");
+    };
+    assert!(e.to_string().contains("classic frames only"), "{e}");
 }

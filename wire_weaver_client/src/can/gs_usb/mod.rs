@@ -283,6 +283,10 @@ impl CanInterface for GsUsb {
     fn take_rx_overflows(&self) -> u32 {
         self.shared.lost.swap(0, Ordering::Relaxed)
     }
+
+    fn is_fd(&self) -> bool {
+        self.fd
+    }
 }
 
 /// The adapter `serial` names, or the only one.

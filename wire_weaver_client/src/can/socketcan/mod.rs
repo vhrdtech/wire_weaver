@@ -190,6 +190,10 @@ impl CanInterface for SocketCan {
     fn take_rx_overflows(&self) -> u32 {
         self.lost.swap(0, Ordering::Relaxed)
     }
+
+    fn is_fd(&self) -> bool {
+        self.fd_frames
+    }
 }
 
 /// An `ifreq` naming `interface`.

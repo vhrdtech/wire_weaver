@@ -1669,10 +1669,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   or nothing for a group, whose address implies its trait. A `#[chorus_bus]` root lists the roles, `group!` and
   `sync!` into `ApiBundle::bus` on its own wire line, and the checker keeps them append-only (`Rule::Bus`). Docs
   `docs/api/chorus.md`, fixture `tests/chorus_bus_api`, conformance cases `chorus.*`, bytes `ww_chorus/tests/it`.
-- 📋 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
+- 🚧 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
   roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
   conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus
-  yet.
+  yet. Done: the roles `BusNode` and `Allocator` (`ww_chorus_api`), `ww_chorus::discovery` without I/O
+  (`NodeDiscovery`, `Roster`, `IdAllocator`, `BitRateSwitch`), anonymous sources and the allocator address in
+  `ww_link`, and `wire_weaver_client::can::discovery::BusDiscovery`, tested on `ww_can_sim` with boards plugged in
+  and out, two boards on one id and a bit-rate change of the whole bus. Missing: `NodeDiscovery` in `ww_device`'s
+  CAN end, after CBUS-3; who may re-address a node is not checked yet
+  ([the checks](docs/transport/can.md#who-may-re-address-a-node)).
 - 📋 **CBUS-3 Node runtime and server codegen** — A table from global trait id to the base path in the node's own
   tree, and dispatch through the existing `process_request` with the caller in the context. Hardware filters for the
   own id, groups and all; staged shadows applied at a sync; a small at-time queue. All state is static and measured

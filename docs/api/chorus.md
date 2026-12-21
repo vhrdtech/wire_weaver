@@ -65,6 +65,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `PublishPath` | node      | the same, for an item deeper in a trait                                    |
 | `Value`       | node      | a reply: the request ran, with the value it returned                       |
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
+| `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
 that runs the request answers with `Value` or `Refused` of the same `seq`, sent to the requester alone. Replies are
@@ -108,9 +109,24 @@ joint trait with a low `ww_global` id. The payload of a classic CAN frame is 8 b
 | a joint's state, published                       | `6a 63` and 6 B of state        | 8 B  |
 | the same, item 2.1                               | `7a 62 10` and 6 B, then `02`   | 10 B |
 | `freeze()` at 1 s on the shared clock            | `50 23 40 42 0f 00 00 1a 60 03` | 10 B |
+| a heartbeat: up 1 h, `Advisory`, `Operational`  | `a0 00 e1 04 cd ab 34 12`       | 8 B  |
 
 The hot messages fit one classic CAN frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a CAN FD frame or a multi-frame transfer.
+
+## Discovery roles
+
+Two roles of `ww_chorus_api` serve discovery (CBUS-2): every node serves `BusNode` (`ww_global` id 56), and the host
+or one node serves `Allocator` (id 57). A node serves them itself, without generated dispatch, through
+`ww_chorus::discovery::NodeDiscovery`.
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:roles"
+```
+
+A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
+[Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
+host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
 
 ## What comes next
 

@@ -6316,6 +6316,7 @@ dependencies = [
 name = "ww_chorus_api"
 version = "0.1.0"
 dependencies = [
+ "defmt 1.1.1",
  "wire_weaver_evolution",
  "ww_api",
  "ww_si",

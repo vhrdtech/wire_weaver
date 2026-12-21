@@ -83,13 +83,25 @@ impl Dir {
     /// The checked snapshot of exactly `version`, `Ok(None)` when the directory has none: the binary file when there
     /// is one, else the RON one.
     pub fn snapshot(&self, version: &FullVersionOwned) -> Result<Option<Snapshot>> {
+        self.snapshot_file(version)?
+            .map(|(path, bytes)| file::from_bytes(&path, &bytes))
+            .transpose()
+    }
+
+    /// The path and unchecked bytes of the file [Self::snapshot] reads, `Ok(None)` when there is none.
+    pub(crate) fn snapshot_file(
+        &self,
+        version: &FullVersionOwned,
+    ) -> Result<Option<(PathBuf, Vec<u8>)>> {
         if !file::is_plain_crate_name(&version.crate_id) {
             bail!("`{}` is not a crate name, refused", version.crate_id);
         }
-        match file::read_if_exists(&self.binary_path(version))? {
-            Some(snapshot) => Ok(Some(snapshot)),
-            None => file::read_if_exists(&self.file_path(version)),
+        for path in [self.binary_path(version), self.file_path(version)] {
+            if let Some(bytes) = file::read_bytes_if_exists(&path)? {
+                return Ok(Some((path, bytes)));
+            }
         }
+        Ok(None)
     }
 
     /// The canonical bundle of the `kind` named `name` of `version` that `reference` names, kept in `superseded/`

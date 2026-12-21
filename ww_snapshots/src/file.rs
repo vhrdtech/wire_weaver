@@ -111,28 +111,48 @@ pub fn is_plain_crate_name(name: &str) -> bool {
 
 /// Reads and checks the snapshot file at `path`, `Ok(None)` when there is no such file.
 pub fn read_if_exists(path: &Path) -> Result<Option<Snapshot>> {
+    read_bytes_if_exists(path)?
+        .map(|bytes| from_bytes(path, &bytes))
+        .transpose()
+}
+
+/// The bytes of the snapshot file at `path`, unchecked, `Ok(None)` when there is no such file; a file over
+/// [SNAPSHOT_FILE_BYTES_MAX] is refused.
+pub(crate) fn read_bytes_if_exists(path: &Path) -> Result<Option<Vec<u8>>> {
     let meta = match fs::metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(anyhow!("{}: {e}", path.display())),
     };
+    let too_big = |len: u64| {
+        anyhow!(
+            "{}: {len} bytes, more than a snapshot can be ({SNAPSHOT_FILE_BYTES_MAX}), refused",
+            path.display()
+        )
+    };
     if meta.len() > SNAPSHOT_FILE_BYTES_MAX {
-        bail!(
-            "{}: {} bytes, more than a snapshot can be ({SNAPSHOT_FILE_BYTES_MAX}), refused",
-            path.display(),
-            meta.len()
-        );
+        return Err(too_big(meta.len()));
     }
+    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    fs::File::open(path)
+        .and_then(|f| f.take(SNAPSHOT_FILE_BYTES_MAX + 1).read_to_end(&mut bytes))
+        .with_context(|| path.display().to_string())?;
+    if bytes.len() as u64 > SNAPSHOT_FILE_BYTES_MAX {
+        return Err(too_big(bytes.len() as u64));
+    }
+    Ok(Some(bytes))
+}
+
+/// Checks the bytes of the snapshot file at `path` ([read_bytes_if_exists]): in the form its extension names, of the
+/// crate and version its name names.
+pub(crate) fn from_bytes(path: &Path, bytes: &[u8]) -> Result<Snapshot> {
     let binary = path.extension().is_some_and(|e| e == BINARY_EXTENSION);
     let snapshot = if binary {
-        let mut bytes = Vec::with_capacity(meta.len() as usize);
-        fs::File::open(path)
-            .and_then(|f| f.take(SNAPSHOT_FILE_BYTES_MAX + 1).read_to_end(&mut bytes))
-            .with_context(|| path.display().to_string())?;
-        parse_binary(&bytes)
+        parse_binary(bytes)
     } else {
-        let text = fs::read_to_string(path).with_context(|| path.display().to_string())?;
-        parse(&text)
+        std::str::from_utf8(bytes)
+            .map_err(anyhow::Error::from)
+            .and_then(parse)
     }
     .with_context(|| path.display().to_string())?;
     let named = path
@@ -151,7 +171,7 @@ pub fn read_if_exists(path: &Path) -> Result<Option<Snapshot>> {
             triplet(&snapshot.version().version)
         );
     }
-    Ok(Some(snapshot))
+    Ok(snapshot)
 }
 
 /// Reads and checks the snapshot file at `path`.

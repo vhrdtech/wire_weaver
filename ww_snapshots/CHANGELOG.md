@@ -4,7 +4,13 @@
 
 ### Features
 
+- `Resolver::by_signature` remembers its answers and keeps definitions it finds in the definition cache (EVO-108).
+- A lookup through every source parses each distinct snapshot file once (EVO-108).
 - Feature `test-support`: `Resolver::with_gate` holds lookups at a `gate::Gate`, naming the threads that came (SRV-106).
+
+### Fixes
+
+- `Resolver::forget_misses` forgets superseded definitions looked for in vain too (EVO-108).
 
 ### Breaking
 

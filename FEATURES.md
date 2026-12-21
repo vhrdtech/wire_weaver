@@ -1881,6 +1881,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   release has a Chorus node: its time was a `ww_si::Second`, which names a prefix and a number type on the wire and
   could be a float. A node compares it with its clock as it is, and it is the type of API-66's `RequestKind::At`.
   Conformance case `chorus.at`; the nodes are CBUS-3.
+- ✅ **EVO-108 Lookups by signature read each snapshot once** · `v0.5.x` — `Resolver::by_signature` remembers what
+  it found, a miss until `forget_misses`, and keeps a definition found in a snapshot in the definition cache, so the
+  next process reads no snapshot for it. A lookup through every source parses each distinct file once: Cargo's
+  checkouts hold the same snapshot many times. A superseded miss is forgotten by `forget_misses` too. Decoding a
+  b200 device's API: 56 ms to 10 ms in a process that decoded it before, 111 ms to 71 ms in the next one (alma-2tv,
+  warm page cache). Tests `ww_snapshots` `identical_snapshots_in_checkouts_are_parsed_once`,
+  `a_definition_found_by_signature_is_kept`, `a_missed_definition_is_found_once_saved`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

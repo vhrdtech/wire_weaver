@@ -10,6 +10,7 @@ use crate::locked::{Locked, RwLocked};
 use crate::set::Set;
 use anyhow::Result;
 use elsa::sync::FrozenMap;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -103,8 +104,11 @@ pub struct CargoScan {
     pub unlocked: bool,
 }
 
-/// Lookup key of a superseded definition: kind, crate version, name, reference.
-type SupersededKey = (Kind, FullVersionOwned, String, Vec<u8>);
+/// Lookup key of a definition by signature: kind, crate version, name, reference.
+type DefinitionKey = (Kind, FullVersionOwned, String, Vec<u8>);
+
+/// The SHA-256 of every snapshot file one lookup read.
+type Seen = HashSet<[u8; 32]>;
 
 /// Finds snapshots by crate name and version through its sources, in the order they were added, each found once per
 /// version. Shared between threads: a host keeps one for the process, [Resolver::global].
@@ -114,7 +118,13 @@ pub struct Resolver {
     cache_root: Option<PathBuf>,
     definitions: Option<PathBuf>,
     memo: FrozenMap<FullVersionOwned, Box<ApiBundleOwned>>,
-    superseded: FrozenMap<SupersededKey, Box<Option<ApiBundleOwned>>>,
+    /// Superseded definitions found by [Self::superseded].
+    superseded: FrozenMap<DefinitionKey, Box<ApiBundleOwned>>,
+    /// What [Self::superseded] looked for in vain, until [Self::forget_misses].
+    superseded_misses: Mutex<HashSet<DefinitionKey>>,
+    /// What [Self::by_signature] found, a miss until [Self::forget_misses]: a type a device's API names in several
+    /// places is looked up once, and a miss reads the same snapshots of every source again.
+    by_signature: Mutex<HashMap<DefinitionKey, Option<ApiBundleOwned>>>,
     /// Device bundles found by [Self::device_bundle], by hash; a miss is looked for again.
     bundles: FrozenMap<bundles::Hash, Box<DeviceBundle>>,
     origins: Mutex<HashMap<FullVersionOwned, Origin>>,
@@ -153,6 +163,8 @@ impl Resolver {
             definitions: None,
             memo: FrozenMap::new(),
             superseded: FrozenMap::new(),
+            superseded_misses: Mutex::new(HashSet::new()),
+            by_signature: Mutex::new(HashMap::new()),
             bundles: FrozenMap::new(),
             origins: Mutex::new(HashMap::new()),
             missing: Mutex::new(HashSet::new()),
@@ -377,7 +389,11 @@ impl Resolver {
         if self.missing.locked().contains(version) {
             return None;
         }
-        match self.every_snapshot(version, true).into_iter().next() {
+        match self
+            .every_snapshot(version, true, &mut Seen::new())
+            .into_iter()
+            .next()
+        {
             Some((origin, bundle)) => {
                 debug!(
                     "snapshot of {} {} from {origin:?}",
@@ -538,21 +554,27 @@ impl Resolver {
         self.files_read.locked().insert(path);
     }
 
-    /// Forgets which versions had no snapshot, so the next lookup tries the sources again (a set was embedded, a
-    /// file arrived).
+    /// Forgets which versions and definitions had no snapshot, so the next lookup tries the sources again (a set was
+    /// embedded, a file arrived).
     pub fn forget_misses(&self) {
         self.missing.locked().clear();
+        self.superseded_misses.locked().clear();
+        self.by_signature
+            .locked()
+            .retain(|_, found| found.is_some());
         self.cargo_dirs.locked().clear();
         self.fetched.locked().clear();
         self.read_errors.locked().clear();
     }
 
     /// The snapshot of `version` in every source that has one, in chain order; only the first with `first`, which is
-    /// copied into the cache when its source is after it.
+    /// copied into the cache when its source is after it. A file whose bytes are in `seen` is skipped unread: Cargo's
+    /// checkouts hold the same snapshot many times over.
     fn every_snapshot(
         &self,
         version: &FullVersionOwned,
         first: bool,
+        seen: &mut Seen,
     ) -> Vec<(Origin, ApiBundleOwned)> {
         let mut found = vec![];
         let mut past_cache = false;
@@ -565,7 +587,7 @@ impl Resolver {
                 }
                 Place::Dir(dir, is_cache) => {
                     past_cache |= is_cache;
-                    if let Some(snapshot) = self.read_snapshot(dir, version) {
+                    if let Some(snapshot) = self.read_snapshot(dir, version, seen) {
                         if is_cache
                             && !dir.binary_path(version).is_file()
                             && let Err(e) = cache::to_binary(dir, &snapshot)
@@ -583,7 +605,7 @@ impl Resolver {
                 Place::Cargo(scan) => {
                     for crate_dir in self.cargo_dirs(index, scan, version) {
                         let dir = Dir::of_crate(&crate_dir);
-                        if let Some(snapshot) = self.read_snapshot(&dir, version) {
+                        if let Some(snapshot) = self.read_snapshot(&dir, version, seen) {
                             if first && past_cache {
                                 self.store(&dir);
                             }
@@ -607,7 +629,7 @@ impl Resolver {
                             found.push((origin, bundle.clone()));
                         }
                     } else {
-                        found.extend(resolver.every_snapshot(version, false));
+                        found.extend(resolver.every_snapshot(version, false, seen));
                     }
                 }
             }
@@ -620,7 +642,12 @@ impl Resolver {
 
     /// A directory's snapshot of `version`, `None` for a directory that has none; a damaged or outdated file
     /// (EVO-82) is named in the log, remembered for [Self::read_error] and counts as none here too.
-    fn read_snapshot(&self, dir: &Dir, version: &FullVersionOwned) -> Option<file::Snapshot> {
+    fn read_snapshot(
+        &self,
+        dir: &Dir,
+        version: &FullVersionOwned,
+        seen: &mut Seen,
+    ) -> Option<file::Snapshot> {
         // a file that exists counts also when it can't be read: replacing it must rebuild what refused it
         if file::is_plain_crate_name(&version.crate_id) {
             for path in [dir.binary_path(version), dir.file_path(version)] {
@@ -629,7 +656,16 @@ impl Resolver {
                 }
             }
         }
-        match dir.snapshot(version) {
+        let checked = dir.snapshot_file(version).and_then(|found| {
+            let Some((path, bytes)) = found else {
+                return Ok(None);
+            };
+            if !seen.insert(Sha256::digest(&bytes).into()) {
+                return Ok(None);
+            }
+            file::from_bytes(&path, &bytes).map(Some)
+        });
+        match checked {
             Ok(found) => found,
             Err(e) => {
                 warn!("{e:#}");
@@ -757,6 +793,24 @@ impl Resolver {
             );
             return Ok(None);
         }
+        let key = (kind, version.clone(), name.to_owned(), reference.to_vec());
+        if let Some(found) = self.by_signature.locked().get(&key) {
+            return Ok(found.clone());
+        }
+        let found = self.find_by_signature(kind, version, name, reference)?;
+        self.by_signature.locked().insert(key, found.clone());
+        Ok(found)
+    }
+
+    /// [Self::by_signature] without its memory. A definition found in a snapshot is stored in the definition cache,
+    /// where the next process finds it without reading the snapshots again.
+    fn find_by_signature(
+        &self,
+        kind: Kind,
+        version: &FullVersionOwned,
+        name: &str,
+        reference: &[u8],
+    ) -> Result<Option<ApiBundleOwned>> {
         if let Some(found) = self.superseded(kind, version, name, reference) {
             return Ok(Some(found.clone()));
         }
@@ -767,15 +821,23 @@ impl Resolver {
             return Ok(Some(found));
         }
         let origin = self.origin(version);
-        for (candidate, bundle) in self.every_snapshot(version, false) {
+        for (candidate, bundle) in self.every_snapshot(version, false, &mut Seen::new()) {
             if origin.as_ref() == Some(&candidate) {
                 continue;
             }
-            if let Some(found) = self.definition_in(&bundle, kind, version, name, reference) {
+            if let Some((found, bytes)) =
+                self.definition_in(&bundle, kind, version, name, reference)
+            {
                 debug!(
                     "{} {name} found by signature in the snapshot from {candidate:?}",
                     kind.name()
                 );
+                if let Some(definitions) = &self.definitions
+                    && let Err(e) =
+                        definition_cache::store(definitions, kind, version, name, &bytes)
+                {
+                    warn!("{}: {e:#}", definitions.display());
+                }
                 return Ok(Some(found));
             }
         }
@@ -783,7 +845,7 @@ impl Resolver {
     }
 
     /// A superseded definition (EVO-68) of `version` that `reference` names, from the first source that keeps one;
-    /// looked up once per key, a miss remembered too.
+    /// looked up once per key, a miss remembered until [Self::forget_misses].
     pub fn superseded(
         &self,
         kind: Kind,
@@ -793,15 +855,21 @@ impl Resolver {
     ) -> Option<&ApiBundleOwned> {
         let key = (kind, version.clone(), name.to_owned(), reference.to_vec());
         if let Some(found) = self.superseded.get(&key) {
-            return found.as_ref();
+            return Some(found);
         }
         if !file::is_plain_crate_name(&version.crate_id)
             || !definition_cache::is_plain_definition_name(name)
+            || self.superseded_misses.locked().contains(&key)
         {
             return None;
         }
-        let found = self.find_superseded(kind, version, name, reference);
-        self.superseded.insert(key, Box::new(found)).as_ref()
+        match self.find_superseded(kind, version, name, reference) {
+            Some(found) => Some(self.superseded.insert(key, Box::new(found))),
+            None => {
+                self.superseded_misses.locked().insert(key);
+                None
+            }
+        }
     }
 
     fn find_superseded(
@@ -850,7 +918,8 @@ impl Resolver {
         None
     }
 
-    /// The canonical bundle of the `kind` named `name` in `bundle`, when its signature matches `reference`.
+    /// The canonical bundle of the `kind` named `name` in `bundle` and its bytes, when its signature matches
+    /// `reference`.
     fn definition_in(
         &self,
         bundle: &ApiBundleOwned,
@@ -858,7 +927,7 @@ impl Resolver {
         version: &FullVersionOwned,
         name: &str,
         reference: &[u8],
-    ) -> Option<ApiBundleOwned> {
+    ) -> Option<(ApiBundleOwned, Vec<u8>)> {
         let resolve = &|v: &FullVersionOwned| self.snapshot(v);
         let bytes = match kind {
             Kind::Type => {
@@ -870,7 +939,9 @@ impl Resolver {
                 signature::canonical_trait_bytes(bundle, idx, resolve)
             }
         };
-        match bytes.and_then(|bytes| definition_cache::decode(kind, name, reference, &bytes)) {
+        match bytes.and_then(|bytes| {
+            definition_cache::decode(kind, name, reference, &bytes).map(|found| (found, bytes))
+        }) {
             Ok(found) => Some(found),
             Err(e) => {
                 debug!("{} {name} of {}: {e:#}", kind.name(), version.crate_id);
@@ -993,7 +1064,12 @@ mod tests {
             resolver.origin(&version),
             Some(Origin::Dir(root.join("a").join("api_snapshots")))
         );
-        assert_eq!(resolver.every_snapshot(&version, false).len(), 2);
+        assert_eq!(
+            resolver
+                .every_snapshot(&version, false, &mut Seen::new())
+                .len(),
+            2
+        );
         fs::remove_dir_all(&root).unwrap();
         // from memory now
         assert_eq!(
@@ -1121,7 +1197,12 @@ mod tests {
             "FromSet"
         );
         assert_eq!(resolver.origin(&version), Some(Origin::Set(0)));
-        assert_eq!(resolver.every_snapshot(&version, false).len(), 2);
+        assert_eq!(
+            resolver
+                .every_snapshot(&version, false, &mut Seen::new())
+                .len(),
+            2
+        );
         // added after the directory, the set comes second
         let resolver = Resolver::new()
             .with_crate_dirs([root.join("a")])
@@ -1430,6 +1511,105 @@ mod tests {
             assert_eq!(fields[0].ident.as_deref(), Some("built_with"), "{case}");
             fs::remove_dir_all(&root).unwrap();
         }
+    }
+
+    /// The reference a build against `dep` gives to its `Dep`.
+    fn reference_to_dep(dep: &ApiBundleOwned) -> Vec<u8> {
+        signature::type_signatures(dep, 0, &signature::no_resolve)
+            .unwrap()
+            .reference(true)
+    }
+
+    /// Checkouts of several revisions hold the same snapshot file of a version: a lookup through all of them parses
+    /// each distinct file once.
+    #[test]
+    fn identical_snapshots_in_checkouts_are_parsed_once() {
+        let root = scratch("same_bytes");
+        let home = root.join("cargo_home");
+        let (one, other) = (dep_with("one"), dep_with("other"));
+        for rev in ["aaaaaaa", "bbbbbbb", "ccccccc"] {
+            checkout(&home, rev, &[&one]);
+        }
+        checkout(&home, "ddddddd", &[&other]);
+        let resolver = Resolver::new().with_cargo_scan(scan(&home));
+        let found = resolver.every_snapshot(&one.ext_crates[0], false, &mut Seen::new());
+        let fields: Vec<String> = found
+            .iter()
+            .map(|(_, bundle)| format!("{:?}", bundle.types[0]))
+            .collect();
+        assert_eq!(found.len(), 2, "{fields:#?}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A definition found by signature in a snapshot is remembered in the process and kept in the definition cache:
+    /// the next process finds it there without the snapshot.
+    #[test]
+    fn a_definition_found_by_signature_is_kept() {
+        let root = scratch("by_signature_kept");
+        let home = root.join("cargo_home");
+        let definitions = root.join("definitions");
+        let other = dep_with("other");
+        checkout(&home, "fffffff", &[&other]);
+        let (version, reference) = (other.ext_crates[0].clone(), reference_to_dep(&other));
+        let resolver = Resolver::new()
+            .with_definitions(definitions.clone())
+            .with_cargo_scan(scan(&home));
+        let found = resolver.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(found.unwrap().is_some(), "found in the checkout");
+        fs::remove_dir_all(&home).unwrap();
+        let again = resolver.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(again.unwrap().is_some(), "remembered in the process");
+        let next = Resolver::new().with_definitions(definitions);
+        let kept = next.by_signature(Kind::Type, &version, "Dep", &reference);
+        assert!(kept.unwrap().is_some(), "kept in the definition cache");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A definition looked for in vain is not looked for again in the process until [Resolver::forget_misses], and
+    /// no process remembers the miss: a snapshot or superseded definition saved after it is found.
+    #[test]
+    fn a_missed_definition_is_found_once_saved() {
+        let root = scratch("by_signature_miss");
+        let definitions = root.join("definitions");
+        let dir = Dir::of_crate(&root.join("dep"));
+        fs::create_dir_all(dir.path()).unwrap();
+        let other = dep_with("other");
+        let (version, reference) = (other.ext_crates[0].clone(), reference_to_dep(&other));
+        let resolver = Resolver::new()
+            .with_definitions(definitions.clone())
+            .with_dir(dir.clone());
+        let lookup = |resolver: &Resolver| {
+            resolver
+                .by_signature(Kind::Type, &version, "Dep", &reference)
+                .unwrap()
+                .is_some()
+        };
+        assert!(!lookup(&resolver), "nothing saved yet");
+        write_snapshot(&root.join("dep"), &other);
+        assert!(!lookup(&resolver), "the miss is remembered in the process");
+        let next = Resolver::new()
+            .with_definitions(definitions.clone())
+            .with_dir(dir.clone());
+        assert!(lookup(&next), "the next process finds the saved snapshot");
+        resolver.forget_misses();
+        assert!(lookup(&resolver), "found once the misses are forgotten");
+
+        let superseded = dep_with("superseded");
+        let reference = reference_to_dep(&superseded);
+        let found = |resolver: &Resolver| {
+            resolver
+                .superseded(Kind::Type, &version, "Dep", &reference)
+                .is_some()
+        };
+        assert!(!found(&resolver));
+        let bytes =
+            signature::canonical_type_bytes(&superseded, 0, &signature::no_resolve).unwrap();
+        definition_cache::store(&dir.superseded_dir(), Kind::Type, &version, "Dep", &bytes)
+            .unwrap();
+        assert!(!found(&resolver), "the miss is remembered in the process");
+        resolver.forget_misses();
+        assert!(found(&resolver), "found once the misses are forgotten");
+        fs::remove_dir_all(&root).unwrap();
     }
 
     /// Two crates whose snapshots name each other's definitions, which no build makes: a lookup ends.

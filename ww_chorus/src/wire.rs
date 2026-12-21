@@ -2,7 +2,9 @@
 //! codec. That one covers every kind of message, target and error, about 3 KB on a Cortex-M0+ at opt-level `z`.
 
 use wire_weaver::shrink_wrap::{BufReader, BufWriter, Error};
+use ww_chorus_api::Heartbeat;
 use ww_client_server::util::ErrorBytes;
+use ww_version::GlobalTypeId;
 
 /// Discriminants of [ChorusMessage](crate::ChorusMessage).
 pub(crate) mod kind {
@@ -14,6 +16,7 @@ pub(crate) mod kind {
     pub(crate) const AT: u8 = 5;
     pub(crate) const VALUE: u8 = 8;
     pub(crate) const REFUSED: u8 = 9;
+    pub(crate) const HEARTBEAT: u8 = 10;
 }
 
 /// Discriminants of [ChorusTarget](crate::ChorusTarget).
@@ -48,6 +51,41 @@ pub(crate) fn request_head(rd: &mut BufReader<'_>) -> Result<Option<(u8, u32)>, 
         return Ok(None);
     }
     Ok(Some((kind, rd.read_unib32()?)))
+}
+
+/// The trait and the item of a target of the `Item` form, the reader left after it. `None` for another form.
+pub(crate) fn item_target(rd: &mut BufReader<'_>) -> Result<Option<(GlobalTypeId, u32)>, Error> {
+    if rd.read_nib_value()? != target::ITEM {
+        return Ok(None);
+    }
+    let gid = GlobalTypeId::new(rd.read_unib32()?);
+    Ok(Some((gid, rd.read_unib32()?)))
+}
+
+/// Writes a [ChorusMessage::Call](crate::ChorusMessage::Call) of the item `item` of the trait `gid` and returns its
+/// length.
+pub(crate) fn call_item(
+    out: &mut [u8],
+    seq: u32,
+    (gid, item): (GlobalTypeId, u32),
+    args: &[u8],
+) -> Result<usize, Error> {
+    let mut wr = BufWriter::new(out);
+    wr.write_nib_masked(kind::CALL)?;
+    wr.write_unib32(seq)?;
+    wr.write_nib_masked(target::ITEM)?;
+    wr.write_unib32(gid.id.0)?;
+    wr.write_unib32(item)?;
+    wr.write_raw_slice(args)?;
+    Ok(wr.finish()?.len())
+}
+
+/// Writes a [ChorusMessage::Heartbeat](crate::ChorusMessage::Heartbeat) and returns its length.
+pub(crate) fn heartbeat(out: &mut [u8], heartbeat: &Heartbeat) -> Result<usize, Error> {
+    let mut wr = BufWriter::new(out);
+    wr.write_nib_masked(kind::HEARTBEAT)?;
+    wr.write(heartbeat)?;
+    Ok(wr.finish()?.len())
 }
 
 /// Writes a [ChorusMessage::Value](crate::ChorusMessage::Value) and returns its length.
@@ -94,11 +132,11 @@ mod tests {
     use super::*;
     use crate::{ChorusError, ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
     use wire_weaver::shrink_wrap::{
-        RefBox, RefVec, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes,
+        RefBox, RefVec, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes, un::U24,
     };
+    use ww_chorus_api::{ApiHashBits, Health, Mode, UidHash, Uptime};
     use ww_client_server::{ErrorKind, ResourceIndex};
     use ww_si::origins::UnixMicros;
-    use ww_version::GlobalTypeId;
 
     const SEQS: [u32; 4] = [0, 7, 300, u32::MAX];
 
@@ -202,6 +240,61 @@ mod tests {
             let bytes = target.to_ww_bytes(&mut buf).unwrap();
             assert_eq!(BufReader::new(bytes).read_nib_value(), Ok(form));
         }
+    }
+
+    #[test]
+    fn item_targets_and_calls_are_those_of_the_messages() {
+        let item = ResourceIndex::new(UNib32(9));
+        let path = RefVec::Slice { slice: &[item] };
+        for gid in [0, 56, 517] {
+            let trait_gid = GlobalTypeId::new(gid);
+            for seq in SEQS {
+                for args in [&[][..], &[1], &[1, 2, 3]] {
+                    let mut out = [0; 64];
+                    let len = call_item(&mut out, seq, (trait_gid, 9), args).unwrap();
+                    let call = ChorusMessage::Call {
+                        seq: UNib32(seq),
+                        target: ChorusTarget::Item { trait_gid, item },
+                        args: TailBytes(args),
+                    };
+                    let bytes = bytes(&call);
+                    assert_eq!(out[..len], bytes);
+                    let mut rd = BufReader::new(&bytes);
+                    assert_eq!(request_head(&mut rd).unwrap(), Some((kind::CALL, seq)));
+                    assert_eq!(item_target(&mut rd).unwrap(), Some((trait_gid, 9)));
+                    assert_eq!(rd.read_raw_slice(rd.bytes_left()).unwrap(), args);
+                }
+            }
+            let others = [
+                ChorusTarget::GroupItem(item),
+                ChorusTarget::GroupPath(path),
+                ChorusTarget::Path { trait_gid, path },
+            ];
+            for target in others {
+                let mut buf = [0; 16];
+                let bytes = target.to_ww_bytes(&mut buf).unwrap();
+                assert_eq!(item_target(&mut BufReader::new(bytes)), Ok(None));
+            }
+        }
+    }
+
+    #[test]
+    fn heartbeats_are_the_messages() {
+        let heartbeat = Heartbeat {
+            uptime: Uptime::new(U24::new(3600).unwrap()),
+            health: Health::Advisory,
+            mode: Mode::Operational,
+            uid_hash: UidHash(0xabcd),
+            api_hash: ApiHashBits(0x1234),
+        };
+        let mut out = [0; 16];
+        let len = super::heartbeat(&mut out, &heartbeat).unwrap();
+        let bytes = bytes(&ChorusMessage::Heartbeat(heartbeat));
+        assert_eq!(out[..len], bytes);
+        let mut rd = BufReader::new(&bytes);
+        assert_eq!(rd.read_nib_value(), Ok(kind::HEARTBEAT));
+        assert_eq!(rd.read::<Heartbeat>(), Ok(heartbeat));
+        assert_eq!(request_head(&mut BufReader::new(&bytes)), Ok(None));
     }
 
     #[test]

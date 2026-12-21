@@ -4,14 +4,15 @@
 use std::collections::HashMap;
 
 use tokio::task::JoinHandle;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, sleep_until};
 use wire_weaver::shrink_wrap::prelude::*;
-use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_chorus::ChorusMessage;
-use ww_chorus::discovery::{Destination, Event, NodeConfig, NodeDiscovery, PseudoId, Source};
+use ww_chorus::discovery::{
+    Destination, Event, NodeConfig, NodeDiscovery, PseudoId, Source, Taken,
+};
 use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, UniqueId};
+use ww_client_server::held::SharedTime;
 use ww_si::Millis;
-use ww_si::origins::DeviceMicros;
+use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{Version, WireVersion};
 
 use super::*;
@@ -100,8 +101,7 @@ fn address(destination: Destination) -> u8 {
     }
 }
 
-/// A board's firmware: discovery over the bus link, and the part of the Chorus runtime a bit-rate switch needs (it
-/// answers a timed request when it queued it).
+/// A board's firmware: discovery over the bus link, on a shared clock locked to the time since it was plugged in.
 async fn run_board(
     sim: ww_can_sim::Node,
     mut discovery: NodeDiscovery<'static>,
@@ -114,24 +114,15 @@ async fn run_board(
     let mut transmitter = CanTransmitter::<CanFraming>::anonymous(AnonymousId::from_bits(0));
     let mut framer = TxFramer::new(CanFormat::Classic);
     let mut assemblies: HashMap<u8, Assembly> = HashMap::new();
+    let shared = || SharedTime::Locked(UnixMicros::from_raw(now().raw()));
     let mut buf = [0u8; 128];
-    let mut queued: Vec<(Source, UNib32)> = Vec::new();
     loop {
+        if let Some(event) = discovery.due(shared()) {
+            seen.lock().unwrap().events.push(event);
+        }
         let mut outgoing = Vec::new();
         while let Some(t) = discovery.poll_transmit(now(), &mut buf) {
             outgoing.push((t.source, t.destination, t.bytes.to_vec()));
-        }
-        for (to, seq) in queued.drain(..) {
-            let Source::Node(to) = to else { continue };
-            let value = ChorusMessage::Value {
-                seq,
-                data: TailBytes(&[]),
-            };
-            outgoing.push((
-                discovery.source(),
-                Destination::Node(to),
-                value.to_ww_bytes(&mut buf).unwrap().to_vec(),
-            ));
         }
         for (source, destination, bytes) in outgoing {
             transmitter.set_source(source_id(source));
@@ -144,7 +135,11 @@ async fn run_board(
                 }
             }
         }
-        let wake = start + Duration::from_micros(discovery.poll_at().raw());
+        let switch = discovery
+            .sleep(shared())
+            .map(|sleep| now().raw() + sleep.get());
+        let wake = start
+            + Duration::from_micros(discovery.poll_at().raw().min(switch.unwrap_or(u64::MAX)));
         let frame = tokio::select! {
             received = sim.recv() => received.frame,
             () = tokio::time::sleep_until(wake) => continue,
@@ -169,13 +164,8 @@ async fn run_board(
             SourceId::Anonymous(pseudo) => Source::Anonymous(PseudoId(u32::from(pseudo.get()))),
         };
         for bytes in messages {
-            let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
-            let event = match &message {
-                ChorusMessage::At { seq, inner, .. } => {
-                    queued.push((from, *seq));
-                    discovery.handle(now(), from, &inner.read().unwrap())
-                }
-                _ => discovery.handle(now(), from, &message),
+            let Taken::Mine(event) = discovery.receive(now(), from, &bytes, shared) else {
+                continue;
             };
             if let Some(Event::NodeId(node)) = event {
                 receiver.set_own(node.map(can_id));
@@ -330,6 +320,7 @@ async fn two_boards_on_one_node_id_end_up_on_two() {
 async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_id() {
     tokio::task::LocalSet::new()
         .run_until(async {
+            let start = Instant::now();
             let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
             let (_host, discovery) = host_discovery("discovery bit rate", &bus);
             let boards: Vec<Board> = (1..=2)
@@ -346,6 +337,9 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
                 .await
                 .unwrap();
             assert_eq!(status, SwitchStatus::Queued);
+            assert!(boards.iter().all(|board| board.events().is_empty()));
+            // the boards' shared clocks started with the test's
+            sleep_until(start + Duration::from_millis(10_010)).await;
             for board in &boards {
                 assert_eq!(board.events(), [Event::SwitchBitRate(rates)]);
             }

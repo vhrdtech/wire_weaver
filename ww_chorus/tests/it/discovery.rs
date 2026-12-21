@@ -4,6 +4,7 @@
 use wire_weaver::shrink_wrap::{UNib32, prelude::*, tail_bytes::TailBytes};
 use ww_chorus::discovery::{
     ALLOCATOR_GID, BUS_NODE_GID, Destination, Event, NodeConfig, NodeDiscovery, PseudoId, Source,
+    Taken, request,
 };
 use ww_chorus::ww_chorus_api::args::{
     AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator, bus_node,
@@ -13,9 +14,10 @@ use ww_chorus::ww_chorus_api::{
     UidHash, UniqueId,
 };
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
+use ww_client_server::held::SharedTime;
 use ww_client_server::{ErrorKind, ResourceIndex};
 use ww_si::Millis;
-use ww_si::origins::DeviceMicros;
+use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{Version, WireVersion};
 
 pub(crate) const API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
@@ -100,14 +102,26 @@ fn set_node_id(seq: u32, unique_id: UniqueId, id: NodeId) -> Vec<u8> {
     bus_node_call(seq, bus_node::SET_NODE_ID, &args)
 }
 
+/// What discovery makes of `bytes`, which are its own.
 fn handle(
     d: &mut NodeDiscovery<'_>,
     now: DeviceMicros<u64>,
     source: Source,
     bytes: &[u8],
 ) -> Option<Event> {
-    let message = ChorusMessage::from_ww_bytes(bytes).unwrap();
-    d.handle(now, source, &message)
+    match d.receive(now, source, bytes, || SharedTime::Free) {
+        Taken::Mine(event) => event,
+        Taken::NotMine => panic!("not discovery's: {bytes:02x?}"),
+    }
+}
+
+/// The value or the error a node replied with.
+fn reply_of(bytes: &[u8]) -> (UNib32, Result<Vec<u8>, String>) {
+    match ChorusMessage::from_ww_bytes(bytes).unwrap() {
+        ChorusMessage::Value { seq, data } => (seq, Ok(data.0.to_vec())),
+        ChorusMessage::Refused { seq, error } => (seq, Err(format!("{error:?}"))),
+        other => panic!("not a reply: {other:?}"),
+    }
 }
 
 pub(crate) fn rates() -> BusBitRates {
@@ -288,15 +302,86 @@ fn bit_rates_by_unique_id_and_for_the_whole_bus() {
     let call = bus_node_call(0, bus_node::SET_BIT_RATE, &other);
     assert_eq!(handle(&mut d, ms(0), Source::Node(HOST), &call), None);
 
+    // the whole bus only at a shared time
+    all_sent(&mut d, ms(0));
     let switch = SwitchBitRateArgs { rates: rates() }
         .to_ww_bytes(&mut buf)
         .unwrap()
         .to_vec();
-    let call = bus_node_call(0, bus_node::SWITCH_BIT_RATE, &switch);
+    let call = bus_node_call(2, bus_node::SWITCH_BIT_RATE, &switch);
+    assert_eq!(handle(&mut d, ms(0), Source::Node(HOST), &call), None);
+    let (_, _, bytes) = sent(&mut d, ms(0)).unwrap();
+    assert_eq!(reply_of(&bytes), (UNib32(2), Err("NotTimed".into())));
+}
+
+#[test]
+fn a_bus_wide_switch_waits_for_its_shared_time() {
+    let mut d = NodeDiscovery::new(config(unique_id(15)), Some(node(5)), None, 7);
+    all_sent(&mut d, ms(0));
+    let t = UnixMicros::from_raw(10_000_000);
+    let mut buf = [0u8; 96];
+    let at = request::switch_bit_rate_at(UNib32(4), t, rates(), &mut buf)
+        .unwrap()
+        .to_vec();
+    let host = Source::Node(HOST);
+    let before = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+
+    // refused without a locked shared clock
+    let taken = d.receive(ms(1), host, &at, || SharedTime::Free);
+    assert_eq!(taken, Taken::Mine(None));
+    let (_, _, bytes) = sent(&mut d, ms(1)).unwrap();
+    assert_eq!(reply_of(&bytes), (UNib32(4), Err("ClockNotLocked".into())));
+    assert_eq!(d.sleep(before), None);
+
+    // queued, answered at once, taken at `t`
+    assert_eq!(d.receive(ms(2), host, &at, || before), Taken::Mine(None));
+    let (_, _, bytes) = sent(&mut d, ms(2)).unwrap();
+    assert_eq!(reply_of(&bytes), (UNib32(4), Ok(vec![])));
+    let left = d.sleep(before).unwrap().get();
+    assert!((998_000..=1_000_000).contains(&left), "{left} µs");
+    assert_eq!(d.due(before), None);
+    let after = SharedTime::Holdover(t);
+    assert_eq!(d.due(after), Some(Event::SwitchBitRate(rates())));
+    assert_eq!(d.due(after), None);
+    assert_eq!(d.sleep(after), None);
+
+    // the shared clock lost before `t`: dropped
+    d.receive(ms(3), host, &at, || before);
+    assert_eq!(d.due(SharedTime::Free), None);
+    assert_eq!(d.due(after), None);
+}
+
+#[test]
+fn messages_of_the_node_s_own_roles_are_not_discovery_s() {
+    let mut d = NodeDiscovery::new(config(unique_id(16)), Some(node(5)), None, 7);
+    let mut buf = [0u8; 64];
+    let joint = ww_version::GlobalTypeId::new(517);
+    let call = ChorusMessage::Call {
+        seq: UNib32(1),
+        target: ChorusTarget::Item {
+            trait_gid: joint,
+            item: ResourceIndex::new(UNib32(0)),
+        },
+        args: TailBytes(&[]),
+    };
+    let bytes = call.to_ww_bytes(&mut buf).unwrap().to_vec();
+    let locked = || SharedTime::Locked(UnixMicros::from_raw(0));
+    let host = Source::Node(HOST);
+    assert_eq!(d.receive(ms(0), host, &bytes, locked), Taken::NotMine);
+    let at = ChorusMessage::At {
+        seq: UNib32(2),
+        t: UnixMicros::from_raw(5),
+        inner: wire_weaver::shrink_wrap::RefBox::new(&call),
+    };
+    let bytes = at.to_ww_bytes(&mut buf).unwrap().to_vec();
+    assert_eq!(d.receive(ms(0), host, &bytes, locked), Taken::NotMine);
+    let read = request::read_info(UNib32(3), &mut buf).unwrap().to_vec();
     assert_eq!(
-        handle(&mut d, ms(0), Source::Node(HOST), &call),
-        Some(Event::SwitchBitRate(rates()))
+        d.receive(ms(0), host, &read[..read.len() - 1], locked),
+        Taken::NotMine,
+        "cut short"
     );
+    assert_eq!(d.sleep(locked()), None);
 }
 
 #[test]

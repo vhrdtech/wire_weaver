@@ -6,15 +6,16 @@ use wire_weaver::shrink_wrap::{UNib32, prelude::*};
 use ww_chorus::discovery::allocator::IdAllocator;
 use ww_chorus::discovery::bit_rate::{BitRateSwitch, SwitchStatus};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
-use ww_chorus::discovery::{Destination, Event, NodeDiscovery, Source};
+use ww_chorus::discovery::{Destination, NodeDiscovery, Source, Taken};
 use ww_chorus::ww_chorus_api::args::{AllocateArgs, SetNodeIdArgs, allocator, bus_node};
 use ww_chorus::ww_chorus_api::{
     ApiHashBits, Health, Heartbeat, Mode, NodeId, NodeInfo, UidHash, UniqueId, Uptime,
 };
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
+use ww_client_server::held::SharedTime;
 use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
 use ww_si::Millis;
-use ww_si::origins::DeviceMicros;
+use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{ApiHash, Version, WireVersion};
 
 use super::discovery::{API_HASH, HOST, config, ms, node, rates, unique_id};
@@ -564,7 +565,8 @@ impl Bus {
             };
             if reached && sender != Some(index) {
                 // a node's replies and new id go out with its next poll
-                let _: Option<Event> = node.handle(now, source, &message);
+                let locked = || SharedTime::Locked(UnixMicros::from_raw(self.now));
+                let _: Taken = node.receive(now, source, bytes, locked);
             }
         }
     }

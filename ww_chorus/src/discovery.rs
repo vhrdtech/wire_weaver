@@ -1,8 +1,10 @@
 //! A node's side of discovery (CBUS-2), sans-IO: its heartbeat, its node id by plug-and-play, its configuration by
 //! unique id, its answer to a roll call, and its half of conflict detection.
 //!
-//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::handle]) and polled for what to
-//! send ([NodeDiscovery::poll_transmit]) and when to poll again ([NodeDiscovery::poll_at]). It knows no medium:
+//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::receive]), told when a staged
+//! bit-rate switch is due ([NodeDiscovery::due]), and polled for what to send ([NodeDiscovery::poll_transmit]) and
+//! when to poll again ([NodeDiscovery::poll_at]). It reads messages with the node's own reader, so it never decodes
+//! a whole [ChorusMessage](crate::ChorusMessage). It knows no medium:
 //! the caller maps [Source] and [Destination] onto addresses (on CAN: the node id, an anonymous pseudo-id from the
 //! random bits of [PseudoId], All and the allocator address) and acts on each [Event] (the link's own id, the bit
 //! rates, what to keep over reboots).
@@ -26,8 +28,8 @@
 //! `docs/transport/can.md`.
 
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::un::U24;
+use wire_weaver::shrink_wrap::{BufReader, Error as WireError};
 use ww_chorus_api::args::{
     AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator as allocator_items,
     bus_node,
@@ -36,12 +38,14 @@ use ww_chorus_api::{
     ApiHashBits, BusBitRates, Health, Heartbeat, Membership, Mode, NodeId, NodeInfo, UidHash,
     UniqueId, Uptime,
 };
-use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
-use ww_si::origins::DeviceMicros;
+use ww_client_server::held::SharedTime;
+use ww_client_server::util::ErrorBytes;
+use ww_client_server::{ErrorKindDiscriminants, err_seq};
+use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Millis};
 use ww_version::{ApiHash, GlobalTypeId, Version, WireVersion};
 
-use crate::{ChorusError, ChorusMessage, ChorusTarget};
+use crate::wire::{self, Refusal, kind};
 
 pub mod allocator;
 pub mod bit_rate;
@@ -139,12 +143,16 @@ pub struct NodeConfig<'a> {
     pub heartbeat_period: Millis<u16>,
 }
 
+/// The kind of [ww_client_server::ErrorKind::UserStr] with this text, as the derived codec writes it.
+const NODE_ID_OUT_OF_RANGE: &[u8] = b"\x0dnode id out of range\x4a";
+
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
     Info,
     Done,
     NodeIdOutOfRange,
     ArgsDesFailed,
+    Refused(Refusal),
 }
 
 #[derive(Copy, Clone, Debug)]
@@ -152,8 +160,17 @@ struct Reply {
     /// Raw µs since boot when it goes out
     at: u64,
     to: NodeId,
-    seq: UNib32,
+    seq: u32,
     kind: ReplyKind,
+}
+
+/// What [NodeDiscovery::receive] made of a message.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Taken {
+    /// Not one of discovery's: the node's own roles get it.
+    NotMine,
+    /// Discovery's, with what the node is told to do.
+    Mine(Option<Event>),
 }
 
 /// A node's side of discovery, in a `static` (`const fn new`).
@@ -172,6 +189,8 @@ pub struct NodeDiscovery<'a> {
     uptime: u32,
     second_at: u64,
     replies: [Option<Reply>; REPLIES_MAX],
+    /// The bus-wide switch of bit rates staged for a shared time.
+    switch: Option<(UnixMicros<u64>, BusBitRates)>,
 }
 
 impl<'a> NodeDiscovery<'a> {
@@ -206,6 +225,7 @@ impl<'a> NodeDiscovery<'a> {
             uptime: 0,
             second_at: 0,
             replies: [None; REPLIES_MAX],
+            switch: None,
         };
         discovery.pseudo = PseudoId(discovery.random());
         discovery
@@ -255,30 +275,119 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    /// Takes a Chorus message the node received from `source`; `None` from a message discovery doesn't serve.
-    /// A request with a `seq` leaves a reply for [NodeDiscovery::poll_transmit].
-    pub fn handle(
+    /// Takes a Chorus message the node received from `source`, read by hand as [Node](crate::Node) reads its own: a
+    /// node has no code for the whole [ChorusMessage](crate::ChorusMessage). [Taken::NotMine] for a message
+    /// discovery doesn't serve, also one it can't read. A request with a `seq` leaves a reply for
+    /// [NodeDiscovery::poll_transmit]. `shared` is only asked for a timed `switch_bit_rate`, which is held until
+    /// [NodeDiscovery::due].
+    pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
         source: Source,
-        message: &ChorusMessage<'_>,
-    ) -> Option<Event> {
-        match message {
-            ChorusMessage::Heartbeat(heartbeat) => self.heard(now, source, heartbeat),
-            ChorusMessage::Read {
-                seq,
-                target: ChorusTarget::Item { trait_gid, item },
-            } if *trait_gid == BUS_NODE_GID && item.get().0 == bus_node::INFO => {
-                self.reply(now, source, *seq, ReplyKind::Info);
+        message: &[u8],
+        shared: impl FnOnce() -> SharedTime,
+    ) -> Taken {
+        self.take(now, source, &mut BufReader::new(message), shared)
+            .unwrap_or(Taken::NotMine)
+    }
+
+    fn take(
+        &mut self,
+        now: DeviceMicros<u64>,
+        source: Source,
+        rd: &mut BufReader<'_>,
+        shared: impl FnOnce() -> SharedTime,
+    ) -> Result<Taken, WireError> {
+        if rd.clone().read_nib_value()? == kind::HEARTBEAT {
+            rd.read_nib_value()?;
+            let heartbeat = rd.read::<Heartbeat>()?;
+            return Ok(Taken::Mine(self.heard(now, source, &heartbeat)));
+        }
+        let Some((kind, seq)) = wire::request_head(rd)? else {
+            return Ok(Taken::NotMine);
+        };
+        if kind == kind::AT {
+            let t = UnixMicros::from_raw(rd.read_u64()?);
+            let RefBox::Buf { buf: mut inner } =
+                rd.read::<RefBox<'_, crate::ChorusMessage<'_>>>()?
+            else {
+                return Ok(Taken::NotMine);
+            };
+            if wire::request_head(&mut inner)?.map(|(kind, _)| kind) != Some(kind::CALL)
+                || wire::item_target(&mut inner)? != Some((BUS_NODE_GID, bus_node::SWITCH_BIT_RATE))
+            {
+                return Ok(Taken::NotMine);
+            }
+            let args = inner.read_raw_slice(inner.bytes_left())?;
+            self.stage(now, source, seq, t, args, shared);
+            return Ok(Taken::Mine(None));
+        }
+        let Some((gid, item)) = wire::item_target(rd)? else {
+            return Ok(Taken::NotMine);
+        };
+        match kind {
+            _ if gid != BUS_NODE_GID => Ok(Taken::NotMine),
+            kind::READ if item == bus_node::INFO => {
+                self.reply(now, source, seq, ReplyKind::Info);
+                Ok(Taken::Mine(None))
+            }
+            kind::CALL => {
+                let args = rd.read_raw_slice(rd.bytes_left())?;
+                Ok(Taken::Mine(self.call(now, source, seq, item, args)))
+            }
+            _ => Ok(Taken::NotMine),
+        }
+    }
+
+    /// Holds a bus-wide switch of bit rates until the shared time `t`: a node whose shared clock is not locked
+    /// refuses it, as it refuses any timed request. A later one takes its place.
+    fn stage(
+        &mut self,
+        now: DeviceMicros<u64>,
+        source: Source,
+        seq: u32,
+        t: UnixMicros<u64>,
+        args: &[u8],
+        shared: impl FnOnce() -> SharedTime,
+    ) {
+        let Ok(args) = SwitchBitRateArgs::from_ww_bytes(args) else {
+            self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
+            return;
+        };
+        if !matches!(shared(), SharedTime::Locked(_)) {
+            let refusal = ReplyKind::Refused(Refusal::ClockNotLocked);
+            self.reply(now, source, seq, refusal);
+            return;
+        }
+        self.switch = Some((t, args.rates));
+        self.reply(now, source, seq, ReplyKind::Done);
+    }
+
+    /// The staged switch of bit rates, once the shared time reached its time. One staged while the shared clock
+    /// is lost is dropped: the node stays on the old bit rates, and a host reaches it with `set_bit_rate`.
+    pub fn due(&mut self, shared: SharedTime) -> Option<Event> {
+        let (t, rates) = self.switch?;
+        match shared.now() {
+            None => {
+                self.switch = None;
                 None
             }
-            ChorusMessage::Call {
-                seq,
-                target: ChorusTarget::Item { trait_gid, item },
-                args,
-            } if *trait_gid == BUS_NODE_GID => self.call(now, source, *seq, item.get().0, args.0),
-            _ => None,
+            Some(now) if now.raw() >= t.raw() => {
+                self.switch = None;
+                Some(Event::SwitchBitRate(rates))
+            }
+            Some(_) => None,
         }
+    }
+
+    /// How long the owner may sleep before it asks [NodeDiscovery::due] again, as `ww_client_server`'s `Held`
+    /// says it: `None` while no switch is staged, zero when it is due or the shared time is gone.
+    pub fn sleep(&self, shared: SharedTime) -> Option<Micros<u64>> {
+        let (t, _) = self.switch?;
+        let left = shared
+            .now()
+            .map_or(0, |now| t.raw().saturating_sub(now.raw()));
+        Some(Micros::new(left - left / 512))
     }
 
     fn heard(
@@ -310,7 +419,7 @@ impl<'a> NodeDiscovery<'a> {
         &mut self,
         now: DeviceMicros<u64>,
         source: Source,
-        seq: UNib32,
+        seq: u32,
         item: u32,
         args: &[u8],
     ) -> Option<Event> {
@@ -349,12 +458,10 @@ impl<'a> NodeDiscovery<'a> {
                 Some(Event::SetBitRate(args.rates))
             }
             bus_node::SWITCH_BIT_RATE => {
-                let Ok(args) = SwitchBitRateArgs::from_ww_bytes(args) else {
-                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
-                    return None;
-                };
-                self.reply(now, source, seq, ReplyKind::Done);
-                Some(Event::SwitchBitRate(args.rates))
+                // the whole bus switches at one time, or a node is cut off
+                let refusal = ReplyKind::Refused(Refusal::NotTimed);
+                self.reply(now, source, seq, refusal);
+                None
             }
             _ => None,
         }
@@ -362,11 +469,11 @@ impl<'a> NodeDiscovery<'a> {
 
     /// Leaves a reply to a request from a node with an id; requests from anonymous sources and with `seq` 0 get
     /// none, and neither does a node without an id.
-    fn reply(&mut self, now: DeviceMicros<u64>, source: Source, seq: UNib32, kind: ReplyKind) {
+    fn reply(&mut self, now: DeviceMicros<u64>, source: Source, seq: u32, kind: ReplyKind) {
         let Source::Node(to) = source else {
             return;
         };
-        if seq.0 == 0 {
+        if seq == 0 {
             return;
         }
         let wait = match kind {
@@ -417,7 +524,7 @@ impl<'a> NodeDiscovery<'a> {
                 self.next_at = Some(
                     now_raw.max(next_at) + u64::from(self.config.heartbeat_period.get()) * 1000,
                 );
-                let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
+                let heartbeat = Heartbeat {
                     uptime: Uptime::new(
                         U24::new(self.uptime(now_raw) & 0xff_ffff).expect("masked to 24 bits"),
                     ),
@@ -425,12 +532,12 @@ impl<'a> NodeDiscovery<'a> {
                     mode: self.mode,
                     uid_hash: self.uid_hash,
                     api_hash: ApiHashBits::of(self.config.api_hash),
-                });
-                let bytes = heartbeat.to_ww_bytes(buf).ok()?;
+                };
+                let len = wire::heartbeat(buf, &heartbeat).ok()?;
                 Some(Transmit {
                     source: Source::Node(node),
                     destination: Destination::All,
-                    bytes,
+                    bytes: &buf[..len],
                 })
             }
             None => {
@@ -442,19 +549,12 @@ impl<'a> NodeDiscovery<'a> {
                 }
                 .to_ww_bytes(&mut args_buf)
                 .ok()?;
-                let allocate = ChorusMessage::Call {
-                    seq: UNib32(0),
-                    target: ChorusTarget::Item {
-                        trait_gid: ALLOCATOR_GID,
-                        item: ResourceIndex::new(UNib32(allocator_items::ALLOCATE)),
-                    },
-                    args: TailBytes(args),
-                };
-                let bytes = allocate.to_ww_bytes(buf).ok()?;
+                let item = (ALLOCATOR_GID, allocator_items::ALLOCATE);
+                let len = wire::call_item(buf, 0, item, args).ok()?;
                 Some(Transmit {
                     source: Source::Anonymous(self.pseudo),
                     destination: Destination::Allocator,
-                    bytes,
+                    bytes: &buf[..len],
                 })
             }
         }
@@ -470,28 +570,18 @@ impl<'a> NodeDiscovery<'a> {
     /// Writes `reply` at the start of `buf`: where it goes and its length.
     fn write_reply(&self, reply: Reply, buf: &mut [u8]) -> Option<(Destination, usize)> {
         self.node?;
-        let error = |error| ChorusMessage::Refused {
-            seq: reply.seq,
-            error: ChorusError::Request(error),
+        let seq = reply.seq;
+        let failed = |buf: &mut [u8], err_seq, kind| {
+            wire::request_failed(buf, seq, ErrorBytes { err_seq, kind })
         };
-        let bytes = match reply.kind {
-            ReplyKind::Done => ChorusMessage::Value {
-                seq: reply.seq,
-                data: TailBytes(&[]),
-            }
-            .to_ww_bytes(buf)
-            .ok()?,
+        let len = match reply.kind {
+            ReplyKind::Done => wire::value(buf, seq, &[]),
             ReplyKind::ArgsDesFailed => {
-                error(Error::new(err_seq::method::ARGS, ErrorKind::ArgsDesFailed))
-                    .to_ww_bytes(buf)
-                    .ok()?
+                let kind = &[ErrorKindDiscriminants::ArgsDesFailed.discriminant()];
+                failed(buf, err_seq::method::ARGS, kind)
             }
-            ReplyKind::NodeIdOutOfRange => error(Error::new(
-                err_seq::USER_ERROR,
-                ErrorKind::UserStr("node id out of range"),
-            ))
-            .to_ww_bytes(buf)
-            .ok()?,
+            ReplyKind::NodeIdOutOfRange => failed(buf, err_seq::USER_ERROR, NODE_ID_OUT_OF_RANGE),
+            ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
                 let (head, tail) = buf.split_at_mut(buf.len() / 2);
                 let info = NodeInfo {
@@ -507,15 +597,10 @@ impl<'a> NodeDiscovery<'a> {
                 }
                 .to_ww_bytes(tail)
                 .ok()?;
-                ChorusMessage::Value {
-                    seq: reply.seq,
-                    data: TailBytes(info),
-                }
-                .to_ww_bytes(head)
-                .ok()?
+                wire::value(head, seq, info)
             }
         };
-        Some((Destination::Node(reply.to), bytes.len()))
+        Some((Destination::Node(reply.to), len.ok()?))
     }
 
     /// Whole seconds since boot at `now` µs, counted on from the last call without a division.

@@ -14,8 +14,8 @@ libc.workspace = true
 
 [dependencies]
 futures-lite.workspace = true
-hex = { workspace = true, features = ["std"] }
 futures-util = { workspace = true, features = ["io", "std"] }
+hex = { workspace = true, features = ["std"] }
 nusb.workspace = true
 semver.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "io-util"] }

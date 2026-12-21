@@ -172,7 +172,11 @@ fn can_row(
             )
         }
         None => (
-            format!("API {:04x}..", m.heartbeat.api_hash.0),
+            // the hash's first two bytes, in the order `ww introspect` prints them
+            format!(
+                "API {}..",
+                hex::encode(m.heartbeat.api_hash.0.to_le_bytes())
+            ),
             format!("{:04x}.. (uid hash)", m.heartbeat.uid_hash.0),
             "-".to_owned(),
         ),

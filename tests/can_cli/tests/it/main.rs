@@ -91,12 +91,15 @@ fn list_names_the_node_by_roll_call() {
     let scratch = scratch("list");
     let list = ["list", "--can", "loop@1M", "--roll-call", "--plain"];
     let hash = chorus::joint_board::api_impl::api_hash();
+    let hash = hex(hash.no_docs.hash.as_slice());
+
+    // heard only: the start of the same hash
+    let (out, _) = run(&scratch, &["list", "--can", "loop@1M", "--plain"]);
+    let heard = format!("product=\"API {}..\"", &hash[..4]);
+    assert!(out.contains(&heard), "{out}");
 
     let (out, marks) = run(&scratch, &list);
-    let unknown = format!(
-        "product=\"unknown API {}\"",
-        hex(hash.no_docs.hash.as_slice())
-    );
+    let unknown = format!("product=\"unknown API {hash}\"");
     assert!(out.contains(&unknown), "{out}");
     assert!(
         out.contains(&format!("serial={}", hex(&BOARD_UID.0))),

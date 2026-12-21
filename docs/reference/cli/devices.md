@@ -59,8 +59,10 @@ listens: each node sends a heartbeat once a second with its node id, state, upti
 `ww` sends no frame of its own, though its controller acknowledges frames, as every controller on the bus does.
 `--listen-ms` sets how long it listens. `--roll-call` then sends one node info read to every node, and each answers
 with its API hash, unique id and firmware version. The `PRODUCT` column is the API's short name, else its crate name,
-or `unknown API` with the hash when no snapshot of the API is found. `SERIAL` is the unique id in hex, the same text as
-a USB serial number. [`ww hub status`](hub.md) shows the product and serial of the CAN nodes the hub has open.
+or `unknown API` with the hash when no snapshot of the API is found. `SERIAL` is the node's
+16-byte unique id in hex. A board with a shorter id can pad it with zero bytes, so its USB serial number can be the
+start of this text, in upper or lower case. [`ww hub status`](hub.md) shows the product and serial of the CAN nodes
+the hub has open.
 
 ```sh
 ww list --can ww_can@1M                  # listen only

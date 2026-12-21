@@ -2945,6 +2945,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and followed by a bool. With SW-81 reverted, `shape.bytes.mid_last.empty` and `shape.bytes.mid_bool.empty` fail.
   `tests/conformance/src/borrowed.rs`, `tests/conformance/src/shapes.rs`; see [shape
   cases](docs/serdes/conformance.md#shape-cases).
+- 📋 **TEST-48 `ww` closes a CAN bus, end to end** — `ww` awaits `can::close_all` after a command (TR-40), but no
+  test runs the `ww` binary on a CAN bus: a simulated bus lives in one process. Done means a test that runs a `ww`
+  command through a registered interface and sees it closed when the process ends.
 - 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` replays in `just test`
   (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
   `batch-seal` have no smoke run and no seeds in git, and the last three build only under `cargo fuzz` (`cfg(fuzzing)`

@@ -9,11 +9,11 @@
 //! An adapter the kernel's gs_usb driver holds is its SocketCAN interface (`can0`); this backend opens only one that
 //! no driver claimed.
 
-mod name;
 mod protocol;
 
 use std::collections::VecDeque;
 use std::io;
+use std::str::FromStr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -29,10 +29,8 @@ use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
-use super::{BusBitRates, CanFrame, CanInterface};
+use super::{AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError};
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
-
-pub use name::ParseNameError;
 
 /// A bit rate of the bus.
 pub type BitRate = Fixed<BitPerSecond, One, u32>;
@@ -102,6 +100,31 @@ impl GsUsbConfig {
     pub fn in_flight(mut self, in_flight: InFlight) -> Self {
         self.in_flight = in_flight;
         self
+    }
+}
+
+/// Parses `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` ([AdapterName]): `gs_usb@500k` is channel 0 of the only
+/// adapter, `gs_usb:0035003A5642500920363357#1@1M/5M` channel 1 of that adapter, CAN FD with a 5 Mbit/s data phase.
+impl FromStr for GsUsbConfig {
+    type Err = ParseNameError;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        let AdapterName {
+            serial,
+            channel,
+            rates,
+        } = AdapterName::parse(GS_USB_PREFIX, name)?;
+        let channel = u8::try_from(channel.unwrap_or(0)).map_err(|_too_big| {
+            ParseNameError::new(GS_USB_PREFIX, name, "the channel is above 255")
+        })?;
+        let mut config = GsUsbConfig::new(rates.nominal).channel(channel);
+        if let Some(serial) = serial {
+            config = config.serial(serial);
+        }
+        if let Some(data) = rates.data {
+            config = config.data_bit_rate(data);
+        }
+        Ok(config)
     }
 }
 
@@ -557,6 +580,31 @@ async fn write_frames(
 mod tests {
     use super::protocol::TimingLimits;
     use super::*;
+
+    fn parse(name: &str) -> GsUsbConfig {
+        name.parse().expect("a gs_usb bus name")
+    }
+
+    #[test]
+    fn a_bus_name_says_the_adapter_channel_and_bit_rates() {
+        assert_eq!(
+            parse("gs_usb@500k"),
+            GsUsbConfig::new(BitRate::new(500_000))
+        );
+        let expected = GsUsbConfig::new(BitRate::new(1_000_000))
+            .serial("0035003A5642")
+            .channel(1)
+            .data_bit_rate(BitRate::new(5_000_000));
+        assert_eq!(parse("gs_usb:0035003A5642#1@1M/5M"), expected);
+    }
+
+    #[test]
+    fn a_gs_usb_channel_is_one_byte() {
+        let error = "gs_usb#256@500k"
+            .parse::<GsUsbConfig>()
+            .expect_err("channel 256");
+        assert!(error.to_string().contains("above 255"), "{error}");
+    }
 
     /// candleLight's limits, a 48 MHz clock
     fn limits(fd: bool) -> BitTimingConst {

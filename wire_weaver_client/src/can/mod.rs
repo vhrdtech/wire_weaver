@@ -46,6 +46,7 @@ use ww_link::can::{
 use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
 pub use in_flight::InFlight;
+pub use name::{AdapterName, ParseNameError};
 pub use ww_chorus::ww_chorus_api::BusBitRates;
 pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
@@ -53,6 +54,7 @@ pub mod discovery;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
 mod in_flight;
+mod name;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
 

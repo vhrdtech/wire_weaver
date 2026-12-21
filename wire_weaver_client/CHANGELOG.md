@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `can::gs_usb::ParseNameError` is `can::ParseNameError`, the error of `can::AdapterName` (TR-38).
 - `BusDiscovery::switch_bit_rate` switches the host's interface at `t`, and refuses one that can't (SocketCAN) before sending (CBUS-15).
 - `done_tx` of `Command::SendMessage` and `OpenStream` takes `sender.into()` (API-66).
 - USB identity is `ww_usb_id`'s, re-exported: `DeviceInfo::usb` is an `Option<UsbDevice>` (`UsbLocation` is gone, `path()` is `usb.path`'s text), `usb_vid_pid(vid, pid)` is `usb_id(UsbId::new(vid, pid))`, `usb_port_chain(bus, ports)` is `usb_path(UsbPath)`, `follow::usb_id(vid, pids)` is `follow::usb_match(UsbMatch)`, `holder_of_usb_device` takes a `&UsbDevice` and `holders::DeviceRef::Usb` a `device` (STD-139).
@@ -28,6 +29,7 @@
 
 ### Added
 
+- `can::AdapterName`: the `PREFIX[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` bus name of gs_usb, shared with other adapters (TR-38).
 - `can::CanOpener`: crates register CAN interfaces by bus-name prefix with `inventory`, opened on connect (TR-38).
 - `CanInterface::set_bit_rates`, `CanBus::set_bit_rates`: gs_usb switches its bit rates while open (CBUS-15).
 - `DiscoveryConfig::clock` takes a `SharedClock`, UTC or a tokio instant, for the time of a bus-wide switch (CBUS-15).

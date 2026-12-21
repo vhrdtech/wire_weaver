@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A device's error prints what it means after its site, e.g. that it could not read the arguments (SRV-105). See `ww_client_server`.
+- A device's error prints what it means after its site, e.g. that it could not read the arguments (SRV-105). See `ww_client_server`, `wire_weaver`.
 - A host writes a quantity's whole number in the narrowest type, `u8` first, so firmware with few number types reads it (INT-30). See `ww_quantity`, `ww_self`, `wire_weaver_py`.
 - A CAN node alone on its bus no longer hangs: a frame waits at most 100 ms, then the link goes down (TR-6). See `wire_weaver_can_mcan`.
 - The CAN controller of an STM32G0 filters out frames for other nodes, as the H7's does (CBUS-3). See `wire_weaver_can_mcan`.

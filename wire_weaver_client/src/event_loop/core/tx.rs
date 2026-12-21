@@ -34,6 +34,10 @@ const FORWARD_HOLD: Duration = Duration::from_millis(1);
 
 const SEQ_CYCLE_MAX: SeqTy = 127;
 
+/// A device that hasn't answered the hello after this long is late: one warning names it, the resends before it are
+/// logged at debug level only.
+const LINK_SETUP_LATE: Duration = Duration::from_secs(1);
+
 pub(crate) enum TxInput {
     Command(Command),
     /// All command senders were dropped, disconnect and exit.
@@ -181,6 +185,8 @@ pub(crate) struct TxCore {
     client_version: Option<crate::ClientApi>,
     /// [Command::Connect::client_meta]
     client_meta: Option<Box<ww_link::ClientMetaOwned>>,
+    /// [Command::Device]
+    device: Box<str>,
     /// Link setup token of the current connection, see [super::new_setup_token]
     token: u64,
     /// Requested by a device, how long to accumulate messages into one frame before sending it out
@@ -195,6 +201,8 @@ pub(crate) struct TxCore {
     /// Transport's default, [Command::Connect] can override it
     link_setup_timeout: Duration,
     link_setup_deadline: Option<Instant>,
+    /// When the first hello went out; `None` once the device is warned about as late, or the link is set up.
+    link_setup_started: Option<Instant>,
     link_setup_interval: Duration,
     next_link_setup_retry_at: Option<Instant>,
     /// Set when data was sent but not yet flushed, waiting for more messages to fill the frame
@@ -337,12 +345,14 @@ impl TxCore {
             disconnected_tx: None,
             client_version: None,
             client_meta: None,
+            device: "the device".into(),
             token: 0,
             frame_accumulation_time: Duration::from_millis(1),
             device_max_message_len: DEFAULT_MAX_MESSAGE_LEN,
             host_max_message_len: DEFAULT_MAX_MESSAGE_LEN,
             link_setup_timeout,
             link_setup_deadline: None,
+            link_setup_started: None,
             link_setup_interval: Duration::ZERO,
             next_link_setup_retry_at: None,
             unflushed_since: None,
@@ -796,6 +806,7 @@ impl TxCore {
             }
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
+            Command::Device(device) => self.device = device,
             Command::Route(route) => self.route = Some(route),
             #[cfg(feature = "hub")]
             Command::GiveBack { done_tx } => {
@@ -1128,6 +1139,7 @@ impl TxCore {
         self.phase = Phase::Hello;
         let pacing = LinkSetupPacing::new(self.link_setup_timeout);
         self.link_setup_deadline = Some(now + pacing.timeout);
+        self.link_setup_started = Some(now);
         self.link_setup_interval = pacing.first_interval();
         self.next_link_setup_retry_at = Some(now + self.link_setup_interval);
         self.send_get_device_info(now)?;
@@ -1177,6 +1189,7 @@ impl TxCore {
                 self.request_context = info.request_context;
                 self.phase = Phase::LinkSetup;
                 self.next_link_setup_retry_at = None;
+                self.link_setup_started = None;
                 // a host speaking several lines sends the version of the device's line (EVO-28): RX has refused a
                 // device on none of them before this
                 let client_version = self
@@ -1268,7 +1281,18 @@ impl TxCore {
                 if is_due(self.next_link_setup_retry_at, now) {
                     let deadline = self.link_setup_deadline.unwrap_or(now);
                     if now < deadline {
-                        warn!("resending the hello after no answer received from device");
+                        match self.link_setup_started {
+                            Some(started) if now - started >= LINK_SETUP_LATE => {
+                                warn!(
+                                    "{}: no answer to the hello after {:?}, trying until {:?}",
+                                    self.device,
+                                    now - started,
+                                    self.link_setup_timeout
+                                );
+                                self.link_setup_started = None;
+                            }
+                            _ => debug!("resending the hello after no answer received from device"),
+                        }
                         self.link_setup_interval = LinkSetupPacing::new(self.link_setup_timeout)
                             .next_interval(self.link_setup_interval);
                         // the last wait ends at the deadline, nothing is re-sent then
@@ -1277,8 +1301,8 @@ impl TxCore {
                         self.send_get_device_info(now)?;
                     } else {
                         error!(
-                            "exiting, because link setup got no answer within {:?}",
-                            self.link_setup_timeout
+                            "{}: exiting, because link setup got no answer within {:?}",
+                            self.device, self.link_setup_timeout
                         );
                         return Err(anyhow!(Error::LinkSetupTimeout));
                     }
@@ -1528,6 +1552,7 @@ impl TxCore {
         self.next_ping_at = None;
         self.next_link_setup_retry_at = None;
         self.link_setup_deadline = None;
+        self.link_setup_started = None;
         self.in_flight.clear();
         let waiting = self.waiting_for_seq.drain(..);
         let held: Vec<_> = self.held_until_up.drain(..).chain(waiting).collect();

@@ -186,7 +186,9 @@ impl<T: WwClient> PreparedConnection<T> {
                 } => {
                     let key = device_key(&iface_kind, &info, &config);
                     let device_api_info = debug_span!(spans::LINK)
-                        .in_scope(|| try_connect_blocking(&cmd_tx, handle, &config))
+                        .in_scope(|| {
+                            try_connect_blocking(&cmd_tx, handle, &info.to_string(), &config)
+                        })
                         .map_err(|e| connect_failed(info, e))?;
                     #[cfg(feature = "clock_sync")]
                     let clock = ClockStart::new(&config, key, watch::channel(via_hub).1);
@@ -586,7 +588,7 @@ async fn connect_one(
                 // before the event loop runs, which moves it on a live handover; a failed attempt leaves it as it was
                 let route_before = channel.route.as_ref().map(|r| r.send_replace(via_hub));
                 let key = device_key(&iface_kind, &info, config);
-                let result = try_connect(cmd_tx, handle, config, channel, keep)
+                let result = try_connect(cmd_tx, handle, &info.to_string(), config, channel, keep)
                     .instrument(debug_span!(spans::LINK))
                     .await;
                 // the race told its winner before link setup started
@@ -1589,6 +1591,7 @@ fn try_select_in_process(
 async fn try_connect(
     cmd_tx: &mpsc::Sender<Command>,
     handle: Box<dyn Any + Send>,
+    device: &str,
     config: &ValidatedConfig,
     channel: &mut Channel,
     keep_streams_on_loss: bool,
@@ -1605,6 +1608,7 @@ async fn try_connect(
     if let Some(route) = &channel.route {
         channel.unsent.push_back(Command::Route(route.clone()));
     }
+    channel.unsent.push_back(Command::Device(device.into()));
     channel.unsent.push_back(Command::Connect {
         handle,
         client_version: config.client_version.clone(),
@@ -1626,6 +1630,7 @@ async fn try_connect(
 fn try_connect_blocking(
     cmd_tx: &mpsc::Sender<Command>,
     handle: Box<dyn Any + Send>,
+    device: &str,
     config: &ValidatedConfig,
 ) -> Result<DeviceApiInfo> {
     let (connected_tx, connected_rx) = oneshot::channel();
@@ -1634,6 +1639,9 @@ fn try_connect_blocking(
         .map_err(|_| crate::Error::EventLoopNotRunning)?;
     cmd_tx
         .blocking_send(Command::DetailRenderers(config.detail_renderers.clone()))
+        .map_err(|_| crate::Error::EventLoopNotRunning)?;
+    cmd_tx
+        .blocking_send(Command::Device(device.into()))
         .map_err(|_| crate::Error::EventLoopNotRunning)?;
     cmd_tx
         .blocking_send(Command::Connect {
@@ -1972,7 +1980,7 @@ mod tests {
         let cmd_rx = channel.cmd_rx.take().expect("the channel");
         tokio::spawn(crate::event_loop::core::worker(cmd_rx, NeverOpens));
         let config = config();
-        let attempt = try_connect(&cmd_tx, Box::new(()), &config, &mut channel, false);
+        let attempt = try_connect(&cmd_tx, Box::new(()), "test", &config, &mut channel, false);
         let started = Instant::now();
         assert!(
             tokio::time::timeout(Duration::from_millis(10), attempt)
@@ -2000,7 +2008,7 @@ mod tests {
             .try_send(Command::ForwardFlush)
             .expect("room for one");
         let config = config();
-        let attempt = try_connect(&cmd_tx, Box::new(()), &config, &mut channel, false);
+        let attempt = try_connect(&cmd_tx, Box::new(()), "test", &config, &mut channel, false);
         assert!(
             tokio::time::timeout(Duration::from_millis(10), attempt)
                 .await

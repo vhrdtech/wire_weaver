@@ -2234,6 +2234,94 @@ mod tests {
         assert!(connected_rx.try_recv().is_err(), "waits for LinkReady");
     }
 
+    /// Warnings and errors logged while `f` runs, by level and message.
+    fn warnings(f: impl FnOnce()) -> Vec<(tracing::Level, String)> {
+        use tracing_subscriber::layer::SubscriberExt;
+
+        struct Warnings(std::sync::Arc<std::sync::Mutex<Vec<(tracing::Level, String)>>>);
+        struct Message<'a>(&'a mut String);
+        impl tracing::field::Visit for Message<'_> {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "message" {
+                    *self.0 = format!("{value:?}");
+                }
+            }
+        }
+        impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Warnings {
+            fn on_event(
+                &self,
+                event: &tracing::Event<'_>,
+                _: tracing_subscriber::layer::Context<'_, S>,
+            ) {
+                let level = *event.metadata().level();
+                if level <= tracing::Level::WARN {
+                    let mut message = String::new();
+                    event.record(&mut Message(&mut message));
+                    self.0.lock().unwrap().push((level, message));
+                }
+            }
+        }
+        let seen = std::sync::Arc::default();
+        let subscriber =
+            tracing_subscriber::registry().with(Warnings(std::sync::Arc::clone(&seen)));
+        tracing::subscriber::with_default(subscriber, f);
+        std::mem::take(&mut *seen.lock().unwrap())
+    }
+
+    /// A slow device: the hellos resent in its first second and the answers to them are logged at debug level, one
+    /// warning names the device once it is a second late, nothing more.
+    #[test]
+    fn a_slow_device_is_warned_about_once_by_name() {
+        let start = Instant::now();
+        let mut p = Pair::new();
+        let logged = warnings(|| {
+            p.cmd(start, Command::Device("usb:1-4 \"Slow\"".into()));
+            connect_with_timeout(&mut p, start, NonZeroU32::new(10_000), None);
+            p.tx.handle(start, TxInput::TransportUp);
+            p.settle(start);
+            let mut now = start;
+            // resends after 0.5 s, 1.5 s (late), 3.5 s
+            for wait in [500, 1000, 2000] {
+                now += Duration::from_millis(wait);
+                p.timers(now);
+            }
+            assert_eq!(p.take_sent().len(), 8, "3 resends of Nop and Hello");
+            for _ in 0..3 {
+                p.feed_from_device(now, &device_hello(p.tx.token()));
+                p.feed_from_device(now, &device_info(p.tx.token()));
+            }
+            assert_eq!(kinds(&p.take_sent()), [Kind::LinkSetup]);
+            p.feed_from_device(
+                now,
+                &Message::LinkReady {
+                    token: p.tx.token(),
+                },
+            );
+            p.feed_from_device(now, &device_hello(p.tx.token()));
+            p.feed_from_device(now, &device_info(p.tx.token()));
+        });
+        assert!(p.tx_exit.is_none());
+        assert_eq!(logged.len(), 1, "{logged:?}");
+        assert_eq!(logged[0].0, tracing::Level::WARN);
+        assert!(
+            logged[0]
+                .1
+                .starts_with("usb:1-4 \"Slow\": no answer to the hello after 1.5s"),
+            "{logged:?}"
+        );
+    }
+
+    /// A hello of another session once the link is up, as from a device that restarted, is still a warning.
+    #[test]
+    fn a_hello_of_another_session_is_warned_about() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        let _connected = connect(&mut p, now);
+        let logged = warnings(|| p.feed_from_device(now, &device_hello(p.tx.token() ^ 1)));
+        assert_eq!(logged.len(), 1, "{logged:?}");
+        assert!(logged[0].1.starts_with("unexpected hello"), "{logged:?}");
+    }
+
     fn connect_with_timeout(
         p: &mut Pair,
         now: Instant,

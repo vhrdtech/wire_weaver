@@ -1360,6 +1360,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   back what a device left out on tokio's blocking pool. Other tasks of the runtime, a current-thread one included, go
   on while snapshots load. Pointers: `wire_weaver_client` (`blocking::off_runtime`), `tests/hub`
   (`stall::connect_of_*`). `connect_keep_trying()` still waits on its caller's thread (CLT-105).
+- ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
+  answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
+  setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.
+  Pointers: `wire_weaver_client` (`Command::Device`, `event_loop::core::tests::a_slow_device_*`).
 - ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`,
   which learns the mounted API through the slot, follows its backends as they come and go (CLT-81 per mount) and
   resumes its streams after a gap. Generated clients, the dynamic client, `ww observe` and `ww stream` reach into

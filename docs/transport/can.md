@@ -124,6 +124,11 @@ ww_stdlib's `ww_std_cli`, which registers `ww_can`.
 --8<-- "wire_weaver_client/src/can/tests/openers.rs:register"
 ```
 
+An interface that changes its controller's setup when it opens, such as `ww_can`, puts it back in
+`CanInterface::close`. `CanBus::close` stops the bus for every holder, then awaits that close. A program awaits
+`can::close_all()` before it ends: `ww` does after each command, the hub before it exits. Dropping the last
+`CanBus` only stops its tasks, and a restore started there may not finish before the program ends (TR-40).
+
 The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in decimal: `can:can0:16`.
 
 A node has one [[connection]] at a time. Several programs share it through the hub.

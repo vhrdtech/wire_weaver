@@ -80,6 +80,7 @@
 
 ### Features
 
+- `CanBus::close` and `can::close_all` await `CanInterface::close`, which puts the controller back as it was (TR-40).
 - `can` feature: `CanBus`, `CanInterface` and `ClientConfig::can` reach one node of a CAN bus by node id (TR-6).
 - `socketcan` feature: `SocketCan`, a CAN or CAN FD interface on Linux, frames in request order (`InFlight`) (TR-6).
 - `gs_usb` feature: `GsUsb`, a candleLight or other gs_usb adapter over nusb, bit rates set, CAN FD (TR-6).

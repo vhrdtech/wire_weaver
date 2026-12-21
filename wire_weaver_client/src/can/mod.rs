@@ -207,19 +207,28 @@ pub trait CanInterface: Send + Sync + 'static {
             "the CAN interface can't switch its bit rates",
         )))
     }
+
+    /// Puts the controller back as the interface found it. Called once, by [CanBus::close], which a program awaits
+    /// before it ends. An interface that changed nothing does nothing. A restore in `Drop` alone can't finish when
+    /// the program ends right after.
+    fn close(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
 }
 
-/// [CanInterface::set_bit_rates] of a [CanBus]'s interface, whatever its type.
-trait BitRates: Send + Sync {
+/// What a [CanBus] calls on its interface besides sending and receiving, whatever the interface's type.
+trait Control: Send + Sync {
     fn sets(&self) -> bool;
 
     fn set(
         &self,
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
 }
 
-impl<I: CanInterface> BitRates for I {
+impl<I: CanInterface> Control for I {
     fn sets(&self) -> bool {
         self.sets_bit_rates()
     }
@@ -229,6 +238,10 @@ impl<I: CanInterface> BitRates for I {
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
         Box::pin(self.set_bit_rates(rates))
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(CanInterface::close(self))
     }
 }
 
@@ -291,8 +304,10 @@ struct Shared {
     routes: Arc<Routes>,
     chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
-    bit_rates: Arc<dyn BitRates>,
+    control: Arc<dyn Control>,
     tasks: [AbortHandle; 2],
+    /// [CanBus::close] ran
+    closed: AtomicBool,
 }
 
 impl Drop for Shared {
@@ -417,7 +432,7 @@ impl CanBus {
             bail!("a CAN bus is attached as {name} already");
         }
         let interface = Arc::new(interface);
-        let bit_rates: Arc<dyn BitRates> = interface.clone();
+        let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::default());
         let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
@@ -459,8 +474,9 @@ impl CanBus {
             routes,
             chorus,
             to_bus,
-            bit_rates,
+            control,
             tasks: [send.abort_handle(), receive.abort_handle()],
+            closed: AtomicBool::new(false),
         });
         buses.insert(name, Arc::downgrade(&shared));
         Ok(CanBus { shared })
@@ -490,7 +506,7 @@ impl CanBus {
 
     /// Whether [CanBus::set_bit_rates] can switch the interface.
     pub fn sets_bit_rates(&self) -> bool {
-        self.shared.bit_rates.sets()
+        self.shared.control.sets()
     }
 
     /// Switches the host's interface to `rates` now, frames it holds may be lost: after the nodes were told to, alone
@@ -503,7 +519,7 @@ impl CanBus {
     /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
     pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
         check_rates(self.shared.format, rates)?;
-        if !self.shared.bit_rates.sets() {
+        if !self.shared.control.sets() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 format!(
@@ -513,7 +529,36 @@ impl CanBus {
             ));
         }
         debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
-        self.shared.bit_rates.set(rates).await
+        self.shared.control.set(rates).await
+    }
+
+    /// Closes the bus for every holder of it, then awaits the interface's [CanInterface::close], which puts the
+    /// controller back as it found it. The bus's tasks stop, connections to its nodes end, and its name is free for
+    /// another [CanBus::attach]. A program closes its buses before it ends ([close_all]): dropping the last holder
+    /// only stops the tasks. Closing again does nothing.
+    ///
+    /// # Errors
+    ///
+    /// The interface failed to put the controller back.
+    pub async fn close(&self) -> std::io::Result<()> {
+        if self.shared.closed.swap(true, Ordering::AcqRel) {
+            return Ok(());
+        }
+        self.shared.routes.close("closed by the host".to_owned());
+        for task in &self.shared.tasks {
+            task.abort();
+        }
+        {
+            let mut buses = BUSES.lock().expect("not poisoned");
+            let ours = buses
+                .get(&self.shared.name)
+                .is_some_and(|bus| std::ptr::eq(bus.as_ptr(), Arc::as_ptr(&self.shared)));
+            if ours {
+                buses.remove(&self.shared.name);
+            }
+        }
+        debug!("CAN bus {}: closing its interface", self.shared.name);
+        self.shared.control.close().await
     }
 
     /// What the bus dropped so far, frames the controller lost included.
@@ -784,6 +829,33 @@ fn start_node(
         handle: Box::new(NodeHandle { bus, node }),
         via_hub: false,
     })
+}
+
+/// Closes every bus attached in this process ([CanBus::close]): what a program awaits before it ends, so each
+/// interface puts its controller back.
+///
+/// # Errors
+///
+/// The first interface that failed to put its controller back; the others are closed all the same.
+pub async fn close_all() -> std::io::Result<()> {
+    let buses: Vec<CanBus> = {
+        let buses = BUSES.lock().expect("not poisoned");
+        buses
+            .values()
+            .filter_map(Weak::upgrade)
+            .map(|shared| CanBus { shared })
+            .collect()
+    };
+    let mut result = Ok(());
+    for bus in buses {
+        if let Err(e) = bus.close().await {
+            tracing::warn!("CAN bus {}: {e}", bus.name());
+            if result.is_ok() {
+                result = Err(e);
+            }
+        }
+    }
+    result
 }
 
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).

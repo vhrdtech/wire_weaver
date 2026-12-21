@@ -1,7 +1,7 @@
 //! Host event loops against [ww_device::Server]s on a simulated CAN bus (`ww_can_sim`): the device side's
 //! [CanSink](ww_device::can::CanSink) and [CanSource](ww_device::can::CanSource), the host's [CanBus].
 
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU32, AtomicU64};
 use std::time::Duration;
 
 use tokio::sync::oneshot;
@@ -31,6 +31,8 @@ struct SimInterface {
     lost: AtomicU64,
     /// None: it can't switch its bit rates
     switches: Option<Switches>,
+    /// How many times [CanInterface::close] ran
+    closes: Arc<AtomicU32>,
 }
 
 impl SimInterface {
@@ -41,6 +43,7 @@ impl SimInterface {
             fd,
             lost: AtomicU64::new(0),
             switches: Some(Switches::default()),
+            closes: Arc::default(),
         }
     }
 
@@ -97,6 +100,11 @@ impl CanInterface for SimInterface {
             .expect("called only when it sets them");
         let now = tokio::time::Instant::now();
         switches.lock().expect("not poisoned").push((now, rates));
+        Ok(())
+    }
+
+    async fn close(&self) -> std::io::Result<()> {
+        self.closes.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 }
@@ -531,6 +539,29 @@ async fn host_and_device_talk_over_can_fd() {
             assert_eq!(host.stats(), CanStats::default(), "nothing dropped");
         })
         .await
+}
+
+/// Closing a bus closes it for every holder, awaits its interface's close once and frees its name.
+#[tokio::test(start_paused = true)]
+async fn closing_a_bus_closes_its_interface_once() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface::new(sim.attach(NodeConfig::default()), false);
+    let closes = interface.closes.clone();
+    let host = CanBus::attach("sim:close", interface, CanBusConfig::new()).unwrap();
+    let other = CanBus::find("sim:close").expect("attached");
+
+    host.close().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1);
+    assert!(CanBus::find("sim:close").is_none(), "the name is free");
+    other.close().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1, "closed once");
+
+    let interface = SimInterface::new(sim.attach(NodeConfig::default()), false);
+    let again = interface.closes.clone();
+    let _host = CanBus::attach("sim:close", interface, CanBusConfig::new()).unwrap();
+    close_all().await.unwrap();
+    assert_eq!(again.load(Ordering::Relaxed), 1, "close_all closes it");
+    assert!(CanBus::find("sim:close").is_none());
 }
 
 #[tokio::test(start_paused = true)]

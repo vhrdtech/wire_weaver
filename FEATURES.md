@@ -1593,6 +1593,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   prefix of bus names and a function that opens the interface and attaches it. A connection to a bus of such a name
   opens it, so a program gets a kind of interface by linking the crate (ww_stdlib's `ww_can_bridge`, `ww_can@500k`).
   See [CAN, host side](docs/transport/can.md#host-side), `can::tests::openers`.
+- ✅ **TR-40 An awaited close of a CAN bus** — `CanBus::close` closes the bus for every holder and awaits
+  `CanInterface::close`, which puts the controller back as the interface found it; `can::close_all` closes every bus
+  of the process. `ww` closes them after a command, the hub before it exits. A restore in `Drop` alone did not finish
+  when the program ended right after. See [CAN, host side](docs/transport/can.md#host-side), `can::tests`,
+  `ww_hub` `tests::shutdown_closes_the_can_buses`.
 - 🧪 **TR-6 CAN** · `v0.5.x` — A client reaches the server on one node of a CAN or CAN FD bus by its node id, with
   `ww_client_server` on Data0 over the bus link: the 29-bit ID carries priority, framer head, destination, source
   and a count, a split message ends with a CRC-16. Nodes use `ww_device::can` (`mcu/wire_weaver_can_mcan` on M_CAN,

@@ -1,0 +1,26 @@
+[package]
+name = "wire_weaver_can_mcan"
+version = "0.1.0"
+edition = "2024"
+authors = ["Roman Isaikin <romix.lab@gmail.com>"]
+description = "WireWeaver CAN medium on the mcan driver of Bosch M_CAN controllers (STM32 FDCAN)"
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/vhrdtech/wire_weaver"
+
+[features]
+default = []
+# The chip family of the mcan driver, one of them
+g0 = ["mcan/g0"]
+h7 = ["mcan/h7"]
+defmt = ["dep:defmt", "mcan/defmt", "ww_device/defmt"]
+
+[dependencies]
+defmt = { version = "1.0", optional = true }
+embassy-sync = "0.8"
+# canzone's crate; by git without a rev, Cargo.lock pins the commit
+mcan = { version = "0.2.1", git = "https://github.com/romixlab/canzone", default-features = false }
+ww_device.workspace = true
+
+[lints]
+workspace = true

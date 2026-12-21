@@ -15,6 +15,9 @@ run-nucleo-thermometer *args:
 run-b129a-usb_blinky *args:
     cargo run --bin nucleo-g0b1re-usb-blinky --no-default-features --features "usb,b129a_cannify,defmt_rtt" {{args}}
 
+run-b129a-can_blinky *args:
+    cargo run --bin nucleo-g0b1re-can-blinky --no-default-features --features "b129a_cannify,defmt_rtt,can" {{args}}
+
 run-nucleo-ww_rtt *args:
     cargo run --bin nucleo-g0b1re-ww-rtt --no-default-features --features "nucleo_g0b1re,rtt_target" {{args}}
 

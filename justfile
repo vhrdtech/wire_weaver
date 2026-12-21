@@ -29,6 +29,8 @@ test-all:
     just test-lean-server
     # a program with the client's default features reaches a device the hub holds (CLT-39)
     just test-default-client
+    # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
+    cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
@@ -219,10 +221,11 @@ check-core:
 [working-directory('mcu')]
 check-mcu:
     # Checking mcu
-    @cargo check --workspace --exclude ww_ecc_flash
-    # ww_ecc_flash needs its MCU family
+    @cargo check --workspace --exclude ww_ecc_flash --exclude wire_weaver_can_mcan
+    # ww_ecc_flash and wire_weaver_can_mcan need their MCU family (the G0 one builds in nucleo_g0b1re's can bin)
     @cargo check -p ww_ecc_flash --features nmi-handler --target thumbv6m-none-eabi
     @cargo check -p ww_ecc_flash --features stm32h7 --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features h7,defmt --target thumbv7em-none-eabihf
 
 # cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example
 check-wasm:
@@ -277,6 +280,7 @@ check-examples-mcu-nucleo-g0b1re:
     @cargo check --no-default-features --features nucleo_g0b1re,rtt_target
     @cargo check --no-default-features --features nucleo_g0b1re,rtt_target,settings
     @cargo check --features thermometer
+    @cargo check --bin nucleo-g0b1re-can-blinky --no-default-features --features b129a_cannify,defmt_rtt,can
 
 [working-directory('examples_mcu/ecc_flash_g0b1')]
 check-examples-mcu-ecc-flash-g0b1:
@@ -309,6 +313,11 @@ flash-wasm-slot:
 # relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/advanced/module_cost.md
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
+
+# SocketCAN check on a vcan interface (WW_VCAN, default vcan0), which root adds first:
+# ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up
+hw-vcan:
+    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/can::socketcan::/)'
 
 [working-directory('examples_mcu/usb_stm32h725ig')]
 check-examples-mcu-stm32h725ig:

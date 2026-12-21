@@ -5,6 +5,8 @@
 extend-exclude = ["**/api_snapshots/superseded/", "**/api_snapshots/index.toml"]
 
 [default.extend-identifiers]
+# msghdr's length of its control buffer (recvmsg(2))
+msg_controllen = "msg_controllen"
 # the building-automation protocol (its engineering-unit codes, STD-71)
 BACnet = "BACnet"
 # plural of PNG, read as "PN" + "Gs"
@@ -15,6 +17,8 @@ UPER = "UPER"
 OER = "OER"
 
 [default.extend-words]
+# msghdr's length of its control buffer (recvmsg(2)), in comments
+controllen = "controllen"
 ## Project-specific acronyms and abbreviations
 unx = "unx"
 # ser = serialize (ser/des)

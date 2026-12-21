@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A client reaches one node of a CAN bus by node id (TR-6). See `ww_link`, `ww_device`, `wire_weaver_client`, `ww_hub`, `wire_weaver_can_mcan`.
+- CAN FD frames of the bus link pack several messages, padded to the DLC length (TR-34). See `ww_framer`, `ww_link`, `ww_device`.
 - CAN frames carry the framer head and message priority in the 29-bit ID (TR-27). See `ww_framer`, `ww_link`, `ww_device`.
 - Chorus, the bus API on Data1: `ww_chorus` holds its message envelope (CBUS-1). See `ww_chorus`.
 - The API model holds a Chorus bus API's groups and sync points, model format 0.15.0 (CBUS-1). See `ww_self`.

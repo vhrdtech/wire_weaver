@@ -152,6 +152,7 @@ impl<T: WwClient> PreparedConnection<T> {
                 InterfaceKind::Rtt => try_select_rtt(&config, &mut cmd_rx)?,
                 InterfaceKind::WebSocket => try_select_ws(&config, &mut cmd_rx)?,
                 InterfaceKind::Udp => try_select_udp(&config, &mut cmd_rx)?,
+                InterfaceKind::Can => try_select_can(&config, &mut cmd_rx)?,
                 InterfaceKind::Ipc => {
                     // the tunnel is opened before the event loop runs (CLT-40), on the runtime the event loop runs
                     // on, which a multi-thread one drives while this thread waits
@@ -380,6 +381,10 @@ fn device_key(
                 chip,
             }))
         }
+        InterfaceKind::Can => config.pieces.iter().rev().find_map(|p| match p {
+            ConfigPiece::Can { bus, node } => Some(format!("can:{bus}:{}", node.get())),
+            _ => None,
+        }),
         _ => None,
     }
 }
@@ -555,6 +560,7 @@ async fn connect_one(
                 InterfaceKind::Rtt => try_select_rtt_routed(config, cmd_rx).await,
                 InterfaceKind::WebSocket => try_select_ws(config, cmd_rx),
                 InterfaceKind::Udp => try_select_udp(config, cmd_rx),
+                InterfaceKind::Can => try_select_can(config, cmd_rx),
                 InterfaceKind::Ipc => try_select_local_socket(config, cmd_rx, true).await,
                 InterfaceKind::ByteStream => try_select_byte_stream(config, cmd_rx).await,
             }
@@ -1541,6 +1547,21 @@ fn try_select_udp(
         _ = (config, cmd_rx);
         Err(anyhow::anyhow!(
             "UDP selected in the client config, but wire_weaver_client is built without the `udp` feature"
+        ))
+    }
+}
+
+fn try_select_can(
+    config: &ValidatedConfig,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected> {
+    #[cfg(feature = "can")]
+    return crate::can::try_connect(config, cmd_rx);
+    #[cfg(not(feature = "can"))]
+    {
+        _ = (config, cmd_rx);
+        Err(anyhow::anyhow!(
+            "a CAN node selected in the client config, but wire_weaver_client is built without the `can` feature"
         ))
     }
 }

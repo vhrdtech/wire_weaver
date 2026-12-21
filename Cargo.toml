@@ -216,6 +216,7 @@ wire_weaver_server = { version = "0.12.0", path = "./wire_weaver_server" }
 ww_api = { version = "0.12.0", path = "./ww_api", default-features = false }
 ww_byte_stream = { version = "0.12.0", path = "./ww_byte_stream" }
 ww_calloop = { version = "0.12.0", path = "./ww_calloop" }
+ww_can_sim = { version = "0.1.0", path = "./ww_can_sim" }
 ww_clock_sync = { version = "0.12.0", path = "./ww_clock_sync" }
 ww_connect_cli = { version = "0.1.0", path = "./ww_connect_cli" }
 ww_device = { version = "0.12.0", path = "./ww_device" }

@@ -1,0 +1,10 @@
+request: call, depth 1, u16 argument: 6 bytes, 1 frame(s)
+  message  05 40 20 f4 01 01
+  frame    identifier 0x14820FC0 (Full, 0x3F to 0x10, count 0), DLC 6, data 05 40 20 f4 01 01
+reply: Value, u16: 4 bytes, 1 frame(s)
+  message  05 80 f4 01
+  frame    identifier 0x1487E400 (Full, 0x10 to 0x3F, count 0), DLC 4, data 05 80 f4 01
+counted stream item: StreamItem, pos 1000, u16: 9 bytes, 2 frame(s)
+  message  00 84 30 04 03 e8 f4 01 01
+  frame    identifier 0x14A7E401 (Start, 0x10 to 0x3F, count 1), DLC 8, data 00 09 00 84 30 04 03 e8
+  frame    identifier 0x14E7E402 (End, 0x10 to 0x3F, count 2), DLC 5, data f4 01 01 3d 19

@@ -684,6 +684,7 @@ where
             Ok(h) => h,
             // a head out of band comes with its frame, the next one doesn't add to it
             Err(RdError::NeedMoreData) if packs::<H>() => return Step::NeedMoreData,
+            // the frame's padding, or a bad head: the rest of the frame holds nothing to read
             Err(_) => return Step::SkipFrame,
         };
         let staging_pos = self.st.staging_pos;
@@ -971,6 +972,11 @@ where
     #[inline(always)]
     fn restart(&mut self, key: K) {
         FramedRx::restart(self, key);
+    }
+
+    #[inline(always)]
+    fn abort(&mut self, key: K) -> bool {
+        FramedRx::abort(self, key)
     }
 
     #[inline(always)]

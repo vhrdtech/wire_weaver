@@ -8,11 +8,16 @@
 
 ### Features
 
+- `TxCounts::starting_at` and `CanTransmitter::with_counts`: a host starts its counts at random (TR-6).
+- `CanFdFraming`: CAN FD frames with the packed bit, in-band heads, several messages each, zero padding (TR-34).
+- `CanForm` names a CAN framing's frame length and packed bit; `CanReceiver` and `CanTransmitter` take one (TR-34).
+- `CanNodeId`, `RxCounts`, `TxCounts`, `CanReceiver`, `CanTransmitter` and `CanStats`: the bus link's counts and filtering on CAN (TR-6).
 - `FramingRx` and `FramingRxOwned` take a sender key `K` and a slot count `N`, defaults `()` and 1 (TR-26).
 - `Hello::role_of` reads a hello's role from its magic and role bytes alone (TR-28).
 - `CanFraming` (classic CAN, one piece per frame, its head in the identifier) and the `CanId` identifier codec (TR-27).
 - `OutOfBand<F>` names a framing's out-of-band head bits; `CONTROL_PRIORITY` and a `Priority` re-export (TR-27).
 - Wire revision `w1.1`: the type `CanFraming` is added (TR-27).
+- Wire revision `w1.2`: the type `CanFdFraming` is added (TR-34).
 
 ### Breaking
 

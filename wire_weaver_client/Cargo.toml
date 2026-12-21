@@ -34,6 +34,12 @@ ws = [
 dns_sd = ["dep:ww_dns_sd", "ww_dns_sd/mdns"]
 # UDP, one ww_framer frame per datagram
 udp = ["tokio/net"]
+# CAN and CAN FD, a node of a bus by its node id (TR-6): the bus link of ww_link over a CanInterface
+can = []
+# SocketCAN on Linux (a raw CAN socket through libc): a bus named after its interface, `can0` (TR-6)
+socketcan = ["can", "dep:libc", "tokio/net"]
+# candleLight and other gs_usb adapters over nusb: a bus named `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` (TR-6)
+gs_usb = ["can", "dep:nusb"]
 # RTT over JTAG/SWD (nusb names who holds a busy probe)
 rtt = ["dep:probe-rs", "dep:nusb"]
 # device running in the same process (simulators, tests)
@@ -55,6 +61,9 @@ clock_sync = ["dep:ww_timebase", "dep:ww_date_time", "ww_si/time"]
 # connect() through the ww hub when it holds the device or it pays off (CLT-39), starts the hub if needed; on by
 # default, since a program without it can't reach a device that another program's hub holds
 hub = ["local_socket", "dep:ww_hub_api"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
@@ -109,6 +118,7 @@ tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util"] }
 trybuild.workspace = true
 wire_weaver_core = { workspace = true }
 ww_byte_stream = { workspace = true, features = ["device"] }
+ww_can_sim.workspace = true
 ww_device = { workspace = true, features = ["futures-io", "std"] }
 ww_self = { workspace = true, features = ["fuzz", "std"] }
 ww_stream = { workspace = true, features = ["std", "lz4"] }

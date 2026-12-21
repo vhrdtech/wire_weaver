@@ -24,8 +24,8 @@ use embassy_stm32::{
 use rtt_target::{ChannelMode::NoBlockSkip, rtt_init};
 use settings_api::UserSettings;
 use static_cell::StaticCell;
-use wire_weaver::prelude::*;
 use wire_weaver::WireWeaverAsyncApiBackend;
+use wire_weaver::prelude::*;
 use ww_device::rtt::{RttBuffers, RttConfig, rtt_server};
 use ww_device::{EmbassyClock, LinkConfig};
 use ww_ecc_flash::EccSafeFlash;
@@ -60,7 +60,8 @@ impl WireWeaverAsyncApiBackend for ServerState {
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], shrink_wrap::Error> {
-        self.process_request_from(origin, data, scratch, out, medium).await
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -157,7 +158,9 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let led = Output::new(p.PA5, Level::Low, Speed::Low);
 
     // --8<-- [start:store]
-    let bank2 = Flash::new_blocking(p.FLASH).into_blocking_regions().bank2_region;
+    let bank2 = Flash::new_blocking(p.FLASH)
+        .into_blocking_regions()
+        .bank2_region;
     let (base, size) = (bank2.0.base(), bank2.0.size);
     let range = (size - PAGE_SIZE * PAGES)..size;
     // SAFETY: offset 0 of embassy's bank 2 region is the bank's absolute base address

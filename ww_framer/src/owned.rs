@@ -370,6 +370,10 @@ where
         FramedRxOwned::restart(self, key);
     }
 
+    fn abort(&mut self, key: K) -> bool {
+        FramedRxOwned::abort(self, key)
+    }
+
     fn prefix_stats(&self) -> PrefixStats {
         FramedRxOwned::prefix_stats(self)
     }

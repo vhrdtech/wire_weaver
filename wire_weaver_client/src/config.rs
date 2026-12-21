@@ -409,7 +409,7 @@ pub(crate) enum InterfaceKind {
     InProcess,
     Rtt,
     ByteStream,
-    // Can,
+    Can,
     // Uart,
     // I2c,
 }
@@ -444,6 +444,14 @@ pub(crate) enum ConfigPiece {
     Udp,
     /// Negate previous UDP related filters or exclude UDP from the interfaces to try.
     NoUdp,
+
+    /// Connect to a node of a CAN bus attached in this process, by its node id.
+    Can {
+        bus: String,
+        node: ww_link::can::CanNodeId,
+    },
+    /// Negate previous CAN related filters or exclude CAN from the interfaces to try.
+    NoCan,
 
     /// Connect to a device running in another process via a local socket (not built yet).
     /// Can be used for testing purposes or to create virtual devices.
@@ -849,6 +857,30 @@ impl ClientConfig {
     pub fn no_udp(self) -> Self {
         let mut f = self;
         f.pieces.push(ConfigPiece::NoUdp);
+        f
+    }
+
+    /// Connect to `node` of the CAN bus attached as `bus` in this process (requires the `can` feature, see
+    /// [CanBus::attach](crate::can::CanBus::attach)). The hub's key of the node is `can:<bus>:<node>`.
+    ///
+    /// No bus attached as `bus`: the interface it names is opened and attached, `can0` with the `socketcan` feature,
+    /// `gs_usb@500k` with the `gs_usb` feature ([can](crate::can) has the names).
+    ///
+    /// Device filters (serial, label, etc.) are not checked, the node is not known before connecting. Its API is
+    /// checked during link setup anyway.
+    pub fn can(self, bus: impl Into<String>, node: ww_link::can::CanNodeId) -> Self {
+        let mut f = self;
+        f.pieces.push(ConfigPiece::Can {
+            bus: bus.into(),
+            node,
+        });
+        f
+    }
+
+    /// Do not consider CAN nodes as potential connection targets
+    pub fn no_can(self) -> Self {
+        let mut f = self;
+        f.pieces.push(ConfigPiece::NoCan);
         f
     }
 
@@ -1495,6 +1527,9 @@ impl ValidatedConfig {
                                 format!("WebSocket URL from {source:?}")
                             }
                             ConfigPiece::UdpAddr { addr } => format!("UDP address = {addr}"),
+                            ConfigPiece::Can { bus, node } => {
+                                format!("CAN node {} on {bus}", node.get())
+                            }
                             ConfigPiece::TcpAddr { addr } => format!("TCP address = {addr}"),
                             ConfigPiece::Command { program, .. } => format!("command = {program}"),
                             #[cfg(feature = "byte_stream")]
@@ -1649,6 +1684,13 @@ impl ValidatedConfig {
         self.is_opted_in(&opt_in, ConfigPieceDiscriminants::NoByteStream)
     }
 
+    pub(crate) fn is_can(&self) -> bool {
+        self.is_opted_in(
+            &[ConfigPieceDiscriminants::Can],
+            ConfigPieceDiscriminants::NoCan,
+        )
+    }
+
     pub(crate) fn is_in_process(&self) -> bool {
         self.is_opted_in(
             &[ConfigPieceDiscriminants::InProcessPath],
@@ -1678,6 +1720,9 @@ impl ValidatedConfig {
         }
         if self.is_byte_stream() {
             interfaces.push(InterfaceKind::ByteStream);
+        }
+        if self.is_can() {
+            interfaces.push(InterfaceKind::Can);
         }
         interfaces
     }

@@ -13,6 +13,7 @@
 //!   `embassy-net` feature.
 //! - `udp` (feature `udp`) — UDP as a medium over any datagram socket, one frame per datagram, several hosts on one
 //!   port; `embassy-net` sockets with the `embassy-net` feature, the standard library's with `std`.
+//! - [can] — the bus link on CAN as a medium over a CAN driver, hosts told apart by their node ids.
 //! - [Server] — async glue: `wait()` (cancel-safe, `select` it with anything else) and `handle()`
 //!   (link logic + backend), plus a [Sink] to send stream updates from anywhere in the loop.
 //! - [blocking::Server] — the same for devices without async: packets are pushed in, time is polled.
@@ -29,6 +30,7 @@ mod fmt;
 
 pub mod blocking;
 mod buffer;
+pub mod can;
 pub mod link;
 pub mod mount;
 #[cfg(feature = "rtt")]
@@ -59,8 +61,8 @@ pub use server::EmbassyClock;
 pub use server::{Clock, Ready, Server, Sink};
 pub use time::Instant;
 pub use transport::{
-    FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
-    ReceivedFrameOf, StreamRx, StreamSink, StreamSource, StreamTx,
+    FrameKey, FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource,
+    ReceivedFrame, ReceivedFrameOf, StreamRx, StreamSink, StreamSource, StreamTx,
 };
 #[cfg(feature = "std")]
 pub use transport::{OwnedFramedRx, OwnedFramedTx};

@@ -55,7 +55,7 @@ pub use peers::{PeerTable, UdpPeers};
 /// Datagram socket bound to a local port. Both methods take `&self`, so that tx and rx can use it independently.
 pub trait DatagramSocket {
     /// Remote address (IP and port).
-    type Addr: Copy + PartialEq;
+    type Addr: SessionKey;
     type RecvError;
     type SendError;
 

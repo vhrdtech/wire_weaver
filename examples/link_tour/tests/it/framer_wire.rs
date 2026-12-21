@@ -89,3 +89,19 @@ fn book_output_can() {
     book_outputs::check("framer_wire/can_identifier.txt", &can_wire::identifier(1));
     book_outputs::check("framer_wire/can_frames.txt", &can_wire::frame_list());
 }
+
+#[test]
+fn book_output_can_fd() {
+    book_outputs::check("framer_wire/can_fd_frames.txt", &can_wire::fd_frame_list());
+    for n in 0..2 {
+        book_outputs::check(
+            &format!("framer_wire/can_fd_{n}.txt"),
+            &can_wire::fd_pieces(n),
+        );
+    }
+}
+
+#[test]
+fn book_output_can_calls() {
+    book_outputs::check("can/calls.txt", &can_wire::call_frames());
+}

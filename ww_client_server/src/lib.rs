@@ -858,15 +858,63 @@ impl ErrorOwned {
     }
 }
 
-/// `Unimplemented at item site 2 (handler)`, `BadIndex at level site 42 (index not valid)`; a common error by its
+/// `Unimplemented at item site 2 (handler): the device does not implement it`, `BadIndex at level site 42 (index not
+/// valid): no element at this index`; a common error by its
 /// own text, `In use by USART2 (common error at item site 2 (handler))`.
 #[cfg(feature = "std")]
 impl core::fmt::Display for ErrorOwned {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match &self.kind {
             ErrorKindOwned::Common(c) => write!(f, "{c} (common error at {})", self.site()),
-            kind => write!(f, "{kind:?} at {}", self.site()),
+            kind => {
+                write!(f, "{kind:?} at {}", self.site())?;
+                match kind.meaning() {
+                    Some(meaning) => write!(f, ": {meaning}"),
+                    None => Ok(()),
+                }
+            }
         }
+    }
+}
+
+#[cfg(feature = "std")]
+impl ErrorKindOwned {
+    /// What the error means for the person who sent the request, in words they can act on; `None` for an error
+    /// that is its own text (a forwarded user error, a common error) and for a kind from a newer version.
+    pub fn meaning(&self) -> Option<&'static str> {
+        use ErrorKindOwned as K;
+        Some(match self {
+            K::OperationNotSupported => "this item does not take that kind of request",
+            K::BadPath => "the device has no such item: its API differs from the one the request was made for",
+            K::BadIndex => "no element at this index",
+            K::ExpectedArrayIndexGotNone => "the path names an array without an index",
+            K::ArrayIndexDesFailed => "the device could not read the array index",
+            K::ArgsDesFailed => {
+                "the device could not read the arguments: a value it does not accept, or a number type its \
+                 firmware was built without"
+            }
+            K::PathDesFailed => "the device could not read the path",
+            K::PropertyDesFailed => {
+                "the device could not read the value: a value it does not accept, or a number type its firmware \
+                 was built without"
+            }
+            K::ResponseSerFailed => "the device could not write its answer: it is longer than its buffer",
+            K::Unimplemented => "the device does not implement it",
+            K::ReadPropertyWithSeqZero => "a read asked for no answer",
+            K::PathKindNotSupported => "the device takes only paths from its root",
+            K::TraitNotFound => "the device does not implement this trait, or another version of it",
+            K::StreamNoSession => "no stream to resume: open it again",
+            K::StreamStoreFailed => "the device's store of the stream failed",
+            K::Overloaded => "too many requests at once: nothing ran, try again later",
+            K::Denied { .. } => "refused for who sent it",
+            K::DeadlineExceeded => "the deadline ran out before the answer",
+            K::Cancelled => "cancelled before the answer",
+            K::Internal => "a bug in the server or a handler",
+            K::Unavailable => "nothing is mounted there now: nothing ran",
+            K::ClockNotLocked => "the device's shared clock is not locked to a source: nothing ran",
+            K::AtQueueFull => "every slot of the device's queue of timed requests is taken: nothing ran",
+            _ => return None,
+        })
     }
 }
 

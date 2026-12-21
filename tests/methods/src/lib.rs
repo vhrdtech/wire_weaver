@@ -748,7 +748,7 @@ mod tests {
         assert_eq!(e.err_seq(), ww_client_server::err_seq::method::HANDLER);
         assert_eq!(
             Error::RemoteError(e).to_string(),
-            "Remote device returned Unimplemented at item site 2 (handler)"
+            "Remote device returned Unimplemented at item site 2 (handler): the device does not implement it"
         );
         assert!(client.absent().call().await.unwrap_err().is_unimplemented());
         let r = client.fallible_absent().call().await;

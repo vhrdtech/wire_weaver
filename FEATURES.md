@@ -481,6 +481,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   dropped alone and counted missed, and an async getter is awaited in place (SRV-83). On Portwright it saves another 5.8
   KiB of flash at `opt-level = 3`, on top of SRV-21 and SRV-23. Pointers: `ww_stream/src/observe.rs`,
   `docs/advanced/observe_device.md`, `tests/observe`, `tests/observe_batched`, `ww_stream/src/observe/tests.rs`.
+- ✅ **SRV-105 A device's error says what it means** — `ErrorOwned`'s text adds the meaning of its kind after the
+  site: `ArgsDesFailed at item site 3 (args): the device could not read the arguments: a value it does not accept, or
+  a number type its firmware was built without`. Pointers: `ErrorKindOwned::meaning` in `ww_client_server/src/lib.rs`.
 - ✅ **SRV-22 Error sites numbered the same in every server** — An error's site number is fixed per site, the same in
   every server, so with the build and the request path it still pinpoints where the error came from. The host prints it
   (`Unimplemented at item site 2 (handler)`), and shared error arms save 1.7 KiB of flash on Portwright at 3. Pointers:

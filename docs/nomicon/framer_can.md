@@ -98,9 +98,9 @@ of 21 bytes is a `Start` of 6, a `Continue` of 8, a `Continue` of 6, and an `End
 
 ## CAN FD
 
-A CAN FD frame carries up to 64 bytes, but its DLC gives only the lengths 0 to 8, 12, 16, 20, 24, 32, 48 and 64.
-The length of the data no longer tells where a piece ends, so on CAN FD the heads go back into the data, as on the
-other framed media, and a frame holds as many pieces as fit. The framing is `ww_link::CanFdFraming`, whose head is
+A CAN FD frame holds 0 to 8, 12, 16, 20, 24, 32, 48 or 64 bytes, the lengths its DLC can give. The length of the
+data therefore no longer tells where a piece ends. On CAN FD the heads go back into the data, as on the other
+framed media, and a frame holds as many pieces as fit. The framing is `ww_link::CanFdFraming`, whose head is
 `ww_framer::can::CanFdHead`, and its identifier has the packed bit set. A receiver of one form drops the frames of
 the other one: a bus carries classic frames of the link or packed ones, not both.
 
@@ -122,9 +122,9 @@ The first frame holds both short messages and the `Start` of the long one, which
 --8<-- "docs/generated/framer_wire/can_fd_0.txt"
 ```
 
-The second frame holds the `End`, 27 bytes and the CRC-16, 31 bytes in all. No DLC stands for 31, so the framer adds
+The second frame holds the `End`, 27 bytes and the CRC-16, 31 bytes in all. 31 is not a DLC length, so the framer adds
 a zero byte to reach 32. A zero byte where a head would start is padding, and the receiver skips the rest of the
-frame. A head of 0x00 would otherwise be a `Full` of user kind 0 and length 0, so `CanFdHead` writes such an empty
+frame. A head of 0x00 would otherwise be a `Full` of user kind 0 and length 0. So `CanFdHead` writes such an empty
 message with a two-byte length instead, `0x08 0x00`.
 
 ```text
@@ -132,8 +132,8 @@ message with a two-byte length instead, `0x08 0x00`.
 ```
 
 The identifier's head bits repeat those of the frame's first piece: `Full` of channel 0 for the first frame, `End`
-of channel 2 for the second. The receiver uses them as on classic CAN, to tell a frame that starts a message from
-one that continues it after a change of priority.
+of channel 2 for the second. As on classic CAN, the receiver uses them to tell a message's
+first frame from one that continues it after a change of priority.
 
 ## Sending in order
 

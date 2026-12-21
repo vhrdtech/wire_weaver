@@ -266,7 +266,10 @@ pub fn fd_frame_list() -> String {
     for (n, (id, frame)) in fd_frames().iter().enumerate() {
         let read = CanId::from_raw(id.to_raw()).expect("bit 23 is set");
         assert_eq!(&read, id);
-        assert!(read.packed);
+        assert!(
+            read.packed,
+            "a CAN FD frame of the link sets the packed bit"
+        );
         writeln!(
             out,
             "frame {n}: identifier 0x{:08X} (packed, {:?} of channel {}), {} bytes\n  {}",
@@ -315,7 +318,7 @@ pub fn fd_pieces(n: usize) -> String {
     }
     let padding = &frame[end..];
     if !padding.is_empty() {
-        assert!(padding.iter().all(|b| *b == 0));
+        assert!(padding.iter().all(|b| *b == 0), "the padding is zero bytes");
         row("padding", padding, &format!("to {} bytes", frame.len()));
     }
     out

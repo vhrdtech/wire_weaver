@@ -933,7 +933,7 @@ pub fn table() -> Vec<Typed> {
         }),
         case_debug("chorus.at", || chorus::ChorusMessageOwned::At {
             seq: UNib32(0),
-            t: ww_si::Second::new(ww_si::Prefix::Micro, 1_000_000u32),
+            t: ww_si::origins::UnixMicros::from_raw(1_000_000),
             inner: Box::new(chorus::ChorusMessageOwned::Call {
                 seq: UNib32(0),
                 target: chorus_item(50, 0),

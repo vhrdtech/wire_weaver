@@ -108,7 +108,7 @@ joint trait with a low `ww_global` id. The payload of a classic CAN frame is 8 b
 | a call to item 2.1 of the trait                  | `05 3a 62 10 02`                | 5 B  |
 | a joint's state, published                       | `6a 63` and 6 B of state        | 8 B  |
 | the same, item 2.1                               | `7a 62 10` and 6 B, then `02`   | 10 B |
-| `freeze()` at 1 s on the shared clock            | `50 23 40 42 0f 00 00 1a 60 03` | 10 B |
+| `freeze()` at 1 s on the shared clock            | `50`, 8 B of time, `00 1a 60 03` | 13 B |
 
 The hot messages fit one classic CAN frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a CAN FD frame or a multi-frame transfer.

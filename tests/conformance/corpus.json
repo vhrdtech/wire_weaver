@@ -1419,8 +1419,8 @@
     {
       "name": "chorus.at",
       "type": "ChorusMessage",
-      "value": {"At": {"seq": 0, "t": {"prefix": "Micro", "value": {"U32": 1000000}}, "inner": {"Call": {"seq": 0, "target": {"Item": {"trait_gid": 50, "item": 0}}, "args": []}}}},
-      "bytes": "502340420f00001a6003",
+      "value": {"At": {"seq": 0, "t": 1000000, "inner": {"Call": {"seq": 0, "target": {"Item": {"trait_gid": 50, "item": 0}}, "args": []}}}},
+      "bytes": "5040420f0000000000001a6003",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "chorus.call.item at 1 s on the bus's shared clock"
     },

@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 6572b9d5c42907775c008bb17c9c54d3735a65fea8dfca6eac423241e4b49d8b
+// shrink_wrap sha256: 4d2e89430c0d8669446140a35aafe8d604b29e53dcaa8da4d0356830c9ee5248
 (magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -384,6 +384,12 @@
                 "Why.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 9, since: None),
+        (docs: [
+            "A node\'s heartbeat, once a second to All (CBUS-2): one classic CAN frame with its kind. A node in",
+            "[ww_chorus_api::Mode::Initialization] without a node id sends none.",
+        ], ident: "Heartbeat", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 17), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 10, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "The item a request is about: a trait and the item\'s resource path inside it, as in the trait\'s own",
@@ -505,16 +511,36 @@
         126,
         252,
     ]),
+    SkippedFullVersion(crate_idx: 5, type_name: "Heartbeat", signature: [
+        35,
+        30,
+        170,
+        10,
+        23,
+        60,
+        82,
+        77,
+        217,
+        176,
+        94,
+        71,
+        15,
+        247,
+        65,
+        177,
+    ]),
 ], traits: [], ext_crates: [
     (crate_id: "ww_chorus", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 2, pre: None, build: None)),
     (crate_id: "shrink_wrap", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
     (crate_id: "ww_client_server", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
     (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
+    (crate_id: "ww_chorus_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
 ], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
     Some((line: 1, revision: 0)),
     None,
     Some((line: 1, revision: 0)),
     Some((line: 3, revision: 1)),
+    Some((line: 1, revision: 0)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

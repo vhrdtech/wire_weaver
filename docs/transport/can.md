@@ -123,6 +123,143 @@ reply. An STM32G0's FIFO holds 3 frames. Until TR-37 sizes a window of requests 
 one request in flight per node: the client does not hold back a second one. A request that loses a frame is answered
 by its timeout.
 
+## Discovery
+
+Discovery (CBUS-2) gives a bus plug-and-play node ids, a list of the nodes that are there, and a way to change the
+node id and bit rate of any node from the host. It runs on the link's second data channel (Data1), as
+[Chorus](../api/chorus.md) messages of two roles that every node serves: `BusNode` and `Allocator` of `ww_chorus_api`.
+`ww_chorus::discovery` holds both sides without I/O: `NodeDiscovery` for a node, and `Roster`, `IdAllocator` and
+`BitRateSwitch` for a host or for the node that serves the allocator role.
+
+### Addresses
+
+The 7 bits of the destination and the source mean:
+
+| Address | As a destination | As a source |
+|---|---|---|
+| 1 to 63 (0x01 to 0x3F) | a node | a node |
+| 0x40 to 0x5F | reserved | reserved |
+| 0x60 to 0x7D | a Chorus group | a node without a node id (anonymous) |
+| 0x7E | the allocator | a node without a node id (anonymous) |
+| 0x7F | All: every node | a node without a node id (anonymous) |
+
+A node without a node id sends from an anonymous address that it picks at random. Two such nodes that pick the same
+address garble each other's split messages, whose CRC then fails, and both ask again later. The link's
+`CanReceiver::with_allocator` takes frames to the allocator address from anonymous sources too.
+
+### Heartbeat
+
+A node with a node id sends a heartbeat to All once a period, which is usually a second. It is one classic frame of 8 bytes and holds:
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:heartbeat"
+```
+
+The host marks a node offline when it has heard no heartbeat from it for 3.5 periods, so after 3 missed heartbeats.
+The uptime counts seconds in 24 bits and wraps after 194 days: the host unwraps it, and a node whose uptime goes back
+by less than half the range has rebooted.
+
+When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its firmware
+version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
+
+### Node ids by plug-and-play
+
+A node without a node id sends `Allocator::allocate` with its unique id, and the node id it had last if it knows one,
+from an anonymous address to the allocator. It asks again after a random 1 to 2.05 s until it gets an answer. The
+allocator answers with `BusNode::set_node_id` to All, naming the node by its unique id. The node keeps the new id over
+reboots. The allocator is the host (`DiscoveryConfig::allocator`) or one node, never both on one bus.
+
+The allocator keeps a table from unique id to node id, so a board gets the same node id each time. It picks, in this
+order:
+
+1. the node id the table has for the board;
+2. the node id the board asks for;
+3. the highest node id that is not in the table and was never heard;
+4. the highest node id that is not in the table and whose node is offline.
+
+It never gives a node id on which it hears another board, nor its own.
+
+### Two boards on one node id
+
+Two boards can end up on one node id, for example when both have a fixed id. Each heartbeat carries a 16-bit hash of
+the sender's unique id. A node that hears a heartbeat from its own id with another hash compares the two: the lower
+hash keeps the id, the other node drops it and asks the allocator for a new one.
+
+Two unique ids with the same hash look to each node like its own frames. The host catches them when it reads the
+node's info: the two boards answer with different unique ids, and the allocator moves one of them. The board that its
+table has on that id keeps it, else the one with the lower unique id. A node waits a random 0 to 65 ms before it
+answers an info read, because two answers at the same time would interleave from one source and the link would drop
+the second as a repeat. About one time in 64 the two answers still overlap, and the next roll call catches the
+conflict.
+
+### The bit rate of a whole bus
+
+A node set to another bit rate than the rest of the bus can't talk to it, so the whole bus changes together, in two
+phases. The host sends `BusNode::switch_bit_rate` inside an `At` request to All, with a shared time far enough ahead.
+Each node stages the change and answers. At that time every node that staged it switches, and the host switches with
+them once every online node of its roster did. A node that refused or did not answer keeps the old bit rate: the host
+reaches it later on a bench with `BusNode::set_bit_rate`, which names one node by its unique id. A staged change can't
+be called back.
+
+### On a node
+
+A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
+server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
+is a `const fn`. It takes the node's unique id, its API hash and versions, and the node id that the node kept from
+its last run, if any.
+
+```rust
+--8<-- "tests/chorus/tests/it/bus.rs:discovery"
+```
+
+A node without a node id starts with `CanSource::unaddressed` and `CanSink::anonymous`. The server then sends the
+allocation requests and the heartbeats by itself, and answers the info reads and the `BusNode` calls before the
+generated dispatcher sees them. When the node id changes, the server sets the new one as the source of the sink and
+as the own address of the receiver.
+
+`take_event` returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a new
+bit rate, which it sets in its CAN controller. A bit-rate change of the whole bus comes as its event at the shared
+time of the `At` request. A node whose clock is not locked refuses such a change, and a node whose clock is no
+longer locked at that time drops it.
+
+The node reads discovery messages with the same small reader as its other bus requests, so the whole message
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,300 instructions.
+
+Discovery reads every message before the node does, so each step of the board costs about 800 instructions more.
+The figures below come from the same program as those of Chorus, with discovery added:
+
+```console
+--8<-- "docs/generated/measured/chorus.txt:23:42"
+```
+
+### Host side
+
+`wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:
+
+```rust
+--8<-- "wire_weaver_client/src/can/tests/discovery.rs:start"
+```
+
+It keeps the roster (`roster`), sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
+shares its node id with another board, and serves the allocator role if the configuration says so (`allocations`,
+`insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
+id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether every node staged it
+(`SwitchStatus`).
+
+### Who may re-address a node
+
+Discovery has no access control yet (CBUS-12): any sender on the bus can re-address a node or change its bit rate,
+the same as any sender can call a node's methods. A security review of discovery looks at these:
+
+- `BusNode::set_node_id` and `BusNode::set_bit_rate` from any sender, `BusDiscovery::set_node_id` of the host
+  included: who may send them, and whether a node takes them only in a mode the user chose (commissioning).
+- A node that answers in the allocator's place, from its own node id, with node ids it chooses.
+- A flood of `Allocator::allocate` from anonymous addresses that fills the allocator's table.
+- A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id.
+- `BusNode::switch_bit_rate` inside an `At` from any sender, which takes the nodes that stage it off the bus.
+- An info answer with a forged unique id, which makes the allocator move a board off its node id.
+
 ## CAN FD
 
 On a CAN FD bus, `CanSink`, `CanSource`, and the host's `CanBus` take the packed form, `ww_link::CanFdFraming`. The

@@ -6,6 +6,9 @@
 //! firmware does with the frames of one message: `ww_device::Server` waits, handles, and sends the reply. Built for
 //! Cortex-M0+ (`thumbv6m-none-eabi`) it runs on the same Cortex-M3 machine, so the count is of the M0+ build's
 //! instructions. `examples_mcu/fw_budget --chorus` (`just chorus-budget`) runs it and adds the flash.
+//!
+//! With `chorus-discovery` the board also takes part in discovery (CBUS-2): every step goes through it first, and
+//! each run adds a heartbeat and a roll call.
 #![no_main]
 #![no_std]
 
@@ -37,11 +40,11 @@ use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget, Node, SyncPointIndex, 
 use ww_client_server::ResourceIndex;
 use ww_client_server::held::SharedTime;
 use ww_device::can::CanTx;
-use ww_device::chorus::BusRequests;
+use ww_device::chorus::{BusMedium, BusRequests};
 use ww_device::link::LinkTable;
 use ww_device::{FrameMeta, FramedTx, MessageRx, MessageTx, PacketSink, Server};
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, CanNodeId, CanTransmitter, FIRST_GROUP};
+use ww_link::can::{ALL, CanNodeId, CanTransmitter, FIRST_GROUP, SourceId};
 use ww_link::{CanFraming, Kind};
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
@@ -55,6 +58,9 @@ const LEG: u8 = 1;
 const EPOCH: u64 = 1_700_000_000_000_000;
 /// How far ahead a call is asked for, µs.
 const AHEAD: u64 = 500;
+/// The seq of a roll call, and the longest a node waits before it answers one, µs.
+#[cfg(feature = "chorus-discovery")]
+const ROLL_CALL: (u32, u64) = (8, 0x1_0000);
 
 /// The node of the budget: the sizes a firmware gets by default, and room for four requests at a time.
 type BoardNode = Node<8, 4, 64, 4>;
@@ -65,6 +71,10 @@ enum Reply {
     None,
     Value(Option<i16>),
     NoSuchTrait,
+    #[cfg(feature = "chorus-discovery")]
+    Heartbeat,
+    #[cfg(feature = "chorus-discovery")]
+    Info,
 }
 
 /// What the board has after a step.
@@ -108,7 +118,7 @@ impl PacketSink for ScriptSink {
 }
 
 /// The bench: the board, the script's side of the bus and the step it is at.
-struct Bench<H: BusRequests<CanNodeId>> {
+struct Bench<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> {
     server:
         Server<'static, chorus_server::Tx, Rx, ManualClock, (), 0, ww_device::timed::NoTimed, H>,
     board: &'static mut JointBoard,
@@ -119,7 +129,7 @@ struct Bench<H: BusRequests<CanNodeId>> {
     run: usize,
 }
 
-impl<H: BusRequests<CanNodeId>> Bench<H> {
+impl<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> Bench<H> {
     /// Sends `message` to `to`, runs the board on it and checks its reply and its state.
     fn message(
         &mut self,
@@ -172,6 +182,10 @@ impl<H: BusRequests<CanNodeId>> Bench<H> {
                     (!data.0.is_empty())
                         .then(|| Angle::from_ww_bytes(data.0).expect("an angle").get()),
                 ),
+                #[cfg(feature = "chorus-discovery")]
+                ChorusMessage::Heartbeat(_) => Reply::Heartbeat,
+                #[cfg(feature = "chorus-discovery")]
+                ChorusMessage::Value { seq, .. } if seq.0 == ROLL_CALL.0 => Reply::Info,
                 ChorusMessage::Refused { seq, error } if seq.0 == 7 => {
                     assert!(matches!(error, ChorusError::TraitNotHere), "{error:?}");
                     Reply::NoSuchTrait
@@ -186,7 +200,7 @@ impl<H: BusRequests<CanNodeId>> Bench<H> {
 
 /// The firmware's loop, until nothing is left to do.
 #[inline(never)]
-fn serve<H: BusRequests<CanNodeId>>(
+fn serve<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>>(
     server: &mut Server<
         'static,
         chorus_server::Tx,
@@ -271,6 +285,13 @@ fn main() -> ! {
         ConstStaticCell::new([0; size_of::<Assembly>()]);
 
     let mut stdout = hio::hstdout().expect("semihosting stdout");
+    #[cfg(feature = "chorus-discovery")]
+    writeln!(
+        stdout,
+        "static {} NodeDiscovery",
+        size_of::<ww_chorus::discovery::NodeDiscovery<'_>>()
+    )
+    .expect("semihosting write");
     for (what, size) in [
         ("Node", size_of::<Node>()),
         ("Node, four requests at a time", size_of::<BoardNode>()),
@@ -285,10 +306,13 @@ fn main() -> ! {
     let wires = wires();
     let script = CanNodeId::new(1).expect("a node id");
     let server: BoardServer = board_server(wires, own_id(), ManualClock(clock));
+    let server = server.with_sessions::<0>().with_chorus(NODE.take(), || {
+        SharedTime::Locked(UnixMicros::from_raw(EPOCH + clock.get()))
+    });
+    #[cfg(feature = "chorus-discovery")]
+    let server = server.with_discovery(chorus_server::discovery());
     let mut bench = Bench {
-        server: server.with_sessions::<0>().with_chorus(NODE.take(), || {
-            SharedTime::Locked(UnixMicros::from_raw(EPOCH + clock.get()))
-        }),
+        server,
         board: board(),
         tx: FramedTx::new(
             ScriptSink {
@@ -305,6 +329,8 @@ fn main() -> ! {
     };
     bench.board.angle = Angle::new(-1234);
     serve(&mut bench.server, bench.board);
+    #[cfg(feature = "chorus-discovery")]
+    assert_eq!(bench.reply(), Reply::Heartbeat, "the first one at once");
     mark_start();
     mark_end();
 
@@ -397,6 +423,20 @@ fn main() -> ! {
         state.freezes += 1;
         bench.step("call at a time, runs", (Reply::None, state));
         bench.step("wait, nothing to do", (Reply::None, state));
+
+        #[cfg(feature = "chorus-discovery")]
+        {
+            use ww_chorus::discovery::BUS_NODE_GID;
+            use ww_chorus::ww_chorus_api::args::bus_node;
+            let second = (run as u64 + 1) * 1_000_000;
+            clock.set(second);
+            bench.step("heartbeat", (Reply::Heartbeat, state));
+            let roll_call = read(ROLL_CALL.0, item(BUS_NODE_GID, bus_node::INFO));
+            let waits = (Reply::None, state);
+            bench.message("roll call, the node waits", ALL, roll_call, waits);
+            clock.set(second + ROLL_CALL.1);
+            bench.step("roll call, the node answers", (Reply::Info, state));
+        }
     }
     writeln!(bench.stdout, "chorus: ok").expect("semihosting write");
     debug::exit(debug::EXIT_SUCCESS);

@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+### Features
+
+- `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).
+
 ### Documentation
 
 - A README, a comment on the `defmt` feature, and a fixed broken doc link in the `udp` module docs.
 
 ### Breaking
 
+- The session of a CAN sender, and `CanSink`'s key, is a `ww_link::can::SourceId` (CBUS-2).
 - `PacketSource::Key` is a `FrameKey`, `ReceivedFrame` gains `gap`, `DatagramSocket::Addr` is a `SessionKey` (TR-6).
 - `MessageTx::write_message(kind, priority, message)`: implementations add the `Priority` parameter; control messages use `CONTROL_PRIORITY` (TR-27).
 - `MessageTx`, `MessageRx` and `PacketSink` gain a sender `Key`; `Server::handle` returns a `SessionEvent`, `link()` a `LinkTable` (TR-28).
@@ -19,6 +24,7 @@
 ### Features
 
 - `Server::with_chorus` serves the bus requests of a Chorus node with the same handlers (`chorus` feature, CBUS-3).
+- `Server::with_discovery`: a CAN node's heartbeats, plug-and-play node id and bit-rate changes, read with `take_event` (CBUS-2).
 - `Server::with_sessions::<0>()` leaves out the link sessions, for a device that serves Chorus only (CBUS-3).
 - `MessageRx::addressed` and `PacketSource::addressed` say whom a message was sent to (CBUS-3).
 - `CanSink` and `CanSource` take the bus form, `CanFdFraming` for CAN FD: packed frames up to 64 bytes (TR-34).

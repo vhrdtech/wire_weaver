@@ -1,44 +1,44 @@
 
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-z, sync: instructions per request, warm run (cold in brackets)
-  call, no arguments or output         2034 (  2034)  bytes=2 hash=1f6ff212
-  call, an argument and an output      2513 (  2513)  bytes=4 hash=dceb88b3
-  property read                        2041 (  2041)  bytes=4 hash=f46d57cb
-  property write                       2140 (  2140)  bytes=2 hash=206ff3a5
-  stream open                          3027 (  3027)  bytes=6 hash=de198132
-  stream close                         1967 (  1967)  bytes=2 hash=206ff3a5
-  error: bad path                      2497 (  2497)  bytes=5 hash=8c977194
-  error: kind not taken                2335 (  2335)  bytes=4 hash=5c113975
+  call, no arguments or output         2031 (  2031)  bytes=2 hash=1f6ff212
+  call, an argument and an output      2510 (  2510)  bytes=4 hash=dceb88b3
+  property read                        2038 (  2038)  bytes=4 hash=f46d57cb
+  property write                       2135 (  2135)  bytes=2 hash=206ff3a5
+  stream open                          3023 (  3023)  bytes=6 hash=de198132
+  stream close                         1965 (  1965)  bytes=2 hash=206ff3a5
+  error: bad path                      2494 (  2494)  bytes=5 hash=8c977194
+  error: kind not taken                2332 (  2332)  bytes=4 hash=5c113975
 
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-z, use_async: instructions per request, warm run (cold in brackets)
-  the future of process_request_bytes: 520 B
-  the future of EventBuffer::serve around it: 692 B
-  call, no arguments or output         2234 (  2234)  bytes=2 hash=1f6ff212
-  call, an argument and an output      2714 (  2714)  bytes=4 hash=dceb88b3
-  property read                        2241 (  2241)  bytes=4 hash=f46d57cb
-  property write                       2339 (  2339)  bytes=2 hash=206ff3a5
-  stream open                          3228 (  3228)  bytes=6 hash=de198132
-  stream close                         2168 (  2168)  bytes=2 hash=206ff3a5
-  error: bad path                      2699 (  2699)  bytes=5 hash=8c977194
-  error: kind not taken                2537 (  2537)  bytes=4 hash=5c113975
+  the future of process_request_bytes: 496 B
+  the future of EventBuffer::serve around it: 640 B
+  call, no arguments or output         2221 (  2221)  bytes=2 hash=1f6ff212
+  call, an argument and an output      2704 (  2704)  bytes=4 hash=dceb88b3
+  property read                        2228 (  2228)  bytes=4 hash=f46d57cb
+  property write                       2326 (  2326)  bytes=2 hash=206ff3a5
+  stream open                          3215 (  3215)  bytes=6 hash=de198132
+  stream close                         2150 (  2150)  bytes=2 hash=206ff3a5
+  error: bad path                      2689 (  2689)  bytes=5 hash=8c977194
+  error: kind not taken                2527 (  2527)  bytes=4 hash=5c113975
 
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-3, sync: instructions per request, warm run (cold in brackets)
-  call, no arguments or output         1524 (  1525)  bytes=2 hash=1f6ff212
-  call, an argument and an output      1825 (  1826)  bytes=4 hash=dceb88b3
-  property read                        1514 (  1515)  bytes=4 hash=f46d57cb
-  property write                       1608 (  1609)  bytes=2 hash=206ff3a5
-  stream open                          2067 (  2068)  bytes=6 hash=de198132
-  stream close                         1470 (  1471)  bytes=2 hash=206ff3a5
-  error: bad path                      1845 (  1846)  bytes=5 hash=8c977194
-  error: kind not taken                1690 (  1691)  bytes=4 hash=5c113975
+  call, no arguments or output         1523 (  1524)  bytes=2 hash=1f6ff212
+  call, an argument and an output      1824 (  1825)  bytes=4 hash=dceb88b3
+  property read                        1512 (  1513)  bytes=4 hash=f46d57cb
+  property write                       1607 (  1608)  bytes=2 hash=206ff3a5
+  stream open                          2066 (  2067)  bytes=6 hash=de198132
+  stream close                         1469 (  1470)  bytes=2 hash=206ff3a5
+  error: bad path                      1844 (  1845)  bytes=5 hash=8c977194
+  error: kind not taken                1688 (  1689)  bytes=4 hash=5c113975
 
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-3, use_async: instructions per request, warm run (cold in brackets)
-  the future of process_request_bytes: 520 B
-  the future of EventBuffer::serve around it: 692 B
-  call, no arguments or output         1736 (  1737)  bytes=2 hash=1f6ff212
-  call, an argument and an output      2038 (  2039)  bytes=4 hash=dceb88b3
-  property read                        1723 (  1724)  bytes=4 hash=f46d57cb
-  property write                       1820 (  1821)  bytes=2 hash=206ff3a5
-  stream open                          2283 (  2284)  bytes=6 hash=de198132
-  stream close                         1680 (  1681)  bytes=2 hash=206ff3a5
-  error: bad path                      2057 (  2058)  bytes=5 hash=8c977194
-  error: kind not taken                1900 (  1901)  bytes=4 hash=5c113975
+  the future of process_request_bytes: 496 B
+  the future of EventBuffer::serve around it: 640 B
+  call, no arguments or output         1718 (  1719)  bytes=2 hash=1f6ff212
+  call, an argument and an output      2020 (  2021)  bytes=4 hash=dceb88b3
+  property read                        1709 (  1710)  bytes=4 hash=f46d57cb
+  property write                       1804 (  1805)  bytes=2 hash=206ff3a5
+  stream open                          2268 (  2269)  bytes=6 hash=de198132
+  stream close                         1663 (  1664)  bytes=2 hash=206ff3a5
+  error: bad path                      2040 (  2041)  bytes=5 hash=8c977194
+  error: kind not taken                1885 (  1886)  bytes=4 hash=5c113975

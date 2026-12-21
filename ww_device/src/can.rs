@@ -13,13 +13,18 @@ use core::future::Future;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP};
+use ww_link::can::{
+    ALL, AnonymousId, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP,
+    SourceId,
+};
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
 use wire_weaver::{NodeId, Peer};
 pub use ww_link::can::CanFilter;
 
 use crate::Priority;
+#[cfg(feature = "chorus")]
+use crate::fmt::warn;
 use crate::link::SessionKey;
 use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
@@ -66,6 +71,13 @@ impl SessionKey for CanNodeId {
     }
 }
 
+/// The source of a frame is its session: a host's node id, or the anonymous source of a node without one.
+impl SessionKey for SourceId {
+    fn peer(&self) -> Peer {
+        Peer::Node(NodeId(u16::from(self.get())))
+    }
+}
+
 /// [PacketSink] on CAN: each frame gets the identifier of its head bits, priority, the host it goes to and the
 /// next count of its priority. `F` is the bus's form, classic CAN or CAN FD.
 pub struct CanSink<D, F = CanFraming> {
@@ -85,6 +97,26 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
         }
     }
 
+    /// Frames of a node without a node id, from the pseudo-id `pseudo`, until [CanSink::set_source] gives it one.
+    pub const fn anonymous(driver: D, pseudo: AnonymousId) -> Self {
+        CanSink {
+            driver,
+            transmitter: CanTransmitter::anonymous(pseudo),
+            to: ALL,
+        }
+    }
+
+    /// The address frames go out from.
+    pub fn source(&self) -> SourceId {
+        self.transmitter.source()
+    }
+
+    /// Frames go out from `source` from now on: the node id plug-and-play gave the node, or a pseudo-id after it lost
+    /// its id in a conflict.
+    pub fn set_source(&mut self, source: SourceId) {
+        self.transmitter.set_source(source);
+    }
+
     pub fn driver_mut(&mut self) -> &mut D {
         &mut self.driver
     }
@@ -93,10 +125,10 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
 impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
     type Error = D::Error;
     type Framing = F;
-    type Key = CanNodeId;
+    type Key = SourceId;
     const USES_PRIORITY: bool = true;
 
-    fn switch_to(&mut self, to: CanNodeId) {
+    fn switch_to(&mut self, to: SourceId) {
         self.to = to.get();
     }
 
@@ -156,6 +188,25 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
             receiver: self.receiver.with_groups(),
             ..self
         }
+    }
+
+    /// Frames of a node without a node id: those to every node, until [CanSource::set_own] gives it one.
+    pub const fn unaddressed(driver: D) -> Self {
+        CanSource {
+            driver,
+            receiver: CanReceiver::unaddressed(),
+            addressed: Addressed::DEVICE,
+        }
+    }
+
+    /// The node id frames are kept for, besides those to every node.
+    pub fn own(&self) -> Option<CanNodeId> {
+        self.receiver.own()
+    }
+
+    /// Keeps frames to `own` from now on, or only those to every node with `None`.
+    pub fn set_own(&mut self, own: Option<CanNodeId>) {
+        self.receiver.set_own(own);
     }
 
     /// What was dropped so far, frames the controller lost included.
@@ -223,4 +274,65 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
     }
 
     async fn wait_connected(&mut self) {}
+}
+
+/// Discovery (CBUS-2) sends heartbeats to every node and a node without an id to the allocator's address, from the
+/// node id it gave the node or a pseudo-id.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanTx,
+    F: CanForm,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> crate::chorus::DiscoveryTx for crate::FramedTx<'_, CanSink<D, F>, T, W>
+{
+    fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
+        use ww_chorus::discovery::Destination;
+        match to {
+            Destination::All => SourceId::new(ALL),
+            Destination::Allocator => SourceId::new(ww_link::can::ALLOCATOR),
+            Destination::Node(node) => {
+                CanNodeId::new(u8::try_from(node.0.0).ok()?).map(SourceId::Node)
+            }
+        }
+    }
+
+    fn set_source(&mut self, source: ww_chorus::discovery::Source) {
+        use ww_chorus::discovery::{PseudoId, Source};
+        let source = match source {
+            Source::Node(node) => u8::try_from(node.0.0)
+                .ok()
+                .and_then(CanNodeId::new)
+                .map(SourceId::Node),
+            Source::Anonymous(PseudoId(bits)) => {
+                Some(SourceId::Anonymous(AnonymousId::from_bits(bits)))
+            }
+        };
+        match source {
+            Some(source) => self.sink_mut().set_source(source),
+            None => warn!("a node id CAN doesn't have, kept the old source"),
+        }
+    }
+}
+
+/// Discovery (CBUS-2) moves the node to the id it gave it, or to none after a conflict.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanRx,
+    const SOURCES: usize,
+    const LEVELS: usize,
+    F: CanForm,
+    T: ww_tap::Tap,
+    R: ww_framer::traits::FrameReader<UserKind = u8, Key = CanSender, OutOfBand = OutOfBand<F>>,
+> crate::chorus::DiscoveryRx for crate::FramedRx<'_, CanSource<D, SOURCES, LEVELS, F>, T, R>
+{
+    fn set_own(&mut self, node: Option<ww_chorus::ww_chorus_api::NodeId>) {
+        let own = node
+            .and_then(|node| u8::try_from(node.0.0).ok())
+            .and_then(CanNodeId::new);
+        if node.is_some() && own.is_none() {
+            warn!("a node id CAN doesn't have, kept frames to every node only");
+        }
+        self.source_mut().set_own(own);
+    }
 }

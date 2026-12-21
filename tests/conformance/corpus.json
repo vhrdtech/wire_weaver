@@ -1466,6 +1466,14 @@
       "note": "a node's refusal with the point-to-point error of the request"
     },
     {
+      "name": "chorus.heartbeat",
+      "type": "ChorusMessage",
+      "value": {"Heartbeat": {"uptime": 3600, "health": "Advisory", "mode": "Operational", "uid_hash": 43981, "api_hash": 4660}},
+      "bytes": "a000e104cdab3412",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's heartbeat (CBUS-2): up 1 h, minor problem, running; 64 bits, one classic CAN frame"
+    },
+    {
       "name": "client_server.error.clock_not_locked",
       "type": "Error",
       "value": {"err_seq": 71, "kind": "ClockNotLocked"},

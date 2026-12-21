@@ -27,6 +27,8 @@
 
 ### Added
 
+- `CanBus::chorus` gives a `ChorusPort`: Data1 messages from any source, anonymous ones included, and sends to any destination (CBUS-2).
+- `can::discovery::BusDiscovery`: a CAN bus's roster, the allocator role, node conflicts and bus-wide bit-rate switches (CBUS-2).
 - `in_process::UdpAddr` is a `ww_device::SessionKey`: a simulated UDP device serves several hosts (TR-28).
 - `Commander::prepare_commit` and `DynResource::commit` apply staged properties; `PreparedWrite::send` returns a `PendingWrite` (API-66).
 - `.at(t)` on calls, reads, writes and `Commander` runs them at a shared time; `queued()` says whether one waits (API-66).
@@ -36,6 +38,7 @@
 
 ### Changed
 
+- `CanBus` reassembles each source's messages itself and routes them by kind; event loops get whole messages (CBUS-2).
 - **Breaking:** `Unpack::unpack` returns `Result<_, StreamError>`, not `ShrinkWrapError`; implementations and callers handle `StreamError` (CLT-89).
 
 ### Fixes

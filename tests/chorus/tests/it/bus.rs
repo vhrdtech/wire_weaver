@@ -10,12 +10,16 @@ use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JointTorque};
 use tokio::task::LocalSet;
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::{NodeId, Peer, WireWeaverAsyncApiBackend};
+use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SwitchStatus};
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{
     BitRate, Bus, BusConfig, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
 };
+use ww_chorus::discovery::{Event, NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
+use ww_chorus::ww_chorus_api::{BusBitRates, UniqueId};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanSink, CanSource, CanTx};
@@ -25,9 +29,11 @@ use ww_device::{
     Server,
 };
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP};
+use ww_link::can::{ALL, AnonymousId, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP};
 use ww_link::{CanFraming, Kind};
+use ww_si::Millis;
 use ww_si::origins::UnixMicros;
+use ww_version::{Version, WireVersion};
 
 use chorus_node_api::joint_board as board_api;
 
@@ -632,6 +638,145 @@ async fn a_session_and_the_bus_reach_the_same_board() {
             host.ask(ALL, step(0, 1)).await;
             let torque = client.joint().read_torque().read().await.unwrap();
             assert_eq!(torque, JointTorque::new(5));
+        })
+        .await;
+}
+
+/// The node info of the boards that take part in discovery.
+const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
+
+/// Serves a joint board that takes part in discovery and has no node id yet, for hosts that speak Chorus only.
+/// What discovery told it to do goes to `events`.
+async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec<Event>>>) {
+    let sim = bus.attach(NodeConfig {
+        rx_fifo_len: 32,
+        ..NodeConfig::default()
+    });
+    let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
+    let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
+    let config = LinkConfig::new(
+        board_api::JOINT_BOARD_FULL_GID,
+        board_api::JOINT_BOARD_WIRE_VERSION,
+        chorus::joint_board::api_impl::api_hash(),
+        chorus::joint_board::api_impl::image_facts(),
+        ww_client_server::COMPACT_VERSION,
+    );
+    let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
+    let shared = {
+        let bus = bus.clone();
+        move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
+    };
+    let seed = u32::from(unique_id.0[0]);
+    let about = DiscoveryNodeConfig {
+        unique_id,
+        api_hash: &DISCOVERY_API_HASH,
+        bus_wire: WireVersion::new(1, 0),
+        firmware: Version::new(1, 2, 3),
+        groups: &[],
+        max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
+        heartbeat_period: Millis::new(1000),
+    };
+    let mut discovery = NodeDiscovery::new(about, None, None, seed);
+    // --8<-- [start:discovery]
+    let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(&sim)).with_groups();
+    let sink = CanSink::<_, CanFraming>::anonymous(Driver::new(&sim), AnonymousId::from_bits(0));
+    let mut server = Server::new(
+        config,
+        FramedTx::new(sink, &mut frame),
+        Rx::with_slots(source, &mut assembly, MESSAGE),
+        BusClock(bus.clone()),
+        &mut scratch,
+        &mut event_scratch,
+    )
+    .with_sessions::<0>()
+    .with_chorus(&mut node, shared)
+    .with_discovery(&mut discovery);
+    let mut board = JointBoard::new();
+    loop {
+        let ready = server.wait().await;
+        server.handle(ready, &mut board).await;
+        while let Some(event) = server.bus_mut().take_event() {
+            // a firmware keeps a new id over reboots, and sets a new bit rate in its controller
+            events.borrow_mut().push(event);
+        }
+    }
+    // --8<-- [end:discovery]
+}
+
+fn discovery_uid(byte: u8) -> UniqueId {
+    UniqueId([byte; 16])
+}
+
+#[tokio::test(start_paused = true)]
+async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
+    LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let interface = bus.attach(NodeConfig {
+                rx_fifo_len: 32,
+                ..NodeConfig::default()
+            });
+            let can = CanBus::attach(
+                "chorus discovery",
+                HostInterface(interface),
+                CanBusConfig::new(),
+            )
+            .unwrap();
+            let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().allocator(true));
+            let events: Vec<Rc<RefCell<Vec<Event>>>> = (1..=2)
+                .map(|byte| {
+                    let events = Rc::default();
+                    let board =
+                        serve_discovering(bus.clone(), discovery_uid(byte), Rc::clone(&events));
+                    tokio::task::spawn_local(board);
+                    events
+                })
+                .collect();
+            bus.sleep(Duration::from_secs(3)).await;
+
+            // allocated, heard from their new ids, with their node info
+            let ids: Vec<u8> = events
+                .iter()
+                .map(|events| match events.borrow()[..] {
+                    [Event::NodeId(Some(node))] => u8::try_from(node.0.0).unwrap(),
+                    ref other => panic!("not one new id: {other:?}"),
+                })
+                .collect();
+            assert_ne!(ids[0], ids[1]);
+            let roster = discovery.roster();
+            let mut online: Vec<u8> = roster
+                .iter()
+                .filter(|member| member.online && member.unique_id.is_some())
+                .map(|member| u8::try_from(member.node.0.0).unwrap())
+                .collect();
+            online.sort_unstable();
+            let mut expected = ids.clone();
+            expected.sort_unstable();
+            assert_eq!(online, expected);
+
+            // the node serves the bus API from its new id, and discovery's messages don't reach it
+            let mut host = Host::new(&bus, HOST);
+            let answers = host.ask(ids[0], read(5, item(JOINT, 1))).await;
+            assert_eq!(values(answers, 5), [(ids[0], angle_bytes(0))]);
+
+            let rates = BusBitRates {
+                nominal: ww_chorus::ww_chorus_api::BitRate::new(500_000),
+                data: None,
+            };
+            let t = UnixMicros::from_raw(EPOCH + micros(bus.now()) + 1_000_000);
+            let status = discovery
+                .switch_bit_rate(rates, t, Duration::from_millis(100))
+                .await
+                .unwrap();
+            assert_eq!(status, SwitchStatus::Queued);
+            assert!(
+                events.iter().all(|events| events.borrow().len() == 1),
+                "not yet"
+            );
+            bus.sleep(Duration::from_secs(1)).await;
+            for events in &events {
+                assert_eq!(events.borrow().last(), Some(&Event::SwitchBitRate(rates)));
+            }
         })
         .await;
 }

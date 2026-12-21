@@ -66,6 +66,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `PublishPath` | node      | the same, for an item deeper in a trait                                    |
 | `Value`       | node      | a reply: the request ran, with the value it returned                       |
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
+| `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
 that runs the request answers with `Value` or `Refused` of the same `seq`, sent to the requester alone. Replies are
@@ -109,6 +110,7 @@ joint trait with a low `ww_global` id. The payload of a classic CAN frame is 8 b
 | a joint's state, published                       | `6a 63` and 6 B of state        | 8 B  |
 | the same, item 2.1                               | `7a 62 10` and 6 B, then `02`   | 10 B |
 | `freeze()` at 1 s on the shared clock            | `50`, 8 B of time, `00 1a 60 03` | 13 B |
+| a heartbeat: up 1 h, `Advisory`, `Operational`  | `a0 00 e1 04 cd ab 34 12`       | 8 B  |
 
 The hot messages fit one classic CAN frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a CAN FD frame or a multi-frame transfer.
@@ -196,13 +198,13 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:21"
+--8<-- "docs/generated/measured/chorus.txt:2:22"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:23:42"
+    --8<-- "docs/generated/measured/chorus.txt:44:64"
     ```
 
 At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
@@ -212,10 +214,24 @@ costs a third of one that runs.
 The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
 its own stack. In firmware that future is part of an embassy task, which is in static memory.
 
+## Discovery roles
+
+Two roles of `ww_chorus_api` serve discovery (CBUS-2): every node serves `BusNode` (`ww_global` id 56), and the host
+or one node serves `Allocator` (id 57). A node serves them itself, without generated dispatch, through
+`ww_chorus::discovery::NodeDiscovery`, which the server takes with `with_discovery`.
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:roles"
+```
+
+A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
+[Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
+host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
+
 ## What comes next
 
-A client that sends these requests and collects the replies is not generated yet (CBUS-4). Discovery of the nodes on a
-bus (CBUS-2) and a shared clock for `At` (CBUS-5) are planned too.
+A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for `At`
+(CBUS-5) is planned too.
 
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

@@ -14,6 +14,8 @@ use ww_device::can::{CanRxFrame, CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
+mod discovery;
+
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
 
@@ -543,4 +545,50 @@ async fn can_fd_on_a_classic_interface_is_refused() {
         panic!("a classic interface");
     };
     assert!(e.to_string().contains("classic frames only"), "{e}");
+}
+
+/// Data1 messages reach a [ChorusPort] from anonymous sources to the allocator, split across frames; the port sends
+/// to every node from the host's id.
+#[tokio::test(start_paused = true)]
+async fn a_chorus_port_hears_anonymous_nodes_and_sends_to_all() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let (host, _) = attach_host("chorus", &bus);
+            let mut port = host.chorus();
+            let node = bus.attach(NodeConfig::default());
+
+            let anonymous = AnonymousId::from_bits(5);
+            let mut transmitter = CanTransmitter::<CanFraming>::anonymous(anonymous);
+            let message: Vec<u8> = (0..20).collect();
+            let frames = TxFramer::new(CanFormat::Classic)
+                .frames(Kind::Data1 as u8, &message)
+                .unwrap();
+            assert!(frames.len() > 1, "a split message");
+            for (head, frame) in frames {
+                let id = transmitter.next_id(ALLOCATOR, head, Priority::NORMAL);
+                let frame = Frame::classic(Id::extended(id.to_raw()).unwrap(), frame.data());
+                node.send(frame.unwrap()).await.unwrap();
+            }
+            let got = port.recv().await.unwrap();
+            assert_eq!(
+                got,
+                BusMessage {
+                    source: SourceId::Anonymous(anonymous),
+                    destination: ALLOCATOR,
+                    priority: Priority::NORMAL,
+                    bytes: message.into(),
+                }
+            );
+
+            port.send(ALL, Priority::NORMAL, &[1, 2, 3]).await.unwrap();
+            let frame = node.recv().await.frame;
+            let id = CanId::from_raw(frame.id().raw()).unwrap();
+            assert_eq!(
+                (id.source, id.destination, id.head.channel),
+                (DEFAULT_HOST_NODE.get(), ALL, Kind::Data1 as u8)
+            );
+            assert_eq!(frame.data(), [1, 2, 3]);
+        })
+        .await
 }

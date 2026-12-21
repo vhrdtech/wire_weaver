@@ -1,0 +1,341 @@
+//! Chorus's own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.
+//!
+//! - [Heartbeat]: what every node sends once a second, in one classic CAN frame.
+//! - [BusNode]: the role every node serves. Its [NodeInfo] answers a roll call; [BusNode::set_node_id] and
+//!   [BusNode::set_bit_rate] configure one node by its [UniqueId], also a node that has no node id yet.
+//! - [Allocator]: the role that hands out node ids to nodes without one (plug-and-play), served by the host or by one
+//!   node.
+//!
+//! The roles have ids in the `ww_global` ledger, as every Chorus role does: a request names them by id.
+#![cfg_attr(not(feature = "std"), no_std)]
+#![doc = include_str!("../README.md")]
+
+use ww_api::prelude::*;
+use ww_api::shrink_wrap::un::U24;
+use ww_si::prefix::One;
+use ww_si::units::{BitPerSecond, Second};
+use ww_si::{Fixed, Index};
+use ww_version::{ApiHash, Version, WireVersion};
+#[cfg(feature = "std")]
+use ww_version::{ApiHashOwned, VersionOwned};
+
+/// Units of this crate.
+pub mod units {
+    ww_si::unit! {
+        /// A member of a group of nodes: `Index<Member, u8>` is its rank.
+        pub struct Member = "member" (long "member"), base;
+    }
+}
+
+/// A node's own 128-bit id: the MCU's unique id hashed with the product id, the same on every boot. Nodes are
+/// configured by it before they have a node id ([BusNode::set_node_id]).
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct UniqueId(pub [u8; 16]);
+
+impl UniqueId {
+    /// Its 16-bit hash, the one [Heartbeat] carries: FNV-1a over the 16 bytes, folded to 16 bits.
+    pub const fn hash(&self) -> UidHash {
+        let mut hash: u32 = 0x811c_9dc5;
+        let mut i = 0;
+        while i < self.0.len() {
+            hash ^= self.0[i] as u32;
+            hash = hash.wrapping_mul(0x0100_0193);
+            i += 1;
+        }
+        UidHash(((hash >> 16) ^ (hash & 0xffff)) as u16)
+    }
+}
+
+/// A [UniqueId]'s hash ([UniqueId::hash]). Two nodes that claim one node id tell each other apart by it: the lower
+/// hash keeps the id.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct UidHash(pub u16);
+
+/// The first 16 bits of a node's API hash (its no-docs hash, `ApiHashPair::no_docs`): a host whose cache knows the
+/// node's API by these bits needs no introspection; a change of them tells it to read [NodeInfo] again.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct ApiHashBits(pub u16);
+
+impl ApiHashBits {
+    /// The first two bytes of `hash`, little-endian; missing bytes are 0.
+    pub fn of(hash: &[u8]) -> ApiHashBits {
+        let byte = |i: usize| hash.get(i).copied().unwrap_or(0);
+        ApiHashBits(u16::from_le_bytes([byte(0), byte(1)]))
+    }
+}
+
+/// A node's id on a bus: 1..=63 on CAN, one type for every medium, narrowed by each (8 bits on RS-485, 16 over
+/// UDP).
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct NodeId(pub UNib32);
+
+/// A group of the bus API, by its position in the bus API's list of groups. On CAN, group `g` is the destination
+/// address `0x60 + g`.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct GroupId(pub u8);
+
+/// A member's place in its group, from 0: `WriteEach` holds the value of rank `r` at `r × size`.
+pub type Rank = Index<units::Member, u8>;
+
+/// Time since a node started, in whole seconds, wrapping after 2^24 s (194 days). A host that hears a node every
+/// second unwraps it; a drop far from the wrap point is a reboot.
+pub type Uptime = Fixed<Second, One, U24>;
+
+/// How a node is doing, as Cyphal's heartbeat says it.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    ww_repr = u2,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub enum Health {
+    /// Works normally.
+    Nominal = 0,
+    /// Works, with a minor problem.
+    Advisory = 1,
+    /// Works with reduced performance, or may fail soon.
+    Caution = 2,
+    /// Does not work as it should.
+    Warning = 3,
+}
+
+/// What a node is doing, as Cyphal's heartbeat says it.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    ww_repr = u2,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub enum Mode {
+    /// Runs its application.
+    Operational = 0,
+    /// Starts up, or is waiting for a node id.
+    Initialization = 1,
+    /// Is being configured or calibrated.
+    Maintenance = 2,
+    /// Is updating its firmware.
+    Update = 3,
+}
+
+/// What every node sends once a second to every node, in one classic CAN frame with the Chorus kind before it
+/// (64 bits): it is on the bus, since when, how it is doing, which board it is and which API it serves. A node
+/// that misses 3 heartbeats is offline.
+///
+/// The field widths are set here alone, so that the frame stays one classic CAN frame.
+// --8<-- [start:heartbeat]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    derive(Copy, Clone, Debug, PartialEq, Eq),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct Heartbeat {
+    /// Time since the node started.
+    pub uptime: Uptime,
+    /// How the node is doing.
+    pub health: Health,
+    /// What the node is doing.
+    pub mode: Mode,
+    /// The hash of the node's unique id: two nodes that send with one node id compare it.
+    pub uid_hash: UidHash,
+    /// The first 16 bits of the node's API hash.
+    pub api_hash: ApiHashBits,
+}
+// --8<-- [end:heartbeat]
+
+/// A node's member place in one group.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct Membership {
+    /// The group.
+    pub group: GroupId,
+    /// The node's rank in it.
+    pub rank: Rank,
+}
+
+/// What a node tells about itself when asked by a roll call ([BusNode::info]): enough for a host to tell boards
+/// apart, to find the node's API in its cache and to know its groups.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct NodeInfo<'i> {
+    /// The node's own id.
+    pub unique_id: UniqueId,
+    /// The node's full API hash without doc strings (`ApiHashPair::no_docs`).
+    pub api_hash: ApiHash<'i>,
+    /// The wire version of the bus API the node was built for.
+    pub bus_wire: WireVersion,
+    /// The node's firmware version.
+    pub firmware: Version<'i>,
+    /// The groups the node is a member of, with its rank in each.
+    pub groups: RefVec<'i, Membership>,
+}
+
+/// One bit rate of a bus, in bits per second.
+pub type BitRate = Fixed<BitPerSecond, One, u32>;
+
+/// The bit rates a node uses on its bus.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Copy, Clone, Debug, PartialEq, Eq),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct BusBitRates {
+    /// The arbitration bit rate, the only one of classic CAN.
+    pub nominal: BitRate,
+    /// The data phase bit rate of CAN FD frames with bit rate switch; none on classic CAN.
+    pub data: Option<BitRate>,
+}
+
+// --8<-- [start:roles]
+/// The role every node of a Chorus bus serves: its node info, and its configuration by unique id.
+///
+/// [BusNode::set_node_id] and [BusNode::set_bit_rate] are sent to All and name the node by its [UniqueId]: a node
+/// that has no node id yet, or one at the wrong bit rate alone with a host on a bench, takes them too. Every other
+/// node ignores them.
+#[ww_trait]
+#[effect(edit)]
+pub trait BusNode {
+    /// What the node tells about itself, read by a roll call to All.
+    property!(ro info: NodeInfo<'i>);
+
+    /// The node with `unique_id` takes the node id `node` and keeps it over reboots. The allocator sends it in
+    /// answer to [Allocator::allocate]; a host sends it to re-address a node. Sessions to the node's old id end.
+    #[effect(edit, persist, reset)]
+    fn set_node_id(unique_id: UniqueId, node: NodeId);
+
+    /// The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this
+    /// message on.
+    #[effect(edit, persist, reset)]
+    fn set_bit_rate(unique_id: UniqueId, rates: BusBitRates);
+
+    /// Every node that runs it takes the bit rates `rates` and keeps them over reboots. It is sent to All inside a
+    /// timed request, so that the whole bus switches at one shared time: each node answers when it queued it, and
+    /// a host switches only once every node of its roster did.
+    #[effect(edit, persist, reset)]
+    fn switch_bit_rate(rates: BusBitRates);
+}
+
+/// The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.
+///
+/// It keeps a table from unique id to node id, so a board gets the same node id each time it asks.
+#[ww_trait]
+#[effect(edit)]
+pub trait Allocator {
+    /// A node without a node id asks for one, from an anonymous source address to the allocator address, with no
+    /// reply. The allocator answers with [BusNode::set_node_id] to All. `preferred` is the id the node had last,
+    /// if it knows one.
+    fn allocate(unique_id: UniqueId, preferred: Option<NodeId>);
+}
+// --8<-- [end:roles]
+
+/// The arguments of the roles' methods as a request's `args` holds them, the same struct `ww_codegen!` generates
+/// for each method: a node serves the roles itself, without generated dispatch, and the allocator builds its
+/// answer from them. `tests/it/roles.rs` of `ww_chorus` checks them against the generated server.
+pub mod args {
+    use super::*;
+
+    /// The items of [BusNode] by resource index, as a request's path names them (a raw protocol field).
+    pub mod bus_node {
+        /// [BusNode::info](super::super::BusNode::info).
+        pub const INFO: u32 = 0;
+        /// [BusNode::set_node_id](super::super::BusNode::set_node_id).
+        pub const SET_NODE_ID: u32 = 1;
+        /// [BusNode::set_bit_rate](super::super::BusNode::set_bit_rate).
+        pub const SET_BIT_RATE: u32 = 2;
+        /// [BusNode::switch_bit_rate](super::super::BusNode::switch_bit_rate).
+        pub const SWITCH_BIT_RATE: u32 = 3;
+    }
+
+    /// The items of [Allocator] by resource index (a raw protocol field).
+    pub mod allocator {
+        /// [Allocator::allocate](super::super::Allocator::allocate).
+        pub const ALLOCATE: u32 = 0;
+    }
+
+    /// [BusNode::set_node_id]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct SetNodeIdArgs {
+        pub unique_id: UniqueId,
+        pub node: NodeId,
+    }
+
+    /// [BusNode::set_bit_rate]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct SetBitRateArgs {
+        pub unique_id: UniqueId,
+        pub rates: BusBitRates,
+    }
+
+    /// [BusNode::switch_bit_rate]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct SwitchBitRateArgs {
+        pub rates: BusBitRates,
+    }
+
+    /// [Allocator::allocate]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct AllocateArgs {
+        pub unique_id: UniqueId,
+        pub preferred: Option<NodeId>,
+    }
+}

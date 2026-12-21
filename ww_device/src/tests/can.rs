@@ -19,7 +19,7 @@ use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx};
 use crate::transport::{
     FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
 };
-use ww_link::can::{CanNodeId, CanStats};
+use ww_link::can::{AnonymousId, CanNodeId, CanStats, SourceId};
 
 type Bus = Rc<RefCell<VecDeque<(FrameMeta<CanHeadBits>, Vec<u8>)>>>;
 
@@ -206,8 +206,12 @@ fn node(id: u8) -> CanNodeId {
     CanNodeId::new(id).unwrap()
 }
 
+fn sender(id: u8) -> SourceId {
+    node(id).into()
+}
+
 /// Every message `rx` reassembles until the wire is empty: (session, kind, bytes).
-fn drain(rx: &mut impl MessageRx<Key = CanNodeId>) -> Vec<(CanNodeId, u8, Vec<u8>)> {
+fn drain(rx: &mut impl MessageRx<Key = SourceId>) -> Vec<(SourceId, u8, Vec<u8>)> {
     let mut got = vec![];
     while block(rx.wait_message()).is_ok() {
         let (from, kind, message) = rx.message().unwrap();
@@ -225,7 +229,7 @@ fn send_from(wire: &Wire, from: u8, messages: &[(Priority, usize)]) {
     };
     let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
     let mut sink = CanSink::<_, CanFraming>::new(driver, node(from));
-    sink.switch_to(node(5));
+    sink.switch_to(sender(5));
     let mut tx = FramedTx::new(sink, &mut frame_buf);
     for &(priority, len) in messages {
         let message: Vec<u8> = (0..len as u8).collect();
@@ -261,8 +265,8 @@ fn hosts_are_sessions_and_their_frames_interleave() {
     assert_eq!(
         got,
         [
-            (node(0x3F), 0, (0..20).collect()),
-            (node(0x10), 0, (0..15).collect()),
+            (sender(0x3F), 0, (0..20).collect()),
+            (sender(0x10), 0, (0..15).collect()),
         ]
     );
     assert_eq!(rx.source_mut().stats(), CanStats::default());
@@ -297,8 +301,8 @@ fn a_repeated_frame_is_dropped() {
     assert_eq!(
         drain(&mut rx),
         [
-            (node(0x3F), 0, (0..20).collect()),
-            (node(0x3F), 0, (0..3).collect())
+            (sender(0x3F), 0, (0..20).collect()),
+            (sender(0x3F), 0, (0..3).collect())
         ]
     );
     assert_eq!(rx.source_mut().stats().duplicates, 1);
@@ -317,7 +321,7 @@ fn a_lost_frame_drops_its_message_only() {
     let mut buf = [0u8; 3 * 32 + CLASSIC_FRAME_LEN];
     let (driver, mut rx) = node_rx(&wire, &mut buf);
     *driver.overflows.borrow_mut() = 1;
-    assert_eq!(drain(&mut rx), [(node(0x3F), 0, (0..20).collect())]);
+    assert_eq!(drain(&mut rx), [(sender(0x3F), 0, (0..20).collect())]);
     assert_eq!(rx.slot_stats().aborted, 1);
     let stats = rx.source_mut().stats();
     assert_eq!((stats.rx_lost, stats.gaps), (1, 1));
@@ -346,8 +350,8 @@ fn frames_of_others_are_dropped() {
     assert_eq!(
         drain(&mut rx),
         [
-            (node(0x3F), 0, (0..3).collect()),
-            (node(0x3F), 0, (0..4).collect())
+            (sender(0x3F), 0, (0..3).collect()),
+            (sender(0x3F), 0, (0..4).collect())
         ]
     );
     let stats = rx.source_mut().stats();
@@ -369,7 +373,7 @@ fn send_fd_from(wire: &Wire, from: u8, messages: &[(Priority, u8, usize)]) {
     };
     let mut frame_buf = [0u8; FD_FRAME_LEN];
     let mut sink = CanSink::<_, CanFdFraming>::new(driver, node(from));
-    sink.switch_to(node(5));
+    sink.switch_to(sender(5));
     let mut tx = FramedTx::new(sink, &mut frame_buf);
     for &(priority, kind, len) in messages {
         let message: Vec<u8> = (0..len as u8).collect();
@@ -422,9 +426,9 @@ fn can_fd_frames_are_packed_and_padded_to_their_dlc() {
     assert_eq!(
         drain(&mut rx),
         [
-            (node(0x3F), 0, (0..3).collect()),
-            (node(0x3F), 1, (0..4).collect()),
-            (node(0x3F), 2, vec![]),
+            (sender(0x3F), 0, (0..3).collect()),
+            (sender(0x3F), 1, (0..4).collect()),
+            (sender(0x3F), 2, vec![]),
         ]
     );
     assert_eq!(rx.source_mut().stats(), CanStats::default());
@@ -459,9 +463,9 @@ fn split_can_fd_messages_of_two_hosts_interleave() {
     assert_eq!(
         got,
         [
-            (node(0x3F), 0, (0..5).collect()),
-            (node(0x10), 0, (0..100).collect()),
-            (node(0x3F), 0, (0..150).collect()),
+            (sender(0x3F), 0, (0..5).collect()),
+            (sender(0x10), 0, (0..100).collect()),
+            (sender(0x3F), 0, (0..150).collect()),
         ]
     );
     assert_eq!(rx.source_mut().stats(), CanStats::default());
@@ -474,7 +478,7 @@ fn a_can_fd_node_drops_classic_frames() {
     send_fd_from(&wire, 0x3F, &[(Priority::NORMAL, 0, 4)]);
     let mut buf = [0u8; 3 * 160 + FD_FRAME_LEN];
     let mut rx = fd_node_rx(&wire, &mut buf);
-    assert_eq!(drain(&mut rx), [(node(0x3F), 0, (0..4).collect())]);
+    assert_eq!(drain(&mut rx), [(sender(0x3F), 0, (0..4).collect())]);
     assert_eq!(
         rx.source_mut().stats(),
         CanStats {
@@ -482,4 +486,60 @@ fn a_can_fd_node_drops_classic_frames() {
             ..CanStats::default()
         }
     );
+}
+
+#[test]
+fn a_node_without_an_id_sends_anonymously_until_it_gets_one() {
+    let wire = Wire::default();
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let pseudo = AnonymousId::new(0x65).unwrap();
+    let mut sink = CanSink::<_, CanFraming>::anonymous(driver, pseudo);
+    assert_eq!(sink.source(), SourceId::Anonymous(pseudo));
+    block(sink.write_packet(&[1])).unwrap();
+    sink.set_source(sender(7));
+    block(sink.write_packet(&[2])).unwrap();
+    let sources: Vec<(u8, u8)> = wire
+        .borrow()
+        .iter()
+        .map(|(id, ..)| {
+            let id = CanId::from_raw(*id).expect("a CBUS identifier");
+            (id.source, id.destination)
+        })
+        .collect();
+    assert_eq!(sources, [(0x65, ALL), (7, ALL)]);
+}
+
+#[test]
+fn a_source_without_an_id_keeps_frames_to_every_node_only() {
+    let wire = Wire::default();
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let mut host = CanSink::<_, CanFraming>::new(driver, node(0x3F));
+    let mut frame_to = |to: u8| {
+        host.switch_to(SourceId::new(to).unwrap());
+        block(host.write_packet(&[to])).unwrap();
+    };
+    frame_to(7);
+    frame_to(ALL);
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    let mut source = CanSource::<_, 64, 3, CanFraming>::unaddressed(driver);
+    assert_eq!(source.own(), None);
+    let mut buf = [0u8; CLASSIC_FRAME_LEN];
+    let (len, from) = block(source.read_packet(&mut buf)).unwrap();
+    assert_eq!((&buf[..len], from.source), (&[ALL][..], sender(0x3F)));
+    assert_eq!(source.stats().not_for_us, 1);
+
+    source.set_own(Some(node(7)));
+    assert_eq!(source.own(), Some(node(7)));
+    frame_to(7);
+    let (len, _) = block(source.read_packet(&mut buf)).unwrap();
+    assert_eq!(&buf[..len], &[7]);
 }

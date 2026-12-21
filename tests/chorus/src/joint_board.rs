@@ -32,6 +32,7 @@ pub mod api_impl {
         chorus_node_api :: joint_board :: JointBoard for super::JointBoard,
         server = true, no_alloc = true, use_async = true,
         method_model = "joint.freeze=deferred, _=immediate",
+        introspect = "no_docs",
         chorus = chorus_bus_api::Robot,
     );
 }

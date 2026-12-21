@@ -1,0 +1,34 @@
+[package]
+name = "can_cli"
+version = "0.1.0"
+description = "The ww binary on a CAN bus, end to end: a joint board behind an in-process wire, opened by a registered interface (TEST-48)"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chorus.workspace = true
+chorus_node_api.workspace = true
+inventory.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_cli.workspace = true
+wire_weaver_client = { workspace = true, features = ["can"] }
+ww_chorus = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["chorus", "std"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+ww_si.workspace = true
+ww_tap.workspace = true
+ww_version.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[lints]
+workspace = true

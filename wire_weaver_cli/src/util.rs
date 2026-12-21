@@ -23,7 +23,7 @@ impl StopSignal {
     pub fn install() -> Self {
         let (tx, rx) = watch::channel(false);
         let tx = Arc::new(tx);
-        let signals = Signals::register();
+        let mut signals = Signals::register();
         let on_signal = tx.clone();
         tokio::spawn(async move {
             signals.wait().await;
@@ -52,6 +52,44 @@ impl StopSignal {
     }
 }
 
+/// The exit code of a program stopped by a signal before its command ended: 128 + SIGINT, as a shell reports it.
+pub(crate) const EXIT_STOPPED: i32 = 130;
+/// How long a command asked to stop gets to end itself (a live view's own [StopSignal]) before the program drops it.
+pub(crate) const STOP_GRACE: Duration = Duration::from_secs(2);
+
+/// The program's own stop, beside a command's [StopSignal]: the first Ctrl-C or SIGTERM asks the command to end, the
+/// second ends the process at once, also while a command blocks a thread.
+pub(crate) struct ProcessStop(watch::Receiver<bool>);
+
+impl ProcessStop {
+    /// Must be called inside a multi-thread tokio runtime: the second signal is heard while the command runs.
+    pub(crate) fn install(program: &'static str) -> Self {
+        let (tx, rx) = watch::channel(false);
+        let mut signals = Signals::register();
+        tokio::spawn(async move {
+            signals.wait().await;
+            eprintln!(
+                "{program}: stopping (Ctrl-C again stops at once, leaving CAN buses as they are)"
+            );
+            _ = tx.send(true);
+            signals.wait().await;
+            eprintln!("{program}: stopped at once");
+            std::process::exit(EXIT_STOPPED);
+        });
+        ProcessStop(rx)
+    }
+
+    /// Runs `work` to its end, or, once a stop was asked for, for [STOP_GRACE] more: `None` when it didn't end.
+    pub(crate) async fn until_stopped<T>(&mut self, work: impl Future<Output = T>) -> Option<T> {
+        let mut work = std::pin::pin!(work);
+        tokio::select! {
+            done = &mut work => return Some(done),
+            _ = self.0.wait_for(|stopped| *stopped) => {}
+        }
+        tokio::time::timeout(STOP_GRACE, work).await.ok()
+    }
+}
+
 #[cfg(unix)]
 struct Signals {
     interrupt: Option<tokio::signal::unix::Signal>,
@@ -68,7 +106,7 @@ impl Signals {
         }
     }
 
-    async fn wait(mut self) {
+    async fn wait(&mut self) {
         async fn one(s: &mut Option<tokio::signal::unix::Signal>) {
             match s {
                 Some(s) => _ = s.recv().await,
@@ -91,7 +129,7 @@ impl Signals {
         Signals
     }
 
-    async fn wait(self) {
+    async fn wait(&mut self) {
         _ = tokio::signal::ctrl_c().await;
     }
 }

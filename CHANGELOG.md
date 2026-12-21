@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww` closes a CAN bus also when dropped or stopped by Ctrl-C (TEST-48). See `wire_weaver_client`, `wire_weaver_cli`.
 - `ww hub status` shows a CAN node's product and serial. See `ww_hub`, `wire_weaver_cli`.
 - `ww list --can BUS` lists the nodes of a CAN bus, passively unless `--roll-call`. See `wire_weaver_cli`.
 - `ww` commands select a CAN node with `--can BUS:NODE`. See `ww_plugin`, `wire_weaver_cli`.

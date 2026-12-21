@@ -54,6 +54,7 @@
 
 ### Fixes
 
+- A `CanBus` dropped unclosed closes its interface; `can::close_all` awaits those closes (TEST-48).
 - A `hub_device` tunnel asks a direct holder to hand over, as `connect()` does; a hub's busy answer names the holder.
 - Resent hellos and their answers log at debug level; one warning names a device a second late (CLT-106).
 - `connect()`, reconnects, `MountSlot::view_for` and global trait paths read snapshots on the blocking pool, not the runtime's threads (CLT-104).

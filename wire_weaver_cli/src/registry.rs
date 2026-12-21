@@ -478,29 +478,39 @@ pub(crate) async fn run() -> Result<()> {
         Connection::Device(device_use) => Some(device_use),
         _ => None,
     };
-    let mut device = match (device_use, &selection) {
-        (Some(device_use), Some(selection)) if !device_use.on_demand => {
-            Some(connect_device(selection, device_use, &meta).await?)
-        }
-        _ => None,
+    // Ctrl-C or SIGTERM: the command gets a moment to end itself, then is dropped; the CAN buses close either way
+    let mut stop = crate::util::ProcessStop::install(program().name);
+    let work = async {
+        let mut device = match (device_use, &selection) {
+            (Some(device_use), Some(selection)) if !device_use.on_demand => {
+                Some(connect_device(selection, device_use, &meta).await?)
+            }
+            _ => None,
+        };
+        let run = Run {
+            matches: sub,
+            selection: selection.as_ref(),
+            no_config: matches.get_flag("no_config"),
+            device: &mut device,
+            meta: &meta,
+            program: program(),
+            device_use,
+        };
+        let ran = (def.run)(run).await;
+        let disconnected = match (&ran, device) {
+            (Ok(ran), Some(device)) if ran.disconnect => device.disconnect().asynch().await,
+            _ => Ok(()),
+        };
+        anyhow::Ok((ran, disconnected))
     };
-
-    let run = Run {
-        matches: sub,
-        selection: selection.as_ref(),
-        no_config: matches.get_flag("no_config"),
-        device: &mut device,
-        meta: &meta,
-        program: program(),
-        device_use,
-    };
-    let ran = (def.run)(run).await;
-    let disconnected = match (&ran, device) {
-        (Ok(ran), Some(device)) if ran.disconnect => device.disconnect().asynch().await,
-        _ => Ok(()),
-    };
+    let outcome = stop.until_stopped(work).await;
     // the CAN interfaces the command opened put their controllers back before the program ends
     let closed = wire_weaver_client::can::close_all().await;
+    let Some(outcome) = outcome else {
+        closed.context("closing the CAN buses")?;
+        std::process::exit(crate::util::EXIT_STOPPED);
+    };
+    let (ran, disconnected) = outcome?;
     let ran = ran?;
     disconnected?;
     closed.context("closing the CAN buses")?;

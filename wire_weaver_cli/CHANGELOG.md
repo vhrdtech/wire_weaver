@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- Ctrl-C stops a command, closes its CAN buses and exits 130; a second Ctrl-C exits at once (TEST-48).
 - `ww` closes the CAN buses a command opened, so a `ww_can` channel gets its configuration back (TR-40).
 - `ww hub who` keys a USB device without a serial number by its port (`usb:<vid>:<pid>@<bus>-<ports>`), so two such boards show apart (STD-139).
 

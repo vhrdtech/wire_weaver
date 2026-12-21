@@ -615,6 +615,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "can_cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chorus",
+ "chorus_node_api",
+ "inventory",
+ "rustix",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "ww_chorus",
+ "ww_client_server",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+ "ww_si",
+ "ww_tap",
+ "ww_version",
+]
+
+[[package]]
 name = "capture"
 version = "0.1.0"
 dependencies = [

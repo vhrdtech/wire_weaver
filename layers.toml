@@ -72,6 +72,7 @@ book_examples = { layer = "runtime" }
 book_outputs = { layer = "runtime" }
 book_protocol = { layer = "runtime" }
 bounded_api = { layer = "runtime", no_std = true }
+can_cli = { layer = "runtime" }
 calloop_server = { layer = "runtime" }
 cfg_variants = { layer = "runtime" }
 cfg_variants_api = { layer = "runtime", no_std = true }

@@ -30,13 +30,13 @@
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::bail;
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::AbortHandle;
-use tracing::{debug, trace};
+use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
 use ww_framer::prefix::FrameReport;
@@ -317,6 +317,64 @@ impl Drop for Shared {
         for task in &self.tasks {
             task.abort();
         }
+        if self.closed.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        // the last handle went without a close: the interface is put back all the same, in a task [close_all] awaits
+        self.routes.close("the bus was dropped".to_owned());
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            UNCLOSED.fetch_sub(1, Ordering::AcqRel);
+            warn!(
+                "CAN bus {}: dropped outside of a tokio runtime, its interface is not closed",
+                self.name
+            );
+            return;
+        };
+        let control = self.control.clone();
+        let task = runtime.spawn(async move { control.close().await });
+        CLOSING
+            .lock()
+            .expect("not poisoned")
+            .push((self.name.clone(), task));
+        // after the push: [close_all] that saw this bus gone waits for the count, then finds its close
+        UNCLOSED.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// Buses attached whose close neither ran ([CanBus::close]) nor is in [CLOSING]: one whose last handle is being dropped
+/// on another thread counts until its close is queued, so [close_all] doesn't miss it.
+static UNCLOSED: AtomicUsize = AtomicUsize::new(0);
+
+// spirit-level: allow(static-interior-mutability) K: closes started by drops, which no handle can reach; the lock covers a push or a take, no I/O and no await
+/// The closes of buses whose last handle was dropped without [CanBus::close], by bus name: [close_all] awaits them, and
+/// opening that name again waits for its close first.
+static CLOSING: Mutex<Vec<(String, tokio::task::JoinHandle<std::io::Result<()>>)>> =
+    Mutex::new(Vec::new());
+
+/// Awaits the closes started by drops of the buses `name` picks, logging a failed one; the first failure is returned.
+async fn await_closing(name: impl Fn(&str) -> bool) -> std::io::Result<()> {
+    let mut result = Ok(());
+    loop {
+        let closing: Vec<_> = {
+            let mut all = CLOSING.lock().expect("not poisoned");
+            let (picked, kept) = std::mem::take(&mut *all)
+                .into_iter()
+                .partition(|(bus, _)| name(bus));
+            *all = kept;
+            picked
+        };
+        if closing.is_empty() {
+            return result;
+        }
+        for (bus, task) in closing {
+            let closed = task.await.unwrap_or_else(|e| Err(std::io::Error::other(e)));
+            if let Err(e) = closed {
+                warn!("CAN bus {bus}: {e}");
+                if result.is_ok() {
+                    result = Err(e);
+                }
+            }
+        }
     }
 }
 
@@ -481,6 +539,7 @@ impl CanBus {
             closed: AtomicBool::new(false),
         });
         buses.insert(name, Arc::downgrade(&shared));
+        UNCLOSED.fetch_add(1, Ordering::AcqRel);
         Ok(CanBus { shared })
     }
 
@@ -547,7 +606,7 @@ impl CanBus {
     /// Closes the bus for every holder of it, then awaits the interface's [CanInterface::close], which puts the
     /// controller back as it found it. The bus's tasks stop, connections to its nodes end, and its name is free for
     /// another [CanBus::attach]. A program closes its buses before it ends ([close_all]): dropping the last holder
-    /// only stops the tasks. Closing again does nothing.
+    /// starts the same close in a task, which [close_all] awaits. Closing again does nothing.
     ///
     /// # Errors
     ///
@@ -556,6 +615,7 @@ impl CanBus {
         if self.shared.closed.swap(true, Ordering::AcqRel) {
             return Ok(());
         }
+        UNCLOSED.fetch_sub(1, Ordering::AcqRel);
         self.shared.routes.close("closed by the host".to_owned());
         for task in &self.shared.tasks {
             task.abort();
@@ -843,31 +903,41 @@ fn start_node(
     })
 }
 
-/// Closes every bus attached in this process ([CanBus::close]): what a program awaits before it ends, so each
-/// interface puts its controller back.
+/// Closes every bus attached in this process ([CanBus::close]) and awaits the closes of those dropped without one:
+/// what a program awaits before it ends, so each interface puts its controller back.
 ///
 /// # Errors
 ///
 /// The first interface that failed to put its controller back; the others are closed all the same.
 pub async fn close_all() -> std::io::Result<()> {
-    let buses: Vec<CanBus> = {
-        let buses = BUSES.lock().expect("not poisoned");
-        buses
-            .values()
-            .filter_map(Weak::upgrade)
-            .map(|shared| CanBus { shared })
-            .collect()
-    };
     let mut result = Ok(());
-    for bus in buses {
-        if let Err(e) = bus.close().await {
-            tracing::warn!("CAN bus {}: {e}", bus.name());
-            if result.is_ok() {
-                result = Err(e);
+    loop {
+        let buses: Vec<CanBus> = {
+            let buses = BUSES.lock().expect("not poisoned");
+            buses
+                .values()
+                .filter_map(Weak::upgrade)
+                .map(|shared| CanBus { shared })
+                .collect()
+        };
+        for bus in buses {
+            if let Err(e) = bus.close().await {
+                tracing::warn!("CAN bus {}: {e}", bus.name());
+                if result.is_ok() {
+                    result = Err(e);
+                }
             }
         }
+        let dropped = await_closing(|_| true).await;
+        if result.is_ok() {
+            result = dropped;
+        }
+        if UNCLOSED.load(Ordering::Acquire) == 0 {
+            return result;
+        }
+        // a bus's last handle is being dropped on another thread: its close is queued in a moment
+        tokio::task::yield_now().await;
     }
-    result
 }
 
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).
@@ -878,6 +948,10 @@ const GS_USB_PREFIX: &str = "gs_usb";
 async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
+    }
+    // a bus of this name dropped a moment ago puts its interface back before it is opened again
+    if let Err(e) = await_closing(|bus| bus == name).await {
+        debug!("CAN bus {name}: closing its last opening failed: {e}");
     }
     let opened = match opener(name)? {
         Some(opener) => opener.open(name).await,

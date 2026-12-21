@@ -564,6 +564,22 @@ async fn closing_a_bus_closes_its_interface_once() {
     assert!(CanBus::find("sim:close").is_none());
 }
 
+/// A bus whose last handle goes without a close puts its interface back all the same, and `close_all` awaits it: a
+/// command's connection ends before the program closes its buses (TEST-48).
+#[tokio::test(start_paused = true)]
+async fn dropping_a_bus_closes_its_interface() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface::new(sim.attach(NodeConfig::default()), false);
+    let closes = interface.closes.clone();
+    let host = CanBus::attach("sim:dropped", interface, CanBusConfig::new()).unwrap();
+    drop(host);
+    assert!(CanBus::find("sim:dropped").is_none(), "the name is free");
+    close_all().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1, "close_all awaited it");
+    close_all().await.unwrap();
+    assert_eq!(closes.load(Ordering::Relaxed), 1, "closed once");
+}
+
 #[tokio::test(start_paused = true)]
 async fn can_fd_on_a_classic_interface_is_refused() {
     let bus = Bus::new(BusConfig::classic(BitRate::M1));

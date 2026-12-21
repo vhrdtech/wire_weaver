@@ -261,6 +261,7 @@ bounded_api = { version = "0.1.0", path = "./tests/bounded_api" }
 capture_api = { version = "0.1.0", path = "./examples/capture_api" }
 cfg_variants_api = { version = "0.1.0", path = "./tests/cfg_variants_api" }
 cfg_variants_narrow_api = { version = "0.1.0", path = "./tests/cfg_variants_narrow_api", default-features = false, features = ["std"] }
+chorus = { version = "0.1.0", path = "./tests/chorus" }
 chorus_bus_api = { version = "0.1.0", path = "./tests/chorus_bus_api", default-features = false }
 chorus_node_api = { version = "0.1.0", path = "./tests/chorus_node_api" }
 client_docs_api = { version = "0.1.0", path = "./tests/client_docs_api", default-features = false }

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Generated std client: `new`, `config`, `attachment`, level accessors get a doc (TEST-47). See `wire_weaver_core`.
 - `ww_chorus` checks its API against a snapshot on every commit (TEST-46). See `ww_chorus`.
 - Wasm module images are compared exactly only on `x86_64-unknown-linux-gnu`, their build host (TEST-45). See `ww_wasm`.
 - A device serves Chorus messages of a CAN bus and its link sessions alike (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.

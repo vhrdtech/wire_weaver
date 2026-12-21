@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- A generated client's `new()`, `config()`, `attachment()` and a level accessor get a doc; `disconnect()`'s was garbled (TEST-47).
+
 ### Changed
 
 - `convert_case` dependency raised 0.11 to 0.12, matching `egui_tabular`'s `tabular_derive`.

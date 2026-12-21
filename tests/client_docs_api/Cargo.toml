@@ -1,0 +1,22 @@
+[package]
+name = "client_docs_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Fixture for the generated std client's own doc comments (TEST-47): a root method and an undocumented nested level"
+
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+std = ["ww_api/std"]
+
+[dependencies]
+ww_api.workspace = true
+
+[lints]
+workspace = true

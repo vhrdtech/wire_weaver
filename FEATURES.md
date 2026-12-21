@@ -2900,6 +2900,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TEST-46 `ww_chorus` checks its API on every commit** — `ww_chorus` had no `tests/evolution.rs` calling
   `wire_weaver_evolution::Check`, so a wire break in it was caught only by running `ww api check` by hand.
   `ww_chorus/tests/it/evolution.rs`; see `docs/evolution/checking_every_commit.md`.
+- ✅ **TEST-47 Generated std client's own items get a doc** — `new`, `config` and a level accessor had no doc
+  comment, and `disconnect`'s was garbled, so `#![deny(missing_docs)]` failed in a consuming crate.
+  `wire_weaver_core/src/codegen/api_client.rs`; `tests/client_docs`.
 - ✅ **TEST-44 Evolution checker tests resolve without scanning `CARGO_HOME`** — `find_cargo_dirs` ran the unlocked
   scan of the whole of `CARGO_HOME` even after the workspace lock already found the crate at another version, and
   the evolution checker's own tests ran it for scratch crates no lock will ever pin. The scan now runs only when the

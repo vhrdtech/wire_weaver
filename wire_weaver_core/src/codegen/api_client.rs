@@ -388,6 +388,8 @@ fn client_structs_recursive(
     };
     let full = &gid_paths.0;
     let attachment = quote! {
+        /// This level's trait attachment point: its device, resource path and trait, for a driver written
+        /// against the trait alone (CLT-13).
         pub fn attachment(&self) -> wire_weaver_client::Attachment {
             let mut cmd = self.cmd.clone();
             cmd.set_base_path(#index_chain);
@@ -727,7 +729,17 @@ fn level_method(
             }
             let mod_name = util::mod_name(level, api_bundle);
             let client_struct_name = client_struct_name(&mod_name.to_string());
+            let docs: Vec<TokenStream> = if item.docs.is_empty() {
+                let doc = format!(
+                    " Sub-level `{}`: its own methods, properties and streams.",
+                    item.ident
+                );
+                vec![quote! { #[doc = #doc] }]
+            } else {
+                item.docs.iter().map(|s| quote! { #[doc = #s] }).collect()
+            };
             quote! {
+                #(#docs)*
                 pub fn #level_entry_fn_name(&self #maybe_index_arg) -> #mod_name::#client_struct_name<'_> {
                     #index_chain_push
                     #mod_name::#client_struct_name {
@@ -1601,10 +1613,13 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
         None => (quote! {}, quote! { None }),
     };
     quote! {
+        /// A connection to this API with its generated `ClientConfig`: pick a transport and connect
+        /// (`.connect(transport)` on the returned `PreparedConnection`).
         pub fn new() -> wire_weaver_client::PreparedConnection<Self> {
             wire_weaver_client::PreparedConnection::new(Self::generated_config())
         }
 
+        /// Like [`Self::new`], with `c` changing the generated `ClientConfig` before connecting.
         pub fn config<C: Fn(wire_weaver_client::ClientConfig) -> wire_weaver_client::ClientConfig>(c: C) -> wire_weaver_client::PreparedConnection<Self> {
             let config = c(Self::generated_config());
             wire_weaver_client::PreparedConnection::new(config)
@@ -1651,7 +1666,8 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
             }
         }
 
-        /// Disconnect from a device, call `.asynch().await`, `.blocking()` or other methods in the returned PreparedDisconnect`, `.blocking()` or other methods in the returned PreparedDisconnect.
+        /// Disconnect from a device: call `.asynch().await`, `.blocking()` or other methods on the returned
+        /// `PreparedDisconnect`.
         pub fn disconnect(&self) -> wire_weaver_client::PreparedDisconnect {
             self.cmd.disconnect()
         }
@@ -1685,7 +1701,17 @@ fn shared_accessor(
         api_bundle.root.trait_name,
         item.ident,
     );
+    let docs: Vec<TokenStream> = if item.docs.is_empty() {
+        let doc = format!(
+            " Sub-level `{}`: its own methods, properties and streams.",
+            item.ident
+        );
+        vec![quote! { #[doc = #doc] }]
+    } else {
+        item.docs.iter().map(|s| quote! { #[doc = #s] }).collect()
+    };
     Ok(quote! {
+        #(#docs)*
         pub fn #ident(&self #maybe_index_arg) -> #client<'_> {
             const _: () = assert!(<#client<'static>>::WW_SIGNATURE == #signature, #msg);
             #index_chain_push

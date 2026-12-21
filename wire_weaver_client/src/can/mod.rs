@@ -32,6 +32,8 @@ use ww_link::{CanFraming, FramingRxOwned, FramingTxOwned};
 pub use in_flight::InFlight;
 pub use ww_link::can::{CanNodeId, CanStats};
 
+#[cfg(feature = "gs_usb")]
+pub mod gs_usb;
 mod in_flight;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
@@ -137,6 +139,12 @@ impl CanFrame {
         let dlc = dlc.expect("the constructors only take lengths of the table");
         u8::try_from(dlc).expect("16 entries")
     }
+}
+
+/// The data length of `dlc`, None above 15.
+#[cfg(feature = "gs_usb")]
+fn dlc_len(dlc: u8) -> Option<u8> {
+    DLC_LENS.get(usize::from(dlc)).copied()
 }
 
 /// A CAN controller the host sends and receives through, shared by the bus's send and receive tasks.
@@ -479,6 +487,10 @@ pub(crate) fn try_connect(
         via_hub: false,
     })
 }
+
+/// What a gs_usb adapter's bus name starts with ([gs_usb]).
+#[cfg(feature = "gs_usb")]
+const GS_USB_PREFIX: &str = "gs_usb";
 
 /// The hub's key of `node` on the bus `name`.
 pub(crate) fn key(name: &str, node: CanNodeId) -> String {

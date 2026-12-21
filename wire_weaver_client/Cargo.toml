@@ -38,6 +38,8 @@ udp = ["tokio/net"]
 can = []
 # SocketCAN on Linux (a raw CAN socket through libc): a bus named after its interface, `can0` (TR-6)
 socketcan = ["can", "dep:libc", "tokio/net"]
+# candleLight and other gs_usb adapters over nusb: a bus named `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` (TR-6)
+gs_usb = ["can", "dep:nusb"]
 # RTT over JTAG/SWD (nusb names who holds a busy probe)
 rtt = ["dep:probe-rs", "dep:nusb"]
 # device running in the same process (simulators, tests)

@@ -2,10 +2,12 @@
 //! of the ones before. A controller with several transmit buffers sends what they hold by identifier, so more than one
 //! frame in flight keeps the bus order only where the controller or adapter sends from a FIFO.
 
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
 use std::io;
 use std::num::NonZeroU8;
 use std::time::Duration;
 
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
 use tokio::sync::Semaphore;
 
 /// How many frames a backend leaves on the controller before one is confirmed, and how long it waits for that.
@@ -56,12 +58,14 @@ impl InFlight {
     }
 }
 
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
 /// The places for frames in flight, taken by the send path and given back by the receive path.
 pub(crate) struct TxWindow {
     permits: Semaphore,
     config: InFlight,
 }
 
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
 impl TxWindow {
     pub(crate) fn new(config: InFlight) -> Self {
         TxWindow {
@@ -104,7 +108,10 @@ impl TxWindow {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(
+    test,
+    any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux"))
+))]
 mod tests {
     use super::*;
 

@@ -57,7 +57,7 @@ fn timed_request_reads_back() {
     };
     let at = ChorusMessage::At {
         seq: UNib32(1),
-        t: ww_si::Second::new(ww_si::Prefix::Milli, 2500u32),
+        t: ww_si::origins::UnixMicros::from_raw(2_500_000),
         inner: RefBox::new(&inner),
     };
     let bytes = to_bytes(&at);

@@ -88,7 +88,9 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`cfg_variants_api`](tests/cfg_variants_api) | runtime | An API with #[cfg] enum variants (DER-8); tests/cfg_variants_narrow_api has the firmware's narrower build |
 | [`cfg_variants_narrow_api`](tests/cfg_variants_narrow_api) | runtime | The firmware build of the #[cfg] enum variants API (DER-8): same source as cfg_variants_api, without wide/float |
 | [`checker_padding`](tests/checker_padding) | runtime | A field added into padding bits, as the evolution checker allows it, read back both ways from real bytes (book: Inside the checker). |
+| [`chorus`](tests/chorus) | runtime | Tests of the Chorus node runtime (CBUS-3): the generated table, and nodes on the simulated CAN bus |
 | [`chorus_bus_api`](tests/chorus_bus_api) | runtime | A bus API (CBUS-1): roles with ww_global ids, groups and sync points of a #[chorus_bus] root |
+| [`chorus_node_api`](tests/chorus_node_api) | runtime | Test APIs of tests/chorus: a joint and a torso board on the bus of chorus_bus_api (CBUS-3) |
 | [`common_detail`](tests/common_detail) | runtime | Tests typed common-error details (API-80) through a generated server and the generated client |
 | [`common_detail_api`](tests/common_detail_api) | runtime | A device's common-error detail type (API-80) and a mounted stand-in trait that refuses with it |
 | [`common_error`](tests/common_error) | runtime | Tests common errors (STD-16) through a generated server, the generated client and the dynamic client |

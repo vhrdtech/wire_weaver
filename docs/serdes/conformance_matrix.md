@@ -675,6 +675,7 @@ The frozen [[golden bytes]] guard (TEST-24) accepts these cases as deliberate br
 | `device_info.no_observe_samples` | EVO-25 / the bytes of a device from before the appended user_api_wire, read as None; encoding None now writes its flag |
 | `link_setup.wire_version` | EVO-84 / the bytes of a host from before the appended host_model_wire, read as None; encoding None now writes its flag |
 | `client_server.error.denied` | EVO-96 / the bytes of a server from before the appended reason, read as None; encoding None now writes its flag |
+| `chorus.at` | EVO-106 / the time of an At is a UnixMicros<u64>; as a ww_si::Second it named its prefix and number type |
 | `client_server.request.multi_read` | EVO-76 / the priority nibble is now priority: U3 and a reserved bit; NORMAL (2, reserved false) has the old NORMAL's bits, so the bytes stay |
 | `client_server.request.sink_write` | EVO-76 / the priority nibble is now priority: U3 and a reserved bit; NORMAL (2, reserved false) has the old NORMAL's bits, so the bytes stay |
 | `client_server.request.sideband_ack` | EVO-76 / the priority nibble is now priority: U3 and a reserved bit; NORMAL (2, reserved false) has the old NORMAL's bits, so the bytes stay |

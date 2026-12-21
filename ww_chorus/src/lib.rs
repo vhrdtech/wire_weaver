@@ -4,11 +4,21 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![doc = include_str!("../README.md")]
 
+mod node;
+mod table;
+mod wire;
+
+pub use node::{
+    Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,
+    SYNCS_DEFAULT, connection, requester, translate,
+};
+pub use table::{EachItem, GroupId, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
 use ww_client_server::ResourceIndex;
+use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
 /// Units of this protocol that no other crate needs.
@@ -63,9 +73,10 @@ pub enum ChorusMessage<'i> {
         data: TailBytes<'i>,
     } = 2,
     /// Write a value of a property to each member of the group the message is sent to, in one message: the values
-    /// of ranks 0, 1, 2 and so on, one after another. The property's type has a fixed size, so a node takes its own
-    /// value at `rank × size`. A node without a rank in the group, or without a value for its rank, refuses with
-    /// [ChorusError::NoSlot].
+    /// of ranks 0, 1, 2 and so on, one after another. Sent to All, a node takes the value of its rank among all the
+    /// nodes with the trait. The property's type has a fixed size, so a node takes its own
+    /// value at `rank × size`. A node without a rank there, or without a value for its rank, refuses with
+    /// [ChorusError::NoSlot], as does any node when the message is sent to it alone.
     WriteEach {
         /// Request id, 0 for no reply.
         seq: UNib32,
@@ -83,14 +94,15 @@ pub enum ChorusMessage<'i> {
         /// Which sync of the sync point this is.
         n: SyncSeq,
     } = 4,
-    /// Run `inner` when the node's shared time reaches `t`. A node answers `seq` when it queued `inner` or refused
-    /// it, and `inner`'s own `seq` when it ran. A node whose shared clock is not locked refuses with
+    /// Run `inner` when the node's shared time reaches `t`. A node answers `seq` with an empty
+    /// [ChorusMessage::Value] when it queued `inner`, and `inner`'s own `seq` when it ran. A refusal goes to `seq`, or
+    /// to `inner`'s when that is 0 or the clock was lost while `inner` waited. A node whose shared clock is not locked refuses with
     /// [ChorusError::ClockNotLocked]; `inner` is a request other than `At` ([ChorusError::NotTimed]).
     At {
         /// Request id, 0 for no reply.
         seq: UNib32,
-        /// When, on the bus's shared clock.
-        t: ww_si::Second,
+        /// When, on the bus's shared clock (UTC); a time that passed runs at once.
+        t: UnixMicros<u64>,
         /// The request to run then, decoded when it is read.
         inner: RefBox<'i, ChorusMessage<'i>>,
     } = 5,
@@ -173,7 +185,8 @@ pub enum ChorusError<'i> {
     /// The request names a trait the node doesn't serve. Only a request to this node alone gets it: a node ignores
     /// requests to All or a group for traits it doesn't serve.
     TraitNotHere = 1,
-    /// [ChorusMessage::WriteEach]: the node has no rank in the group, or the values hold none for its rank.
+    /// [ChorusMessage::WriteEach]: the node has no rank among those the message is sent to, or the values hold none for
+    /// its rank.
     NoSlot = 2,
     /// [ChorusMessage::At]: the node's shared clock is not locked, and acting at an unknown time is worse than not
     /// acting.
@@ -184,9 +197,11 @@ pub enum ChorusError<'i> {
     NotTimed = 5,
     /// [ChorusMessage::Sync]: the node doesn't know the sync point.
     UnknownSyncPoint = 6,
-    /// A message kind the node doesn't serve as a request: a publication or a reply sent to it as one.
+    /// The node doesn't serve this kind of message for the item: a [ChorusMessage::WriteEach] of one that isn't a
+    /// writable property with a type of fixed size. A publication or a reply sent to a node is ignored.
     KindNotSupported = 7,
-    /// [ChorusTarget::Unknown]: a target form this node doesn't know.
+    /// A target form this node doesn't know ([ChorusTarget::Unknown]), or a group's item in a message that isn't
+    /// sent to a group.
     TargetNotSupported = 8,
     /// An error this build doesn't know, with its discriminant: one from a newer version.
     #[future_version]

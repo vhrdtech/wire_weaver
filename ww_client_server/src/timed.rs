@@ -9,12 +9,15 @@
 //! and knows no clock, the caller says what the shared time is.
 
 use crate::builder::{EventBuilder, EventKindBuilder};
+use crate::held::{Held, PutError};
 use crate::{Error, ErrorKind, EventKindDiscriminants, Request, RequestKind, err_seq};
+use wire_weaver::ConnectionId;
 use wire_weaver::shrink_wrap::{
     BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefBox, UVlq32,
 };
-use wire_weaver::{ConnectionId, Priority};
 use ww_si::{Micros, Millis, origins::UnixMicros};
+
+pub use crate::held::{SharedTime, Waiting};
 
 /// A [RequestKind::At] with this time (the epoch itself) runs when it arrives, also on a server without a queue or
 /// shared clock. A queue hands its due requests to the dispatcher in this form.
@@ -33,29 +36,6 @@ pub(crate) const AT_DISCRIMINANT: u32 = 14;
 /// Bytes of a [RequestKind::At]'s time on the wire.
 const T_LEN: usize = size_of::<u64>();
 
-/// The shared time (UTC, µs since the Unix epoch) a device's timebase has now, and how far it can be trusted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SharedTime {
-    /// Following a source within tolerance (`ww_timebase::SyncState::Locked`): timed requests are taken.
-    Locked(UnixMicros<u64>),
-    /// Was locked and still keeps time (`Holdover`, or `Acquiring` after a lock): requests that wait run, new ones are
-    /// refused with [ErrorKind::ClockNotLocked].
-    Holdover(UnixMicros<u64>),
-    /// No shared time (`Free`, `Conflict`): new requests are refused, the ones that wait are dropped, each answered
-    /// with [ErrorKind::ClockNotLocked].
-    Free,
-}
-
-impl SharedTime {
-    /// The time, `None` when there is none.
-    pub fn now(&self) -> Option<UnixMicros<u64>> {
-        match self {
-            SharedTime::Locked(now) | SharedTime::Holdover(now) => Some(*now),
-            SharedTime::Free => None,
-        }
-    }
-}
-
 /// What [AtQueue::take] did with a request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Taken {
@@ -67,15 +47,6 @@ pub enum Taken {
     Due,
     /// Refused, nothing ran: answer with [Refusal::ser_event].
     Refused(Waiting, Refusal),
-}
-
-/// Who waits for the answer of a timed request.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Waiting {
-    /// The request's seq, 0 when no answer is expected.
-    pub seq: u32,
-    /// The request's priority, which its answer takes over.
-    pub priority: Priority,
 }
 
 /// Why a timed request didn't run.
@@ -146,44 +117,13 @@ pub enum Popped<'q> {
     Dropped(ConnectionId, Waiting),
 }
 
-/// One request that waits.
-#[derive(Clone, Copy)]
-struct Slot<const BYTES: usize> {
-    /// Shared time it runs at, µs since the Unix epoch.
-    t: u64,
-    /// Which of two with the same time came first, see [AtQueue::pop].
-    order: u32,
-    /// The connection it came on, whose session its answer goes to.
-    connection: ConnectionId,
-    waiting: Waiting,
-    /// Length of the request in `bytes`, 0 for a free slot (no request is empty).
-    len: usize,
-    /// The whole request, its time already set to [AT_ONCE].
-    bytes: [u8; BYTES],
-}
-
-impl<const BYTES: usize> Slot<BYTES> {
-    /// All zeros, so that a queue in a `static` is in `.bss` and takes no flash.
-    const FREE: Self = Slot {
-        t: 0,
-        order: 0,
-        connection: ConnectionId::LOCAL,
-        waiting: Waiting {
-            seq: 0,
-            priority: Priority::LOWEST,
-        },
-        len: 0,
-        bytes: [0; BYTES],
-    };
-}
-
 /// The timed requests of one link that wait for their time: `SLOTS` of them, each up to `BYTES` long with its path
 /// and data. [new](Self::new) is `const`, so it is set up in place in a `static`.
 ///
 /// They run in the order of their times, two with the same time in the order they came.
 pub struct AtQueue<const SLOTS: usize = SLOTS_DEFAULT, const BYTES: usize = BYTES_DEFAULT> {
-    slots: [Slot<BYTES>; SLOTS],
-    next_order: u32,
+    /// Whole requests, their time already set to [AT_ONCE].
+    held: Held<SLOTS, BYTES>,
 }
 
 impl<const SLOTS: usize, const BYTES: usize> Default for AtQueue<SLOTS, BYTES> {
@@ -195,10 +135,7 @@ impl<const SLOTS: usize, const BYTES: usize> Default for AtQueue<SLOTS, BYTES> {
 impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
     /// An empty queue.
     pub const fn new() -> Self {
-        AtQueue {
-            slots: [Slot::FREE; SLOTS],
-            next_order: 0,
-        }
+        AtQueue { held: Held::new() }
     }
 
     /// Look at a request that arrived on `connection`, and keep it when it is a timed one. `shared` is only asked then.
@@ -228,90 +165,47 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
         let Some(t_start) = time_start(request, kind) else {
             return Taken::Refused(waiting, Refusal::Kind);
         };
-        match self.put(request, t_start, t.raw(), connection, waiting) {
-            Err(refusal) => Taken::Refused(waiting, refusal),
-            Ok(()) if t.raw() <= now.raw() => Taken::Due,
-            Ok(()) => Taken::Queued(waiting, millis_ceil(t.raw() - now.raw())),
+        let bytes = match self.held.put(request, *t, connection, waiting) {
+            Ok(bytes) => bytes,
+            Err(PutError::Full) => return Taken::Refused(waiting, Refusal::QueueFull),
+            Err(PutError::TooLong) => return Taken::Refused(waiting, Refusal::TooLong),
+        };
+        bytes[t_start..t_start + T_LEN].fill(0);
+        if t.raw() <= now.raw() {
+            Taken::Due
+        } else {
+            Taken::Queued(waiting, millis_ceil(t.raw() - now.raw()))
         }
-    }
-
-    fn put(
-        &mut self,
-        request: &[u8],
-        t_start: usize,
-        t: u64,
-        connection: ConnectionId,
-        waiting: Waiting,
-    ) -> Result<(), Refusal> {
-        if request.len() > BYTES {
-            return Err(Refusal::TooLong);
-        }
-        if self.is_empty() {
-            self.next_order = 0;
-        }
-        let order = self.next_order;
-        let slot = self.slots.iter_mut().find(|slot| slot.len == 0);
-        let slot = slot.ok_or(Refusal::QueueFull)?;
-        slot.bytes[..request.len()].copy_from_slice(request);
-        slot.bytes[t_start..t_start + T_LEN].fill(0);
-        slot.t = t;
-        slot.order = order;
-        slot.connection = connection;
-        slot.waiting = waiting;
-        slot.len = request.len();
-        self.next_order = order.wrapping_add(1);
-        Ok(())
     }
 
     /// The next request to run or to drop at the shared time `shared`, `None` when there is none yet. Its slot is
     /// free once the borrow ends.
     pub fn pop(&mut self, shared: SharedTime) -> Option<Popped<'_>> {
-        let slot = self.slots.iter_mut().filter(|slot| slot.len != 0);
-        let slot = slot.min_by_key(|slot| (slot.t, slot.order))?;
-        let Some(now) = shared.now() else {
-            slot.len = 0;
-            return Some(Popped::Dropped(slot.connection, slot.waiting));
-        };
-        if slot.t > now.raw() {
-            return None;
-        }
-        let len = core::mem::take(&mut slot.len);
-        Some(Popped::Run(slot.connection, &slot.bytes[..len]))
+        let released = self.held.pop(shared)?;
+        Some(match released.message {
+            Some(request) => Popped::Run(released.connection, request),
+            None => Popped::Dropped(released.connection, released.waiting),
+        })
     }
 
-    /// How long the owner may sleep before it calls [pop](Self::pop) again: `None` while nothing waits, zero when
-    /// something is due or the shared time is gone.
-    ///
-    /// A little less than the time left when that is long, for the sleep is measured on the device's own clock and
-    /// the two may run apart by up to 1/512 (2000 ppm): the owner wakes early and asks again.
+    /// How long the owner may sleep before it calls [pop](Self::pop) again, see [Held::sleep].
     pub fn sleep(&self, shared: SharedTime) -> Option<Micros<u64>> {
-        let waiting = self.slots.iter().filter(|slot| slot.len != 0);
-        let t = waiting.map(|slot| slot.t).min()?;
-        let left = shared.now().map_or(0, |now| t.saturating_sub(now.raw()));
-        Some(Micros::new(left - left / 512))
+        self.held.sleep(shared)
     }
 
     /// No request waits.
     pub fn is_empty(&self) -> bool {
-        self.slots.iter().all(|slot| slot.len == 0)
+        self.held.is_empty()
     }
 
     /// Forget every request that waits, with no answer: the link they came from is gone.
     pub fn clear(&mut self) {
-        for slot in &mut self.slots {
-            slot.len = 0;
-        }
+        self.held.clear();
     }
 
     /// Forget the requests that came on `connection`, with no answer: its session is gone.
     pub fn forget(&mut self, connection: ConnectionId) {
-        for slot in self
-            .slots
-            .iter_mut()
-            .filter(|slot| slot.connection == connection)
-        {
-            slot.len = 0;
-        }
+        self.held.forget(connection);
     }
 }
 
@@ -333,6 +227,7 @@ fn time_start(request: &[u8], kind: &RefBox<'_, RequestKind<'_>>) -> Option<usiz
 mod tests {
     use super::*;
     use crate::{Event, EventKind, PathKind, resource_path};
+    use wire_weaver::Priority;
     use wire_weaver::shrink_wrap::{
         RefVec, SerializeShrinkWrap, UVlq32Backfill, tail_bytes::TailBytes,
     };

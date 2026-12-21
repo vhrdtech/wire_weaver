@@ -13,6 +13,8 @@
 
 ### Features
 
+- `chorus = bus_api::Bus` generates the table of the bus roles a server has (CBUS-3).
+- `sync!` refuses a property that is not `#[staged]` (CBUS-3).
 - A `#[chorus_bus]` root fills `ApiBundle::bus` from its `group!` and `sync!` items, checking roles have `ww_global` ids (CBUS-1).
 - Generated clients have `commit_staged()` on every level with a `#[staged]` property at or under it (API-66).
 - `StagedState` and `ww_commit` for APIs with `#[staged]` properties: a commit runs their handlers (API-66).
@@ -65,6 +67,7 @@
 
 ### Performance
 
+- An async server keeps no `BufReader` in its future while a handler waits: 24 bytes less (CBUS-3).
 - A server without mount slots carries no code for a slot's whole reply (SRV-66).
 
 ### Documentation

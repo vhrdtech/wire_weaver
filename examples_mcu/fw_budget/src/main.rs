@@ -8,6 +8,7 @@
 //! cargo run --release -- --attribute ELF [--gen GENERATED.rs] [--top N] [--sites PATTERN]   # bytes by inlined frame, see attribute.rs
 //! cargo run --release -- --detail [--qemu-host HOST]   # a refusal with a text detail against a typed one (API-80)
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
+//! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
 //! cargo run --release -- --guard                     # the no-float guard (TEST-33) alone: fails on a forbidden symbol
 //! cargo run --release -- --flash [--guard-report]    # the flash budget, then the guard (`--guard-report`: never fails)
 //! cargo run --release -- --queue-guard               # the event queue guard (SRV-66): fails on a part an async server doesn't use
@@ -28,6 +29,7 @@
 //! firmware; `--no-qemu` skips the QEMU run on a PC without it.
 
 mod attribute;
+mod chorus;
 mod detail;
 mod elf_diff;
 mod flash;
@@ -35,6 +37,7 @@ mod no_f64_guard;
 mod queue_guard;
 mod requests;
 mod staged;
+mod steps;
 mod zero_cost;
 
 use object::{Object, ObjectSection, ObjectSymbol};
@@ -78,6 +81,8 @@ struct Args {
     detail: bool,
     /// Staged properties, a commit and the queue of requests at a shared time (API-66, `staged.rs`).
     staged: bool,
+    /// A Chorus node on CAN (CBUS-3, `chorus.rs`).
+    chorus: bool,
     /// The no-float guard (TEST-33) alone, without the flash budget.
     guard: bool,
     /// `--flash` / `--guard`: the guard only reports, instead of failing the run when a build links what its group
@@ -122,6 +127,7 @@ fn parse_args() -> Res<Args> {
         requests: false,
         detail: false,
         staged: false,
+        chorus: false,
         guard: false,
         guard_report: false,
         queue_guard: false,
@@ -161,6 +167,7 @@ fn parse_args() -> Res<Args> {
             "--requests" => args.requests = true,
             "--detail" => args.detail = true,
             "--staged" => args.staged = true,
+            "--chorus" => args.chorus = true,
             "--guard" => args.guard = true,
             "--guard-report" => args.guard_report = true,
             "--queue-guard" => args.queue_guard = true,
@@ -361,6 +368,15 @@ fn run(args: &Args) -> Res<()> {
     }
     if args.staged {
         return staged::run(
+            &root,
+            &args.filter(),
+            &qemu_dir,
+            args.qemu_host.as_deref(),
+            !args.no_qemu,
+        );
+    }
+    if args.chorus {
+        return chorus::run(
             &root,
             &args.filter(),
             &qemu_dir,

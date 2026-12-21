@@ -126,6 +126,9 @@ pub const ALLOCATOR: u8 = 0x7E;
 /// The first group address; groups go up to 0x7D.
 pub const FIRST_GROUP: u8 = 0x60;
 
+/// The last group address.
+pub const LAST_GROUP: u8 = 0x7D;
+
 const ADDRESS_MASK: u32 = 0x7F;
 const COUNT_MASK: u32 = 0x3F;
 const OURS: u32 = 1 << 23;
@@ -173,6 +176,41 @@ impl CanId {
             source: bits(6, ADDRESS_MASK),
             count: bits(0, COUNT_MASK),
         })
+    }
+}
+
+/// An acceptance filter for a CAN controller: it takes a 29-bit identifier that equals `id` in the bits set in
+/// `mask`. A node with [to_node](Self::to_node) and [MULTICAST](Self::MULTICAST), or [ALL](Self::ALL) without
+/// groups, is not interrupted by the frames of other nodes.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanFilter {
+    pub id: u32,
+    pub mask: u32,
+}
+
+impl CanFilter {
+    /// The frames to every group and to every node, in one filter: the two top bits of the destination are set. It
+    /// takes those to the allocator too, which [CanReceiver] drops.
+    pub const MULTICAST: CanFilter = Self::to(FIRST_GROUP, FIRST_GROUP);
+    /// The frames to every node.
+    pub const ALL: CanFilter = Self::to(ALL, ADDRESS_MASK as u8);
+
+    /// The frames to node `own` alone.
+    pub const fn to_node(own: CanNodeId) -> Self {
+        Self::to(own.0, ADDRESS_MASK as u8)
+    }
+
+    const fn to(destination: u8, mask: u8) -> Self {
+        CanFilter {
+            id: OURS | (destination as u32) << 13,
+            mask: OURS | (mask as u32) << 13,
+        }
+    }
+
+    /// Whether a frame with the 29-bit identifier `id` passes.
+    pub const fn accepts(self, id: u32) -> bool {
+        (id ^ self.id) & self.mask == 0
     }
 }
 
@@ -355,6 +393,9 @@ pub struct CanStats {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Delivery {
     pub sender: CanSender,
+    /// Whom it was sent to: this node, [ALL], or a group (see [CanReceiver::with_groups]).
+    pub destination: u8,
+    pub priority: Priority,
     /// The framer head's bits, for the framer with the frame.
     pub head: CanHeadBits,
     /// Frames of the sender's class are missing before this one: the framer drops the class's split message
@@ -366,6 +407,7 @@ pub struct Delivery {
 /// this node, checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
 pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize, F = CanFraming> {
     own: CanNodeId,
+    groups: bool,
     counts: RxCounts<SOURCES, LEVELS>,
     stats: CanStats,
     _form: PhantomData<fn() -> F>,
@@ -376,6 +418,7 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
     pub const fn new(own: CanNodeId) -> Self {
         CanReceiver {
             own,
+            groups: false,
             counts: RxCounts::new(),
             stats: CanStats {
                 rx_lost: 0,
@@ -386,6 +429,13 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             },
             _form: PhantomData,
         }
+    }
+
+    /// Takes the frames to every group too, for a node of a Chorus bus, which knows the groups it is in.
+    #[must_use]
+    pub const fn with_groups(mut self) -> Self {
+        self.groups = true;
+        self
     }
 
     /// The node it receives for.
@@ -413,10 +463,12 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             return None;
         };
         let source = CanNodeId::new(can_id.source).filter(|s| *s != self.own);
-        let (Some(source), true) = (
-            source,
-            can_id.destination == self.own.0 || can_id.destination == ALL,
-        ) else {
+        let ours = match can_id.destination {
+            ALL => true,
+            FIRST_GROUP..=LAST_GROUP => self.groups,
+            node => node == self.own.0,
+        };
+        let (Some(source), true) = (source, ours) else {
             self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
             return None;
         };
@@ -445,6 +497,8 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
                 source,
                 class: priority_class::<LEVELS>(can_id.priority).0,
             },
+            destination: can_id.destination,
+            priority: can_id.priority,
             head: can_id.head,
             gap,
         })
@@ -653,6 +707,8 @@ mod tests {
                     source: host,
                     class: 2
                 },
+                destination: 5,
+                priority: Priority::NORMAL,
                 head: CanHeadBits {
                     kind: MessageKind::Start,
                     channel: 0
@@ -719,6 +775,43 @@ mod tests {
                 ..CanStats::default()
             }
         );
+    }
+
+    #[test]
+    fn a_receiver_with_groups_keeps_the_frames_to_them() {
+        let node = CanNodeId::new(5).unwrap();
+        let mut plain = CanReceiver::<64, 8>::new(node);
+        let mut grouped = CanReceiver::<64, 8>::new(node).with_groups();
+        let own = CanFilter::to_node(node);
+        for destination in 0..=0x7F {
+            let id = CanId {
+                priority: Priority::URGENT,
+                head: CanHeadBits::default(),
+                packed: false,
+                destination,
+                source: 0x3F,
+                count: destination & 0x3F,
+            };
+            let raw = id.to_raw();
+            let taken = |rx: &mut CanReceiver<64, 8>| {
+                let delivery = rx.receive(raw, true, 1)?;
+                assert_eq!(delivery.priority, Priority::URGENT);
+                Some(delivery.destination)
+            };
+            let to_one = destination == 5 || destination == ALL;
+            let to_group = (FIRST_GROUP..=LAST_GROUP).contains(&destination);
+            assert_eq!(taken(&mut plain), to_one.then_some(destination));
+            let grouped = taken(&mut grouped);
+            assert_eq!(grouped, (to_one || to_group).then_some(destination));
+
+            // the controller's filters pass what the receivers take, and the allocator's frames with the groups'
+            let filtered = own.accepts(raw) || CanFilter::ALL.accepts(raw);
+            assert_eq!(filtered, to_one);
+            let filtered = own.accepts(raw) || CanFilter::MULTICAST.accepts(raw);
+            assert_eq!(filtered, grouped.is_some() || destination == ALLOCATOR);
+            // a Cyphal frame passes none
+            assert!(!CanFilter::MULTICAST.accepts(raw & !(1 << 23)));
+        }
     }
 
     #[test]

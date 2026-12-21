@@ -45,7 +45,9 @@ The `can` module of `ww_device` is the device's end. A CAN driver gives it two h
 
 `CanSink` and `CanSource` put the bus link on these halves, and `FramedTx` and `FramedRx` do the framing on top, as on
 the other media. The `mcu/wire_weaver_can_mcan` crate implements both halves for the M_CAN controllers of the STM32G0
-and STM32H7, on the `mcan` driver.
+and STM32H7, on the `mcan` driver. On the STM32H7, its `set_filters` makes the controller reject the frames for other
+nodes. A device that also serves the requests of a bus API is described in
+[Serving the bus](../api/chorus.md#serving-the-bus).
 
 The `can_blinky` firmware in `examples_mcu/nucleo_g0b1re` serves the blinky example as node 16 of a 1 Mbit/s bus, on an
 STM32G0B1. These are its sizes:

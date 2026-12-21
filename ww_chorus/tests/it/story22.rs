@@ -178,11 +178,10 @@ fn freeze_at_a_shared_time() {
     };
     let at = ChorusMessage::At {
         seq: UNib32(0),
-        t: ww_si::Second::new(ww_si::Prefix::Micro, 1_000_000u32),
+        t: ww_si::origins::UnixMicros::from_raw(1_000_000),
         inner: RefBox::new(&freeze),
     };
-    check(
-        at,
-        &[0x50, 0x23, 0x40, 0x42, 0x0f, 0x00, 0x00, 0x1a, 0x60, 0x03],
-    );
+    let time = [0x40, 0x42, 0x0f, 0, 0, 0, 0, 0];
+    let bytes = [&[0x50][..], &time, &[0x00, 0x1a, 0x60, 0x03]].concat();
+    check(at, &bytes);
 }

@@ -97,6 +97,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
+name = "chorus_bus_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "chorus_node_api"
+version = "0.1.0"
+dependencies = [
+ "chorus_bus_api",
+ "ww_api",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -355,8 +371,8 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
 name = "exact_units"
-version = "0.1.1"
-source = "git+https://github.com/romixlab/exact_units#cf60c926ebec7c6c5358a04e8da05a19546667f5"
+version = "0.1.2"
+source = "git+https://github.com/romixlab/exact_units#a0ffe7d9c6bfa93f895b0938c6b99d7adf987720"
 dependencies = [
  "defmt",
  "libm",
@@ -486,6 +502,8 @@ name = "mcu_qemu"
 version = "0.1.0"
 dependencies = [
  "bounded_api",
+ "chorus_bus_api",
+ "chorus_node_api",
  "cortex-m",
  "cortex-m-rt",
  "cortex-m-semihosting",
@@ -499,6 +517,7 @@ dependencies = [
  "staged_api",
  "static_cell",
  "wire_weaver",
+ "ww_chorus",
  "ww_client_server",
  "ww_crc",
  "ww_date_time",
@@ -509,6 +528,7 @@ dependencies = [
  "ww_link",
  "ww_si",
  "ww_stream",
+ "ww_tap",
  "ww_timebase",
 ]
 
@@ -763,7 +783,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#543ee80489a951663e4c6fd9e95d2682baa0a4d6"
+source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
 dependencies = [
  "defmt",
  "either",
@@ -775,7 +795,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#543ee80489a951663e4c6fd9e95d2682baa0a4d6"
+source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1078,6 +1098,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_chorus"
+version = "0.1.0"
+dependencies = [
+ "wire_weaver",
+ "ww_client_server",
+ "ww_si",
+ "ww_version",
+]
+
+[[package]]
 name = "ww_client_server"
 version = "0.2.0"
 dependencies = [
@@ -1090,7 +1120,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "crc",
 ]
@@ -1098,7 +1128,7 @@ dependencies = [
 [[package]]
 name = "ww_date_time"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1111,6 +1141,7 @@ dependencies = [
  "embassy-futures",
  "shrink_wrap",
  "wire_weaver",
+ "ww_chorus",
  "ww_client_server",
  "ww_framer",
  "ww_global",
@@ -1122,7 +1153,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "defmt",
  "shrink_wrap",
@@ -1140,7 +1171,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -1150,7 +1181,7 @@ dependencies = [
 [[package]]
 name = "ww_keyed"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "shrink_wrap",
 ]
@@ -1176,7 +1207,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "defmt",
  "serde",
@@ -1201,7 +1232,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1265,7 +1296,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#a009f324afbb3418d97d728ab86cadd089304434"
+source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
 dependencies = [
  "defmt",
  "hex",

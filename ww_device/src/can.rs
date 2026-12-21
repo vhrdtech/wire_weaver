@@ -13,14 +13,17 @@ use core::future::Future;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter};
+use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP};
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
 use wire_weaver::{NodeId, Peer};
+pub use ww_link::can::CanFilter;
 
 use crate::Priority;
 use crate::link::SessionKey;
-use crate::transport::{FrameMeta, PacketSink, PacketSource, ReceivedFrame};
+use crate::transport::{
+    Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
+};
 
 /// The transmit half of a CAN driver.
 pub trait CanTx {
@@ -131,6 +134,7 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
 pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8, F = CanFraming> {
     driver: D,
     receiver: CanReceiver<SOURCES, LEVELS, F>,
+    addressed: Addressed,
 }
 
 impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
@@ -141,6 +145,16 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
         CanSource {
             driver,
             receiver: CanReceiver::new(own),
+            addressed: Addressed::DEVICE,
+        }
+    }
+
+    /// Takes the frames to every group too, for a [Server](crate::Server) with a Chorus node.
+    #[must_use]
+    pub fn with_groups(self) -> Self {
+        CanSource {
+            receiver: self.receiver.with_groups(),
+            ..self
         }
     }
 
@@ -161,6 +175,14 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
             let frame = self.driver.receive(buf).await?;
             self.receiver.count_rx_lost(self.driver.take_rx_overflows());
             if let Some(delivery) = self.receiver.receive(frame.id, frame.extended, frame.len) {
+                self.addressed = Addressed {
+                    to: match delivery.destination {
+                        ALL => Destination::All,
+                        group @ FIRST_GROUP.. => Destination::Group(group - FIRST_GROUP),
+                        _ => Destination::Device,
+                    },
+                    priority: delivery.priority,
+                };
                 return Ok(ReceivedFrame {
                     len: frame.len,
                     key: delivery.sender,
@@ -194,6 +216,10 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
         buf: &mut [u8],
     ) -> impl Future<Output = Result<ReceivedFrame<CanSender, OutOfBand<F>>, D::Error>> {
         self.next(buf)
+    }
+
+    fn addressed(&self) -> Addressed {
+        self.addressed
     }
 
     async fn wait_connected(&mut self) {}

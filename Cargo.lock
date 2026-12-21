@@ -762,12 +762,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "chorus"
+version = "0.1.0"
+dependencies = [
+ "chorus_bus_api",
+ "chorus_node_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_can_sim",
+ "ww_chorus",
+ "ww_client_server",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+ "ww_si",
+ "ww_tap",
+ "ww_version",
+]
+
+[[package]]
 name = "chorus_bus_api"
 version = "0.1.0"
 dependencies = [
  "wire_weaver_core",
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "chorus_node_api"
+version = "0.1.0"
+dependencies = [
+ "chorus_bus_api",
+ "ww_api",
 ]
 
 [[package]]
@@ -6377,6 +6406,7 @@ dependencies = [
  "shrink_wrap",
  "tokio",
  "wire_weaver",
+ "ww_chorus",
  "ww_client_server",
  "ww_error",
  "ww_framer",

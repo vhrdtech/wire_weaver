@@ -170,7 +170,11 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
     }
 
     // generate server code if requested
+    if args.ext.chorus.is_some() && !args.ext.server {
+        return Err("chorus makes a server a node of the bus: add server = true".into());
+    }
     if args.ext.server {
+        let chorus = args.ext.chorus.as_ref().map(load_bus).transpose()?;
         let introspect_mode = match args.ext.introspect.as_str() {
             "disabled" => IntrospectMode::Disabled,
             "" => IntrospectMode::Disabled,
@@ -229,6 +233,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                 keys_stream_handlers: serve_trait.is_some(),
                 observe_watches: serve_trait.is_some(),
                 positioned_stream_handlers: serve_trait.is_some(),
+                chorus,
             },
         );
         codegen_ts.append_all(ts);
@@ -315,4 +320,16 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
     }
 
     Ok(codegen_ts)
+}
+
+/// The model of the bus API `robot_bus_api::Robot` names (CBUS-3).
+fn load_bus(
+    path: &syn::Path,
+) -> Result<wire_weaver_core::internal::ww_self::ApiBundleOwned, String> {
+    let mut segments = path.segments.iter().map(|s| s.ident.to_string());
+    let crate_name = segments.next().unwrap_or_default();
+    let root = segments.collect::<Vec<_>>().join("::");
+    let (bundle, _) =
+        load_dep_with_paths(crate_name, Some(root)).map_err(|e| format!("chorus: {e:?}"))?;
+    Ok(bundle)
 }

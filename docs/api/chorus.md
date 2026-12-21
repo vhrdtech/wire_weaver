@@ -37,8 +37,9 @@ A bus API crate declares what the nodes of one bus share. Its root is a `#[choru
   Each member has a rank, 0 to 2 here. A request to a group names no trait, since the group's role fixes it.
   Group ids count up from 0 in declaration order: `leg` takes 0 to 3 and `spine` takes 4. On CAN, group `g` is
   the destination address `0x60 + g`. A bus has 30 group addresses, so a bus API declares 30 groups at most.
-* The sync points come from `sync!`. `sync!(step: joint.torque, joint.limits.max)` names the role properties whose
-  writes wait for the sync point's next `Sync` message. Each node then applies them together.
+* The sync points come from `sync!`. `sync!(step: joint.torque, joint.limits.max)` names the role properties that the
+  sync point's `Sync` message applies together on every node. Each one is a [`#[staged]`](../advanced/staged.md) property: its
+  writes wait on the node, and a `Sync` is a commit of them.
 
 The roles are ordinary traits:
 
@@ -107,15 +108,114 @@ joint trait with a low `ww_global` id. The payload of a classic CAN frame is 8 b
 | a call to item 2.1 of the trait                  | `05 3a 62 10 02`                | 5 B  |
 | a joint's state, published                       | `6a 63` and 6 B of state        | 8 B  |
 | the same, item 2.1                               | `7a 62 10` and 6 B, then `02`   | 10 B |
-| `freeze()` at 1 s on the shared clock            | `50 23 40 42 0f 00 00 1a 60 03` | 10 B |
+| `freeze()` at 1 s on the shared clock            | `50`, 8 B of time, `00 1a 60 03` | 13 B |
 
 The hot messages fit one classic CAN frame. A group request saves the trait id, which is why torques to one leg fit
 too. Torques to every joint need a CAN FD frame or a multi-frame transfer.
 
+## A node's table
+
+The firmware of a node keeps its own API, in which the bus's roles are ordinary `ww_impl!` items at any depth. The
+`chorus` argument names the bus API its server also serves:
+
+```rust
+--8<-- "tests/chorus/src/joint_board.rs:codegen"
+```
+
+This generates `JointBoard::CHORUS`, a table kept in flash:
+
+* where each role of the bus is in the node's API, found by its `ww_global` id;
+* the role and the number of members of every group;
+* the staged properties that each sync point commits, by their paths in the node's API.
+
+Each `group!` also becomes a const: `JointBoard::CHORUS_LEG.at(1)` is the second leg. The roles have to come from the
+same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.
+
+## Serving the bus
+
+A `ww_chorus::Node` holds the state of one node: the table, the groups it is in with its rank in each, and the last
+sync number of every sync point. It has a `const fn new`, so it is built in place in a `static`:
+
+```rust
+--8<-- "examples_mcu/mcu_qemu/src/bin/chorus.rs:node"
+```
+
+This board is the second member of its leg, rank 1. It is also number 4 of all joints, for a `WriteEach` that is sent
+to every joint by trait. A membership that the bus API doesn't allow fails to compile here. Firmware that learns its
+place at run time, from its settings for example, calls `join`, `join_role`, and `leave` instead.
+
+The node's id on the bus is not part of `Node`. It belongs to the medium, which puts it in every frame.
+
+The server of `ww_device` takes the node with `with_chorus` (feature `chorus`):
+
+```rust
+--8<-- "tests/chorus/tests/it/bus.rs:server"
+```
+
+* `with_groups` makes the source accept frames to groups. Without it, the node only takes frames to itself and to all.
+* `with_sessions::<N>` sets how many hosts can hold a [link session](../advanced/link_layer.md) for point-to-point
+  requests. With `N = 0` the device serves the bus only, and the code for sessions is left out.
+* `shared` returns the shared time, or says that the clock is not locked.
+
+The server then runs each bus request through the same generated dispatcher and the same handlers as a point-to-point
+request. A handler sees the node that asked in `cx.call().peer`. A deferred method works too: its later answer goes to the
+node that asked.
+
+### What a node does with a request
+
+| Request                                          | Sent to this node alone   | Sent to a group or to all  |
+|--------------------------------------------------|---------------------------|----------------------------|
+| For a role that the node has                     | runs, then replies        | runs, then replies         |
+| For a role that the node lacks                   | refused, `TraitNotHere`   | ignored                    |
+| To a group that the node is not in               |                           | ignored                    |
+| With `seq` 0                                     | runs, no reply            | runs, no reply             |
+
+A `Sync` runs the [commit](../advanced/staged.md) of each staged property of the sync point that the node has. A
+property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
+numbers, and `missed_syncs` returns the count.
+
+### Requests at a shared time
+
+`At` needs a place to wait. `Node<8, 4, 64, 2>` keeps two requests of up to 64 bytes each. The last parameter is 0 by
+default: such a node refuses every `At` and has no code for it. The time is a `UnixMicros<u64>`, microseconds since
+the Unix epoch.
+
+### Filtering in the CAN controller
+
+A node on a busy bus should not wake for frames that are meant for others. `ww_link::can::CanFilter` gives the
+identifier and mask pairs for the controller's filters: `to_node(own)` for the node itself, and `MULTICAST` for the
+groups and all. On the STM32H7, `wire_weaver_can_mcan::set_filters` writes them. The `mcan` driver has no filter
+elements for the STM32G0 yet, so a G0 node filters in software.
+
+### What it costs
+
+The figures are of the joint board above, for a Cortex-M0+ in QEMU, with CAN frames passed in memory. They count
+instructions, not cycles, from the first received frame until the reply is queued. `just chorus-budget` measures
+them.
+
+--8<-- "docs/generated/measured/chorus_commit.txt"
+
+```console
+--8<-- "docs/generated/measured/chorus.txt:2:21"
+```
+
+??? note "At `fw-3`"
+
+    ```console
+    --8<-- "docs/generated/measured/chorus.txt:23:42"
+    ```
+
+At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
+the bus only is about 5.7 KB smaller than one that serves sessions only. A request for a role that the node lacks
+costs a third of one that runs.
+
+The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
+its own stack. In firmware that future is part of an embassy task, which is in static memory.
+
 ## What comes next
 
-This page covers the wire model. A node's dispatch of Chorus requests to its handlers (CBUS-3) and the generated bus
-client that collects replies (CBUS-4) build on it.
+A client that sends these requests and collects the replies is not generated yet (CBUS-4). Discovery of the nodes on a
+bus (CBUS-2) and a shared clock for `At` (CBUS-5) are planned too.
 
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

@@ -221,6 +221,9 @@ pub const AT_KIND: u32 = 74;
 /// A commit (API-66) of a path with no staged property at or under it. Answered with
 /// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const COMMIT_PATH: u32 = 75;
+/// A bus request (Chorus, CBUS-3) longer than the buffer of the node that got it, once it holds the item's path in
+/// the node's API. Answered with [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
+pub const BUS_TOO_LONG: u32 = 76;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -321,6 +324,7 @@ impl Site {
             AT_TOO_LONG => "timed request: longer than a slot of the queue",
             AT_KIND => "timed request: kind not taken",
             COMMIT_PATH => "commit: nothing staged can be there",
+            BUS_TOO_LONG => "bus request: longer than the node's buffer",
             _ => return None,
         })
     }

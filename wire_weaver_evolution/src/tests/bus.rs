@@ -12,15 +12,18 @@ const ROLES: &str = r#"
     #[ww_trait]
     #[effect(edit)]
     pub trait Joint {
+        #[staged]
         property!(rw torque: i16);
         property!(ro angle: i16);
         fn freeze();
         ww_impl!(limits: Limits);
+        property!(rw stiffness: i16);
     }
 
     #[ww_trait]
     #[effect(edit)]
     pub trait Limits {
+        #[staged]
         property!(rw max: i16);
     }
 
@@ -162,6 +165,10 @@ fn walker_refuses_what_a_bus_cant_address() {
             "trait `Joint` has no item `speed`",
         ),
         ("sync!(step: joint.angle);", "no one writes"),
+        (
+            "sync!(step: joint.stiffness);",
+            "mark the property `#[staged]`",
+        ),
         ("sync!(step: joint.freeze);", "is not a property"),
         (
             "sync!(step: joint.torque, joint.torque);",

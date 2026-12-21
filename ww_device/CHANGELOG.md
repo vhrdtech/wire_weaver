@@ -18,6 +18,9 @@
 
 ### Features
 
+- `Server::with_chorus` serves the bus requests of a Chorus node with the same handlers (`chorus` feature, CBUS-3).
+- `Server::with_sessions::<0>()` leaves out the link sessions, for a device that serves Chorus only (CBUS-3).
+- `MessageRx::addressed` and `PacketSource::addressed` say whom a message was sent to (CBUS-3).
 - `CanSink` and `CanSource` take the bus form, `CanFdFraming` for CAN FD: packed frames up to 64 bytes (TR-34).
 - `can` module: `CanSink` and `CanSource` over a driver's `CanTx` and `CanRx` halves, hosts told apart by node id (TR-6).
 - `PacketSink::write_frame` gets each frame's head bits and priority (`FrameMeta`), with `USES_PRIORITY` for CAN (TR-27).
@@ -39,6 +42,8 @@
 
 ### Performance
 
+- The async `Server` runs requests in a function of their own: 3.6 KB less flash on Cortex-M0+ (CBUS-3).
+- Link messages are decoded and encoded out of line: 200 bytes less stack under a request on Cortex-M0+ (CBUS-3).
 - A one-session `LinkTable` skips session lookups and decodes each message in place: 1232 bytes less flash on Cortex-M0+ (TR-28).
 - A one-session `Sink` skips its per-host filter: 40 bytes less flash on Cortex-M0+ (TR-28).
 

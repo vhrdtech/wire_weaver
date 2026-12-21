@@ -46,6 +46,10 @@
 - The `std` feature takes `ww_self`, for the items' metadata a hook sees.
 - `CallContext::for_request`: a connection's context for one request, its `seq` and `priority` set (TR-28).
 
+### Performance
+
+- Sending events keeps one copy of the event in the future, was two (CBUS-3).
+
 ### Miscellaneous Tasks
 
 - `TraceContext`, `TraceId`, `SpanId` and `TraceFlags` live in the new `ww_trace_context` crate (SRV-47); `wire_weaver` re-exports them, paths unchanged.

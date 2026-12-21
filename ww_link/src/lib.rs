@@ -293,7 +293,8 @@ pub const PEER_TIMEOUT_MS: u64 = 10_000;
 pub enum Kind {
     /// ww_client_server bytes
     Data0 = 0,
-    /// Reserved for a later use, not free for applications: a device drops it today.
+    /// Chorus, the bus API: a `ww_chorus::ChorusMessage`, outside of any session. A device without a Chorus node
+    /// drops it.
     Data1 = 1,
     /// Reserved for a later use, not free for applications: a device drops it today.
     Data2 = 2,

@@ -11,6 +11,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A device serves Chorus messages of a CAN bus and its link sessions alike (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.
+- Breaking: the time in a Chorus `At` is a `UnixMicros<u64>`, other bytes on the wire (EVO-106). See `ww_chorus`.
+- `ww_codegen!(.., chorus = bus_api::Bus)` generates the table of a Chorus node (CBUS-3). See `wire_weaver_derive`, `ww_chorus`.
+
 ## [0.13.0] - 2026-12-21
 
 - A client reaches one node of a CAN bus by node id (TR-6). See `ww_link`, `ww_device`, `wire_weaver_client`, `ww_hub`, `wire_weaver_can_mcan`.

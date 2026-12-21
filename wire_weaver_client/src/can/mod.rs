@@ -3,9 +3,12 @@
 //!
 //! A [CanBus] owns a [CanInterface] (SocketCAN, a USB adapter, `ww_can_sim` in tests) and is the host's node on that
 //! bus, 0x3F unless [CanBusConfig::own] says otherwise. Each device connection reaches one node through it
-//! ([ClientConfig::can](crate::ClientConfig::can)) and runs an event loop of its own: the bus receives every frame,
-//! keeps the ones to the host, drops repeats, and hands each to the event loop of its source node. A gap in a node's
-//! counts drops the split message it was sending in that priority class; the request is answered by its timeout.
+//! ([ClientConfig::can](crate::ClientConfig::can)) and runs an event loop of its own. The bus receives every frame,
+//! keeps the ones to the host, to every node and to the allocator, drops repeats, and reassembles each source's
+//! messages, a slot per priority class. A gap in a source's counts drops the split message it was sending in that
+//! class; a request is then answered by its timeout. Data1 messages go to every [ChorusPort] ([CanBus::chorus]):
+//! Chorus requests, replies and heartbeats, from node ids and from anonymous sources. The other kinds go to the event
+//! loop of their source node, if one is connected.
 //!
 //! Frames carry their framer head, priority, destination, source and a count in the 29-bit identifier; a split
 //! message has a CRC-16. The bus sends each message's frames together, in the order the event loops wrote them: a
@@ -29,19 +32,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::bail;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
 use ww_framer::prefix::FrameReport;
 use ww_link::can::{
-    CLASSIC_FRAME_LEN, CanReceiver, CanTransmitter, Delivery, PRIORITY_LEVELS, TxCounts,
+    CLASSIC_FRAME_LEN, CanId, CanReceiver, CanTransmitter, Delivery, PRIORITY_LEVELS, TxCounts,
 };
-use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned};
+use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
 pub use in_flight::InFlight;
-pub use ww_link::can::{CanNodeId, CanStats};
+pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
 
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
@@ -59,15 +62,20 @@ use ww_tap::Tap;
 pub const DEFAULT_HOST_NODE: CanNodeId =
     CanNodeId::new(ww_link::can::LAST_NODE).expect("a node id");
 
-/// Count table entries of the host: every node id.
-const SOURCES: usize = ww_link::can::LAST_NODE as usize + 1;
+/// Count table entries of the host: every node id and anonymous source.
+const SOURCES: usize = ww_link::can::LAST_ANONYMOUS as usize + 1;
 
 /// The longest data field of a CAN FD frame.
 pub const FD_FRAME_LEN: usize = 64;
 
-/// Frames received for one node's event loop and not read yet; more are dropped, and the event loop drops the split
-/// messages they were part of.
+/// Messages received for one node's event loop and not read yet; more are dropped.
 const NODE_QUEUE_MAX: usize = 1024;
+
+/// Data1 messages a [ChorusPort] has not read yet; it misses the oldest ones past this.
+const CHORUS_QUEUE_MAX: usize = 1024;
+
+/// The longest message the bus reassembles from a source no event loop is connected to: Chorus messages are short.
+const UNCONNECTED_MESSAGE_MAX: usize = 1024;
 
 /// Messages written by the event loops and not sent yet; more wait.
 const BUS_QUEUE_MAX: usize = 64;
@@ -232,6 +240,7 @@ struct Shared {
     own: CanNodeId,
     format: CanFormat,
     routes: Arc<Routes>,
+    chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
     tasks: [AbortHandle; 2],
 }
@@ -255,29 +264,33 @@ struct Routes {
 }
 
 struct Route {
-    frames: mpsc::Sender<NodeFrame>,
-    /// Frames were dropped on a full queue: the event loop drops the split messages it is assembling
+    messages: mpsc::Sender<NodeMessage>,
+    /// The connection's longest message
+    max_message_len: usize,
+    /// Messages were dropped on a full queue
     overrun: Arc<AtomicBool>,
 }
 
 impl Routes {
-    fn deliver(&self, delivery: Delivery, frame: &CanFrame) {
+    /// The longest message of `source` the bus reassembles: its connection's, or [UNCONNECTED_MESSAGE_MAX].
+    fn max_message_len(&self, source: u8) -> usize {
         let nodes = self.nodes.lock().expect("not poisoned");
-        let Some(route) = nodes.get(&delivery.sender.source.get()) else {
-            trace!(
-                "CAN frame of node {} nobody is connected to",
-                delivery.sender.source.get()
-            );
+        nodes
+            .get(&source)
+            .map_or(UNCONNECTED_MESSAGE_MAX, |route| route.max_message_len)
+    }
+
+    fn deliver(&self, source: u8, kind: u8, message: &[u8]) {
+        let nodes = self.nodes.lock().expect("not poisoned");
+        let Some(route) = nodes.get(&source) else {
+            trace!("CAN message of node {source} nobody is connected to");
             return;
         };
-        let node_frame = NodeFrame {
-            class: delivery.sender.class,
-            head: delivery.head,
-            gap: delivery.gap,
-            len: frame.len,
-            data: frame.data,
+        let message = NodeMessage {
+            kind,
+            bytes: message.to_vec(),
         };
-        if route.frames.try_send(node_frame).is_err() {
+        if route.messages.try_send(message).is_err() {
             route.overrun.store(true, Ordering::Relaxed);
         }
     }
@@ -297,18 +310,28 @@ impl Routes {
     }
 }
 
-/// A frame for one node's event loop.
-struct NodeFrame {
-    class: u8,
-    head: CanHeadBits,
-    gap: bool,
-    len: u8,
-    data: [u8; FD_FRAME_LEN],
+/// A message for one node's event loop.
+struct NodeMessage {
+    kind: u8,
+    bytes: Vec<u8>,
+}
+
+/// A Data1 (Chorus) message the bus received, see [ChorusPort].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusMessage {
+    /// Its sender: a node, or a node without a node id (to the allocator only).
+    pub source: SourceId,
+    /// The 7-bit destination: the host's node id, [ALL] or [ALLOCATOR].
+    pub destination: u8,
+    pub priority: Priority,
+    /// The message, a `ww_chorus::ChorusMessage`.
+    pub bytes: Arc<[u8]>,
 }
 
 /// A message's frames, sent together.
 struct TxMessage {
-    destination: CanNodeId,
+    /// 7 bits: a node id, a group, [ALLOCATOR] or [ALL]
+    destination: u8,
     priority: Priority,
     frames: Vec<(CanHeadBits, CanFrame)>,
 }
@@ -345,6 +368,7 @@ impl CanBus {
         }
         let interface = Arc::new(interface);
         let routes = Arc::new(Routes::default());
+        let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
         let (send, receive) = match config.format {
@@ -357,8 +381,9 @@ impl CanBus {
                 )),
                 tokio::spawn(receive_frames::<_, CanFraming>(
                     interface,
-                    config.own,
+                    config,
                     routes.clone(),
+                    chorus.clone(),
                 )),
             ),
             CanFormat::Fd { .. } => (
@@ -370,8 +395,9 @@ impl CanBus {
                 )),
                 tokio::spawn(receive_frames::<_, CanFdFraming>(
                     interface,
-                    config.own,
+                    config,
                     routes.clone(),
+                    chorus.clone(),
                 )),
             ),
         };
@@ -380,6 +406,7 @@ impl CanBus {
             own: config.own,
             format: config.format,
             routes,
+            chorus,
             to_bus,
             tasks: [send.abort_handle(), receive.abort_handle()],
         });
@@ -414,12 +441,45 @@ impl CanBus {
         *self.shared.routes.stats.lock().expect("not poisoned")
     }
 
+    /// A port for Chorus messages on this bus: it receives every Data1 message from now on and sends from the host's
+    /// node id.
+    pub fn chorus(&self) -> ChorusPort {
+        ChorusPort {
+            bus: self.clone(),
+            messages: self.shared.chorus.subscribe(),
+            framer: TxFramer::new(self.shared.format),
+        }
+    }
+
+    /// Hands the frames of `message` (of kind `kind`) to the bus, for `destination`.
+    async fn send(
+        &self,
+        framer: &mut TxFramer,
+        destination: u8,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
+        let frames = framer.frames(kind, message)?;
+        let message = TxMessage {
+            destination,
+            priority,
+            frames,
+        };
+        let shared = &self.shared;
+        shared
+            .to_bus
+            .send(message)
+            .await
+            .map_err(|_| shared.routes.closed())
+    }
+
     /// The halves of an event loop that talks to `node`.
     fn open(&self, node: CanNodeId, max_message_len: usize) -> Result<(CanTx, CanRx), String> {
         if node == self.shared.own {
             return Err(format!("node {} is the host itself", node.get()));
         }
-        let (frames_tx, frames) = mpsc::channel(NODE_QUEUE_MAX);
+        let (messages_tx, messages) = mpsc::channel(NODE_QUEUE_MAX);
         let overrun = Arc::new(AtomicBool::new(false));
         {
             let mut nodes = self.shared.routes.nodes.lock().expect("not poisoned");
@@ -443,7 +503,8 @@ impl CanBus {
             nodes.insert(
                 node.get(),
                 Route {
-                    frames: frames_tx,
+                    messages: messages_tx,
+                    max_message_len,
                     overrun: overrun.clone(),
                 },
             );
@@ -456,9 +517,9 @@ impl CanBus {
         let rx = CanRx {
             bus: self.clone(),
             node,
-            frames,
+            messages,
             overrun,
-            framer: RxFramer::new(self.shared.format, max_message_len),
+            current: None,
         };
         Ok((tx, rx))
     }
@@ -479,7 +540,7 @@ async fn send_frames<I: CanInterface, F: CanForm>(
 ) {
     while let Some(message) = messages.recv().await {
         for (head, mut frame) in message.frames {
-            let id = transmitter.next_id(message.destination.get(), head, message.priority);
+            let id = transmitter.next_id(message.destination, head, message.priority);
             frame.id = id.to_raw();
             trace!("tx CAN {:08X}#{:02x?}", frame.id, frame.data());
             if let Err(e) = interface.send(&frame).await {
@@ -492,10 +553,12 @@ async fn send_frames<I: CanInterface, F: CanForm>(
 
 async fn receive_frames<I: CanInterface, F: CanForm>(
     interface: Arc<I>,
-    own: CanNodeId,
+    config: CanBusConfig,
     routes: Arc<Routes>,
+    chorus: broadcast::Sender<BusMessage>,
 ) {
-    let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, F>::new(own);
+    let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, F>::new(config.own).with_allocator();
+    let mut assemblies = HashMap::new();
     loop {
         let frame = match interface.receive().await {
             Ok(frame) => frame,
@@ -507,9 +570,70 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
         receiver.count_rx_lost(interface.take_rx_overflows());
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
         if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data().len()) {
-            routes.deliver(delivery, &frame);
+            let source = delivery.sender.source;
+            let max_message_len = routes.max_message_len(source.get());
+            let assembly = assemblies
+                .entry(source.get())
+                .or_insert_with(|| Assembly::new(config.format, max_message_len));
+            if assembly.max_message_len != max_message_len {
+                // a connection opened or closed: messages being assembled are dropped
+                *assembly = Assembly::new(config.format, max_message_len);
+            }
+            assembly.take(delivery, &frame, |kind, message| {
+                if kind == Kind::Data1 as u8 {
+                    let id = CanId::from_raw(frame.id).expect("the receiver took it");
+                    // no port: nobody listens
+                    let _ = chorus.send(BusMessage {
+                        source,
+                        destination: id.destination,
+                        priority: id.priority,
+                        bytes: message.into(),
+                    });
+                } else {
+                    routes.deliver(source.get(), kind, message);
+                }
+            });
         }
         *routes.stats.lock().expect("not poisoned") = receiver.stats();
+    }
+}
+
+/// The messages of one source being reassembled, a slot per priority class.
+struct Assembly {
+    max_message_len: usize,
+    framer: RxFramer,
+}
+
+impl Assembly {
+    fn new(format: CanFormat, max_message_len: usize) -> Self {
+        Assembly {
+            max_message_len,
+            framer: RxFramer::new(format, max_message_len),
+        }
+    }
+
+    /// Takes a frame in and hands each message it completes to `complete`, with its kind.
+    fn take(&mut self, delivery: Delivery, frame: &CanFrame, mut complete: impl FnMut(u8, &[u8])) {
+        if delivery.gap {
+            self.framer.abort(delivery.sender.class);
+        }
+        match self
+            .framer
+            .stage_with(delivery.sender.class, delivery.head, frame.data())
+        {
+            Ok(report) => crate::framing::log_report(report),
+            Err(()) => {
+                debug!("CAN frame larger than the staging area");
+                return;
+            }
+        }
+        loop {
+            self.framer.reassemble();
+            let Some((kind, message)) = self.framer.message() else {
+                return;
+            };
+            complete(kind, message);
+        }
     }
 }
 
@@ -691,6 +815,28 @@ impl TxFramer {
         }
     }
 
+    /// The frames of `message`, each with the head bits of its identifier.
+    fn frames(&mut self, kind: u8, message: &[u8]) -> Result<Vec<(CanHeadBits, CanFrame)>, String> {
+        let mut frames = Vec::with_capacity(message.len() / CLASSIC_FRAME_LEN + 2);
+        loop {
+            match self.write(kind, message) {
+                Ok(true) => break,
+                // a frame holds one piece: the next one goes into a frame of its own
+                Ok(false) => {
+                    frames.push(self.flush_frame().ok_or("framing error: cannot progress")?)
+                }
+                Err(()) => {
+                    return Err(format!(
+                        "framing error: message too big ({})",
+                        message.len()
+                    ));
+                }
+            }
+        }
+        frames.push(self.flush_frame().ok_or("framing error: cannot progress")?);
+        Ok(frames)
+    }
+
     /// The frame the framer filled, and the head bits of its identifier.
     fn flush_frame(&mut self) -> Option<(CanHeadBits, CanFrame)> {
         match self {
@@ -714,17 +860,6 @@ impl TxFramer {
     }
 }
 
-impl CanTx {
-    fn take_frame(&mut self, frames: &mut Vec<(CanHeadBits, CanFrame)>) -> Result<(), String> {
-        let frame = self
-            .framer
-            .flush_frame()
-            .ok_or("framing error: cannot progress")?;
-        frames.push(frame);
-        Ok(())
-    }
-}
-
 impl MessageTx for CanTx {
     async fn write_message(
         &mut self,
@@ -732,32 +867,9 @@ impl MessageTx for CanTx {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), String> {
-        let mut frames = Vec::with_capacity(message.len() / CLASSIC_FRAME_LEN + 2);
-        loop {
-            match self.framer.write(kind, message) {
-                Ok(true) => break,
-                // a frame holds one piece: the next one goes into a frame of its own
-                Ok(false) => self.take_frame(&mut frames)?,
-                Err(()) => {
-                    return Err(format!(
-                        "framing error: message too big ({})",
-                        message.len()
-                    ));
-                }
-            }
-        }
-        self.take_frame(&mut frames)?;
-        let message = TxMessage {
-            destination: self.node,
-            priority,
-            frames,
-        };
-        let shared = &self.bus.shared;
-        shared
-            .to_bus
-            .send(message)
+        self.bus
+            .send(&mut self.framer, self.node.get(), kind, priority, message)
             .await
-            .map_err(|_| shared.routes.closed())
     }
 
     /// Every message is handed to the bus whole when it is written.
@@ -766,13 +878,14 @@ impl MessageTx for CanTx {
     }
 }
 
-/// The rx half of a connection to one node: reassembles its messages, one slot per priority class.
+/// The rx half of a connection to one node: the messages the bus reassembled from it.
 pub(crate) struct CanRx {
     bus: CanBus,
     node: CanNodeId,
-    frames: mpsc::Receiver<NodeFrame>,
+    messages: mpsc::Receiver<NodeMessage>,
     overrun: Arc<AtomicBool>,
-    framer: RxFramer,
+    /// The message `read_message` returned last
+    current: Option<NodeMessage>,
 }
 
 /// The deframer of one form of the bus link's frames, a slot per priority class.
@@ -814,13 +927,6 @@ impl RxFramer {
         }
     }
 
-    fn reset(&mut self) {
-        match self {
-            RxFramer::Classic(framer) => framer.reset(),
-            RxFramer::Fd(framer) => framer.reset(),
-        }
-    }
-
     fn abort(&mut self, class: u8) {
         match self {
             RxFramer::Classic(framer) => framer.abort(class),
@@ -853,35 +959,88 @@ impl Drop for CanRx {
 }
 
 impl MessageRx for CanRx {
-    /// Cancel-safe: the messages being assembled live in the framer, the only await is the queue's `recv`.
+    /// Cancel-safe: the only await is the queue's `recv`.
     async fn read_message(&mut self) -> Result<(u8, &[u8]), String> {
-        loop {
-            self.framer.reassemble();
-            if self.framer.message().is_some() {
-                break;
+        let message = self
+            .messages
+            .recv()
+            .await
+            .ok_or_else(|| self.bus.shared.routes.closed())?;
+        if self.overrun.swap(false, Ordering::Relaxed) {
+            debug!(
+                "CAN node {}: messages dropped on a full queue",
+                self.node.get()
+            );
+        }
+        let message = self.current.insert(message);
+        Ok((message.kind, &message.bytes))
+    }
+}
+
+/// Chorus messages on a [CanBus]: every Data1 message the bus receives from the moment the port is made, and Data1
+/// messages from the host to any destination. Each port gets every message; one that falls [CHORUS_QUEUE_MAX]
+/// messages behind misses the oldest ones.
+pub struct ChorusPort {
+    bus: CanBus,
+    messages: broadcast::Receiver<BusMessage>,
+    framer: TxFramer,
+}
+
+/// Why [ChorusPort::recv] returned no message.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ChorusRecvError {
+    /// The port fell behind and missed this many messages; the next call returns the oldest one it kept.
+    #[error("missed {0} Chorus messages")]
+    Missed(u64),
+    /// The bus is closed.
+    #[error("{0}")]
+    Closed(String),
+}
+
+impl ChorusPort {
+    /// The next Data1 message. Cancel-safe.
+    ///
+    /// # Errors
+    ///
+    /// The port fell behind, or the bus is closed.
+    pub async fn recv(&mut self) -> Result<BusMessage, ChorusRecvError> {
+        match self.messages.recv().await {
+            Ok(message) => Ok(message),
+            Err(broadcast::error::RecvError::Lagged(missed)) => {
+                Err(ChorusRecvError::Missed(missed))
             }
-            let frame = self
-                .frames
-                .recv()
-                .await
-                .ok_or_else(|| self.bus.shared.routes.closed())?;
-            if self.overrun.swap(false, Ordering::Relaxed) {
-                debug!(
-                    "CAN node {}: frames dropped on a full queue",
-                    self.node.get()
-                );
-                self.framer.reset();
-            }
-            if frame.gap {
-                self.framer.abort(frame.class);
-            }
-            let data = &frame.data[..usize::from(frame.len)];
-            match self.framer.stage_with(frame.class, frame.head, data) {
-                Ok(report) => crate::framing::log_report(report),
-                Err(()) => return Err("out of staging area, this is a bug".into()),
+            Err(broadcast::error::RecvError::Closed) => {
+                Err(ChorusRecvError::Closed(self.bus.shared.routes.closed()))
             }
         }
-        Ok(self.framer.message().expect("checked above"))
+    }
+
+    /// Sends `message` as Data1 from the host's node id to `destination` (7 bits: a node id, a group, [ALLOCATOR] or
+    /// [ALL]).
+    ///
+    /// # Errors
+    ///
+    /// The message is too long for the framer, or the bus is closed.
+    pub async fn send(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
+        self.bus
+            .send(
+                &mut self.framer,
+                destination,
+                Kind::Data1 as u8,
+                priority,
+                message,
+            )
+            .await
+    }
+
+    /// The bus it is a port of.
+    pub fn bus(&self) -> &CanBus {
+        &self.bus
     }
 }
 

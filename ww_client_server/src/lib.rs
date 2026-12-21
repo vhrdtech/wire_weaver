@@ -14,9 +14,12 @@ pub mod mount;
 #[cfg(feature = "multi")]
 pub mod multi_req;
 pub mod observe;
+pub mod staged;
 pub mod stream;
 #[cfg(feature = "std")]
 pub mod target;
+#[cfg(feature = "timed")]
+pub mod timed;
 pub mod util;
 
 /// Units of this protocol that no other crate needs.
@@ -127,7 +130,11 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 /// Wire version of this API model, `[package.metadata.wire_weaver] wire` in its `Cargo.toml` (a test keeps the two
 /// equal). A client sends it in link setup (`ww_link::LinkSetup::host_model_wire`), so a server knows which forms the
 /// client reads: the error kinds of [CONTEXT_SINCE] and later.
-pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 0);
+pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 1);
+
+/// The wire version that added staged and timed actions (API-66): [RequestKind::Commit], [RequestKind::At],
+/// [EventKind::Queued] and the error kinds `ClockNotLocked` and `AtQueueFull`.
+pub const STAGED_SINCE: WireVersion = WireVersion::new(3, 1);
 
 /// The wire version that added mount slots (SRV-76): the error kind [ErrorKind::Unavailable].
 pub const MOUNTS_SINCE: WireVersion = WireVersion::new(2, 2);
@@ -376,6 +383,30 @@ pub enum RequestKind<'i> {
     /// (`ww_link::DeviceInfo::request_context`). Feature `std`: a firmware reads it as [RequestKind::Unknown].
     #[cfg(feature = "std")]
     Cancel { seq: UVlq32 } = 12,
+
+    /// Apply the values staged at or under the path (API-66): a [RequestKind::Write] of a `#[staged]` property only
+    /// keeps its value, this runs the handlers of everything staged there, in the order the API declares the
+    /// properties. The root path commits the whole API, a property's own path that one.
+    ///
+    /// Answered with [EventKind::Written], also when nothing was staged, or with the first error of a handler: the
+    /// handlers after it still run. A path with no staged property under it is refused with
+    /// [ErrorKind::OperationNotSupported].
+    Commit = 13,
+
+    /// Do `kind` at the request's path when the device's shared clock (`ww_timebase`) reaches `t` (API-66).
+    ///
+    /// A device that queued it answers with [EventKind::Queued], and later, under the same seq, as it answers
+    /// `kind`. It refuses with [ErrorKind::ClockNotLocked] while its shared clock isn't locked and with
+    /// [ErrorKind::AtQueueFull] when no slot is free. A `t` that passed already runs at once, without `Queued`. `kind`
+    /// is a call, read, write (also of several) or `Commit`: any other, such as opening a stream, is refused with
+    /// [ErrorKind::OperationNotSupported]. Feature `timed`.
+    #[cfg(feature = "timed")]
+    At {
+        /// Shared time to run at (UTC, as `ww_timebase::Clock::shared_now`); [timed::AT_ONCE] runs on arrival.
+        t: ww_si::origins::UnixMicros<u64>,
+        /// What to do then, decoded when it is read: the same bytes as a plain [RequestKind].
+        kind: RefBox<'i, RequestKind<'i>>,
+    } = 14,
     /// A request kind this build doesn't serve, with its discriminant: one from a newer version, or one compiled out
     /// (the multi requests without the `multi` feature, credit sink writes without `streams`). Nothing after the
     /// discriminant is read. The server answers [ErrorKind::OperationNotSupported].
@@ -516,6 +547,13 @@ pub enum EventKind<'i> {
         /// time present.
         data: TailBytes<'i>,
     } = 5,
+
+    /// A [RequestKind::At] waits in the device's queue: its answer follows under the same seq once it ran (API-66).
+    Queued {
+        /// How long the request waits, rounded up: a host's timeout runs from then. Longer than the type holds is
+        /// its largest value.
+        wait: ww_si::Millis<UVlq32>,
+    } = 6,
 }
 
 /// Stream sideband event, sent in response to StreamSidebandCommand or asynchronously.
@@ -656,6 +694,13 @@ pub enum ErrorKind<'i> {
     /// ([MOUNTS_SINCE]), an older one gets [ErrorKind::UserStr] with the same text ([ErrorKind::for_client]).
     #[since = "w2.2"]
     Unavailable = 23,
+    /// The device's shared clock isn't locked to a source (API-66): a [RequestKind::At] was refused, or one that
+    /// waited was dropped when the device lost its shared time. Nothing ran.
+    #[since = "w3.1"]
+    ClockNotLocked = 24,
+    /// A [RequestKind::At] was refused: every slot of the device's queue holds one that waits (API-66). Nothing ran.
+    #[since = "w3.1"]
+    AtQueueFull = 25,
 }
 
 // Optional shaper configuration request.
@@ -782,6 +827,8 @@ impl<'i> ErrorKind<'i> {
             ErrorKind::Cancelled => Some(("cancelled", CONTEXT_SINCE)),
             ErrorKind::Internal => Some(("internal error", CONTEXT_SINCE)),
             ErrorKind::Unavailable => Some(("unavailable", MOUNTS_SINCE)),
+            ErrorKind::ClockNotLocked => Some(("shared clock not locked", STAGED_SINCE)),
+            ErrorKind::AtQueueFull => Some(("queue of timed requests full", STAGED_SINCE)),
             _ => None,
         }
     }
@@ -869,6 +916,8 @@ impl Error<'_> {
             ErrorKind::Cancelled => ErrorKindOwned::Cancelled,
             ErrorKind::Internal => ErrorKindOwned::Internal,
             ErrorKind::Unavailable => ErrorKindOwned::Unavailable,
+            ErrorKind::ClockNotLocked => ErrorKindOwned::ClockNotLocked,
+            ErrorKind::AtQueueFull => ErrorKindOwned::AtQueueFull,
             ErrorKind::UserBytes(bytes) => ErrorKindOwned::UserBytes(bytes.to_vec()),
             ErrorKind::UserStr(s) => ErrorKindOwned::UserStr(s.to_string()),
             ErrorKind::Common(c) => {
@@ -943,6 +992,23 @@ impl PathKindOwned {
 }
 
 impl RequestKind<'_> {
+    /// Whether a [RequestKind::At] may hold it. Streams, observers and introspection may not: what stands between a
+    /// client and the device (a hub, a mount) keeps account of them by their kind.
+    #[cfg(feature = "timed")]
+    pub(crate) fn can_wait(&self) -> bool {
+        match self {
+            RequestKind::Call { .. }
+            | RequestKind::Read
+            | RequestKind::Write { .. }
+            | RequestKind::Commit => true,
+            #[cfg(feature = "multi")]
+            RequestKind::MultiCall { .. }
+            | RequestKind::MultiRead { .. }
+            | RequestKind::MultiWrite { .. } => true,
+            _ => false,
+        }
+    }
+
     pub fn discriminants(&self) -> EventKindDiscriminants {
         match self {
             RequestKind::Call { .. } => EventKindDiscriminants::Value,
@@ -962,6 +1028,10 @@ impl RequestKind<'_> {
             // never answered itself: the request it names is
             #[cfg(feature = "std")]
             RequestKind::Cancel { .. } => EventKindDiscriminants::Written,
+            RequestKind::Commit => EventKindDiscriminants::Written,
+            // the answer of its kind comes later, under the same seq
+            #[cfg(feature = "timed")]
+            RequestKind::At { .. } => EventKindDiscriminants::Queued,
             // not answered: acknowledged by sideband, only an error comes back
             #[cfg(feature = "streams")]
             RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. } => {
@@ -1070,9 +1140,36 @@ impl RequestKind<'_> {
                 cfg: Box::new(cfg.read()?.make_owned()?),
             },
             RequestKind::Cancel { seq } => RequestKindOwned::Cancel { seq: *seq },
+            RequestKind::Commit => RequestKindOwned::Commit,
+            RequestKind::At { t, kind } => RequestKindOwned::At {
+                t: *t,
+                kind: Box::new(match kind.read()? {
+                    // never valid, and not followed: a message could nest as deep as it is long
+                    RequestKind::At { .. } => RequestKindOwned::Unknown(timed::AT_DISCRIMINANT),
+                    kind => kind.make_owned()?,
+                }),
+            },
             RequestKind::Unknown(d) => RequestKindOwned::Unknown(*d),
         };
         Ok(req)
+    }
+}
+
+impl<'i> Request<'i> {
+    /// The request a dispatcher serves: a [RequestKind::At] for [AT_ONCE](timed::AT_ONCE) turned into what it does,
+    /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. Without
+    /// the feature `timed` a plain copy.
+    #[inline(always)]
+    pub fn at_once(self) -> Result<Request<'i>, shrink_wrap::Error> {
+        #[cfg(feature = "timed")]
+        if let RequestKind::At { t, kind } = &self.kind {
+            let kind = match kind.read()? {
+                kind if *t == timed::AT_ONCE && kind.can_wait() => kind,
+                _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
+            };
+            return Ok(Request { kind, ..self });
+        }
+        Ok(self)
     }
 }
 
@@ -1272,6 +1369,28 @@ mod tests {
                 ErrorKind::Unavailable
             ));
         }
+    }
+
+    /// A message of nothing but nested `At`s costs one level, however long it is.
+    #[test]
+    fn nested_at_is_not_followed() {
+        let mut kind = RequestKind::Read.make_owned().unwrap();
+        for _ in 0..3 {
+            kind = RequestKindOwned::At {
+                t: timed::AT_ONCE,
+                kind: Box::new(kind),
+            };
+        }
+        let bytes = wire_weaver::shrink_wrap::SerializeShrinkWrapOwned::to_ww_bytes_owned(&kind);
+        let bytes = bytes.unwrap();
+        let back = RequestKind::from_ww_bytes(&bytes).unwrap();
+        let RequestKindOwned::At { kind, .. } = back.make_owned().unwrap() else {
+            panic!("not an At");
+        };
+        assert!(matches!(
+            *kind,
+            RequestKindOwned::Unknown(timed::AT_DISCRIMINANT)
+        ));
     }
 
     #[test]

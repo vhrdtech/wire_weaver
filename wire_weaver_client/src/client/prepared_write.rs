@@ -1,5 +1,6 @@
 use crate::Promise;
 use crate::client::multi::WritePath;
+use crate::client::pending::PendingWrite;
 use crate::client::prepared_call::check_error_list;
 use crate::error_list::ErrorList;
 use crate::event_loop::commander::TransportCommander;
@@ -8,8 +9,8 @@ use im_promise::Spec;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
-use ww_client_server::PathKindOwned;
-use ww_client_server::ResourceIndex;
+use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_si::origins::UnixMicros;
 
 /// Self-contained struct containing all necessary information needed to perform a write:
 /// * TX ends towards transport and dispatcher event loops
@@ -26,7 +27,7 @@ pub struct PreparedWrite<E = Error> {
     pub(crate) postpone_err: Result<(), Error>,
     pub(crate) transport_cmd_tx: TransportCommander,
     pub(crate) path_kind: PathKindOwned,
-    pub(crate) value: Vec<u8>,
+    pub(crate) kind: RequestKindOwned,
     pub(crate) timeout_override: Option<Duration>,
     /// Names the property in [CallError::Unimplemented](crate::CallError::Unimplemented)
     pub(crate) resource: &'static str,
@@ -78,13 +79,21 @@ impl<E: OutcomeError> PreparedWrite<E> {
         self.priority(crate::Priority::URGENT)
     }
 
+    /// Run the request on the device at the shared time `t` (API-66) instead of when it arrives: a device whose
+    /// clock isn't locked to the shared one refuses it with `ClockNotLocked`, a time that passed already runs it at
+    /// once. The answer comes when it ran, the timeout runs from then.
+    pub fn at(mut self, t: UnixMicros<u64>) -> Self {
+        self.transport_cmd_tx.at = Some(t);
+        self
+    }
+
     /// Use provided timeout instead of default one propagated from CommandSender
     pub fn with_timeout(self, timeout: Duration) -> Self {
         Self {
             postpone_err: self.postpone_err,
             transport_cmd_tx: self.transport_cmd_tx,
             path_kind: self.path_kind,
-            value: self.value,
+            kind: self.kind,
             timeout_override: Some(timeout),
             resource: self.resource,
             error_list: self.error_list,
@@ -111,7 +120,7 @@ impl<E: OutcomeError> PreparedWrite<E> {
         // send call to a remote device through transport layer
         let done_rx = self
             .transport_cmd_tx
-            .send_write_request(self.path_kind, self.value, self.timeout_override)
+            .send_request(self.path_kind, self.kind, self.timeout_override)
             .await?;
 
         // await return value from a remote device (routed through rx dispatcher)
@@ -136,9 +145,9 @@ impl<E: OutcomeError> PreparedWrite<E> {
         // a keyed array's element the device refuses is forgotten (CLT-72)
         let keyed = self.transport_cmd_tx.keys.elements(&self.path_kind);
         // send call to a remote device through transport layer
-        let done_rx = self.transport_cmd_tx.send_write_request_blocking(
+        let done_rx = self.transport_cmd_tx.send_request_blocking(
             self.path_kind,
-            self.value,
+            self.kind,
             self.timeout_override,
         )?;
 
@@ -151,11 +160,34 @@ impl<E: OutcomeError> PreparedWrite<E> {
         Ok(())
     }
 
+    /// Send the write now and return its answer to await later, as [PreparedCall::send](crate::PreparedCall::send)
+    /// does: writes sent one after another reach the device in that order.
+    pub async fn send(self) -> Result<PendingWrite<E>, E> {
+        let (resource, error_list) = (self.resource, self.error_list);
+        let keys = self.transport_cmd_tx.keys.clone();
+        let keyed = keys.elements(&self.path_kind);
+        let sent = async {
+            self.postpone_err?;
+            self.transport_cmd_tx
+                .send_request_pending(self.path_kind, self.kind, self.timeout_override)
+                .await
+        };
+        let (done_rx, queued) = sent.await.map_err(|e| E::from_client(e, resource))?;
+        Ok(PendingWrite {
+            done_rx,
+            queued,
+            keys,
+            keyed,
+            resource,
+            error_list,
+        })
+    }
+
     /// Send write request with seq = 0 and immediately return without response (remote end won't send it either).
     pub async fn write_forget(self) -> Result<(), Error> {
         self.postpone_err?;
         self.transport_cmd_tx
-            .send_write_request_forget(self.path_kind, self.value)
+            .send_request_forget(self.path_kind, self.kind)
             .await?;
         Ok(())
     }
@@ -164,7 +196,7 @@ impl<E: OutcomeError> PreparedWrite<E> {
     pub fn blocking_write_forget(self) -> Result<(), Error> {
         self.postpone_err?;
         self.transport_cmd_tx
-            .send_write_request_forget_blocking(self.path_kind, self.value)?;
+            .send_request_forget_blocking(self.path_kind, self.kind)?;
         Ok(())
     }
 
@@ -193,7 +225,7 @@ impl<E: OutcomeError> PreparedWrite<E> {
             Ok(runtime) => runtime,
             Err(e) => return Promise::error(E::from_client(e, self.resource), name),
         };
-        let (tx, path_kind, value) = (self.transport_cmd_tx, self.path_kind, self.value);
+        let (tx, path_kind, kind) = (self.transport_cmd_tx, self.path_kind, self.kind);
         let (timeout_override, resource, error_list) =
             (self.timeout_override, self.resource, self.error_list);
         Promise::call(&runtime, spec, move || {
@@ -201,7 +233,7 @@ impl<E: OutcomeError> PreparedWrite<E> {
                 postpone_err: Ok(()),
                 transport_cmd_tx: tx.clone(),
                 path_kind: path_kind.clone(),
-                value: value.clone(),
+                kind: kind.clone(),
                 timeout_override,
                 resource,
                 error_list,
@@ -224,7 +256,12 @@ impl WritePath for PreparedWrite<Error> {
     }
 
     fn value_bytes(&self) -> Vec<u8> {
-        self.value.clone()
+        match &self.kind {
+            RequestKindOwned::Write { data } => data.0.clone(),
+            _ => {
+                unreachable!("only a commit is another kind, and a PreparedCommit has no WritePath")
+            }
+        }
     }
 
     fn commander(&self) -> TransportCommander {

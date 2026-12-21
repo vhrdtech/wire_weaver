@@ -324,10 +324,12 @@ impl<S: PathStore> MountPrefix<S> {
         // the path is replaced in place, the event is never moved into a second one
         let mut decoded = Event::from_ww_bytes(event).map_err(RewriteError::Unreadable)?;
         let seq = decoded.seq.0;
-        // stream data under a request's seq (introspection) comes before its answer
+        // stream data under a request's seq (introspection) and a timed request's `Queued` come before its answer
         let last = !matches!(
             decoded.result,
-            Ok(EventKind::StreamData { .. } | EventKind::PropertyUpdate { .. })
+            Ok(EventKind::StreamData { .. }
+                | EventKind::PropertyUpdate { .. }
+                | EventKind::Queued { .. })
         );
         #[cfg(feature = "streams")]
         let last = last && !matches!(decoded.result, Ok(EventKind::StreamItem { .. }));

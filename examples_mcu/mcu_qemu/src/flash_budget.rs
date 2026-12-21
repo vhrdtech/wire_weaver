@@ -184,13 +184,15 @@ macro_rules! base_handlers {
 
 /// The server struct, `ww_codegen!` for `flash_budget_api::$root` and `serve`, which handles one request.
 /// Introspection is `no_docs` unless given (`introspect = "disabled"` for a server that resolves global trait paths
-/// itself, SRV-53).
+/// itself, SRV-53), `state` the server's fields, none unless given.
 macro_rules! flash_budget_server_impl {
     ($root:ident) => {
         flash_budget_server_impl!($root, introspect = "no_docs");
     };
-    ($root:ident, introspect = $introspect:literal) => {
-        pub struct ServerState {}
+    ($root:ident, introspect = $introspect:literal $(, state: { $($field:ident: $ty:ty = $init:expr),* })?) => {
+        pub struct ServerState {
+            $($($field: $ty),*)?
+        }
 
         #[cfg(not(feature = "flash-async"))]
         pub mod api_impl {
@@ -240,7 +242,7 @@ macro_rules! flash_budget_server_impl {
         fn serve(request: &[u8]) -> Option<usize> {
             let mut scratch = [0u8; 256];
             let mut event_scratch = [0u8; 256];
-            let mut server = ServerState {};
+            let mut server = ServerState { $($($field: $init),*)? };
             // as `ww_device`'s servers do (SRV-66): sync, each event goes to the medium as it is written; async,
             // the queue is drained into the medium while the dispatcher runs
             #[cfg(not(feature = "flash-async"))]
@@ -405,11 +407,11 @@ macro_rules! flash_budget_observe_server {
 
 /// The bin's `main` and server struct, with `ww_codegen!` for `flash_budget_api::$root`.
 macro_rules! flash_budget_server {
-    ($root:ident $(, introspect = $introspect:literal)?) => {
+    ($root:ident $(, introspect = $introspect:literal $(, state: $state:tt)?)?) => {
         use cortex_m_rt::entry;
         use cortex_m_semihosting::debug;
 
-        flash_budget_server_impl!($root $(, introspect = $introspect)?);
+        flash_budget_server_impl!($root $(, introspect = $introspect $(, state: $state)?)?);
 
         #[entry]
         fn main() -> ! {

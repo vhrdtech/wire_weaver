@@ -1,0 +1,30 @@
+<svg class="vz-svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="A timed commit on a time axis: the client sends At with time t and a commit; the device keeps the request in its queue and answers Queued with the time it waits; meanwhile other requests are served; when the device's shared clock reaches t, the device runs the commit and answers Written under the same sequence number" xmlns="http://www.w3.org/2000/svg">
+  <!-- the lanes -->
+  <rect x="16.5" y="40" width="648" height="56" rx="6" class="faint"/>
+  <text x="30" y="72" class="strong">client</text>
+  <rect x="16.5" y="168" width="648" height="56" rx="6" class="faint"/>
+  <text x="30" y="200" class="strong">device</text>
+  <!-- the shared time axis -->
+  <path d="M100 264 H646" class="thin"/>
+  <path d="M654 264 l-8 -4 v8 Z" class="line head"/>
+  <text x="654" y="286" text-anchor="end" class="soft small">shared time</text>
+  <path d="M520.5 30 V264" class="accent-line dash"/>
+  <text x="520" y="22" text-anchor="middle" class="accent strong">t</text>
+  <!-- the request and Queued -->
+  <path d="M120 96 L172 160" class="line"/>
+  <path d="M177 168 l-1.5 -9.5 -6.5 5 Z" class="line head"/>
+  <text x="126" y="136" text-anchor="end" class="mono small">At { t, Commit }</text>
+  <path d="M190 168 L240 104" class="line dash"/>
+  <path d="M245 96 l-8 4 6.5 5 Z" class="line head"/>
+  <text x="250" y="132" class="mono small">Queued { wait }</text>
+  <!-- waiting in the queue -->
+  <rect x="190.5" y="182" width="326" height="28" rx="4" class="tint-amber"/>
+  <text x="353" y="200" text-anchor="middle" class="small">in the queue: other requests are served meanwhile</text>
+  <!-- the run and the answer -->
+  <path d="M520.5 182 V210" class="accent-line"/>
+  <path d="M532 168 L582 104" class="accent-line dash"/>
+  <path d="M587 96 l-8 4 6.5 5 Z" class="accent-line head"/>
+  <text x="590" y="132" class="accent mono small">Written</text>
+  <text x="532" y="200" class="accent small">the commit runs</text>
+  <text x="353" y="248" text-anchor="middle" class="soft small">the same sequence number for both answers</text>
+</svg>

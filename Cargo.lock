@@ -4743,6 +4743,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "staged"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "staged_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_hub",
+ "ww_local_socket",
+ "ww_si",
+]
+
+[[package]]
+name = "staged_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "standalone"
 version = "0.1.0"
 dependencies = [

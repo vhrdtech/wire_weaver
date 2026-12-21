@@ -3,8 +3,10 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::omit::{Omission, Omissions, Omit};
-use crate::codegen::server::observe::{Observe, mark_changed_ident};
+use crate::codegen::server::observe::Observe;
+use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
+use crate::codegen::server::staged::{Staged, stage_write};
 use crate::codegen::server::stream::stream_ser_methods_recursive;
 use crate::codegen::ty_def::{TyPos, ty_def};
 use crate::codegen::util::{
@@ -68,6 +70,9 @@ pub struct GenServerConfig {
     /// Element tables of each trait level under resource arrays (API-63), `observe_elements = K`: elements observed
     /// at the same time; None: 4.
     pub observe_elements: Option<usize>,
+    /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
+    /// `staged_elements = K`; None: 4.
+    pub staged_elements: Option<usize>,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -198,6 +203,9 @@ pub struct GenServerConfigRaw {
     /// Element tables of each trait level under resource arrays (API-63), `observe_elements = K`: elements observed
     /// at the same time; None: 4.
     pub observe_elements: Option<usize>,
+    /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
+    /// `staged_elements = K`; None: 4.
+    pub staged_elements: Option<usize>,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -247,6 +255,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             observe_batch: config.observe_batch,
             observe_outbox: config.observe_outbox,
             observe_elements: config.observe_elements,
+            staged_elements: config.staged_elements,
             observe_cells: config.observe_cells,
             observe_samples: config.observe_samples,
             crate_paths: config.crate_paths,
@@ -455,6 +464,18 @@ pub fn gen_server(
     );
     let observe_methods = observe.methods(api_bundle, cx.handlers, &medium_ty, config.no_alloc);
     let not_into_mount = not_into_mount(api_bundle, api_level);
+    let staged = match Staged::collect(api_bundle, &omissions, &cx, config.staged_elements) {
+        Ok(staged) => staged,
+        Err(e) => return quote! { compile_error!(#e); },
+    };
+    let staged_items = staged.items();
+    let staged_methods = staged.methods(&cx);
+    let commit_call = maybe_quote_cl(staged.is_enabled(), || {
+        let maybe_await = maybe_quote(staged.is_async(), quote! { .await });
+        quote! {
+            RequestKind::Commit #not_into_mount => self.ww_commit(&mut wr, &d, &mut cx)#maybe_await,
+        }
+    });
     let mounts = has_mount_slots(api_bundle, api_level);
     let observe_arm = if observe.is_enabled() {
         let es = fixed_err_seq("OBSERVE_MALFORMED");
@@ -542,6 +563,7 @@ pub fn gen_server(
         global_path_arms: &global_path_arms,
         multi_req: &maybe_multi_req,
         observe_arm: &observe_arm,
+        commit_call: &commit_call,
         root_await: &root_await,
         multi,
         mounts,
@@ -567,6 +589,7 @@ pub fn gen_server(
         let shared = EntryParts {
             multi_req: &shared_multi_req,
             observe_arm: &shared_observe_arm,
+            commit_call: &TokenStream::new(),
             ..exclusive
         };
         entries.extend(entry_fn(&shared, true, false));
@@ -641,6 +664,8 @@ pub fn gen_server(
 
             #process_request_inner
 
+            #staged_methods
+
             #deferred_return_methods
 
             #poll_streams
@@ -649,6 +674,7 @@ pub fn gen_server(
         }
 
         #observe_items
+        #staged_items
         #cells_errors
         #growable_reply_helpers
 
@@ -669,6 +695,8 @@ struct EntryParts<'a> {
     global_path_arms: &'a TokenStream,
     multi_req: &'a TokenStream,
     observe_arm: &'a TokenStream,
+    /// The arm of a commit in an API with staged properties (API-66), else empty
+    commit_call: &'a TokenStream,
     root_await: &'a TokenStream,
     multi: bool,
     /// The API has mount slots, whose reply is answered whole (`WrAction::Whole`).
@@ -747,6 +775,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
         global_path_arms,
         multi_req,
         observe_arm,
+        commit_call,
         root_await,
         multi,
         mounts,
@@ -766,6 +795,17 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
         (quote! { &self }, quote! { process_shared_root }, "shared")
     } else {
         (quote! { &mut self }, quote! { process_root }, "request")
+    };
+    let serve = quote! { self.#root(&mut iter, &mut wr, &d, &mut cx)#root_await };
+    let serve = if commit_call.is_empty() {
+        serve
+    } else {
+        quote! {
+            match &request.kind {
+                #commit_call
+                _ => #serve,
+            }
+        }
     };
     let name = Ident::new(
         &format!(
@@ -825,7 +865,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
             medium: #medium_ty,
         ) -> Result<&'a [u8], ShrinkWrapError> {
             let mut rd = BufReader::new(bytes);
-            let request = Request::des_shrink_wrap(&mut rd)?;
+            let request = Request::des_shrink_wrap(&mut rd)?.at_once()?;
             #make_cx
 
             let mut wr = BufWriter::new(scratch);
@@ -872,7 +912,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
                         before: before_process,
                         in_multi: false,
                     };
-                    match self.#root(&mut iter, &mut wr, &d, &mut cx)#root_await {
+                    match #serve {
                         WrAction::WrittenOk => {
                             if request.seq.0 == 0 {
                                 return Ok(&[])
@@ -1663,37 +1703,37 @@ fn multi_req_handlers(
 }
 
 #[derive(Clone)]
-struct ApiServerCGContext<'i> {
+pub(crate) struct ApiServerCGContext<'i> {
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
-    observable: BTreeSet<String>,
-    ident_prefix: Option<String>,
+    pub(crate) observable: BTreeSet<String>,
+    pub(crate) ident_prefix: Option<String>,
     /// Names of the trait items on the way to this level, for `handler_model` paths
-    level_path: Vec<String>,
-    no_alloc: bool,
-    use_async: bool,
-    handlers: Handlers<'i>,
-    method_model: &'i MethodModel,
-    property_model: &'i PropertyModel,
-    const_model: &'i ConstModel,
+    pub(crate) level_path: Vec<String>,
+    pub(crate) no_alloc: bool,
+    pub(crate) use_async: bool,
+    pub(crate) handlers: Handlers<'i>,
+    pub(crate) method_model: &'i MethodModel,
+    pub(crate) property_model: &'i PropertyModel,
+    pub(crate) const_model: &'i ConstModel,
     /// `<RootTrait>Consts`, implemented by the user on the server struct, with the values of `const` items
-    consts_trait: Ident,
-    multi_req: bool,
+    pub(crate) consts_trait: Ident,
+    pub(crate) multi_req: bool,
     /// User medium type or `()`
-    medium_ty: TokenStream,
+    pub(crate) medium_ty: TokenStream,
     /// Which items are shared (SRV-65)
-    receivers: Receivers<'i>,
+    pub(crate) receivers: Receivers<'i>,
     /// Whether this is the `&self` tree of shared items (`process_shared_<level>`), not the `&mut self` one
-    shared: bool,
+    pub(crate) shared: bool,
     /// [GenServerConfigRaw::async_valid_indices]
-    async_valid_indices: bool,
+    pub(crate) async_valid_indices: bool,
     /// [GenServerConfigRaw::keys_stream_handlers]
-    keys_stream_handlers: bool,
+    pub(crate) keys_stream_handlers: bool,
     /// [GenServerConfigRaw::positioned_stream_handlers]
-    positioned_stream_handlers: bool,
+    pub(crate) positioned_stream_handlers: bool,
 }
 
 impl<'i> ApiServerCGContext<'i> {
-    fn push_suffix(&mut self, suffix: &str) {
+    pub(crate) fn push_suffix(&mut self, suffix: &str) {
         if let Some(prefix) = &self.ident_prefix {
             self.ident_prefix = Some(format!("{}_{}", prefix, suffix));
         } else {
@@ -1727,7 +1767,7 @@ impl<'i> ApiServerCGContext<'i> {
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
-    fn call(&self, ident: &Ident, call: TokenStream) -> TokenStream {
+    pub(crate) fn call(&self, ident: &Ident, call: TokenStream) -> TokenStream {
         self.handlers
             .call(&dotted(&self.level_path, &ident.to_string()), call)
     }
@@ -2041,6 +2081,43 @@ fn level_matchers(
     }
 }
 
+/// `indices`, the valid indices of an array whose outer indices are `index_chain`.
+fn get_indices(
+    valid_indices: &Ident,
+    index_chain: IndexChain,
+    cx: &ApiServerCGContext<'_>,
+) -> TokenStream {
+    let maybe_index_chain_arg = index_chain.fun_argument_call();
+    // CLT-58: from the local traits, which may fail on their way
+    if cx.async_valid_indices {
+        let es_failed = fixed_err_seq("LEVEL_INDICES_FAILED");
+        quote! {
+            let indices = match self.#valid_indices(cx.call(), #maybe_index_chain_arg).await {
+                Ok(indices) => indices,
+                Err(f) => return ww_client_server::dispatch::failed(wr, d, #es_failed, &f),
+            };
+        }
+    } else {
+        quote! { let indices = self.#valid_indices(#maybe_index_chain_arg); }
+    }
+}
+
+/// Returns `BadIndex` unless `index` is one of the array's, whose outer indices are `index_chain`.
+pub(crate) fn check_index(
+    valid_indices: &Ident,
+    index_chain: IndexChain,
+    cx: &ApiServerCGContext<'_>,
+) -> TokenStream {
+    let get_indices = get_indices(valid_indices, index_chain, cx);
+    let es_index = fixed_err_seq("LEVEL_BAD_INDEX");
+    quote! {
+        #get_indices
+        if !indices.contains(index.get().0) {
+            return ww_err(wr, d, #es_index, ErrorKindDiscriminants::BadIndex);
+        }
+    }
+}
+
 /// The arm of an array item: the index from the path, checked against `valid_indices`, then `inner` with the index
 /// pushed onto the chain; without an index, a read answers the valid indices.
 fn array_arm(
@@ -2052,26 +2129,8 @@ fn array_arm(
     let mut index_chain_with_this_index = index_chain;
     let maybe_index_chain_push = index_chain_with_this_index.push_back(quote! {}, quote! { index });
     let lm = inner(index_chain_with_this_index);
-    let maybe_index_chain_arg = index_chain.fun_argument_call();
-    let es_index = fixed_err_seq("LEVEL_BAD_INDEX");
-    // CLT-58: from the local traits, which may fail on their way
-    let get_indices = if cx.async_valid_indices {
-        let es_failed = fixed_err_seq("LEVEL_INDICES_FAILED");
-        quote! {
-            let indices = match self.#valid_indices(cx.call(), #maybe_index_chain_arg).await {
-                Ok(indices) => indices,
-                Err(f) => return ww_client_server::dispatch::failed(wr, d, #es_failed, &f),
-            };
-        }
-    } else {
-        quote! { let indices = self.#valid_indices(#maybe_index_chain_arg); }
-    };
-    let validate_index = quote! {
-        #get_indices
-        if !indices.contains(index.get().0) {
-            return ww_err(wr, d, #es_index, ErrorKindDiscriminants::BadIndex);
-        }
-    };
+    let get_indices = get_indices(valid_indices, index_chain, cx);
+    let validate_index = check_index(valid_indices, index_chain, cx);
     let es = fixed_err_seq("LEVEL_INDEX_EXPECTED");
     let ser_indices = ser_framework_value(
         cx.multi_req,
@@ -2134,20 +2193,7 @@ fn level_matcher(
             args,
             return_ty,
         ),
-        ApiItemKindOwned::Property {
-            ty,
-            access,
-            write_err_ty,
-            ..
-        } => handle_property(
-            api_bundle,
-            index_chain,
-            cx,
-            &ident,
-            ty,
-            write_err_ty,
-            *access,
-        ),
+        ApiItemKindOwned::Property { .. } => handle_property(api_bundle, index_chain, cx, api_item),
         ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
             handle_stream_fn(
                 api_bundle,
@@ -2302,9 +2348,9 @@ fn handle_keys(
                 args,
                 return_ty,
             ),
-            ApiItemKindOwned::Property { ty, access, .. } => {
+            ApiItemKindOwned::Property { .. } => {
                 array_arm(&valid_indices, index_chain, &kcx, |index_chain| {
-                    handle_property(api_bundle, index_chain, &kcx, &ident, ty, &None, *access)
+                    handle_property(api_bundle, index_chain, &kcx, item)
                 })
             }
             ApiItemKindOwned::Stream { .. } if cx.keys_stream_handlers => handle_stream_fn(
@@ -2443,9 +2489,6 @@ fn handle_mount(
     mcx.ident_prefix = Some(prefixed.clone());
     mcx.level_path.push(mount.ident.clone());
     let presence = &slot.items[0];
-    let ApiItemKindOwned::Property { ty, access, .. } = &presence.kind else {
-        unreachable!("a slot's presence is a property, ww_self::mount builds it so")
-    };
     let presence_id = Lit::Int(LitInt::new(
         &format!("{}u32", ww_self::mount::PRESENCE),
         Span::call_site(),
@@ -2461,16 +2504,7 @@ fn handle_mount(
     let es_path = fixed_err_seq("LEVEL_BAD_PATH");
     let es_level = fixed_err_seq("LEVEL_NOT_SUPPORTED");
     let slot_arms = |index_chain: IndexChain| {
-        let presence_ident = Ident::new(&presence.ident, Span::call_site());
-        let get_presence = handle_property(
-            api_bundle,
-            index_chain,
-            &mcx,
-            &presence_ident,
-            ty,
-            &None,
-            *access,
-        );
+        let get_presence = handle_property(api_bundle, index_chain, &mcx, presence);
         let maybe_index_chain_arg = index_chain.fun_argument_call();
         let request_call = mcx.call(
             &Ident::new("request", Span::call_site()),
@@ -2512,7 +2546,7 @@ fn handle_mount(
 
 impl ApiServerCGContext<'_> {
     /// Type of the `cx` argument passed down to every process_* fn and user handler.
-    fn context_ty(&self) -> TokenStream {
+    pub(crate) fn context_ty(&self) -> TokenStream {
         let medium_ty = &self.medium_ty;
         if self.use_async {
             quote! { wire_weaver::Context<'_, impl wire_weaver::EventOut, #medium_ty> }
@@ -2523,7 +2557,12 @@ impl ApiServerCGContext<'_> {
 
     /// Type of a value a handler takes or gives: borrowed in a `no_alloc` server, owned (`Vec`, `String`,
     /// `..Owned`) otherwise (API-21).
-    fn value_ty(&self, api_bundle: &CodegenBundle, ty: &TypeOwned, pos: TyPos) -> TokenStream {
+    pub(crate) fn value_ty(
+        &self,
+        api_bundle: &CodegenBundle,
+        ty: &TypeOwned,
+        pos: TyPos,
+    ) -> TokenStream {
         ty_def(api_bundle, ty, !self.no_alloc, pos).unwrap()
     }
 
@@ -2544,7 +2583,7 @@ impl ApiServerCGContext<'_> {
     }
 
     /// `des_shrink_wrap` of a [value_ty](Self::value_ty) (in `TyPos::Expr`), `des_shrink_wrap_owned` with alloc.
-    fn des_value(&self, ty: &TokenStream) -> TokenStream {
+    pub(crate) fn des_value(&self, ty: &TokenStream) -> TokenStream {
         if self.no_alloc {
             quote! { #ty::des_shrink_wrap }
         } else {
@@ -2560,7 +2599,7 @@ impl ApiServerCGContext<'_> {
 
     /// Writes a handler's value into `wr` as an element (`BufWriter::write`, `write_owned` with alloc). An
     /// expression giving `Result<(), ShrinkWrapError>`.
-    fn write_value(&self, value: TokenStream) -> TokenStream {
+    pub(crate) fn write_value(&self, value: TokenStream) -> TokenStream {
         if self.no_alloc {
             quote! { wr.write(&#value) }
         } else {
@@ -2621,7 +2660,7 @@ impl ApiServerCGContext<'_> {
     }
 
     /// Starts an `Ok` answer's event kind (nothing in a multi request's element), filled in at the root (SRV-52).
-    fn prepare_event_kind_builder(&self) -> TokenStream {
+    pub(crate) fn prepare_event_kind_builder(&self) -> TokenStream {
         let es = fixed_err_seq("REPLY_START");
         quote! {
             __ww_try!(wr, d, ww_client_server::dispatch::start(wr, d), #es, ResponseSerFailed);
@@ -2793,19 +2832,23 @@ fn handle_method(
     }
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the arguments are independent inputs, a parameter struct would only rename them"
-)]
 fn handle_property(
     api_bundle: &CodegenBundle,
     index_chain: IndexChain,
     cx: &ApiServerCGContext,
-    ident: &Ident,
-    ty: &TypeOwned,
-    user_error_ty: &Option<TypeOwned>,
-    access: PropertyAccess,
+    item: &ApiItemOwned,
 ) -> TokenStream {
+    let ident = &Ident::new(&item.ident, Span::call_site());
+    let ApiItemKindOwned::Property {
+        ty,
+        access,
+        write_err_ty: user_error_ty,
+        ..
+    } = &item.kind
+    else {
+        unreachable!("called for properties only");
+    };
+    let access = *access;
     let detail = api_bundle.detail_arg();
     if matches!(access, PropertyAccess::Const) {
         return handle_const(api_bundle, index_chain, cx, ident, ty);
@@ -2813,71 +2856,26 @@ fn handle_property(
     let maybe_index_chain_arg = index_chain.fun_argument_call();
     let maybe_index_chain_indices = index_chain.array_indices();
     let enforce_ty = cx.value_ty(api_bundle, ty, TyPos::Expr);
-    let des_value = cx.des_value(&enforce_ty);
-    let es = item_err_seq("property", "USER_ERROR");
-    let es_handler = item_err_seq("property", "HANDLER");
-    // STD-16: the arm of a getter's or setter's error (`user_err`): the API's own error written in place, a common
-    // error as an error event; a property without an error type of its own fails with a common error only
-    let user_err_arm = user_error_ty
-        .as_ref()
-        .map(|ty| cx.value_ty(api_bundle, ty, TyPos::Annotation))
-        .map(|enforce_user_err_ty| {
-            let write_user_err = cx.write_value(quote! { user_err });
-            quote! {
-                let user_err: wire_weaver::Error<'_, #enforce_user_err_ty #detail> = user_err;
-                match user_err {
-                    wire_weaver::Error::Api(user_err) => {
-                        let err_builder = __ww_try!(wr, d, ErrorBuilder::new(#es, wr), #es, ResponseSerFailed);
-                        __ww_try!(wr, d, #write_user_err, #es, ResponseSerFailed);
-                        __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
-                        WrAction::WrittenErr
-                    }
-                    wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),
-                }
-            }
-        })
-        .unwrap_or(quote! {
-            let common: wire_weaver::CommonError<'_ #detail> = user_err;
-            ww_client_server::dispatch::common_error(wr, d, #es_handler, &common)
-        });
+    let user_err_arm = user_err_arm(api_bundle, cx, user_error_ty.as_ref());
     let property_model_pick = cx
         .property_model
         .pick(ident.to_string().as_str())
         .unwrap_or(PropertyModelKind::GetSet);
     let prefixed_ident = add_prefix(cx.ident_prefix.as_ref(), ident);
     // SRV-51: the shared reply paths of a `no_alloc` server, by whether the property has a user error type
-    let (reply_get, reply_set, get_result_ty, set_result_ty) = match user_error_ty {
+    let (reply_get, get_result_ty) = match user_error_ty {
         Some(ty) => {
             let user_err_ty = cx.value_ty(api_bundle, ty, TyPos::Annotation);
             (
                 quote! { ww_client_server::dispatch::reply_get },
-                quote! { ww_client_server::dispatch::reply_set },
                 quote! { GetResult<#enforce_ty, wire_weaver::Error<'_, #user_err_ty #detail>> },
-                quote! { SetResult<wire_weaver::Error<'_, #user_err_ty #detail>> },
             )
         }
         None => (
             quote! { ww_client_server::dispatch::reply_get_common },
-            quote! { ww_client_server::dispatch::reply_set_common },
             quote! { GetResult<#enforce_ty, wire_weaver::CommonError<'_ #detail>> },
-            quote! { SetResult<wire_weaver::CommonError<'_ #detail>> },
         ),
     };
-    // SRV-57: an observed property is marked changed by the generated code after a successful write, so a host's own
-    // write reaches every observer even when the handler doesn't mark it
-    let mark_changed = maybe_quote_cl(cx.observable.contains(&prefixed_ident.to_string()), || {
-        let mark_changed = mark_changed_ident(&prefixed_ident);
-        // an element of a resource array is marked by its chain (API-63)
-        quote! { self.#mark_changed(#maybe_index_chain_arg); }
-    });
-    let des_compact = |es: &TokenStream| {
-        quote! {
-            let Some(value) = ww_client_server::dispatch::des::<#enforce_ty>(data.as_slice()) else {
-                return ww_err(wr, d, #es, ErrorKindDiscriminants::PropertyDesFailed);
-            };
-        }
-    };
-
     // a write is exclusive whatever the receiver model says: the `&self` tree reads only
     let maybe_set = maybe_quote_cl(
         !cx.shared
@@ -2886,102 +2884,17 @@ fn handle_property(
                 PropertyAccess::WriteOnly | PropertyAccess::ReadWrite { .. }
             ),
         || {
-            let des_and_set_property = match property_model_pick {
-                PropertyModelKind::GetSet => {
-                    let set_property = Ident::new(
-                        format!("set_{}", prefixed_ident).as_str(),
-                        Span::call_site(),
-                    );
-                    let set_call = cx.call(
-                        ident,
-                        quote! { self.#set_property(cx, #maybe_index_chain_arg value) },
-                    );
-                    let es = item_err_seq("property", "WRITE_DECODE");
-                    let es_handler = item_err_seq("property", "HANDLER");
-                    let ev_kind_builder = cx.prepare_event_kind_builder();
-                    if cx.no_alloc {
-                        let des = des_compact(&es);
-                        if mark_changed.is_empty() {
-                            quote! {
-                                #des
-                                let result: #set_result_ty = #set_call;
-                                #reply_set(wr, d, result)
-                            }
-                        } else {
-                            // marked after the reply, so a set error borrowing `self` has ended
-                            quote! {
-                                #des
-                                let result: #set_result_ty = #set_call;
-                                let set = matches!(result, SetResult::Set);
-                                let action = #reply_set(wr, d, result);
-                                if set {
-                                    #mark_changed
-                                }
-                                action
-                            }
-                        }
-                    } else {
-                        quote! {
-                            let mut rd = BufReader::new(data.as_slice());
-                            let value = __ww_try!(wr, d, #des_value(&mut rd), #es, PropertyDesFailed);
-                            match #set_call {
-                                SetResult::Set => {
-                                    #mark_changed
-                                    #ev_kind_builder
-                                    WrAction::WrittenOk
-                                },
-                                SetResult::SetError(user_err) => {
-                                    // always send errors back, even if they won't reach a user call site, they will show up in logs
-                                    #user_err_arm
-                                }
-                                SetResult::Unimplemented => {
-                                    ww_err(wr, d, #es_handler, ErrorKindDiscriminants::Unimplemented)
-                                }
-                                SetResult::Failed(f) => ww_client_server::dispatch::failed(wr, d, #es_handler, &f),
-                            }
-                        }
-                    }
-                }
-                PropertyModelKind::ValueOnChanged => {
-                    let changed_property = Ident::new(
-                        format!("changed_{}", prefixed_ident).as_str(),
-                        Span::call_site(),
-                    );
-                    let changed_call = cx.call(
-                        ident,
-                        quote! { self.#changed_property(cx, #maybe_index_chain_arg) },
-                    );
-                    let es = item_err_seq("property", "WRITE_DECODE");
-                    let ev_kind_builder = cx.prepare_event_kind_builder();
-                    if cx.no_alloc {
-                        let des = des_compact(&es);
-                        quote! {
-                            #des
-                            if self.#prefixed_ident #maybe_index_chain_indices != value {
-                                self.#prefixed_ident #maybe_index_chain_indices = value;
-                                #mark_changed
-                                #changed_call;
-                            }
-                            ww_client_server::dispatch::reply_ok(wr, d)
-                        }
-                    } else {
-                        quote! {
-                            #ev_kind_builder
-                            let mut rd = BufReader::new(data.as_slice());
-                            let value = __ww_try!(wr, d, #des_value(&mut rd), #es, PropertyDesFailed);
-                            if self.#prefixed_ident #maybe_index_chain_indices != value {
-                                self.#prefixed_ident #maybe_index_chain_indices = value;
-                                #mark_changed
-                                #changed_call;
-                            }
-                            WrAction::WrittenOk
-                        }
-                    }
-                }
+            let decode = decode_write(cx, &enforce_ty);
+            // API-66: the handler runs at the commit
+            let apply = if item.is_staged() {
+                stage_write(index_chain, &prefixed_ident)
+            } else {
+                apply_write(api_bundle, index_chain, cx, ident, user_error_ty.as_ref())
             };
             quote! {
                 RequestKind::Write { data } => {
-                    #des_and_set_property
+                    #decode
+                    #apply
                 }
             }
         },
@@ -4732,6 +4645,7 @@ mod tests {
             observe_batch: None,
             observe_outbox: None,
             observe_elements: None,
+            staged_elements: None,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),
@@ -4764,6 +4678,19 @@ mod tests {
             assert!(!with_slots.contains(joined), "{joined}: {with_slots}");
             assert!(!without.contains(whole), "{whole}: {without}");
             assert!(without.contains(joined), "{joined}: {without}");
+        }
+    }
+
+    /// API-66: a `no_alloc` server can't keep a value that borrows from a request until the commit, and says which. A
+    /// server without staged properties carries no code for commits.
+    #[test]
+    fn staged_values_own_their_data() {
+        let refused = server_code("staged_api", "Staged");
+        assert!(refused.starts_with("compile_error !"), "{refused}");
+        assert!(refused.contains("property `label`"), "{refused}");
+        let without = server_code("properties_api", "Properties");
+        for staged in ["StagedState", "ww_commit"] {
+            assert!(!without.contains(staged), "{staged}: {without}");
         }
     }
 

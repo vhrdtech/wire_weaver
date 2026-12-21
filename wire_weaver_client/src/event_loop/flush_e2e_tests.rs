@@ -206,7 +206,7 @@ async fn send(
     cmd_tx
         .send(Command::SendMessage {
             bytes,
-            done_tx: Some((done_tx, Duration::from_secs(5))),
+            done_tx: Some((done_tx.into(), Duration::from_secs(5))),
             trace: None,
         })
         .await

@@ -187,7 +187,7 @@ pub fn parse(text: &str) -> Result<Snapshot> {
     if hash != saved && format != ww_self::VERSION {
         bail!(
             "saved in model format {}, which this tool reads only where the fields added since (an item's \
-             `effects`, a stream's `track`, a crate's settings groups, its moved types) don't change the bytes, and here they do: re-save it (`ww api save` in \
+             `effects` and `staged`, a stream's `track`, a crate's settings groups, its moved types) don't change the bytes, and here they do: re-save it (`ww api save` in \
              the crate at the commit of that version)",
             format_triplet(&format)
         );
@@ -323,11 +323,12 @@ fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 12] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1
+        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
         &[
+            ("MetaOwned", "staged"),
             ("MetaOwned", "effects"),
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
@@ -339,8 +340,9 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1
+        // API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
         &[
+            ("MetaOwned", "staged"),
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
@@ -349,10 +351,11 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // SRV-76 added a variant, `ApiItemKind::Mount`, and no field
+    // SRV-76 added a variant, `ApiItemKind::Mount`; API-66
     (
         VersionTriplet::new(0, 6, 0),
         &[
+            ("MetaOwned", "staged"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
@@ -360,10 +363,11 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-87, EVO-97, STD-138, API-81, CBUS-1
+    // EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 7, 0),
         &[
+            ("MetaOwned", "staged"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
@@ -371,52 +375,72 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 11] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81, CBUS-1
+    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 8, 0),
         &[
+            ("MetaOwned", "staged"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-97, STD-138, API-81, CBUS-1
+    // EVO-97, STD-138, API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 9, 0),
         &[
+            ("MetaOwned", "staged"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81, CBUS-1
+    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 10, 0),
         &[
+            ("MetaOwned", "staged"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1
+    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 11, 0),
-        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
-    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1
+    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 12, 0),
-        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
-    // API-81, CBUS-1
+    // API-81, CBUS-1, API-66
     (
         VersionTriplet::new(0, 13, 0),
-        &[("ApiBundleOwned", "short_name"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "short_name"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
-    // CBUS-1
-    (VersionTriplet::new(0, 14, 0), &[("ApiBundleOwned", "bus")]),
+    // CBUS-1, API-66
+    (
+        VersionTriplet::new(0, 14, 0),
+        &[("MetaOwned", "staged"), ("ApiBundleOwned", "bus")],
+    ),
+    // API-66
+    (VersionTriplet::new(0, 15, 0), &[("MetaOwned", "staged")]),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a

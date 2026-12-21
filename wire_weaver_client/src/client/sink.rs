@@ -12,7 +12,7 @@ use tokio::sync::{Notify, oneshot};
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrap};
 use ww_client_server::stream::StreamOpened;
-use ww_client_server::{PathKindOwned, StreamSideband};
+use ww_client_server::{PathKindOwned, RequestKindOwned, StreamSideband};
 use ww_stream::sink::{SinkConfig, SinkDue, SinkOpenError, SinkSideband, SinkTx, SinkTxError};
 use ww_stream::{Opened, StreamCursor};
 
@@ -235,12 +235,14 @@ fn tx_err(e: SinkTxError) -> StreamError {
 
 impl<T> Sink<T> {
     pub(crate) fn new(
-        transport_cmd_tx: TransportCommander,
+        mut transport_cmd_tx: TransportCommander,
         path_kind: PathKindOwned,
         sideband_rx: StreamUpdateReceiver,
         credit: bool,
         link: Arc<SinkLink>,
     ) -> Self {
+        // items go out as they are sent, also for a Commander with a time of its own (API-66)
+        transport_cmd_tx.at = None;
         Sink {
             transport_cmd_tx,
             path_kind,
@@ -551,7 +553,12 @@ impl<T> Sink<T> {
     pub(crate) async fn send_raw(&mut self, bytes: Vec<u8>, units: u64) -> Result<(), StreamError> {
         if self.credit.is_none() {
             self.transport_cmd_tx
-                .send_write_request_forget(self.path_kind.clone(), bytes)
+                .send_request_forget(
+                    self.path_kind.clone(),
+                    RequestKindOwned::Write {
+                        data: TailBytesOwned(bytes),
+                    },
+                )
                 .await?;
             return Ok(());
         }
@@ -568,8 +575,12 @@ impl<T> Sink<T> {
         units: u64,
     ) -> Result<(), StreamError> {
         if self.credit.is_none() {
-            self.transport_cmd_tx
-                .send_write_request_forget_blocking(self.path_kind.clone(), bytes)?;
+            self.transport_cmd_tx.send_request_forget_blocking(
+                self.path_kind.clone(),
+                RequestKindOwned::Write {
+                    data: TailBytesOwned(bytes),
+                },
+            )?;
             return Ok(());
         }
         self.drive_blocking(Goal::Send {

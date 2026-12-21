@@ -1465,6 +1465,22 @@
       "note": "a node's refusal with the point-to-point error of the request"
     },
     {
+      "name": "client_server.error.clock_not_locked",
+      "type": "Error",
+      "value": {"err_seq": 71, "kind": "ClockNotLocked"},
+      "bytes": "f8101801",
+      "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model"},
+      "note": "ww_client_server ErrorKind::ClockNotLocked (API-66), appended after Unavailable: a timed request on a device whose shared clock is not locked"
+    },
+    {
+      "name": "client_server.error.at_queue_full",
+      "type": "Error",
+      "value": {"err_seq": 72, "kind": "AtQueueFull"},
+      "bytes": "89101901",
+      "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model"},
+      "note": "ww_client_server ErrorKind::AtQueueFull (API-66), appended after ClockNotLocked: no slot is free for a timed request"
+    },
+    {
       "name": "disconnect_reason.hub_handover",
       "type": "DisconnectReason",
       "value": "HubHandover",
@@ -1614,12 +1630,44 @@
       "note": "cancel request 5 (SRV-47, feature std): seq 0, the root path; a firmware reads it as RequestKind::Unknown(12)"
     },
     {
+      "name": "client_server.request.commit",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": "Commit"},
+      "bytes": "8080808000403d01",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model"},
+      "note": "apply what is staged at or under [3] (API-66): no payload"
+    },
+    {
+      "name": "client_server.request.at_write",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"At": {"t": 1700000000000000, "kind": {"Write": {"data": [7]}}}}},
+      "bytes": "8080808000403e00401e18240a0600400721",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model"},
+      "note": "a write to run at a shared time (API-66): t is a plain u64 of UTC us, kind has the bytes of a plain request kind"
+    },
+    {
+      "name": "client_server.request.at_commit",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": []}}, "kind": {"At": {"t": 1700000000000000, "kind": "Commit"}}},
+      "bytes": "808080800040e000401e18240a0600d010",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model"},
+      "note": "commit the whole API at a shared time (API-66)"
+    },
+    {
       "name": "client_server.event.stream_data_path",
       "type": "Event",
       "value": {"seq": 0, "result": {"Ok": {"StreamData": {"path": [7, 300], "data": [1, 2]}}}},
       "bytes": "00827cd4010202",
       "gaps": {"dynamic": "ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Event is a protocol message, not a type of an API in the model", "python": "ww_client_server's Event is a protocol message, not a type of an API in the model", "c": "ww_client_server's Event is a protocol message, not a type of an API in the model"},
       "note": "a StreamData event on the path [7, 300] of ResourceIndex: golden bytes taken from the same event with bare UNib32 path elements"
+    },
+    {
+      "name": "client_server.event.queued",
+      "type": "Event",
+      "value": {"seq": 5, "result": {"Ok": {"Queued": {"wait": 151}}}},
+      "bytes": "05868117",
+      "gaps": {"dynamic": "ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Event is a protocol message, not a type of an API in the model", "python": "ww_client_server's Event is a protocol message, not a type of an API in the model", "c": "ww_client_server's Event is a protocol message, not a type of an API in the model"},
+      "note": "a timed request waits 151 ms in the device queue (API-66), its answer follows under the same seq"
     },
     {
       "name": "client_server.event.common_error",

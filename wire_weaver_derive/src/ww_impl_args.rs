@@ -110,6 +110,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) observe_elements: usize,
 
+    /// Elements of each `#[staged]` property under resource arrays whose value waits for a commit at the same time
+    /// (API-66), 0: the default (4).
+    #[darling(default)]
+    pub(crate) staged_elements: usize,
+
     /// Levels with `+batched` properties sampled through observe cells instead of `<Level>Sampler::sample`
     /// (API-50), by their `ObserveState` field: `observe_cells = "root_foc, root_control"`.
     #[darling(default)]

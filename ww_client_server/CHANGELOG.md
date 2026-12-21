@@ -7,6 +7,11 @@
 ### Features
 
 - `Error` and `ErrorKind` implement `Clone`, so a Chorus message holding one can be boxed (CBUS-1).
+- `staged`: shadows of staged properties and the answer of a commit, used by generated servers (API-66).
+- `RequestKind::Commit` applies the staged values at or under its path (wire w3.1, API-66).
+- `RequestKind::At` runs a request at a shared time, `EventKind::Queued` says how long it waits (feature `timed`, API-66).
+- `timed::AtQueue`: the const-size static queue of timed requests, each kept with its caller's `ConnectionId` (API-66).
+- `ErrorKind::ClockNotLocked` and `AtQueueFull`: an older client gets their text (API-66).
 - `dispatch::DetailType`; `reply_*` take any detail type, written through one `common_error` (SRV-98).
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
 - `dispatch::whole_event`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).

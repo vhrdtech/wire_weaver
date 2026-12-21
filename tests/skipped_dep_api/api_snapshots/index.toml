@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"skipped_dep_api_0_1_0.ron" = "77c756de270173098b3068203d8fa81ca68eedc6cbb1583fff7c9477958d43ec"
+"skipped_dep_api_0_1_0.ron" = "75b711fb611d664090458c295670220983f54179ecdb9440538559dddee2a589"
 "superseded/skipped_dep_api_0_1_0-trait-Bank-0a0a8a4f3b091b99.ww" = "0a0a8a4f3b091b998dd7f37981dc0322aeadc7eb96982f5168050aa41b3a447e"
 "superseded/skipped_dep_api_0_1_0-trait-Pin-23c5f45754f3fbe8.ww" = "23c5f45754f3fbe89cd0b79a0101b34a507aee8b6ea3f48bb7f61213dbd5d0c8"
 "superseded/skipped_dep_api_0_1_0-trait-Port-8c6b0023272bee69.ww" = "8c6b0023272bee697d905f7a9649b8da4f96828439d6f5a2caa0adfc78a3cd14"

@@ -99,7 +99,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 15, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 16, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -335,7 +335,7 @@ pub struct ErrorVariant<'i> {
     pub nested: Option<RefVec<'i, &'i str>>,
 }
 
-/// Typed attributes of an [ApiItem] or an [ApiLevel] that don't change the wire contract (SRV-34): checked by the
+/// Typed attributes of an [ApiItem] or an [ApiLevel] that don't change the wire format (SRV-34): checked by the
 /// codegen like `#[optional]` and `#[errors]`, carried in introspection, read by the hub, `ww` and GUIs. See
 /// `docs/api/metadata.md`. New attributes are new fields here, appended with a `#[default]`. `elide_defaults` leaves
 /// the trailing ones at their defaults off the wire, so a new attribute changes no bytes or signatures where unused.
@@ -365,6 +365,11 @@ pub struct Meta<'i> {
     /// its trait's, on a trait definition the trait's default. `None`: points without dimensions.
     #[default = None]
     pub track: Option<Track<'i>>,
+    /// `#[staged]` (API-66) on a writable property: a write is checked and kept, and takes effect with every other
+    /// staged write at a commit, see `docs/advanced/staged.md`. The one attribute here that a client must know: the
+    /// bytes of a write are the same, what it does is not, so two sides that differ in it are incompatible.
+    #[default = false]
+    pub staged: bool,
 }
 
 /// What a claim on a resource takes from other clients (SRV-34), `#[claim(exclusive | shared | observe)]`.

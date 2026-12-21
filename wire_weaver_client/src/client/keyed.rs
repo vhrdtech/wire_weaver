@@ -304,6 +304,7 @@ impl Keyed<'_> {
         }
         let answer = self
             .cmd
+            .untimed()
             .prepare_call::<TailBytesOwned, Error>(
                 as_ref(&self.sub(&[INDEX_OF])),
                 args,
@@ -326,6 +327,7 @@ impl Keyed<'_> {
         }
         let answer = self
             .cmd
+            .untimed()
             .prepare_call::<TailBytesOwned, Error>(
                 as_ref(&self.sub(&[INDEX_OF])),
                 args,
@@ -375,6 +377,7 @@ impl Keyed<'_> {
     pub async fn key_bytes(&self, index: u32) -> Result<Vec<u8>, Error> {
         let result = self
             .cmd
+            .untimed()
             .prepare_read::<TailBytesOwned>(as_ref(&self.sub(&[KEY, index])))
             .read()
             .await;
@@ -385,6 +388,7 @@ impl Keyed<'_> {
     pub fn key_bytes_blocking(&self, index: u32) -> Result<Vec<u8>, Error> {
         let result = self
             .cmd
+            .untimed()
             .prepare_read::<TailBytesOwned>(as_ref(&self.sub(&[KEY, index])))
             .blocking_read();
         self.key_read(index, result)

@@ -24,8 +24,9 @@ use crate::client::prepared_stream_open::RawOpenResult;
 use crate::error_list;
 use crate::observe::{ObserveMode, PreparedObserve};
 use crate::{
-    AckMode, BatchItem, Commander, CreditConfig, Error, PositionedStream, PreparedRead,
-    PreparedStreamOpen, RawStreamEvent, Sink, Stream, StreamCursor, StreamError, TypedStreamEvent,
+    AckMode, BatchItem, Commander, CreditConfig, Error, PositionedStream, PreparedCommit,
+    PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream, StreamCursor, StreamError,
+    TypedStreamEvent,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -573,6 +574,26 @@ impl DynResource {
             write = write.with_timeout(timeout);
         }
         self.check_property_error(write.blocking_write())
+    }
+
+    /// Commit (API-66): the device applies every `#[staged]` property written at or under this trait since the last
+    /// commit, the API's root all of them.
+    pub async fn commit(&self, cmd: &Commander) -> Result<(), Error> {
+        self.prepare_commit(cmd)?.commit().await
+    }
+
+    /// Blocking variant of [Self::commit].
+    pub fn commit_blocking(&self, cmd: &Commander, timeout: Option<Duration>) -> Result<(), Error> {
+        let mut commit = self.prepare_commit(cmd)?;
+        if let Some(timeout) = timeout {
+            commit = commit.with_timeout(timeout);
+        }
+        commit.blocking_commit()
+    }
+
+    fn prepare_commit(&self, cmd: &Commander) -> Result<PreparedCommit, Error> {
+        self.level()?;
+        Ok(cmd.prepare_commit(self.path_kind()?))
     }
 
     /// Read which indices are valid for an array of resources.

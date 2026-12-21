@@ -11,6 +11,8 @@
 ### Features
 
 - `#[chorus_bus]`: a bus API root with roles, `group!` and `sync!` items (CBUS-1).
+- `#[staged]` on a `property!`: its writes wait for a commit (API-66).
+- `ww_codegen!`: `staged_elements = K` elements of a staged property under an array wait at once, default 4 (API-66).
 - `ww_codegen!(.., local_trait = "Name", promise_client = "NamePromises")`: each call an im_promise promise (CLT-102).
 - Promise clients take the caller's `CallContext`, give sub-clients for nested levels, follow answered streams, `run` several calls (CLT-102).
 - `#[ww_api_root(detail = Type)]` names the device's common-error detail type; refused with a lifetime or when sized (API-80).

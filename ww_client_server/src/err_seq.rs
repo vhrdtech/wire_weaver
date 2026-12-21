@@ -46,6 +46,9 @@ pub const TOO_LONG: u32 = 7;
 /// A deferred method in a multi request (CLT-15), or a request under a mount slot in one (SRV-76), refused before
 /// the handler runs.
 pub const DEFERRED_IN_MULTI: u32 = 9;
+/// A write to a `#[staged]` property under a resource array (API-66): every shadow holds another element's value.
+/// Answered with [Overloaded](crate::ErrorKind::Overloaded); a commit frees them.
+pub const STAGED_FULL: u32 = 10;
 
 /// Sites of a method, by step.
 pub mod method {
@@ -60,7 +63,7 @@ pub mod method {
 
 /// Sites of a property, by step.
 pub mod property {
-    pub use super::{KIND_NOT_TAKEN, USER_ERROR};
+    pub use super::{KIND_NOT_TAKEN, STAGED_FULL, USER_ERROR};
     /// Write: the value doesn't decode.
     pub const WRITE_DECODE: u32 = super::DECODE;
     /// Write: the setter answered `Unimplemented`; read: the getter did.
@@ -203,6 +206,21 @@ pub const MOUNT_TOO_LONG: u32 = 69;
 /// Observe request: opening the watch of a property the host starts observing failed, in a server forwarding to a
 /// local trait (CLT-58); nothing applied. The answer is the local trait's error.
 pub const OBSERVE_WATCH: u32 = 70;
+/// A timed request (API-66) while the device's shared clock isn't locked. Answered with
+/// [ClockNotLocked](crate::ErrorKind::ClockNotLocked).
+pub const AT_CLOCK: u32 = 71;
+/// A timed request for which the device's queue has no free slot. Answered with
+/// [AtQueueFull](crate::ErrorKind::AtQueueFull).
+pub const AT_FULL: u32 = 72;
+/// A timed request longer than a slot of the device's queue. Answered with
+/// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
+pub const AT_TOO_LONG: u32 = 73;
+/// A timed request of a kind that can't wait, such as a stream's open, or that doesn't decode. Answered with
+/// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
+pub const AT_KIND: u32 = 74;
+/// A commit (API-66) of a path with no staged property at or under it. Answered with
+/// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
+pub const COMMIT_PATH: u32 = 75;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -218,7 +236,7 @@ pub enum Site {
     Level(u32),
     /// The request as a whole, one of the `REQUEST_*`, `MULTI_*`, `OBSERVE_*` sites, [INTROSPECT], [REPLY_OVER_LIMIT]
     /// [REQUEST_KIND_UNKNOWN], [REQUEST_NOT_SHARED], [REQUEST_OVERLOADED], [REQUEST_DEADLINE],
-    /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*` site or [OBSERVE_WATCH].
+    /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*` or `AT_*` site, [OBSERVE_WATCH] or [COMMIT_PATH].
     Request(u32),
     /// [GENERIC].
     Generic,
@@ -232,7 +250,7 @@ impl Site {
             0..ITEM_END => Site::Item(err_seq),
             DEFERRED_OUTPUT_SER..=DEFERRED_EVENT_FINISH => Site::DeferredReturn(err_seq),
             LEVEL_BAD_PATH..=REPLY_START => Site::Level(err_seq),
-            REQUEST_TRAIT_NOT_FOUND..=OBSERVE_WATCH => Site::Request(err_seq),
+            REQUEST_TRAIT_NOT_FOUND..=COMMIT_PATH => Site::Request(err_seq),
             GENERIC => Site::Generic,
             _ => Site::Unknown(err_seq),
         }
@@ -254,6 +272,7 @@ impl Site {
                     // `CREDIT_POS` until API-34: still named for errors of older firmware
                     8 => "credit sink position (firmware before API-34)",
                     DEFERRED_IN_MULTI => "deferred method or mount slot in a multi request",
+                    STAGED_FULL => "no free shadow for the array element",
                     _ => return None,
                 });
             }
@@ -297,6 +316,11 @@ impl Site {
             MOUNT_QUEUE_FULL => "mount: too many requests wait for the backend",
             MOUNT_TOO_LONG => "mount: longer than the other side takes",
             OBSERVE_WATCH => "observe request: the property's watch failed to open",
+            AT_CLOCK => "timed request: shared clock not locked",
+            AT_FULL => "timed request: queue full",
+            AT_TOO_LONG => "timed request: longer than a slot of the queue",
+            AT_KIND => "timed request: kind not taken",
+            COMMIT_PATH => "commit: nothing staged can be there",
             _ => return None,
         })
     }
@@ -339,7 +363,7 @@ mod tests {
             "level site 40 (no such item)"
         );
         // every site in a range has a name
-        for seq in (0..=DEFERRED_IN_MULTI).chain(ITEM_END..=REQUEST_DENIED) {
+        for seq in (0..=STAGED_FULL).chain(ITEM_END..=COMMIT_PATH) {
             let site = Site::of(seq);
             if !matches!(site, Site::Unknown(_)) {
                 assert!(site.name().is_some(), "{seq}");

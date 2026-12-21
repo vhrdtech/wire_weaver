@@ -125,6 +125,10 @@ Making a [[property]] `+batched`, or taking that away, changes the slot that [[o
 API crate. [Streams that lose nothing](../advanced/lossless.md) and [Batching streams](../advanced/batched_streams.md) describe these
 kinds.
 
+Making a property `#[staged]`, or taking that away, also breaks the API crate. The bytes of a write stay the same, but
+the write takes effect at another moment: a client of the other version would not send the commit, or would expect a
+write to apply at once. [Staged and timed writes](../advanced/staged.md) describes staged properties.
+
 ## Keyed arrays
 
 A `keyed!` companion of an [array](../api/keyed_arrays.md) is a [[resource]] of its own. Adding it at the end is a new revision, and removing it is

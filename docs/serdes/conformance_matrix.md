@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 451 of 451 | 0 |
-| borrowed | 447 of 451 | 4 |
-| dynamic | 370 of 451 | 81 |
-| explain | 370 of 451 | 81 |
-| python | 368 of 451 | 83 |
-| c | 49 of 451 | 402 |
+| derive | 457 of 457 | 0 |
+| borrowed | 453 of 457 | 4 |
+| dynamic | 370 of 457 | 87 |
+| explain | 370 of 457 | 87 |
+| python | 368 of 457 | 89 |
+| c | 49 of 457 | 408 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -225,6 +225,8 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `chorus.value` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `chorus.refused.trait_not_here` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `chorus.refused.request` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.error.clock_not_locked` | `Error` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.error.at_queue_full` | `Error` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `disconnect_reason.hub_handover` | `DisconnectReason` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `disconnect_reason.from_newer` | `DisconnectReason` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `disconnect_reason.from_newer_8` | `DisconnectReason` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
@@ -243,7 +245,11 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `client_server.request.context_forwarded_unknown` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.request.context_principal` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.request.cancel` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.commit` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.at_write` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.at_commit` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.event.stream_data_path` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.event.queued` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.event.common_error` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `common.detail.text` | `common_text` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap API-26 |
 | `common.detail.typed` | `common_typed` | both | ✅ | ✅ | ✅ | ✅ | ✅ | gap API-26 |
@@ -588,10 +594,10 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | c | reader only: the generated C has no writer yet (API-26) | `fixed.numbers`, `fixed.bits`, `fixed.nested`, `fixed.option.none`, `fixed.option.some`, `fixed.enum.unit`, `fixed.enum.fields`, `head_tail.struct` |
 | c | the C runtime has no 128-bit numbers (SW-66) | `int.u128.max`, `int.i128.min` |
 | c | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request` |
-| c | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable` |
-| c | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.common_error` |
+| c | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
+| c | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | c | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
-| c | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel` |
+| c | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | c | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | c | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | c | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
@@ -608,10 +614,10 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | dynamic | the API model has no #[default] values to elide by or read back (INT-10) | `evolution.elide_defaults.elided` |
 | dynamic | the API model has no #[default] values, an old field reads as its type's default (INT-10) | `evolution.new_reads_old`, `cfg_attr.new_reads_old` |
 | dynamic | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request` |
-| dynamic | ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable` |
-| dynamic | ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.event.stream_data_path`, `client_server.event.common_error` |
+| dynamic | ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
+| dynamic | ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | dynamic | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.multi_index.list` |
-| dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel` |
+| dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | dynamic | ww_client_server's RequestKind is the request envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | dynamic | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | dynamic | ww_client_server's request envelope, not a type of an API in the model; a dynamic consumer reads API types | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
@@ -628,10 +634,10 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | explain | the API model has no #[default] values to elide by or read back (INT-10) | `evolution.elide_defaults.elided` |
 | explain | the API model has no #[default] values, an old field reads as its type's default (INT-10) | `evolution.new_reads_old`, `cfg_attr.new_reads_old` |
 | explain | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request` |
-| explain | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable` |
-| explain | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.common_error` |
+| explain | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
+| explain | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | explain | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
-| explain | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel` |
+| explain | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | explain | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | explain | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | explain | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
@@ -648,10 +654,10 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | python | null is None and Some(None) alike in the Python value form (TOOL-13) | `option.option.some_none` |
 | python | the API model has no #[default] values (INT-10) | `evolution.new_reads_old`, `evolution.elide_defaults.elided`, `cfg_attr.new_reads_old` |
 | python | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request` |
-| python | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable` |
-| python | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.common_error` |
+| python | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
+| python | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | python | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
-| python | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel` |
+| python | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | python | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | python | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | python | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |

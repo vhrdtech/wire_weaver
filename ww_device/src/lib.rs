@@ -35,6 +35,7 @@ pub mod mount;
 pub mod rtt;
 pub mod server;
 mod time;
+pub mod timed;
 pub mod transport;
 #[cfg(feature = "udp")]
 pub mod udp;
@@ -43,6 +44,8 @@ pub mod ws;
 
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, feature = "timed"))]
+mod timed_tests;
 
 use fmt::error;
 

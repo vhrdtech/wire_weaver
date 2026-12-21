@@ -148,6 +148,12 @@ short = "An event of a compressed stream that copies from nothing before it and 
 chapter = "../advanced/stream_compression/"
 
 [[term]]
+name = "commit"
+forms = ["commits"]
+short = "A request that applies every staged value at or under its path at once, in the order the API declares the properties."
+chapter = "../advanced/staged/"
+
+[[term]]
 name = "common error"
 forms = ["common errors"]
 short = "One of the errors every device shares, such as `Busy`, `InUse` or `WrongState`: any item can return it without an error type of its own."
@@ -829,6 +835,12 @@ short = "A saved description of an API at one version, which the evolution check
 chapter = "../evolution/snapshots/"
 
 [[term]]
+name = "staged property"
+forms = ["staged properties"]
+short = "A writable property marked `#[staged]`: a write to it is checked and kept, and takes effect at the next commit."
+chapter = "../advanced/staged/"
+
+[[term]]
 name = "standard library"
 short = "Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API."
 chapter = "../std_library/using/"
@@ -921,6 +933,12 @@ chapter = "../serdes/wire_format_encodings/"
 name = "Timed"
 short = "A value together with the time it was taken: `Timed<V, Tm>`, whose time `t` is a point on a time scale."
 chapter = "../basic/temperatures/"
+
+[[term]]
+name = "timed request"
+forms = ["timed requests"]
+short = "A request that carries a time and another request, which the device runs when its shared clock reaches that time."
+chapter = "../advanced/staged/"
 
 [[term]]
 name = "token bucket"

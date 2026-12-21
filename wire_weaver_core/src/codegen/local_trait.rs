@@ -1179,6 +1179,7 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
         labels,
         effects,
         track,
+        staged,
     } = meta;
     let claim = match claim {
         Some(ClaimMode::Exclusive) => quote! { Some(wire_weaver::ww_self::ClaimMode::Exclusive) },
@@ -1235,6 +1236,7 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
             labels: #labels,
             effects: #effects,
             track: #track,
+            staged: #staged,
         }
     }
 }

@@ -7,6 +7,7 @@
 
 ### Breaking
 
+- `#[staged]` added to a property or removed breaks: clients of the other version would not commit (API-66).
 - New `Rule::Detail` (API-80): removing a root's common-error detail type breaks; declaring one is compatible, a change is type-checked.
 - `ww api check` and `ww api save` refuse a crate on w0 with settings groups instead of warning; declare w1.0 (EVO-87).
 - w0 (EVO-41): a source that differs from its own version's snapshot fails, and `require_current` needs that snapshot; other differences stay information.

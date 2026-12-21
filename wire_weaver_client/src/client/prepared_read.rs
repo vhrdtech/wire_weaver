@@ -7,8 +7,9 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::time::Duration;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
-use ww_client_server::PathKindOwned;
 use ww_client_server::ResourceIndex;
+use ww_client_server::{PathKindOwned, RequestKindOwned};
+use ww_si::origins::UnixMicros;
 
 /// Self-contained struct containing all necessary information needed to perform a read:
 /// * TX ends towards transport and dispatcher event loops
@@ -55,6 +56,14 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedRead<T> {
         self.priority(crate::Priority::URGENT)
     }
 
+    /// Run the request on the device at the shared time `t` (API-66) instead of when it arrives: a device whose
+    /// clock isn't locked to the shared one refuses it with `ClockNotLocked`, a time that passed already runs it at
+    /// once. The answer comes when it ran, the timeout runs from then.
+    pub fn at(mut self, t: UnixMicros<u64>) -> Self {
+        self.transport_cmd_tx.at = Some(t);
+        self
+    }
+
     /// Use a provided timeout instead of the default one propagated from CommandSender
     pub fn with_timeout(self, timeout: Duration) -> Self {
         Self {
@@ -83,7 +92,11 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedRead<T> {
         // send call to a remote device through transport layer
         let done_rx = self
             .transport_cmd_tx
-            .send_read_request(path_kind.clone(), self.timeout_override)
+            .send_request(
+                path_kind.clone(),
+                RequestKindOwned::Read,
+                self.timeout_override,
+            )
             .await?;
 
         // await return value from a remote device (routed through rx dispatcher)
@@ -110,9 +123,11 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedRead<T> {
         // a keyed array's element the device refuses is forgotten (CLT-72)
         let keyed = self.transport_cmd_tx.keys.elements(&path_kind);
         // send call to a remote device through transport layer
-        let done_rx = self
-            .transport_cmd_tx
-            .send_read_request_blocking(path_kind.clone(), self.timeout_override)?;
+        let done_rx = self.transport_cmd_tx.send_request_blocking(
+            path_kind.clone(),
+            RequestKindOwned::Read,
+            self.timeout_override,
+        )?;
 
         // await return value from a remote device (routed through rx dispatcher)
         let rx_or_recv_err = done_rx

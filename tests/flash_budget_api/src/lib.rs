@@ -9,6 +9,8 @@
 //!   at `base` plus 8 or 16 resources of one kind at the root, so `(size(*16) - size(*8)) / 8` is the cost of one
 //!   more resource of that kind. Both have resources at the root, so the level's own code is the same in both and
 //!   only the arms differ (against [BaseOnly], whose root holds only a level, the root's code changes shape too).
+//! - `Staged8` / `Staged16` (API-66): the properties of `Props8` / `Props16`, staged: each with its shadow, and a commit
+//!   that reaches all of them.
 //! - `Typed8` / `Typed16`: calls with an argument and an output of their own types (`InN`, `OutN`), as in a real
 //!   API, so their serdes is paid per resource too.
 //! - `MaxLenBounds8` / `MaxLenBounds16` (SW-72): read-write properties of `MaxLen<&'i str, N>`, each resource a
@@ -181,6 +183,68 @@ pub trait Props16 {
     property!(rw x12: Code);
     property!(rw x13: Code);
     property!(rw x14: Code);
+    property!(rw x15: Code);
+}
+
+/// [Base] and 8 staged read-write properties, the same resources as [Props8].
+#[ww_api_root]
+#[effect(edit)]
+pub trait Staged8 {
+    ww_impl!(base: Base);
+    #[staged]
+    property!(rw x0: Code);
+    #[staged]
+    property!(rw x1: Code);
+    #[staged]
+    property!(rw x2: Code);
+    #[staged]
+    property!(rw x3: Code);
+    #[staged]
+    property!(rw x4: Code);
+    #[staged]
+    property!(rw x5: Code);
+    #[staged]
+    property!(rw x6: Code);
+    #[staged]
+    property!(rw x7: Code);
+}
+
+/// [Base] and 16 staged read-write properties, the same resources as [Props16].
+#[ww_api_root]
+#[effect(edit)]
+pub trait Staged16 {
+    ww_impl!(base: Base);
+    #[staged]
+    property!(rw x0: Code);
+    #[staged]
+    property!(rw x1: Code);
+    #[staged]
+    property!(rw x2: Code);
+    #[staged]
+    property!(rw x3: Code);
+    #[staged]
+    property!(rw x4: Code);
+    #[staged]
+    property!(rw x5: Code);
+    #[staged]
+    property!(rw x6: Code);
+    #[staged]
+    property!(rw x7: Code);
+    #[staged]
+    property!(rw x8: Code);
+    #[staged]
+    property!(rw x9: Code);
+    #[staged]
+    property!(rw x10: Code);
+    #[staged]
+    property!(rw x11: Code);
+    #[staged]
+    property!(rw x12: Code);
+    #[staged]
+    property!(rw x13: Code);
+    #[staged]
+    property!(rw x14: Code);
+    #[staged]
     property!(rw x15: Code);
 }
 

@@ -596,7 +596,7 @@ mod tests {
                 .cmd
                 .send(Command::SendMessage {
                     bytes,
-                    done_tx: Some((done_tx, Duration::from_secs(2))),
+                    done_tx: Some((done_tx.into(), Duration::from_secs(2))),
                     trace: None,
                 })
                 .await

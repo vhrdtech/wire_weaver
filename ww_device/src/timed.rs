@@ -1,0 +1,206 @@
+//! Requests that run at a shared time (API-66) on a [Server](crate::Server) or a
+//! [blocking::Server](crate::blocking::Server): what the server asks its queue, and the queue itself with the
+//! device's shared clock ([Timed], feature `timed`). A server without one ([NoTimed], the default) has no code for
+//! it: its dispatcher refuses such a request.
+
+use crate::time::Instant;
+use wire_weaver::ConnectionId;
+
+/// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
+pub trait TimedRequests: sealed::Sealed {
+    /// Whether requests can wait at all: without, a server leaves out the code that runs them.
+    const QUEUES: bool;
+
+    /// Looks at a request that arrived on `connection`. `None`: the dispatcher's, to serve now. Else it is taken care
+    /// of, and this is its answer, empty when none is expected or [next](Self::next) hands it out right away.
+    fn arrived<'s>(
+        &mut self,
+        request: &[u8],
+        connection: ConnectionId,
+        scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]>;
+
+    /// Whether [next](Self::next) has one: a request whose time came, or one to drop.
+    fn due(&self) -> bool;
+
+    /// The next one whose time came.
+    fn next<'q, 's>(&'q mut self, scratch: &'s mut [u8]) -> Option<Next<'q, 's>>;
+
+    /// Works out [wake](Self::wake) again, `now` being the server's own clock.
+    fn rearm(&mut self, now: Instant);
+
+    /// When to ask for the [next](Self::next) one, on the server's own clock.
+    fn wake(&self) -> Option<Instant>;
+
+    /// Forgets the ones that came on `connection`: its session is gone.
+    fn forget(&mut self, connection: ConnectionId);
+
+    /// Forgets every one that waits: the medium is gone, or its only session.
+    fn clear(&mut self);
+}
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for super::NoTimed {}
+    #[cfg(feature = "timed")]
+    impl<F, const SLOTS: usize, const BYTES: usize> Sealed for super::Timed<'_, F, SLOTS, BYTES> {}
+}
+
+/// What [TimedRequests::next] hands out.
+#[derive(Debug)]
+pub enum Next<'q, 's> {
+    /// A request for the dispatcher, which came on the connection named.
+    Run(ConnectionId, &'q [u8]),
+    /// An answer to send on the connection named: the request was dropped.
+    Answer(ConnectionId, &'s [u8]),
+}
+
+/// No requests at a shared time: the server's default.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoTimed;
+
+impl TimedRequests for NoTimed {
+    const QUEUES: bool = false;
+
+    #[inline(always)]
+    fn arrived<'s>(
+        &mut self,
+        _request: &[u8],
+        _connection: ConnectionId,
+        _scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]> {
+        None
+    }
+
+    #[inline(always)]
+    fn due(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    fn next<'q, 's>(&'q mut self, _scratch: &'s mut [u8]) -> Option<Next<'q, 's>> {
+        None
+    }
+
+    #[inline(always)]
+    fn rearm(&mut self, _now: Instant) {}
+
+    #[inline(always)]
+    fn wake(&self) -> Option<Instant> {
+        None
+    }
+
+    #[inline(always)]
+    fn forget(&mut self, _connection: ConnectionId) {}
+
+    #[inline(always)]
+    fn clear(&mut self) {}
+}
+
+#[cfg(feature = "timed")]
+pub use queue::Timed;
+
+#[cfg(feature = "timed")]
+mod queue {
+    use super::{Next, TimedRequests};
+    use crate::fmt::error;
+    use crate::time::Instant;
+    use core::time::Duration;
+    use wire_weaver::{ConnectionId, shrink_wrap};
+    use ww_client_server::timed::{
+        AtQueue, BYTES_DEFAULT, Popped, Refusal, SLOTS_DEFAULT, SharedTime, Taken, ser_queued_event,
+    };
+
+    /// A link's queue and the clock its times are on, given with `with_timed`.
+    pub struct Timed<'a, F, const SLOTS: usize = SLOTS_DEFAULT, const BYTES: usize = BYTES_DEFAULT> {
+        queue: &'a mut AtQueue<SLOTS, BYTES>,
+        shared: F,
+        wake: Option<Instant>,
+    }
+
+    impl<'a, F: Fn() -> SharedTime, const SLOTS: usize, const BYTES: usize> Timed<'a, F, SLOTS, BYTES> {
+        pub(crate) fn new(queue: &'a mut AtQueue<SLOTS, BYTES>, shared: F) -> Self {
+            queue.clear();
+            Timed {
+                queue,
+                shared,
+                wake: None,
+            }
+        }
+    }
+
+    impl<F: Fn() -> SharedTime, const SLOTS: usize, const BYTES: usize> TimedRequests
+        for Timed<'_, F, SLOTS, BYTES>
+    {
+        const QUEUES: bool = true;
+
+        #[inline(never)]
+        fn arrived<'s>(
+            &mut self,
+            request: &[u8],
+            connection: ConnectionId,
+            scratch: &'s mut [u8],
+        ) -> Option<&'s [u8]> {
+            match self.queue.take(request, connection, &self.shared) {
+                Taken::Run => None,
+                Taken::Due => Some(&[]),
+                Taken::Queued(waiting, wait) => {
+                    Some(answer(ser_queued_event(scratch, &waiting, wait)))
+                }
+                Taken::Refused(waiting, refusal) => {
+                    Some(answer(refusal.ser_event(scratch, &waiting)))
+                }
+            }
+        }
+
+        fn due(&self) -> bool {
+            !self.queue.is_empty()
+                && self
+                    .queue
+                    .sleep((self.shared)())
+                    .is_some_and(|left| left.get() == 0)
+        }
+
+        fn next<'q, 's>(&'q mut self, scratch: &'s mut [u8]) -> Option<Next<'q, 's>> {
+            if self.queue.is_empty() {
+                return None;
+            }
+            Some(match self.queue.pop((self.shared)())? {
+                Popped::Run(connection, request) => Next::Run(connection, request),
+                Popped::Dropped(connection, waiting) => Next::Answer(
+                    connection,
+                    answer(Refusal::ClockNotLocked.ser_event(scratch, &waiting)),
+                ),
+            })
+        }
+
+        fn rearm(&mut self, now: Instant) {
+            self.wake = None;
+            if !self.queue.is_empty() {
+                let sleep = self.queue.sleep((self.shared)());
+                self.wake = sleep.map(|sleep| now + Duration::from_micros(sleep.get()));
+            }
+        }
+
+        fn wake(&self) -> Option<Instant> {
+            self.wake
+        }
+
+        fn forget(&mut self, connection: ConnectionId) {
+            self.queue.forget(connection);
+        }
+
+        fn clear(&mut self) {
+            self.queue.clear();
+            self.wake = None;
+        }
+    }
+
+    /// A few bytes always fit `scratch`; without them the host runs into its timeout.
+    fn answer(event: Result<&[u8], shrink_wrap::Error>) -> &[u8] {
+        event.unwrap_or_else(|e| {
+            error!("no answer to a timed request: {:?}", e);
+            &[]
+        })
+    }
+}

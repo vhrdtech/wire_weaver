@@ -182,6 +182,33 @@ pub fn board() -> &'static mut JointBoard {
     BOARD.take()
 }
 
+/// The board's part in discovery (CBUS-2), with the id it has, [own_id], and its place in its leg.
+#[cfg(feature = "chorus-discovery")]
+pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> {
+    use wire_weaver::ww_version::{Version, WireVersion};
+    use ww_chorus::discovery::{NodeConfig, NodeDiscovery};
+    use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank, UniqueId};
+    static DISCOVERY: ConstStaticCell<NodeDiscovery<'static>> =
+        ConstStaticCell::new(NodeDiscovery::new(
+            NodeConfig {
+                unique_id: UniqueId([0x5a; 16]),
+                api_hash: &[0xcd, 0xab, 0x12, 0x34],
+                bus_wire: WireVersion::new(1, 0),
+                firmware: Version::new(1, 2, 3),
+                groups: &[Membership {
+                    group: GroupId(1),
+                    rank: Rank::new(1),
+                }],
+                max_node_id: NodeId(wire_weaver::shrink_wrap::UNib32(63)),
+                heartbeat_period: ww_si::Millis::new(1000),
+            },
+            Some(NodeId(wire_weaver::shrink_wrap::UNib32(5))),
+            None,
+            1,
+        ));
+    DISCOVERY.take()
+}
+
 /// The board's id on the bus.
 pub fn own_id() -> CanNodeId {
     CanNodeId::new(5).expect("a node id")

@@ -1102,9 +1102,18 @@ name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
  "wire_weaver",
+ "ww_chorus_api",
  "ww_client_server",
  "ww_si",
  "ww_version",
+]
+
+[[package]]
+name = "ww_chorus_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -1120,7 +1129,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "crc",
 ]
@@ -1128,7 +1137,7 @@ dependencies = [
 [[package]]
 name = "ww_date_time"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1153,7 +1162,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "defmt",
  "shrink_wrap",
@@ -1171,7 +1180,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -1181,7 +1190,7 @@ dependencies = [
 [[package]]
 name = "ww_keyed"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "shrink_wrap",
 ]
@@ -1207,7 +1216,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "defmt",
  "serde",
@@ -1232,7 +1241,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1296,7 +1305,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#14e57bc8cff9a8c4835ce02607b4743c10319192"
+source = "git+https://github.com/vhrdtech/ww_base#a5b1147c1cc21032042c15f25ff80d94b0f4ae84"
 dependencies = [
  "defmt",
  "hex",

@@ -16,9 +16,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - The hub decodes a device's API off its thread, so no device waits for it (SRV-106). See `ww_hub`.
 - A lookup by signature reads each snapshot once and keeps what it finds (EVO-108). See `ww_snapshots`.
 - The evolution checker never scans `CARGO_HOME` for crates it has from a path (EVO-109). See `wire_weaver_evolution`.
-- `wire_weaver_client::expr::to_expr` writes values as Rust expressions with quantities as `q!(120 Ω)` (CLT-103); they live in `ww_quantity::expr`. See `ww_quantity`, `wire_weaver_client`, `ww_self`.
-- A device's error prints what it means after its site, e.g. that it could not read the arguments (SRV-105). See `ww_client_server`, `wire_weaver`.
-- A host writes a quantity's whole number in the narrowest type, `u8` first, so firmware with few number types reads it (INT-30). See `ww_quantity`, `ww_self`, `wire_weaver_py`.
+- `expr::to_expr` writes values as Rust expressions, quantities as `q!(120 Ω)` (CLT-103). See `ww_quantity`, `ww_self`.
+- A device's error says what it means, such as arguments it could not read (SRV-105). See `ww_client_server`.
+- Hosts write a quantity's whole number in the narrowest type, `u8` first (INT-30). See `ww_quantity`, `ww_self`.
 - `ww` and the hub close CAN buses with an awaited `CanBus::close` that restores the interface (TR-40). See `wire_weaver_client`.
 - `ww_can_sim::Driver` runs a `ww_device` server on a simulated node, for tests here and in ww_stdlib (TR-29). See `ww_can_sim`.
 - Other crates register CAN interfaces that a bus name opens, such as `ww_can@500k` (TR-38). See `wire_weaver_client`.

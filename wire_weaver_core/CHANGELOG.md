@@ -67,6 +67,7 @@
 
 ### Performance
 
+- An async server keeps no `BufReader` in its future while a handler waits: 24 bytes less (CBUS-3).
 - A server without mount slots carries no code for a slot's whole reply (SRV-66).
 
 ### Documentation

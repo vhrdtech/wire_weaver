@@ -1161,14 +1161,17 @@ impl<'i> Request<'i> {
     /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. Without
     /// the feature `timed` a plain copy.
     #[inline(always)]
-    pub fn at_once(self) -> Result<Request<'i>, shrink_wrap::Error> {
+    #[cfg_attr(
+        not(feature = "timed"),
+        expect(unused_mut, reason = "changed in place")
+    )]
+    pub fn at_once(mut self) -> Result<Request<'i>, shrink_wrap::Error> {
         #[cfg(feature = "timed")]
         if let RequestKind::At { t, kind } = &self.kind {
-            let kind = match kind.read()? {
+            self.kind = match kind.read()? {
                 kind if *t == timed::AT_ONCE && kind.can_wait() => kind,
                 _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
             };
-            return Ok(Request { kind, ..self });
         }
         Ok(self)
     }

@@ -4,6 +4,10 @@
 
 - Decoding an `Event` takes 520 B of stack on thumbv7m at `opt-level = "z"`, was 6.6 KB, and 738 instructions, was 5 130: a decoded `Event` is 100 B, was 776 B (shrink_wrap SW-87, a decoded `Series` without its column cursors). Same bytes.
 
+### Performance
+
+- `Request::at_once` changes the request in place, without a second copy on the stack (CBUS-3).
+
 ### Features
 
 - `held::Held`: the store of messages that wait for a shared time, now shared by `timed::AtQueue` and Chorus (CBUS-3).

@@ -947,8 +947,12 @@ fn entries_of(
     }))
 }
 
-async fn send_async(sink: &mut impl MessageSink, e: SerializedEvent<'_>) -> Result<(), ()> {
-    sink.send(e).await
+/// Not `async`: a future of its own would keep a second `e` next to the sink's.
+fn send_async(
+    sink: &mut impl MessageSink,
+    e: SerializedEvent<'_>,
+) -> impl Future<Output = Result<(), ()>> {
+    sink.send(e)
 }
 
 fn send_blocking(

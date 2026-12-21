@@ -42,6 +42,8 @@
 
 ### Performance
 
+- The async `Server` runs requests in a function of their own: 3.6 KB less flash on Cortex-M0+ (CBUS-3).
+- Link messages are decoded and encoded out of line: 200 bytes less stack under a request on Cortex-M0+ (CBUS-3).
 - A one-session `LinkTable` skips session lookups and decodes each message in place: 1232 bytes less flash on Cortex-M0+ (TR-28).
 - A one-session `Sink` skips its per-host filter: 40 bytes less flash on Cortex-M0+ (TR-28).
 

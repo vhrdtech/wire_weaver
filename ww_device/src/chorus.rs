@@ -46,6 +46,8 @@ pub enum BusNext<'q, 'b, K> {
 }
 
 /// What a server asks about the requests of the bus. Implemented by [NoChorus] and `Chorus`, sealed.
+///
+/// A reply is written at the start of `out`: the server keeps its length only.
 pub trait BusRequests<K>: sealed::Sealed {
     /// Whether there is a node at all: without, a server leaves out the code for it.
     const SERVES: bool;

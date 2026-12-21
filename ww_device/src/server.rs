@@ -484,6 +484,8 @@ impl<
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
         let mut request = None;
+        // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
+        let mut bus_reply = None;
         let mut received = false;
         match ready.0 {
             ReadyKind::TransportUp => {
@@ -507,10 +509,10 @@ impl<
                     let addressed = self.rx.addressed();
                     if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
                         // no session: the caller needn't have one (CBUS-3)
-                        if let Some(reply) = self.bus.receive(key, addressed, message, self.scratch)
-                        {
-                            send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
-                        }
+                        let reply = self
+                            .bus
+                            .receive(key, addressed, message, self.event_scratch);
+                        bus_reply = reply.map(InScratch::new);
                     } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
                         debug!("a message of kind {} to a group, dropped", kind);
                     } else {
@@ -534,6 +536,13 @@ impl<
         // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
         // call of `process_request`, which this future then holds once
         loop {
+            if H::SERVES
+                && let Some(reply) = bus_reply.take()
+            {
+                let reply = reply.of(self.event_scratch);
+                let sent = send_reply(&mut self.link, &mut self.out, &self.clock, reply);
+                PollOutOfLine(sent).await;
+            }
             let step = if let Some((slot, key, request)) = request.take() {
                 let connection = self.link.connection(slot);
                 match self.timed.arrived(request, connection, self.scratch) {
@@ -544,7 +553,10 @@ impl<
             } else if let Some(next) = self.bus.next(self.event_scratch) {
                 match next {
                     BusNext::Run(origin, request) => Step::Run(None, origin, request),
-                    BusNext::Reply(reply) => Step::Reply(reply),
+                    BusNext::Reply(reply) => {
+                        bus_reply = Some(InScratch::new(reply));
+                        continue;
+                    }
                 }
             } else {
                 if !self.link.any_up() {
@@ -581,10 +593,6 @@ impl<
                     }
                     continue;
                 }
-                Step::Reply(reply) => {
-                    send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
-                    continue;
-                }
             };
             // a reply over the link's limit is refused when sent: the call is answered with an error
             let max_message_len = match slot {
@@ -600,7 +608,7 @@ impl<
             };
             let events =
                 EventBuffer::new(&mut *self.event_scratch).max_message_len(max_message_len);
-            let reply = process_request(
+            let reply = PollOutOfLine(process_request(
                 &events,
                 &mut sink,
                 backend,
@@ -609,15 +617,14 @@ impl<
                 self.medium,
                 request,
                 scratch,
-            )
+            ))
             .await;
             // it holds a part of `scratch`
             drop(sink);
             if H::SERVES && slot.is_none() {
                 let reply = self.scratch.get(reply).unwrap_or_default();
-                if let Some(reply) = self.bus.answered(reply, self.event_scratch) {
-                    send_reply(&mut self.link, &mut self.out, &self.clock, reply).await;
-                }
+                let reply = self.bus.answered(reply, self.event_scratch);
+                bus_reply = reply.map(InScratch::new);
             }
             // TODO(SRV-44): serve waiting requests by priority, the highest first
         }
@@ -938,7 +945,7 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L: L
                             self.later
                                 .reply(connection, event.priority(), event.bytes())
                     {
-                        send_reply(self.link, self.out, self.clock, reply).await;
+                        PollOutOfLine(send_reply(self.link, self.out, self.clock, reply)).await;
                         return Ok(());
                     }
                     debug!("reply to a session that is gone, dropped");
@@ -960,16 +967,39 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L: L
 }
 
 /// What a round of [Server::handle] does next.
-enum Step<'q, 's, K> {
+enum Step<'q, 's> {
     /// Run a request of the session in the slot, `None` for one of the bus.
     Run(Option<usize>, CallContext, &'q [u8]),
     /// Send the timed queue's answer to the session in the slot.
     Answer(usize, Priority, &'s [u8]),
-    /// Send a node its reply.
-    Reply(BusReply<'s, K>),
 }
 
-impl<'q, K> Step<'q, '_, K> {
+/// A [BusReply] written at the start of a buffer, without borrowing it.
+struct InScratch<K> {
+    to: K,
+    priority: Priority,
+    len: usize,
+}
+
+impl<K> InScratch<K> {
+    fn new(reply: BusReply<'_, K>) -> Self {
+        InScratch {
+            to: reply.to,
+            priority: reply.priority,
+            len: reply.message.len(),
+        }
+    }
+
+    fn of(self, scratch: &[u8]) -> BusReply<'_, K> {
+        BusReply {
+            to: self.to,
+            priority: self.priority,
+            message: scratch.get(..self.len).unwrap_or_default(),
+        }
+    }
+}
+
+impl<'q> Step<'q, '_> {
     fn session(slot: usize, peer: Peer, connection: ConnectionId, request: &'q [u8]) -> Self {
         let origin = CallContext::new(0)
             .with_peer(peer)

@@ -334,6 +334,8 @@ impl<K> Session<K> {
         self.phase == Phase::Up
     }
 
+    // out of line: what it decodes would be in the frame that every handler runs on
+    #[inline(never)]
     fn handle<'m>(
         &mut self,
         config: &LinkConfig<'_>,
@@ -520,6 +522,8 @@ impl<K> Session<K> {
         earliest(earliest(peer_timeout, flush), self.next_ping_at)
     }
 
+    // out of line, as `handle` is
+    #[inline(never)]
     fn poll_transmit<'s>(
         &mut self,
         config: &LinkConfig<'s>,

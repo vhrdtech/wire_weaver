@@ -19,11 +19,10 @@ use embassy_stm32::interrupt;
 use embassy_stm32::rcc::mux::Fdcansel;
 use embassy_stm32::rcc::{Hse, HseMode, Pll, PllMul, PllPreDiv, PllRDiv, PllSource, Sysclk};
 use embassy_stm32::time::Hertz;
-use mcan::config::{GlobalFilter, NonMatchingFilter};
 use mcan::{FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming};
 use static_cell::{ConstStaticCell, StaticCell};
-use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, TxFormat};
-use ww_device::can::{CanSink, CanSource};
+use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, TxFormat, set_filters};
+use ww_device::can::{CanFilter, CanSink, CanSource};
 use ww_device::transport::RxFramer;
 use ww_device::ww_link::CanFraming;
 use ww_device::ww_link::can::{CLASSIC_FRAME_LEN, CanNodeId, CanSender};
@@ -133,16 +132,15 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let mut can = unwrap!(can.into_config_mode());
     // 1 Mbit/s from 12 MHz: 12 tq (sync 1 + seg1 9 + seg2 2), sample point at 83 %
     can.set_nominal_bit_timing(unwrap!(NominalBitTiming::new(1, 9, 2, 2)));
-    // WireWeaver frames have 29-bit identifiers and data: other frames stay out of the 3-frame RX FIFO
-    can.set_global_filter(
-        GlobalFilter::default()
-            .set_handle_standard_frames(NonMatchingFilter::Reject)
-            .set_reject_remote_standard_frames(true)
-            .set_reject_remote_extended_frames(true),
-    );
+    // only frames for this node or for all nodes reach the 3-frame RX FIFO
+    let own = unwrap!(CanNodeId::new(NODE));
+    unwrap!(set_filters(
+        &mut can,
+        &[CanFilter::to_node(own), CanFilter::ALL]
+    ));
     can.set_automatic_bus_off_recovery(true);
     let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
-    let can = CAN.init(McanCan::new(can, FdCanInstance::FdCan1, TxFormat::Classic));
+    let can = CAN.init(McanCan::new(can, TxFormat::Classic));
     // SAFETY: both handlers below only call the driver's interrupt handler
     unsafe {
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM16_FDCAN_IT0);
@@ -151,7 +149,6 @@ async fn main(_spawner: embassy_executor::Spawner) {
     // --8<-- [end:controller]
 
     // --8<-- [start:server]
-    let own = unwrap!(CanNodeId::new(NODE));
     let (tx, rx) = can.split();
     let buffers = BUFFERS.take();
     let rx = FramedRx::<_, _, RxFramer<'_, CanFraming, CanSender, LEVELS>>::with_slots(

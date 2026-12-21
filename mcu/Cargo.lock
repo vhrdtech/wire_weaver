@@ -515,8 +515,8 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
 name = "exact_units"
-version = "0.1.1"
-source = "git+https://github.com/romixlab/exact_units#cf60c926ebec7c6c5358a04e8da05a19546667f5"
+version = "0.1.2"
+source = "git+https://github.com/romixlab/exact_units#a0ffe7d9c6bfa93f895b0938c6b99d7adf987720"
 dependencies = [
  "defmt 1.1.1",
  "libm",
@@ -647,8 +647,8 @@ checksum = "0ca88d725a0a943b096803bd34e73a4437208b6077654cc4ecb2947a5f91618d"
 
 [[package]]
 name = "mcan"
-version = "0.2.1"
-source = "git+https://github.com/romixlab/canzone#c5f7853f87cc19dba476ca3e62764eb01d685164"
+version = "0.2.2"
+source = "git+https://github.com/romixlab/canzone#e60d1c2e959486e9df54018c377729d5c7aaf2cc"
 dependencies = [
  "bitfield-struct",
  "cortex-m",
@@ -889,7 +889,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#543ee80489a951663e4c6fd9e95d2682baa0a4d6"
+source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -901,7 +901,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#543ee80489a951663e4c6fd9e95d2682baa0a4d6"
+source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

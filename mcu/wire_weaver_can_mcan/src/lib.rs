@@ -9,7 +9,7 @@
 //!   no dedicated TX buffers). This also keeps the frames out of ES0548 2.15.2 "Tx FIFO messages inverted under
 //!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO.
 //! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
-//!   no filter; on the H7, `set_filters` keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
+//!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
@@ -22,15 +22,11 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use mcan::pac::message_ram::FrameFormat;
-#[cfg(feature = "h7")]
-use mcan::{ConfigMode, ExtendedFilter, FilterAction, FilterMatch, config::GlobalFilter};
 use mcan::{
-    ExtendedId, FdCan, FdCanInstance, Id, InterruptLine, Interrupts, NormalOperationMode, RxFifo,
-    TxFrameHeader,
+    ConfigMode, ExtendedFilter, ExtendedId, FdCan, FdCanInstance, FilterAction, FilterMatch, Id,
+    InterruptLine, Interrupts, NormalOperationMode, RxFifo, TxFrameHeader, config::GlobalFilter,
 };
-#[cfg(feature = "h7")]
-use ww_device::can::CanFilter;
-use ww_device::can::{CanRx, CanRxFrame, CanTx};
+use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx};
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -38,9 +34,8 @@ use ww_device::can::{CanRx, CanRxFrame, CanTx};
 /// A node takes `CanFilter::to_node(own)` and `CanFilter::ALL`, a Chorus node `CanFilter::to_node(own)` and
 /// `CanFilter::MULTICAST`.
 ///
-/// Fails when the message RAM layout of `can` has fewer 29-bit filters; the frames that match none are not rejected
-/// then. The G0 controllers are not supported: mcan has no filter elements for them.
-#[cfg(feature = "h7")]
+/// Fails when `can` has fewer 29-bit filters (8 on the G0, those of the message RAM layout on the H7); the frames
+/// that match none are not rejected then.
 pub fn set_filters(can: &mut FdCan<ConfigMode>, filters: &[CanFilter]) -> Result<(), Error> {
     let (_, elements) = can.filter_counts();
     let mut filters = filters.iter();
@@ -130,20 +125,15 @@ pub struct McanCan {
 }
 
 impl McanCan {
-    /// Takes `can`, which must be `instance` (mcan doesn't say which one an [FdCan] is), and enables the
-    /// interrupts the halves wait on: a new frame in RX FIFO 0 and a finished transmission. Both interrupt vectors
-    /// of the instance must call [on_interrupt] and be unmasked in the NVIC.
-    pub fn new(
-        mut can: FdCan<NormalOperationMode>,
-        instance: FdCanInstance,
-        format: TxFormat,
-    ) -> Self {
+    /// Takes `can` and enables the interrupts the halves wait on: a new frame in RX FIFO 0 and a finished
+    /// transmission. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
+    pub fn new(mut can: FdCan<NormalOperationMode>, format: TxFormat) -> Self {
         can.enable_interrupts(
             Interrupts::rx_fifo_new_message(RxFifo::Fifo0).union(Interrupts::TX_COMPLETED),
         );
         Self {
+            instance: can.instance(),
             can: Mutex::new(RefCell::new(can)),
-            instance,
             format,
         }
     }

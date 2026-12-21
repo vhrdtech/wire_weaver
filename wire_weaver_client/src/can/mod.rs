@@ -23,6 +23,7 @@
 //!
 //! | Bus name | Interface | Feature |
 //! |---|---|---|
+//! | a prefix registered with a [CanOpener] | what that crate opens: `ww_can@500k` a board serving `ww_can_bus` (ww_stdlib's `ww_can_bridge`) | `can` |
 //! | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | a gs_usb adapter (`gs_usb::GsUsbConfig`): `gs_usb@500k`, `gs_usb:0035003A#1@1M/5M` (CAN FD) | `gs_usb` |
 //! | any other, `can0`, `vcan0` | the SocketCAN interface of that name on Linux, set up and up | `socketcan` |
 
@@ -712,22 +713,63 @@ impl Assembly {
     }
 }
 
-/// Selects the node of a [ConfigPiece::Can] on a bus attached in this process and starts its event loop.
-pub(crate) fn try_connect(
+/// The bus and node of the last [ConfigPiece::Can] of `c`.
+fn can_piece(c: &ValidatedConfig) -> Option<(String, CanNodeId)> {
+    c.pieces.iter().rev().find_map(|p| match p {
+        ConfigPiece::Can { bus, node } => Some((bus.clone(), *node)),
+        _ => None,
+    })
+}
+
+/// Selects the node of a [ConfigPiece::Can] on a bus attached in this process, or opened by its name, and starts its
+/// event loop.
+pub(crate) async fn try_connect(
     c: &ValidatedConfig,
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
 ) -> Result<Selected, anyhow::Error> {
-    let Some((name, node)) = c.pieces.iter().rev().find_map(|p| match p {
-        ConfigPiece::Can { bus, node } => Some((bus.clone(), *node)),
-        _ => None,
-    }) else {
+    let Some((name, node)) = can_piece(c) else {
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
-    let bus = find_or_open(&name)?;
+    let bus = find_or_open(&name).await?;
+    start_node(bus, &name, node, cmd_rx)
+}
+
+/// [try_connect] for `connect_blocking()`: a registered interface ([CanOpener]) opens on a multi-thread runtime only,
+/// which runs its I/O while this thread waits.
+pub(crate) fn try_connect_blocking(
+    c: &ValidatedConfig,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected, anyhow::Error> {
+    let Some((name, node)) = can_piece(c) else {
+        return Ok(Selected::NotFound { unmatched: vec![] });
+    };
+    let bus = match CanBus::find(&name) {
+        Some(bus) => bus,
+        None if opener(&name)?.is_some() => {
+            let runtime = tokio::runtime::Handle::current();
+            if runtime.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
+                bail!(
+                    "connect_blocking() opens the CAN bus {name} on a multi-thread tokio runtime only"
+                );
+            }
+            runtime.block_on(find_or_open(&name))?
+        }
+        None => found_or(&name, open_builtin(&name))?,
+    };
+    start_node(bus, &name, node, cmd_rx)
+}
+
+/// Starts the event loop of `node` on `bus`.
+fn start_node(
+    bus: CanBus,
+    name: &str,
+    node: CanNodeId,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected, anyhow::Error> {
     let Some(cmd_rx) = cmd_rx.take() else {
         bail!("Internal error: cmd_rx is None");
     };
-    let info = device_info(&name, node);
+    let info = device_info(name, node);
     tokio::spawn(async move {
         debug!("can worker started");
         crate::event_loop::core::worker(cmd_rx, CanTransport).await;
@@ -743,21 +785,101 @@ pub(crate) fn try_connect(
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).
 const GS_USB_PREFIX: &str = "gs_usb";
 
-/// The bus attached as `name`, or else the interface `name` names, opened and attached with the default
-/// [CanBusConfig]: the next connection to a node of that bus shares it.
-fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
+/// The bus attached as `name`, or else the interface `name` names, opened and attached: the next connection to a
+/// node of that bus shares it.
+async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
     }
-    match open_and_attach(name) {
-        Ok(bus) => Ok(bus),
-        // another connection opened it meanwhile, and holds the adapter or the name
-        Err(e) => CanBus::find(name).ok_or(e),
+    let opened = match opener(name)? {
+        Some(opener) => opener.open(name).await,
+        None => open_builtin(name),
+    };
+    found_or(name, opened)
+}
+
+/// `opened`, or the bus another connection opened meanwhile: it holds the adapter or the name.
+fn found_or(name: &str, opened: Result<CanBus, anyhow::Error>) -> Result<CanBus, anyhow::Error> {
+    opened.or_else(|e| CanBus::find(name).ok_or(e))
+}
+
+/// What an [OpenFn] returns: the bus it attached.
+pub type OpenFuture = Pin<Box<dyn Future<Output = Result<CanBus, anyhow::Error>> + Send>>;
+
+/// What [CanOpener::new] takes: opens the interface a bus name names and attaches it as that name.
+pub type OpenFn = fn(String) -> OpenFuture;
+
+/// A kind of CAN interface another crate opens by bus name, registered with `inventory::submit!` (TR-38). A connection
+/// to a bus no [CanBus] is attached as, whose name is the prefix or starts with it and one of `:`, `#` and `@`, runs
+/// its [OpenFn]; registered prefixes come before the built-in gs_usb and SocketCAN names.
+///
+/// ```ignore
+/// inventory::submit! {
+///     wire_weaver_client::can::CanOpener::new("ww_can", |name| Box::pin(ww_can_bridge::open(name)))
+/// }
+/// ```
+pub struct CanOpener {
+    prefix: &'static str,
+    open: OpenFn,
+}
+
+inventory::collect!(CanOpener);
+
+impl CanOpener {
+    /// Bus names that are `prefix` or start with it and one of `:`, `#` and `@` are opened with `open`, which
+    /// attaches the interface it opens as the name it is given ([CanBus::attach]).
+    pub const fn new(prefix: &'static str, open: OpenFn) -> Self {
+        CanOpener { prefix, open }
+    }
+
+    /// The start of the bus names it opens.
+    pub fn prefix(&self) -> &'static str {
+        self.prefix
+    }
+
+    /// Whether it opens the bus `name`.
+    fn opens(&self, name: &str) -> bool {
+        name.strip_prefix(self.prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '#', '@']))
+    }
+
+    /// Opens the interface `name` names and checks it was attached as `name`.
+    async fn open(&self, name: &str) -> Result<CanBus, anyhow::Error> {
+        let bus = (self.open)(name.to_owned()).await?;
+        if bus.name() != name {
+            bail!(
+                "the {} opener attached the CAN bus {name} as {}",
+                self.prefix,
+                bus.name()
+            );
+        }
+        Ok(bus)
     }
 }
 
-/// Opens the interface `name` names (see the [module docs](self)) and attaches it as `name`.
-fn open_and_attach(name: &str) -> Result<CanBus, anyhow::Error> {
+/// The registered [CanOpener] of the bus `name`, if any.
+///
+/// # Errors
+///
+/// Two openers of different crates take the name.
+fn opener(name: &str) -> Result<Option<&'static CanOpener>, anyhow::Error> {
+    let mut openers = inventory::iter::<CanOpener>
+        .into_iter()
+        .filter(|o| o.opens(name));
+    let first = openers.next();
+    if let (Some(first), Some(second)) = (first, openers.next()) {
+        bail!(
+            "two CAN openers take the bus name {name}: {} and {}",
+            first.prefix,
+            second.prefix
+        );
+    }
+    Ok(first)
+}
+
+/// Opens the interface `name` names (gs_usb or SocketCAN, see the [module docs](self)) with the default
+/// [CanBusConfig] and [InFlight], and attaches it as `name`.
+fn open_builtin(name: &str) -> Result<CanBus, anyhow::Error> {
     if name.starts_with(GS_USB_PREFIX) {
         #[cfg(feature = "gs_usb")]
         {

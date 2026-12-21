@@ -1589,6 +1589,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`Head::FRAME_LENS`). `CanSink` and `CanSource` take the bus's form, 64-byte frames on FD, and drop frames of the
   other form. Other firmware grows by 4 B on a Cortex-M0+ at `fw-z`. Pointers:
   [the framer on CAN](docs/nomicon/framer_can.md#can-fd), `ww_can_sim` `packed` tests, `ww_device` `tests::can`.
+- ✅ **TR-38 CAN interfaces registered by other crates** — A crate registers a `CanOpener` with `inventory`: a
+  prefix of bus names and a function that opens the interface and attaches it. A connection to a bus of such a name
+  opens it, so a program gets a kind of interface by linking the crate (ww_stdlib's `ww_can_bridge`, `ww_can@500k`).
+  See [CAN, host side](docs/transport/can.md#host-side), `can::tests::openers`.
 - 🧪 **TR-6 CAN** · `v0.5.x` — A client reaches the server on one node of a CAN or CAN FD bus by its node id, with
   `ww_client_server` on Data0 over the bus link: the 29-bit ID carries priority, framer head, destination, source
   and a count, a split message ends with a CRC-16. Nodes use `ww_device::can` (`mcu/wire_weaver_can_mcan` on M_CAN,

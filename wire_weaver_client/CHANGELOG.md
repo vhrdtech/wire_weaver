@@ -28,6 +28,7 @@
 
 ### Added
 
+- `can::CanOpener`: crates register CAN interfaces by bus-name prefix with `inventory`, opened on connect (TR-38).
 - `CanInterface::set_bit_rates`, `CanBus::set_bit_rates`: gs_usb switches its bit rates while open (CBUS-15).
 - `DiscoveryConfig::clock` takes a `SharedClock`, UTC or a tokio instant, for the time of a bus-wide switch (CBUS-15).
 - `CanBus::chorus` gives a `ChorusPort`: Data1 messages from any source, anonymous ones included, and sends to any destination (CBUS-2).

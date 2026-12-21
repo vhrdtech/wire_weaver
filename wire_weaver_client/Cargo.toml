@@ -34,8 +34,9 @@ ws = [
 dns_sd = ["dep:ww_dns_sd", "ww_dns_sd/mdns"]
 # UDP, one ww_framer frame per datagram
 udp = ["tokio/net"]
-# CAN and CAN FD, a node of a bus by its node id (TR-6): the bus link of ww_link over a CanInterface
-can = ["dep:ww_chorus"]
+# CAN and CAN FD, a node of a bus by its node id (TR-6): the bus link of ww_link over a CanInterface, and the
+# registry of interfaces other crates open by bus name (TR-38)
+can = ["dep:inventory", "dep:ww_chorus"]
 # SocketCAN on Linux (a raw CAN socket through libc): a bus named after its interface, `can0` (TR-6)
 socketcan = ["can", "dep:libc", "tokio/net"]
 # candleLight and other gs_usb adapters over nusb: a bus named `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` (TR-6)
@@ -76,6 +77,8 @@ futures-lite.workspace = true
 futures-util = { workspace = true, features = ["sink", "std"], optional = true }
 hex = { workspace = true, features = ["std"] }
 im_promise = { workspace = true, features = ["tokio"] }
+# the CAN interfaces other crates register (TR-38)
+inventory = { workspace = true, optional = true }
 nusb = { workspace = true, optional = true }
 probe-rs = { workspace = true, features = ["builtin-targets", "builtin-formats"], optional = true }
 semver.workspace = true

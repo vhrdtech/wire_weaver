@@ -15,6 +15,7 @@ use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod discovery;
+mod openers;
 
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
@@ -481,14 +482,17 @@ async fn other_protocols_share_the_bus() {
 async fn an_attached_bus_is_found_by_name() {
     let sim = Bus::new(BusConfig::classic(BitRate::M1));
     let (host, _) = attach_host("sim:find", &sim);
-    let found = find_or_open("sim:find").expect("attached");
+    let found = find_or_open("sim:find").await.expect("attached");
     assert!(Arc::ptr_eq(&found.shared, &host.shared));
 }
 
 /// The bus name picks the interface opened: a gs_usb name or a SocketCAN interface.
 #[tokio::test]
 async fn a_bus_name_opens_its_interface() {
-    let gs_usb = find_or_open("gs_usb@0").err().expect("no bit rate of 0");
+    let gs_usb = find_or_open("gs_usb@0")
+        .await
+        .err()
+        .expect("no bit rate of 0");
     #[cfg(feature = "gs_usb")]
     assert!(
         gs_usb.to_string().contains("is not a gs_usb bus name"),
@@ -500,7 +504,10 @@ async fn a_bus_name_opens_its_interface() {
         "{gs_usb}"
     );
 
-    let socketcan = find_or_open("ww_none0").err().expect("no such interface");
+    let socketcan = find_or_open("ww_none0")
+        .await
+        .err()
+        .expect("no such interface");
     #[cfg(all(feature = "socketcan", target_os = "linux"))]
     assert!(
         socketcan

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Other crates register CAN interfaces that a bus name opens, such as `ww_can@500k` (TR-38). See `wire_weaver_client`.
 - A bus-wide CAN bit-rate switch switches the host's interface at the same time (CBUS-15). See `wire_weaver_client`.
 - A CAN node alone on its bus no longer hangs: a frame waits at most 100 ms, then the link goes down (TR-6). See `wire_weaver_can_mcan`.
 - The CAN controller of an STM32G0 filters out frames for other nodes, as the H7's does (CBUS-3). See `wire_weaver_can_mcan`.

@@ -111,6 +111,18 @@ The next connection to a node of that bus shares it.
 |---|---|---|
 | `can0`, `vcan0`, any other name | The SocketCAN interface of that name on Linux, already set up and up | `socketcan` |
 | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A gs_usb adapter, for example `gs_usb@500k` or `gs_usb:0035003A#1@1M/5M` for CAN FD | `gs_usb` |
+| `ww_can[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A board that serves the `ww_can_bus` API, for example `ww_can@500k`, through ww_stdlib's `ww_can_bridge` | `can` |
+
+Other crates add kinds of interfaces without a dependency in either direction (TR-38). A crate registers a
+`CanOpener` with `inventory::submit!`: a prefix of bus names and a function that opens the interface and attaches it
+as the bus name. A name that is the prefix, or starts with it and one of `:`, `#`, and `@`, goes to that opener,
+before the built-in gs_usb and SocketCAN names. The opener runs on the tokio runtime of the connection, so it can
+connect to a device itself. A program gets an opener by linking the crate that registers it: the `ww` tool links
+ww_stdlib's `ww_std_cli`, which registers `ww_can`.
+
+```rust
+--8<-- "wire_weaver_client/src/can/tests/openers.rs:register"
+```
 
 The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in decimal: `can:can0:16`.
 

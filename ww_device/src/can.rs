@@ -13,7 +13,7 @@ use core::future::Future;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter};
+use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, SourceId};
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
 use wire_weaver::{NodeId, Peer};
@@ -63,6 +63,13 @@ impl SessionKey for CanNodeId {
     }
 }
 
+/// The source of a frame is its session: a host's node id, or the anonymous source of a node without one.
+impl SessionKey for SourceId {
+    fn peer(&self) -> Peer {
+        Peer::Node(NodeId(u16::from(self.get())))
+    }
+}
+
 /// [PacketSink] on CAN: each frame gets the identifier of its head bits, priority, the host it goes to and the
 /// next count of its priority. `F` is the bus's form, classic CAN or CAN FD.
 pub struct CanSink<D, F = CanFraming> {
@@ -90,10 +97,10 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
 impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
     type Error = D::Error;
     type Framing = F;
-    type Key = CanNodeId;
+    type Key = SourceId;
     const USES_PRIORITY: bool = true;
 
-    fn switch_to(&mut self, to: CanNodeId) {
+    fn switch_to(&mut self, to: SourceId) {
         self.to = to.get();
     }
 

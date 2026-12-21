@@ -8,6 +8,7 @@
 
 ### Features
 
+- `AnonymousId`, `SourceId`, `CanReceiver::unaddressed`, `with_allocator`, `set_own` and `CanTransmitter::anonymous`: discovery addressing (CBUS-2).
 - `TxCounts::starting_at` and `CanTransmitter::with_counts`: a host starts its counts at random (TR-6).
 - `CanFdFraming`: CAN FD frames with the packed bit, in-band heads, several messages each, zero padding (TR-34).
 - `CanForm` names a CAN framing's frame length and packed bit; `CanReceiver` and `CanTransmitter` take one (TR-34).
@@ -21,6 +22,7 @@
 
 ### Breaking
 
+- `CanSender::source` is a `SourceId`; `CanReceiver::own` returns an `Option`; `CanTransmitter::own` is `source` (CBUS-2).
 - Appended (SRV-47, EVO-84), wire-compatible: `DeviceInfo::request_context` (`#[default = false]`: the device reads request contexts and `Cancel`) and `LinkSetup::host_model_wire` (`#[default = None]`: the host's `ww_client_server` wire version, which error kinds it reads). Older bytes read as the defaults; encoding a `LinkSetup` without the field now writes its flag. Struct literals add the fields.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `LinkCrc32` is gone: `UdpChecksum` is `CrcChecksum<ww_framer::crc::Crc32IsoHdlc, true>`, the same bytes. `ww_link` no longer depends on `ww_block`; firmware picks the CRC table with `ww_crc`'s `table-*` features instead of `ww_block`'s `crc-table-*` (TR-31).

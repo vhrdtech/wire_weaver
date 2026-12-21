@@ -28,6 +28,10 @@
 //! Both ends of a link, node and host, keep the same state: a [CanTransmitter] stamps each frame's count, a
 //! [CanReceiver] keeps the frames to its node, drops repeats and finds gaps with a count table ([RxCounts]), and
 //! counts what it drops ([CanStats]).
+//!
+//! A node without a node id sends from an anonymous source ([AnonymousId]) to the allocator and listens to frames to
+//! every node (CBUS-2). A receiver takes a frame from its own node id only on Data1, where Chorus heartbeats travel:
+//! another node that took the same id shows up there.
 
 use core::marker::PhantomData;
 use ww_framer::can::{CanFdHead, CanHead, CanHeadBits};
@@ -36,7 +40,7 @@ use ww_framer::crc::{Crc16Usb, CrcChecksum};
 use ww_framer::prefix::NopPrefix;
 use ww_framer::traits::{MessageKind, NopTail};
 
-use crate::{Framing, OutOfBand};
+use crate::{Framing, Kind, OutOfBand};
 use wire_weaver::Priority;
 
 /// The head bits go in the identifier, the length is the DLC: one message per frame, see [CanHead].
@@ -182,6 +186,8 @@ pub const FIRST_NODE: u8 = 0x01;
 pub const LAST_NODE: u8 = 0x3F;
 /// The first anonymous source, the pseudo-id of a node without a node id; they go up to 0x7F.
 pub const FIRST_ANONYMOUS: u8 = 0x60;
+/// The last anonymous source.
+pub const LAST_ANONYMOUS: u8 = 0x7F;
 /// Priority levels the identifier carries.
 pub const PRIORITY_LEVELS: usize = 8;
 
@@ -204,6 +210,77 @@ impl CanNodeId {
     /// The 7-bit address.
     pub const fn get(self) -> u8 {
         self.0
+    }
+}
+
+/// The source of a node without a node id, [FIRST_ANONYMOUS]..=[LAST_ANONYMOUS]: it sends only to the allocator
+/// ([ALLOCATOR]). Two nodes that pick the same one garble each other's split messages, which then fail their CRC:
+/// each tries again with another one.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct AnonymousId(u8);
+
+impl AnonymousId {
+    /// None outside [FIRST_ANONYMOUS]..=[LAST_ANONYMOUS].
+    pub const fn new(id: u8) -> Option<Self> {
+        if id >= FIRST_ANONYMOUS && id <= LAST_ANONYMOUS {
+            Some(AnonymousId(id))
+        } else {
+            None
+        }
+    }
+
+    /// The anonymous source that the low 5 bits of `bits` pick, from a random number or a hash of the unique id.
+    pub const fn from_bits(bits: u32) -> Self {
+        AnonymousId(FIRST_ANONYMOUS | (bits & 0x1F) as u8)
+    }
+
+    /// The 7-bit address.
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+/// The source of a frame: a node id, or the anonymous source of a node without one.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum SourceId {
+    Node(CanNodeId),
+    Anonymous(AnonymousId),
+}
+
+impl SourceId {
+    /// The source of the 7-bit `address`, None for one that is neither a node id nor anonymous.
+    pub const fn new(address: u8) -> Option<Self> {
+        if let Some(node) = CanNodeId::new(address) {
+            Some(SourceId::Node(node))
+        } else if let Some(anonymous) = AnonymousId::new(address) {
+            Some(SourceId::Anonymous(anonymous))
+        } else {
+            None
+        }
+    }
+
+    /// The 7-bit address.
+    pub const fn get(self) -> u8 {
+        match self {
+            SourceId::Node(node) => node.get(),
+            SourceId::Anonymous(anonymous) => anonymous.get(),
+        }
+    }
+
+    /// The node id, None for an anonymous source.
+    pub const fn node(self) -> Option<CanNodeId> {
+        match self {
+            SourceId::Node(node) => Some(node),
+            SourceId::Anonymous(_) => None,
+        }
+    }
+}
+
+impl From<CanNodeId> for SourceId {
+    fn from(node: CanNodeId) -> Self {
+        SourceId::Node(node)
     }
 }
 
@@ -253,8 +330,8 @@ impl TxCounts {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct CanSender {
-    /// The source node.
-    pub source: CanNodeId,
+    /// The source: a node, or a node without a node id when the receiver takes frames to the allocator.
+    pub source: SourceId,
     pub class: u8,
 }
 
@@ -346,7 +423,8 @@ pub struct CanStats {
     /// Frames of other protocols: a standard identifier, bit 23 clear (Cyphal), a frame of the other form (packed
     /// on classic CAN, not packed on CAN FD) or too long.
     pub foreign: u32,
-    /// Frames of the bus link for another destination, from a source that is no node id, or from this node itself.
+    /// Frames of the bus link for another destination, from a source that is no node id, from an anonymous source to
+    /// another destination than the allocator, or from this node's own id on another channel than Data1.
     pub not_for_us: u32,
 }
 
@@ -364,8 +442,14 @@ pub struct Delivery {
 
 /// The receiving end of the bus link on CAN, the same on a node and on a host: keeps the frames of form `F` for
 /// this node, checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
+///
+/// It takes frames to its node id and to [ALL], from node ids. A node without a node id takes frames to [ALL] only.
+/// With [with_allocator](Self::with_allocator) it takes frames to [ALLOCATOR] too, from anonymous sources as well.
+/// A Data1 frame to [ALL] from its own node id is delivered with that id as its source: Chorus finds a node id taken
+/// twice by the heartbeats of the other node.
 pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize, F = CanFraming> {
-    own: CanNodeId,
+    own: Option<CanNodeId>,
+    allocator: bool,
     counts: RxCounts<SOURCES, LEVELS>,
     stats: CanStats,
     _form: PhantomData<fn() -> F>,
@@ -374,8 +458,18 @@ pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize, F = CanFraming
 impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES, LEVELS, F> {
     /// A receiver for node `own`: it takes frames to `own` and to [ALL].
     pub const fn new(own: CanNodeId) -> Self {
+        Self::with_own(Some(own))
+    }
+
+    /// A receiver for a node without a node id: it takes frames to [ALL].
+    pub const fn unaddressed() -> Self {
+        Self::with_own(None)
+    }
+
+    const fn with_own(own: Option<CanNodeId>) -> Self {
         CanReceiver {
             own,
+            allocator: false,
             counts: RxCounts::new(),
             stats: CanStats {
                 rx_lost: 0,
@@ -388,9 +482,21 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
         }
     }
 
-    /// The node it receives for.
-    pub fn own(&self) -> CanNodeId {
+    /// Also takes frames to [ALLOCATOR], from node ids and anonymous sources: the receiver of the node id allocator.
+    /// Anonymous sources need a count table of 128 sources.
+    pub const fn with_allocator(mut self) -> Self {
+        self.allocator = true;
+        self
+    }
+
+    /// The node it receives for, None without a node id.
+    pub fn own(&self) -> Option<CanNodeId> {
         self.own
+    }
+
+    /// Receives for node `own` from now on (None: a node without a node id), after an allocation or a conflict.
+    pub fn set_own(&mut self, own: Option<CanNodeId>) {
+        self.own = own;
     }
 
     /// What it counted so far.
@@ -403,6 +509,21 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
         self.stats.rx_lost = self.stats.rx_lost.wrapping_add(frames);
     }
 
+    /// Whether a frame of `id` from `source` is for this receiver, see the [type docs](Self).
+    fn takes(&self, id: &CanId, source: SourceId) -> bool {
+        let own = self.own.map(CanNodeId::get);
+        let to_allocator = self.allocator && id.destination == ALLOCATOR;
+        match source {
+            SourceId::Anonymous(_) => to_allocator,
+            SourceId::Node(node) if Some(node.get()) == own => {
+                id.head.channel == Kind::Data1 as u8 && id.destination == ALL
+            }
+            SourceId::Node(_) => {
+                id.destination == ALL || Some(id.destination) == own || to_allocator
+            }
+        }
+    }
+
     /// A received frame with identifier `id` (`extended` for 29 bits) and `len` bytes: its sender and head when it
     /// is for this node, None when it is dropped (counted in [CanStats]).
     pub fn receive(&mut self, id: u32, extended: bool, len: usize) -> Option<Delivery> {
@@ -412,15 +533,14 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             self.stats.foreign = self.stats.foreign.wrapping_add(1);
             return None;
         };
-        let source = CanNodeId::new(can_id.source).filter(|s| *s != self.own);
-        let (Some(source), true) = (
-            source,
-            can_id.destination == self.own.0 || can_id.destination == ALL,
-        ) else {
+        let Some(source) = SourceId::new(can_id.source).filter(|s| self.takes(&can_id, *s)) else {
             self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
             return None;
         };
-        let gap = match self.counts.check(source.0, can_id.priority, can_id.count) {
+        let gap = match self
+            .counts
+            .check(source.get(), can_id.priority, can_id.count)
+        {
             None => {
                 self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
                 return None;
@@ -455,7 +575,7 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
 /// count of its priority level ([TxCounts]). Frames go on the bus in the order identifiers are made: a driver
 /// sends them in request order (bxCAN `TXFP = 1`, M_CAN's TX FIFO mode), see the [module docs](self).
 pub struct CanTransmitter<F = CanFraming> {
-    own: CanNodeId,
+    source: SourceId,
     counts: TxCounts,
     _form: PhantomData<fn() -> F>,
 }
@@ -469,15 +589,29 @@ impl<F: CanForm> CanTransmitter<F> {
     /// A transmitter for node `own` whose counts start at `counts`.
     pub const fn with_counts(own: CanNodeId, counts: TxCounts) -> Self {
         CanTransmitter {
-            own,
+            source: SourceId::Node(own),
             counts,
             _form: PhantomData,
         }
     }
 
-    /// The node it sends for.
-    pub fn own(&self) -> CanNodeId {
-        self.own
+    /// A transmitter of a node without a node id, from the anonymous source `source`.
+    pub const fn anonymous(source: AnonymousId) -> Self {
+        CanTransmitter {
+            source: SourceId::Anonymous(source),
+            counts: TxCounts::new(),
+            _form: PhantomData,
+        }
+    }
+
+    /// The source of its frames.
+    pub fn source(&self) -> SourceId {
+        self.source
+    }
+
+    /// Sends from `source` from now on, after an allocation or a conflict. The counts go on.
+    pub fn set_source(&mut self, source: SourceId) {
+        self.source = source;
     }
 
     /// The identifier of the next frame to `destination` (7 bits) with `head` and `priority`, packed on CAN FD.
@@ -487,7 +621,7 @@ impl<F: CanForm> CanTransmitter<F> {
             head,
             packed: F::PACKED,
             destination,
-            source: self.own.0,
+            source: self.source.get(),
             count: self.counts.next(priority),
         }
     }
@@ -650,7 +784,7 @@ mod tests {
             start,
             Some(Delivery {
                 sender: CanSender {
-                    source: host,
+                    source: SourceId::Node(host),
                     class: 2
                 },
                 head: CanHeadBits {
@@ -719,6 +853,98 @@ mod tests {
                 ..CanStats::default()
             }
         );
+    }
+
+    fn data1(destination: u8, source: u8, count: u8) -> u32 {
+        CanId {
+            priority: Priority::NORMAL,
+            head: CanHeadBits {
+                kind: MessageKind::Full,
+                channel: Kind::Data1 as u8,
+            },
+            packed: false,
+            destination,
+            source,
+            count,
+        }
+        .to_raw()
+    }
+
+    #[test]
+    fn a_node_without_an_id_takes_frames_to_every_node() {
+        let mut rx = CanReceiver::<64, 8>::unaddressed();
+        assert_eq!(rx.own(), None);
+        assert!(rx.receive(data1(ALL, 0x3F, 0), true, 8).is_some());
+        // to a node, to the allocator, from an anonymous source
+        assert!(rx.receive(data1(5, 0x3F, 1), true, 8).is_none());
+        assert!(rx.receive(data1(ALLOCATOR, 0x3F, 2), true, 8).is_none());
+        assert!(rx.receive(data1(ALL, 0x61, 0), true, 8).is_none());
+        assert_eq!(rx.stats().not_for_us, 3);
+        // allocated
+        rx.set_own(CanNodeId::new(5));
+        assert!(rx.receive(data1(5, 0x3F, 3), true, 8).is_some());
+    }
+
+    #[test]
+    fn the_allocator_takes_anonymous_frames_to_it() {
+        let host = CanNodeId::new(0x3F).unwrap();
+        let mut rx = CanReceiver::<128, 8>::new(host).with_allocator();
+        let anonymous = AnonymousId::from_bits(0xFFE1);
+        assert_eq!(anonymous.get(), 0x61);
+        assert_eq!(
+            rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8)
+                .map(|d| d.sender.source),
+            Some(SourceId::Anonymous(anonymous))
+        );
+        assert!(rx.receive(data1(ALLOCATOR, 0x05, 0), true, 8).is_some());
+        // an anonymous source to another destination
+        assert!(rx.receive(data1(ALL, 0x61, 1), true, 8).is_none());
+        assert!(rx.receive(data1(0x3F, 0x61, 2), true, 8).is_none());
+        // without the allocator
+        let mut rx = CanReceiver::<128, 8>::new(host);
+        assert!(rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8).is_none());
+        // a table too short for anonymous sources
+        let mut rx = CanReceiver::<64, 8>::new(host).with_allocator();
+        assert!(rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8).is_none());
+    }
+
+    #[test]
+    fn a_data1_frame_from_its_own_id_shows_a_conflict() {
+        let node = CanNodeId::new(5).unwrap();
+        let mut rx = CanReceiver::<64, 8>::new(node);
+        assert_eq!(
+            rx.receive(data1(ALL, 5, 0), true, 8)
+                .map(|d| d.sender.source),
+            Some(SourceId::Node(node))
+        );
+        // Data0, or to another destination than every node
+        let data0 = data1(ALL, 5, 1) & !(0b11 << 24);
+        assert!(rx.receive(data0, true, 8).is_none());
+        assert!(rx.receive(data1(0x3F, 5, 2), true, 8).is_none());
+    }
+
+    #[test]
+    fn an_anonymous_transmitter_takes_a_node_id() {
+        let mut tx = CanTransmitter::<CanFraming>::anonymous(AnonymousId::from_bits(3));
+        let head = CanHeadBits::default();
+        let id = tx.next_id(ALLOCATOR, head, Priority::NORMAL);
+        assert_eq!((id.source, id.count), (0x63, 0));
+        let node = CanNodeId::new(9).unwrap();
+        tx.set_source(node.into());
+        assert_eq!(tx.source().node(), Some(node));
+        let id = tx.next_id(ALL, head, Priority::NORMAL);
+        assert_eq!((id.source, id.count), (9, 1));
+    }
+
+    #[test]
+    fn sources_are_node_ids_or_anonymous() {
+        assert_eq!(SourceId::new(0), None);
+        assert_eq!(SourceId::new(0x40), None);
+        assert_eq!(SourceId::new(0x5F), None);
+        assert!(matches!(SourceId::new(0x3F), Some(SourceId::Node(_))));
+        assert!(matches!(SourceId::new(0x60), Some(SourceId::Anonymous(_))));
+        assert!(matches!(SourceId::new(0x7F), Some(SourceId::Anonymous(_))));
+        assert_eq!(AnonymousId::new(0x5F), None);
     }
 
     #[test]

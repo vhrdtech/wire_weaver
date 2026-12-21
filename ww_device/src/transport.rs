@@ -167,9 +167,9 @@ impl<K: SessionKey> FrameKey for K {
     }
 }
 
-/// A CAN sender's messages are reassembled per priority class, its session is its node.
+/// A CAN sender's messages are reassembled per priority class, its session is its source.
 impl FrameKey for ww_link::can::CanSender {
-    type Session = ww_link::can::CanNodeId;
+    type Session = ww_link::can::SourceId;
 
     #[inline(always)]
     fn session(self) -> Self::Session {

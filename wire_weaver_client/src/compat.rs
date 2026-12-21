@@ -18,6 +18,7 @@ use ww_client_server::ResourceIndex;
 
 use ww_self::visit::Visit;
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned};
+use ww_snapshots::Resolver;
 use ww_version::WireVersion;
 
 use crate::learned::{FlatNodeOwned, FlatSinceOwned, FlatVerdictOwned};
@@ -149,6 +150,17 @@ pub(crate) struct Since {
 impl ApiCompat {
     /// Compare every resource of the client's API with the device's resource at the same path.
     pub(crate) fn new(client: &ApiBundleOwned, device: &ApiBundleOwned) -> Self {
+        Self::new_with_resolver(client, device, Resolver::global())
+    }
+
+    /// [Self::new], through `resolver` instead of [Resolver::global]: a test's own scratch crates are never in any
+    /// `Cargo.lock`, so the host's unlocked `CARGO_HOME` scan found nothing for them and paid for it every time
+    /// regardless.
+    pub(crate) fn new_with_resolver(
+        client: &ApiBundleOwned,
+        device: &ApiBundleOwned,
+        resolver: &Resolver,
+    ) -> Self {
         let device_items: HashMap<Vec<u32>, (&ApiItemOwned, u32)> = collect(device)
             .into_iter()
             .map(|(path, item, crate_idx)| (path, (item, crate_idx)))
@@ -172,7 +184,10 @@ impl ApiCompat {
                     match compare_items(
                         (client, item, "client"),
                         (device, device_item, "device"),
-                        &mut Bounds::default(),
+                        &mut Bounds {
+                            resolver,
+                            ..Bounds::default()
+                        },
                     ) {
                         Ok(()) => Verdict::Compatible,
                         Err(reason) => Verdict::Incompatible(reason),
@@ -471,6 +486,25 @@ pub(crate) mod tests {
     };
     use ww_version::FullVersionOwned;
 
+    /// The snapshots of this workspace's crates through its `Cargo.lock`, without the machine's cache: what a test
+    /// resolves with, so a crate this test writes under `target/` or `TMPDIR` (never a real dependency, never found
+    /// that way) doesn't pay a scan of `CARGO_HOME` for it.
+    fn resolver() -> &'static Resolver {
+        static RESOLVER: std::sync::LazyLock<Resolver> = std::sync::LazyLock::new(|| {
+            Resolver::new().with_cargo_scan(ww_snapshots::CargoScan {
+                workspace: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+                cargo_home: ww_snapshots::cargo::default_cargo_home().ok(),
+                unlocked: false,
+            })
+        });
+        &RESOLVER
+    }
+
+    /// [ApiCompat::new], through [resolver] instead of [Resolver::global].
+    fn api_compat(client: &ApiBundleOwned, device: &ApiBundleOwned) -> ApiCompat {
+        ApiCompat::new_with_resolver(client, device, resolver())
+    }
+
     /// [bundle] of an API crate with `dependencies`, lines of its `[dependencies]` section; written under the
     /// workspace, so the walker finds its Cargo.lock and `[patch]`es for dependencies of those dependencies.
     pub(crate) fn bundle_with(
@@ -524,7 +558,7 @@ pub(crate) mod tests {
     fn compat(client: &str, device: &str) -> ApiCompat {
         let client = bundle("client", "0.1.1", client);
         let device = bundle("device", "0.1.0", device);
-        ApiCompat::new(&client, &device)
+        api_compat(&client, &device)
     }
 
     fn path(ids: &[u32]) -> Vec<ResourceIndex> {
@@ -673,7 +707,7 @@ pub(crate) mod tests {
                 from_cache.snapshot_signature.as_deref(),
                 Some(&host_signature[..SIGNATURE_LEN])
             );
-            let compat = ApiCompat::new(&host, &device);
+            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
             assert!(compat.mismatches().is_empty());
             assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
             std::fs::remove_dir_all(&dir).unwrap();
@@ -697,7 +731,7 @@ pub(crate) mod tests {
                 .map(|d| d.name.as_str())
                 .collect();
             assert_eq!(names, ["units::Volt"]);
-            let compat = ApiCompat::new(&host, &device);
+            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
             assert!(compat.mismatches().is_empty());
             assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
         }
@@ -765,7 +799,7 @@ pub(crate) mod tests {
             resolver()
                 .with_definitions(dir.clone())
                 .inline_skipped(&mut device);
-            let compat = ApiCompat::new(&host, &device);
+            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
             assert_incompatible(&compat, &[SUPPLY], "struct Volt");
             std::fs::remove_dir_all(&dir).unwrap();
         }
@@ -800,7 +834,7 @@ pub(crate) mod tests {
                 "exact_units::units::Volt {}.{}.{}",
                 v.major.0, v.minor.0, v.patch.0
             );
-            let compat = ApiCompat::new(&host, &device);
+            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
             let Verdict::Incompatible(reason) = verdict(&compat, &[SUPPLY]) else {
                 panic!("expected incompatible");
             };
@@ -898,7 +932,7 @@ pub(crate) mod tests {
                 }
                 for a in &bundles {
                     for b in &bundles {
-                        let compat = ApiCompat::new(a, b);
+                        let compat = api_compat(a, b);
                         for item in &a.root.items {
                             let _ = compat.resolve(&[ResourceIndex::new(item.id)]);
                         }
@@ -943,7 +977,7 @@ pub(crate) mod tests {
         assert_eq!(compat.mismatches().len(), 1);
 
         // resources the client doesn't know about are irrelevant
-        let compat = ApiCompat::new(
+        let compat = api_compat(
             &bundle("client", "0.1.0", BLINKY),
             &bundle("device", "0.1.1", client),
         );
@@ -1243,19 +1277,19 @@ pub(crate) mod tests {
         let client = bundle("client", "0.1.0", source);
 
         let device = skip_subgroup(bundle("device", "0.1.0", source));
-        let compat = ApiCompat::new(&client, &device);
+        let compat = api_compat(&client, &device);
         assert_eq!(verdict(&compat, &[1]), Verdict::Compatible);
 
         // same version, but Subgroup gained a method
         let changed = source.replace("fn m1();", "fn m1();\nfn m2();");
         let device = skip_subgroup(bundle("device", "0.1.0", &changed));
-        let compat = ApiCompat::new(&client, &device);
+        let compat = api_compat(&client, &device);
         assert_incompatible(&compat, &[1], "changed without a version bump");
 
         // a doc comment alone is the same definition (EVO-69)
         let changed = source.replace("fn m1();", "/// Runs m1.\nfn m1();");
         let device = skip_subgroup(bundle("device", "0.1.0", &changed));
-        let compat = ApiCompat::new(&client, &device);
+        let compat = api_compat(&client, &device);
         assert_eq!(verdict(&compat, &[1]), Verdict::Compatible);
     }
 

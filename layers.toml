@@ -80,6 +80,8 @@ checker_padding = { layer = "runtime" }
 chorus = { layer = "runtime" }
 chorus_bus_api = { layer = "runtime" }
 chorus_node_api = { layer = "runtime" }
+client_docs = { layer = "runtime" }
+client_docs_api = { layer = "runtime" }
 common_detail = { layer = "runtime" }
 common_detail_api = { layer = "runtime" }
 common_error = { layer = "runtime" }

@@ -9,6 +9,10 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.cargo-machete]
+# ww_codegen! re-parses the source of client_docs_api
+ignored = ["client_docs_api"]
+
 [dependencies]
 client_docs_api = { workspace = true, features = ["std"] }
 wire_weaver.workspace = true

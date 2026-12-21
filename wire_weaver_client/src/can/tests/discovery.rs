@@ -187,11 +187,13 @@ async fn run_board(
     }
 }
 
+// --8<-- [start:start]
 fn host_discovery(name: &str, bus: &ww_can_sim::Bus) -> (CanBus, BusDiscovery) {
     let (host, _) = attach_host(name, bus);
     let discovery = BusDiscovery::start(&host, DiscoveryConfig::new().allocator(true));
     (host, discovery)
 }
+// --8<-- [end:start]
 
 fn online(discovery: &BusDiscovery) -> Vec<NodeId> {
     discovery

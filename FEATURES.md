@@ -1669,16 +1669,21 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   or nothing for a group, whose address implies its trait. A `#[chorus_bus]` root lists the roles, `group!` and
   `sync!` into `ApiBundle::bus` on its own wire line, and the checker keeps them append-only (`Rule::Bus`). Docs
   `docs/api/chorus.md`, fixture `tests/chorus_bus_api`, conformance cases `chorus.*`, bytes `ww_chorus/tests/it`.
-- 📋 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
-  roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
-  conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus
-  yet.
 - ✅ **CBUS-3 Node runtime and server codegen** — `ww_codegen!(.., chorus = bus_api::Bus)` generates a table from
   global trait id to the base path in the node's own tree. `ww_chorus::Node`, a static, runs each Data1 request
   through the existing `process_request` with the caller in the context; `ww_device`'s `Server::with_chorus` serves
   it, with link sessions or without (`with_sessions::<0>`). A sync is the commit of API-66, `At` waits in its slots.
   `ww_link`'s `CanFilter` gives the controller filters, set by `wire_weaver_can_mcan` on the H7. A node costs 3.6 KB
   of flash on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/api/chorus.md`, tests `tests/chorus`.
+- 🚧 **CBUS-2 Discovery** — A heartbeat every node sends (uptime, health, mode, unique-id hash, API hash bits), the
+  roster on the host, and node info by request-all. Plug-and-play node ids by unique id with an allocator role,
+  conflict detection when two nodes take one id, and setting the id and bit rate of a node that is not on the bus
+  yet. Done: the roles `BusNode` and `Allocator` (`ww_chorus_api`), `ww_chorus::discovery` without I/O
+  (`NodeDiscovery`, `Roster`, `IdAllocator`, `BitRateSwitch`), anonymous sources and the allocator address in
+  `ww_link`, and `wire_weaver_client::can::discovery::BusDiscovery`, tested on `ww_can_sim` with boards plugged in
+  and out, two boards on one id and a bit-rate change of the whole bus. Missing: `NodeDiscovery` in `ww_device`'s
+  CAN end, after CBUS-3; who may re-address a node is not checked yet
+  ([the checks](docs/transport/can.md#who-may-re-address-a-node)).
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without

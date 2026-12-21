@@ -819,7 +819,7 @@ pub type OpenFn = fn(String) -> OpenFuture;
 ///
 /// ```ignore
 /// inventory::submit! {
-///     wire_weaver_client::can::CanOpener::new("ww_can", |name| Box::pin(ww_can_bridge::open(name)))
+///     wire_weaver_client::can::CanOpener::new(ww_can_bridge::PREFIX, ww_can_bridge::open)
 /// }
 /// ```
 pub struct CanOpener {

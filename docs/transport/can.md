@@ -337,3 +337,4 @@ covers what the simulation leaves out:
 - The 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
+- The `ww_can` backend: `ww` reaches a B129 node through a B135 that serves `ww_can_bus`.

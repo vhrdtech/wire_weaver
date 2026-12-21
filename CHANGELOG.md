@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
 - A lone CAN node no longer hangs: a frame waits 100 ms, then the link drops (TR-6). See `wire_weaver_can_mcan`.
 - The CAN controller of an STM32G0 filters out frames for other nodes, as the H7's does (CBUS-3). See `wire_weaver_can_mcan`.
 - Chorus discovery: heartbeats, a host roster, plug-and-play node ids, a bus-wide bit-rate change (CBUS-2). See `ww_chorus_api`, `ww_chorus`, `ww_link`, `ww_device`, `wire_weaver_client`.

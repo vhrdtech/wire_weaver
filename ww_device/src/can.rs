@@ -23,6 +23,8 @@ use wire_weaver::{NodeId, Peer};
 pub use ww_link::can::CanFilter;
 
 use crate::Priority;
+#[cfg(feature = "chorus")]
+use crate::fmt::warn;
 use crate::link::SessionKey;
 use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
@@ -272,4 +274,65 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
     }
 
     async fn wait_connected(&mut self) {}
+}
+
+/// Discovery (CBUS-2) sends heartbeats to every node and a node without an id to the allocator's address, from the
+/// node id it gave the node or a pseudo-id.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanTx,
+    F: CanForm,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> crate::chorus::DiscoveryTx for crate::FramedTx<'_, CanSink<D, F>, T, W>
+{
+    fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
+        use ww_chorus::discovery::Destination;
+        match to {
+            Destination::All => SourceId::new(ALL),
+            Destination::Allocator => SourceId::new(ww_link::can::ALLOCATOR),
+            Destination::Node(node) => {
+                CanNodeId::new(u8::try_from(node.0.0).ok()?).map(SourceId::Node)
+            }
+        }
+    }
+
+    fn set_source(&mut self, source: ww_chorus::discovery::Source) {
+        use ww_chorus::discovery::{PseudoId, Source};
+        let source = match source {
+            Source::Node(node) => u8::try_from(node.0.0)
+                .ok()
+                .and_then(CanNodeId::new)
+                .map(SourceId::Node),
+            Source::Anonymous(PseudoId(bits)) => {
+                Some(SourceId::Anonymous(AnonymousId::from_bits(bits)))
+            }
+        };
+        match source {
+            Some(source) => self.sink_mut().set_source(source),
+            None => warn!("a node id CAN doesn't have, kept the old source"),
+        }
+    }
+}
+
+/// Discovery (CBUS-2) moves the node to the id it gave it, or to none after a conflict.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanRx,
+    const SOURCES: usize,
+    const LEVELS: usize,
+    F: CanForm,
+    T: ww_tap::Tap,
+    R: ww_framer::traits::FrameReader<UserKind = u8, Key = CanSender, OutOfBand = OutOfBand<F>>,
+> crate::chorus::DiscoveryRx for crate::FramedRx<'_, CanSource<D, SOURCES, LEVELS, F>, T, R>
+{
+    fn set_own(&mut self, node: Option<ww_chorus::ww_chorus_api::NodeId>) {
+        let own = node
+            .and_then(|node| u8::try_from(node.0.0).ok())
+            .and_then(CanNodeId::new);
+        if node.is_some() && own.is_none() {
+            warn!("a node id CAN doesn't have, kept frames to every node only");
+        }
+        self.source_mut().set_own(own);
+    }
 }

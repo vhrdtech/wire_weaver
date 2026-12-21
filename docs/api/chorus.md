@@ -218,7 +218,7 @@ its own stack. In firmware that future is part of an embassy task, which is in s
 
 Two roles of `ww_chorus_api` serve discovery (CBUS-2): every node serves `BusNode` (`ww_global` id 56), and the host
 or one node serves `Allocator` (id 57). A node serves them itself, without generated dispatch, through
-`ww_chorus::discovery::NodeDiscovery`.
+`ww_chorus::discovery::NodeDiscovery`, which the server takes with `with_discovery`.
 
 ```rust
 --8<-- "ww_chorus_api/src/lib.rs:roles"
@@ -230,8 +230,8 @@ host, two boards on one node id, the bit-rate change of a whole bus, and what a 
 
 ## What comes next
 
-A client that sends these requests and collects the replies is not generated yet (CBUS-4). Discovery of the nodes on a
-bus (CBUS-2) and a shared clock for `At` (CBUS-5) are planned too.
+A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for `At`
+(CBUS-5) is planned too.
 
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

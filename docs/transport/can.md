@@ -201,6 +201,31 @@ them once every online node of its roster did. A node that refused or did not an
 reaches it later on a bench with `BusNode::set_bit_rate`, which names one node by its unique id. A staged change can't
 be called back.
 
+### On a node
+
+A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
+server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
+is a `const fn`. It takes the node's unique id, its API hash and versions, and the node id that the node kept from
+its last run, if any.
+
+```rust
+--8<-- "tests/chorus/tests/it/bus.rs:discovery"
+```
+
+A node without a node id starts with `CanSource::unaddressed` and `CanSink::anonymous`. The server then sends the
+allocation requests and the heartbeats by itself, and answers the info reads and the `BusNode` calls before the
+generated dispatcher sees them. When the node id changes, the server sets the new one as the source of the sink and
+as the own address of the receiver.
+
+`take_event` returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a new
+bit rate, which it sets in its CAN controller. A bit-rate change of the whole bus comes as its event at the shared
+time of the `At` request. A node whose clock is not locked refuses such a change, and a node whose clock is no
+longer locked at that time drops it.
+
+The node reads discovery messages with the same small reader as its other bus requests, so the whole message
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.8 KB of flash and 256 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 3,000 instructions.
+
 ### Host side
 
 `wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:
@@ -217,8 +242,8 @@ id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether
 
 ### Who may re-address a node
 
-Discovery has no access control yet: any sender on the bus can re-address a node or change its bit rate, the same as
-any sender can call a node's methods. A security review of discovery looks at these:
+Discovery has no access control yet (CBUS-12): any sender on the bus can re-address a node or change its bit rate,
+the same as any sender can call a node's methods. A security review of discovery looks at these:
 
 - `BusNode::set_node_id` and `BusNode::set_bit_rate` from any sender, `BusDiscovery::set_node_id` of the host
   included: who may send them, and whether a node takes them only in a mode the user chose (commissioning).

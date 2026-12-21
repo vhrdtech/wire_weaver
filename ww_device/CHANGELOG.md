@@ -24,6 +24,7 @@
 ### Features
 
 - `Server::with_chorus` serves the bus requests of a Chorus node with the same handlers (`chorus` feature, CBUS-3).
+- `Server::with_discovery`: a CAN node's heartbeats, plug-and-play node id and bit-rate changes, read with `take_event` (CBUS-2).
 - `Server::with_sessions::<0>()` leaves out the link sessions, for a device that serves Chorus only (CBUS-3).
 - `MessageRx::addressed` and `PacketSource::addressed` say whom a message was sent to (CBUS-3).
 - `CanSink` and `CanSource` take the bus form, `CanFdFraming` for CAN FD: packed frames up to 64 bytes (TR-34).

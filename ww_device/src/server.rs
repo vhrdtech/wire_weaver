@@ -14,7 +14,7 @@ use wire_weaver::{
 
 #[cfg(feature = "chorus")]
 use crate::chorus::Chorus;
-use crate::chorus::{BusNext, BusReply, BusRequests, LaterReplies, NoChorus};
+use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, LaterReplies, NoChorus};
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
@@ -339,6 +339,53 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q>
     }
 }
 
+#[cfg(feature = "chorus")]
+impl<
+    'a,
+    Tx: crate::chorus::DiscoveryTx,
+    Rx: crate::chorus::DiscoveryRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+> Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT>>
+{
+    /// Takes part in discovery (CBUS-2) with `discovery`, a `static` of the firmware: it takes its own messages
+    /// before the node, sends heartbeats and replies, and moves the medium's transmit and receive sides to the node
+    /// id it has, from the first [handle](Self::handle) on. `Chorus::take_event` hands the firmware what it was told
+    /// to do, through [bus_mut](Self::bus_mut).
+    pub fn with_discovery<'c>(
+        self,
+        discovery: &'a mut ww_chorus::discovery::NodeDiscovery<'c>,
+    ) -> Server<
+        'a,
+        Tx,
+        Rx,
+        C,
+        M,
+        N,
+        Q,
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, crate::chorus::Discovering<'a, 'c>>,
+    > {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: self.bus.with_discovery(discovery),
+        }
+    }
+}
+
 impl<
     'a,
     Tx: MessageTx,
@@ -463,7 +510,7 @@ impl<
     M: Copy,
     const N: usize,
     Q: TimedRequests,
-    H: BusRequests<Rx::Key>,
+    H: BusRequests<Rx::Key> + BusMedium<Tx, Rx>,
 > Server<'a, Tx, Rx, C, M, N, Q, H>
 {
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
@@ -509,9 +556,9 @@ impl<
                     let addressed = self.rx.addressed();
                     if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
                         // no session: the caller needn't have one (CBUS-3)
-                        let reply = self
-                            .bus
-                            .receive(key, addressed, message, self.event_scratch);
+                        let reply =
+                            self.bus
+                                .receive(now, key, addressed, message, self.event_scratch);
                         bus_reply = reply.map(InScratch::new);
                     } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
                         debug!("a message of kind {} to a group, dropped", kind);
@@ -630,6 +677,17 @@ impl<
         }
         if received {
             self.rx.consume();
+        }
+        // discovery's own messages: heartbeats, a node's call for an id, replies (CBUS-2)
+        if H::SENDS {
+            let now = self.clock.now();
+            while let Some(message) =
+                self.bus
+                    .poll_transmit(now, &mut self.out.tx, &mut self.rx, self.event_scratch)
+            {
+                let sent = send_reply(&mut self.link, &mut self.out, &self.clock, message);
+                PollOutOfLine(sent).await;
+            }
         }
         self.drain_transmit().await;
         let event = self.link.poll_event();

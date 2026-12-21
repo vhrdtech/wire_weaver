@@ -20,7 +20,7 @@ default = ["std"]
 std = ["chorus_bus_api/std"]
 
 [dependencies]
-chorus_bus_api = { path = "../chorus_bus_api", default-features = false }
+chorus_bus_api.workspace = true
 ww_api.workspace = true
 
 [lints]

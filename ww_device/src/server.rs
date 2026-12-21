@@ -214,7 +214,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H>
     Server<'a, Tx, Rx, C, M, N, Q, H>
 {
     /// [init](Server::init) with what [with_timed](Server::with_timed) and `with_chorus` add: `timed` is a
-    /// [Timed](crate::timed::Timed) or [NoTimed], `bus` a `Chorus` or [NoChorus]. `scratch` holds both buffers, the
+    /// [Timed] or [NoTimed], `bus` a `Chorus` or [NoChorus]. `scratch` holds both buffers, the
     /// one for events second.
     #[expect(
         clippy::too_many_arguments,

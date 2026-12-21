@@ -15,7 +15,7 @@ default = ["std"]
 std = []
 
 [dependencies]
-chorus_bus_api.workspace = true
+chorus_bus_api = { workspace = true, features = ["std"] }
 chorus_node_api.workspace = true
 wire_weaver.workspace = true
 ww_chorus = { workspace = true, features = ["std"] }

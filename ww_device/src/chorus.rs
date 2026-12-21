@@ -1,5 +1,5 @@
 //! Requests of the bus (Chorus, CBUS-3) on a [Server](crate::Server): what the server asks its node, and the node
-//! itself ([Chorus], feature `chorus`). A server without one ([NoChorus], the default) has no code for it and drops
+//! itself (`Chorus`, feature `chorus`). A server without one ([NoChorus], the default) has no code for it and drops
 //! such messages.
 //!
 //! They need no session: a message on Data1 goes to the node, which makes requests of it for the same backend that
@@ -45,7 +45,7 @@ pub enum BusNext<'q, 'b, K> {
     Reply(BusReply<'b, K>),
 }
 
-/// What a server asks about the requests of the bus. Implemented by [NoChorus] and [Chorus], sealed.
+/// What a server asks about the requests of the bus. Implemented by [NoChorus] and `Chorus`, sealed.
 pub trait BusRequests<K>: sealed::Sealed {
     /// Whether there is a node at all: without, a server leaves out the code for it.
     const SERVES: bool;

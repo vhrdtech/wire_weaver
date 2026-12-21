@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A device serves Chorus messages of a CAN bus and its link sessions with the same handlers (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.
+- A device serves Chorus messages of a CAN bus and its link sessions alike (CBUS-3). See `ww_device`, `ww_chorus`, `ww_link`.
 - `ww_codegen!(.., chorus = bus_api::Bus)` generates the table of a Chorus node (CBUS-3). See `wire_weaver_derive`, `ww_chorus`.
 - A client reaches one node of a CAN bus by node id (TR-6). See `ww_link`, `ww_device`, `wire_weaver_client`, `ww_hub`, `wire_weaver_can_mcan`.
 - CAN FD frames of the bus link pack several messages, padded to the DLC length (TR-34). See `ww_framer`, `ww_link`, `ww_device`.

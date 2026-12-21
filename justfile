@@ -29,6 +29,8 @@ test-all:
     just test-lean-server
     # a program with the client's default features reaches a device the hub holds (CLT-39)
     just test-default-client
+    # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
+    cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs

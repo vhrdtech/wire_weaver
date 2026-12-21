@@ -427,3 +427,41 @@ async fn other_protocols_share_the_bus() {
         })
         .await
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_attached_bus_is_found_by_name() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let (host, _) = attach_host("sim:find", &sim);
+    let found = find_or_open("sim:find").expect("attached");
+    assert!(Arc::ptr_eq(&found.shared, &host.shared));
+}
+
+/// The bus name picks the interface opened: a gs_usb name or a SocketCAN interface.
+#[tokio::test]
+async fn a_bus_name_opens_its_interface() {
+    let gs_usb = find_or_open("gs_usb@0").err().expect("no bit rate of 0");
+    #[cfg(feature = "gs_usb")]
+    assert!(
+        gs_usb.to_string().contains("is not a gs_usb bus name"),
+        "{gs_usb}"
+    );
+    #[cfg(not(feature = "gs_usb"))]
+    assert!(
+        gs_usb.to_string().contains("needs the gs_usb feature"),
+        "{gs_usb}"
+    );
+
+    let socketcan = find_or_open("ww_none0").err().expect("no such interface");
+    #[cfg(all(feature = "socketcan", target_os = "linux"))]
+    assert!(
+        socketcan
+            .to_string()
+            .contains("no network interface ww_none0"),
+        "{socketcan}"
+    );
+    #[cfg(not(all(feature = "socketcan", target_os = "linux")))]
+    assert!(
+        socketcan.to_string().contains("socketcan feature"),
+        "{socketcan}"
+    );
+}

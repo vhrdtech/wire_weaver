@@ -12,6 +12,14 @@
 //! node that keeps few priority classes would otherwise see two of the host's messages interleaved in one class.
 //!
 //! The hub reaches a node by the key `can:<bus>:<node>`, the node id in decimal.
+//!
+//! A connection to a bus no [CanBus] is attached as opens the interface the bus name names, with the default
+//! [CanBusConfig] and [InFlight], and attaches it; the next connection to a node of that bus shares it:
+//!
+//! | Bus name | Interface | Feature |
+//! |---|---|---|
+//! | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | a gs_usb adapter (`gs_usb::GsUsbConfig`): `gs_usb@500k`, `gs_usb:0035003A#1@1M/5M` (CAN FD) | `gs_usb` |
+//! | any other, `can0`, `vcan0` | the SocketCAN interface of that name on Linux, set up and up | `socketcan` |
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
@@ -469,9 +477,7 @@ pub(crate) fn try_connect(
     }) else {
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
-    let Some(bus) = CanBus::find(&name) else {
-        bail!("no CAN bus is attached as {name} (CanBus::attach)");
-    };
+    let bus = find_or_open(&name)?;
     let Some(cmd_rx) = cmd_rx.take() else {
         bail!("Internal error: cmd_rx is None");
     };
@@ -489,8 +495,46 @@ pub(crate) fn try_connect(
 }
 
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).
-#[cfg(feature = "gs_usb")]
 const GS_USB_PREFIX: &str = "gs_usb";
+
+/// The bus attached as `name`, or else the interface `name` names, opened and attached with the default
+/// [CanBusConfig]: the next connection to a node of that bus shares it.
+fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
+    if let Some(bus) = CanBus::find(name) {
+        return Ok(bus);
+    }
+    match open_and_attach(name) {
+        Ok(bus) => Ok(bus),
+        // another connection opened it meanwhile, and holds the adapter or the name
+        Err(e) => CanBus::find(name).ok_or(e),
+    }
+}
+
+/// Opens the interface `name` names (see the [module docs](self)) and attaches it as `name`.
+fn open_and_attach(name: &str) -> Result<CanBus, anyhow::Error> {
+    if name.starts_with(GS_USB_PREFIX) {
+        #[cfg(feature = "gs_usb")]
+        {
+            let config: gs_usb::GsUsbConfig = name.parse()?;
+            let adapter = gs_usb::GsUsb::open(&config)?;
+            return CanBus::attach(name, adapter, CanBusConfig::new());
+        }
+        #[cfg(not(feature = "gs_usb"))]
+        bail!(
+            "no CAN bus is attached as {name}, and opening a gs_usb adapter needs the gs_usb feature"
+        );
+    }
+    #[cfg(all(feature = "socketcan", target_os = "linux"))]
+    {
+        let socket = socketcan::SocketCan::open(name, InFlight::new())?;
+        CanBus::attach(name, socket, CanBusConfig::new())
+    }
+    #[cfg(not(all(feature = "socketcan", target_os = "linux")))]
+    bail!(
+        "no CAN bus is attached as {name} (CanBus::attach), and opening a SocketCAN interface needs Linux and the \
+         socketcan feature"
+    )
+}
 
 /// The hub's key of `node` on the bus `name`.
 pub(crate) fn key(name: &str, node: CanNodeId) -> String {

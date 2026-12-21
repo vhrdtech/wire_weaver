@@ -29,6 +29,8 @@ test-all:
     just test-lean-server
     # a program with the client's default features reaches a device the hub holds (CLT-39)
     just test-default-client
+    # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
+    cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
@@ -310,6 +312,11 @@ flash-wasm-slot:
 # relearns, a trap unloading the module, wasmi's fuel, and the numbers of docs/advanced/module_cost.md
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
+
+# SocketCAN check on a vcan interface (WW_VCAN, default vcan0), which root adds first:
+# ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up
+hw-vcan:
+    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/can::socketcan::/)'
 
 [working-directory('examples_mcu/usb_stm32h725ig')]
 check-examples-mcu-stm32h725ig:

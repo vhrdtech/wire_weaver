@@ -863,6 +863,9 @@ impl ClientConfig {
     /// Connect to `node` of the CAN bus attached as `bus` in this process (requires the `can` feature, see
     /// [CanBus::attach](crate::can::CanBus::attach)). The hub's key of the node is `can:<bus>:<node>`.
     ///
+    /// No bus attached as `bus`: the interface it names is opened and attached, `can0` with the `socketcan` feature,
+    /// `gs_usb@500k` with the `gs_usb` feature ([can](crate::can) has the names).
+    ///
     /// Device filters (serial, label, etc.) are not checked, the node is not known before connecting. Its API is
     /// checked during link setup anyway.
     pub fn can(self, bus: impl Into<String>, node: ww_link::can::CanNodeId) -> Self {

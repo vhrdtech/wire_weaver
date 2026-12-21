@@ -11,11 +11,10 @@
 
 mod protocol;
 
-use std::collections::VecDeque;
 use std::io;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use exact_units::Fixed;
@@ -24,12 +23,14 @@ use exact_units::units::Hertz;
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
 use nusb::{DeviceInfo, Endpoint, Interface, MaybeFuture};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
-use super::{AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError};
+use super::{
+    AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError, RxQueue,
+};
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
 
 pub use super::BitRate;
@@ -145,33 +146,7 @@ pub struct GsUsb {
 /// What the reader and writer tasks share with the [GsUsb].
 struct Shared {
     window: TxWindow,
-    frames: Mutex<VecDeque<CanFrame>>,
-    /// A frame was queued, or the adapter is gone
-    frame_ready: Notify,
-    /// A frame was taken from a full queue
-    room: Notify,
-    lost: AtomicU32,
-    /// Why the adapter is gone
-    closed: Mutex<Option<String>>,
-}
-
-impl Shared {
-    fn close(&self, reason: String) {
-        debug!("gs_usb: {reason}");
-        self.closed
-            .lock()
-            .expect("not poisoned")
-            .get_or_insert(reason);
-        self.frame_ready.notify_one();
-    }
-
-    fn closed(&self) -> io::Error {
-        let reason = self.closed.lock().expect("not poisoned");
-        io::Error::new(
-            io::ErrorKind::BrokenPipe,
-            format!("gs_usb: {}", reason.as_deref().unwrap_or("closed")),
-        )
-    }
+    received: RxQueue,
 }
 
 impl GsUsb {
@@ -211,11 +186,7 @@ impl GsUsb {
 
         let shared = Arc::new(Shared {
             window: TxWindow::new(config.in_flight),
-            frames: Mutex::new(VecDeque::new()),
-            frame_ready: Notify::new(),
-            room: Notify::new(),
-            lost: AtomicU32::new(0),
-            closed: Mutex::new(None),
+            received: RxQueue::new("gs_usb", RX_QUEUE_MAX),
         });
         let (to_adapter, from_host) = mpsc::channel(usize::from(frames));
         let reader = tokio::spawn(read_frames(ep_in, shared.clone(), config.channel));
@@ -277,36 +248,15 @@ impl CanInterface for GsUsb {
         self.to_adapter
             .send(bytes[..len].to_vec())
             .await
-            .map_err(|_closed| self.shared.closed())
+            .map_err(|_closed| self.shared.received.closed_error())
     }
 
-    /// Cancel-safe: a frame is taken from the queue and returned without an await between.
     async fn receive(&self) -> io::Result<CanFrame> {
-        loop {
-            let ready = self.shared.frame_ready.notified();
-            tokio::pin!(ready);
-            ready.as_mut().enable();
-            let frame = {
-                let mut frames = self.shared.frames.lock().expect("not poisoned");
-                let full = frames.len() >= RX_QUEUE_MAX;
-                let frame = frames.pop_front();
-                if full && frame.is_some() {
-                    self.shared.room.notify_one();
-                }
-                frame
-            };
-            if let Some(frame) = frame {
-                return Ok(frame);
-            }
-            if self.shared.closed.lock().expect("not poisoned").is_some() {
-                return Err(self.shared.closed());
-            }
-            ready.await;
-        }
+        self.shared.received.receive().await
     }
 
     fn take_rx_overflows(&self) -> u32 {
-        self.shared.lost.swap(0, Ordering::Relaxed)
+        self.shared.received.take_overflows()
     }
 
     fn is_fd(&self) -> bool {
@@ -519,36 +469,19 @@ async fn read_frames(mut ep: Endpoint<Bulk, In>, shared: Arc<Shared>, channel: u
     loop {
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.close(format!("bulk IN: {e}"));
+            shared.received.close(format!("bulk IN: {e}"));
             return;
         }
         let bytes = &completion.buffer[..completion.actual_len];
         trace!("gs_usb rx {bytes:02x?}");
         let (received, overflow) = protocol::decode(bytes, channel);
         if overflow {
-            shared.lost.fetch_add(1, Ordering::Relaxed);
+            shared.received.overflow();
         }
         match received {
-            Received::Data(frame) => {
-                loop {
-                    let room = shared.room.notified();
-                    tokio::pin!(room);
-                    room.as_mut().enable();
-                    {
-                        let mut frames = shared.frames.lock().expect("not poisoned");
-                        if frames.len() < RX_QUEUE_MAX {
-                            frames.push_back(frame);
-                            break;
-                        }
-                    }
-                    room.await;
-                }
-                shared.frame_ready.notify_one();
-            }
+            Received::Data(frame) => shared.received.push(frame).await,
             Received::Echo => shared.window.confirm(),
-            Received::RxOverflow => {
-                shared.lost.fetch_add(1, Ordering::Relaxed);
-            }
+            Received::RxOverflow => shared.received.overflow(),
             Received::Other => {}
         }
         let mut buffer = completion.buffer;
@@ -569,7 +502,7 @@ async fn write_frames(
         ep.submit(buffer);
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.close(format!("bulk OUT: {e}"));
+            shared.received.close(format!("bulk OUT: {e}"));
             return;
         }
     }

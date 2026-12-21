@@ -36,14 +36,24 @@ impl SimInterface {
 impl CanInterface for SimInterface {
     async fn send(&self, frame: &CanFrame) -> std::io::Result<()> {
         let id = Id::extended(frame.id).expect("29 bits");
-        let frame = Frame::classic(id, frame.data()).map_err(std::io::Error::other)?;
+        let frame = match frame.format() {
+            CanFormat::Classic => Frame::classic(id, frame.data()),
+            CanFormat::Fd { rate_switch } => Frame::fd(id, frame.data(), rate_switch),
+        };
+        let frame = frame.map_err(std::io::Error::other)?;
         self.node.send(frame).await.map_err(std::io::Error::other)
     }
 
     async fn receive(&self) -> std::io::Result<CanFrame> {
         let frame = self.node.recv().await.frame;
         let id = frame.id();
-        Ok(CanFrame::new(id.raw(), id.is_extended(), frame.data()).expect("at most 64 bytes"))
+        let frame = match frame.format() {
+            ww_can_sim::Format::Classic => CanFrame::new(id.raw(), id.is_extended(), frame.data()),
+            ww_can_sim::Format::Fd { rate_switch } => {
+                CanFrame::fd(id.raw(), id.is_extended(), frame.data(), rate_switch)
+            }
+        };
+        Ok(frame.expect("a length of a DLC"))
     }
 
     fn take_rx_overflows(&self) -> u32 {

@@ -309,6 +309,11 @@ flash-wasm-slot:
 hw-wasm-slot:
     cargo nextest run -p wasm_slot --run-ignored only --no-capture
 
+# SocketCAN check on a vcan interface (WW_VCAN, default vcan0), which root adds first:
+# ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up
+hw-vcan:
+    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/can::socketcan::/)'
+
 [working-directory('examples_mcu/usb_stm32h725ig')]
 check-examples-mcu-stm32h725ig:
     # Checking usb_stm32h725ig

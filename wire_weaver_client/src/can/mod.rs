@@ -29,7 +29,12 @@ use ww_link::can::{
 };
 use ww_link::{CanFraming, FramingRxOwned, FramingTxOwned};
 
+pub use in_flight::InFlight;
 pub use ww_link::can::{CanNodeId, CanStats};
+
+mod in_flight;
+#[cfg(all(feature = "socketcan", target_os = "linux"))]
+pub mod socketcan;
 
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
@@ -54,26 +59,56 @@ const NODE_QUEUE_MAX: usize = 1024;
 /// Messages written by the event loops and not sent yet; more wait.
 const BUS_QUEUE_MAX: usize = 64;
 
-/// A frame as a [CanInterface] sends and receives it.
+/// The data lengths a DLC stands for, by DLC: classic frames take the first nine, CAN FD frames all of them.
+const DLC_LENS: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
+
+/// The format of a [CanFrame].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum CanFormat {
+    /// Classic CAN, up to 8 bytes.
+    Classic,
+    /// CAN FD, up to 64 bytes.
+    Fd {
+        /// The data field is sent at the data phase bit rate (the BRS bit).
+        rate_switch: bool,
+    },
+}
+
+/// A frame as a [CanInterface] sends and receives it: a data frame, its length one a DLC stands for.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct CanFrame {
     /// 11 or 29 bits.
     pub id: u32,
     /// A 29-bit identifier.
     pub extended: bool,
+    format: CanFormat,
     len: u8,
     data: [u8; FD_FRAME_LEN],
 }
 
 impl CanFrame {
-    /// A frame with `data`, None when it is longer than [FD_FRAME_LEN].
+    /// A classic frame with `data`, None when it is longer than [CLASSIC_FRAME_LEN].
     pub fn new(id: u32, extended: bool, data: &[u8]) -> Option<Self> {
-        let len = u8::try_from(data.len())
-            .ok()
-            .filter(|l| usize::from(*l) <= FD_FRAME_LEN)?;
+        if data.len() > CLASSIC_FRAME_LEN {
+            return None;
+        }
+        Self::with_format(id, extended, CanFormat::Classic, data)
+    }
+
+    /// A CAN FD frame with `data`, None when no DLC stands for its length: the sender pads it (`CanFdFraming` does).
+    pub fn fd(id: u32, extended: bool, data: &[u8], rate_switch: bool) -> Option<Self> {
+        Self::with_format(id, extended, CanFormat::Fd { rate_switch }, data)
+    }
+
+    fn with_format(id: u32, extended: bool, format: CanFormat, data: &[u8]) -> Option<Self> {
+        let len = u8::try_from(data.len()).ok()?;
+        if !DLC_LENS.contains(&len) {
+            return None;
+        }
         let mut frame = CanFrame {
             id,
             extended,
+            format,
             len,
             data: [0; FD_FRAME_LEN],
         };
@@ -84,6 +119,23 @@ impl CanFrame {
     /// The data field.
     pub fn data(&self) -> &[u8] {
         &self.data[..usize::from(self.len)]
+    }
+
+    /// Classic or CAN FD.
+    pub fn format(&self) -> CanFormat {
+        self.format
+    }
+
+    /// Whether this is a CAN FD frame.
+    pub fn is_fd(&self) -> bool {
+        matches!(self.format, CanFormat::Fd { .. })
+    }
+
+    /// The DLC field of the data length.
+    pub fn dlc(&self) -> u8 {
+        let dlc = DLC_LENS.iter().position(|len| *len == self.len);
+        let dlc = dlc.expect("the constructors only take lengths of the table");
+        u8::try_from(dlc).expect("16 entries")
     }
 }
 

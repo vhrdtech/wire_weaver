@@ -65,6 +65,7 @@
 ### Features
 
 - `can` feature: `CanBus`, `CanInterface` and `ClientConfig::can` reach one node of a CAN bus by node id (TR-6).
+- `socketcan` feature: `SocketCan`, a CAN or CAN FD interface on Linux, frames in request order (`InFlight`) (TR-6).
 - A repeat connect loads a learned API from `~/.wire_weaver/learned/`: about 1 ms instead of 16 ms (CLT-99).
 - `Commander::move_to_direct()` takes a USB device's live link back from the hub on Linux, calls in flight answered (CLT-98).
 - `UsbSimControl::wait_claims_waiting` waits until a number of claims wait for their answer (CLT-98).

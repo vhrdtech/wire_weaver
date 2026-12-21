@@ -332,7 +332,10 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             // the boards' shared clocks start with the test's
             let config = DiscoveryConfig::new()
                 .allocator(true)
-                .clock(SharedClock::Since(start));
+                .clock(SharedClock::Since {
+                    start,
+                    at: UnixMicros::from_raw(0),
+                });
             let discovery = BusDiscovery::start(&host, config);
             let boards: Vec<Board> = (1..=2)
                 .map(|n| Board::plug(&bus, uid(n), Some(id(u32::from(n))), u32::from(n)))

@@ -268,7 +268,8 @@ id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether
 When every node staged the change, `switch_bit_rate` waits for the shared time and switches the host's interface
 with `CanBus::set_bit_rates`, then returns. Tokio's timer has a step of 1 ms, so the host switches up to 1 ms after
 the nodes. The shared time is the host's UTC by default, for nodes whose clocks are synced to it.
-`DiscoveryConfig::clock(SharedClock::Since(start))` counts from a tokio instant instead, for simulated nodes. Before
+`DiscoveryConfig::clock(SharedClock::Since { start, at })` counts on tokio's clock instead, from the shared time `at`
+at the instant `start`, for simulated nodes. Before
 it sends anything, `switch_bit_rate` refuses an interface that can't switch, and bit rates that don't keep the format
 the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches the host alone, for
 example after `set_bit_rate` moved the only board on a bench.

@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chorus::{joint_board::JointBoard, torso::Torso};
@@ -11,7 +12,9 @@ use tokio::task::LocalSet;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::{NodeId, Peer, WireWeaverAsyncApiBackend};
-use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SwitchStatus};
+use wire_weaver_client::can::discovery::{
+    BusDiscovery, DiscoveryConfig, SharedClock, SwitchStatus,
+};
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{
@@ -513,7 +516,10 @@ async fn a_deferred_method_answers_over_the_bus() {
 }
 
 /// The simulated bus as a host with a session has it.
-struct HostInterface(SimNode);
+struct HostInterface(SimNode, Switches);
+
+/// The bit rates a [HostInterface] was switched to: the simulated bus keeps its own.
+type Switches = Arc<Mutex<Vec<BusBitRates>>>;
 
 impl CanInterface for HostInterface {
     async fn send(&self, frame: &CanFrame) -> std::io::Result<()> {
@@ -534,6 +540,15 @@ impl CanInterface for HostInterface {
 
     fn is_fd(&self) -> bool {
         false
+    }
+
+    fn sets_bit_rates(&self) -> bool {
+        true
+    }
+
+    async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        self.1.lock().expect("not poisoned").push(rates);
+        Ok(())
     }
 }
 
@@ -570,7 +585,8 @@ async fn a_session_and_the_bus_reach_the_same_board() {
                 ..NodeConfig::default()
             });
             let config = CanBusConfig::new();
-            let _can = CanBus::attach("chorus", HostInterface(node), config).unwrap();
+            let _can =
+                CanBus::attach("chorus", HostInterface(node, Switches::default()), config).unwrap();
             let client = Client::config(|c| {
                 c.can("chorus", node_id(2))
                     .resolver(tests_common::resolver())
@@ -670,13 +686,20 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                 rx_fifo_len: 32,
                 ..NodeConfig::default()
             });
+            let switches = Switches::default();
             let can = CanBus::attach(
                 "chorus discovery",
-                HostInterface(interface),
+                HostInterface(interface, switches.clone()),
                 CanBusConfig::new(),
             )
             .unwrap();
-            let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().allocator(true));
+            // the boards' shared time, on the bus's clock
+            let clock = SharedClock::Since {
+                start: tokio::time::Instant::now() - bus.now(),
+                at: UnixMicros::from_raw(EPOCH),
+            };
+            let config = DiscoveryConfig::new().allocator(true).clock(clock);
+            let discovery = BusDiscovery::start(&can, config);
             let events: Vec<Rc<RefCell<Vec<Event>>>> = (1..=2)
                 .map(|byte| {
                     let events = Rc::default();
@@ -723,6 +746,8 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                 .await
                 .unwrap();
             assert_eq!(status, SwitchStatus::Queued);
+            // the host switched at the shared time, before the switch returned
+            assert_eq!(*switches.lock().unwrap(), [rates]);
             assert!(
                 events.iter().all(|events| events.borrow().len() == 1),
                 "not yet"

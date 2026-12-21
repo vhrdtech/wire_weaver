@@ -55,8 +55,13 @@ pub struct DiscoveryConfig {
 pub enum SharedClock {
     /// The host's UTC: nodes whose clocks are synced to it.
     Utc,
-    /// Microseconds on tokio's clock since this instant: simulated nodes counting from the same instant.
-    Since(Instant),
+    /// Tokio's clock, the shared time being `at` at its instant `start`: simulated nodes.
+    Since {
+        /// When the shared time was `at`
+        start: Instant,
+        /// The shared time at `start`
+        at: UnixMicros<u64>,
+    },
 }
 
 impl SharedClock {
@@ -66,7 +71,7 @@ impl SharedClock {
             SharedClock::Utc => std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default(),
-            SharedClock::Since(start) => start.elapsed(),
+            SharedClock::Since { start, at } => Duration::from_micros(at.raw()) + start.elapsed(),
         };
         Duration::from_micros(t.raw()).saturating_sub(now)
     }

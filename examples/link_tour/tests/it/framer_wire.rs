@@ -100,3 +100,8 @@ fn book_output_can_fd() {
         );
     }
 }
+
+#[test]
+fn book_output_can_calls() {
+    book_outputs::check("can/calls.txt", &can_wire::call_frames());
+}

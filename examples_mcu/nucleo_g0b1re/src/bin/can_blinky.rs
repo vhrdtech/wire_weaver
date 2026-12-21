@@ -2,8 +2,8 @@
 //! transceiver (TX PD1, RX PB8, standby PC13), 1 Mbit/s classic frames, node id 16. The LED is PB14.
 //!
 //! The medium is `ww_device::can` on the mcan driver (`mcu/wire_weaver_can_mcan`): frames leave in the order they
-//! were queued, a lost frame drops only the message it belonged to. Run with `just run b129a can_blinky`; on the PC,
-//! `ww list` through a CAN adapter (`docs/transport/can.md`).
+//! were queued, a lost frame drops only the message it belonged to. Run with `just run-b129a-can_blinky` in
+//! `examples_mcu/nucleo_g0b1re`; the host side is in `docs/transport/can.md`.
 #![no_std]
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
@@ -30,6 +30,7 @@ use ww_device::ww_link::can::{CLASSIC_FRAME_LEN, CanNodeId, CanSender};
 use ww_device::{EmbassyClock, FramedRx, FramedTx, Server};
 use ww_tap::NoTap;
 
+// --8<-- [start:sizes]
 /// This node's id on the bus.
 const NODE: u8 = 16;
 /// The longest message, a slot of the assembly buffer per priority class.
@@ -38,6 +39,7 @@ const MAX_MESSAGE_LEN: usize = 512;
 const LEVELS: usize = 3;
 /// Node ids with a count table entry: every id, so that any host may connect (a host is node 63 by default).
 const SOURCES: usize = 64;
+// --8<-- [end:sizes]
 
 /// The server's buffers, in place in a static (one class slot each, the assembly a slot per class plus a frame).
 struct Buffers {
@@ -124,6 +126,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let led = Output::new(p.PB14, Level::Low, Speed::Low);
     let mut blinky = Blinky::new(LED.init(BoardLed(led)));
 
+    // --8<-- [start:controller]
     mcan::embassy::configure_pins!(tx: p.PD1, rx: p.PB8);
     let mut instances = unwrap!(FdCanInstances::new());
     let can = unwrap!(instances.take_enabled(FdCanInstance::FdCan1));
@@ -145,7 +148,9 @@ async fn main(_spawner: embassy_executor::Spawner) {
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM16_FDCAN_IT0);
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM17_FDCAN_IT1);
     }
+    // --8<-- [end:controller]
 
+    // --8<-- [start:server]
     let own = unwrap!(CanNodeId::new(NODE));
     let (tx, rx) = can.split();
     let buffers = BUFFERS.take();
@@ -165,6 +170,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
         &mut buffers.event_scratch,
         (),
     );
+    // --8<-- [end:server]
     info!("node {} up", NODE);
     blinky_device::serve(server, &mut blinky, core::future::pending()).await
 }

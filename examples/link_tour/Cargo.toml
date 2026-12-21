@@ -11,7 +11,7 @@ repository.workspace = true
 
 [dependencies]
 shrink_wrap.workspace = true
-ww_client_server.workspace = true
+ww_client_server = { workspace = true, features = ["std"] }
 ww_crc.workspace = true
 ww_framer = { workspace = true, features = ["std"] }
 ww_link = { workspace = true, features = ["std"] }

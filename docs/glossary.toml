@@ -589,6 +589,12 @@ short = "One request that reads, writes or calls several resources of one level,
 chapter = "../api/multi_requests/"
 
 [[term]]
+name = "node id"
+forms = ["node ids"]
+short = "A node's 7-bit address on a CAN bus, 1 to 63, which the bus link puts in each frame's identifier as its source or destination."
+chapter = "../transport/can/"
+
+[[term]]
 name = "observe"
 forms = ["observes", "observing", "observed"]
 short = "To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled."

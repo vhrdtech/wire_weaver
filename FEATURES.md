@@ -1585,12 +1585,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`Head::FRAME_LENS`). `CanSink` and `CanSource` take the bus's form, 64-byte frames on FD, and drop frames of the
   other form. Other firmware grows by 4 B on a Cortex-M0+ at `fw-z`. Pointers:
   [the framer on CAN](docs/nomicon/framer_can.md#can-fd), `ww_can_sim` `packed` tests, `ww_device` `tests::can`.
+- 🧪 **TR-6 CAN** · `v0.5.x` — A client reaches the server on one node of a CAN or CAN FD bus by its node id, with
+  `ww_client_server` on Data0 over the bus link: the 29-bit ID carries priority, framer head, destination, source
+  and a count, a split message ends with a CRC-16. Nodes use `ww_device::can` (`mcu/wire_weaver_can_mcan` on M_CAN,
+  `can_blinky` on B129A); the host's `CanBus` runs SocketCAN or gs_usb with an event loop per node, hub key
+  `can:<bus>:<node>`, and `CanStats` count repeats, gaps and RX FIFO losses. Hardware check open: CBUS-6. See
+  [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
-- 📋 **TR-6 CAN** · `v0.5.x` — `ww_client_server` on Data0 to one node of a CAN or CAN FD bus by its node id, over
-  the bus link (TR-26..28). Source, destination, priority and the framer head go in the 29-bit CAN ID, split
-  messages get a CRC-16, and the host transport runs over SocketCAN and gs_usb with one event loop per node. Not
-  CANopen, which maps poorly onto typed traits.
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
@@ -1681,7 +1683,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sync, each node's hardware RX timestamp, and the clock estimator in `no_std` steering `ww_timebase::Clock`;
   measured on hardware.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
-  bridge, with the timing checked by a logic analyzer.
+  bridge, with the timing checked by a logic analyzer. It also checks TR-6 on B129 nodes and the B135 bridge: edge
+  filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
+  recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN and gs_usb backends
+  ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
 - 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
   collected and parts resent to the nodes that missed them.
 - 💡 **CBUS-8 Chorus decoder** — Frames from a CAN capture (candump, a logic analyzer) shown as role and item names

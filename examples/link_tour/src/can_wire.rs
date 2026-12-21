@@ -323,3 +323,163 @@ pub fn fd_pieces(n: usize) -> String {
     }
     out
 }
+
+/// The host's node id in [calls]: the last one, as `wire_weaver_client`'s `CanBus` takes by default.
+const HOST: u8 = 0x3F;
+
+/// The node the host calls in [calls].
+const NODE: u8 = 0x10;
+
+/// A `ww_client_server` message on classic CAN: its name, its bytes and its frames.
+struct Call {
+    name: &'static str,
+    bytes: Vec<u8>,
+    frames: Vec<(CanId, Vec<u8>)>,
+}
+
+/// `message` on Data0 from `source` to `destination`, framed as the bus link frames it, with the identifiers'
+/// counts starting at `count`.
+fn on_can(name: &'static str, bytes: Vec<u8>, source: u8, destination: u8, count: u8) -> Call {
+    let mut buf = [0u8; CLASSIC_FRAME_LEN];
+    let mut tx = FramingTx::<CanFraming>::new(&mut buf);
+    let mut count = count;
+    let mut frames = Vec::new();
+    let mut push = |tx: &FramingTx<CanFraming>, len: usize, head: CanHeadBits| {
+        let id = CanId {
+            priority: Priority::NORMAL,
+            head,
+            packed: false,
+            destination,
+            source,
+            count,
+        };
+        count = (count + 1) % 64;
+        frames.push((id, tx.buf()[..len].to_vec()));
+    };
+    // Data0 is user kind 0: the message is the payload, with no link header
+    while !tx.write(0, &bytes).expect("fits a Start's length") {
+        let (len, head) = tx.flush_frame().expect("a piece is staged");
+        push(&tx, len, head);
+    }
+    let (len, head) = tx.flush_frame().expect("the last piece is staged");
+    push(&tx, len, head);
+
+    let mut assembly = [0u8; 64];
+    let mut rx = FramingRx::<CanFraming>::new(&mut assembly);
+    let mut received = None;
+    for (id, frame) in &frames {
+        rx.stage_with((), id.head, frame).expect("room for a frame");
+        rx.reassemble();
+        if let Some((kind, message)) = rx.message() {
+            received = Some((kind, message.to_vec()));
+        }
+    }
+    assert_eq!(received, Some((0, bytes.clone())), "{name} reads back");
+    Call {
+        name,
+        bytes,
+        frames,
+    }
+}
+
+/// A call of a method at depth 1 with a `u16` argument, its reply, and an item of a counted stream of `u16`, as
+/// `ww_client_server` writes them and the bus link frames them between the host and node 0x10.
+fn calls() -> Vec<Call> {
+    use shrink_wrap::SerializeShrinkWrap;
+    use shrink_wrap::tail_bytes::TailBytes;
+    use ww_client_server::stream::StreamHead;
+    use ww_client_server::{Event, EventKind, PathKind, Request, RequestKind, resource_path};
+
+    let mut arg = [0u8; 2];
+    let arg = 500u16.to_ww_bytes(&mut arg).expect("fits").to_vec();
+    let method = resource_path([2]);
+    let stream = resource_path([3]);
+
+    let request = Request {
+        seq: shrink_wrap::UVlq32Backfill(0),
+        priority: Priority::NORMAL.to_wire(),
+        context: None,
+        path_kind: PathKind::absolute(&method),
+        kind: RequestKind::Call {
+            args: TailBytes(&arg),
+        },
+    };
+    let mut buf = [0u8; 32];
+    let len = request.to_ww_bytes(&mut buf).expect("fits").len();
+    // the client fills in the request's seq when it sends it
+    let request = Request::set_seq(&mut buf[..len], 5)
+        .expect("a seq")
+        .to_vec();
+    let event = |seq: u32, kind: EventKind<'_>| {
+        let event = Event {
+            seq: shrink_wrap::UVlq32(seq),
+            result: Ok(kind),
+        };
+        let mut buf = [0u8; 32];
+        event.to_ww_bytes(&mut buf).expect("fits").to_vec()
+    };
+    let reply = event(
+        5,
+        EventKind::Value {
+            data: TailBytes(&arg),
+        },
+    );
+    let item = event(
+        0,
+        EventKind::StreamItem {
+            path: shrink_wrap::RefVec::Slice { slice: &stream },
+            head: StreamHead::at(1000),
+            data: TailBytes(&arg),
+        },
+    );
+    vec![
+        on_can(
+            "request: call, depth 1, u16 argument",
+            request,
+            HOST,
+            NODE,
+            0,
+        ),
+        on_can("reply: Value, u16", reply, NODE, HOST, 0),
+        on_can(
+            "counted stream item: StreamItem, pos 1000, u16",
+            item,
+            NODE,
+            HOST,
+            1,
+        ),
+    ]
+}
+
+/// Each message of `calls`: its length and bytes, then its frames with their identifiers.
+pub fn call_frames() -> String {
+    let mut out = String::new();
+    for call in calls() {
+        writeln!(
+            out,
+            "{}: {} bytes, {} frame(s)\n  message  {}",
+            call.name,
+            call.bytes.len(),
+            call.frames.len(),
+            hex(&call.bytes)
+        )
+        .expect("writes to a String");
+        for (id, frame) in &call.frames {
+            let read = CanId::from_raw(id.to_raw()).expect("bit 23 is set");
+            assert_eq!(&read, id);
+            writeln!(
+                out,
+                "  frame    identifier 0x{:08X} ({:?}, 0x{:02X} to 0x{:02X}, count {}), DLC {}, data {}",
+                id.to_raw(),
+                id.head.kind,
+                id.source,
+                id.destination,
+                id.count,
+                frame.len(),
+                hex(frame)
+            )
+            .expect("writes to a String");
+        }
+    }
+    out
+}

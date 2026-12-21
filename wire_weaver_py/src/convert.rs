@@ -43,7 +43,8 @@ use wire_weaver_client::ww_self::{
     ApiBundleOwned, FieldOwned, FieldsOwned, FieldsValueOwned, TypeOwned, ValueOwned,
 };
 use ww_quantity::{
-    DynQuantity, Prefix, coded_of, fixed_of, is_any_quantity, point_of, stored_number, unit_of,
+    DynQuantity, Prefix, coded_of, fixed_of, float_number, is_any_quantity, point_of,
+    stored_number, unit_of, whole_number,
 };
 
 pub(crate) fn to_value(
@@ -134,15 +135,11 @@ fn to_value_at(
             Some(q.get().q.clone())
         } else if obj.is_instance_of::<PyInt>() && !obj.is_instance_of::<PyBool>() {
             let n: i64 = obj.extract()?;
-            let value = match i32::try_from(n) {
-                Ok(n) => NumericValue::I32(n),
-                Err(_) => NumericValue::I64(n),
-            };
-            Some(DynQuantity::new(Prefix::Unit, value, unit))
+            Some(DynQuantity::new(Prefix::Unit, whole_number(n.into()), unit))
         } else if obj.is_instance_of::<PyFloat>() {
             Some(DynQuantity::new(
                 Prefix::Unit,
-                NumericValue::F64(obj.extract()?),
+                float_number(obj.extract()?),
                 unit,
             ))
         } else {

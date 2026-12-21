@@ -258,14 +258,32 @@ pub fn own_index<I: TryFrom<u32>>(index: u32) -> Result<I, Error> {
     I::try_from(index).map_err(|_| Error::from_kind(ErrorKind::BadIndex))
 }
 
-/// A value from its bytes: arguments, a written value.
+/// A value from its bytes: a written value, a sink's item.
 ///
 /// # Errors
 ///
 /// [ErrorKind::Internal] when the bytes aren't a `T`.
 pub fn decode<T: DeserializeShrinkWrapOwned>(bytes: &[u8]) -> Result<T, Error> {
-    T::from_ww_bytes_owned(bytes)
-        .map_err(|e| Error::internal(format!("the bytes don't decode: {e:?}")))
+    T::from_ww_bytes_owned(bytes).map_err(|e| {
+        Error::internal(format!(
+            "the device could not read the value: a value it does not accept, or a number type it was built \
+             without ({e:?})"
+        ))
+    })
+}
+
+/// A call's arguments from their bytes.
+///
+/// # Errors
+///
+/// [ErrorKind::Internal] when the bytes aren't a `T`.
+pub fn decode_args<T: DeserializeShrinkWrapOwned>(bytes: &[u8]) -> Result<T, Error> {
+    T::from_ww_bytes_owned(bytes).map_err(|e| {
+        Error::internal(format!(
+            "the device could not read the arguments: a value it does not accept, or a number type it was built \
+             without ({e:?})"
+        ))
+    })
 }
 
 /// The bytes of a value: a return value, a read value, a stream's item.

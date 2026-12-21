@@ -9,6 +9,7 @@
 
 ### Features
 
+- `by_path::decode_args`: arguments a server cannot read say so in words; `decode`'s text names the value (SRV-105).
 - `Route`, `ReplyTo::connection`, `NodeId` and `Peer::Node`: a reply carries its request's connection (TR-28).
 - Feature `promise`: `promise::Answer`, `Opens`, `Streamed` and `Transient` for call errors, under generated promise clients (CLT-102).
 - `call::ErrorKind::is_transient`: unavailable, overloaded and past its deadline (CLT-102).

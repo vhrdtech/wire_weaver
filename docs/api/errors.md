@@ -236,8 +236,8 @@ of the site in the generated [[server]] that raised it (SRV-22). The host also k
 line:
 
 ```text
-Remote device returned Unimplemented at item site 2 (handler)
-Remote device returned BadPath at level site 40 (no such item)
+Remote device returned Unimplemented at item site 2 (handler): the device does not implement it
+Remote device returned BadPath at level site 40 (no such item): the device has no such item: its API differs from the one the request was made for
 ```
 
 The numbers are the same in every server, defined in `ww_client_server::err_seq`:

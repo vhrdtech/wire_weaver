@@ -1,7 +1,12 @@
 ## Unreleased
 
+### Fixes
+
+- The default of a quantity's number is 0 as a `u8`, which every firmware reads, not an `i32` (INT-30).
+
 ### Features
 
+- `expr::to_expr_with` and `PrintHook`: a tool writes some values its own way (CLT-103).
 - Model format 0.16.0: `Meta::staged`, `ApiItemOwned::is_staged`: a property whose writes wait for a commit (API-66).
 - Putting back a device's skipped definitions looks names up without allocating; new `is_qualified_name`, `is_named` (EVO-80).
 - `StreamFnRef::path_item_ty`: the type of a stream's item as a request by path gives it, a batch's entry (CLT-89).

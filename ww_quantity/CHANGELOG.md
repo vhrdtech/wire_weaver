@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Features
+
+- `expr`: values as Rust expressions with quantities, `parse_value` and `to_expr` (`q!(120 Ω)`), moved from `wire_weaver_client` (CLT-103).
+
 ### Fixes
 
+- Text writes a whole number in the narrowest type that holds it (`whole_number`), not `i32`; `float_number` (INT-30).
 - `DynQuantity` shows a unit refusing its prefix as `Fixed` does: `90 °`, not `9000 c°` (CLT-54).
 - `parse_quantity` without a unit reads `5`, `5 %` or `3 ppm` as a ratio, the form a ratio is written in (INT-21).
 - `DynUnit::named_symbol` and `count_of`: whether a count's `Of` has a unit worth writing (`None` for

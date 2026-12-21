@@ -481,6 +481,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   dropped alone and counted missed, and an async getter is awaited in place (SRV-83). On Portwright it saves another 5.8
   KiB of flash at `opt-level = 3`, on top of SRV-21 and SRV-23. Pointers: `ww_stream/src/observe.rs`,
   `docs/advanced/observe_device.md`, `tests/observe`, `tests/observe_batched`, `ww_stream/src/observe/tests.rs`.
+- ✅ **SRV-105 A device's error says what it means** — `ErrorOwned`'s text adds the meaning of its kind after the
+  site: `ArgsDesFailed at item site 3 (args): the device could not read the arguments: a value it does not accept, or
+  a number type its firmware was built without`. An in-process server says the same of arguments and values it cannot read (`by_path::decode_args`,
+  `decode`). Pointers: `ErrorKindOwned::meaning` in `ww_client_server/src/lib.rs`, `wire_weaver/src/by_path.rs`.
 - ✅ **SRV-22 Error sites numbered the same in every server** — An error's site number is fixed per site, the same in
   every server, so with the build and the request path it still pinpoints where the error came from. The host prints it
   (`Unimplemented at item site 2 (handler)`), and shared error arms save 1.7 KiB of flash on Portwright at 3. Pointers:
@@ -1851,6 +1855,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   number of minutes). The kind counts, not only the dimension: a becquerel is no hertz, a radian no ratio
   (`ww_quantity::same_quantity`). Tests `ww_quantity` (`text_in_another_unit_of_the_quantity`), `ww_json` (`toml`,
   `quantities`); [JSON and TOML for any API](docs/api/json.md#quantities).
+- ✅ **INT-30 Whole numbers in the narrowest type** — A host writes a whole number of a quantity in the narrowest
+  number type that holds it, as a typed client does: `120 Ω` is a `u8`, `-300` an `i16`. A firmware enables only the
+  number types it uses (ww_numeric's features, `u8` always), so an `i32` was refused with `ArgsDesFailed` by a device
+  built without it. Text (`ww_json`, the dynamic client, `q!(..)`), Python's numbers and the default of a quantity go
+  through `ww_quantity::whole_number`; Python's floats through `float_number`. Tests `ww_quantity`
+  (`whole_numbers_take_the_narrowest_type`), `ww_json` (`quantities`).
 - 📋 **INT-23 Bundles from the firmware ELF** — The build keeps the bundle in a non-allocated `.ww_self` section of the
   ELF; `ww api bundle add ELF` and `ww api bundle keep` put it into the cache or a crate's `api_snapshots/bundles/`.
 - 📋 **INT-24 Bundle mirror** — An online mirror of bundles by hash, the last source of the chain. Publishing to it and
@@ -2537,6 +2547,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **TOOL-13 `Some(None)` in Python values** — Python, and the conformance corpus, which uses its form, writes `None`
   for both `None` and `Some(None)` of an `Option<Option<T>>`. The inner `None` therefore can't be written or told apart
   when read. Done: a marker for a present `None` (such as `ww.Some(None)`). Conformance case `option.option.some_none`.
+- ✅ **CLT-103 Values written back as Rust expressions with quantities** — `wire_weaver_client::expr::to_expr` writes
+  a value as `parse_value` reads it: a quantity as `q!(120 Ω)`, or `q!("90 °")` where Rust can't read the symbol, an
+  `Index` or `Seq` as its number; a quantity whose unit the reading doesn't know keeps its struct form.
+  The quantity hooks live in `ww_quantity::expr`, without the client's transports, so a wasm app uses them too;
+  `wire_weaver_client::expr` re-exports them. `ww_self::expr::to_expr_with` takes the `PrintHook`. Test: `values_as_rust_expressions_read_back` in
+  `tests/quantities`.
 - 🚧 **TOOL-9 Buffer visualizer / "explain" encoding** · `v0.5.x` — Traces each bit to the value it belongs to. Done: the
   dynamic decoder records every value, length, discriminant, flag and padding with its bits (`ww_self::explain`); values
   and calls are written as Rust expressions, with `ww_si` quantities (`ww_self::expr`, `wire_weaver_client::expr`,

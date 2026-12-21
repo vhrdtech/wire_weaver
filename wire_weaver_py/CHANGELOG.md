@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- A Python int or float for a quantity is written in the narrowest number type, `u8` first (INT-30).
+
 ### Features
 
 - An `EnumSet<E>` is a `set` of variant names; an unknown name is a `ValueError` (INT-27).

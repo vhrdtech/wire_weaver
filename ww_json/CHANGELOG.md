@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A quantity's whole number is written in the narrowest type that holds it, not `i32` (INT-30).
+
 ### Features
 
 - `Codec::strict_units` refuses a quantity written as a plain number, naming the unit expected; its schemas say so (INT-28).

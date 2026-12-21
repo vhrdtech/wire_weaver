@@ -550,12 +550,12 @@ fn is_enum_of(
             .is_ok_and(|v| v.crate_id == crate_id)
 }
 
-/// The default of ww_numeric's `NumericValue` (INT-21): 0 as an `i32`, the number type a host reads a whole number
-/// in (`ww_quantity::parse_quantity`, so ww_json and Python), so a default quantity reads back from its text to the
-/// same bytes. The first variant would be a nibble, which no host writes.
+/// The default of ww_numeric's `NumericValue` (INT-21): 0 as a `u8`, the number type a host writes a small whole
+/// number in (`ww_quantity::whole_number`, so ww_json and Python), so a default quantity reads back from its text to
+/// the same bytes, and every firmware reads it. The first variant would be a nibble, which no host writes.
 fn default_number(ty: &TypeOwned, api_bundle: &ApiBundleOwned) -> Result<ValueOwned> {
     use shrink_wrap::SerializeShrinkWrapOwned;
-    let bytes = NumericValue::I32(0).to_ww_bytes_owned()?;
+    let bytes = NumericValue::U8(0).to_ww_bytes_owned()?;
     ValueOwned::des_shrink_wrap_dyn(&bytes, ty, api_bundle)
 }
 

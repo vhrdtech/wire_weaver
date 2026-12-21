@@ -74,7 +74,30 @@ pub fn value_from_expr_with(
 /// from the type, `Name { a: 1 }`, `Mode::Fast`, `Some(..)`, `[..]`, `3..10`. Fails for what a literal can't write (a
 /// NaN or an infinite float, an enum variant the type doesn't have) and where the value doesn't match the type.
 pub fn to_expr(value: &ValueOwned, ty: &TypeOwned, api_bundle: &ApiBundleOwned) -> Result<String> {
-    Print { api_bundle }.value(value, ty)
+    Print {
+        api_bundle,
+        hook: None,
+    }
+    .value(value, ty)
+}
+
+/// Values a tool writes its own way, asked first for every value inside: `None` leaves it to the usual writing.
+/// `wire_weaver_client::expr` writes `ww_si` quantities with it (`q!(3300 mV)`), as its [Hook] reads them.
+pub type PrintHook<'h> =
+    &'h dyn Fn(&ValueOwned, &TypeOwned, &ApiBundleOwned) -> Option<Result<String>>;
+
+/// [to_expr] with a [PrintHook].
+pub fn to_expr_with(
+    value: &ValueOwned,
+    ty: &TypeOwned,
+    api_bundle: &ApiBundleOwned,
+    hook: PrintHook,
+) -> Result<String> {
+    Print {
+        api_bundle,
+        hook: Some(hook),
+    }
+    .value(value, ty)
 }
 
 /// A call written as a Rust expression, see [parse_call].
@@ -715,10 +738,16 @@ fn hex_bytes(digits: &str) -> Result<Vec<u8>> {
 
 struct Print<'a> {
     api_bundle: &'a ApiBundleOwned,
+    hook: Option<PrintHook<'a>>,
 }
 
 impl Print<'_> {
     fn value(&self, value: &ValueOwned, ty: &TypeOwned) -> Result<String> {
+        if let Some(hook) = self.hook
+            && let Some(text) = hook(value, ty, self.api_bundle)
+        {
+            return text;
+        }
         let mismatch = || {
             anyhow!(
                 "{value:?} is not a {}",

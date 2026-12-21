@@ -249,13 +249,13 @@ impl Gen<'_> {
             && arg.is_flatten()
         {
             return (
-                quote! { let args: #args_mod::#ty = bp::decode(&bytes)?; },
+                quote! { let args: #args_mod::#ty = bp::decode_args(&bytes)?; },
                 vec![quote! { args }],
             );
         }
         let names = f.args.iter().map(|(n, _)| quote! { args.#n }).collect();
         (
-            quote! { let args: #args_mod::#ty = bp::decode(&bytes)?; },
+            quote! { let args: #args_mod::#ty = bp::decode_args(&bytes)?; },
             names,
         )
     }
@@ -504,7 +504,7 @@ impl Gen<'_> {
                     match (companion, op) {
                         (wire_weaver::ww_self::keys::INDEX_OF, PathOp::Call(bytes)) => {
                             bp::ends(path, rest)?;
-                            let args: #args_mod::#keys_mod::#args_ty = bp::decode(&bytes)?;
+                            let args: #args_mod::#keys_mod::#args_ty = bp::decode_args(&bytes)?;
                             let index = #trait_path::#index_of(ww_level, cx, args.key).await?;
                             Ok(PathAnswer::Bytes(bp::encode(&index #to_wire)?))
                         }

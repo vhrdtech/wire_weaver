@@ -62,10 +62,16 @@ pub(crate) async fn try_connect(
         // devices behind the hub are listed by it (CLT-39), nothing to discover here yet
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
+    let users = path.is_none();
     let path = match path {
         Some(path) => path,
         None => users_hub(c, &target).await?,
     };
+    // a tunnel by key to the user's hub: a program holding the device directly hands it over first (CLT-43)
+    #[cfg(feature = "hub")]
+    if let (Target::Device(key), true) = (&target, users && via_hub) {
+        crate::hub::ask_before_tunnel(c, key).await?;
+    }
     // a device that takes one host at a time is held like a USB device (CLT-38) and reached through the hub when
     // that is the way (CLT-39, CLT-43)
     let mut claim = None;
@@ -77,9 +83,35 @@ pub(crate) async fn try_connect(
         }
         claim = hold(c, &key, supervised)?;
     }
-    let mut tunnel = open(&path, target).await.map_err(OpenError::into_error)?;
+    let key = match &target {
+        Target::Device(key) if via_hub => Some(key.clone()),
+        _ => None,
+    };
+    let mut tunnel = match open(&path, target).await {
+        Ok(tunnel) => tunnel,
+        Err(e) => return Err(held_by(e, key.as_deref()).await),
+    };
     tunnel.claim = claim;
     started(cmd_rx, &path.display().to_string(), tunnel, via_hub)
+}
+
+/// The client's error for a failed open: the hub's "held by another program" names the holder, read from the lock
+/// files, which the hub's answer doesn't carry.
+async fn held_by(e: OpenError, key: Option<&str>) -> anyhow::Error {
+    #[cfg(feature = "hub")]
+    if let (OpenError::Refused { shown, answer }, Some(key)) = (&e, key)
+        && answer.status == ww_byte_stream::Status::HeldElsewhere
+        && let Some(holder) = crate::hub::holder_now(key).await
+    {
+        let mut e = crate::byte_stream::refusal(shown.clone(), answer.clone());
+        if let crate::Error::HubRefused { why, .. } = &mut e {
+            *why = format!("{why}: {holder}");
+        }
+        return e.into();
+    }
+    #[cfg(not(feature = "hub"))]
+    let _ = key;
+    e.into_error()
 }
 
 /// The key the hub and the holders registry name the config's device on a local socket by, when this program can

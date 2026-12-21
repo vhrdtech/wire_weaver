@@ -34,7 +34,7 @@ pub use exclusive::{Exclusive, Lend, describe_claim, describe_client};
 #[cfg(feature = "hub")]
 pub use opens::{Opens, record_open};
 #[cfg(feature = "hub")]
-pub(crate) use route::{Route, route};
+pub(crate) use route::{Route, ask_before_tunnel, holder_now, route};
 #[cfg(feature = "hub")]
 pub use start::{
     Candidate, HubUnavailable, candidates, ensure_running, hub_running, register_self_hosting,

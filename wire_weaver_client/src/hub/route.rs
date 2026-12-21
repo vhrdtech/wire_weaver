@@ -159,6 +159,45 @@ async fn ask_holder(
     }
 }
 
+/// A tunnel by the device's key (`ClientConfig::hub_device`): a program holding the device directly is asked to hand
+/// it to the hub first, as a direct open's [route] does (CLT-43); the hub alone would only find it busy. A refusal is
+/// the error, naming the holder.
+pub(crate) async fn ask_before_tunnel(config: &ValidatedConfig, key: &str) -> anyhow::Result<()> {
+    let held = tokio::task::spawn_blocking(holders::list)
+        .await
+        .unwrap_or_default();
+    let Some(holder) = handover::direct_holder_in(held, key) else {
+        return Ok(());
+    };
+    let program = holder.program.clone();
+    match handover::ask(holder, config.client_meta.as_deref()).await {
+        handover::Asked::Released(holder) => {
+            info!("{program} (pid {}) handed {key} to the ww hub", holder.pid);
+            Ok(())
+        }
+        handover::Asked::Refused(holder, meta) => {
+            anyhow::bail!(handover::refused(key, &holder, meta.as_deref()))
+        }
+        handover::Asked::Failed(holder, why) => {
+            anyhow::bail!("{key} is {holder}; asked to hand the device to the ww hub, {why}")
+        }
+    }
+}
+
+/// Who holds `key` now, by the lock files: what a hub's "held by another program" answer leaves out.
+pub(crate) async fn holder_now(key: &str) -> Option<holders::Holder> {
+    let key = key.to_string();
+    tokio::task::spawn_blocking(move || {
+        holders::list()
+            .into_iter()
+            .find(|(k, _)| same_device(k, &key))
+            .map(|(_, h)| h)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 async fn via_hub(key: &str, mode: HubMode, why: &str) -> anyhow::Result<Route> {
     let socket = match ensure_running(true).await {
         Ok(socket) => socket,

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww sync` and other tunnels by key ask a program holding the device to hand it over. See `wire_weaver_client`.
+
 ## [0.15.0] - 2026-12-21
 
 - Link setup logs a slow device once, by name, instead of a warning per resent hello (CLT-106). See `wire_weaver_client`.

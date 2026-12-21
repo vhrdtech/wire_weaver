@@ -52,8 +52,13 @@ struct State {
 
 impl Holder {
     fn start(socket: &Path) -> Holder {
+        Holder::start_as(socket, "Cli")
+    }
+
+    /// A holder of client kind `kind` (`Cli`, `Gui`).
+    fn start_as(socket: &Path, kind: &str) -> Holder {
         let mut child = Command::new(HUB_DEV)
-            .args(["hold-usb", &socket.display().to_string(), "Cli"])
+            .args(["hold-usb", &socket.display().to_string(), kind])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -633,6 +638,72 @@ async fn answers_waiting_in_the_device_reach_the_holder() {
     );
 
     drop(client);
+    stop_hub().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A tunnel by the device's hub key (`hub_device`, as `ww sync` opens one) while a command-line program holds the
+/// device directly: the hub asks the holder to hand it over, as a direct open does, and both go on through it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tunnel_by_key_asks_the_holder_too() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let Some(dir) = setup("a_tunnel_by_key_asks_the_holder_too", "tunnel") else {
+        return;
+    };
+    let socket = dir.join("dev.sock");
+    let (_device, _seen) = hub_reconnect::start_device_usb_sim(&socket);
+    let key = wire_weaver_client::usb_sim::key_for(&socket);
+    let mut holder = Holder::start(&socket);
+    let (before, _) = holder.state();
+    holder.advance(before, 100, 10);
+
+    let client =
+        Client::config(|c| asker()(c.hub_device(key.clone()).resolver(tests_common::resolver())))
+            .connect()
+            .await
+            .expect("a tunnel by key after the handover");
+    assert_eq!(client.add(20, 22).call().await.expect("a call"), 42);
+    let (before, _) = holder.state();
+    let (after, _) = holder.advance(before, 100, 10);
+    assert_eq!(after.failed, 0, "no call of the holder failed");
+    let held = wire_weaver_client::holders::holder_of(&key).expect("the hub holds it");
+    assert_eq!(held.mode, wire_weaver_client::holders::Mode::Hub);
+
+    drop(holder);
+    drop(client);
+    stop_hub().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The same with a GUI holder, which keeps its device: the tunnel's error names it, not the hub.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tunnel_by_key_names_a_gui_holder() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let Some(dir) = setup("a_tunnel_by_key_names_a_gui_holder", "tunnel-gui") else {
+        return;
+    };
+    let socket = dir.join("dev.sock");
+    let (_device, _seen) = hub_reconnect::start_device_usb_sim(&socket);
+    let key = wire_weaver_client::usb_sim::key_for(&socket);
+    let mut holder = Holder::start_as(&socket, "Gui");
+    holder.state();
+
+    let e = match Client::config(|c| {
+        asker()(c.hub_device(key.clone()).resolver(tests_common::resolver()))
+    })
+    .connect()
+    .await
+    {
+        Ok(_) => panic!("a GUI holder doesn't hand its device over"),
+        Err(e) => format!("{e:#}"),
+    };
+    assert!(e.contains("live-holder"), "the error names the holder: {e}");
+    assert!(e.contains("Gui"), "{e}");
+    let (before, _) = holder.state();
+    let (after, _) = holder.advance(before, 100, 10);
+    assert_eq!(after.failed, 0, "the holder's calls go on");
+
+    drop(holder);
     stop_hub().await;
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -1,6 +1,7 @@
 //! The Chorus messages of a legged robot on classic CAN (story 22), byte for byte, and each kind back from its
 //! bytes. Every message here fits one 8-byte frame.
 
+mod discovery;
 mod each_size;
 mod roles;
 mod round_trip;

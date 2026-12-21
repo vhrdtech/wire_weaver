@@ -23,6 +23,8 @@ use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
+pub mod discovery;
+
 /// Units of this protocol that no other crate needs.
 pub mod units {
     ww_si::unit! {

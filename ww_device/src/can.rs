@@ -14,7 +14,8 @@ use core::future::Future;
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
 use ww_link::can::{
-    ALL, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP, SourceId,
+    ALL, AnonymousId, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP,
+    SourceId,
 };
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
@@ -94,6 +95,26 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
         }
     }
 
+    /// Frames of a node without a node id, from the pseudo-id `pseudo`, until [CanSink::set_source] gives it one.
+    pub const fn anonymous(driver: D, pseudo: AnonymousId) -> Self {
+        CanSink {
+            driver,
+            transmitter: CanTransmitter::anonymous(pseudo),
+            to: ALL,
+        }
+    }
+
+    /// The address frames go out from.
+    pub fn source(&self) -> SourceId {
+        self.transmitter.source()
+    }
+
+    /// Frames go out from `source` from now on: the node id plug-and-play gave the node, or a pseudo-id after it lost
+    /// its id in a conflict.
+    pub fn set_source(&mut self, source: SourceId) {
+        self.transmitter.set_source(source);
+    }
+
     pub fn driver_mut(&mut self) -> &mut D {
         &mut self.driver
     }
@@ -165,6 +186,25 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
             receiver: self.receiver.with_groups(),
             ..self
         }
+    }
+
+    /// Frames of a node without a node id: those to every node, until [CanSource::set_own] gives it one.
+    pub const fn unaddressed(driver: D) -> Self {
+        CanSource {
+            driver,
+            receiver: CanReceiver::unaddressed(),
+            addressed: Addressed::DEVICE,
+        }
+    }
+
+    /// The node id frames are kept for, besides those to every node.
+    pub fn own(&self) -> Option<CanNodeId> {
+        self.receiver.own()
+    }
+
+    /// Keeps frames to `own` from now on, or only those to every node with `None`.
+    pub fn set_own(&mut self, own: Option<CanNodeId>) {
+        self.receiver.set_own(own);
     }
 
     /// What was dropped so far, frames the controller lost included.

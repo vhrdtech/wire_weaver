@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).
+
 ### Documentation
 
 - A README, a comment on the `defmt` feature, and a fixed broken doc link in the `udp` module docs.

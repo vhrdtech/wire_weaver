@@ -549,7 +549,9 @@ impl<F: CanForm> CanTransmitter<F> {
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
+    use std::vec::Vec;
 
     #[test]
     fn identifier_round_trips() {

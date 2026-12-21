@@ -1849,6 +1849,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   M1). A `.ron` an older build put there is read and rewritten; committed `api_snapshots/` stay RON. A damaged or
   other-format file counts as none and is replaced. See `docs/evolution/snapshots.md`, `ww_snapshots::file`
   `parse_binary`, tests `a_ron_snapshot_in_the_cache_is_rewritten_in_binary_form`, `a_crate_is_copied_in_binary_form_once`.
+- ✅ **EVO-106 A Chorus `At` carries a `UnixMicros<u64>`** — Wire break of `ww_chorus::ChorusMessage::At`, before any
+  release has a Chorus node: its time was a `ww_si::Second`, which names a prefix and a number type on the wire and
+  could be a float. A node compares it with its clock as it is, and it is the type of API-66's `RequestKind::At`.
+  Conformance case `chorus.at`; the nodes are CBUS-3.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

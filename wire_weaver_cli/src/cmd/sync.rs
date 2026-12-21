@@ -373,6 +373,7 @@ struct Target {
 /// USB devices the selection matches and `wanted` picks, the one device behind the debug probe with `--rtt`, or the
 /// node `--can` names.
 async fn targets(selection: &Selection, wanted: &[String]) -> Result<Vec<Target>> {
+    selection.check_connectable()?;
     let config = selection.client_config();
     if let Some(chip) = selection.rtt() {
         if !wanted.is_empty() {

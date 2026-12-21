@@ -45,6 +45,23 @@ pub fn load_by_hash(resolver: &Resolver, hash: &ApiHashPairOwned) -> Option<ApiB
     load(resolver, None, hash).map(|(bundle, _)| bundle)
 }
 
+/// The product name of the API with hash `no_docs` (its hash without doc strings, what a CAN node's info carries):
+/// the API's short name (API-81), else its root crate's name; `None` when `resolver` finds no bundle of that hash.
+pub fn product_by_hash(resolver: &Resolver, no_docs: &[u8]) -> Option<String> {
+    let hash = ApiHashPairOwned {
+        no_docs: ApiHashOwned {
+            hash: no_docs.to_vec(),
+        },
+        with_docs: ApiHashOwned { hash: Vec::new() },
+    };
+    let bundle = load_by_hash(resolver, &hash)?;
+    if let Some(short) = bundle.short_name {
+        return Some(short);
+    }
+    let root = bundle.crate_version(bundle.root.crate_idx.0).ok()?;
+    Some(root.crate_id.to_string())
+}
+
 /// A device reported hash as a bundle file's hash; `None` for an empty one (no docs) or one of another length.
 fn as_hash(hash: &ApiHashOwned) -> Option<Hash> {
     hash.hash.as_slice().try_into().ok()
@@ -154,6 +171,25 @@ mod tests {
         let resolver = Resolver::new().with_cache(&root);
         assert!(load_by_hash(&resolver, &reported).is_some());
         assert!(load_by_hash(&resolver, &pair(&[1; 8], &[])).is_none());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A CAN node's product is its API's short name, else its root crate's name, found by the hash it reports.
+    #[test]
+    fn a_product_is_named_by_its_api_hash() {
+        let root = scratch("product");
+        let resolver = Resolver::new().with_cache(&root);
+        let (mut bundle, _) = bundle_bytes();
+        for short in [None, Some("bl")] {
+            bundle.short_name = short.map(str::to_owned);
+            let bytes = bundle.to_ww_bytes_owned().unwrap();
+            let hash = ww_self::signature::api_hash(&bytes);
+            assert!(store_checked(&resolver, &bundle, &bytes, &pair(&hash, &[])).unwrap());
+            let root_crate = bundle.crate_version(bundle.root.crate_idx.0).unwrap();
+            let expected = short.map_or_else(|| root_crate.crate_id.to_string(), str::to_owned);
+            assert_eq!(product_by_hash(&resolver, &hash), Some(expected));
+        }
+        assert_eq!(product_by_hash(&resolver, &[1; 8]), None);
         fs::remove_dir_all(&root).unwrap();
     }
 

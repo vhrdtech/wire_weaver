@@ -41,7 +41,7 @@ pub mod local;
 pub use client::observe;
 mod learned;
 mod local_registry;
-pub use local_registry::load_by_hash;
+pub use local_registry::{load_by_hash, product_by_hash};
 mod selection;
 pub mod tap;
 pub mod totals;

@@ -97,6 +97,7 @@ pub async fn connect(
     selection: &Selection,
     meta: &ClientMeta,
 ) -> Result<wire_weaver_client::DynClient> {
+    selection.check_connectable()?;
     let config = selection
         .client_config()
         .traits_only()

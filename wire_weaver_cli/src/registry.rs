@@ -421,6 +421,7 @@ pub(crate) async fn connect_device(
     device_use: DeviceUse,
     meta: &ClientMeta,
 ) -> Result<DynClient> {
+    selection.check_connectable()?;
     let config = if device_use.traits_only {
         selection.client_config().traits_only()
     } else {

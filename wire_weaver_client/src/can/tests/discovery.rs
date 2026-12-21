@@ -17,7 +17,7 @@ use ww_version::{Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus,
+    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus, listen,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -431,6 +431,45 @@ async fn a_bit_rate_switch_keeps_the_format_of_the_bus() {
             assert!(refused.await.unwrap_err().contains("classic CAN bus"));
             let error = host.set_bit_rates(fd).await.unwrap_err();
             assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        })
+        .await
+}
+
+/// Frames on `bus` the host's interface `host` sent.
+fn sent_by(bus: &ww_can_sim::Bus, host: ww_can_sim::NodeKey) -> usize {
+    bus.log()
+        .iter()
+        .filter(|entry| {
+            matches!(entry.event, ww_can_sim::Event::Frame { sender, .. } if sender == host)
+        })
+        .count()
+}
+
+#[tokio::test(start_paused = true)]
+async fn listening_sends_nothing_and_a_roll_call_reads_every_node() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (host, key) = attach_host("discovery listen", &bus);
+            let _boards = [
+                Board::plug(&bus, uid(1), Some(id(3)), 1),
+                Board::plug(&bus, uid(2), Some(id(9)), 2),
+            ];
+            let heard = listen(&host, Duration::from_millis(1500), false).await;
+            let nodes: Vec<_> = heard.nodes.iter().map(|n| n.member.node).collect();
+            assert_eq!(nodes, [id(3), id(9)]);
+            assert!(heard.nodes.iter().all(|n| n.info.is_none()));
+            assert_eq!(sent_by(&bus, key), 0, "listening sends nothing");
+
+            let heard = listen(&host, Duration::from_millis(1500), true).await;
+            let infos: Vec<_> = heard
+                .nodes
+                .iter()
+                .map(|n| (n.member.node, n.info.as_ref().map(|i| i.unique_id)))
+                .collect();
+            assert_eq!(infos, [(id(3), Some(uid(1))), (id(9), Some(uid(2)))]);
+            assert!(heard.conflicts.is_empty());
+            assert!(sent_by(&bus, key) > 0);
         })
         .await
 }

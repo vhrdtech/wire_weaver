@@ -491,6 +491,16 @@ impl CanBus {
         Some(CanBus { shared })
     }
 
+    /// The bus attached as `name` in this process, or else the interface `name` names (a registered [CanOpener]'s,
+    /// gs_usb or SocketCAN), opened and attached: what a connection to a node of bus `name` does first.
+    ///
+    /// # Errors
+    ///
+    /// The interface can't be opened.
+    pub async fn open_named(name: &str) -> Result<CanBus, anyhow::Error> {
+        find_or_open(name).await
+    }
+
     /// The name it was attached as.
     pub fn name(&self) -> &str {
         &self.shared.name

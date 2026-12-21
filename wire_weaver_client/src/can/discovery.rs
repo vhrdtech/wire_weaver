@@ -39,6 +39,9 @@ const MESSAGE_MAX: usize = 128;
 /// Events a [BusDiscovery::events] receiver has not read yet; it misses the oldest ones past this.
 const EVENTS_MAX: usize = 256;
 
+/// How long [listen] waits for the answers of a roll call: 64 node infos of a few frames each, on a busy 125 kbit/s bus.
+const ROLL_CALL_ANSWERS_WAIT: Duration = Duration::from_millis(1500);
+
 /// The priority of discovery's messages.
 const PRIORITY: Priority = Priority::NORMAL;
 
@@ -47,6 +50,7 @@ const PRIORITY: Priority = Priority::NORMAL;
 pub struct DiscoveryConfig {
     heartbeat_period: Millis<u16>,
     allocator: bool,
+    listen_only: bool,
     clock: SharedClock,
 }
 
@@ -89,6 +93,7 @@ impl DiscoveryConfig {
         DiscoveryConfig {
             heartbeat_period: Millis::new(1000),
             allocator: false,
+            listen_only: false,
             clock: SharedClock::Utc,
         }
     }
@@ -111,6 +116,14 @@ impl DiscoveryConfig {
         self.allocator = allocator;
         self
     }
+
+    /// Sends nothing by itself: follows the nodes by their heartbeats without reading each one's info, and without
+    /// the allocator role. Only [BusDiscovery::roll_call] and the methods that address a node send. For a bus that
+    /// isn't the host's own.
+    pub const fn listen_only(mut self, listen_only: bool) -> Self {
+        self.listen_only = listen_only;
+        self
+    }
 }
 
 /// What discovery noticed on the bus.
@@ -131,6 +144,68 @@ pub enum DiscoveryEvent {
     },
     /// The allocator gave `node` to the board `unique_id`.
     Allocated { unique_id: UniqueId, node: NodeId },
+}
+
+/// What [listen] heard of one node.
+#[derive(Clone, Debug)]
+pub struct HeardNode {
+    /// Its last heartbeat, uptime and whether it is online.
+    pub member: Member,
+    /// Its node info, when it answered a roll call.
+    pub info: Option<NodeInfoOwned>,
+}
+
+/// What [listen] heard on a bus.
+#[derive(Clone, Debug, Default)]
+pub struct Heard {
+    /// Every node heard, by node id.
+    pub nodes: Vec<HeardNode>,
+    /// Node ids two boards answered as.
+    pub conflicts: Vec<(NodeId, [UniqueId; 2])>,
+}
+
+/// Listens on `bus` for `window` (a heartbeat period and a half finds every node), then with `roll_call` asks every
+/// node heard for its node info and waits for the answers. Sends nothing without `roll_call`
+/// ([DiscoveryConfig::listen_only]).
+///
+/// # Panics
+///
+/// Outside of a tokio runtime.
+pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
+    let discovery = BusDiscovery::start(bus, DiscoveryConfig::new().listen_only(true));
+    let mut events = discovery.events();
+    tokio::time::sleep(window).await;
+    let mut heard = Heard::default();
+    let mut infos = std::collections::BTreeMap::new();
+    if roll_call {
+        discovery.roll_call();
+        let deadline = Instant::now() + ROLL_CALL_ANSWERS_WAIT;
+        loop {
+            let event = tokio::select! {
+                event = events.recv() => event,
+                () = tokio::time::sleep_until(deadline) => break,
+            };
+            match event {
+                Ok(DiscoveryEvent::Info { node, info }) => {
+                    infos.insert(node, info);
+                }
+                Ok(DiscoveryEvent::Conflict { node, unique_ids }) => {
+                    heard.conflicts.push((node, unique_ids));
+                }
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    }
+    heard.nodes = discovery
+        .roster()
+        .into_iter()
+        .map(|member| HeardNode {
+            info: infos.remove(&member.node),
+            member,
+        })
+        .collect();
+    heard
 }
 
 struct State {
@@ -173,8 +248,12 @@ impl BusDiscovery {
         let (events, _) = broadcast::channel(EVENTS_MAX);
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
-                roster: Roster::new(own, config.heartbeat_period),
-                allocator: config.allocator.then(|| IdAllocator::new(own)),
+                roster: if config.listen_only {
+                    Roster::new(own, config.heartbeat_period).listen_only()
+                } else {
+                    Roster::new(own, config.heartbeat_period)
+                },
+                allocator: (config.allocator && !config.listen_only).then(|| IdAllocator::new(own)),
                 switch: None,
             }),
             events,

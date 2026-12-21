@@ -1,10 +1,12 @@
 use crate::device::Selection;
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::untrusted::{Untrusted, escape};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use clap::{Args, FromArgMatches};
+use std::time::Duration;
 use tracing::level_filters::LevelFilter;
 use wire_weaver_client::DeviceInfo;
+use wire_weaver_client::can::CanNodeId;
 use wire_weaver_client::device_list::{DeviceList, DeviceState, ListedDevice, Reach};
 use wire_weaver_client::holders::Holder;
 
@@ -25,13 +27,30 @@ pub(crate) struct ListArgs {
     /// List debug probes for --rtt (also when --rtt is given), with who holds each
     #[arg(long)]
     probes: bool,
+
+    /// With --can BUS: how long to listen for the nodes' heartbeats, each sends one a second
+    #[arg(long, value_name = "MS", default_value_t = 1500, value_parser = clap::value_parser!(u64).range(LISTEN_MS_MIN..=LISTEN_MS_MAX))]
+    listen_ms: u64,
+
+    /// With --can BUS: then send one roll call to every node (a node info read) to show product, serial and firmware
+    #[arg(long)]
+    roll_call: bool,
 }
+
+/// Shortest `--listen-ms`: less misses nodes that send a heartbeat each second.
+const LISTEN_MS_MIN: u64 = 100;
+
+/// Longest `--listen-ms`: the longest heartbeat period (65 s) and a half.
+const LISTEN_MS_MAX: u64 = 100_000;
 
 pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     if let Some(url) = selection.websocket() {
         bail!(
             "`ww list` finds USB devices and debug probes; --websocket {url} names one device already"
         );
+    }
+    if let Some((bus, node)) = selection.can_bus() {
+        return list_can(&args, bus, node).await;
     }
     if args.probes || selection.rtt().is_some() {
         return list_probes(args.plain);
@@ -68,6 +87,120 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
         print_table(&devices);
     }
     Ok(())
+}
+
+/// The nodes of the CAN bus `bus` (only `node` when given), heard for `--listen-ms`; with `--roll-call` their node
+/// info too. Sends nothing without `--roll-call`.
+async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result<()> {
+    use wire_weaver_client::can::{CanBus, discovery};
+    let opened = CanBus::open_named(bus)
+        .await
+        .with_context(|| format!("opening the CAN bus {bus}"))?;
+    let window = Duration::from_millis(args.listen_ms);
+    let heard = discovery::listen(&opened, window, args.roll_call).await;
+    for (id, [a, b]) in &heard.conflicts {
+        eprintln!(
+            "warning: two boards answered as node {}: {} and {}",
+            id.0.0,
+            hex::encode(a.0),
+            hex::encode(b.0)
+        );
+    }
+    let resolver = ww_snapshots::Resolver::global();
+    let rows: Vec<[String; 6]> = heard
+        .nodes
+        .iter()
+        .filter(|n| node.is_none_or(|node| n.member.node.0.0 == u32::from(node.get())))
+        .map(|n| {
+            can_row(n, |hash| {
+                wire_weaver_client::product_by_hash(resolver, hash)
+            })
+        })
+        .collect();
+    if rows.is_empty() {
+        let what = node.map_or_else(
+            || "No nodes".to_owned(),
+            |node| format!("Node {} not", node.get()),
+        );
+        eprintln!("{what} heard on {bus} in {} ms", args.listen_ms);
+        return Ok(());
+    }
+    if args.plain {
+        for r in rows {
+            println!(
+                "{} state=\"{}\" uptime={} product=\"{}\" serial={} firmware={}",
+                r[0], r[1], r[2], r[3], r[4], r[5]
+            );
+        }
+    } else {
+        let header = ["NODE", "STATE", "UPTIME", "PRODUCT", "SERIAL", "FIRMWARE"];
+        crate::cmd::hub::print_table(&header, rows.into_iter().map(Vec::from).collect());
+    }
+    if !args.roll_call {
+        eprintln!("Heard only; --roll-call reads each node's product, serial and firmware");
+    }
+    Ok(())
+}
+
+/// One row of `ww list --can`: the heartbeat's fields, and the node info's when it answered a roll call. `product`
+/// names an API by its hash without doc strings.
+fn can_row(
+    n: &wire_weaver_client::can::discovery::HeardNode,
+    product: impl Fn(&[u8]) -> Option<String>,
+) -> [String; 6] {
+    let m = &n.member;
+    let state = if m.online {
+        format!(
+            "{}, {}",
+            format!("{:?}", m.heartbeat.mode).to_lowercase(),
+            format!("{:?}", m.heartbeat.health).to_lowercase()
+        )
+    } else {
+        "offline".to_owned()
+    };
+    let (product, serial, firmware) = match &n.info {
+        Some(info) => {
+            let hash = &info.api_hash.hash;
+            let product = product(hash)
+                .map(|p| escape(&p).into_owned())
+                .unwrap_or_else(|| format!("unknown API {}", hex::encode(hash)));
+            let f = &info.firmware;
+            (
+                product,
+                hex::encode(info.unique_id.0),
+                format!("{}.{}.{}", f.major.0, f.minor.0, f.patch.0),
+            )
+        }
+        None => (
+            format!("API {:04x}..", m.heartbeat.api_hash.0),
+            format!("{:04x}.. (uid hash)", m.heartbeat.uid_hash.0),
+            "-".to_owned(),
+        ),
+    };
+    [
+        m.node.0.0.to_string(),
+        state,
+        uptime_text(m.uptime.get()),
+        product,
+        serial,
+        firmware,
+    ]
+}
+
+/// `3d 4h`, `2h 5m`, `5m 12s`, `12s`.
+fn uptime_text(seconds: u64) -> String {
+    let (d, h, m, s) = (
+        seconds / 86_400,
+        seconds / 3600 % 24,
+        seconds / 60 % 60,
+        seconds % 60,
+    );
+    match (d, h, m) {
+        (0, 0, 0) => format!("{s}s"),
+        (0, 0, _) => format!("{m}m {s}s"),
+        (0, _, _) => format!("{h}h {m}m"),
+        _ => format!("{d}d {h}h"),
+    }
 }
 
 /// Debug probes, with the WireWeaver program holding each (from the lock files: `rtt:<probe serial>:<chip>`).
@@ -219,6 +352,19 @@ fn device_row(d: &DeviceInfo) -> [String; 6] {
 mod tests {
     use super::*;
 
+    #[test]
+    fn uptime_shows_its_two_largest_parts() {
+        let cases = [
+            (12, "12s"),
+            (312, "5m 12s"),
+            (7500, "2h 5m"),
+            (273_600, "3d 4h"),
+        ];
+        for (seconds, text) in cases {
+            assert_eq!(uptime_text(seconds), text);
+        }
+    }
+
     /// A device whose product string carries a terminal title-change escape (TOOL-19): the table row comes out
     /// with the ESC and BEL bytes escaped, keeping the rest of the text readable.
     #[test]
@@ -314,7 +460,14 @@ fn command() -> clap::Command {
     ListArgs::augment_args(clap::Command::new("list"))
         .about("List connected devices implementing a WireWeaver API, without opening them")
         .long_about(
-            "List connected devices implementing a WireWeaver API, without opening them\n\nOnly devices matching the device selection (flags, env variables and ww.toml) are shown.",
+            "List connected devices implementing a WireWeaver API, without opening them\n\nOnly devices matching the \
+             device selection (flags, env variables and ww.toml) are shown.\n\nWith --can BUS, the nodes of a CAN bus: \
+             ww opens the bus and only listens to the heartbeat each node sends once a second (node id, state, \
+             uptime, a hash of its API and of its unique id), sending no frame (its controller acknowledges frames, as \
+             every controller on the bus does). --roll-call then sends one node info \
+             read to every node, which each answers with its API hash, unique id and firmware version: product and \
+             serial come from those. Examples:\n\n  ww list\n  ww list --can ww_can@1M\n  ww list --can can0 \
+             --roll-call\n  ww list --probes",
         )
 }
 

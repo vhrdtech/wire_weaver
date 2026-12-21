@@ -224,6 +224,21 @@ impl Selection {
         self.client_config.clone()
     }
 
+    /// Refuses a selection that names no device to connect to: `--can` with a bus and no node, which only `ww list`
+    /// takes. Called before connecting; [Selection::client_config] of such a selection finds nothing.
+    pub fn check_connectable(&self) -> Result<()> {
+        match self.settings.iter().find(|s| s.key == "can") {
+            Some(s) if self.can().is_none() => parse_can(&s.value).map(|_| ()).with_context(|| {
+                format!(
+                    "invalid can '{}' from {}",
+                    s.value,
+                    s.source.describe(s.key)
+                )
+            }),
+            _ => Ok(()),
+        }
+    }
+
     /// `--elf` from the command line: the ELF `counters` and `report` decode with instead of looking for the one
     /// with the device's build id. From an env variable or ww.toml it's only the RTT control block's.
     pub fn elf_flag(&self) -> Option<PathBuf> {
@@ -248,6 +263,16 @@ impl Selection {
         parse_can(self.get("can")?).ok()
     }
 
+    /// The bus `--can` names, and its node when given: what `ww list --can` reads, where a bare bus name is the bus
+    /// (`ww_can@1M`), and a value whose last `:` part is a node id names that node (`ww_can@1M:16`).
+    pub fn can_bus(&self) -> Option<(&str, Option<wire_weaver_client::can::CanNodeId>)> {
+        let raw = self.get("can")?;
+        Some(match parse_can(raw) {
+            Ok((bus, node)) => (bus, Some(node)),
+            Err(_) => (raw, None),
+        })
+    }
+
     /// The hub's name of the CAN node, `can:<bus>:<node>`.
     pub fn can_key(&self) -> Option<String> {
         let (bus, node) = self.can()?;
@@ -259,7 +284,7 @@ impl Selection {
     pub fn list_hint(&self) -> &'static str {
         if self.rtt().is_some() {
             ", run 'ww list --probes' to see connected debug probes"
-        } else if self.can().is_some() {
+        } else if self.can_bus().is_some() {
             ", run 'ww list --can BUS' to see the nodes of the bus"
         } else if self.websocket().is_some() {
             ""
@@ -485,10 +510,11 @@ fn client_config(settings: &[Setting]) -> Result<ClientConfig> {
                 .websocket_url(s.value.clone())
                 .no_ww_usb()
         }
-        (None, None, Some(s)) => {
-            let (bus, node) = with_context(parse_can(&s.value), s)?;
-            ClientConfig::new().can(bus.to_owned(), node).no_ww_usb()
-        }
+        // a bus without a node is what `ww list --can BUS` takes; connecting refuses it (check_connectable)
+        (None, None, Some(s)) => match parse_can(&s.value) {
+            Ok((bus, node)) => ClientConfig::new().can(bus.to_owned(), node).no_ww_usb(),
+            Err(_) => ClientConfig::new().no_ww_usb().no_can(),
+        },
         (None, None, None) => ClientConfig::new().usb(),
     };
     for s in settings.iter().filter(|s| {
@@ -1069,12 +1095,21 @@ mod tests {
         let e = split_by_transport(&both).unwrap_err().to_string();
         assert!(e.contains("both pick how to connect"), "{e}");
 
+        // a bus alone is `ww list --can BUS`'s: the selection takes it, connecting refuses it
         for bad in ["ww_can@1M", ":16", "can0:0", "can0:64", "can0:x"] {
-            let e = format!(
-                "{:#}",
-                client_config(&[setting("can", bad, Source::Flag)]).unwrap_err()
-            );
+            let settings = vec![setting("can", bad, Source::Flag)];
+            let selection = Selection {
+                client_config: client_config(&settings).unwrap(),
+                settings,
+                unused: vec![],
+                file: None,
+                explicit_file: None,
+            };
+            assert_eq!(selection.can_bus(), Some((bad, None)));
+            assert_eq!(selection.can(), None);
+            let e = format!("{:#}", selection.check_connectable().unwrap_err());
             assert!(e.contains(bad), "{bad}: {e}");
+            assert!(selection.list_hint().contains("ww list --can BUS"));
         }
         let e = format!("{:#}", parse_can("can0:64").unwrap_err());
         assert!(e.contains("1 to 63"), "{e}");
@@ -1096,6 +1131,9 @@ mod tests {
             explicit_file: None,
         };
         assert_eq!(selection.can_key().as_deref(), Some("can:ww_can@1M:16"));
+        assert!(selection.check_connectable().is_ok());
+        let node = wire_weaver_client::can::CanNodeId::new(16);
+        assert_eq!(selection.can_bus(), Some(("ww_can@1M", node)));
         let served = FullVersionOwned::new("other_api".into(), VersionOwned::new(0, 2, 0));
         let e = selection.check_connected(&served).unwrap_err().to_string();
         assert!(e.contains("16 on ww_can@1M serves other_api"), "{e}");

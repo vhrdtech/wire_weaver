@@ -148,6 +148,36 @@ fn a_node_joins_answers_its_info_read_and_goes_offline_after_3_missed_heartbeats
 }
 
 #[test]
+fn a_listen_only_roster_sends_only_a_roll_call() {
+    let mut roster = roster().listen_only();
+    let uid = unique_id(1);
+    for (s, uptime) in [(0, 10), (1000, 11), (2000, 1)] {
+        roster.handle(
+            ms(s),
+            Source::Node(node(5)),
+            &heartbeat(uptime, uid.hash(), 0xabcd),
+        );
+        assert!(
+            reads(&mut roster, ms(s)).is_empty(),
+            "no read on join or reboot"
+        );
+    }
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), 1);
+    assert_ne!(roster.poll_at(), ms(0), "nothing due");
+
+    roster.roll_call();
+    let read = reads(&mut roster, ms(2000));
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].0, Destination::All);
+    let info = info_bytes(uid);
+    assert!(matches!(
+        answer(&mut roster, node(5), read[0].1, &info),
+        Some(RosterEvent::Info { node: from, .. }) if from == node(5)
+    ));
+    assert_eq!(roster.get(node(5)).unwrap().unique_id, Some(uid));
+}
+
+#[test]
 fn uptime_unwraps_past_24_bits_and_a_drop_is_a_reboot() {
     let mut roster = roster();
     let hash = unique_id(1).hash();

@@ -7,6 +7,7 @@
 
 ### Features
 
+- `ww list --can BUS` lists a bus's nodes from heartbeats; `--roll-call` adds product, serial and firmware.
 - Every command takes `--can BUS:NODE`; `ww sync --can` steers that node (TR-6).
 - `ww api tree` shows `#[staged]` (API-66).
 - `ww list` merges the hub's registry with directly found devices, with a `STATE` column and `via=`/`state=` in `--plain` (CLT-96).

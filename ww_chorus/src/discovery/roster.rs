@@ -87,6 +87,7 @@ pub struct Roster<const N: usize> {
     next_seq: u32,
     roll_call: Option<UNib32>,
     roll_call_due: bool,
+    reads_info: bool,
 }
 
 impl<const N: usize> Roster<N> {
@@ -99,7 +100,15 @@ impl<const N: usize> Roster<N> {
             next_seq: 1,
             roll_call: None,
             roll_call_due: false,
+            reads_info: true,
         }
+    }
+
+    /// A roster that sends nothing by itself: it follows heartbeats and takes the answers of a [Roster::roll_call],
+    /// without reading the info of each node that joins. For a host only listening on a bus that isn't its own.
+    pub const fn listen_only(mut self) -> Self {
+        self.reads_info = false;
+        self
     }
 
     /// The node it runs on.
@@ -180,7 +189,7 @@ impl<const N: usize> Roster<N> {
             *slot = Some(Slot {
                 member: fresh,
                 info_seq: None,
-                info_due: true,
+                info_due: self.reads_info,
             });
             return Some(RosterEvent::Joined(node));
         };
@@ -189,7 +198,7 @@ impl<const N: usize> Roster<N> {
             *slot = Slot {
                 member: fresh,
                 info_seq: None,
-                info_due: true,
+                info_due: self.reads_info,
             };
             return Some(RosterEvent::Joined(node));
         }
@@ -211,7 +220,7 @@ impl<const N: usize> Roster<N> {
             && slot
                 .info_seq
                 .is_none_or(|(_, sent_at)| now.saturating_sub(sent_at) >= period);
-        if rebooted || api_changed || unanswered {
+        if self.reads_info && (rebooted || api_changed || unanswered) {
             slot.info_due = true;
         }
         rebooted.then_some(RosterEvent::Rebooted(node))

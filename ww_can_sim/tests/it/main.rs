@@ -6,6 +6,7 @@ mod bus_off;
 mod faults;
 mod layout;
 mod mailboxes;
+mod packed;
 mod power;
 mod traffic;
 

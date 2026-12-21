@@ -1,0 +1,6 @@
+head    03                    Full, user kind 0, length 3
+payload 01 02 03              3 bytes
+head    14                    Full, user kind 1, length 4
+payload 01 02 03 04           4 bytes
+head    68 50                 Start, user kind 2, length 80
+payload 01 02 03 .. 34 35     53 bytes

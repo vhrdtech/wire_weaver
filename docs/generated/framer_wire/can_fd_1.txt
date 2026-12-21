@@ -1,0 +1,4 @@
+head    e8 1b                 End, user kind 2, length 27
+payload 36 37 38 .. 4f 50     27 bytes
+crc     97 32                 CRC-16/USB of the whole message
+padding 00                    to 32 bytes

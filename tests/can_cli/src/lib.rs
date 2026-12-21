@@ -1,9 +1,6 @@
-//! A CAN bus that the `ww` binary opens by name, for TEST-48: a [CanOpener] of the prefix [PREFIX] puts a joint
-//! board of `chorus_node_api` behind an in-process wire. Unlike `ww_can_sim`, the wire runs on the real clock, as
-//! the `ww` binary's runtime does.
-//!
-//! The interface writes `opened` and `closed` lines to the file the environment variable [MARKS_ENV] names, so a
-//! test sees from outside the process that `ww` closed the bus.
+//! A CAN bus that the `ww` binary opens by name, for TEST-48: a [CanOpener](wire_weaver_client::can::CanOpener) of
+//! the prefix [PREFIX] puts a joint board of `chorus_node_api` behind an in-process wire. Unlike `ww_can_sim`, the
+//! wire runs on the real clock, as the `ww` binary's runtime does.
 
 use std::io::{self, Write as _};
 use std::path::PathBuf;

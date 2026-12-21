@@ -14,6 +14,8 @@
 //! - **Conflict:** a heartbeat from this node's own id with another unique-id hash: the node with the lower hash
 //!   keeps the id and sends a heartbeat at once, the other drops it and asks the allocator for a new one. Equal
 //!   hashes look the same as the node's own frame; the host catches them in a roll call.
+//! - **Roll call:** a node with a node id answers [BusNode::info](ww_chorus_api::BusNode) after a random wait of up to
+//!   65 ms, so that two boards on one node id don't answer at once.
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
 //!   or without a node id; `switch_bit_rate` by every node (the caller passes it on only from a timed request).
 //!
@@ -63,6 +65,11 @@ const ALLOCATE_RETRY: Micros<u64> = Micros::new(1_000_000);
 
 /// The random part of that wait, in µs: up to 1.05 s, a mask rather than a division.
 const RETRY_JITTER_MASK: u32 = 0xf_ffff;
+
+/// The random wait before a node answers a roll call, in µs: up to 65 ms, a mask rather than a division. Two boards on
+/// one node id answer at other times, so the requester gets both answers whole rather than their frames interleaved
+/// from one source (on CAN the link takes them for repeats and gaps).
+const INFO_JITTER_MASK: u32 = 0xffff;
 
 /// The replies a node holds before it sends them; one more is dropped and its requester asks again.
 const REPLIES_MAX: usize = 4;
@@ -142,6 +149,8 @@ enum ReplyKind {
 
 #[derive(Copy, Clone, Debug)]
 struct Reply {
+    /// Raw µs since boot when it goes out
+    at: u64,
     to: NodeId,
     seq: UNib32,
     kind: ReplyKind,
@@ -230,13 +239,18 @@ impl<'a> NodeDiscovery<'a> {
         self.mode = mode;
     }
 
-    /// When to call [NodeDiscovery::poll_transmit] next, at the latest: time 0 (at once) before the first poll and
-    /// while a reply waits.
+    /// When to call [NodeDiscovery::poll_transmit] next, at the latest: time 0 (at once) before the first poll, the
+    /// time of the next reply while one waits (a roll call's after a random wait of up to 65 ms, the others at
+    /// once).
     pub fn poll_at(&self) -> DeviceMicros<u64> {
         match self.next_at {
-            Some(next_at) if self.replies.iter().all(Option::is_none) => {
-                DeviceMicros::from_raw(next_at)
-            }
+            Some(next_at) => DeviceMicros::from_raw(
+                self.replies
+                    .iter()
+                    .flatten()
+                    .map(|reply| reply.at)
+                    .fold(next_at, u64::min),
+            ),
             _ => DeviceMicros::from_raw(0),
         }
     }
@@ -255,7 +269,7 @@ impl<'a> NodeDiscovery<'a> {
                 seq,
                 target: ChorusTarget::Item { trait_gid, item },
             } if *trait_gid == BUS_NODE_GID && item.get().0 == bus_node::INFO => {
-                self.reply(source, *seq, ReplyKind::Info);
+                self.reply(now, source, *seq, ReplyKind::Info);
                 None
             }
             ChorusMessage::Call {
@@ -303,14 +317,14 @@ impl<'a> NodeDiscovery<'a> {
         match item {
             bus_node::SET_NODE_ID => {
                 let Ok(args) = SetNodeIdArgs::from_ww_bytes(args) else {
-                    self.reply(source, seq, ReplyKind::ArgsDesFailed);
+                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
                     return None;
                 };
                 if args.unique_id != self.config.unique_id {
                     return None;
                 }
                 if args.node.0.0 == 0 || args.node.0.0 > self.config.max_node_id.0.0 {
-                    self.reply(source, seq, ReplyKind::NodeIdOutOfRange);
+                    self.reply(now, source, seq, ReplyKind::NodeIdOutOfRange);
                     return None;
                 }
                 let changed = self.node != Some(args.node);
@@ -320,26 +334,26 @@ impl<'a> NodeDiscovery<'a> {
                 self.node = Some(args.node);
                 self.preferred = Some(args.node);
                 self.next_at = Some(now.raw());
-                self.reply(source, seq, ReplyKind::Done);
+                self.reply(now, source, seq, ReplyKind::Done);
                 changed.then_some(Event::NodeId(Some(args.node)))
             }
             bus_node::SET_BIT_RATE => {
                 let Ok(args) = SetBitRateArgs::from_ww_bytes(args) else {
-                    self.reply(source, seq, ReplyKind::ArgsDesFailed);
+                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
                     return None;
                 };
                 if args.unique_id != self.config.unique_id {
                     return None;
                 }
-                self.reply(source, seq, ReplyKind::Done);
+                self.reply(now, source, seq, ReplyKind::Done);
                 Some(Event::SetBitRate(args.rates))
             }
             bus_node::SWITCH_BIT_RATE => {
                 let Ok(args) = SwitchBitRateArgs::from_ww_bytes(args) else {
-                    self.reply(source, seq, ReplyKind::ArgsDesFailed);
+                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
                     return None;
                 };
-                self.reply(source, seq, ReplyKind::Done);
+                self.reply(now, source, seq, ReplyKind::Done);
                 Some(Event::SwitchBitRate(args.rates))
             }
             _ => None,
@@ -348,15 +362,24 @@ impl<'a> NodeDiscovery<'a> {
 
     /// Leaves a reply to a request from a node with an id; requests from anonymous sources and with `seq` 0 get
     /// none, and neither does a node without an id.
-    fn reply(&mut self, source: Source, seq: UNib32, kind: ReplyKind) {
+    fn reply(&mut self, now: DeviceMicros<u64>, source: Source, seq: UNib32, kind: ReplyKind) {
         let Source::Node(to) = source else {
             return;
         };
         if seq.0 == 0 {
             return;
         }
+        let wait = match kind {
+            ReplyKind::Info => u64::from(self.random() & INFO_JITTER_MASK),
+            _ => 0,
+        };
         if let Some(slot) = self.replies.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(Reply { to, seq, kind });
+            *slot = Some(Reply {
+                at: now.raw() + wait,
+                to,
+                seq,
+                kind,
+            });
         }
     }
 
@@ -368,7 +391,7 @@ impl<'a> NodeDiscovery<'a> {
         now: DeviceMicros<u64>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
-        while let Some(reply) = self.take_reply() {
+        while let Some(reply) = self.take_reply(now.raw()) {
             if let Some((destination, len)) = self.write_reply(reply, buf) {
                 return Some(Transmit {
                     source: self.source(),
@@ -437,8 +460,11 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    fn take_reply(&mut self) -> Option<Reply> {
-        self.replies.iter_mut().find_map(Option::take)
+    fn take_reply(&mut self, now: u64) -> Option<Reply> {
+        self.replies
+            .iter_mut()
+            .find(|slot| slot.is_some_and(|reply| reply.at <= now))?
+            .take()
     }
 
     /// Writes `reply` at the start of `buf`: where it goes and its length.

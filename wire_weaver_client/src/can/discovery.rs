@@ -1,0 +1,459 @@
+//! Discovery on a [CanBus] (CBUS-2): the host's roster of the bus's nodes, the allocator role and the bus-wide
+//! bit-rate change, run by a task on a [ChorusPort] around `ww_chorus::discovery`'s sans-IO parts.
+//!
+//! [BusDiscovery::start] follows every node by its heartbeats (online until it misses 3, its uptime, reboots),
+//! reads each node's info when it joins, and with [DiscoveryConfig::allocator] serves the allocator: nodes without
+//! a node id get one, the same one for the same board, and of two boards found on one node id one is moved.
+//!
+//! Who may re-address a node: any sender on the bus, the host's [BusDiscovery::set_node_id] included. The checks a
+//! security pass looks at are listed in `docs/transport/can.md`.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::sync::{Notify, broadcast};
+use tokio::time::Instant;
+use tracing::{debug, trace};
+use wire_weaver::Priority;
+use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::prelude::*;
+use ww_chorus::ChorusMessage;
+use ww_chorus::discovery::allocator::IdAllocator;
+use ww_chorus::discovery::bit_rate::BitRateSwitch;
+pub use ww_chorus::discovery::bit_rate::SwitchStatus;
+pub use ww_chorus::discovery::roster::{LongUptime, Member};
+use ww_chorus::discovery::roster::{Roster, RosterEvent};
+use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
+pub use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, NodeInfoOwned, UniqueId};
+use ww_si::Millis;
+use ww_si::origins::DeviceMicros;
+
+use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId};
+
+/// One past the highest node id of CAN, the size of the roster and the allocator's table.
+const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
+
+/// Room for any message discovery sends.
+const MESSAGE_MAX: usize = 128;
+
+/// Events a [BusDiscovery::events] receiver has not read yet; it misses the oldest ones past this.
+const EVENTS_MAX: usize = 256;
+
+/// The priority of discovery's messages.
+const PRIORITY: Priority = Priority::NORMAL;
+
+/// How [BusDiscovery] takes part in discovery.
+#[derive(Copy, Clone, Debug)]
+pub struct DiscoveryConfig {
+    heartbeat_period: Millis<u16>,
+    allocator: bool,
+}
+
+impl Default for DiscoveryConfig {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DiscoveryConfig {
+    /// Nodes send a heartbeat each second; the host is not the allocator.
+    pub const fn new() -> Self {
+        DiscoveryConfig {
+            heartbeat_period: Millis::new(1000),
+            allocator: false,
+        }
+    }
+
+    /// The nodes' heartbeat period: a node is offline after 3 and a half without one.
+    pub const fn heartbeat_period(mut self, period: Millis<u16>) -> Self {
+        self.heartbeat_period = period;
+        self
+    }
+
+    /// The host serves the allocator role. One allocator per bus: a node with the role and the host would both
+    /// answer.
+    pub const fn allocator(mut self, allocator: bool) -> Self {
+        self.allocator = allocator;
+        self
+    }
+}
+
+/// What discovery noticed on the bus.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscoveryEvent {
+    /// A node came online: its first heartbeat, its first after it was offline, or another board on its node id.
+    Joined(NodeId),
+    /// An online node started again.
+    Rebooted(NodeId),
+    /// A node missed 3 heartbeats.
+    Offline(NodeId),
+    /// A node told its node info.
+    Info { node: NodeId, info: NodeInfoOwned },
+    /// Two boards answered as one node id; with the allocator role, one is moved to another id.
+    Conflict {
+        node: NodeId,
+        unique_ids: [UniqueId; 2],
+    },
+    /// The allocator gave `node` to the board `unique_id`.
+    Allocated { unique_id: UniqueId, node: NodeId },
+}
+
+struct State {
+    roster: Roster<NODES>,
+    allocator: Option<IdAllocator<NODES>>,
+    switch: Option<BitRateSwitch<NODES>>,
+}
+
+struct Shared {
+    state: Mutex<State>,
+    events: broadcast::Sender<DiscoveryEvent>,
+    /// The task has requests to send, or the state changed for a waiting switch
+    wake: Notify,
+    switch_answered: Notify,
+    start: Instant,
+}
+
+/// Discovery on a bus, see the [module docs](self). Dropping it stops its task.
+pub struct BusDiscovery {
+    bus: CanBus,
+    shared: Arc<Shared>,
+    task: tokio::task::AbortHandle,
+}
+
+impl Drop for BusDiscovery {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl BusDiscovery {
+    /// Starts discovery on `bus`, on the current tokio runtime: from now on it hears every heartbeat.
+    ///
+    /// # Panics
+    ///
+    /// Outside of a tokio runtime.
+    pub fn start(bus: &CanBus, config: DiscoveryConfig) -> BusDiscovery {
+        let own = node_id(bus.own().get());
+        let (events, _) = broadcast::channel(EVENTS_MAX);
+        let shared = Arc::new(Shared {
+            state: Mutex::new(State {
+                roster: Roster::new(own, config.heartbeat_period),
+                allocator: config.allocator.then(|| IdAllocator::new(own)),
+                switch: None,
+            }),
+            events,
+            wake: Notify::new(),
+            switch_answered: Notify::new(),
+            start: Instant::now(),
+        });
+        let task = tokio::spawn(run(bus.chorus(), shared.clone())).abort_handle();
+        BusDiscovery {
+            bus: bus.clone(),
+            shared,
+            task,
+        }
+    }
+
+    /// Every node heard since the start, online or not, by node id.
+    pub fn roster(&self) -> Vec<Member> {
+        let state = self.shared.state.lock().expect("not poisoned");
+        state.roster.members().copied().collect()
+    }
+
+    /// What discovery notices from now on.
+    pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
+        self.shared.events.subscribe()
+    }
+
+    /// Asks every node for its node info in one request; the answers come as [DiscoveryEvent::Info], and two from
+    /// one node id as [DiscoveryEvent::Conflict].
+    pub fn roll_call(&self) {
+        self.shared
+            .state
+            .lock()
+            .expect("not poisoned")
+            .roster
+            .roll_call();
+        self.shared.wake.notify_one();
+    }
+
+    /// The allocator's table, by node id: empty without the allocator role.
+    pub fn allocations(&self) -> Vec<(NodeId, UniqueId)> {
+        let state = self.shared.state.lock().expect("not poisoned");
+        state
+            .allocator
+            .as_ref()
+            .map(|allocator| allocator.entries().collect())
+            .unwrap_or_default()
+    }
+
+    /// Gives `node` to the board `unique_id` in the allocator's table, from a table kept over restarts. `false`
+    /// without the allocator role, or for a node id it never gives (0, the host's, above 63).
+    pub fn insert_allocation(&self, unique_id: UniqueId, node: NodeId) -> bool {
+        let mut state = self.shared.state.lock().expect("not poisoned");
+        state
+            .allocator
+            .as_mut()
+            .is_some_and(|allocator| allocator.insert(unique_id, node))
+    }
+
+    /// Tells the board `unique_id` to take the node id `node` ([BusNode::set_node_id](ww_chorus::ww_chorus_api::BusNode)
+    /// to All), and puts it into the allocator's table. The node is heard on its new id with its next heartbeat; a
+    /// node with an id answers, which only the roster's log shows.
+    ///
+    /// # Errors
+    ///
+    /// The bus is closed.
+    pub async fn set_node_id(&self, unique_id: UniqueId, node: NodeId) -> Result<(), String> {
+        let mut buf = [0u8; MESSAGE_MAX];
+        let bytes = {
+            let mut state = self.shared.state.lock().expect("not poisoned");
+            if let Some(allocator) = state.allocator.as_mut() {
+                allocator.insert(unique_id, node);
+            }
+            let seq = state.roster.next_seq();
+            request::set_node_id(seq, unique_id, node, &mut buf)
+                .expect("room for set_node_id")
+                .to_vec()
+        };
+        self.bus.chorus().send(ALL, PRIORITY, &bytes).await
+    }
+
+    /// Tells the board `unique_id` to take the bit rates `rates` ([BusNode::set_bit_rate](ww_chorus::ww_chorus_api::BusNode)
+    /// to All), from the end of this message on: a board alone with the host on a bench, or one left behind by a
+    /// switch of the bus.
+    ///
+    /// # Errors
+    ///
+    /// The bus is closed.
+    pub async fn set_bit_rate(
+        &self,
+        unique_id: UniqueId,
+        rates: BusBitRates,
+    ) -> Result<(), String> {
+        let mut buf = [0u8; MESSAGE_MAX];
+        let bytes = {
+            let mut state = self.shared.state.lock().expect("not poisoned");
+            let seq = state.roster.next_seq();
+            request::set_bit_rate(seq, unique_id, rates, &mut buf)
+                .expect("room for set_bit_rate")
+                .to_vec()
+        };
+        self.bus.chorus().send(ALL, PRIORITY, &bytes).await
+    }
+
+    /// Stages a switch of every node to `rates` at the bus's shared time `t`, and waits until every online node of
+    /// the roster queued it, one refused, or `wait` passed. On [SwitchStatus::Queued] the host switches its own
+    /// interface at `t` too; otherwise the nodes that queued it switch anyway (a queued switch can't be called
+    /// back), and those that didn't are reached later with [BusDiscovery::set_bit_rate].
+    ///
+    /// # Errors
+    ///
+    /// The bus is closed.
+    pub async fn switch_bit_rate(
+        &self,
+        rates: BusBitRates,
+        t: ww_si::Second,
+        wait: Duration,
+    ) -> Result<SwitchStatus, String> {
+        let mut buf = [0u8; MESSAGE_MAX];
+        let bytes = {
+            let mut state = self.shared.state.lock().expect("not poisoned");
+            let State { roster, switch, .. } = &mut *state;
+            let switch = switch.insert(BitRateSwitch::new(rates, t));
+            let transmit = switch
+                .request(roster, &mut buf)
+                .expect("room for the switch");
+            transmit.bytes.to_vec()
+        };
+        self.bus.chorus().send(ALL, PRIORITY, &bytes).await?;
+        let deadline = Instant::now() + wait;
+        loop {
+            let answered = self.shared.switch_answered.notified();
+            let status = {
+                let state = self.shared.state.lock().expect("not poisoned");
+                let switch = state.switch.as_ref().expect("set above");
+                switch.status(&state.roster)
+            };
+            if !matches!(status, SwitchStatus::Waiting(_)) {
+                return Ok(status);
+            }
+            if tokio::time::timeout_at(deadline, answered).await.is_err() {
+                return Ok(status);
+            }
+        }
+    }
+}
+
+fn node_id(id: u8) -> NodeId {
+    NodeId(UNib32(u32::from(id)))
+}
+
+fn source_of(source: SourceId) -> Source {
+    match source {
+        SourceId::Node(node) => Source::Node(node_id(node.get())),
+        SourceId::Anonymous(pseudo) => Source::Anonymous(PseudoId(u32::from(pseudo.get()))),
+    }
+}
+
+fn address_of(destination: Destination) -> u8 {
+    match destination {
+        Destination::All => ALL,
+        Destination::Allocator => ALLOCATOR,
+        Destination::Node(node) => u8::try_from(node.0.0).expect("a CAN node id"),
+    }
+}
+
+impl Shared {
+    fn now(&self) -> DeviceMicros<u64> {
+        let micros = u64::try_from(self.start.elapsed().as_micros()).expect("585 000 years");
+        DeviceMicros::from_raw(micros)
+    }
+
+    fn instant(&self, at: DeviceMicros<u64>) -> Instant {
+        // an hour when nothing is due: the task wakes for a message or a request anyway
+        let at =
+            Duration::from_micros(at.raw()).min(self.start.elapsed() + Duration::from_secs(3600));
+        self.start + at
+    }
+
+    fn emit(&self, event: DiscoveryEvent) {
+        debug!("CAN discovery: {event:?}");
+        // no receiver: nobody listens
+        let _ = self.events.send(event);
+    }
+}
+
+/// The task: messages in, roster timeouts and reads out.
+async fn run(mut port: ChorusPort, shared: Arc<Shared>) {
+    let mut buf = [0u8; MESSAGE_MAX];
+    loop {
+        let now = shared.now();
+        let (outgoing, wake_at) = {
+            let mut state = shared.state.lock().expect("not poisoned");
+            while let Some(event) = state.roster.poll(now) {
+                shared.emit(roster_event(event, &[]));
+            }
+            let mut outgoing = Vec::new();
+            while let Some(transmit) = state.roster.poll_transmit(now, &mut buf) {
+                outgoing.push(owned(transmit));
+            }
+            (outgoing, state.roster.poll_at())
+        };
+        for (destination, bytes) in outgoing {
+            if let Err(e) = port.send(destination, PRIORITY, &bytes).await {
+                debug!("CAN discovery stopped: {e}");
+                return;
+            }
+        }
+        let message = tokio::select! {
+            message = port.recv() => message,
+            () = tokio::time::sleep_until(shared.instant(wake_at)) => continue,
+            () = shared.wake.notified() => continue,
+        };
+        let message = match message {
+            Ok(message) => message,
+            Err(ChorusRecvError::Missed(missed)) => {
+                debug!("CAN discovery missed {missed} messages");
+                continue;
+            }
+            Err(ChorusRecvError::Closed(reason)) => {
+                debug!("CAN discovery stopped: {reason}");
+                return;
+            }
+        };
+        let Ok(chorus) = ChorusMessage::from_ww_bytes(&message.bytes) else {
+            trace!(
+                "CAN discovery: not a Chorus message from {:?}",
+                message.source
+            );
+            continue;
+        };
+        let answers = take(&shared, shared.now(), &message, &chorus);
+        for bytes in answers {
+            if let Err(e) = port.send(ALL, PRIORITY, &bytes).await {
+                debug!("CAN discovery stopped: {e}");
+                return;
+            }
+        }
+    }
+}
+
+/// Feeds a received message to the roster, the allocator and a waiting switch: the allocator's answers, to All.
+fn take(
+    shared: &Shared,
+    now: DeviceMicros<u64>,
+    message: &super::BusMessage,
+    chorus: &ChorusMessage<'_>,
+) -> Vec<Vec<u8>> {
+    let source = source_of(message.source);
+    let mut buf = [0u8; MESSAGE_MAX];
+    let mut answers = Vec::new();
+    let mut state = shared.state.lock().expect("not poisoned");
+    let State {
+        roster,
+        allocator,
+        switch,
+    } = &mut *state;
+    if let Some(switch) = switch
+        && switch.handle(source, chorus)
+    {
+        shared.switch_answered.notify_waiters();
+    }
+    match roster.handle(now, source, chorus) {
+        Some(RosterEvent::Conflict { node, unique_ids }) => {
+            shared.emit(DiscoveryEvent::Conflict { node, unique_ids });
+            if let Some(allocator) = allocator
+                && let Some(transmit) = allocator.resolve(node, unique_ids, roster, &mut buf)
+            {
+                answers.push(allocated(shared, transmit));
+            }
+        }
+        Some(event) => {
+            let data = match chorus {
+                ChorusMessage::Value { data, .. } => data.0,
+                _ => &[],
+            };
+            shared.emit(roster_event(event, data));
+        }
+        None => {}
+    }
+    if message.destination == ALLOCATOR
+        && let Some(allocator) = allocator
+        && let Some(transmit) = allocator.handle(chorus, roster, &mut buf)
+    {
+        answers.push(allocated(shared, transmit));
+    }
+    answers
+}
+
+/// The bytes of the allocator's answer, its [DiscoveryEvent::Allocated] emitted.
+fn allocated(shared: &Shared, transmit: Transmit<'_>) -> Vec<u8> {
+    if let Ok(ChorusMessage::Call { args, .. }) = ChorusMessage::from_ww_bytes(transmit.bytes)
+        && let Ok(args) = ww_chorus::ww_chorus_api::args::SetNodeIdArgs::from_ww_bytes(args.0)
+    {
+        shared.emit(DiscoveryEvent::Allocated {
+            unique_id: args.unique_id,
+            node: args.node,
+        });
+    }
+    transmit.bytes.to_vec()
+}
+
+/// A roster event with what it borrows owned: `info` is the node info's bytes.
+fn roster_event(event: RosterEvent<'_>, info: &[u8]) -> DiscoveryEvent {
+    match event {
+        RosterEvent::Joined(node) => DiscoveryEvent::Joined(node),
+        RosterEvent::Rebooted(node) => DiscoveryEvent::Rebooted(node),
+        RosterEvent::Offline(node) => DiscoveryEvent::Offline(node),
+        RosterEvent::Info { node, .. } => DiscoveryEvent::Info {
+            node,
+            info: NodeInfoOwned::from_ww_bytes_owned(info).expect("the roster decoded it"),
+        },
+        RosterEvent::Conflict { node, unique_ids } => DiscoveryEvent::Conflict { node, unique_ids },
+    }
+}
+
+fn owned(transmit: Transmit<'_>) -> (u8, Vec<u8>) {
+    (address_of(transmit.destination), transmit.bytes.to_vec())
+}

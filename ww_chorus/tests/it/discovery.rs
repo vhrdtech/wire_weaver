@@ -316,8 +316,14 @@ fn a_roll_call_gets_the_node_info() {
     .unwrap()
     .to_vec();
     assert_eq!(handle(&mut d, ms(5), Source::Node(HOST), &read), None);
-    assert_eq!(d.poll_at(), ms(0), "a reply waits");
-    let replies = all_sent(&mut d, ms(5));
+    // a random wait first, up to 65 ms
+    let at = d.poll_at();
+    assert!(
+        at > ms(5) && at <= DeviceMicros::from_raw(5_000 + 0xffff),
+        "{at:?}"
+    );
+    assert!(all_sent(&mut d, DeviceMicros::from_raw(at.raw() - 1)).is_empty());
+    let replies = all_sent(&mut d, at);
     assert_eq!(replies.len(), 1);
     let (_, destination, bytes) = &replies[0];
     assert_eq!(*destination, Destination::Node(HOST));

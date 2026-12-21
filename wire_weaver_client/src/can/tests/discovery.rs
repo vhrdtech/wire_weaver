@@ -1,0 +1,364 @@
+//! Discovery on a simulated CAN bus: the host's [BusDiscovery] with the allocator role, and boards that run
+//! `ww_chorus`'s [NodeDiscovery] over the bus link's frames, plugged in and out while the bus runs.
+
+use std::collections::HashMap;
+
+use tokio::task::JoinHandle;
+use tokio::time::{Instant, sleep};
+use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use ww_chorus::ChorusMessage;
+use ww_chorus::discovery::{Destination, Event, NodeConfig, NodeDiscovery, PseudoId, Source};
+use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, UniqueId};
+use ww_si::Millis;
+use ww_si::origins::DeviceMicros;
+use ww_version::{Version, WireVersion};
+
+use super::*;
+use crate::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent, SwitchStatus};
+
+const API_HASH: [u8; 2] = [0x34, 0x12];
+
+fn config(unique_id: UniqueId) -> NodeConfig<'static> {
+    NodeConfig {
+        unique_id,
+        api_hash: &API_HASH,
+        bus_wire: WireVersion::new(1, 0),
+        firmware: Version::new(1, 2, 3),
+        groups: &[],
+        max_node_id: NodeId(UNib32(63)),
+        heartbeat_period: Millis::new(1000),
+    }
+}
+
+fn uid(byte: u8) -> UniqueId {
+    UniqueId([byte; 16])
+}
+
+fn id(n: u32) -> NodeId {
+    NodeId(UNib32(n))
+}
+
+fn can_id(node: NodeId) -> CanNodeId {
+    CanNodeId::new(u8::try_from(node.0.0).unwrap()).unwrap()
+}
+
+/// A board on the bus: its task, and what discovery told it.
+struct Board {
+    task: JoinHandle<()>,
+    seen: Arc<Mutex<Seen>>,
+}
+
+#[derive(Default)]
+struct Seen {
+    node: Option<NodeId>,
+    events: Vec<Event>,
+}
+
+impl Board {
+    /// Plugs a board with `unique_id` into `bus`, with the node id it kept, if any.
+    fn plug(bus: &ww_can_sim::Bus, unique_id: UniqueId, node: Option<NodeId>, seed: u32) -> Board {
+        let sim = bus.attach(ww_can_sim::NodeConfig {
+            rx_fifo_len: 32,
+            ..ww_can_sim::NodeConfig::default()
+        });
+        let seen = Arc::new(Mutex::new(Seen {
+            node,
+            events: Vec::new(),
+        }));
+        let discovery = NodeDiscovery::new(config(unique_id), node, None, seed);
+        let task = tokio::task::spawn_local(run_board(sim, discovery, seen.clone()));
+        Board { task, seen }
+    }
+
+    fn node(&self) -> Option<NodeId> {
+        self.seen.lock().unwrap().node
+    }
+
+    fn events(&self) -> Vec<Event> {
+        self.seen.lock().unwrap().events.clone()
+    }
+
+    /// Takes the board off the bus, as a power loss.
+    fn unplug(self) {
+        self.task.abort();
+    }
+}
+
+fn source_id(source: Source) -> SourceId {
+    match source {
+        Source::Node(node) => SourceId::Node(can_id(node)),
+        Source::Anonymous(PseudoId(bits)) => SourceId::Anonymous(AnonymousId::from_bits(bits)),
+    }
+}
+
+fn address(destination: Destination) -> u8 {
+    match destination {
+        Destination::All => ALL,
+        Destination::Allocator => ALLOCATOR,
+        Destination::Node(node) => can_id(node).get(),
+    }
+}
+
+/// A board's firmware: discovery over the bus link, and the part of the Chorus runtime a bit-rate switch needs (it
+/// answers a timed request when it queued it).
+async fn run_board(
+    sim: ww_can_sim::Node,
+    mut discovery: NodeDiscovery<'static>,
+    seen: Arc<Mutex<Seen>>,
+) {
+    let start = Instant::now();
+    let now = || DeviceMicros::from_raw(u64::try_from(start.elapsed().as_micros()).unwrap());
+    let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, CanFraming>::unaddressed();
+    receiver.set_own(discovery.node().map(can_id));
+    let mut transmitter = CanTransmitter::<CanFraming>::anonymous(AnonymousId::from_bits(0));
+    let mut framer = TxFramer::new(CanFormat::Classic);
+    let mut assemblies: HashMap<u8, Assembly> = HashMap::new();
+    let mut buf = [0u8; 128];
+    let mut queued: Vec<(Source, UNib32)> = Vec::new();
+    loop {
+        let mut outgoing = Vec::new();
+        while let Some(t) = discovery.poll_transmit(now(), &mut buf) {
+            outgoing.push((t.source, t.destination, t.bytes.to_vec()));
+        }
+        for (to, seq) in queued.drain(..) {
+            let Source::Node(to) = to else { continue };
+            let value = ChorusMessage::Value {
+                seq,
+                data: TailBytes(&[]),
+            };
+            outgoing.push((
+                discovery.source(),
+                Destination::Node(to),
+                value.to_ww_bytes(&mut buf).unwrap().to_vec(),
+            ));
+        }
+        for (source, destination, bytes) in outgoing {
+            transmitter.set_source(source_id(source));
+            for (head, frame) in framer.frames(Kind::Data1 as u8, &bytes).unwrap() {
+                let can = transmitter.next_id(address(destination), head, Priority::NORMAL);
+                let frame =
+                    Frame::classic(Id::extended(can.to_raw()).unwrap(), frame.data()).unwrap();
+                if sim.send(frame).await.is_err() {
+                    return;
+                }
+            }
+        }
+        let wake = start + Duration::from_micros(discovery.poll_at().raw());
+        let frame = tokio::select! {
+            received = sim.recv() => received.frame,
+            () = tokio::time::sleep_until(wake) => continue,
+        };
+        let raw = frame.id().raw();
+        let Some(delivery) = receiver.receive(raw, true, frame.data().len()) else {
+            continue;
+        };
+        let source = delivery.sender.source;
+        let frame = CanFrame::new(raw, true, frame.data()).unwrap();
+        let mut messages = Vec::new();
+        assemblies
+            .entry(source.get())
+            .or_insert_with(|| Assembly::new(CanFormat::Classic, UNCONNECTED_MESSAGE_MAX))
+            .take(delivery, &frame, |kind, message| {
+                if kind == Kind::Data1 as u8 {
+                    messages.push(message.to_vec());
+                }
+            });
+        let from = match source {
+            SourceId::Node(node) => Source::Node(NodeId(UNib32(u32::from(node.get())))),
+            SourceId::Anonymous(pseudo) => Source::Anonymous(PseudoId(u32::from(pseudo.get()))),
+        };
+        for bytes in messages {
+            let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
+            let event = match &message {
+                ChorusMessage::At { seq, inner, .. } => {
+                    queued.push((from, *seq));
+                    discovery.handle(now(), from, &inner.read().unwrap())
+                }
+                _ => discovery.handle(now(), from, &message),
+            };
+            if let Some(Event::NodeId(node)) = event {
+                receiver.set_own(node.map(can_id));
+            }
+            let mut seen = seen.lock().unwrap();
+            seen.node = discovery.node();
+            seen.events.extend(event);
+        }
+    }
+}
+
+fn host_discovery(name: &str, bus: &ww_can_sim::Bus) -> (CanBus, BusDiscovery) {
+    let (host, _) = attach_host(name, bus);
+    let discovery = BusDiscovery::start(&host, DiscoveryConfig::new().allocator(true));
+    (host, discovery)
+}
+
+fn online(discovery: &BusDiscovery) -> Vec<NodeId> {
+    discovery
+        .roster()
+        .iter()
+        .filter(|member| member.online)
+        .map(|member| member.node)
+        .collect()
+}
+
+fn drain(events: &mut broadcast::Receiver<DiscoveryEvent>) -> Vec<DiscoveryEvent> {
+    std::iter::from_fn(|| events.try_recv().ok()).collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn boards_get_ids_from_the_host_and_are_followed_while_plugged_in_and_out() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (host, discovery) = host_discovery("discovery hot-plug", &bus);
+            let mut events = discovery.events();
+            let mut boards: Vec<Board> = (1..=3).map(|n| Board::plug(&bus, uid(n), None, u32::from(n))).collect();
+            let fixed = Board::plug(&bus, uid(9), Some(id(10)), 9);
+            sleep(Duration::from_secs(5)).await;
+
+            let mut ids: Vec<NodeId> = boards.iter().map(|b| b.node().expect("allocated")).collect();
+            ids.push(fixed.node().unwrap());
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), 4, "distinct: {ids:?}");
+            assert_eq!(fixed.node(), Some(id(10)));
+            assert_eq!(online(&discovery), ids);
+            assert!(discovery.roster().iter().all(|member| member.unique_id.is_some()));
+            assert_eq!(discovery.allocations().len(), 3);
+            let seen = drain(&mut events);
+            for board in &boards {
+                let node = board.node().unwrap();
+                assert!(seen.contains(&DiscoveryEvent::Joined(node)), "{seen:?}");
+                assert!(seen.iter().any(|e| matches!(e, DiscoveryEvent::Info { node: n, info } if *n == node && info.firmware.major == UNib32(1))));
+            }
+
+            // a board is unplugged: offline 3.5 s after its last heartbeat
+            let gone = boards.remove(1);
+            let gone_id = gone.node().unwrap();
+            gone.unplug();
+            sleep(Duration::from_secs(5)).await;
+            assert!(drain(&mut events).contains(&DiscoveryEvent::Offline(gone_id)));
+            assert!(!online(&discovery).contains(&gone_id));
+
+            // a new board doesn't get its id; plugged back in, it does
+            let newcomer = Board::plug(&bus, uid(20), None, 20);
+            sleep(Duration::from_secs(3)).await;
+            assert_ne!(newcomer.node().expect("allocated"), gone_id);
+            let back = Board::plug(&bus, uid(2), None, 77);
+            sleep(Duration::from_secs(3)).await;
+            assert_eq!(back.node(), Some(gone_id));
+            assert_eq!(online(&discovery).len(), 5);
+            let stats = host.stats();
+            assert_eq!(
+                (stats.rx_lost, stats.duplicates, stats.gaps),
+                (0, 0, 1),
+                "one gap: the board plugged back in counts from its start again"
+            );
+        })
+        .await
+}
+
+/// Two unique ids with one hash: the case heartbeats can't tell.
+fn equal_hashes() -> (UniqueId, UniqueId) {
+    let mut seen = HashMap::new();
+    for i in 0u32.. {
+        let mut bytes = [0u8; 16];
+        bytes[..4].copy_from_slice(&i.to_le_bytes());
+        let unique_id = UniqueId(bytes);
+        if let Some(other) = seen.insert(unique_id.hash(), unique_id) {
+            return (other, unique_id);
+        }
+    }
+    unreachable!()
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_boards_on_one_node_id_end_up_on_two() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery conflicts", &bus);
+            let mut events = discovery.events();
+
+            // other hashes: the boards settle it, the lower hash keeps the id, the other asks the allocator
+            let (a, b) = (uid(1), uid(2));
+            let board_a = Board::plug(&bus, a, Some(id(5)), 1);
+            let board_b = Board::plug(&bus, b, Some(id(5)), 2);
+            sleep(Duration::from_secs(5)).await;
+            let (low, high) = if a.hash() < b.hash() {
+                (&board_a, &board_b)
+            } else {
+                (&board_b, &board_a)
+            };
+            assert_eq!(low.node(), Some(id(5)));
+            let moved = high.node().expect("allocated");
+            assert_ne!(moved, id(5));
+            assert!(high.events().contains(&Event::NodeId(None)));
+            assert_eq!(online(&discovery), {
+                let mut ids = vec![id(5), moved];
+                ids.sort();
+                ids
+            });
+            board_a.unplug();
+            board_b.unplug();
+            sleep(Duration::from_secs(5)).await;
+            drain(&mut events);
+
+            // equal hashes: the host's info read gets two answers, the allocator moves one board
+            let (a, b) = equal_hashes();
+            let board_a = Board::plug(&bus, a, Some(id(7)), 3);
+            let board_b = Board::plug(&bus, b, Some(id(7)), 4);
+            sleep(Duration::from_secs(5)).await;
+            let seen = drain(&mut events);
+            assert!(
+                seen.iter()
+                    .any(|e| matches!(e, DiscoveryEvent::Conflict { node, .. } if *node == id(7))),
+                "{seen:?}"
+            );
+            let (ida, idb) = (board_a.node().unwrap(), board_b.node().unwrap());
+            assert_ne!(ida, idb);
+            assert!(ida == id(7) || idb == id(7));
+            assert!(online(&discovery).contains(&ida) && online(&discovery).contains(&idb));
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_id() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery bit rate", &bus);
+            let boards: Vec<Board> = (1..=2)
+                .map(|n| Board::plug(&bus, uid(n), Some(id(u32::from(n))), u32::from(n)))
+                .collect();
+            sleep(Duration::from_secs(2)).await;
+            let rates = BusBitRates {
+                nominal: BitRate::new(500_000),
+                data: None,
+            };
+            let t = ww_si::Second::new(ww_si::Prefix::Milli, 10_000u32);
+            let status = discovery
+                .switch_bit_rate(rates, t, Duration::from_secs(1))
+                .await
+                .unwrap();
+            assert_eq!(status, SwitchStatus::Queued);
+            for board in &boards {
+                assert_eq!(board.events(), [Event::SwitchBitRate(rates)]);
+            }
+
+            discovery.set_bit_rate(uid(2), rates).await.unwrap();
+            sleep(Duration::from_millis(10)).await;
+            assert_eq!(boards[0].events().len(), 1);
+            assert_eq!(boards[1].events().last(), Some(&Event::SetBitRate(rates)));
+
+            // re-addressed by its unique id: heard on its new id, offline on the old one
+            discovery.set_node_id(uid(1), id(40)).await.unwrap();
+            sleep(Duration::from_secs(5)).await;
+            assert_eq!(boards[0].node(), Some(id(40)));
+            assert_eq!(online(&discovery), [id(2), id(40)]);
+            assert_eq!(discovery.allocations(), [(id(40), uid(1))]);
+        })
+        .await
+}

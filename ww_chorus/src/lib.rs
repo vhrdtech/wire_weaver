@@ -4,8 +4,13 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![doc = include_str!("../README.md")]
 
+mod node;
 mod table;
 
+pub use node::{
+    Answer, BYTES_DEFAULT, Destination, GROUPS_DEFAULT, JoinError, Node, SYNCS_DEFAULT, connection,
+    requester, translate,
+};
 pub use table::{EachItem, GroupId, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
@@ -66,9 +71,10 @@ pub enum ChorusMessage<'i> {
         data: TailBytes<'i>,
     } = 2,
     /// Write a value of a property to each member of the group the message is sent to, in one message: the values
-    /// of ranks 0, 1, 2 and so on, one after another. The property's type has a fixed size, so a node takes its own
-    /// value at `rank × size`. A node without a rank in the group, or without a value for its rank, refuses with
-    /// [ChorusError::NoSlot].
+    /// of ranks 0, 1, 2 and so on, one after another. Sent to All, a node takes the value of its rank among all the
+    /// nodes with the trait. The property's type has a fixed size, so a node takes its own
+    /// value at `rank × size`. A node without a rank there, or without a value for its rank, refuses with
+    /// [ChorusError::NoSlot], as does any node when the message is sent to it alone.
     WriteEach {
         /// Request id, 0 for no reply.
         seq: UNib32,
@@ -176,7 +182,8 @@ pub enum ChorusError<'i> {
     /// The request names a trait the node doesn't serve. Only a request to this node alone gets it: a node ignores
     /// requests to All or a group for traits it doesn't serve.
     TraitNotHere = 1,
-    /// [ChorusMessage::WriteEach]: the node has no rank in the group, or the values hold none for its rank.
+    /// [ChorusMessage::WriteEach]: the node has no rank among those the message is sent to, or the values hold none for
+    /// its rank.
     NoSlot = 2,
     /// [ChorusMessage::At]: the node's shared clock is not locked, and acting at an unknown time is worse than not
     /// acting.
@@ -187,9 +194,11 @@ pub enum ChorusError<'i> {
     NotTimed = 5,
     /// [ChorusMessage::Sync]: the node doesn't know the sync point.
     UnknownSyncPoint = 6,
-    /// A message kind the node doesn't serve as a request: a publication or a reply sent to it as one.
+    /// The node doesn't serve this kind of message for the item: a [ChorusMessage::WriteEach] of one that isn't a
+    /// writable property with a type of fixed size. A publication or a reply sent to a node is ignored.
     KindNotSupported = 7,
-    /// [ChorusTarget::Unknown]: a target form this node doesn't know.
+    /// A target form this node doesn't know ([ChorusTarget::Unknown]), or a group's item in a message that isn't
+    /// sent to a group.
     TargetNotSupported = 8,
     /// An error this build doesn't know, with its discriminant: one from a newer version.
     #[future_version]

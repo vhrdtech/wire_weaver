@@ -1,9 +1,11 @@
+use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
-    BufWriter, Error,
+    BufWriter, Error, RefVec,
     buf_writer::{BufWriterState, UnsizedBuilder},
+    tail_bytes::TailBytes,
 };
 
-use crate::{ErrorKindDiscriminants, EventKindDiscriminants};
+use crate::{ErrorKindDiscriminants, EventKindDiscriminants, ResourceIndex};
 
 pub struct EventBuilder {
     result_flag: BufWriterState,
@@ -16,6 +18,54 @@ pub struct EventKindBuilder {
 pub struct ErrorBuilder {
     discriminant: BufWriterState,
     builder: UnsizedBuilder,
+}
+
+/// What [write_request] asks for: the kinds of [RequestKind](crate::RequestKind) a bus node makes of the messages
+/// it gets (CBUS-3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlainKind<'i> {
+    /// [RequestKind::Call](crate::RequestKind::Call) with the serialized arguments.
+    Call(&'i [u8]),
+    /// [RequestKind::Read](crate::RequestKind::Read).
+    Read,
+    /// [RequestKind::Write](crate::RequestKind::Write) with the serialized value.
+    Write(&'i [u8]),
+    /// [RequestKind::Commit](crate::RequestKind::Commit).
+    Commit,
+}
+
+/// Write a request for the absolute path `path` into `buf`: the bytes of the [Request](crate::Request) without
+/// linking its serializer, which covers every request kind.
+///
+/// # Errors
+///
+/// When it doesn't fit `buf`.
+pub fn write_request<'b>(
+    buf: &'b mut [u8],
+    seq: u32,
+    priority: Priority,
+    path: &[ResourceIndex],
+    kind: PlainKind<'_>,
+) -> Result<&'b [u8], Error> {
+    let (discriminant, data) = match kind {
+        PlainKind::Call(args) => (0, args),
+        PlainKind::Read => (2, &[][..]),
+        PlainKind::Write(data) => (4, data),
+        PlainKind::Commit => (13, &[][..]),
+    };
+    let mut wr = BufWriter::new(buf);
+    wr.write_uvlq32(seq)?;
+    wr.write(&priority.to_wire())?;
+    // no context
+    wr.write_bool(false)?;
+    // `PathKind::Absolute`
+    wr.write_nib_masked(0)?;
+    wr.write(&RefVec::Slice { slice: path })?;
+    wr.write_nib_masked(discriminant)?;
+    if matches!(kind, PlainKind::Call(_) | PlainKind::Write(_)) {
+        wr.write(&TailBytes(data))?;
+    }
+    wr.finish_and_take()
 }
 
 impl EventBuilder {
@@ -86,14 +136,67 @@ impl ErrorBuilder {
 #[cfg(test)]
 mod tests {
     use wire_weaver::{
-        derive_shrink_wrap,
-        shrink_wrap::{UVlq32, prelude::*, tail_bytes::TailBytes},
+        Priority, derive_shrink_wrap,
+        shrink_wrap::{UVlq32, UVlq32Backfill, prelude::*, tail_bytes::TailBytes},
     };
 
     use crate::{
-        Error, ErrorKind, Event, EventKind,
-        builder::{ErrorBuilder, EventBuilder, EventKindBuilder},
+        Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind,
+        builder::{ErrorBuilder, EventBuilder, EventKindBuilder, PlainKind, write_request},
+        resource_path,
     };
+
+    #[test]
+    fn write_request_is_the_request() {
+        let data = [0xAA, 0xBB];
+        let kinds = [
+            (
+                PlainKind::Call(&data),
+                RequestKind::Call {
+                    args: TailBytes(&data),
+                },
+            ),
+            (PlainKind::Read, RequestKind::Read),
+            (
+                PlainKind::Write(&data),
+                RequestKind::Write {
+                    data: TailBytes(&data),
+                },
+            ),
+            (
+                PlainKind::Write(&[]),
+                RequestKind::Write {
+                    data: TailBytes(&[]),
+                },
+            ),
+            (PlainKind::Commit, RequestKind::Commit),
+        ];
+        let paths = [
+            &resource_path([])[..],
+            &resource_path([1]),
+            &resource_path([2, 300, 5]),
+        ];
+        for (plain, kind) in &kinds {
+            for path in paths {
+                for seq in [0, 1, 200, u32::MAX] {
+                    let request = Request {
+                        seq: UVlq32Backfill(0),
+                        priority: Priority::URGENT.to_wire(),
+                        context: None,
+                        path_kind: PathKind::absolute(path),
+                        kind: kind.clone(),
+                    };
+                    let mut buf = [0; 48];
+                    let len = request.to_ww_bytes(&mut buf).unwrap().len();
+                    let expected = Request::set_seq(&mut buf[..len], seq).unwrap();
+                    let mut buf = [0; 48];
+                    let bytes = write_request(&mut buf, seq, Priority::URGENT, path, *plain);
+                    assert_eq!(bytes.unwrap(), expected, "{plain:?} {path:?} {seq}");
+                }
+            }
+        }
+        assert!(write_request(&mut [0; 3], 1, Priority::NORMAL, paths[1], kinds[0].0).is_err());
+    }
 
     #[test]
     fn event_builder_ok() {

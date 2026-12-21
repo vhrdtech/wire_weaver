@@ -11,7 +11,10 @@
 
 use super::{Event, EventKind, EventKindDiscriminants, ResourceIndex, StreamSideband};
 use crate::builder::{EventBuilder, EventKindBuilder};
-use wire_weaver::shrink_wrap::{BufWriter, Error, SerializeShrinkWrap, UVlq32, ref_vec::RefVec};
+use wire_weaver::shrink_wrap::{
+    BufReader, BufWriter, Error, SerializeShrinkWrap, UVlq32, ref_vec::RefVec,
+    tail_bytes::TailBytes,
+};
 
 /// Serialize an `Ok` event of any kind. Links the serializer of every [EventKind], see the [module docs](self):
 /// device code uses the writer of its kind instead.
@@ -27,6 +30,39 @@ pub fn ser_ok_event<'a>(
     };
     event.ser_shrink_wrap(&mut wr)?;
     wr.finish_and_take()
+}
+
+/// What an event says as the reply of a request, from [read_reply].
+#[derive(Debug)]
+pub enum Reply<'i> {
+    /// It ran: the serialized [EventKind::Value], empty for [EventKind::Written].
+    Ran(&'i [u8]),
+    /// It failed.
+    Failed(super::Error<'i>),
+    /// Not the reply of a call, read, write or commit: a stream's item, an update, [EventKind::Queued].
+    Other,
+}
+
+/// The seq of an event and what it says as a reply, without linking the decoder of every [EventKind].
+///
+/// # Errors
+///
+/// When `event` isn't an [Event].
+pub fn read_reply(event: &[u8]) -> Result<(u32, Reply<'_>), Error> {
+    let mut rd = BufReader::new(event);
+    let seq = rd.read_uvlq32()?;
+    if !rd.read_bool()? {
+        return Ok((seq, Reply::Failed(rd.read()?)));
+    }
+    let kind = rd.read_nib_value()?;
+    let reply = if kind == EventKindDiscriminants::Value.discriminant() {
+        Reply::Ran(rd.read::<TailBytes<'_>>()?.0)
+    } else if kind == EventKindDiscriminants::Written.discriminant() {
+        Reply::Ran(&[])
+    } else {
+        Reply::Other
+    };
+    Ok((seq, reply))
 }
 
 /// Serialize an event carrying `error`.
@@ -105,7 +141,7 @@ pub fn ser_stream_sideband_event<'a>(
 mod tests {
     use super::*;
     use crate::{Error as WwError, ErrorKind};
-    use wire_weaver::shrink_wrap::{UNib32, UVlq64, tail_bytes::TailBytes};
+    use wire_weaver::shrink_wrap::{UNib32, UVlq64};
 
     fn whole<'a, 'i>(
         buf: &'a mut [u8],
@@ -126,6 +162,36 @@ mod tests {
         &[0xaa],
         &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
     ];
+    #[test]
+    fn read_reply_reads_what_a_decode_does() {
+        let mut buf = [0; 64];
+        for seq in SEQS {
+            for data in DATA {
+                let value = EventKind::Value {
+                    data: TailBytes(data),
+                };
+                let read = read_reply(whole(&mut buf, seq, Ok(value))).unwrap();
+                assert!(matches!(read, (s, Reply::Ran(d)) if s == seq && d == data));
+            }
+            let written = read_reply(whole(&mut buf, seq, Ok(EventKind::Written))).unwrap();
+            assert!(matches!(written, (s, Reply::Ran([])) if s == seq));
+            let error = WwError::new(300, ErrorKind::UserStr("no"));
+            let (s, Reply::Failed(error)) = read_reply(whole(&mut buf, seq, Err(error))).unwrap()
+            else {
+                panic!("not the error");
+            };
+            assert_eq!((s, error.err_seq()), (seq, 300));
+            assert!(matches!(error.kind, ErrorKind::UserStr("no")));
+        }
+        let item = EventKind::StreamData {
+            path: RefVec::Slice { slice: PATHS[1] },
+            data: TailBytes(&[1]),
+        };
+        let other = read_reply(whole(&mut buf, 0, Ok(item))).unwrap();
+        assert!(matches!(other, (0, Reply::Other)));
+        assert!(read_reply(&[]).is_err());
+    }
+
     const PATHS: [&[ResourceIndex]; 3] = [
         &[],
         &crate::resource_path([3]),

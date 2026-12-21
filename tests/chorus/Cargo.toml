@@ -23,5 +23,8 @@ ww_client_server = { workspace = true, features = ["std"] }
 ww_si.workspace = true
 ww_version.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 8c5b19127f51d7e010fd4ee78b3b077d0873157be18cb4478c0e2832a365b087
+// shrink_wrap sha256: 07d9de57b1bada76f6e583631be3d3140fe67b870007b8f2d586831e9bfdd590
 (magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -110,7 +110,8 @@
             "requests to All or a group for traits it doesn\'t serve.",
         ], ident: "TraitNotHere", fields: Unit, discriminant: 1, since: None),
         (docs: [
-            "[ChorusMessage::WriteEach]: the node has no rank in the group, or the values hold none for its rank.",
+            "[ChorusMessage::WriteEach]: the node has no rank among those the message is sent to, or the values hold none for",
+            "its rank.",
         ], ident: "NoSlot", fields: Unit, discriminant: 2, since: None),
         (docs: [
             "[ChorusMessage::At]: the node\'s shared clock is not locked, and acting at an unknown time is worse than not",
@@ -126,10 +127,12 @@
             "[ChorusMessage::Sync]: the node doesn\'t know the sync point.",
         ], ident: "UnknownSyncPoint", fields: Unit, discriminant: 6, since: None),
         (docs: [
-            "A message kind the node doesn\'t serve as a request: a publication or a reply sent to it as one.",
+            "The node doesn\'t serve this kind of message for the item: a [ChorusMessage::WriteEach] of one that isn\'t a",
+            "writable property with a type of fixed size. A publication or a reply sent to a node is ignored.",
         ], ident: "KindNotSupported", fields: Unit, discriminant: 7, since: None),
         (docs: [
-            "[ChorusTarget::Unknown]: a target form this node doesn\'t know.",
+            "A target form this node doesn\'t know ([ChorusTarget::Unknown]), or a group\'s item in a message that isn\'t",
+            "sent to a group.",
         ], ident: "TargetNotSupported", fields: Unit, discriminant: 8, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     SkippedFullVersion(crate_idx: 3, type_name: "Error", signature: [
@@ -195,9 +198,10 @@
         ]), discriminant: 2, since: None),
         (docs: [
             "Write a value of a property to each member of the group the message is sent to, in one message: the values",
-            "of ranks 0, 1, 2 and so on, one after another. The property\'s type has a fixed size, so a node takes its own",
-            "value at `rank × size`. A node without a rank in the group, or without a value for its rank, refuses with",
-            "[ChorusError::NoSlot].",
+            "of ranks 0, 1, 2 and so on, one after another. Sent to All, a node takes the value of its rank among all the",
+            "nodes with the trait. The property\'s type has a fixed size, so a node takes its own",
+            "value at `rank × size`. A node without a rank there, or without a value for its rank, refuses with",
+            "[ChorusError::NoSlot], as does any node when the message is sent to it alone.",
         ], ident: "WriteEach", fields: Named([
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "Request id, 0 for no reply.",

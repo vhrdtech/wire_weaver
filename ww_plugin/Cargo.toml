@@ -19,7 +19,7 @@ inventory.workspace = true
 semver.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 toml.workspace = true
-wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "rtt", "snapshot_fetch", "usb", "ws"] }
+wire_weaver_client = { workspace = true, features = ["can", "clock_sync", "hub", "rtt", "snapshot_fetch", "usb", "ws"] }
 
 [lints]
 workspace = true

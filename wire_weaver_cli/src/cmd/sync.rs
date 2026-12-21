@@ -370,7 +370,8 @@ struct Target {
     rate: Option<String>,
 }
 
-/// USB devices the selection matches and `wanted` picks, or the one device behind the debug probe with `--rtt`.
+/// USB devices the selection matches and `wanted` picks, the one device behind the debug probe with `--rtt`, or the
+/// node `--can` names.
 async fn targets(selection: &Selection, wanted: &[String]) -> Result<Vec<Target>> {
     let config = selection.client_config();
     if let Some(chip) = selection.rtt() {
@@ -386,6 +387,20 @@ async fn targets(selection: &Selection, wanted: &[String]) -> Result<Vec<Target>
                 "{chip} via {}",
                 escape(probe.serial.as_deref().unwrap_or(&probe.name))
             ),
+            rate: key
+                .as_deref()
+                .and_then(wire_weaver_client::clock_sync::rate_key),
+            key,
+            config,
+        }]);
+    }
+    if let Some((bus, node)) = selection.can() {
+        if !wanted.is_empty() {
+            bail!("with --can the device is that node of the bus, not DEVICE");
+        }
+        let key = selection.can_key();
+        return Ok(vec![Target {
+            name: format!("node {} on {}", node.get(), escape(bus)),
             rate: key
                 .as_deref()
                 .and_then(wire_weaver_client::clock_sync::rate_key),

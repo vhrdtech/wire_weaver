@@ -53,14 +53,15 @@ pub async fn take_exclusive(
     meta: &ClientMeta,
     purpose: &str,
 ) -> Result<Option<Exclusive>> {
-    // a hub serves USB and RTT devices, never a WebSocket address
+    // a hub serves USB, RTT and CAN devices, never a WebSocket address
     if selection.websocket().is_some() || !wire_weaver_client::hub::hub_running() {
         return Ok(None);
     }
-    let key = match selection.rtt() {
+    let key = match (selection.rtt(), selection.can_key()) {
         // the connect before found the probe already
-        Some(_) => selection.rtt_key()?,
-        None => {
+        (Some(_), _) => selection.rtt_key()?,
+        (None, Some(key)) => Some(key),
+        (None, None) => {
             let config = selection.client_config();
             let devices = wire_weaver_client::list_usb_devices()
                 .await

@@ -49,7 +49,9 @@ pub use in_flight::InFlight;
 pub use name::{AdapterName, ParseNameError};
 pub use rx_queue::RxQueue;
 pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
-pub use ww_link::can::{ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, SourceId};
+pub use ww_link::can::{
+    ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, FIRST_NODE, LAST_NODE, SourceId,
+};
 
 pub mod discovery;
 #[cfg(feature = "gs_usb")]
@@ -931,6 +933,64 @@ impl CanOpener {
         }
         Ok(bus)
     }
+}
+
+/// A way to name a CAN bus in [ClientConfig::can](crate::ClientConfig::can): what completion offers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusNameKind {
+    /// How the name starts: a [CanOpener]'s prefix, `gs_usb`, or a whole SocketCAN interface name
+    pub start: String,
+    /// Whether a bit rate follows (`@1M`): not for a SocketCAN interface, which is set up with its own
+    pub takes_bit_rate: bool,
+    /// What opens it, for people
+    pub what: &'static str,
+}
+
+/// The bus names a connection opens in this program: each registered [CanOpener]'s prefix, `gs_usb` with the
+/// `gs_usb` feature, and the SocketCAN interfaces of this PC with the `socketcan` feature (Linux).
+pub fn bus_names() -> Vec<BusNameKind> {
+    let mut names = Vec::new();
+    names.extend(
+        inventory::iter::<CanOpener>
+            .into_iter()
+            .map(|o| BusNameKind {
+                start: o.prefix.to_owned(),
+                takes_bit_rate: true,
+                what: "a registered interface",
+            }),
+    );
+    #[cfg(feature = "gs_usb")]
+    names.push(BusNameKind {
+        start: GS_USB_PREFIX.to_owned(),
+        takes_bit_rate: true,
+        what: "a gs_usb adapter",
+    });
+    #[cfg(all(feature = "socketcan", target_os = "linux"))]
+    names.extend(socketcan_interfaces().into_iter().map(|start| BusNameKind {
+        start,
+        takes_bit_rate: false,
+        what: "a SocketCAN interface",
+    }));
+    names
+}
+
+/// The network interfaces of type CAN (`ARPHRD_CAN`, 280) in `/sys/class/net`, sorted.
+#[cfg(all(feature = "socketcan", target_os = "linux"))]
+fn socketcan_interfaces() -> Vec<String> {
+    /// `ARPHRD_CAN` of `linux/if_arp.h`
+    const ARPHRD_CAN: &str = "280";
+    let Ok(dir) = std::fs::read_dir("/sys/class/net") else {
+        return vec![];
+    };
+    let mut names: Vec<String> = dir
+        .filter_map(Result::ok)
+        .filter(|e| {
+            std::fs::read_to_string(e.path().join("type")).is_ok_and(|t| t.trim() == ARPHRD_CAN)
+        })
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    names
 }
 
 /// The registered [CanOpener] of the bus `name`, if any.

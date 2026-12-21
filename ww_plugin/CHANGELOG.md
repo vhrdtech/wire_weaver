@@ -9,6 +9,7 @@
 
 ### Features
 
+- `--can BUS:NODE`, `WW_CAN` and `ww.toml` `can` select a CAN node; `Selection::can`, `can_key`, `parse_can` (TR-6).
 - `complete::SerialSource`: a command's crate registers more `-s` serial candidates with `inventory::submit!` (CLT-21).
 
 ### Documentation

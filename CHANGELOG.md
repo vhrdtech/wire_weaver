@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww` commands select a CAN node with `--can BUS:NODE`. See `ww_plugin`, `wire_weaver_cli`.
 - `ww sync` and other tunnels by key ask a program holding the device to hand it over. See `wire_weaver_client`.
 
 ## [0.15.0] - 2026-12-21

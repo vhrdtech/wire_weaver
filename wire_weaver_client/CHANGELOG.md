@@ -29,6 +29,7 @@
 
 ### Added
 
+- `can::bus_names` lists the bus names this program opens; `can::FIRST_NODE` and `LAST_NODE` re-exported (TR-6).
 - `can::RxQueue`: the bounded, cancel-safe receive queue of gs_usb, for interfaces other crates write (TR-38).
 - `can::BitRate`, the bit rate of `BusBitRates`; `gs_usb::BitRate` is the same type (TR-38).
 - `can::AdapterName`: the `PREFIX[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` bus name of gs_usb, shared with other adapters (TR-38).

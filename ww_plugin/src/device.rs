@@ -6,7 +6,8 @@
 //!
 //! `rtt` connects through a debug probe instead of USB (TOOL-20): `probe` and `probe_speed_khz` go with it, `elf` too,
 //! the USB filters (`serial`, `label`, ..) don't, and `api` is checked once connected. `websocket` connects to one
-//! WebSocket address instead of USB (CLT-85) the same way: no USB filters, `api` checked once connected.
+//! WebSocket address instead of USB (CLT-85) the same way: no USB filters, `api` checked once connected. `can` connects
+//! to one node of a CAN bus, `BUS:NODE` (TR-6), the same way again.
 
 use crate::complete;
 use anyhow::{Context, Result, bail};
@@ -26,7 +27,7 @@ pub const DEVICE_TABLE: &str = "device";
 
 /// Setting names, same for command line flags (with '-' instead of '_'), ww.toml keys and environment variables
 /// (upper case with `WW_` prefix).
-pub const KEYS: [&str; 14] = [
+pub const KEYS: [&str; 15] = [
     "serial",
     "label",
     "product",
@@ -36,6 +37,7 @@ pub const KEYS: [&str; 14] = [
     "usb_path",
     "rtt",
     "websocket",
+    "can",
     "probe",
     "elf",
     "probe_speed_khz",
@@ -97,6 +99,11 @@ pub struct DeviceArgs {
     /// Connect over WebSocket instead of USB: the device's URL, e.g. ws://127.0.0.1:8080/ww
     #[arg(long, env = "WW_WEBSOCKET", global = true, value_name = "URL", value_hint = ValueHint::Url)]
     websocket: Option<String>,
+
+    /// Connect to a node of a CAN bus instead of USB: BUS:NODE, the bus name (ww_can@1M, gs_usb@500k, can0) and the
+    /// node id 1-63, e.g. ww_can@1M:16; 'ww list --can BUS' shows the nodes of a bus
+    #[arg(long, env = "WW_CAN", global = true, value_name = "BUS:NODE", add = ArgValueCompleter::new(complete::can_nodes))]
+    can: Option<String>,
 
     /// Debug probe to use with --rtt, when there are several: its serial number or a part of it, VID:PID in hex or
     /// VID:PID:SERIAL
@@ -236,11 +243,24 @@ impl Selection {
         self.get("websocket")
     }
 
+    /// The bus and node, when the device is a node of a CAN bus.
+    pub fn can(&self) -> Option<(&str, wire_weaver_client::can::CanNodeId)> {
+        parse_can(self.get("can")?).ok()
+    }
+
+    /// The hub's name of the CAN node, `can:<bus>:<node>`.
+    pub fn can_key(&self) -> Option<String> {
+        let (bus, node) = self.can()?;
+        Some(format!("can:{bus}:{}", node.get()))
+    }
+
     /// How a failed connect names the way to see what there is: `ww list` for USB, `ww list --probes` for RTT,
-    /// nothing for a WebSocket address.
+    /// `ww list --can BUS` for a CAN bus, nothing for a WebSocket address.
     pub fn list_hint(&self) -> &'static str {
         if self.rtt().is_some() {
             ", run 'ww list --probes' to see connected debug probes"
+        } else if self.can().is_some() {
+            ", run 'ww list --can BUS' to see the nodes of the bus"
         } else if self.websocket().is_some() {
             ""
         } else {
@@ -298,13 +318,13 @@ impl Selection {
         )))
     }
 
-    /// Over RTT and WebSocket the device isn't known before connecting: checks `api` on the connected device.
+    /// Over RTT, WebSocket and CAN the device isn't known before connecting: checks `api` on the connected device.
     /// Nothing to do over USB, where the device was picked by it.
     pub fn check_connected(
         &self,
         api: &wire_weaver_client::ww_version::FullVersionOwned,
     ) -> Result<()> {
-        if self.rtt().is_none() && self.websocket().is_none() {
+        if self.rtt().is_none() && self.websocket().is_none() && self.can().is_none() {
             return Ok(());
         }
         let Some(setting) = self.settings.iter().find(|s| s.key == "api") else {
@@ -319,9 +339,10 @@ impl Selection {
         if api.crate_id != gid || !req.matches(&version) {
             bail!(
                 "the device {} serves {} {version}, not api={} ({})",
-                match self.websocket() {
-                    Some(url) => format!("at {url}"),
-                    None => "behind the probe".to_owned(),
+                match (self.websocket(), self.can()) {
+                    (Some(url), _) => format!("at {url}"),
+                    (None, Some((bus, node))) => format!("{} on {bus}", node.get()),
+                    (None, None) => "behind the probe".to_owned(),
                 },
                 api.crate_id,
                 setting.value,
@@ -358,6 +379,8 @@ impl Display for Selection {
             let keys: Vec<_> = self.unused.iter().map(|s| s.key).collect();
             let over = if self.rtt().is_some() {
                 "RTT"
+            } else if self.can().is_some() {
+                "CAN"
             } else {
                 "WebSocket"
             };
@@ -378,12 +401,12 @@ impl Source {
     }
 }
 
-/// Settings that pick a transport other than USB: a debug probe or a WebSocket address.
-const TRANSPORT_KEYS: [&str; 2] = ["rtt", "websocket"];
+/// Settings that pick a transport other than USB: a debug probe, a WebSocket address or a CAN node.
+const TRANSPORT_KEYS: [&str; 3] = ["rtt", "websocket", "can"];
 
 /// Settings used and left out. With `rtt` or `websocket`, the USB filters from a source that comes after it (ww.toml
 /// under `--rtt`) are left out, the ones from the same or a stronger one are an error: they'd select a USB device.
-/// Without `rtt`, a probe setting is an error; `rtt` and `websocket` together are one too.
+/// Without `rtt`, a probe setting is an error; two of `rtt`, `websocket` and `can` together are one too.
 fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting>)> {
     if let Some(s) = settings.iter().find(|s| PROBE_KEYS.contains(&s.key))
         && !settings.iter().any(|s| s.key == "rtt")
@@ -418,10 +441,12 @@ fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting
         } else if s.source.rank() < transport.source.rank() {
             unused.push(s.clone());
         } else {
-            let hint = if transport.key == "rtt" {
-                "connects through a debug probe: pick the probe with --probe SERIAL or VID:PID"
-            } else {
-                "connects to that address alone"
+            let hint = match transport.key {
+                "rtt" => {
+                    "connects through a debug probe: pick the probe with --probe SERIAL or VID:PID"
+                }
+                "can" => "connects to that node alone",
+                _ => "connects to that address alone",
             };
             bail!(
                 "{}={} ({}) selects a USB device, but {}={} ({}) {hint}",
@@ -451,15 +476,20 @@ fn client_config(settings: &[Setting]) -> Result<ClientConfig> {
     }
     let rtt = settings.iter().find(|s| s.key == "rtt");
     let websocket = settings.iter().find(|s| s.key == "websocket");
-    let mut config = match (rtt, websocket) {
-        (Some(_), _) => ClientConfig::new(),
-        (None, Some(s)) => {
+    let can = settings.iter().find(|s| s.key == "can");
+    let mut config = match (rtt, websocket, can) {
+        (Some(_), _, _) => ClientConfig::new(),
+        (None, Some(s), _) => {
             with_context(check_websocket_url(&s.value), s)?;
             ClientConfig::new()
                 .websocket_url(s.value.clone())
                 .no_ww_usb()
         }
-        (None, None) => ClientConfig::new().usb(),
+        (None, None, Some(s)) => {
+            let (bus, node) = with_context(parse_can(&s.value), s)?;
+            ClientConfig::new().can(bus.to_owned(), node).no_ww_usb()
+        }
+        (None, None, None) => ClientConfig::new().usb(),
     };
     for s in settings.iter().filter(|s| {
         !TRANSPORT_KEYS.contains(&s.key) && s.key != "elf" && !PROBE_KEYS.contains(&s.key)
@@ -488,6 +518,21 @@ fn client_config(settings: &[Setting]) -> Result<ClientConfig> {
         config = config.rtt_elf(elf_path(s));
     }
     Ok(config)
+}
+
+/// `BUS:NODE`: the bus name, which may hold `:` itself (`gs_usb:SERIAL@1M`), and the node id in decimal after the last
+/// one.
+pub fn parse_can(s: &str) -> Result<(&str, wire_weaver_client::can::CanNodeId)> {
+    use wire_weaver_client::can::{CanNodeId, FIRST_NODE, LAST_NODE};
+    let Some((bus, node)) = s.rsplit_once(':').filter(|(bus, _)| !bus.is_empty()) else {
+        bail!("expected BUS:NODE, e.g. ww_can@1M:16; 'ww list --can BUS' shows the nodes of a bus");
+    };
+    let node = node
+        .parse::<u8>()
+        .ok()
+        .and_then(CanNodeId::new)
+        .with_context(|| format!("the node id is {FIRST_NODE} to {LAST_NODE}, not '{node}'"))?;
+    Ok((bus, node))
 }
 
 /// A plain `ws://` URL: the client opens no `wss://`.
@@ -991,5 +1036,69 @@ mod tests {
                 .check_connected(&served("other_api", 2))
                 .is_ok()
         );
+    }
+
+    /// `--can BUS:NODE` connects to that node alone: USB filters from ww.toml are left out, the bus name keeps its own
+    /// `:`, and the node id is checked.
+    #[test]
+    fn can_config_leaves_usb_out() {
+        let settings = [
+            setting("can", "gs_usb:0035003A#1@1M:16", Source::Flag),
+            setting("serial", "0B1", file()),
+        ];
+        let (used, unused) = split_by_transport(&settings).unwrap();
+        let unused: Vec<_> = unused.iter().map(|s| s.key).collect();
+        assert_eq!(unused, ["serial"]);
+        let config = format!("{:?}", client_config(&used).unwrap());
+        assert!(
+            config.contains(r#"Can { bus: "gs_usb:0035003A#1@1M", node: CanNodeId(16) }, NoWwUsb"#),
+            "{config}"
+        );
+
+        let label = [
+            setting("can", "ww_can@1M:16", Source::Env),
+            setting("label", "bench", Source::Flag),
+        ];
+        let e = split_by_transport(&label).unwrap_err().to_string();
+        assert!(e.contains("connects to that node alone"), "{e}");
+
+        let both = [
+            setting("can", "can0:3", Source::Flag),
+            setting("websocket", "ws://127.0.0.1:8080/ww", file()),
+        ];
+        let e = split_by_transport(&both).unwrap_err().to_string();
+        assert!(e.contains("both pick how to connect"), "{e}");
+
+        for bad in ["ww_can@1M", ":16", "can0:0", "can0:64", "can0:x"] {
+            let e = format!(
+                "{:#}",
+                client_config(&[setting("can", bad, Source::Flag)]).unwrap_err()
+            );
+            assert!(e.contains(bad), "{bad}: {e}");
+        }
+        let e = format!("{:#}", parse_can("can0:64").unwrap_err());
+        assert!(e.contains("1 to 63"), "{e}");
+    }
+
+    /// Over CAN `api` is checked on the node once connected, and the error names the node.
+    #[test]
+    fn api_checked_after_connecting_over_can() {
+        use wire_weaver_client::ww_version::{FullVersionOwned, VersionOwned};
+        let settings = vec![
+            setting("api", "b135b_api@^0.2", file()),
+            setting("can", "ww_can@1M:16", Source::Flag),
+        ];
+        let selection = Selection {
+            client_config: client_config(&settings).unwrap(),
+            settings,
+            unused: vec![],
+            file: None,
+            explicit_file: None,
+        };
+        assert_eq!(selection.can_key().as_deref(), Some("can:ww_can@1M:16"));
+        let served = FullVersionOwned::new("other_api".into(), VersionOwned::new(0, 2, 0));
+        let e = selection.check_connected(&served).unwrap_err().to_string();
+        assert!(e.contains("16 on ww_can@1M serves other_api"), "{e}");
+        assert!(selection.list_hint().contains("ww list --can BUS"));
     }
 }

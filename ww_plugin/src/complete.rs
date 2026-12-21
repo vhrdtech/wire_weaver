@@ -123,6 +123,66 @@ pub fn rtt_chips(current: &std::ffi::OsStr) -> Vec<CompletionCandidate> {
         .collect()
 }
 
+/// `--can BUS:NODE`: the nodes the ww hub knows (`can:<bus>:<node>` keys) with their product and serial as help, then
+/// the ways to name a bus ([wire_weaver_client::can::bus_names]); those starting with what is typed so far.
+pub fn can_nodes(current: &std::ffi::OsStr) -> Vec<CompletionCandidate> {
+    let Some(current) = current.to_str() else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for (node, help) in hub_can_nodes() {
+        if node.starts_with(current) {
+            out.push(CompletionCandidate::new(node).help(Some(help.into())));
+        }
+    }
+    for kind in wire_weaver_client::can::bus_names() {
+        let (value, then) = match kind.takes_bit_rate {
+            true => (format!("{}@", kind.start), "add BITRATE:NODE, e.g. 1M:16"),
+            false => (format!("{}:", kind.start), "add the node id"),
+        };
+        if value.starts_with(current) {
+            let help = format!("{}: {then}", kind.what);
+            out.push(CompletionCandidate::new(value).help(Some(help.into())));
+        }
+    }
+    out
+}
+
+/// The CAN nodes the running ww hub lists, `BUS:NODE` with product and serial; empty without a hub or on any error.
+fn hub_can_nodes() -> Vec<(String, String)> {
+    if !wire_weaver_client::hub::hub_running() {
+        return vec![];
+    }
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return vec![];
+    };
+    rt.block_on(async {
+        let hub = wire_weaver_client::hub::HubClient::config(|c| c.hub_api().hub_reconnect(None))
+            .connect()
+            .await
+            .ok()?;
+        let devices = hub.registry().devices().call().await.ok()?;
+        Some(
+            devices
+                .into_iter()
+                .filter_map(|d| {
+                    let node = d.key.strip_prefix("can:")?.to_owned();
+                    let help = [d.product.as_str(), d.serial.as_str()]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    Some((node, help))
+                })
+                .collect(),
+        )
+    })
+    .unwrap_or_default()
+}
+
 pub fn labels() -> Vec<CompletionCandidate> {
     candidates(|d| vec![d.user_label.clone()])
 }

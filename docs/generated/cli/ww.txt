@@ -37,6 +37,9 @@ Device selection (flags > env variables > ww.toml):
                                      STM32G0B1RETx [env: WW_RTT]
       --websocket <URL>              Connect over WebSocket instead of USB: the device's URL, e.g.
                                      ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
+      --can <BUS:NODE>               Connect to a node of a CAN bus instead of USB: BUS:NODE, the bus name (ww_can@1M,
+                                     gs_usb@500k, can0) and the node id 1-63, e.g. ww_can@1M:16; 'ww list --can BUS'
+                                     shows the nodes of a bus [env: WW_CAN]
       --probe <SERIAL|VID:PID>       Debug probe to use with --rtt, when there are several: its serial number or a part
                                      of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
       --elf <ELF>                    Firmware ELF file: with --rtt the RTT control block address is taken from it

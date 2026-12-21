@@ -139,7 +139,7 @@ async fn a_request_runs_the_handler_it_has_on_data0() {
     assert_eq!(knee.server.asked_by, Some(Peer::Node(HOST)));
     assert_eq!(
         value(knee.get(Destination::Node, freeze(300)).await, 300),
-        []
+        [0u8; 0]
     );
     assert_eq!(knee.server.freezes, 2);
 
@@ -182,14 +182,17 @@ async fn each_member_takes_the_value_of_its_rank_and_the_step_applies_it() {
     let leg = Destination::Group(LEG);
     let values = torques(&[10, 20, 30]);
     let replies = knee.get(leg, write_each(1, group_item(0), &values)).await;
-    assert_eq!(value(replies, 1), []);
+    assert_eq!(value(replies, 1), [0u8; 0]);
     let max = resource_path([3, 0]);
     let path = ChorusTarget::GroupPath(RefVec::Slice { slice: &max });
     let values = torques(&[100, 200, 300]);
     assert!(knee.get(leg, write_each(0, path, &values)).await.is_empty());
     assert_eq!(knee.server.torque, JointTorque::new(0), "only staged");
 
-    assert_eq!(value(knee.get(Destination::All, step(9, 1)).await, 9), []);
+    assert_eq!(
+        value(knee.get(Destination::All, step(9, 1)).await, 9),
+        [0u8; 0]
+    );
     assert_eq!(knee.server.torque, JointTorque::new(20));
     assert_eq!(knee.server.max, JointTorque::new(200));
 
@@ -250,7 +253,7 @@ async fn a_request_waits_for_its_time() {
     // one after the other in time, not as they came
     let step = step(12, 1);
     let replies = knee.get(Destination::All, at(1, 3000, &step)).await;
-    assert_eq!(value(replies, 1), [], "it waits");
+    assert_eq!(value(replies, 1), [0u8; 0], "it waits");
     let write = write_each(0, group_item(0), &torque);
     let write = at(0, 2000, &write);
     assert!(knee.get(Destination::Group(LEG), write).await.is_empty());
@@ -265,7 +268,7 @@ async fn a_request_waits_for_its_time() {
     assert_eq!(knee.server.torque, JointTorque::new(0));
     // the time still runs after the source is gone
     knee.shared = SharedTime::Holdover(UnixMicros::from_raw(3000));
-    assert_eq!(value(knee.due().await, 12), []);
+    assert_eq!(value(knee.due().await, 12), [0u8; 0]);
     assert_eq!(knee.server.torque, JointTorque::new(8));
     assert_eq!(knee.node.sleep(knee.shared), None);
 }
@@ -288,7 +291,7 @@ async fn a_request_that_cannot_wait_is_refused_at_once() {
     // one that waits is refused when the time is lost, by its own seq
     assert_eq!(
         value(knee.get(Destination::All, at(6, 2000, &freeze)).await, 6),
-        []
+        [0u8; 0]
     );
     knee.shared = SharedTime::Free;
     let error = refusal(knee.due().await, 4);

@@ -23,7 +23,7 @@ use ww_can_sim::{
 use ww_chorus::discovery::{
     Event, IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery,
 };
-use ww_chorus::ww_chorus_api::{BusBitRates, UniqueId};
+use ww_chorus::ww_chorus_api::{BusBitRates, Membership, UniqueId};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanFilter, CanSink, CanSource, CanTx};
@@ -76,7 +76,7 @@ pub(crate) fn micros(at: Duration) -> u64 {
 
 /// What a joint board did, for the test to look at.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Seen {
+pub(crate) struct Seen {
     torque: i16,
     /// When the board took that torque, µs since the bus was made.
     torque_at: u64,
@@ -85,7 +85,7 @@ struct Seen {
 }
 
 /// A board of the tests: what [serve] does with it besides its requests.
-trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
+pub(crate) trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
     const TABLE: &'static Table;
 
     /// Tells the test what the board did until `now`.
@@ -145,7 +145,7 @@ fn controller(bus: &Bus, id: CanNodeId) -> SimNode {
 const STOPPING: Duration = Duration::from_millis(5);
 
 /// Serves `board` as node `id` for `N` hosts with a session, after `join` put it in its groups.
-async fn serve<const N: usize, B: Board>(
+pub(crate) async fn serve<const N: usize, B: Board>(
     bus: Bus,
     id: u8,
     join: impl FnOnce(&mut Node<8, 4, 64, 2>),
@@ -591,8 +591,8 @@ impl CanInterface for HostInterface {
 }
 
 /// A client of one joint board.
-struct Client {
-    cmd: Commander,
+pub(crate) struct Client {
+    pub(crate) cmd: Commander,
 }
 
 impl WwClient for Client {
@@ -651,13 +651,35 @@ async fn a_session_and_the_bus_reach_the_same_board() {
 /// The node info of the boards that take part in discovery.
 pub(crate) const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
 
-/// Serves a joint board that takes part in discovery, with the node id it kept, if any, for hosts that speak Chorus
-/// only.
+/// What a board tells about itself in discovery, and the node id it kept, if any.
+pub(crate) struct Identity {
+    pub(crate) unique_id: UniqueId,
+    pub(crate) kept: Option<KeptId>,
+    pub(crate) api_hash: [u8; 4],
+    pub(crate) bus_wire: WireVersion,
+    pub(crate) groups: &'static [Membership],
+}
+
+impl Identity {
+    /// A joint board in no group, built for the bus API as it is.
+    pub(crate) fn new(byte: u8, kept: Option<KeptId>) -> Self {
+        Identity {
+            unique_id: discovery_uid(byte),
+            kept,
+            api_hash: DISCOVERY_API_HASH,
+            bus_wire: chorus_bus_api::ROBOT_WIRE_VERSION,
+            groups: &[],
+        }
+    }
+}
+
+/// Serves a board that takes part in discovery, for hosts that speak Chorus only, after `join` put it in its groups.
 /// What discovery told it to do goes to `events`.
-async fn serve_discovering(
+pub(crate) async fn serve_discovering<B: Board>(
     bus: Bus,
-    unique_id: UniqueId,
-    kept: Option<KeptId>,
+    identity: Identity,
+    join: impl FnOnce(&mut Node<8, 4, 64, 2>),
+    mut board: B,
     events: Rc<RefCell<Vec<Event>>>,
 ) {
     let sim = bus.attach(NodeConfig {
@@ -673,24 +695,25 @@ async fn serve_discovering(
         chorus::joint_board::api_impl::image_facts(),
         ww_client_server::COMPACT_VERSION,
     );
-    let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
+    let mut node = Node::<8, 4, 64, 2>::new(B::TABLE);
+    join(&mut node);
     let shared = {
         let bus = bus.clone();
         move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
     };
-    let seed = u32::from(unique_id.0[0]);
+    let seed = u32::from(identity.unique_id.0[0]);
     let about = DiscoveryNodeConfig {
-        unique_id,
-        api_hash: &DISCOVERY_API_HASH,
-        bus_wire: WireVersion::new(1, 0),
+        unique_id: identity.unique_id,
+        api_hash: &identity.api_hash,
+        bus_wire: identity.bus_wire,
         firmware: Version::new(1, 2, 3),
-        groups: &[],
+        groups: identity.groups,
         max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),
         can_run_at: |_| true,
     };
-    let mut discovery = NodeDiscovery::new(about, kept, None, seed);
+    let mut discovery = NodeDiscovery::new(about, identity.kept, None, seed);
     // --8<-- [start:discovery]
     let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
     let sink =
@@ -706,7 +729,6 @@ async fn serve_discovering(
     .with_sessions::<0>()
     .with_chorus(&mut node, shared)
     .with_discovery(&mut discovery);
-    let mut board = JointBoard::new();
     loop {
         let ready = server.wait().await;
         server.handle(ready, &mut board).await;
@@ -750,8 +772,9 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                     let events = Rc::default();
                     let board = serve_discovering(
                         bus.clone(),
-                        discovery_uid(byte),
-                        None,
+                        Identity::new(byte, None),
+                        |_| {},
+                        JointBoard::new(),
                         Rc::clone(&events),
                     );
                     tokio::task::spawn_local(board);
@@ -819,8 +842,10 @@ async fn a_board_serves_from_its_fixed_id_once_nobody_else_uses_it() {
             let plug = |byte| {
                 let events: Rc<RefCell<Vec<Event>>> = Rc::default();
                 let kept = Some(KeptId::set(node(5)));
-                let uid = discovery_uid(byte);
-                let board = serve_discovering(bus.clone(), uid, kept, Rc::clone(&events));
+                let identity = Identity::new(byte, kept);
+                let board = JointBoard::new();
+                let board =
+                    serve_discovering(bus.clone(), identity, |_| {}, board, Rc::clone(&events));
                 tokio::task::spawn_local(board);
                 events
             };

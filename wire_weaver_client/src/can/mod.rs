@@ -63,6 +63,7 @@ pub use ww_link::can::{
 };
 
 mod adapters;
+pub mod bus_client;
 pub mod discovery;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;

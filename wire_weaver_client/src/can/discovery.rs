@@ -10,6 +10,7 @@
 //! Who may re-address a node: any sender on the bus, the host's [BusDiscovery::set_node_id] included. The checks a
 //! security pass looks at are listed in `docs/transport/can.md`.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -184,7 +185,7 @@ pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
     let mut events = discovery.events();
     tokio::time::sleep(window).await;
     let mut heard = Heard::default();
-    let mut infos = std::collections::BTreeMap::new();
+    let mut infos = BTreeMap::new();
     if roll_call {
         discovery.roll_call();
         let deadline = Instant::now() + ROLL_CALL_ANSWERS_WAIT;
@@ -248,6 +249,8 @@ struct State {
     roster: Roster<NODES>,
     allocator: Option<IdAllocator<NODES>>,
     switch: Option<BitRateSwitch<NODES>>,
+    /// The last info of each board, by its node id: one per node id at most
+    infos: BTreeMap<NodeId, NodeInfoOwned>,
 }
 
 struct Shared {
@@ -291,6 +294,7 @@ impl BusDiscovery {
                 },
                 allocator: (config.allocator && !config.listen_only).then(|| IdAllocator::new(own)),
                 switch: None,
+                infos: BTreeMap::new(),
             }),
             events,
             wake: Notify::new(),
@@ -310,6 +314,23 @@ impl BusDiscovery {
     pub fn roster(&self) -> Vec<Member> {
         let state = self.shared.state.lock().expect("not poisoned");
         state.roster.members().copied().collect()
+    }
+
+    /// What `node` told about itself last, `None` until it answered: discovery asks each node when it joins, unless it
+    /// only listens ([DiscoveryConfig::listen_only]). Kept while the node is offline.
+    pub fn info(&self, node: NodeId) -> Option<NodeInfoOwned> {
+        let state = self.shared.state.lock().expect("not poisoned");
+        state.infos.get(&node).cloned()
+    }
+
+    /// The bus it runs on.
+    pub fn bus(&self) -> &CanBus {
+        &self.bus
+    }
+
+    /// How long until the bus's shared time `t` ([DiscoveryConfig::clock]), zero when it passed.
+    pub(super) fn until(&self, t: UnixMicros<u64>) -> Duration {
+        self.shared.clock.until(t)
     }
 
     /// The boards that are silent now, because another one uses their fixed node id: as long as they repeat their
@@ -659,6 +680,7 @@ fn take(
         roster,
         allocator,
         switch,
+        infos,
     } = &mut *state;
     if let Some(switch) = switch
         && switch.handle(source, chorus)
@@ -679,7 +701,18 @@ fn take(
                 ChorusMessage::Value { data, .. } => data.0,
                 _ => &[],
             };
-            shared.emit(roster_event(event, data));
+            let event = roster_event(event, data);
+            match &event {
+                DiscoveryEvent::Info { node, info } => {
+                    infos.insert(*node, info.clone());
+                }
+                // maybe another board: its info is read again
+                DiscoveryEvent::Joined(node) => {
+                    infos.remove(node);
+                }
+                _ => {}
+            }
+            shared.emit(event);
         }
         None => {}
     }

@@ -4,6 +4,9 @@
 
 ### Fixes
 
+- The hub closes its CAN buses before it lets go of their adapters, so an adapter gets its settings back (CBUS-22).
+- A CAN bus stays open for its nodes, and counts as closed only once its interface is let go (CBUS-22).
+- A CAN node with a steered clock no longer keeps its bus open for the 30 min of a USB device (CBUS-22).
 - A device the hub is closing opens again without "held by another program", and stays listed (SRV-29).
 - The hub answers introspection with its own API, so `ww.hub()` in Python works on any PC (SRV-109).
 - The hub decodes a device's API on a blocking thread: its other devices go on while snapshots load (SRV-106).

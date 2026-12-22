@@ -105,6 +105,13 @@ impl Steering {
             .is_some_and(|e| e.phase == SyncPhaseOwned::Steering)
     }
 
+    /// The device `key` counts as steered, without a task.
+    #[cfg(test)]
+    pub(crate) fn steer(&mut self, key: &str) {
+        let entry = entry(key, SyncPhaseOwned::Steering);
+        self.entries.insert(key.to_owned(), entry);
+    }
+
     pub(crate) fn entries(&self) -> Vec<SyncEntryOwned> {
         self.entries.values().cloned().collect()
     }

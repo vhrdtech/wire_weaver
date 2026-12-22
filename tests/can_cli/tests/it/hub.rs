@@ -45,10 +45,15 @@ fn through_hub(scratch: &std::path::Path, runtime: &std::path::Path, args: &[&st
 
 impl Hub {
     fn start(name: &str) -> Hub {
+        Hub::start_with(name, &[])
+    }
+
+    fn start_with(name: &str, env: &[(&str, &str)]) -> Hub {
         let scratch = scratch(name);
         let runtime = std::env::temp_dir().join(format!("ww-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&runtime).expect("a runtime dir");
         let process = through_hub(&scratch, &runtime, &["hub", "serve"])
+            .envs(env.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -86,8 +91,13 @@ impl Hub {
     }
 
     /// Stops the hub: what the interface marked in its life.
-    fn stop(mut self) -> String {
+    fn stop(self) -> String {
         self.run(&["hub", "stop"]);
+        self.ended()
+    }
+
+    /// Waits for the hub's end: what the interface marked in its life.
+    fn ended(mut self) -> String {
         wait_until("the hub ends", || {
             self.process.try_wait().expect("a child").is_some()
         });
@@ -153,4 +163,25 @@ fn a_silent_node_is_not_looked_for_past_the_hub() {
     assert!(err.contains("can:loop@1M:9 through the ww hub"), "{err}");
     assert!(!err.contains("held by another"), "{err}");
     assert_eq!(hub.stop(), "opened\nclosed\n");
+}
+
+/// It exits a second after its last connection, long before it would close the unused bus.
+#[test]
+fn a_hub_that_ends_by_itself_closes_the_bus() {
+    let hub = Hub::start_with("idle-exit", &[("WW_HUB_IDLE_EXIT", "1")]);
+    hub.list();
+    assert_eq!(hub.ended(), "opened\nclosed\n");
+}
+
+/// A bus nobody uses is closed after the linger, while the hub goes on: the next program opens it again.
+#[test]
+fn a_bus_closes_after_its_last_node() {
+    let hub = Hub::start_with("linger", &[("WW_HUB_LINGER", "0")]);
+    hub.call();
+    let marks = marks(&hub.scratch);
+    wait_until("the bus closes", || {
+        std::fs::read_to_string(&marks).is_ok_and(|marks| marks == "opened\nclosed\n")
+    });
+    hub.call();
+    assert_eq!(hub.stop(), "opened\nclosed\nopened\nclosed\n");
 }

@@ -6596,6 +6596,7 @@ dependencies = [
  "futures-lite",
  "futures-util",
  "hex",
+ "inventory",
  "libc",
  "nusb",
  "semver",

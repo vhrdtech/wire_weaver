@@ -10,6 +10,8 @@ pub(crate) mod access;
 mod ids;
 mod nodes;
 mod outgoing;
+#[cfg(test)]
+mod tests;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -56,7 +58,7 @@ type Joined = (Arc<Bus>, Block, mpsc::Receiver<BusItemOwned>);
 pub(crate) struct Buses {
     /// By name. Programs join and an idle bus is taken out under this lock, so none joins a bus that closes
     open: Mutex<BTreeMap<String, Arc<Bus>>>,
-    /// Held while a bus opens: two programs that ask for it open it once
+    /// Held while a bus opens or closes: two programs that ask for it open it once, and only after its last close
     opening: tokio::sync::Mutex<()>,
 }
 
@@ -90,14 +92,21 @@ impl Buses {
         Ok(Some((bus.clone(), block, items)))
     }
 
-    /// Takes `bus` out if it had no program for `linger`.
+    /// Waits for a bus that is opening or closing; none does either until the guard is dropped.
+    pub(crate) async fn settled(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.opening.lock().await
+    }
+
+    /// Takes `bus` out if it had no program for `linger` and the hub has none of its nodes open.
     fn take_idle(&self, bus: &Arc<Bus>, linger: Duration) -> bool {
         let mut open = self.open.locked();
         let is_it = open
             .get(&bus.name)
             .is_some_and(|open| Arc::ptr_eq(open, bus));
         // a program that came and left meanwhile started a wait of its own
-        let idle_since = bus.programs.locked().idle_since;
+        let programs = bus.programs.locked();
+        let idle_since = programs.idle_since.filter(|_| programs.nodes_open == 0);
+        drop(programs);
         let is_idle = is_it && idle_since.is_some_and(|since| since.elapsed() >= linger);
         if is_idle {
             open.remove(&bus.name);
@@ -110,6 +119,8 @@ impl Buses {
 struct Bus {
     name: String,
     can: CanBus,
+    /// The hub opened the interface: it was not attached in this process before
+    is_ours: bool,
     discovery: BusDiscovery,
     programs: Mutex<Programs>,
     /// The numbers of the syncs all programs send. Held while one is sent, so numbers leave in order
@@ -135,6 +146,8 @@ struct Programs {
     time: Option<BusTime>,
     /// When the last program left, `None` while there is one
     idle_since: Option<Instant>,
+    /// Devices of the hub on its nodes ([NodeHold])
+    nodes_open: usize,
     /// The bus closed: its task ended, no program can join
     is_over: bool,
 }
@@ -252,20 +265,71 @@ fn close_later(hub: &Arc<Hub>, bus: &Arc<Bus>) {
         return;
     };
     let (hub, bus) = (Arc::downgrade(hub), Arc::downgrade(bus));
-    runtime.spawn(async move { close_idle(&hub, &bus).await });
+    runtime.spawn(async move {
+        let Some(linger) = hub.upgrade().map(|hub| hub.linger) else {
+            return;
+        };
+        tokio::time::sleep(linger).await;
+        if let (Some(hub), Some(bus)) = (hub.upgrade(), bus.upgrade()) {
+            close_idle(&hub, &bus).await;
+        }
+    });
 }
 
-async fn close_idle(hub: &Weak<Hub>, bus: &Weak<Bus>) {
-    let Some(linger) = hub.upgrade().map(|hub| hub.linger) else {
+/// Closes `bus` if nothing used it for the hub's linger. The registry tells it once the interface is let go.
+async fn close_idle(hub: &Hub, bus: &Arc<Bus>) {
+    let _closing = hub.buses.settled().await;
+    if !hub.buses.take_idle(bus, hub.linger) {
         return;
-    };
-    tokio::time::sleep(linger).await;
-    let (Some(hub), Some(bus)) = (hub.upgrade(), bus.upgrade()) else {
-        return;
-    };
-    if hub.buses.take_idle(&bus, linger) {
-        info!("ww hub: closed CAN bus {}: no program left", bus.name);
-        hub.events.send(EventOwned::Closed { key: bus.key() });
+    }
+    // a bus the process attached itself stays its own
+    if bus.is_ours
+        // spirit-level: allow(lock-held-across) held until the interface is let go, so the next open finds it free; closing an interface ends
+        && let Err(e) = bus.can.close().await
+    {
+        warn!("ww hub: closing CAN bus {}: {e}", bus.name);
+    }
+    info!("ww hub: closed CAN bus {}: no program left", bus.name);
+    hub.events.send(EventOwned::Closed { key: bus.key() });
+}
+
+/// Keeps the bus of a node the hub has open: it closes with its last node, or a linger after its last program.
+pub(crate) struct NodeHold {
+    hub: Weak<Hub>,
+    bus: Arc<Bus>,
+}
+
+impl NodeHold {
+    /// Holds the bus of the device `key`; `None` for a device that is no node of a bus programs share. Waits for a
+    /// bus that is opening or closing, so the device doesn't open the interface beside it.
+    pub(crate) async fn take(hub: &Arc<Hub>, key: &str) -> Option<NodeHold> {
+        let key = CanKey::parse(key)?;
+        let _settled = hub.buses.settled().await;
+        let bus = hub.buses.find(&key.bus)?;
+        bus.programs.locked().nodes_open += 1;
+        let hub = Arc::downgrade(hub);
+        Some(NodeHold { hub, bus })
+    }
+}
+
+impl Drop for NodeHold {
+    fn drop(&mut self) {
+        // also while the device's task unwinds: a poisoned lock must not abort the process
+        let mut programs = self
+            .bus
+            .programs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        programs.nodes_open -= 1;
+        drop(programs);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        // the wait since the last program may have passed already
+        if let Some(hub) = self.hub.upgrade() {
+            let bus = self.bus.clone();
+            runtime.spawn(async move { close_idle(&hub, &bus).await });
+        }
     }
 }
 
@@ -355,6 +419,7 @@ impl Attachment {
 
 impl Bus {
     async fn open(name: &str) -> Result<Arc<Bus>, String> {
+        let is_ours = CanBus::find(name).is_none();
         let can = CanBus::open_named(name)
             .await
             .map_err(|e| format!("{e:#}"))?;
@@ -364,6 +429,7 @@ impl Bus {
         let bus = Arc::new(Bus {
             name: name.to_owned(),
             can,
+            is_ours,
             discovery,
             programs: Mutex::new(Programs {
                 by_id: BTreeMap::new(),
@@ -371,6 +437,7 @@ impl Bus {
                 heartbeats: BTreeMap::new(),
                 time: None,
                 idle_since: Some(Instant::now()),
+                nodes_open: 0,
                 is_over: false,
             }),
             syncs: tokio::sync::Mutex::default(),

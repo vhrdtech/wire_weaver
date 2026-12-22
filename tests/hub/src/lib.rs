@@ -6,6 +6,7 @@ mod clock_sync;
 
 #[cfg(test)]
 mod tests {
+    mod can_adapter;
     mod captures;
     mod stall;
     use std::path::PathBuf;

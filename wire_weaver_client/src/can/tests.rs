@@ -20,6 +20,7 @@ mod discovery;
 mod frame_time;
 mod openers;
 mod priority;
+mod tap;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
@@ -191,7 +192,7 @@ impl Transport for To {
     async fn connect(
         &mut self,
         _: DeviceHandle,
-        tap: crate::tap::ClientTap,
+        tap: ClientTap,
         max_message_len: usize,
     ) -> Result<Opened<CanTx, CanRx>, String> {
         let handle = Box::new(NodeHandle {
@@ -337,8 +338,9 @@ async fn nodes_on_one_bus_have_an_event_loop_each() {
             assert_eq!(two.unwrap()[..20], [2; 20]);
 
             // a node has one connection at a time; the hub shares it
-            assert!(host.open(node_id(1), 64).is_err());
-            assert!(host.open(host.own(), 64).is_err());
+            let tap = ClientTap::default();
+            assert!(host.open(node_id(1), 64, tap.clone()).is_err());
+            assert!(host.open(host.own(), 64, tap).is_err());
             assert_eq!(key(host.name(), node_id(2)), "can:two:2");
         })
         .await

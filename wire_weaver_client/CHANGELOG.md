@@ -105,6 +105,7 @@
 
 ### Features
 
+- A connection to a CAN node records its frames on the link tap, each with its identifier (TR-36).
 - SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).
 - `CanBus::check_bit_rates` and `CanInterface::check_bit_rates` tell whether a switch can work, changing nothing (TR-39).
 - A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).

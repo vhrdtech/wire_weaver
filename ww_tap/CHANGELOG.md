@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Medium::Can` and `Framer::Can`: a CAN frame is recorded with its identifier, `split_can_frame` splits it (TR-36).
 - `WIRE`: the wire version of the crate's types, for producers of `ww_tape` tracks (TR-14).
 - `LinkTap`'s streams carry `#[track(points, dims(link, medium, peer))]` (API-71): recorders read their layout from the bundle.
 

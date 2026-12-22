@@ -1651,8 +1651,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
-- 📋 **TR-36 CAN on the link tap** — `ww_tap` has no CAN medium and no CAN framer, so a CAN connection records its
-  session and messages but no frames. Done means `Medium::Can` and a framer form that keeps each frame's identifier.
+- 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
+  identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't
+  know `Framer::Can` yet and has to pair the host's messages with frames that priorities reorder (TR-35). See
+  [capturing traffic](docs/advanced/tap.md#frames-on-can).
 - 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
   full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
   from the node's device info.

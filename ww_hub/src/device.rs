@@ -29,6 +29,7 @@ use ww_byte_stream::Status;
 use ww_device::ww_link::Kind;
 
 use crate::Hub;
+use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
@@ -247,6 +248,8 @@ pub(crate) async fn join(
 
 /// Opens the device and starts its task, which ends after [crate::HubConfig::linger] without tunnels.
 pub(crate) async fn open(hub: &Arc<Hub>, key: &str, slot: Slot) -> Result<DeviceHandle, Status> {
+    // a node's bus stays until its device's task holds it itself
+    let _bus = NodeHold::take(hub, key).await;
     let Some(at) = crate::bus::opened_as(hub, key).await else {
         debug!("ww hub: no board of {key} answers");
         return Err(Status::UnknownDevice);
@@ -421,6 +424,7 @@ async fn start(
         key: key.to_string(),
         hub: hub.clone(),
         device: device.clone(),
+        _bus: NodeHold::take(hub, key).await,
     };
     hub.device_opened(key);
     crate::sync::start(hub, key, device.clone(), &tx);
@@ -844,6 +848,8 @@ struct Task {
     key: String,
     hub: Arc<Hub>,
     device: Arc<Device>,
+    /// A node's bus, let go after the device is closed
+    _bus: Option<NodeHold>,
 }
 
 impl Task {

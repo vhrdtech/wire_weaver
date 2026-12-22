@@ -1150,6 +1150,10 @@ pub(crate) async fn try_connect(
     let Some((name, node)) = can_piece(c) else {
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
+    #[cfg(feature = "hub")]
+    if let Some(tunnel) = over_hub::open_node(c.hub_mode, &name, node).await? {
+        return start_tunnel(tunnel, &name, node, cmd_rx);
+    }
     let bus = find_or_open(&name).await?;
     start_node(bus, &name, node, cmd_rx)
 }
@@ -1163,6 +1167,18 @@ pub(crate) fn try_connect_blocking(
     let Some((name, node)) = can_piece(c) else {
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
+    #[cfg(feature = "hub")]
+    {
+        let runtime = tokio::runtime::Handle::current();
+        if runtime.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread {
+            let through_hub = over_hub::open_node(c.hub_mode, &name, node);
+            if let Some(tunnel) = runtime.block_on(through_hub)? {
+                return start_tunnel(tunnel, &name, node, cmd_rx);
+            }
+        } else if c.hub_mode == crate::hub::HubMode::Required {
+            bail!("connect_blocking() reaches the ww hub on a multi-thread tokio runtime only");
+        }
+    }
     let bus = match CanBus::find(&name) {
         Some(bus) => bus,
         None if opener(&name)?.is_some() => {
@@ -1178,6 +1194,27 @@ pub(crate) fn try_connect_blocking(
             .map_err(|e| UnknownBus::explain(&name, e, list_adapters_blocking()))?,
     };
     start_node(bus, &name, node, cmd_rx)
+}
+
+/// Starts the event loop of `node` on `tunnel`, the hub's connection to it.
+#[cfg(feature = "hub")]
+fn start_tunnel(
+    tunnel: Box<crate::local_socket::Tunnel>,
+    name: &str,
+    node: CanNodeId,
+    cmd_rx: &mut Option<mpsc::Receiver<Command>>,
+) -> Result<Selected, anyhow::Error> {
+    let Some(cmd_rx) = cmd_rx.take() else {
+        bail!("Internal error: cmd_rx is None");
+    };
+    let mut info = device_info(name, node);
+    info.location = format!("{} through the ww hub", info.location);
+    tokio::spawn(crate::local_socket::worker(cmd_rx));
+    Ok(Selected::Device {
+        info: Box::new(info),
+        handle: tunnel,
+        via_hub: true,
+    })
 }
 
 /// Starts the event loop of `node` on `bus`.

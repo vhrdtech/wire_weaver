@@ -472,17 +472,17 @@ impl Bound {
         let _ = std::fs::remove_file(&self.socket);
         // running saves finish, then every capture ends: files closed as written, RAM dropped
         self.hub.end_captures(self.config.saves_exit_wait).await;
-        // tunnels see their device go
-        let slots: Vec<_> = self.hub.devices.locked().values().cloned().collect();
-        for slot in slots {
-            if let Some(handle) = slot.lock().await.as_ref() {
-                let _ = handle.tx.send(device::ToDevice::Close);
-            }
-        }
-        // CAN interfaces put their controllers back before the process ends
+        // tunnels see their device go: CAN nodes, then their buses, then the rest, an adapter of a bus among them
+        let is_node = |key: &str| bus::CanKey::parse(key).is_some();
+        self.hub.close_devices(is_node).await;
+        // CAN interfaces put their controllers back before the process ends; none opens any more
+        let _settled = self.hub.buses.settled().await;
+        // spirit-level: allow(lock-held-across) held until the hub ends, so no bus opens behind the close; closing an interface ends
         if let Err(e) = wire_weaver_client::can::close_all().await {
             warn!("ww hub: closing the CAN buses failed: {e}");
         }
+        // not the nodes again: one that is opening waits for `_settled`
+        self.hub.close_devices(|key| !is_node(key)).await;
         // replies (to `handover`, `shutdown`) and `Disconnect`s still go out; hub.lock goes with `self`
         if tokio::time::timeout(EXIT_DRAIN, api_server).await.is_err() {
             warn!("ww hub: the API's clients took longer than {EXIT_DRAIN:?} to leave");
@@ -1378,12 +1378,26 @@ impl Hub {
     }
 
     /// How long the device `key` stays open after its last tunnel left: [HubConfig::linger], or
-    /// [HubConfig::sync_linger] while the hub steers its clock; `None` forever.
+    /// [HubConfig::sync_linger] while the hub steers its clock; `None` forever. A CAN node always goes after the
+    /// linger: it would keep the interface of its whole bus.
     pub(crate) fn linger_for(&self, key: &str) -> Option<Duration> {
+        if bus::CanKey::parse(key).is_some() {
+            return Some(self.linger);
+        }
         let steering = self.steering.locked();
         match steering.steering(key) {
             true => steering.linger.map(|l| l.max(self.linger)),
             false => Some(self.linger),
+        }
+    }
+
+    /// Tells the open devices whose key `picks` picks to close; one that closes already ignores it.
+    async fn close_devices(&self, picks: impl Fn(&str) -> bool) {
+        let devices = self.devices.locked().clone();
+        for (_, slot) in devices.iter().filter(|(key, _)| picks(key)) {
+            if let Some(handle) = slot.lock().await.as_ref() {
+                let _ = handle.tx.send(device::ToDevice::Close);
+            }
         }
     }
 

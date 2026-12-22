@@ -1797,9 +1797,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   [Docs](docs/api/chorus.md#asking-many-nodes-from-a-host).
 - 🧪 **CBUS-22 A bus as one hub device** — The hub opens a CAN bus once and shares it: each program gets its own answers
   by its block of request ids, and all get the events. The hub serves the allocator and gives the time. A node's key
-  is `can:<bus>:<unique id>`. `CanBus::open_shared` uses the hub when one runs, as do `ww bus` and `ww list --can`;
-  `ww_hub::bus::access` is the one place for the rights of CBUS-12. Tests: `tests/chorus` (`hub`). Missing: the first
-  check, and a run with two programs on a real bus. Left out: a bit-rate switch through the hub, a load limit per
+  is `can:<bus>:<unique id>`. `CanBus::open_shared` uses the hub when one runs, as do `ww bus`, `ww list --can` and
+  a connection to a node. A bus closes a linger after its last program, and before the hub exits.
+  `ww_hub::bus::access` is the one place for the rights of CBUS-12. Two programs shared a real bus through a `ww_can`
+  adapter. Tests: `tests/chorus` (`hub`), `tests/can_cli` (`hub`, separate processes), `tests/hub` (`can_adapter`).
+  Missing: a connection to a node through the hub on a real bus. Left out: a bit-rate switch through the hub, a load limit per
   program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
   [Docs](docs/transport/can.md#several-programs-on-one-bus).
 - ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent

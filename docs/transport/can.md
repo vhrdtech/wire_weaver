@@ -166,7 +166,9 @@ An interface that changes its controller's setup when it opens, such as `ww_can`
 
 The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in decimal: `can:can0:16`.
 
-A node has one [[connection]] at a time. Several programs share it through the hub.
+A node has one [[connection]] at a time. Several programs share it through the hub. When the user's hub runs, a
+connection to a node goes through it, and the hub opens the interface. A process that has the bus open itself uses its
+own bus. `WW_HUB=off` connects directly.
 
 ### Several programs on one bus
 
@@ -194,7 +196,9 @@ The hub divides the work like this:
   program wants that. Without such a program, the hub only listens.
 - **Load:** The messages of all programs wait in one queue, by priority. The hub does not limit a program's share.
 - **The end of a program:** When a program ends or crashes, its connection closes, and the hub frees its request ids.
-  The hub closes the interface 30 s after the last program left (`WW_HUB_LINGER`).
+  The hub closes the interface 30 s after the last program left (`WW_HUB_LINGER`), as it does a USB device. The next
+  program thus finds the bus open and its nodes known. A connection to a node counts as a program here. The hub also
+  closes its buses before it exits. To free the adapter at once, stop the hub with `ww hub stop`.
 
 When the hub restarts, a program attaches again by itself. A request that is sent in between fails at once. The bus
 closes when no hub is there for 10 s.

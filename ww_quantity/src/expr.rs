@@ -7,8 +7,8 @@
 use crate::{DynQuantity, fixed_of, is_any_quantity, parse_quantity_in, stored_number, unit_of};
 use anyhow::{Result, anyhow};
 use ww_self::expr::syn::{self, Expr, Lit};
-use ww_self::expr::{self, Hook, PrintHook};
-pub use ww_self::expr::{Call, parse_call};
+use ww_self::expr::{self, Hook};
+pub use ww_self::expr::{Call, PrintHook, parse_call};
 use ww_self::units::{Wrapper, wrapper_of};
 use ww_self::{ApiBundleOwned, FieldsValueOwned, TypeOwned, ValueOwned};
 
@@ -29,6 +29,18 @@ const QUANTITIES: Hook = &quantity;
 /// `Seq` as its plain number.
 pub fn to_expr(value: &ValueOwned, ty: &TypeOwned, bundle: &ApiBundleOwned) -> Result<String> {
     expr::to_expr_with(value, ty, bundle, PRINT_QUANTITIES)
+}
+
+/// [to_expr] with a [PrintHook] asked before the quantities.
+pub fn to_expr_with(
+    value: &ValueOwned,
+    ty: &TypeOwned,
+    bundle: &ApiBundleOwned,
+    hook: PrintHook<'_>,
+) -> Result<String> {
+    expr::to_expr_with(value, ty, bundle, &|value, ty, bundle| {
+        hook(value, ty, bundle).or_else(|| print_quantity(value, ty, bundle))
+    })
 }
 
 const PRINT_QUANTITIES: PrintHook = &print_quantity;

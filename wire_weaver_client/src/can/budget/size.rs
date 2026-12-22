@@ -433,8 +433,7 @@ mod tests {
     #[test]
     fn sized_structs_and_enums_fit_a_write_each() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/conformance_api");
-        let mut bundle =
-            wire_weaver_core::load(&path, Some("Conformance".into()), false).unwrap();
+        let mut bundle = wire_weaver_core::load(&path, Some("Conformance".into()), false).unwrap();
         ww_self::generics::prepare(&mut bundle).unwrap();
         let size = |name: &str| {
             let item = bundle.root.items.iter().find(|item| item.ident == name);

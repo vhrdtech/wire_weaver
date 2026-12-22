@@ -21,7 +21,7 @@ pub(crate) struct Pending {
     pub(crate) role: Option<String>,
     pub(crate) item: Option<String>,
     pub(crate) expected: Expected,
-    /// The type of the item's own error and the bundle it is in, for a write.
+    /// The type of the item's own error and the bundle it is in, for a read or a write.
     pub(crate) error: Option<(usize, TypeOwned)>,
 }
 

@@ -42,6 +42,8 @@ struct SimInterface {
     switches: Option<Switches>,
     /// Why this program may not switch them, as SocketCAN without `CAP_NET_ADMIN`
     denied: Option<&'static str>,
+    /// How long it takes to switch
+    switch_time: Duration,
     /// How many times [CanInterface::close] ran
     closes: Arc<AtomicU32>,
 }
@@ -55,6 +57,7 @@ impl SimInterface {
             lost: AtomicU64::new(0),
             switches: Some(Switches::default()),
             denied: None,
+            switch_time: Duration::ZERO,
             closes: Arc::default(),
         }
     }
@@ -113,6 +116,9 @@ impl CanInterface for SimInterface {
             .switches
             .as_ref()
             .expect("called only when it sets them");
+        if !self.switch_time.is_zero() {
+            tokio::time::sleep(self.switch_time).await;
+        }
         let now = tokio::time::Instant::now();
         switches.lock().expect("not poisoned").push((now, rates));
         Ok(())
@@ -694,4 +700,34 @@ async fn a_chorus_port_hears_anonymous_nodes_and_sends_to_all() {
             assert_eq!(frame.data(), [1, 2, 3]);
         })
         .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_switch_nobody_waits_for_is_known_and_goes_first() {
+    let bus = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface {
+        switch_time: Duration::from_millis(10),
+        ..SimInterface::new(bus.attach(NodeConfig::default()), false)
+    };
+    let switches = interface.switches.clone().unwrap();
+    let host = CanBus::attach("switch-dropped", interface, CanBusConfig::new()).unwrap();
+    let rates = |nominal| BusBitRates {
+        nominal: ww_si::Fixed::new(nominal),
+        data: None,
+    };
+    let (slow, slower) = (rates(250_000), rates(125_000));
+
+    let early = Duration::from_millis(1);
+    let dropped = tokio::time::timeout(early, host.set_bit_rates(slow)).await;
+    assert!(dropped.is_err(), "it takes longer");
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(host.bit_rates(), Some(slow));
+
+    let dropped = tokio::time::timeout(early, host.set_bit_rates(slower)).await;
+    assert!(dropped.is_err(), "it takes longer");
+    host.set_bit_rates(slow).await.unwrap();
+    assert_eq!(host.bit_rates(), Some(slow));
+    let switches = switches.lock().unwrap();
+    let order: Vec<_> = switches.iter().map(|(_at, rates)| *rates).collect();
+    assert_eq!(order, [slow, slower, slow]);
 }

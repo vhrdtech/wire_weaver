@@ -616,7 +616,8 @@ fn start(name: &str, at: At, attached: Attached) -> CanBus {
         // has no reader: what this program sends goes to `hub`
         to_bus: TxQueue::new().0,
         control: link.clone(),
-        rates: Mutex::new(bit_rates),
+        rates: Arc::new(Mutex::new(bit_rates)),
+        switching: Arc::default(),
         tasks: vec![task.abort_handle()],
         closed: AtomicBool::new(false),
         hub: Some(link),

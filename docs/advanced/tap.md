@@ -76,7 +76,8 @@ identifier.
 A bus carries the frames of many nodes. The tap of a connection gets only these:
 
 - **Sent.** The frames of this connection's messages, in the order they go to the interface. A message with a higher
-  priority can overtake another one, so this order can differ from the order of the messages.
+  priority can overtake another one, so this order can differ from the order of the messages. The host's own Chorus
+  messages (`ChorusPort`) are not recorded, because they belong to no connection.
 - **Received.** The frames of the connected node that the host takes in. These include its Chorus messages, which have
   no message record because they belong to no connection. Repeated frames are not recorded; `CanBus::stats` counts
   them.

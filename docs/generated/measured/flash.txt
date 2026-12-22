@@ -1,79 +1,79 @@
 
 thumbv6m-none-eabi, fw-z, sync: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                13958 B
-  8 resources, two of each kind                    17194 B  (+3236 B, 404 B per resource)
-  one more call, no arguments or output               57 B
-  one more call, an argument and an output            20 B
-  one more property, read and write                  152 B
-  one more stream                                    118 B
-  one more call, argument and output types of its own      88 B
-  one more property of MaxLen<&str, N>, a different N each (SW-72)     230 B
-  one more trait reached by a global path, introspection off (SRV-53)      58 B
-  mean of the four kinds of shared types              86 B
-  8 resources and 4 observed properties            30310 B
-  +batched, takes samples                          50370 B  (+20060 B)
-  +batched, observe_samples = false (SRV-56)       30378 B  (+68 B)
-  one keyed! on an array (SRV-62)                    484 B
+  floor, one method                                13946 B
+  8 resources, two of each kind                    17190 B  (+3244 B, 405 B per resource)
+  one more call, no arguments or output               56 B
+  one more call, an argument and an output            18 B
+  one more property, read and write                  144 B
+  one more stream                                    112 B
+  one more call, argument and output types of its own      85 B
+  one more property of MaxLen<&str, N>, a different N each (SW-72)     220 B
+  one more trait reached by a global path, introspection off (SRV-53)     116 B
+  mean of the four kinds of shared types              82 B
+  8 resources and 4 observed properties            30238 B
+  +batched, takes samples                          50238 B  (+20000 B)
+  +batched, observe_samples = false (SRV-56)       30310 B  (+72 B)
+  one keyed! on an array (SRV-62)                    480 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
   core::fmt Debug of shrink_wrap::Error (SW-69): not linked
   global trait paths by name (SRV-53), introspection off: not linked
 
 thumbv6m-none-eabi, fw-z, use_async: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                16442 B
-  8 resources, two of each kind                    19974 B  (+3532 B, 441 B per resource)
-  one more call, no arguments or output               58 B
-  one more call, an argument and an output           -47 B
-  one more property, read and write                  228 B
-  one more stream                                     66 B
-  one more call, argument and output types of its own      36 B
-  one more property of MaxLen<&str, N>, a different N each (SW-72)     310 B
-  one more trait reached by a global path, introspection off (SRV-53)      12 B
-  mean of the four kinds of shared types              76 B
-  8 resources and 4 observed properties            33346 B
-  +batched, takes samples                          53342 B  (+19996 B)
-  +batched, observe_samples = false (SRV-56)       33410 B  (+64 B)
-  one keyed! on an array (SRV-62)                    596 B
+  floor, one method                                16278 B
+  8 resources, two of each kind                    19578 B  (+3300 B, 412 B per resource)
+  one more call, no arguments or output               59 B
+  one more call, an argument and an output           -22 B
+  one more property, read and write                  196 B
+  one more stream                                     90 B
+  one more call, argument and output types of its own      56 B
+  one more property of MaxLen<&str, N>, a different N each (SW-72)     313 B
+  one more trait reached by a global path, introspection off (SRV-53)      18 B
+  mean of the four kinds of shared types              81 B
+  8 resources and 4 observed properties            33130 B
+  +batched, takes samples                          53318 B  (+20188 B)
+  +batched, observe_samples = false (SRV-56)       33202 B  (+72 B)
+  one keyed! on an array (SRV-62)                    720 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
   core::fmt Debug of shrink_wrap::Error (SW-69): not linked
   global trait paths by name (SRV-53), introspection off: not linked
 
 thumbv6m-none-eabi, fw-3, sync: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                18582 B
-  8 resources, two of each kind                    22922 B  (+4340 B, 542 B per resource)
-  one more call, no arguments or output               82 B
-  one more call, an argument and an output            -6 B
-  one more property, read and write                  273 B
-  one more stream                                    175 B
+  floor, one method                                18550 B
+  8 resources, two of each kind                    22950 B  (+4400 B, 550 B per resource)
+  one more call, no arguments or output               84 B
+  one more call, an argument and an output            -4 B
+  one more property, read and write                  276 B
+  one more stream                                    180 B
   one more call, argument and output types of its own     182 B
-  one more property of MaxLen<&str, N>, a different N each (SW-72)     323 B
-  one more trait reached by a global path, introspection off (SRV-53)     125 B
-  mean of the four kinds of shared types             131 B
-  8 resources and 4 observed properties            41498 B
-  +batched, takes samples                          76494 B  (+34996 B)
-  +batched, observe_samples = false (SRV-56)       41430 B  (-68 B)
-  one keyed! on an array (SRV-62)                    744 B
+  one more property of MaxLen<&str, N>, a different N each (SW-72)     306 B
+  one more trait reached by a global path, introspection off (SRV-53)     124 B
+  mean of the four kinds of shared types             134 B
+  8 resources and 4 observed properties            41562 B
+  +batched, takes samples                          76586 B  (+35024 B)
+  +batched, observe_samples = false (SRV-56)       41558 B  (-4 B)
+  one keyed! on an array (SRV-62)                    764 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
   core::fmt Debug of shrink_wrap::Error (SW-69): not linked
   global trait paths by name (SRV-53), introspection off: not linked
 
 thumbv6m-none-eabi, fw-3, use_async: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                21234 B
-  8 resources, two of each kind                    25786 B  (+4552 B, 569 B per resource)
+  floor, one method                                21134 B
+  8 resources, two of each kind                    25642 B  (+4508 B, 563 B per resource)
   one more call, no arguments or output               52 B
-  one more call, an argument and an output           -77 B
-  one more property, read and write                  326 B
-  one more stream                                     30 B
-  one more call, argument and output types of its own     -16 B
-  one more property of MaxLen<&str, N>, a different N each (SW-72)     421 B
-  one more trait reached by a global path, introspection off (SRV-53)      -3 B
-  mean of the four kinds of shared types              82 B
-  8 resources and 4 observed properties            46218 B
-  +batched, takes samples                          81470 B  (+35252 B)
-  +batched, observe_samples = false (SRV-56)       46394 B  (+176 B)
-  one keyed! on an array (SRV-62)                    832 B
+  one more call, an argument and an output           -68 B
+  one more property, read and write                  337 B
+  one more stream                                     46 B
+  one more call, argument and output types of its own       5 B
+  one more property of MaxLen<&str, N>, a different N each (SW-72)     431 B
+  one more trait reached by a global path, introspection off (SRV-53)       6 B
+  mean of the four kinds of shared types              92 B
+  8 resources and 4 observed properties            46126 B
+  +batched, takes samples                          81270 B  (+35144 B)
+  +batched, observe_samples = false (SRV-56)       46290 B  (+164 B)
+  one keyed! on an array (SRV-62)                    632 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
   core::fmt Debug of shrink_wrap::Error (SW-69): not linked

@@ -858,6 +858,8 @@ impl Task {
         let mut idle_since = Some(Instant::now());
         // the slot no longer names this task
         let mut released = false;
+        // the registry knows that the device is closed
+        let mut told = false;
         let mut keep = false;
         // lent out (SRV-32): who waits for the device to be closed
         let mut lend = None;
@@ -932,16 +934,16 @@ impl Task {
                     if !rx.is_empty() {
                         continue;
                     }
-                    *guard = None;
                     rx.close();
                     released = true;
-                    drop(guard);
                     debug!("ww hub: closing {} after {linger:?} without clients", self.key);
-                    let _ = self
-                        .device
-                        .cmd
-                        .send(Command::disconnect_and_exit(wire_weaver::DisconnectReason::RequestByUser).0)
-                        .await;
+                    // the slot is free once the device is: an open before that meets the hub's own hold on it
+                    // spirit-level: allow(lock-held-across) held until the device is closed, so the next open finds it free; the wait has a limit
+                    self.let_go().await;
+                    // told while the slot is taken: after it, this would strike out the next open
+                    self.hub.device_closed(&self.key);
+                    told = true;
+                    *guard = None;
                     break;
                 }
             }
@@ -995,7 +997,9 @@ impl Task {
             let _ = done.send(claims::Lend { reopen: true, keep });
             return;
         }
-        self.hub.device_closed(&self.key);
+        if !told {
+            self.hub.device_closed(&self.key);
+        }
     }
 
     /// Routes the answers the event loop received before it gave the link (CLT-98), so the program reads them before
@@ -1055,7 +1059,7 @@ impl Task {
             .map_err(|e| format!("the device's event loop is gone: {e}"))?
     }
 
-    /// Ends the device's event loop and waits until it let the device go, for another program to open it.
+    /// Ends the device's event loop and waits until it let the device go, for the next one to open it.
     async fn let_go(&self) {
         let (cmd, closed) =
             Command::disconnect_and_exit(wire_weaver::DisconnectReason::RequestByUser);
@@ -1065,7 +1069,7 @@ impl Task {
                 .is_err()
         {
             warn!(
-                "ww hub: {} not closed within {LEND_CLOSE_TIMEOUT:?} for its lend",
+                "ww hub: {} not closed within {LEND_CLOSE_TIMEOUT:?}",
                 self.key
             );
         }

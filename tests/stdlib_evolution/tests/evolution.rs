@@ -15,7 +15,10 @@ use std::path::{Path, PathBuf};
 use wire_weaver_evolution::Check;
 use ww_snapshots::Resolver;
 use ww_snapshots::ww_self::definition_cache::{self, Kind};
-use ww_snapshots::ww_self::signature::{Signatures, trait_signatures, type_signatures};
+use ww_snapshots::ww_self::left_out::LeftOutOwned;
+use ww_snapshots::ww_self::signature::{
+    Signatures, signatures_of, trait_signatures, type_signatures,
+};
 use ww_snapshots::ww_self::{ApiBundleOwned, ApiLevelLocationOwned, TypeLocationOwned, TypeOwned};
 use ww_snapshots::ww_version::{FullVersionOwned, VersionOwned};
 
@@ -295,13 +298,12 @@ fn bytes(bundle: &ApiBundleOwned) -> Vec<u8> {
     ww_snapshots::ww_self::snapshot::encode(bundle).unwrap()
 }
 
-/// The bundle, kind, name and signature (with docs) of the superseded definition file at `path`, from its bytes.
+/// The bundle, kind, name and signature (with docs) of the superseded definition file at `path`, from its bytes, with
+/// what the record beside it puts back (EVO-111).
 fn parse_superseded(path: &Path) -> (ApiBundleOwned, Kind, String, Vec<u8>) {
     let file_name = path.file_name().unwrap().to_str().unwrap();
     let bytes = std::fs::read(path).unwrap();
-    let signature = ww_snapshots::ww_self::signature::signatures_of(&bytes)
-        .unwrap()
-        .with_docs;
+    let signature = signatures_of(&bytes).unwrap().with_docs;
     let kind = match file_name.contains("-trait-") {
         true => Kind::Trait,
         false => Kind::Type,
@@ -311,7 +313,13 @@ fn parse_superseded(path: &Path) -> (ApiBundleOwned, Kind, String, Vec<u8>) {
         .and_then(|(rest, _)| rest.split_once(&format!("-{}-", kind.name())))
         .map(|(_, name)| name.replace('.', "::"))
         .unwrap();
-    let bundle = definition_cache::decode(kind, &name, &signature, &bytes).unwrap();
+    let mut bundle = definition_cache::decode(kind, &name, &signature, &bytes).unwrap();
+    if let Ok(record) = std::fs::read(definition_cache::left_out_path(path)) {
+        let shape = signatures_of(&bytes).unwrap().shape;
+        LeftOutOwned::from_bytes(&record)
+            .and_then(|left_out| left_out.restore(&mut bundle, &shape))
+            .unwrap_or_else(|e| panic!("{file_name}: {e:#}"));
+    }
     (bundle, kind, name, signature)
 }
 

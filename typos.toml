@@ -17,6 +17,8 @@ UPER = "UPER"
 OER = "OER"
 
 [default.extend-words]
+# catch-alls (an enum's catch-all variant, EVO-10)
+alls = "alls"
 # msghdr's length of its control buffer (recvmsg(2)), in comments
 controllen = "controllen"
 ## Project-specific acronyms and abbreviations

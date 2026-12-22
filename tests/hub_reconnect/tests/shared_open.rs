@@ -8,12 +8,15 @@ use std::path::PathBuf;
 use hub_reconnect::client::Client;
 use wire_weaver_client::hub::{HubClient, HubMode};
 use wire_weaver_client::{ClientKind, ClientMeta};
+use ww_hub_api::EventOwned;
 
 const HUB_DEV: &str = env!("CARGO_BIN_EXE_hub_dev");
 /// Clients opening the device at once in each round.
 const CLIENTS_MAX: usize = 4;
 /// Rounds of opening and leaving: each round's opens meet the close of the round before.
 const ROUNDS_MAX: u32 = 20;
+/// Rounds of opening directly after the hub closed the device.
+const DIRECT_ROUNDS_MAX: u32 = 20;
 
 /// A fresh runtime dir, in a child process with the environment the client finds the hub by
 /// ([`hub_reconnect::in_child_with_env`]); `None` in the test's own process once the child passed.
@@ -83,6 +86,67 @@ async fn programs_opening_one_device_at_once_share_it() {
         }
         // all leave: the hub closes the device while the next round opens it
         drop(clients);
+    }
+
+    stop_hub().await;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The hub tells its registry that a device is closed once it let the device go: a program that waited for that opens
+/// it directly, and the hub's next open meets no hold of its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_device_told_closed_is_free() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let Some(dir) = setup("a_device_told_closed_is_free", "closed") else {
+        return;
+    };
+    let socket = dir.join("dev.sock");
+    let (_device, _seen) = hub_reconnect::start_device_usb_sim(&socket);
+    let path = socket.display().to_string();
+    let open = async |mode| {
+        Client::config(|c| {
+            c.usb_sim_path(path.clone())
+                .resolver(tests_common::resolver())
+                .hub(mode)
+                .client_meta(ClientMeta::new().kind(ClientKind::Test).program("opener"))
+        })
+        .connect()
+        .await
+    };
+    // starts the hub, and keeps the device open until the registry is watched
+    let first = open(HubMode::Required).await.expect("the hub starts");
+    let watcher = HubClient::config(|c| c.hub_api().hub_reconnect(None))
+        .connect()
+        .await
+        .expect("the hub API");
+    let mut events = watcher
+        .registry()
+        .events()
+        .call()
+        .await
+        .expect("the registry's events");
+    let mut first = Some(first);
+
+    for round in 0..DIRECT_ROUNDS_MAX {
+        let through_hub = match first.take() {
+            Some(first) => first,
+            None => open(HubMode::Required)
+                .await
+                .unwrap_or_else(|e| panic!("round {round}, through the hub: {e:#}")),
+        };
+        drop(through_hub);
+        while !matches!(
+            events.recv().await.expect("the registry's events go on"),
+            EventOwned::Closed { .. }
+        ) {}
+        let direct = open(HubMode::Direct)
+            .await
+            .unwrap_or_else(|e| panic!("round {round}, directly: {e:#}"));
+        assert_eq!(
+            direct.add(round, 1).call().await.expect("a call"),
+            round + 1
+        );
+        direct.disconnect().asynch().await.expect("a clean close");
     }
 
     stop_hub().await;

@@ -38,7 +38,9 @@ A [[resource]] fails the check only when the host finds no definition with that 
 both signatures, the likely cause and the fix. Either rebuild and reflash both sides from one revision, or build the
 device's firmware once on the host's machine. Its definitions then get into the cache.
 
-Entries are a few hundred bytes each, and nothing changes them once written. Deleting the directory loses only the
+Entries are a few hundred bytes each, and nothing changes them once written. An entry's bytes leave out what its
+signature leaves out, an enum's catch-all for example. A `.leftout` file beside the entry [records
+it](checker_dependency_changes.md#what-the-bytes-leave-out-evo-111). Deleting the directory loses only the
 ability to talk to such devices.
 
 ## Superseded definitions in snapshots

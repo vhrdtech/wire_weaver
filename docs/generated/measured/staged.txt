@@ -1,46 +1,46 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
-  one more property, read and write                  151 B
-  one more staged property, read and write           389 B
-  eight staged ones over eight plain ones           1448 B
-  the queue, with_timed                             3736 B
+  one more property, read and write                  143 B
+  one more staged property, read and write           438 B
+  eight staged ones over eight plain ones           1440 B
+  the queue, with_timed                             3992 B
   static memory, AtQueue                             392 B
   static memory, StagedState                          80 B
   through the link:                               instr.   stack
-  write, not staged                                 8063    1632 B
-  write, staged                                     8055    1632 B
-  commit of one property                            8196    1584 B
-  commit, nothing staged                            7859    1584 B
-  commit of four properties                         8670    1584 B
-  commit at a time, arrives                         6274    1220 B
-  poll_timed, not due yet                            718     436 B
-  commit at a time, runs                            7104    1560 B
-  poll_timed, nothing waits                          283     372 B
+  write, not staged                                 8133    1720 B
+  write, staged                                     8128    1720 B
+  commit of one property                            8263    1672 B
+  commit, nothing staged                            7932    1672 B
+  commit of four properties                         8734    1672 B
+  commit at a time, arrives                         6336    1308 B
+  poll_timed, not due yet                            708     380 B
+  commit at a time, runs                            7078    1528 B
+  poll_timed, nothing waits                          271     316 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
-  one more property, read and write                  227 B
-  one more staged property, read and write           471 B
-  eight staged ones over eight plain ones           1784 B
+  one more property, read and write                  196 B
+  one more staged property, read and write           479 B
+  eight staged ones over eight plain ones           1428 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
-  one more property, read and write                  273 B
-  one more staged property, read and write           602 B
-  eight staged ones over eight plain ones           2928 B
-  the queue, with_timed                             4000 B
+  one more property, read and write                  276 B
+  one more staged property, read and write           605 B
+  eight staged ones over eight plain ones           2932 B
+  the queue, with_timed                             6488 B
   static memory, AtQueue                             392 B
   static memory, StagedState                          80 B
   through the link:                               instr.   stack
-  write, not staged                                 4754    1504 B
-  write, staged                                     4728    1504 B
-  commit of one property                            4843    1492 B
-  commit, nothing staged                            4603    1492 B
-  commit of four properties                         5244    1492 B
-  commit at a time, arrives                         4177    1092 B
-  poll_timed, not due yet                            387     544 B
-  commit at a time, runs                            4213    1492 B
-  poll_timed, nothing waits                          199     544 B
+  write, not staged                                 4765    1688 B
+  write, staged                                     4741    1688 B
+  commit of one property                            4850    1676 B
+  commit, nothing staged                            4601    1676 B
+  commit of four properties                         5251    1676 B
+  commit at a time, arrives                         4163    1248 B
+  poll_timed, not due yet                            361     568 B
+  commit at a time, runs                            4227    1604 B
+  poll_timed, nothing waits                          180     568 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
-  one more property, read and write                  325 B
-  one more staged property, read and write           677 B
-  eight staged ones over eight plain ones           3132 B
+  one more property, read and write                  337 B
+  one more staged property, read and write           695 B
+  eight staged ones over eight plain ones           3056 B

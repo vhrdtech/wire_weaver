@@ -17,7 +17,7 @@ use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Fault, Node as SimNod
 use ww_chorus::Node;
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
 use ww_chorus::time::{BusClock, NodeTime, PERIOD, SlewClock, Steer, TimeSource};
-use ww_chorus::ww_chorus_api::{BusBitRates, NodeId};
+use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanSink, CanSource};
 use ww_device::{Clock, FramedTx, Server, blocking};
@@ -43,7 +43,7 @@ struct Shared {
 impl Shared {
     fn now(&self) -> SharedTime {
         let local = DeviceMicros::from_raw(self.crystal.now().as_micros());
-        match self.shared_at(local) {
+        match self.slewed.get().shared_at(local) {
             Some(shared) => SharedTime::Locked(shared),
             None => SharedTime::Free,
         }
@@ -60,12 +60,12 @@ impl Shared {
 
 // --8<-- [start:clock]
 impl BusClock for Shared {
-    fn source(&self) -> Option<TimeSource> {
-        self.slewed.get().source()
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        self.slewed.get().source(now)
     }
 
-    fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        self.slewed.get().shared_at(local)
+    fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        self.slewed.get().line_at(local)
     }
 
     fn steer(&mut self, steer: Steer) {
@@ -398,6 +398,7 @@ async fn a_board_with_the_time_serves_a_bus_without_a_host() {
             shared: UnixMicros::from_raw(EPOCH + micros(bus.now())),
             rate: Ppb::new(30_001),
             error: Micros::new(1),
+            quality: TimeQuality::LINE,
         };
         let mut clock = SlewClock::new();
         assert!(clock.steer_from(TimeSource::Line, line));

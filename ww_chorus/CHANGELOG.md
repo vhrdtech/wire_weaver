@@ -16,6 +16,10 @@
 
 ### Fixes
 
+- A time master of a minute waits `HOLD` again also after a takeover from a silent master (STD-51).
+- A master whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).
+- A PC that comes back steers the bus again through a node that followed it: `Steer::quality` (STD-51).
+- A node learns its rate again when the one it knows fits no pair of syncs (STD-51).
 - The slot size of a fixed type with padding inside is exact, by the new shrink_wrap (P2401#22dec-2059).
 - `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
 - `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
@@ -25,6 +29,7 @@
 
 - `bulk`: the messages of a transfer to many nodes, and `BulkReceiver`, a node's part, sans-IO (CBUS-7).
 - The boards choose the bus's time master: `Mastership`, takeover within `TAKEOVER`, no flapping (STD-51).
+- `BusClock::line_at`: a time master sends the line its clock slews to, not the slew (STD-51).
 - `time::SlewClock`: a `BusClock` that slews to a new master's time without a jump (STD-51).
 - `Roster` can stop reading node infos, takes those read elsewhere and gets other request ids at run time (CBUS-22).
 - `time::NodeTime`: a node follows the bus's time master, or is it; `TimeMaster` alone for a host, `BusClock` for the firmware's clock (CBUS-5).

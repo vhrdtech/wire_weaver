@@ -1,16 +1,18 @@
 //! A CAN bus that several programs share through the ww hub (CBUS-22), with boards on the simulated bus.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use chorus::joint_board::JointBoard;
 use chorus_bus_api::Angle;
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 use tokio::task::{JoinHandle, LocalSet};
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver_client::ClientConfig;
 use wire_weaver_client::can::bus_client::NodeResult;
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent, Role};
@@ -18,12 +20,16 @@ use wire_weaver_client::can::{ALL, CanBus, CanBusConfig, ChorusPort};
 use wire_weaver_client::hub::HubClient;
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
 use ww_chorus::discovery::{Event, KeptId};
-use ww_chorus::ww_chorus_api::NodeId;
+use ww_chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, NodeId, UidHash, Uptime};
 use ww_chorus::{ChorusMessage, SyncPointIndex, SyncSeq};
+use ww_client_server::ResourceIndex;
 use ww_hub::HubConfig;
 use ww_hub_api::{BusEntryOwned, BusNodeEntryOwned};
 
-use crate::bus::{HostInterface, Identity, Served, Switches, discovery_uid, plug_discovering};
+use crate::bus::{
+    Host, HostInterface, Identity, Served, Switches, discovery_uid, plug_discovering,
+};
+use crate::message::IMU;
 use crate::robot::RobotBus;
 
 type Events = Rc<RefCell<Vec<Event>>>;
@@ -90,6 +96,35 @@ impl Lab {
         let seen = Rc::clone(&events);
         let task = plug_discovering(Served::Async, &self.bus, identity, |_| {}, board, seen);
         Plugged { events, task }
+    }
+
+    /// Plugs in an IMU as `node`: a heartbeat each second, and a publication each 20 ms unless it hangs.
+    fn plug_imu(&self, node: u8, hangs: Rc<Cell<bool>>) {
+        let (bus, mut imu) = (self.bus.clone(), Host::new(&self.bus, node));
+        tokio::task::spawn_local(async move {
+            for tick in 0_u32.. {
+                if tick.is_multiple_of(50) {
+                    let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
+                        fixed: true,
+                        uptime: Uptime::new(U23::new(tick / 50).unwrap()),
+                        health: Health::Nominal,
+                        mode: Mode::Operational,
+                        uid_hash: UidHash(u16::from(node)),
+                        api_hash: ApiHashBits(0),
+                    });
+                    imu.send(ALL, heartbeat).await;
+                }
+                if !hangs.get() {
+                    let publication = ChorusMessage::Publish {
+                        trait_gid: IMU,
+                        item: ResourceIndex::new(UNib32(0)),
+                        data: TailBytes(&[1, 2]),
+                    };
+                    imu.send(ALL, publication).await;
+                }
+                bus.sleep(Duration::from_millis(20)).await;
+            }
+        });
     }
 
     /// Where the clients of the hub connect.
@@ -281,6 +316,44 @@ async fn a_program_goes_on_through_the_next_hub() {
         lab.sleep(Duration::from_secs(15)).await;
         let why = program.can.closed().expect("it gave up");
         assert!(why.contains("hub"), "{why}");
+    };
+    LocalSet::new().run_until(test).await;
+}
+
+/// The nodes `events` tells to have missed a publication.
+fn missed(events: &mut broadcast::Receiver<DiscoveryEvent>) -> Vec<NodeId> {
+    let mut missed = vec![];
+    while let Ok(event) = events.try_recv() {
+        if let DiscoveryEvent::PublishMissed(miss) = event {
+            missed.push(miss.node);
+        }
+    }
+    missed
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hub_that_is_away_is_no_missed_publication() {
+    let test = async {
+        let lab = Lab::new("hub away liveliness");
+        let hangs = Rc::new(Cell::new(false));
+        lab.plug_imu(6, Rc::clone(&hangs));
+        let hub = lab.hub().await;
+        let program = lab.program(DiscoveryConfig::new()).await;
+        let mut events = program.discovery().events();
+        lab.sleep(Duration::from_secs(3)).await;
+        assert_eq!(missed(&mut events), []);
+
+        hub.stop().await;
+        lab.sleep(Duration::from_secs(1)).await;
+        assert_eq!(missed(&mut events), [], "nobody can hear the node");
+        let _hub = lab.hub().await;
+        lab.sleep(Duration::from_secs(3)).await;
+        assert_eq!(missed(&mut events), []);
+
+        // the next hub's messages are watched as before
+        hangs.set(true);
+        lab.sleep(Duration::from_secs(1)).await;
+        assert_eq!(missed(&mut events), [node(6)]);
     };
     LocalSet::new().run_until(test).await;
 }

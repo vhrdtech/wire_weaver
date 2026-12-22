@@ -1688,9 +1688,7 @@ impl SendTicket {
     ///
     /// The bus closed before that.
     pub async fn sent(self) -> Result<Instant, String> {
-        self.sent
-            .await
-            .map_err(|_| self.bus.shared.routes.closed())
+        self.sent.await.map_err(|_| self.bus.shared.routes.closed())
     }
 }
 

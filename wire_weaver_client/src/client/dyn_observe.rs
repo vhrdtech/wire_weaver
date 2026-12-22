@@ -23,14 +23,17 @@ use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
 use wire_weaver::shrink_wrap::{
     BufReader, DeserializeShrinkWrapOwned, ElementSize, Error as SWError,
 };
-use ww_self::{ApiBundleOwned, TypeOwned, ValueOwned};
+use ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, Batching, Multiplicity, PropertyAccess,
+    TypeOwned, ValueOwned,
+};
 
 /// Raw bytes of a level's `PropertyUpdate`, kept undecoded until [LevelSchema::decode] runs against the level's
 /// introspection (TOOL-11): what plugs into [crate::Commander::prepare_observe] in place of a generated
 /// `<Trait>Update`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DynUpdate {
-    data: Vec<u8>,
+    pub(crate) data: Vec<u8>,
 }
 
 impl DeserializeShrinkWrapOwned for DynUpdate {
@@ -129,20 +132,47 @@ const BATCHED_ONE: u8 = 0;
 const BATCHED_SAMPLES: u8 = 1;
 
 impl LevelSchema {
-    pub(crate) fn new(
-        bundle: Arc<ApiBundleOwned>,
-        props: Vec<(u32, String, TypeOwned)>,
-        batched: Vec<Option<BatchedSlot>>,
-    ) -> Self {
-        debug_assert_eq!(props.len(), batched.len());
-        LevelSchema {
+    /// The observable properties of `level`, a trait level of `bundle`.
+    pub(crate) fn of(bundle: Arc<ApiBundleOwned>, level: &ApiLevelOwned) -> Result<Self, Error> {
+        let props_iter = level
+            .items
+            .iter()
+            .filter(|item| matches!(item.multiplicity, Multiplicity::Flat))
+            .filter_map(|item| match &item.kind {
+                ApiItemKindOwned::Property {
+                    ty,
+                    access:
+                        PropertyAccess::ReadOnly { observe: true }
+                        | PropertyAccess::ReadWrite { observe: true },
+                    batched,
+                    ..
+                } => Some((item, ty, *batched)),
+                _ => None,
+            });
+        let mut props = vec![];
+        let mut batched_slots = vec![];
+        for (item, ty, batched) in props_iter {
+            let slot = match batched {
+                None => None,
+                Some(Batching::SharedClock) => Some(BatchedSlot::new(ty)),
+                Some(other) => {
+                    return Err(Error::User(format!(
+                        "+batched property {}: batching {other:?} this client doesn't know for properties",
+                        item.ident
+                    )));
+                }
+            };
+            props.push((item.id.0, item.ident.clone(), ty.clone()));
+            batched_slots.push(slot);
+        }
+        Ok(LevelSchema {
             bundle,
             props,
-            batched,
-        }
+            batched: batched_slots,
+        })
     }
 
-    /// The level's observable properties, by resource index, as given to [LevelSchema::new].
+    /// The level's observable properties, by resource index.
     pub(crate) fn props(&self) -> &[(u32, String, TypeOwned)] {
         &self.props
     }
@@ -257,6 +287,33 @@ impl LevelSchema {
         }
     }
 
+    /// The values one `PropertyUpdate` carries of the properties `wanted` names, in schema order: each with its
+    /// resource index, its time and its bytes, a `+batched` property's samples one by one, oldest first. The bytes are
+    /// a read's.
+    pub(crate) fn value_bytes(
+        &self,
+        data: &[u8],
+        sample_times: Option<&[Second]>,
+        t: Option<Second>,
+        wanted: impl Fn(u32) -> bool,
+    ) -> anyhow::Result<Vec<ValueBytes>> {
+        let mut out = vec![];
+        for Slot { k, slot, .. } in self.decode_slots(data)? {
+            let (index, name, ty) = &self.props[k];
+            if !wanted(*index) {
+                continue;
+            }
+            for (value, t) in timed(name, slot, sample_times.unwrap_or_default(), t)? {
+                out.push(ValueBytes {
+                    index: *index,
+                    t,
+                    value: value.ser_shrink_wrap_dyn(ty, &self.bundle)?,
+                });
+            }
+        }
+        Ok(out)
+    }
+
     /// Decode one `PropertyUpdate`'s data into its present properties, by name, in schema (resource index) order:
     /// the latest value of each, and every sample of the `+batched` ones. `sample_times` are the samples' device
     /// times (the event's, unwrapped by the level), `t` the update's. Every `Batched::Samples` slot has as many
@@ -273,27 +330,14 @@ impl LevelSchema {
         for Slot { k, slot, .. } in self.decode_slots(data)? {
             let name = &self.props[k].1;
             let batched = self.batched[k].is_some();
-            let items = match slot {
+            let slot = match slot {
                 DynSlot::One(value) if !batched => {
                     values.push((name.clone(), value));
                     continue;
                 }
-                DynSlot::One(value) => vec![(value, t)],
-                DynSlot::Samples(items) => {
-                    if items.len() != times.len() {
-                        anyhow::bail!(
-                            "{name}: {} samples, {} sample times",
-                            items.len(),
-                            times.len()
-                        );
-                    }
-                    items
-                        .into_iter()
-                        .zip(times)
-                        .map(|(value, t)| (value, Some(*t)))
-                        .collect()
-                }
+                slot => slot,
             };
+            let items = timed(name, slot, times, t)?;
             if let Some((last, _)) = items.last() {
                 values.push((name.clone(), last.clone()));
             }
@@ -303,6 +347,39 @@ impl LevelSchema {
             });
         }
         Ok((values, samples))
+    }
+}
+
+/// One value of a property, see [LevelSchema::value_bytes].
+pub(crate) struct ValueBytes {
+    pub index: u32,
+    pub t: Option<Second>,
+    pub value: Vec<u8>,
+}
+
+/// The values of the property `name`'s slot, oldest first, each with its time: the update's `t` for one value, the
+/// update's sample `times` for samples, as many as there are.
+fn timed(
+    name: &str,
+    slot: DynSlot,
+    times: &[Second],
+    t: Option<Second>,
+) -> anyhow::Result<Vec<(ValueOwned, Option<Second>)>> {
+    match slot {
+        DynSlot::One(value) => Ok(vec![(value, t)]),
+        DynSlot::Samples(items) => {
+            if items.len() != times.len() {
+                anyhow::bail!(
+                    "{name}: {} samples, {} sample times",
+                    items.len(),
+                    times.len()
+                );
+            }
+            Ok(items
+                .into_iter()
+                .zip(times.iter().copied().map(Some))
+                .collect())
+        }
     }
 }
 

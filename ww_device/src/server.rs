@@ -691,10 +691,9 @@ impl<
             // the message stays with the receive side until those before it had their turn
             ReadyKind::Message
                 if Q::TURNS
-                    && self
-                        .rx
-                        .message()
-                        .is_some_and(|(_, kind, message)| self.timed.turn_before(kind, message)) =>
+                    && self.rx.message().is_some_and(|(_, kind, message)| {
+                        self.timed.turn_before(kind, message)
+                    }) =>
             {
                 turn = true;
             }

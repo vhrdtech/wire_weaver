@@ -10,6 +10,7 @@ pub mod keyed;
 pub mod mount;
 pub mod multi;
 pub mod observe;
+pub(crate) mod observe_path;
 pub mod pending;
 pub mod positioned;
 pub mod prepared_call;

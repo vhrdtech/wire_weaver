@@ -95,8 +95,12 @@ pub(super) enum Fact {
     },
     /// The hub's allocator gave `node` to a board
     Allocated { unique_id: UniqueId, node: NodeId },
-    /// Another hub gave other request ids: those of discovery
+    /// Another hub gave other request ids: those of discovery. The messages of the time without a hub are lost
     Ids(Range<u32>),
+    /// Messages were lost on the way from the hub
+    Missed,
+    /// The hub went away: nothing is heard until the next [Self::Ids]
+    Away,
 }
 
 /// The request ids of this program on the bus.
@@ -234,7 +238,7 @@ impl HubLink {
         self.facts.subscribe()
     }
 
-    /// The facts that hold now: the request ids and every node's info.
+    /// The facts that hold now: the request ids, whether the hub is away, and every node's info.
     pub(super) fn known(&self) -> Vec<Fact> {
         let state = self.state();
         let infos = state.infos.iter().map(|(node, info)| Fact::Info {
@@ -242,7 +246,8 @@ impl HubLink {
             info: info.clone(),
         });
         let ids = Fact::Ids(state.ids.discovery.clone());
-        [ids].into_iter().chain(infos).collect()
+        let away = state.client.is_none().then_some(Fact::Away);
+        [ids].into_iter().chain(away).chain(infos).collect()
     }
 
     /// The info of the board that was on `node` last.
@@ -360,6 +365,8 @@ impl HubLink {
         let mut stats = routes.stats.lock().expect("not poisoned");
         let count = u32::try_from(count).unwrap_or(u32::MAX);
         stats.rx_lost = stats.rx_lost.saturating_add(count);
+        drop(stats);
+        self.tell(Fact::Missed);
     }
 
     /// Takes in an item of the feed, but [BusItemOwned::Closed].
@@ -516,6 +523,7 @@ async fn run(link: Arc<HubLink>, routes: Arc<Routes>, mut feed: Feed, terms: Ter
             Ended::Closed(why) => return routes.close(why),
             Ended::Lost(why) => {
                 warn!("CAN bus {}: the ww hub went away ({why})", link.name);
+                link.tell(Fact::Away);
             }
         }
         feed = match link.attach_again(terms).await {

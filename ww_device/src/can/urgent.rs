@@ -142,14 +142,7 @@ impl<M: RawMutex, F: CanForm, const SLOTS: usize, const BYTES: usize> BlockingMe
 }
 
 /// The sink's end of an [UrgentQueue], see [CanSink::with_urgent].
-pub struct Urgent<
-    'q,
-    M: RawMutex,
-    F,
-    const SLOTS: usize,
-    const BYTES: usize,
-    const HOSTS: usize,
-> {
+pub struct Urgent<'q, M: RawMutex, F, const SLOTS: usize, const BYTES: usize, const HOSTS: usize> {
     queue: &'q UrgentQueue<M, F, SLOTS, BYTES>,
     /// The sessions that are up, by slot
     hosts: [Option<(ConnectionId, SourceId)>; HOSTS],

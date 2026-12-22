@@ -125,7 +125,7 @@ pub enum Progress<'i> {
     NotHere = 0,
     /// The node takes chunks.
     Receiving {
-        /// Chunks its writer had no room for since the last report. They count as missing.
+        /// Chunks its writer had no room for so far, each time one came. They count as missing.
         dropped: ChunkCount,
         /// The first chunk it misses. It has every one before it.
         next: ChunkIndex,
@@ -162,7 +162,7 @@ pub enum BulkError {
     /// The node can't write chunks of this size: more than its receive buffer holds, or not a multiple of what its
     /// storage writes at once.
     ChunkSize = 2,
-    /// Another sender's transfer runs.
+    /// Another transfer runs: a node takes one at a time.
     Busy = 3,
     /// The node's storage failed.
     Write = 4,

@@ -352,6 +352,8 @@ mod levels_tests;
 #[cfg(test)]
 mod not_send_tests;
 #[cfg(test)]
+mod observe_path_tests;
+#[cfg(test)]
 mod promise_tests;
 #[cfg(test)]
 mod tests;

@@ -16,14 +16,14 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A host sends waiting requests by priority (CLT-52). See `wire_weaver_client`.
 - A host sends a CAN node no more requests than its receive FIFO holds (TR-37). See `ww_link`, `ww_device`, `wire_weaver_client`.
 - Several programs share a CAN bus through the hub (CBUS-22). See `ww_hub`, `ww_hub_api`, `wire_weaver_client`, `wire_weaver_cli`.
-- A CAN node tells its USB serial number; `ww list` shows a board on USB and CAN once. See `ww_chorus_api`, `wire_weaver_cli`.
+- A CAN node tells its USB serial; `ww list` shows a board on both once. See `ww_chorus_api`, `wire_weaver_cli`.
 - The link tap records the frames of a CAN connection with their identifiers (TR-36). See `ww_tap`, `wire_weaver_client`.
 - A SocketCAN interface follows a bit-rate switch of its CAN bus (TR-39). See `wire_weaver_client`.
 - The sizes of fixed Chorus types with padding inside are exact (P2401#22dec-2059). See `ww_chorus`.
-- A host sends the same bytes, such as a firmware image, to many CAN nodes at once (CBUS-7). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
-- A role of a CAN bus API declares its publishing period; the host flags nodes that miss it (CBUS-10). See `wire_weaver_client`.
-- The boards of a CAN bus choose the master of its time, and one takes over without a jump (STD-51). See `ww_chorus`.
-- A host asks a role or a group of a CAN bus at once and gets a result per node (CBUS-4). See `wire_weaver_client`.
+- A host sends one firmware image to many CAN nodes at once (CBUS-7). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
+- A CAN bus role declares its publishing period; the host flags nodes that miss it (CBUS-10). See `wire_weaver_client`.
+- The boards of a CAN bus choose its time master; one takes over without a jump (STD-51). See `ww_chorus`.
+- A host asks a role or group of a CAN bus and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.
 - `ww bus ls`, `watch`, `call` and `assign` work on the nodes of a CAN bus (CBUS-4). See `wire_weaver_cli`.
 - `ww bus budget` computes the load of a CAN bus from its bus API (CBUS-9). See `wire_weaver_client`, `wire_weaver_cli`.
@@ -32,6 +32,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A server with `no_alloc = false` can be a Chorus node (CBUS-14). See `wire_weaver_core`, `wire_weaver_derive`.
 - An STM32 node on FDCAN can be the time master of its CAN bus (CBUS-20). See `wire_weaver_can_mcan`.
 - A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
+- Properties are observed by path: devices, local implementations, mounts, the hub (CLT-111). See `wire_weaver`, `wire_weaver_client`.
+- Breaking: an authorization hook is asked the read of each observed property (SRV-108). See `wire_weaver_server`.
+- Two views of one mount slot observe the same level side by side (CLT-111). See `wire_weaver_client`.
 
 ## [0.17.0] - 2026-12-22
 

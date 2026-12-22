@@ -21,6 +21,8 @@ pub mod forward;
 pub mod grow;
 #[doc(hidden)]
 pub mod handler;
+#[cfg(feature = "std")]
+pub mod observe;
 mod priority;
 #[cfg(feature = "promise")]
 pub mod promise;

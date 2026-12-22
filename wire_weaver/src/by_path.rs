@@ -13,11 +13,14 @@ use std::vec::Vec;
 
 use shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 
-use ww_self::{ApiBundleOwned, ApiItemOwned};
+use ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Multiplicity, PropertyAccess,
+};
 
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
 use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemSource, ItemStream};
+use crate::observe::{Observable, Observation, ObserveProperty};
 use crate::stream::{Cursor, Positioned, Timed};
 
 /// What a request by path does, with its bytes.
@@ -37,6 +40,9 @@ pub enum PathOp {
     /// Writes items, each as its bytes, to the sink at the path: opens it, sends them in order and closes it once
     /// they end. Answers empty bytes when the sink closed.
     Sink(ItemSource<Vec<u8>>),
+    /// Observes properties of the trait level at the path (the root: an empty path), which [observable] lists:
+    /// answers [PathAnswer::Observed] (CLT-111).
+    Observe(Vec<ObserveProperty>),
 }
 
 impl core::fmt::Debug for PathOp {
@@ -48,19 +54,20 @@ impl core::fmt::Debug for PathOp {
             PathOp::Open(args) => f.debug_tuple("Open").field(args).finish(),
             PathOp::Resume(cursor) => f.debug_tuple("Resume").field(cursor).finish(),
             PathOp::Sink(_) => f.debug_tuple("Sink").finish_non_exhaustive(),
+            PathOp::Observe(properties) => f.debug_tuple("Observe").field(properties).finish(),
         }
     }
 }
 
 impl PathOp {
     /// The bytes it carries and what they are, as an authorization hook sees them: empty arguments for a resume, none
-    /// for a read, and none for a sink's open, whose items are asked one by one.
+    /// for a read or an observe, and none for a sink's open, whose items are asked one by one.
     pub fn payload(&self) -> Option<(PayloadKind, &[u8])> {
         match self {
             PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
             PathOp::Resume(_) => Some((PayloadKind::Args, &[])),
             PathOp::Write(value) => Some((PayloadKind::Value, value)),
-            PathOp::Read | PathOp::Sink(_) => None,
+            PathOp::Read | PathOp::Sink(_) | PathOp::Observe(_) => None,
         }
     }
 
@@ -69,7 +76,7 @@ impl PathOp {
         matches!(self, PathOp::Read)
     }
 
-    /// What it does as an authorization hook sees it.
+    /// What it does as an authorization hook sees it. An observe is also asked as the read of each of its properties.
     pub fn access(&self) -> Access {
         match self {
             PathOp::Call(_) => Access::Call,
@@ -77,6 +84,7 @@ impl PathOp {
             PathOp::Write(_) => Access::Write,
             // a sink's open, as a server asks it; each item is then asked as a write
             PathOp::Open(_) | PathOp::Resume(_) | PathOp::Sink(_) => Access::Stream,
+            PathOp::Observe(_) => Access::Observe,
         }
     }
 }
@@ -103,6 +111,8 @@ pub enum PathAnswer {
         /// [PathOp::Resume].
         items: ItemStream<Positioned<Vec<u8>>>,
     },
+    /// Properties being observed (CLT-111).
+    Observed(Observation),
 }
 
 impl core::fmt::Debug for PathAnswer {
@@ -117,6 +127,9 @@ impl core::fmt::Debug for PathAnswer {
                 .debug_struct("Positioned")
                 .field("opened", opened)
                 .finish_non_exhaustive(),
+            PathAnswer::Observed(observation) => {
+                f.debug_tuple("Observed").field(observation).finish()
+            }
         }
     }
 }
@@ -132,6 +145,9 @@ impl PathAnswer {
             PathAnswer::Bytes(bytes) => Ok(bytes),
             PathAnswer::Stream { .. } | PathAnswer::Positioned { .. } => Err(Error::internal(
                 "a stream answered where a value was expected",
+            )),
+            PathAnswer::Observed(_) => Err(Error::internal(
+                "an observation answered where a value was expected",
             )),
         }
     }
@@ -150,6 +166,9 @@ impl PathAnswer {
             PathAnswer::Positioned { .. } => Err(Error::internal(
                 "a counted or reliable stream answered where a plain one was expected",
             )),
+            PathAnswer::Observed(_) => Err(Error::internal(
+                "an observation answered where a stream was expected",
+            )),
         }
     }
 
@@ -166,6 +185,26 @@ impl PathAnswer {
             )),
             PathAnswer::Stream { .. } => Err(Error::internal(
                 "a plain stream answered where a counted or reliable one was expected",
+            )),
+            PathAnswer::Observed(_) => Err(Error::internal(
+                "an observation answered where a stream was expected",
+            )),
+        }
+    }
+
+    /// The properties being observed; an error for a value or a stream.
+    ///
+    /// # Errors
+    ///
+    /// [ErrorKind::Internal] when the answer is anything else.
+    pub fn into_observation(self) -> Result<Observation, Error> {
+        match self {
+            PathAnswer::Observed(observation) => Ok(observation),
+            PathAnswer::Bytes(_) => Err(Error::internal(
+                "a value answered where an observation was expected",
+            )),
+            PathAnswer::Stream { .. } | PathAnswer::Positioned { .. } => Err(Error::internal(
+                "a stream answered where an observation was expected",
             )),
         }
     }
@@ -230,6 +269,7 @@ pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
         PathOp::Open(_) => "opened",
         PathOp::Resume(_) => "resumed",
         PathOp::Sink(_) => "written as a sink",
+        PathOp::Observe(_) => "a level to observe",
     };
     Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))
 }
@@ -397,6 +437,47 @@ pub fn item_at<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a ApiItemO
     }
 }
 
+/// The trait level at `path` in `api`, the root for an empty path; `None` when there is none, the path ends before
+/// an array's element index, or past a mount slot.
+pub fn level_at<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a ApiLevelOwned> {
+    let mut level = &api.root;
+    let mut rest = path;
+    while let Some((id, after)) = rest.split_first() {
+        let item = level.items.iter().find(|item| item.id.0 == *id)?;
+        rest = match item.is_array() {
+            true => after.split_first()?.1,
+            false => after,
+        };
+        level = item.get_as_level(api).ok()?;
+    }
+    Some(level)
+}
+
+/// The properties a [PathOp::Observe] can observe in the trait level at `level` of `api`; `None` when no level is
+/// there, or it is past a mount slot, whose own model has it. An array of properties (`name[]`) can't be observed.
+pub fn observable<'a>(api: &'a ApiBundleOwned, level: &[u32]) -> Option<Vec<Observable<'a>>> {
+    let items = &level_at(api, level)?.items;
+    Some(items.iter().filter_map(observable_item).collect())
+}
+
+fn observable_item(item: &ApiItemOwned) -> Option<Observable<'_>> {
+    match &item.kind {
+        ApiItemKindOwned::Property {
+            ty,
+            access:
+                PropertyAccess::ReadOnly { observe: true } | PropertyAccess::ReadWrite { observe: true },
+            batched,
+            ..
+        } if matches!(item.multiplicity, Multiplicity::Flat) => Some(Observable {
+            index: item.id.0,
+            ident: &item.ident,
+            ty,
+            batched: batched.is_some(),
+        }),
+        _ => None,
+    }
+}
+
 /// How a sink's item is asked of an authorization hook: a credit sink's as an item, a plain sink's as the value it
 /// writes, as a server sees them; a plain sink's when the model isn't known.
 pub fn sink_payload_kind(api: Option<&ApiBundleOwned>, path: &[u32]) -> PayloadKind {
@@ -404,7 +485,7 @@ pub fn sink_payload_kind(api: Option<&ApiBundleOwned>, path: &[u32]) -> PayloadK
         .and_then(|api| item_at(api, path))
         .map(|item| &item.kind)
     {
-        Some(ww_self::ApiItemKindOwned::FlowSink { .. }) => PayloadKind::Item,
+        Some(ApiItemKindOwned::FlowSink { .. }) => PayloadKind::Item,
         _ => PayloadKind::Value,
     }
 }

@@ -147,6 +147,9 @@ prints one line per update, with the updates per second and the bytes per second
 observes a level the same way, as [Observing from Python](python_observing.md) shows. Both share one device
 subscription per level with any generated [[observers]] of that level in the same program.
 
+A program that forwards an API it wasn't compiled with observes a level by its path and gets the values as bytes, as
+[Observing by path](in_process_levels.md#observing-by-path) shows.
+
 The motor demo has a command of its own that observes its levels and counts what each costs. Its default run asks
 for `foc` and `control` every 10 ms and for `telemetry` on change:
 

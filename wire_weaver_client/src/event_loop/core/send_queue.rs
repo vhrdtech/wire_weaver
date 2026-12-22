@@ -73,9 +73,8 @@ impl<T> SendQueue<T> {
     fn next_level(&self) -> Option<(usize, u8)> {
         let oldest = self.oldest_number()?;
         let highest = self.levels.iter().rposition(|level| !level.is_empty())?;
-        let is_oldest = |level: &VecDeque<(u64, T)>| {
-            level.front().is_some_and(|(number, _)| *number == oldest)
-        };
+        let is_oldest =
+            |level: &VecDeque<(u64, T)>| level.front().is_some_and(|(number, _)| *number == oldest);
         if is_oldest(&self.levels[highest]) {
             Some((highest, 0))
         } else if self.overtakes >= OVERTAKES_MAX {

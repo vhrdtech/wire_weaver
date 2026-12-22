@@ -26,6 +26,11 @@ one node, to a group, or to all nodes. Every node ends with a verdict of its own
 A node sends nothing on its own, and each report says all there is to know. A lost query or a lost report therefore
 costs one more question, and no node needs a timer for the transfer.
 
+A node takes one transfer at a time. While it has one, it answers `Busy` to every other offer, also to one from the same
+host, and the first transfer goes on. The host asks a busy node again for 12 seconds, and then gives it the verdict
+`Failed` with the reason `Busy`. To send different images to two kinds of boards, run the transfers one after the other
+or send each to a group of its own.
+
 ### Nodes that are late, slow, or gone
 
 One node must not hold up the others. The host sends at the pace of the nodes that keep up, and treats the rest like
@@ -36,6 +41,8 @@ this:
 - When half of the nodes or more have no room for the chunks they receive, the host slows down for all of them.
 - A node that does not answer for 10 seconds gets the verdict `Silent`. A node that answers but gets no further for 30
   seconds gets the verdict `Stuck`. You can change both times.
+- A node that restarts can begin again. After the third restart in a row that gets no further than the ones before, its
+  verdict is `Stuck` too.
 
 ## Sending from a host
 
@@ -54,7 +61,8 @@ node while the transfer runs.
 
 A bulk transfer has the lowest priority on the bus, so any other message that is ready goes first. The host also
 limits the time that the transfer occupies. By default the transfer takes half of the bus, and `share` changes this.
-The host counts the reports of the nodes in this share too.
+The host counts the reports of the nodes in this share too. It hands over the next chunk only when the last one is with
+the CAN interface, so the transfer slows down on a busy bus, and other messages of this host do not wait behind chunks.
 
 The [load budget](chorus.md#bus-load) of a bus API says how busy the bus already is. The function
 `can::bulk::room` takes this budget and the highest load that you allow, and returns the share that is left for the
@@ -63,10 +71,13 @@ transfer.
 ### Stopping and resuming
 
 You can drop the future of `run` at any time, and the nodes keep what they have. The transfer goes on from there when
-you call `run` again. It also goes on when another program sends the same offer, because each node compares the size,
-the chunk size, the checksum, the trait, and the version bytes with the ones it knows.
+you call `run` again. The time in between does not count against any node. The transfer also goes on when another
+program sends the same offer, because each node compares the size, the chunk size, the checksum, the trait, and the
+version bytes with the ones it knows. A program with another node id has to wait until the first one was silent for 10
+seconds.
 
-`abort` ends the transfer for good. The nodes forget it, and the next one starts from the first chunk.
+`abort` ends the transfer for good. The nodes forget it, and the next one starts from the first chunk. If you drop a
+transfer without `abort`, the nodes are busy for a different one for 10 seconds.
 
 ## Receiving on a node
 
@@ -83,7 +94,9 @@ memory is often slower than the bus. A writer that has no room returns `Written:
 again later. `write` must therefore not wait for the flash. Put the chunk in a queue, and write it in a task of its
 own.
 
-When all chunks are written, the receiver calls `check`, which may return `Pending` for as long as the work takes.
+When `write` took the last chunk, the receiver calls `check`, which may return `Pending` for as long as the work takes.
+The receiver calls it again at each question of the host. If the host leaves during the check, the node stays in the
+state `Checking` until a host asks again.
 
 !!! warning "A checksum is not a signature"
 

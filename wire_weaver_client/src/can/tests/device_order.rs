@@ -223,7 +223,11 @@ async fn waiting_requests_are_served_by_priority() {
             })
         };
         // its reply is under way
-        while CanId::from_raw(watch.recv().await.frame.id().raw()).unwrap().source != 1 {}
+        while CanId::from_raw(watch.recv().await.frame.id().raw())
+            .unwrap()
+            .source
+            != 1
+        {}
         assert_eq!(answered(&cmd_tx, &REQUESTS).await, [5, 3, 4, 2]);
         assert_eq!(first.await.unwrap().unwrap()[1], 1);
         assert_eq!(host.stats(), CanStats::default(), "nothing dropped");

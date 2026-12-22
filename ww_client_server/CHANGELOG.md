@@ -10,6 +10,7 @@
 
 ### Features
 
+- `target::observed`: the properties an `Observe` asks for; `ObserveMode` converts from and to `wire_weaver::observe::ObserveMode` (CLT-111).
 - `dispatch::write_whole` and `reply_event`: a reply longer than the scratch buffer, written whole into its own (SRV-107).
 - `ErrorKindOwned::meaning`, and `ErrorOwned`'s text ends with it: what the error means to the person who sent the request (SRV-105).
 - `held::Held`: the store of messages that wait for a shared time, now shared by `timed::AtQueue` and Chorus (CBUS-3).

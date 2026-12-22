@@ -694,6 +694,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   a slot (SRV-79). Pointers: [docs](docs/advanced/service_access.md#what-a-request-carries), `tests/serve_trait`
   `authorized_calls_*`, `tests/host_server` `the_hook_renders_a_requests_payload`, `tests/mounts`
   `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
+- ✅ **SRV-108 The hook sees what is observed** — An `Observe` is asked as `Access::Observe` at its level, then as
+  `Access::Read` of each property, by a server, `Authorized` and a slot's view: a policy that refuses a read refuses
+  observing it. Pointers: [docs](docs/advanced/service_access.md), `tests/serve_trait` (`observe_path_tests`).
 - ✅ **SRV-94 A refusal's reason** — `Denied::because` gives a refusal of the `Authorize` hook a reason, at most
   `DENY_REASON_BYTES_MAX` bytes, that reaches the caller in `ErrorKind::Denied` (EVO-96): `deny_reason()` reads it
   from the client's error and from `call::Error`, through a mount and in process alike. Pointers:
@@ -1157,6 +1160,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
   [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- ✅ **CLT-111 Observing properties by path** — `PathOp::Observe` observes properties of a trait level by path, a mode
+  each. Its answer yields values with their device times, the samples of a `+batched` property one by one, and why it
+  ended. `by_path::observable` lists what a level offers. The same on a `Commander`, `PlantByPath` and a mount slot's
+  view, also through the hub, sharing the level's one subscription (CLT-28). Arrays of properties and `Samples` of a
+  local implementation are refused. Pointers: [docs](docs/advanced/in_process_levels.md#observing-by-path),
+  `tests/serve_trait` (`observe_path_tests`), `tests/observe_arrays`, `tests/observe_batched` (`by_path`), `tests/mounts`
+  (`observe_path`).
 - ✅ **CLT-109 A client's buffers follow its messages** — `TxOwned` and `FramedRxOwned` of `ww_framer` and the link
   messages' scratch start at 4 KiB at most, grow up to the message limit with the bytes they take, and are small again
   after a run of small messages. A length in a head allocates nothing, and slots of a `CanBus` grow together. What is
@@ -2780,8 +2790,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
   Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
-  takeover within `TAKEOVER`, and `SlewClock`, which doesn't jump. The tie-break is the 16-bit hash of the unique id,
-  which is all a heartbeat carries. Missing: the check of the workspace, a run on boards (CBUS-6), Ethernet and USB.
+  takeover within `TAKEOVER`, `HOLDOVER` for a clock whose source went, and `SlewClock`, which doesn't jump.
+  The tie-break is the 16-bit hash of the unique id, which is all a heartbeat carries. Missing: the check
+  of the workspace, a run on boards (CBUS-6), Ethernet and USB.
   Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,

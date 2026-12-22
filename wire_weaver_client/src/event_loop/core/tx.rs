@@ -1084,12 +1084,7 @@ impl TxCore {
     }
 
     /// Sends a request with `seq` in its place (0: no answer expected), or fails it and frees `seq`.
-    fn send_with_seq(
-        &mut self,
-        now: Instant,
-        seq: SeqTy,
-        (mut bytes, done_tx, hook): HeldMessage,
-    ) {
+    fn send_with_seq(&mut self, now: Instant, seq: SeqTy, (mut bytes, done_tx, hook): HeldMessage) {
         let retry = match self.seal(seq, &mut bytes, &done_tx) {
             Ok(retry) => retry,
             Err(error) => {

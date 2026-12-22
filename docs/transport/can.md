@@ -86,6 +86,27 @@ each share one. The count table holds one byte per sender, `SOURCES` times `LEVE
 Each class assembles one split message at a time. A message of a higher class can therefore arrive while a long one
 of a lower class is still coming in. The assembly buffer holds a message slot for each class.
 
+### What goes first
+
+The identifier decides which node's frame goes first. Inside one node, the messages wait for each other, so a long
+reply could hold back an alarm. Two optional parts of `ww_device` change that. Firmware that uses neither pays
+nothing for them.
+
+- **Urgent events pass a long reply.** `can::UrgentQueue`, behind the feature `urgent`, is a `static` queue that any
+  task or interrupt can push an event into. `CanSink::with_urgent` sends its events before everything else, also
+  between two frames of a split message. An event must fit one frame. It passes only a message of a class that every
+  receiver keeps apart from its own. It waits at most for the frames that the controller already holds, and one more.
+- **Requests are served by priority.** `waiting::RequestQueue`, behind the feature `waiting`, takes in the requests
+  that have arrived, and the server serves the one with the highest priority first. Both servers take the queue with
+  `with_waiting`. At most 16 requests in a row overtake an older one, so none waits forever. The queue also empties
+  the controller's receive FIFO while the requests wait.
+
+Requests of one priority keep their order in both cases. On a 32-bit device, a `RequestQueue` takes
+`SLOTS * (BYTES + 16) + 8` bytes of RAM, and an `UrgentQueue` takes `BYTES` and at most 20 bytes more per slot.
+
+The host does the same without any setup. Its requests and the messages of a `CanBus` go out by priority, and an
+urgent message of one frame passes a split one.
+
 ### What it costs
 
 Measured on the `can_blinky` firmware with `opt-level = "z"` and fat LTO, the release profile of the board's crate:
@@ -143,12 +164,25 @@ The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in de
 
 A node has one [[connection]] at a time. Several programs share it through the hub.
 
-### One request in flight per node
+### Requests in flight per node
 
 The bus has no flow control. A node drops frames once its receive FIFO is full, for example while it sends a long
-reply. An STM32G0's FIFO holds 3 frames. Until TR-37 sizes a window of requests from the node's device info, keep
-one request in flight per node: the client does not hold back a second one. A request that loses a frame is answered
-by its timeout.
+reply. The FIFO of an STM32G0 holds 3 frames. A request that loses a frame is answered only by its timeout.
+
+The node therefore tells each host how many frames of requests it has room for, in `LinkConfig::rx_frames`. The host
+counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
+answered or times out. A request longer than the whole room goes alone. The requests held back go out by priority.
+
+Set `rx_frames` to the frames that the FIFO holds, less one for a ping, divided by the number of hosts that talk to
+the node at once. The `can_blinky` firmware serves 2 hosts from a FIFO of 3 frames, so it sets 1. At 0, the default,
+hosts don't limit themselves.
+
+Two things are outside this count:
+
+- Messages without a reply, such as a call that expects none, take no room. A program that sends many of them in a row
+  can still overrun a slow node.
+- A call that the node answers later, from a deferred [[handler]], takes its room until the answer comes. With a small
+  `rx_frames`, such a call holds back the ones after it.
 
 ## Discovery
 

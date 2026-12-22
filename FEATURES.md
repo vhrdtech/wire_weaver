@@ -862,9 +862,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   key per PC (`ww hub key`), and peers allowlisted by key and source address with SRV-37 rules. Built when a PC without
   ssh needs it.
 - 💡 **SRV-14 FPGA server** · `v0.5.x`.
-- 📋 **SRV-44 Device serves waiting requests by priority** — Requests that arrived in one frame are handled in order.
-  Done looks like the highest priority (CLT-50) taken first, so its reply leaves first. `TODO(SRV-44)` in `ww_device`
-  `server.rs` and `blocking.rs`.
+- 🧪 **SRV-44 Device serves waiting requests by priority** — `with_waiting` gives either server of `ww_device` a
+  `waiting::RequestQueue` (feature `waiting`): the highest priority (CLT-50) is served first, one priority in order, and
+  at most 16 requests in a row pass an older one. `SLOTS * (BYTES + 16) + 8` bytes of RAM. Open: the first check, and
+  a run on a board. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
+  `can::tests::device_order`.
 - 📋 **SRV-45 Hub queues by priority across clients** — The hub (SRV-29) forwards each client's requests in the order
   they came and flushes urgent ones at once (CLT-50). With several busy clients on one device, one client's urgent
   request can still wait behind another's batch in the device link's queue. Done looks like what waits there sorted by
@@ -1517,10 +1519,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   item's `t` is a `DeviceMicros<u64>` unwrapped per handle; untimed and observe streams and the dynamic client keep
   `Second`. See [Docs](docs/advanced/batched_streams.md), `docs/std_library/time_unwrapping.md`,
   `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`.
-- 📋 **CLT-52 Host send queue ordered by priority** — Priority (CLT-50) only decides when a frame is flushed.
-  Requests waiting for a free seq or for the transport go out in the order they were made. Done means the event loop
-  sorts that queue by priority before the framer, so an urgent request overtakes a long queue of default ones.
-  `TODO(CLT-52)` in `event_loop/core/tx.rs`.
+- 🧪 **CLT-52 Host send queue ordered by priority** — Requests that wait for a free seq, for room at the device
+  (TR-37) or for the transport go out by priority, one priority in the order they were made, so an urgent request
+  overtakes a long queue of default ones. The messages of a `CanBus` do too. Open: the first check. See
+  [framer](docs/advanced/framer.md), `wire_weaver_client` `can::tx_queue`.
 - 💡 **CLT-67 Wire form of an `AnyQuantity`'s unit in Python** — `ww.Quantity` keeps the resolved unit (symbol,
   `dim`, `to_si()`), not the `SIExpr` it came in (a `Def` or a `Ref`, STD-107), and writes the API's units by
   reference (CLT-66). A `unit_expr` view and a way to write a unit in full would let the conformance corpus check
@@ -1651,16 +1653,20 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   bring the old ones back, and the bit rates found return with their sample points. Open: the first check and
   `just hw-socketcan` on a real controller. See
   [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
-- 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
-  of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
-  urgent message overtakes a long one of the same sender, classic and FD.
+- 🧪 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
+  of waiting for its End: on the host always, on a device for the events of a `can::UrgentQueue` (feature `urgent`,
+  `CanSink::with_urgent`). Open: the first check, and a run on a board. A device's urgent replies wait for the message
+  being sent. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
+  `can::tests::priority` and `can::tests::device_order`.
 - 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
   identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't
   know `Framer::Can` yet and has to pair the host's messages with frames that priorities reorder (TR-35). See
   [capturing traffic](docs/advanced/tap.md#frames-on-can).
-- 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
-  full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
-  from the node's device info.
+- 🧪 **TR-37 Requests in flight per CAN node** — A node names the request frames its RX FIFO has room for
+  (`LinkConfig::rx_frames`, `DeviceInfo::rx_frames`, EVO-110), and a host holds back requests beyond that. Requests
+  without a reply are not counted. Open: the first check, and `can_blinky` on the board. See
+  [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node), `wire_weaver_client`
+  `can::tests::request_window`.
 - 📋 **TR-7 UART** · `v0.5.x`.
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
@@ -1991,6 +1997,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   (`ww_snapshots::cargo::path_crates`); a miss of a narrowed lookup is not remembered by the fallback. Test
   `shared_dependency_type_is_named_once_for_every_item_it_reaches`: 3.0 s to 0.05 s. Tests `ww_snapshots`
   `a_path_crate_is_not_looked_for_in_other_projects_checkouts`, `path_crates_are_the_crates_outside_cargo_home`.
+- 🧪 **EVO-110 `DeviceInfo::rx_frames`** — A field appended to `ww_link::DeviceInfo` for TR-37, wire line `w1.3`: a
+  `u8`, 0 where a device doesn't send it, so older hosts and devices keep working. Conformance case
+  `device_info.rx_frames`. Open: the first check, and the case's golden bytes.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

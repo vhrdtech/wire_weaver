@@ -22,7 +22,7 @@ use wire_weaver_client::can::{
     budget::Share, frame_time,
 };
 use ww_can_sim::{
-    BitRate, Bus, BusConfig, Driver, Event, Fault, Filter, Format, Frame, Id, Node as SimNode,
+    BitRate, Bus, BusConfig, Driver, Event, Fault, Format, Frame, Id, Node as SimNode,
     NodeConfig, NodeKey,
 };
 use ww_chorus::bulk::{
@@ -30,7 +30,7 @@ use ww_chorus::bulk::{
 };
 use ww_chorus::ww_chorus_api::NodeId;
 use ww_chorus::{ChorusMessageOwned, Node};
-use ww_device::can::{CanFilter, CanSink, CanSource};
+use ww_device::can::{CanSink, CanSource};
 use ww_device::{FramedRx, FramedTx, Server, blocking};
 use ww_link::can::{ALL, CanFdFraming};
 use ww_link::{CanFraming, FramingRx};
@@ -40,7 +40,7 @@ use ww_si::units::Byte;
 use ww_version::GlobalTypeId;
 
 use crate::blocking::{MAILBOXES, SuperLoop};
-use crate::bus::{BusClock, HOST, Host, MESSAGE, link_config, node_id, shared_time};
+use crate::bus::{BusClock, HOST, Host, MESSAGE, controller, link_config, node_id, shared_time};
 use crate::message::{JOINT, item, read};
 
 /// The trait whose nodes take the image of these tests.
@@ -409,15 +409,7 @@ impl Fleet {
             Served::Blocking => MAILBOXES,
             Served::Async | Served::Fd => NodeConfig::default().mailboxes,
         };
-        let filters = [CanFilter::to_node(node_id(id)), CanFilter::MULTICAST];
-        let filters = filters
-            .iter()
-            .map(|f| Filter::new(Id::extended(f.id).expect("29 bits"), f.mask));
-        let sim = self.bus.attach(NodeConfig {
-            mailboxes,
-            filters: filters.collect(),
-            ..NodeConfig::default()
-        });
+        let sim = controller(&self.bus, node_id(id), mailboxes);
         let key = sim.key();
         let flash = Rc::new(RefCell::new(flash));
         // the bus API has four legs; more boards than that share the places, which nobody checks here

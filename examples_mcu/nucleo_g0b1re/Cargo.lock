@@ -195,11 +195,12 @@ dependencies = [
 
 [[package]]
 name = "canzone"
-version = "0.3.0"
-source = "git+https://github.com/romixlab/canzone#5f725b791ee898d81cf7172f563ec38078e0e8c8"
+version = "0.4.0"
+source = "git+https://github.com/romixlab/canzone#db519fd2c48b0318c3b2b17b680cba90691f3c7f"
 dependencies = [
  "bitfield-struct",
  "cortex-m",
+ "critical-section",
  "defmt 1.1.1",
  "embassy-sync",
  "exact_units",
@@ -1421,7 +1422,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -1433,7 +1434,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

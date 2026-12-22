@@ -8,7 +8,8 @@ use tokio::sync::mpsc;
 use super::send_queue::{SendQueue, waiting_priority};
 use crate::event_loop::command::Command;
 
-/// Commands taken out of the channel at once. The rest stay there, where a full channel holds the callers back.
+/// Commands taken out of the channel at once. The rest stay there, where a full channel holds the
+/// callers back. Those the core took and can't send yet have a limit of their own, `WAITING_MAX` in [super::tx].
 const PULLED_MAX: usize = 64;
 
 /// How a command is ordered among the others.

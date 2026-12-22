@@ -37,6 +37,9 @@ const FORWARD_HOLD: Duration = Duration::from_millis(1);
 
 const SEQ_CYCLE_MAX: SeqTy = 127;
 
+/// Requests that wait for a seq or for room at the device at once; more are refused with [Error::TooManyWaiting].
+const WAITING_MAX: usize = 1024;
+
 /// A device that hasn't answered the hello after this long is late: one warning names it, the resends before it are
 /// logged at debug level only.
 const LINK_SETUP_LATE: Duration = Duration::from_secs(1);
@@ -125,6 +128,13 @@ enum Flow {
 /// Request bytes and where to report the response, see [TxCore::held_until_up].
 type HeldMessage = (Vec<u8>, Waiter, Option<Box<StreamOpenHook>>);
 
+/// A request that waits for a seq or for room at the device, see [TxCore::waiting].
+struct WaitingRequest {
+    message: HeldMessage,
+    /// The wait counts towards the request's timeout: it fails then, sent or not
+    deadline: Instant,
+}
+
 /// A [Command::LoopbackTest] waiting for the link to come up.
 struct HeldLoopback {
     duration: Duration,
@@ -155,6 +165,25 @@ impl From<Option<(ResponseSender, Duration)>> for Waiter {
 impl Waiter {
     fn expects_reply(&self) -> bool {
         matches!(self, Waiter::Response(..) | Waiter::Forward(Some(_), _))
+    }
+
+    fn timeout(&self) -> Duration {
+        match self {
+            Waiter::NoReply => Duration::ZERO,
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout,
+        }
+    }
+
+    fn set_timeout(&mut self, left: Duration) {
+        match self {
+            Waiter::NoReply => {}
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout = left,
+        }
+    }
+
+    /// The caller gave up: its future is dropped.
+    fn is_gone(&self) -> bool {
+        matches!(self, Waiter::Response(done_tx, ..) if done_tx.is_closed())
     }
 
     /// The request won't go out: tell whoever waits.
@@ -240,7 +269,7 @@ pub(crate) struct TxCore {
     request_context: bool,
     /// Requests that wait for a seq number to be freed or for room at the device (TR-37), sent by priority as these
     /// come back (CLT-52). While one waits and the link can send, there is none for the next one.
-    waiting: SendQueue<HeldMessage>,
+    waiting: SendQueue<WaitingRequest>,
     /// The receivers of [Command::SendDetached] requests not answered yet: kept here, so that rx doesn't take their
     /// caller for gone and cancel them. Dropped once answered (or timed out).
     detached: Vec<crate::event_loop::rx_dispatcher::ResponseReceiver>,
@@ -550,20 +579,50 @@ impl TxCore {
         self.window.set_frames_of(frames_of);
     }
 
+    /// The waiting requests go out, without those that are too late or that nobody waits for anymore.
+    fn send_waiting(&mut self, now: Instant) {
+        self.drop_waiting(now);
+        self.send_fitting(now);
+    }
+
+    /// Drops the waiting requests whose timeout ended, which fail, and those whose caller went away.
+    fn drop_waiting(&mut self, now: Instant) {
+        let gone = self.waiting.extract(|request| {
+            is_due(Some(request.deadline), now) || request.message.1.is_gone()
+        });
+        for WaitingRequest { message, .. } in gone {
+            debug!("a waiting request timed out or its caller went away, not sent");
+            message.1.fail(Error::Timeout, &mut self.output);
+        }
+    }
+
+    /// When the first waiting request times out.
+    fn waiting_due(&self) -> Option<Instant> {
+        self.waiting.iter().map(|request| request.deadline).min()
+    }
+
     /// The waiting requests go out, by priority, as far as seqs are free and the device has room. One that doesn't
     /// fit holds back the ones after it, or it would never go.
-    fn send_waiting(&mut self, now: Instant) {
-        while self.phase == Phase::Up && self.loopback.is_none() && !self.waiting.is_empty() {
+    fn send_fitting(&mut self, now: Instant) {
+        while self.phase == Phase::Up && self.loopback.is_none() {
+            let Some(next) = self.waiting.peek_mut() else {
+                return;
+            };
+            // the device and rx get what the wait left of it
+            let left = next.deadline.saturating_duration_since(now);
+            next.message.1.set_timeout(left);
+            let before = self.next_seq;
             let Some(seq) = self.next_seq() else {
                 return;
             };
             if !self.has_room_for_next(seq) {
                 self.in_flight.remove(&seq);
-                self.next_seq = seq;
+                // not to `seq`: one above the cycle would take the counter out of it
+                self.next_seq = before;
                 return;
             }
-            if let Some(message) = self.waiting.pop() {
-                self.send_with_seq(now, seq, message);
+            if let Some(request) = self.waiting.pop() {
+                self.send_with_seq(now, seq, request.message);
             }
         }
     }
@@ -573,9 +632,10 @@ impl TxCore {
         if !self.window.limits() {
             return true;
         }
-        let Some((bytes, waiter, _)) = self.waiting.peek() else {
+        let Some(request) = self.waiting.peek() else {
             return true;
         };
+        let (bytes, waiter, _) = &request.message;
         let mut bytes = bytes.clone();
         // one that can't be sent takes no room
         self.seal(seq, &mut bytes, waiter).is_err() || self.window.fits(&bytes)
@@ -696,6 +756,7 @@ impl TxCore {
                 self.flush_due(),
                 self.next_ping_at,
                 self.loopback.as_ref().map(|t| t.poll_timeout()),
+                self.waiting_due(),
             ]
             .into_iter()
             .flatten()
@@ -938,7 +999,12 @@ impl TxCore {
                 self.output
                     .push_back(TxOutput::ToRx(ToRx::ForwardSink(sink)));
             }
-            Command::CallerGone => self.output.push_back(TxOutput::ToRx(ToRx::CallerGone)),
+            Command::CallerGone => {
+                // sent already: rx cancels it
+                self.output.push_back(TxOutput::ToRx(ToRx::CallerGone));
+                self.held_until_up.extract(|message| message.1.is_gone());
+                self.send_waiting(now);
+            }
             Command::ForwardFlush => {
                 if self.phase == Phase::Up && self.unflushed_since.is_some() {
                     self.flush(now);
@@ -1032,13 +1098,24 @@ impl TxCore {
         if !done_tx.expects_reply() {
             return self.send_with_seq(now, 0, (bytes, done_tx, hook));
         }
+        self.drop_waiting(now);
+        if self.waiting.len() >= WAITING_MAX {
+            warn!("{WAITING_MAX} requests wait to be sent already, refusing another one");
+            let error = Error::TooManyWaiting { limit: WAITING_MAX };
+            done_tx.fail(error, &mut self.output);
+            return;
+        }
         // with others already waiting no seq is free, it takes its place among them; where frames count, it may be
         // a shorter one that goes first and fits
         let may_go = self.waiting.is_empty() || self.window.limits();
-        self.waiting
-            .push(waiting_priority(&bytes), (bytes, done_tx, hook));
+        let request = WaitingRequest {
+            deadline: now + done_tx.timeout(),
+            message: (bytes, done_tx, hook),
+        };
+        let priority = waiting_priority(&request.message.0);
+        self.waiting.push(priority, request);
         if may_go {
-            self.send_waiting(now);
+            self.send_fitting(now);
         }
         if !self.waiting.is_empty() {
             trace!("all seq numbers in flight or no room at the device, the request waits");
@@ -1393,6 +1470,9 @@ impl TxCore {
                     let status = test.on_timer(now);
                     self.drive_loopback_test(now, status)?;
                 }
+                if is_due(self.waiting_due(), now) {
+                    self.send_waiting(now);
+                }
                 let accumulated_due = is_due(self.flush_due(), now);
                 if accumulated_due {
                     trace!(
@@ -1627,10 +1707,10 @@ impl TxCore {
         self.link_setup_started = None;
         self.in_flight.clear();
         self.window.clear();
-        for queue in [&mut self.held_until_up, &mut self.waiting] {
-            while let Some((_, done_tx, _)) = queue.pop() {
-                done_tx.fail(Error::Disconnected, &mut self.output);
-            }
+        let waiting = std::iter::from_fn(|| self.waiting.pop()).map(|request| request.message);
+        let held = std::iter::from_fn(|| self.held_until_up.pop());
+        for (_, done_tx, _) in held.chain(waiting) {
+            done_tx.fail(Error::Disconnected, &mut self.output);
         }
         if notify_rx {
             let err = result.as_ref().err().map(|e| format!("{e}"));
@@ -1662,6 +1742,29 @@ mod tests {
         );
         tx.in_flight.remove(&2);
         assert_eq!(tx.next_seq(), Some(2));
+    }
+
+    /// The only room is taken while all small seqs are in flight: the seq tried above them is no start for the
+    /// next cycle.
+    #[test]
+    fn no_room_with_all_small_seqs_in_flight_keeps_the_cycle() {
+        let now = Instant::now();
+        let mut tx = TxCore::new(Duration::from_secs(1));
+        tx.phase = Phase::Up;
+        tx.window.set_frames_of(Some(|_| 1));
+        tx.window.set_room(1);
+        tx.in_flight = (1..=SEQ_CYCLE_MAX).collect();
+        tx.window.sent(1, &[0]);
+        let (done_tx, _done_rx) = tokio::sync::oneshot::channel();
+        let mut bytes = vec![0; wire_weaver::shrink_wrap::UVlq32Backfill::LEN];
+        bytes.push(1);
+        let waiter = Waiter::Response(done_tx.into(), Duration::from_secs(1), None);
+        tx.on_send_message(now, bytes, waiter, None);
+        assert_eq!(tx.waiting.len(), 1);
+        tx.on_from_rx(now, ToTx::Freed(1)).unwrap();
+        assert!(tx.waiting.is_empty());
+        assert_eq!(tx.next_seq, 2, "seq 1 went out");
+        assert!(tx.in_flight.contains(&1));
     }
 
     #[test]

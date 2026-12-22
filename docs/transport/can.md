@@ -211,6 +211,13 @@ The node therefore tells each host how many frames of requests it has room for, 
 counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
 answered or times out. A request longer than the whole room goes alone. The requests held back go out by priority.
 
+A held-back request keeps its timeout: the wait counts, and the node gets what is left of it. It is never sent once it
+timed out or its caller went away. At most 1024 requests wait on a connection. The client refuses another one at once
+with `Error::TooManyWaiting`.
+
+When the caller of a request in flight goes away, the request may still lie in the FIFO. The host keeps its room taken
+until the answer or the timeout.
+
 Set `rx_frames` to the frames that the FIFO holds, less one for a ping, divided by the number of hosts that talk to
 the node at once. The `can_blinky` firmware serves 2 hosts from a FIFO of 3 frames, so it sets 1. At 0, the default,
 hosts don't limit themselves.

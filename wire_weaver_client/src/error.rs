@@ -166,6 +166,12 @@ pub enum Error {
         len: Option<usize>,
         limit: crate::MessageLimit,
     },
+    /// Too many requests wait for room at the device or for a free seq already (TR-37): this one was not sent.
+    #[error("{limit} requests wait to be sent already, this one was not taken")]
+    TooManyWaiting {
+        /// How many may wait
+        limit: usize,
+    },
     #[error("All command senders were dropped")]
     CmdTxDropped,
     #[error("Exit command received")]
@@ -470,6 +476,7 @@ impl Error {
             },
             Error::Common(c) => CallErrorKind::of_common(c.common()),
             Error::Timeout => CallErrorKind::DeadlineExceeded,
+            Error::TooManyWaiting { .. } => CallErrorKind::Overloaded,
             Error::EventLoopNotRunning
             | Error::RxDispatcherNotRunning
             | Error::DeviceNotFound { .. }

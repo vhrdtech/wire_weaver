@@ -47,7 +47,8 @@ impl ResponseSender {
         self.done.send(answer)
     }
 
-    fn is_closed(&self) -> bool {
+    /// Nobody waits for the answer anymore.
+    pub(crate) fn is_closed(&self) -> bool {
         self.done.is_closed()
     }
 
@@ -120,6 +121,31 @@ struct Waiting {
     priority: Priority,
 }
 
+/// A request that nobody waits for anymore, whose seq a late reply may still name.
+struct Late {
+    /// The seq is free from then, or from the late reply on
+    release_at: Instant,
+    /// The caller went away before the timeout: until then, or the reply, the request takes its room at the device
+    /// (TR-37). `None`: it takes none.
+    room_until: Option<Instant>,
+}
+
+impl Late {
+    /// One that takes no room.
+    fn until(release_at: Instant) -> Self {
+        Late {
+            release_at,
+            room_until: None,
+        }
+    }
+
+    /// When [RxDispatcher::prune] has something to do for it.
+    fn next_at(&self) -> Instant {
+        self.room_until
+            .map_or(self.release_at, |at| at.min(self.release_at))
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct RxDispatcher {
     is_connected: bool,
@@ -152,8 +178,9 @@ pub(crate) struct RxDispatcher {
     last_stream_poll: Option<Instant>,
     /// Disconnecting with `keep_streams`: counted and reliable streams wait for a resume on the next connection
     pub(crate) keep_streams: bool,
-    /// Timed out requests, whose seq is not freed until a late reply arrives or [LATE_REPLY_WINDOW] ends.
-    timed_out: HashMap<SeqTy, Instant>,
+    /// Requests that timed out or whose caller went away: their seq is not freed until a late reply arrives or
+    /// [LATE_REPLY_WINDOW] ends.
+    timed_out: HashMap<SeqTy, Late>,
     stream_handlers: HashMap<Vec<ResourceIndex>, Vec<StreamUpdateSender>>,
     /// Sinks registered on this connection, told when it goes and whether they are kept
     sinks: Vec<Weak<SinkLink>>,
@@ -372,7 +399,8 @@ impl RxDispatcher {
         self.details = moved(&mut self.details, map);
         self.timed_out = moved(&mut self.timed_out, map);
         for seq in late {
-            self.timed_out.insert(*seq, now + LATE_REPLY_WINDOW);
+            self.timed_out
+                .insert(*seq, Late::until(now + LATE_REPLY_WINDOW));
         }
         self.cancels = self
             .cancels
@@ -477,7 +505,7 @@ impl RxDispatcher {
                 } else {
                     // may still lie in its FIFO: better that than to wait for the late answer that never comes
                     self.received.push(seq);
-                    self.timed_out.insert(seq, release_at);
+                    self.timed_out.insert(seq, Late::until(release_at));
                 }
             }
         }
@@ -494,21 +522,26 @@ impl RxDispatcher {
                     self.freed.push(seq);
                 } else {
                     self.received.push(seq);
-                    self.timed_out.insert(seq, release_at);
+                    self.timed_out.insert(seq, Late::until(release_at));
                 }
             }
         }
-        self.timed_out.retain(|seq, release_at| {
-            let keep = !is_due(release_at);
+        self.timed_out.retain(|seq, late| {
+            let keep = !is_due(&late.release_at);
             if !keep {
+                // its room with it: a `received` after this could be for the next request with the seq
                 self.freed.push(*seq);
+            } else if late.room_until.take_if(|at| is_due(at)).is_some() {
+                self.received.push(*seq);
             }
             keep
         });
     }
 
     /// Requests whose caller went away (its future dropped) before the answer: cancelled on a device that reads
-    /// `Cancel` (SRV-47). Their seq stays in use as a timed out one's, until a late answer or [LATE_REPLY_WINDOW].
+    /// `Cancel` (SRV-47). Their seq stays in use as a timed out one's, until a late answer or [LATE_REPLY_WINDOW], and
+    /// their room at the device (TR-37) until the answer or their own timeout: nothing else says that the request left
+    /// the device's FIFO.
     pub fn reap_dropped(&mut self, now: Instant) {
         if !self.request_context {
             return;
@@ -528,7 +561,11 @@ impl RxDispatcher {
             self.details.remove(&seq);
             if let Some(request) = self.response_map.remove(&seq) {
                 trace!("caller of {seq:?} went away");
-                self.timed_out.insert(seq, now + LATE_REPLY_WINDOW);
+                let late = Late {
+                    release_at: request.prune_at.max(now + LATE_REPLY_WINDOW),
+                    room_until: Some(request.prune_at),
+                };
+                self.timed_out.insert(seq, late);
                 self.cancels.push((seq, request.priority));
             }
         }
@@ -561,7 +598,7 @@ impl RxDispatcher {
             .values()
             .map(|request| request.prune_at)
             .chain(self.forwards.values().map(|(_, prune_at, _)| *prune_at))
-            .chain(self.timed_out.values().copied())
+            .chain(self.timed_out.values().map(Late::next_at))
             .min()
     }
 
@@ -906,8 +943,11 @@ impl RxDispatcher {
                 done_tx.queued();
             }
             self.received.push(seq);
-        } else if let Some(release_at) = self.timed_out.get_mut(&seq) {
-            *release_at += wait;
+        } else if let Some(late) = self.timed_out.get_mut(&seq) {
+            late.release_at += wait;
+            if late.room_until.take().is_some() {
+                self.received.push(seq);
+            }
         } else {
             warn!("unknown seq: {seq}");
         }

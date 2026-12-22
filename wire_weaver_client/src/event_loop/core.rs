@@ -2140,11 +2140,17 @@ mod tests {
 
     /// Rx unblocks the user before LinkReady reaches tx, so a request can arrive at tx during link setup.
     fn connect_until_link_setup(p: &mut Pair, now: Instant) {
-        connect_until_link_setup_with(p, now, 0);
+        connect_until_link_setup_with(p, now, 0, false);
     }
 
-    /// [connect_until_link_setup] to a device that takes `rx_frames` frames of requests at a time.
-    fn connect_until_link_setup_with(p: &mut Pair, now: Instant, rx_frames: u8) {
+    /// [connect_until_link_setup] to a device that takes `rx_frames` frames of requests at a time, and reads request
+    /// contexts when `request_context`.
+    fn connect_until_link_setup_with(
+        p: &mut Pair,
+        now: Instant,
+        rx_frames: u8,
+        request_context: bool,
+    ) {
         p.cmd(
             now,
             Command::Connect {
@@ -2163,7 +2169,7 @@ mod tests {
         p.tx.handle(now, TxInput::TransportUp);
         p.settle(now);
         p.feed_from_device(now, &device_hello(p.tx.token()));
-        let Message::DeviceInfo(info) = device_info(p.tx.token()) else {
+        let Message::DeviceInfo(info) = device_info_with(p.tx.token(), request_context) else {
             unreachable!("a DeviceInfo")
         };
         p.feed_from_device(now, &Message::DeviceInfo(DeviceInfo { rx_frames, ..info }));

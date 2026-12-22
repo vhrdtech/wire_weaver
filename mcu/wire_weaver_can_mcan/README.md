@@ -4,6 +4,8 @@ This crate runs the CAN medium of `ww_device` on the FDCAN controllers of STM32 
 
 `McanCan` owns the controller and lends out a transmit half and a receive half. The halves go into `ww_device::can::CanSink` and `ww_device::can::CanSource`, which carry WireWeaver messages in 29-bit identifier frames. Frames leave through the TX FIFO only, so they reach the bus in the order the firmware queued them. `set_filters` keeps the frames for other nodes out of the RX FIFO. A frame lost to a full RX FIFO is counted in the link statistics.
 
+`McanCan::with_timestamps` stamps the frames with the time they started, so a node can follow its bus's time or be its master. The firmware runs TIM3 at 1 MHz over all 16 bits, selects it with `TimestampSource::FromTIM3`, and passes a function that reads its clock and TIM3 in one critical section. On an H7, the message RAM layout needs a TX event FIFO for the master, for example with 4 elements.
+
 Choose the chip family with the `g0` or `h7` feature. Both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`.
 
 The firmware `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs` shows the whole setup on an STM32G0B1. The CAN transport page of the WireWeaver book explains the frame layout.

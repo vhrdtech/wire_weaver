@@ -15,10 +15,15 @@
 //! - **Receive.** Frames are read from RX FIFO 0, where canzone's default global filter puts every frame that matches
 //!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
+//! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
+//!   when each marked frame started from the TX event FIFO, for [CanTx::take_tx_stamp]: the node follows its bus's time
+//!   and can be its master.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
+
+mod stamps;
 
 use core::cell::RefCell;
 use core::future::poll_fn;
@@ -34,7 +39,7 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use embassy_time::{Duration, with_timeout};
 use ww_device::Instant;
-use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, instant_of};
+use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp, instant_of};
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -128,9 +133,10 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 }
 
 /// Interrupt handler. Call it from both interrupt vectors of the instance instead of [canzone::on_interrupt]: it
-/// runs that, then wakes the instance's [McanTx] and [McanRx].
+/// runs that, takes the stamps of the marked frames that went out, then wakes the instance's [McanTx] and [McanRx].
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
+    stamps::read_events(instance);
     let wakers = wakers(instance);
     wakers.tx.wake();
     wakers.rx.wake();
@@ -165,6 +171,7 @@ impl McanCan {
         can.enable_interrupts(
             Interrupts::rx_fifo_new_message(RxFifo::Fifo0).union(Interrupts::TX_COMPLETED),
         );
+        stamps::stop(can.instance());
         Self {
             instance: can.instance(),
             can: Mutex::new(RefCell::new(State::Running(can))),
@@ -185,12 +192,24 @@ impl McanCan {
     }
 
     /// Received frames carry the time they started ([CanRxFrame::stamp]), so the node can follow its bus's time
-    /// (CBUS-5). `counter` reads the server's clock and the controller's timestamp counter together, in one critical
+    /// (CBUS-5). Marked frames are stamped too ([CanTx::take_tx_stamp]), so the node can be its master. On the H7 that
+    /// takes a TX event FIFO in the message RAM layout (4 elements are plenty), without one the node only follows.
+    ///
+    /// `counter` reads the server's clock and the controller's timestamp counter together, in one critical
     /// section: a free running 16-bit timer at 1 MHz (TIM3 on STM32), which the firmware selects as the controller's
     /// timestamp source (`TSCC.TSS = 10`). The controller's own counter ticks in bit times, which CAN FD changes in the
-    /// middle of a frame. A frame must be read within 65 ms.
+    /// middle of a frame. A frame must be read, and the interrupt served, within 65 ms.
     #[must_use]
     pub fn with_timestamps(self, counter: fn() -> (Instant, u16)) -> Self {
+        self.lock(|can| {
+            if can.tx_event_capacity() > 0 {
+                stamps::start(can.instance(), can.tx_event_reader(), counter);
+                can.enable_interrupts(
+                    Interrupts::TX_EVENT_FIFO_NEW_ENTRY
+                        .union(Interrupts::TX_EVENT_FIFO_ELEMENT_LOST),
+                );
+            }
+        });
         Self {
             counter: Some(counter),
             ..self
@@ -262,6 +281,12 @@ impl McanCan {
         back.and(result)
     }
 
+    /// How many stamps of marked frames were lost since the last call: the interrupt came too late for the TX event FIFO
+    /// (counted once per interrupt, the controller doesn't tell how many), or nobody took them.
+    pub fn take_lost_tx_stamps(&self) -> u32 {
+        stamps::take_lost(self.instance)
+    }
+
     /// Whether a reconfigure left the controller off the bus.
     fn is_stopped(&self) -> bool {
         self.can
@@ -291,9 +316,11 @@ impl CanTx for McanTx<'_> {
 
     /// Waits for a free TX FIFO element, then queues the frame with an extended identifier. Without one within the
     /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
-    // TODO(CBUS-20): the mark goes to the TX event FIFO
-    async fn send(&mut self, id: u32, data: &[u8], _mark: Option<u8>) -> Result<(), Error> {
-        let header = self.can.header(id)?;
+    async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Error> {
+        let header = TxFrameHeader {
+            marker: mark.filter(|_| self.stamps_tx()),
+            ..self.can.header(id)?
+        };
         let waker = &wakers(self.can.instance).tx;
         let queued = poll_fn(|cx| {
             // Registered before the check, so a transmission that finishes in between still wakes this task.
@@ -317,6 +344,15 @@ impl CanTx for McanTx<'_> {
                 Err(Error::SendTimeout)
             }
         }
+    }
+
+    /// After [McanCan::with_timestamps], on the H7 with a TX event FIFO in the layout.
+    fn stamps_tx(&self) -> bool {
+        stamps::is_running(self.can.instance)
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        stamps::take(self.can.instance)
     }
 }
 

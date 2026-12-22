@@ -1764,9 +1764,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,
   `wire_weaver_client` `can::time::BusTime`; tests `tests/chorus` (`time`), `ww_chorus`. The precision on hardware is
   measured with CBUS-6. [Docs](docs/transport/can.md#the-time-of-the-bus).
-- 📋 **CBUS-20 TX timestamps of the FDCAN driver** — `wire_weaver_can_mcan` stamps what it receives, so a node follows
-  the bus's time. To be its master it needs the TX event FIFO, which canzone's `mcan` doesn't have yet: the stamp of a
-  frame `CanTx::send` marked, read in the interrupt within 65 ms.
+- 🚧 **CBUS-20 TX timestamps of the FDCAN driver** — After `McanCan::with_timestamps`, `wire_weaver_can_mcan` stamps the
+  frames it sends too, so a node can be the master of its bus's time. The interrupt reads the start of a marked frame
+  from canzone's TX events; `McanCan::take_lost_tx_stamps` counts the lost ones. The H7 needs a TX event FIFO in its
+  layout. Host tests of the queue (`just test-can-mcan`). Missing: a run on the boards, with CBUS-6.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
   bridge, with the timing checked by a logic analyzer. It also checks TR-6 on B129 nodes and the B135 bridge: edge
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off

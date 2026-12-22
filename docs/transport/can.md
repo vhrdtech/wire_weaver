@@ -480,8 +480,11 @@ The CAN driver has to give the timestamps:
   driver that has this returns true from `CanTx::stamps_tx`. A node without it follows and is never the master.
 
 A 16-bit counter at 1 MHz wraps every 65 ms. `ww_device::can::instant_of` turns its value into the server's time, if
-the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7, `wire_weaver_can_mcan` stamps the
-received frames after `McanCan::with_timestamps`. It doesn't stamp sent frames yet (CBUS-20).
+the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7, `wire_weaver_can_mcan` stamps
+received and sent frames after `McanCan::with_timestamps`. It takes a function that reads the server's clock and TIM3
+together. The firmware runs TIM3 at 1 MHz over all 16 bits and selects it with `TimestampSource::FromTIM3` in the
+configuration of the `canzone` driver. The STM32H7 also needs a TX event FIFO in its message RAM layout. Without one,
+the node follows and is never the master.
 
 A signal takes about 5 ns for each metre of cable. At 100 m that is half a microsecond, and `NodeTime::set_delay`
 takes it off for a node far from the master.

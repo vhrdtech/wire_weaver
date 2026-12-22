@@ -1215,9 +1215,11 @@ name = "wire_weaver_can_mcan"
 version = "0.1.0"
 dependencies = [
  "canzone",
+ "critical-section",
  "defmt 1.1.1",
  "embassy-sync",
  "embassy-time",
+ "heapless 0.9.3",
  "ww_device",
 ]
 

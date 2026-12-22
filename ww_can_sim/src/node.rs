@@ -221,6 +221,15 @@ impl Node {
         self.try_queue(frame, None)
     }
 
+    /// [Self::try_send], and the controller notes when the frame starts under `mark`, as [Self::send_marked] does.
+    ///
+    /// # Errors
+    ///
+    /// [SendError::Full] when none is, [SendError::ClassicBus] for a CAN FD frame on a classic bus.
+    pub fn try_send_marked(&self, frame: Frame, mark: u8) -> Result<(), SendError> {
+        self.try_queue(frame, Some(mark))
+    }
+
     fn try_queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
         let key = self.attached.key;
         self.attached.shared.change(|medium, now| {

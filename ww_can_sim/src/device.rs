@@ -3,7 +3,7 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use ww_device::can::{CanRx, CanRxFrame, CanTx, TxStamp};
+use ww_device::can::{BlockingCanTx, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, Instant};
 
 use crate::{Bus, Frame, Id, Node, SendError};
@@ -99,6 +99,23 @@ impl Driver {
             ..self
         }
     }
+
+    fn frame(&self, id: u32, data: &[u8]) -> Frame {
+        let id = Id::extended(id).expect("the link sends 29-bit identifiers");
+        match self.fd {
+            Some(rate_switch) => Frame::fd(id, data, rate_switch).expect("a DLC length"),
+            None => Frame::classic(id, data).expect("at most 8 bytes"),
+        }
+    }
+
+    fn tx_stamp(&self) -> Option<TxStamp> {
+        let crystal = self.crystal.as_ref()?;
+        let started = self.node.take_started()?;
+        Some(TxStamp {
+            mark: started.mark,
+            started: crystal.at(started.at),
+        })
+    }
 }
 
 impl CanTx for Driver {
@@ -110,11 +127,7 @@ impl CanTx for Driver {
     ///
     /// `id` is wider than 29 bits, or `data` is longer than the format allows or not a DLC length.
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
-        let id = Id::extended(id).expect("the link sends 29-bit identifiers");
-        let frame = match self.fd {
-            Some(rate_switch) => Frame::fd(id, data, rate_switch).expect("a DLC length"),
-            None => Frame::classic(id, data).expect("at most 8 bytes"),
-        };
+        let frame = self.frame(id, data);
         match mark {
             Some(mark) => self.node.send_marked(frame, mark).await,
             None => self.node.send(frame).await,
@@ -126,12 +139,34 @@ impl CanTx for Driver {
     }
 
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
-        let crystal = self.crystal.as_ref()?;
-        let started = self.node.take_started()?;
-        Some(TxStamp {
-            mark: started.mark,
-            started: crystal.at(started.at),
-        })
+        self.tx_stamp()
+    }
+}
+
+/// For a blocking server. The simulated time stands still while it runs, so a full controller has no room later
+/// either: give the node as many mailboxes as the server writes frames at once.
+impl BlockingCanTx for Driver {
+    type Error = SendError;
+
+    /// Sends a frame with the 29-bit `id`, or fails with [SendError::Full].
+    ///
+    /// # Panics
+    ///
+    /// As [CanTx::send] does.
+    fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
+        let frame = self.frame(id, data);
+        match mark {
+            Some(mark) => self.node.try_send_marked(frame, mark),
+            None => self.node.try_send(frame),
+        }
+    }
+
+    fn stamps_tx(&self) -> bool {
+        self.crystal.is_some()
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        self.tx_stamp()
     }
 }
 

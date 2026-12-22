@@ -293,6 +293,10 @@ pub fn gen_serve_trait(
                 #server::is_shared(data)
             }
 
+            fn reply_room(data: &[u8], limit: usize) -> usize {
+                #server::reply_room(data, limit)
+            }
+
             async fn process_shared_bytes<'a>(
                 &self,
                 origin: &wire_weaver::CallContext,

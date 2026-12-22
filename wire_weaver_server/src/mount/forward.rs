@@ -6,14 +6,15 @@ use std::future::{pending, poll_fn};
 
 use futures_util::future::{select, select_all};
 use futures_util::pin_mut;
+use wire_weaver::grow::GrowBuffer;
 use wire_weaver::shrink_wrap::RefBox;
 use wire_weaver::shrink_wrap::{
-    DeserializeShrinkWrap, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
+    DeserializeShrinkWrap, Error as ShrinkWrapError, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
 use wire_weaver::ww_version::WireVersion;
 use wire_weaver::{CallContext, EventOut, EventWriter, MessageSink, Priority};
 use ww_client_server::forwarded::forwarded_context;
-use ww_client_server::mount::{MountAnswer, MountPrefix, MountRequest, request_at};
+use ww_client_server::mount::{MountAnswer, MountPrefix, MountRequest, RewriteError, request_at};
 use ww_client_server::{
     Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex,
     StreamSideband, err_seq,
@@ -33,6 +34,8 @@ const IN_FLIGHT_MAX: usize = 256;
 /// Streams opened and trait levels observed under one slot that a front connection tracks, to close them when the
 /// backend goes.
 const CLOSABLE_MAX: usize = 256;
+/// The longest id of a path on the wire.
+const PATH_ID_LEN_MAX: usize = 6;
 
 /// What a front connection does with its mount slots: hold it in the connection's backend, send each request of a
 /// slot's handler on with [forward](Self::forward), and give it the backend's turns ([wait](Self::wait),
@@ -75,7 +78,7 @@ pub struct Forwarder<C: Connect, K: Clock> {
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
     answers: VecDeque<(u32, Priority, u32, ErrorKind<'static>)>,
     /// Requests and events are rewritten here.
-    buf: Vec<u8>,
+    buf: GrowBuffer,
 }
 
 /// One front connection's link to one slot's backend.
@@ -112,7 +115,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .and_then(|version| version.model_wire),
             links: BTreeMap::new(),
             answers: VecDeque::new(),
-            buf: vec![0; connection.message_len_max],
+            buf: GrowBuffer::new(connection.message_len_max),
         }
     }
 
@@ -184,8 +187,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .flatten();
         // an older reader takes the context's flag for a reserved bit
         sent.context = context.as_ref().map(RefBox::new);
-        let bytes = match request_at(&sent, request.path, &mut self.buf) {
-            Ok(bytes) if bytes.len() <= front.message_len_max => bytes,
+        let bytes = match rewritten_request(&sent, request.path, &mut self.buf) {
+            Some(bytes) if bytes.len() <= front.message_len_max => bytes,
             _ => {
                 return refuse(
                     &mut self.answers,
@@ -253,7 +256,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             path_kind: PathKind::absolute(&[]),
             kind: RequestKind::Cancel { seq: UVlq32(seq) },
         };
-        if let Ok(bytes) = cancel.to_ww_bytes(&mut self.buf) {
+        if let Ok(bytes) = cancel.to_ww_bytes(self.buf.room(0)) {
             front.link.send(bytes, now);
         }
     }
@@ -305,6 +308,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// mount table since the last call, for the slots' `presence` (`mark_changed_<slot>_presence`) and the keys of
     /// `mounts!` (`<slots>_keys_send`).
     pub async fn poll(&mut self, out: &mut EventWriter<'_, impl MessageSink>) -> Vec<MountEvent> {
+        // a poll without an event counts too, so what a long one left is given back
+        self.buf.idle();
         let now = self.clock.now();
         let changes = std::mem::take(&mut self.changes);
         let lagged = std::mem::take(&mut self.lagged);
@@ -338,7 +343,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             let error = Error::new(site, kind.for_client(self.model_wire));
             let _ = out
                 .send_reply_with(priority, |scratch| {
-                    ww_client_server::util::ser_err_event(scratch, seq, error).map(<[u8]>::len)
+                    ww_client_server::util::ser_err_event(scratch, seq, error.clone())
+                        .map(<[u8]>::len)
                 })
                 .await;
         }
@@ -406,12 +412,36 @@ fn touches<C: Connect>(change: &MountEvent, front: &FrontLink<C>) -> bool {
     api_path.as_slice() == front.prefix.path()
 }
 
+/// `request` at `path`, written into `buf`; `None` when it is longer than that gets.
+fn rewritten_request<'b>(
+    request: &Request<'_>,
+    path: &[ResourceIndex],
+    buf: &'b mut GrowBuffer,
+) -> Option<&'b [u8]> {
+    // the request starts a few bytes in: a short `seq` leaves the first ones unused
+    let mut start = 0;
+    let len = buf
+        .write(|buf| {
+            let base = buf.as_ptr().addr();
+            match request_at(request, path, buf) {
+                Ok(bytes) => {
+                    start = bytes.as_ptr().addr() - base;
+                    Ok(bytes.len())
+                }
+                Err(RewriteError::TooBig(e) | RewriteError::Unreadable(e)) => Err(e),
+                Err(RewriteError::PathTooLong { .. }) => Err(ShrinkWrapError::MaxLenExceeded),
+            }
+        })
+        .ok()?;
+    Some(&buf.bytes()[start..start + len])
+}
+
 /// Send what `front`'s backend sent on to the client, rewritten with the slot's prefix. True when its link is down.
 async fn pass_on<C: Connect>(
     front: &mut FrontLink<C>,
     now: Instant,
     out: &mut EventWriter<'_, impl MessageSink>,
-    buf: &mut [u8],
+    buf: &mut GrowBuffer,
     answers: &mut VecDeque<(u32, Priority, u32, ErrorKind<'static>)>,
 ) -> bool {
     while let Some(event) = front.link.next_event(now) {
@@ -460,7 +490,8 @@ async fn pass_on<C: Connect>(
                 None => continue,
             },
         };
-        let Ok(rewritten) = front.prefix.event_out(bytes, buf) else {
+        let added = PATH_ID_LEN_MAX * (front.prefix.path().len() + 1);
+        let Ok(rewritten) = front.prefix.event_out(bytes, buf.room(bytes.len() + added)) else {
             if seq != 0 && last {
                 answers.push_back((
                     seq,
@@ -477,7 +508,7 @@ async fn pass_on<C: Connect>(
                 out.send_with(|scratch| {
                     let to = scratch
                         .get_mut(..rewritten.len())
-                        .ok_or(wire_weaver::shrink_wrap::Error::OutOfBoundsWriteRawSlice)?;
+                        .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
                     to.copy_from_slice(rewritten);
                     Ok(rewritten.len())
                 })

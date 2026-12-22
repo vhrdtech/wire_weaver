@@ -2,6 +2,7 @@
 
 ### Changed
 
+- With `no_alloc = false`, a user error or stream opening over the limit answers `REPLY_OVER_LIMIT`, as a long reply does (SRV-107).
 - `convert_case` dependency raised 0.11 to 0.12, matching `egui_tabular`'s `tabular_derive`.
 
 ### Breaking
@@ -12,6 +13,7 @@
 
 ### Features
 
+- Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).
 - The crate walker reads a `ww_api::Verbatim<T>` field as its `T` (EVO-104).
 - `#[ww_api_root(short_name = "pw")]` declares the device's short name; `API_ID` carries it as `n=pw` (API-81).
 - `<Root>ByPath<T>` opens and resumes batched streams: items one by one, a timed one as its `Timed` value (CLT-89).

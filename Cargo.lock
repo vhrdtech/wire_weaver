@@ -980,6 +980,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "connection_memory"
+version = "0.1.0"
+dependencies = [
+ "connection_memory_api",
+ "futures-util",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "wire_weaver_server",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+]
+
+[[package]]
+name = "connection_memory_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "console"
 version = "0.1.0"
 dependencies = [
@@ -6201,6 +6225,7 @@ dependencies = [
  "httparse",
  "tokio",
  "tokio-util",
+ "wire_weaver",
  "ww_device",
 ]
 

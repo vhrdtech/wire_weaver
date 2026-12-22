@@ -39,11 +39,16 @@ With a model, the server gets a second entry beside `process_request_bytes`:
 | `process_request_bytes(&mut self, ..)`      | every request  | everything, shared items included, alone             |
 | `process_shared_bytes(&self, ..)`           | shared ones    | calls, reads, multi calls and multi reads of shared items |
 | `is_shared(bytes) -> bool`                  | request bytes  | which of the two entries a request goes to           |
+| `reply_room(bytes, limit) -> usize`         | request bytes  | how long a `scratch` the request needs              |
 
 `is_shared` takes no `self`: a runtime asks it while an exclusive [[request]] holds the server. It says yes to a `Call`,
 `Read`, `MultiCall` or `MultiRead` of a shared item, on an absolute or a [[global trait path]]. It never says yes to a
 request with `seq` 0. The shared entry answers anything else with `OperationNotSupported` at the request site
 `err_seq::REQUEST_NOT_SHARED`.
+
+`reply_room` lets a host runtime keep a short `scratch` for each connection at any message limit. A server with
+`no_alloc = false` sends a longer reply from a buffer of its own. It asks for the whole limit for a multi request,
+whose answers can't be written twice; a `no_alloc = true` server always asks for the limit.
 
 The two entries share the code of the level tree, so either one answers a shared request with the same bytes. A
 [[deferred method]] can be shared: it keeps its `ReplyTo` behind a lock and answers later with `<method>_send_return`.

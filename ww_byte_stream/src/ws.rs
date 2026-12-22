@@ -11,6 +11,9 @@ use std::io;
 
 use edge_ws::{FrameHeader, FrameType};
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use wire_weaver::grow::HighWater;
+
+use crate::read_buffer::{ReadBuffer, written_out};
 
 /// The longest upgrade request a server reads.
 pub const REQUEST_LEN_MAX: usize = 8 * 1024;
@@ -167,6 +170,7 @@ pub struct WsWriter<W> {
     buf: Vec<u8>,
     /// How much of `buf` is written, kept in case a flush is dropped.
     written: usize,
+    high: HighWater,
 }
 
 impl<W: AsyncWrite + Unpin> WsWriter<W> {
@@ -175,6 +179,7 @@ impl<W: AsyncWrite + Unpin> WsWriter<W> {
             w,
             buf: Vec::new(),
             written: 0,
+            high: HighWater::default(),
         }
     }
 
@@ -205,7 +210,7 @@ impl<W: AsyncWrite + Unpin> WsWriter<W> {
                 n => self.written += n,
             }
         }
-        self.buf.clear();
+        written_out(&mut self.buf, &mut self.high);
         self.written = 0;
         self.w.flush().await
     }
@@ -231,11 +236,7 @@ impl<W: AsyncWrite + Unpin> WsWriter<W> {
 /// Reads binary WebSocket messages of up to `message_len_max` bytes after the kind byte.
 pub struct WsReader<R> {
     r: R,
-    buf: Vec<u8>,
-    /// The first byte not consumed.
-    start: usize,
-    /// The end of what was read.
-    end: usize,
+    buf: ReadBuffer,
     /// The unmasked payload of the message received, kind byte first.
     message: Option<(usize, usize)>,
 }
@@ -243,13 +244,9 @@ pub struct WsReader<R> {
 impl<R: AsyncRead + Unpin> WsReader<R> {
     /// `rest` is what came after the upgrade request ([Upgrade::rest]).
     pub fn new(r: R, rest: &[u8], message_len_max: usize) -> Self {
-        let mut buf = vec![0u8; (message_len_max + OVERHEAD).max(rest.len())];
-        buf[..rest.len()].copy_from_slice(rest);
         WsReader {
             r,
-            buf,
-            start: 0,
-            end: rest.len(),
+            buf: ReadBuffer::new(message_len_max + OVERHEAD, rest),
             message: None,
         }
     }
@@ -264,18 +261,19 @@ impl<R: AsyncRead + Unpin> WsReader<R> {
             if self.message.is_some() {
                 return Ok(());
             }
-            let need = match FrameHeader::deserialize(&self.buf[self.start..self.end]) {
+            let need = match FrameHeader::deserialize(self.buf.unread()) {
                 Ok((header, header_len)) => {
                     let total = usize::try_from(header.payload_len)
                         .ok()
                         .and_then(|len| len.checked_add(header_len))
                         .ok_or_else(|| invalid("a frame too long"))?;
-                    if self.end - self.start >= total {
-                        let payload = self.start + header_len..self.start + total;
-                        self.start += total;
+                    if self.buf.unread().len() >= total {
+                        let start = self.buf.start();
+                        let payload = start + header_len..start + total;
+                        self.buf.advance(total);
                         match header.frame_type {
                             FrameType::Binary(false) if !payload.is_empty() => {
-                                header.mask(&mut self.buf[payload.clone()], 0);
+                                header.mask(&mut self.buf.bytes_mut()[payload.clone()], 0);
                                 self.message = Some((payload.start, payload.end));
                                 return Ok(());
                             }
@@ -288,36 +286,21 @@ impl<R: AsyncRead + Unpin> WsReader<R> {
                     }
                     total
                 }
-                Err(edge_ws::Error::Incomplete(more)) => self.end - self.start + more,
+                Err(edge_ws::Error::Incomplete(more)) => self.buf.unread().len() + more,
                 Err(_) => return Err(invalid("a malformed frame")),
             };
-            self.read_more(need).await?;
-        }
-    }
-
-    /// Read more after `end`, first moving what is not consumed to the front when `need` bytes don't fit.
-    async fn read_more(&mut self, need: usize) -> io::Result<()> {
-        if need > self.buf.len() {
-            return Err(invalid("a frame longer than the longest message"));
-        }
-        if self.start + need > self.buf.len() || self.end == self.buf.len() {
-            self.buf.copy_within(self.start..self.end, 0);
-            self.end -= self.start;
-            self.start = 0;
-        }
-        match self.r.read(&mut self.buf[self.end..]).await? {
-            0 => Err(io::ErrorKind::UnexpectedEof.into()),
-            n => {
-                self.end += n;
-                Ok(())
+            if need > self.buf.len_max() {
+                return Err(invalid("a frame longer than the longest message"));
             }
+            self.buf.fill(&mut self.r, need).await?;
         }
     }
 
     /// The message received: its kind and payload.
     pub fn message(&self) -> Option<(u8, &[u8])> {
         let (start, end) = self.message?;
-        Some((self.buf[start], &self.buf[start + 1..end]))
+        let bytes = self.buf.bytes();
+        Some((bytes[start], &bytes[start + 1..end]))
     }
 
     /// Done with the message received.

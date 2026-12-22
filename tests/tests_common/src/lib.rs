@@ -251,9 +251,9 @@ struct Recorder<'o, O> {
 }
 
 impl<O: BlockingEventOut> BlockingEventOut for Recorder<'_, O> {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let mut buf = vec![0u8; MAX_MESSAGE_LEN];
         let len = ser(&mut buf).map_err(wire_weaver::SendError::Serialize)?;
@@ -277,9 +277,9 @@ struct Replay {
 }
 
 impl BlockingEventOut for Replay {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let mut buf = vec![0u8; MAX_MESSAGE_LEN];
         let len = ser(&mut buf).map_err(wire_weaver::SendError::Serialize)?;

@@ -38,7 +38,8 @@ pub trait ItemCodec {
 
     /// Serialize the next item with `item` (it writes into the buffer it is given and returns how many bytes) into
     /// the codec's own buffer, and write its compressed form into `out`. Returns the length of the item and of its
-    /// compressed form. The item is in the history from here on, whether the event gets sent or not.
+    /// compressed form. The item is in the history from here on, whether the event gets sent or not. An error leaves
+    /// the history as it was: the same item may come again with a longer `out`.
     fn compress(
         &mut self,
         item: impl FnOnce(&mut [u8]) -> Result<usize, Error>,
@@ -224,11 +225,9 @@ impl<C: ItemCodec> CountedState for Compressed<C> {
                 self.since_restart = self.since_restart.saturating_add(item_len as u32);
                 Ok(len)
             }
-            Err(e) => {
-                // the codec may have taken the item into its history
-                self.restart = true;
-                Err(e)
-            }
+            // the history is as it was: a sender with a growing buffer comes again with a longer one, any other says
+            // `unsent`, which restarts
+            Err(e) => Err(e),
         }
     }
 

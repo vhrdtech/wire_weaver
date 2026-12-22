@@ -479,6 +479,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   claimable. A claim belongs to the client instance (CLT-41) and drops with its last connection or at its ttl. Pointers:
   `docs/api/claims.md`, `docs/advanced/hub_claims.md#hub-claims-and-device-claims`, `tests/hub` (`claim*`), `ww_hub`
   (`claims`), `tests/traits` (`meta_in_introspection`). Later attributes: API-58 (effects), API-57.
+- ✅ **SRV-107 A connection's buffers follow its messages** — On hosts, every buffer of a server connection starts at
+  4 KiB, grows up to the message limit when a message needs it, and is small again after a run of small messages. A
+  received length allocates nothing before its bytes arrive. An answer longer than the scratch buffer is written
+  again into one of its own; multi requests, whose answers can't be made twice, take the limit while they
+  run. Firmware keeps its fixed buffers. Pointers: `wire_weaver` (`grow`), `ww_byte_stream` (`read_buffer`),
+  `wire_weaver_server` (`connection`), `tests/connection_memory`.
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC

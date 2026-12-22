@@ -231,6 +231,10 @@ impl wire_weaver::WireWeaverSharedApiBackend for QueueBackend {
         QueueBackend::is_shared(data)
     }
 
+    fn reply_room(data: &[u8], limit: usize) -> usize {
+        QueueBackend::reply_room(data, limit)
+    }
+
     async fn process_shared_bytes<'a>(
         &self,
         origin: &wire_weaver::CallContext,

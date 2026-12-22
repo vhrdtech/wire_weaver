@@ -17,6 +17,8 @@ mod context;
 mod disconnect_reason;
 #[cfg(feature = "std")]
 pub mod forward;
+#[cfg(feature = "std")]
+pub mod grow;
 #[doc(hidden)]
 pub mod handler;
 mod priority;
@@ -140,6 +142,12 @@ pub trait WireWeaverSharedApiBackend: WireWeaverAsyncApiBackend {
     /// Whether the request in `data` goes to [process_shared_bytes](Self::process_shared_bytes). Takes no `self`, so
     /// the runtime can ask while an exclusive request holds the server.
     fn is_shared(data: &[u8]) -> bool;
+
+    /// How long a `scratch` the request in `data` needs, at most `limit`, the longest message the connection takes.
+    /// Forwards to the generated `reply_room`: a `no_alloc = false` server sends a reply longer than its scratch
+    /// from a buffer of its own, so a few KiB do for nearly every request. A server that can't returns `limit`, and
+    /// its connections then hold a buffer of that length.
+    fn reply_room(data: &[u8], limit: usize) -> usize;
 
     /// Deserialize a shared request and process it through `&self` handlers. `origin` is who asked, as the
     /// connection knows it; the request's `seq` and `priority` replace its own. Events go to `out`, the reply is

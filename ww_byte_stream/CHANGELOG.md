@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- `MessageReader` and `WsReader` allocate for bytes received, never for a length a peer only claims (SRV-107).
+
 ### Features
 
 - `DISCONNECT_MOVED`: the disconnect reason of a tunnel whose program took the device into its own process (CLT-97).

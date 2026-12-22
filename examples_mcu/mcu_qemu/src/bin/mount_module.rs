@@ -149,9 +149,9 @@ struct Sink {
 }
 
 impl BlockingEventOut for Sink {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, wire_weaver::shrink_wrap::Error>,
+        F: FnMut(&mut [u8]) -> Result<usize, wire_weaver::shrink_wrap::Error>,
     {
         let len = ser(&mut self.scratch).map_err(wire_weaver::SendError::Serialize)?;
         self.bytes += len;

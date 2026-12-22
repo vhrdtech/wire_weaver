@@ -14,6 +14,8 @@
 //! one or two byte [WrAction] goes up through the levels, so no `Result` is copied from level to level.
 
 use crate::builder::ErrorBuilder;
+#[cfg(feature = "std")]
+use crate::builder::{EventBuilder, EventKindBuilder};
 use crate::stream::StreamOpened;
 use crate::{
     Error, ErrorKind, ErrorKindDiscriminants, Request, ResourceIndex, StreamSideband, err_seq,
@@ -194,14 +196,50 @@ pub fn whole_event<const MULTI: bool>(
     event: &[u8],
     seq: u32,
 ) -> WrAction {
-    let started = wr.save_state();
-    wr.reset();
-    // nothing is copied when it doesn't fit, so the started reply is still there
-    if wr.write_raw_slice(event).is_ok() {
+    if write_whole(wr, event) {
         return WrAction::Whole;
     }
-    wr.restore_state(started);
     err(wr, d, seq, ErrorKindDiscriminants::ResponseSerFailed)
+}
+
+/// Writes `event`, a whole reply event, in place of the reply the root started; `false` when it doesn't fit, then the
+/// started reply is still there.
+pub fn write_whole(wr: &mut BufWriter<'_>, event: &[u8]) -> bool {
+    let started = wr.save_state();
+    wr.reset();
+    // nothing is copied when it doesn't fit
+    if wr.write_raw_slice(event).is_ok() {
+        return true;
+    }
+    wr.restore_state(started);
+    false
+}
+
+/// The whole reply event to `request` in a buffer of its own, for an answer that didn't fit the scratch buffer: a
+/// value (`ok`) or an error, which `ser` writes as it did into the scratch buffer. Feature `std`.
+///
+/// # Errors
+///
+/// The error of `ser`.
+#[cfg(feature = "std")]
+pub fn reply_event(
+    request: &Request<'_>,
+    ok: bool,
+    mut ser: impl FnMut(&mut BufWriter<'_>) -> Result<(), ShrinkWrapError>,
+) -> Result<Vec<u8>, ShrinkWrapError> {
+    wire_weaver::grow::written_bytes(|buf| {
+        let mut wr = BufWriter::new(buf);
+        let event = EventBuilder::new(request.seq.0, &mut wr)?;
+        if ok {
+            let kind = EventKindBuilder::new(&mut wr)?;
+            ser(&mut wr)?;
+            kind.finish_with_kind(request.kind.discriminants(), &mut wr);
+        } else {
+            ser(&mut wr)?;
+        }
+        event.finish(ok, &mut wr);
+        Ok(wr.finish_and_take()?.len())
+    })
 }
 
 /// `error` written at `before`, the start of the reply.

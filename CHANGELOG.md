@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A server's connections hold a few KiB each at any message limit, was six times the limit (SRV-107). See `wire_weaver_server`.
 - Learned-API loads read their byte lists in one copy (SW-92). See the `shrink_wrap` changelog.
 - A missing git checkout's error asks to lock a tag's commit, not the tag object (API-82).
 - A connect whose medium closes at once no longer hangs (CLT-30); see `wire_weaver_client`.

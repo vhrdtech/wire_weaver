@@ -2,12 +2,16 @@
 
 ### Breaking
 
+- `WireWeaverSharedApiBackend::reply_room` is required: forward it to the generated one, as `is_shared` (SRV-107).
+- `EventWriter.scratch` is a `Scratch`: build one with `EventWriter::new`, or `EventWriter::growing` (SRV-107).
+- `EventOut::send_with` and `BlockingEventOut::send_with_blocking` take an `FnMut`: a growing buffer writes an event again (SRV-107).
 - `api_id::encoded_len` and `encode` take the short name; `ApiId` has a `short_name` field (API-81).
 - `PathOp::Resume` and `PathAnswer::Positioned` are new variants: add arms to exhaustive matches (CLT-88).
 - `call::CallError::Common` holds a `CommonCall`; `call::Error::common` takes `impl Into<CommonCall>` (CLT-93).
 
 ### Features
 
+- `grow` module: `GrowBuffer` starts at 4 KiB, grows to a limit as a message needs it, and shrinks when idle (SRV-107).
 - `api_id_string!` takes an optional short name; `api_id::parse` reads `n=` and drops a name breaking the rules (API-81).
 - `by_path::encode_positioned_timed`: a timed batched stream's items by path, each its `Timed` value (CLT-89).
 - `Positioned::try_map_timed`: an item's time and value converted together (CLT-89).

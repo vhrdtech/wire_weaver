@@ -574,6 +574,7 @@ pub fn gen_server(
     } else {
         entries.extend(no_shared_entries(&maybe_async, &out_trait, &medium_ty));
     }
+    let reply_room = reply_room(&cx, observe.props_max());
     let growable_reply_helpers = maybe_quote(
         !config.no_alloc,
         quote! {
@@ -639,6 +640,8 @@ pub fn gen_server(
 
             #is_shared
 
+            #reply_room
+
             #process_request_inner
 
             #deferred_return_methods
@@ -658,6 +661,44 @@ pub fn gen_server(
         #mount_items
 
         #consts_trait
+    }
+}
+
+/// `reply_room(bytes, limit)`: how long a scratch buffer a request needs, for a host runtime whose limit is far longer
+/// than nearly every reply. A `no_alloc` server writes every reply into it, so it needs the limit.
+fn reply_room(cx: &ApiServerCGContext<'_>, observed_max: usize) -> TokenStream {
+    if cx.no_alloc {
+        return quote! {
+            /// How long a `scratch` the request in `_bytes` needs: `limit`, a `no_alloc` server's reply has no other
+            /// buffer.
+            #[allow(dead_code)]
+            pub fn reply_room(_bytes: &[u8], limit: usize) -> usize {
+                limit
+            }
+        };
+    }
+    // the grant of an observe request: an index and a mode with two durations for each property of the level, and at
+    // most 16 refused entries
+    let room = (observed_max * 24 + 16 * 16 + 64).max(4096);
+    quote! {
+        /// How long a `scratch` the request in `bytes` needs, at most `limit`, the longest message of the link. A
+        /// longer reply is sent from a buffer of its own; the elements of a multi request are only
+        /// written to `scratch`, so they get the limit.
+        #[allow(dead_code)]
+        pub fn reply_room(bytes: &[u8], limit: usize) -> usize {
+            const ROOM: usize = #room;
+            let mut rd = BufReader::new(bytes);
+            let whole = match Request::des_shrink_wrap(&mut rd) {
+                Ok(request) => matches!(
+                    request.kind,
+                    RequestKind::MultiCall { .. }
+                        | RequestKind::MultiRead { .. }
+                        | RequestKind::MultiWrite { .. }
+                ),
+                Err(_) => false,
+            };
+            if whole { limit } else { ROOM.min(limit) }
+        }
     }
 }
 
@@ -2076,7 +2117,7 @@ fn array_arm(
     };
     let es = fixed_err_seq("LEVEL_INDEX_EXPECTED");
     let ser_indices = ser_framework_value(
-        cx.multi_req,
+        cx,
         cx.async_valid_indices,
         quote! { indices },
         fixed_err_seq("LEVEL_INDICES_SER"),
@@ -2460,6 +2501,17 @@ fn handle_mount(
     let es_unavailable = item_err_seq("mount", "HANDLER");
     let es_multi = item_err_seq("mount", "IN_MULTI");
     let es_reply = item_err_seq("mount", "REPLY");
+    let reply_whole = if cx.no_alloc {
+        quote! { ww_client_server::dispatch::whole_event(wr, d, event, #es_reply) }
+    } else {
+        let send = cx.send_whole(quote! { event }, &es_reply);
+        quote! {
+            if ww_client_server::dispatch::write_whole(wr, event) {
+                return WrAction::Whole;
+            }
+            #send
+        }
+    };
     let es_path = fixed_err_seq("LEVEL_BAD_PATH");
     let es_level = fixed_err_seq("LEVEL_NOT_SUPPORTED");
     let slot_arms = |index_chain: IndexChain| {
@@ -2499,7 +2551,7 @@ fn handle_mount(
                             }
                             ww_client_server::mount::MountAnswer::Forwarded => WrAction::Deferred,
                             ww_client_server::mount::MountAnswer::Replied(event) => {
-                                ww_client_server::dispatch::whole_event(wr, d, event, #es_reply)
+                                #reply_whole
                             }
                         }
                     }
@@ -2595,30 +2647,71 @@ impl ApiServerCGContext<'_> {
     /// The answer of a `no_alloc = false` server (CLT-55): the value is serialized into a growable buffer and goes
     /// into `wr` when it fits; a longer one is sent from there as a whole event, up to the link's message limit.
     fn ser_growable_reply(&self, value: TokenStream, es: TokenStream) -> TokenStream {
-        let es_over_limit = fixed_err_seq("REPLY_OVER_LIMIT");
-        let send = if self.use_async {
-            quote! { wire_weaver::EventOut::send_reply_bytes(&mut *cx, priority, &event).await }
-        } else {
-            quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(&mut *cx, priority, &event) }
-        };
+        let send = self.send_whole(quote! { &event }, &es);
         quote! {
             let bytes = __ww_try!(wr, d, ww_owned_bytes(&#value), #es, ResponseSerFailed);
             if wr.write_raw_slice(&bytes).is_err() {
-                if request.seq.0 != 0 {
-                    let event = __ww_try!(wr, d, ww_value_event(request.seq.0, &bytes), #es, ResponseSerFailed);
-                    let priority = cx.priority();
-                    match #send {
-                        Ok(()) => {}
-                        Err(wire_weaver::SendError::Sink) => {
-                            return ww_err(wr, d, #es_over_limit, ErrorKindDiscriminants::ResponseSerFailed);
-                        }
-                        Err(wire_weaver::SendError::Serialize(_)) => {
-                            return ww_err(wr, d, #es, ErrorKindDiscriminants::ResponseSerFailed);
-                        }
-                    }
+                if request.seq.0 == 0 {
+                    return WrAction::Deferred;
                 }
-                return WrAction::Deferred;
+                let event = __ww_try!(wr, d, ww_value_event(request.seq.0, &bytes), #es, ResponseSerFailed);
+                #send
             }
+        }
+    }
+
+    /// Writes an answer of a `no_alloc = false` server into `wr` with `ser`, an expression giving
+    /// `Result<(), ShrinkWrapError>` that can run again. One that doesn't fit is written into a buffer of its own and
+    /// sent from there as a whole event, up to the link's message limit. An element of a multi request stays in
+    /// `wr`: its scratch buffer is as long as the limit (`reply_room`).
+    pub(crate) fn ser_growable(&self, ok: bool, ser: TokenStream, es: &TokenStream) -> TokenStream {
+        if self.no_alloc {
+            return quote! { __ww_try!(wr, d, #ser, #es, ResponseSerFailed); };
+        }
+        let maybe_refuse_in_multi = maybe_quote(
+            self.multi_req,
+            quote! {
+                if d.in_multi {
+                    return ww_err(wr, d, #es, ErrorKindDiscriminants::ResponseSerFailed);
+                }
+            },
+        );
+        // a value nobody asked for isn't sent, an error is
+        let maybe_unasked = maybe_quote(
+            ok,
+            quote! {
+                if request.seq.0 == 0 {
+                    return WrAction::Deferred;
+                }
+            },
+        );
+        let send = self.send_whole(quote! { &event }, es);
+        quote! {
+            let ser = |wr: &mut BufWriter<'_>| -> Result<(), ShrinkWrapError> { #ser };
+            if ser(wr).is_err() {
+                #maybe_refuse_in_multi
+                #maybe_unasked
+                let event = __ww_try!(wr, d, ww_client_server::dispatch::reply_event(request, #ok, ser), #es, ResponseSerFailed);
+                #send
+            }
+        }
+    }
+
+    /// Sends `event`, a whole reply event longer than the scratch buffer, and returns from the level.
+    fn send_whole(&self, event: TokenStream, es: &TokenStream) -> TokenStream {
+        let es_over_limit = fixed_err_seq("REPLY_OVER_LIMIT");
+        let send = if self.use_async {
+            quote! { wire_weaver::EventOut::send_reply_bytes(&mut *cx, priority, #event).await }
+        } else {
+            quote! { wire_weaver::BlockingEventOut::send_reply_bytes_blocking(&mut *cx, priority, #event) }
+        };
+        quote! {
+            let priority = cx.priority();
+            return match #send {
+                Ok(()) => WrAction::Deferred,
+                Err(wire_weaver::SendError::Sink) => ww_err(wr, d, #es_over_limit, ErrorKindDiscriminants::ResponseSerFailed),
+                Err(wire_weaver::SendError::Serialize(_)) => ww_err(wr, d, #es, ErrorKindDiscriminants::ResponseSerFailed),
+            };
         }
     }
 
@@ -2825,13 +2918,21 @@ fn handle_property(
         .map(|ty| cx.value_ty(api_bundle, ty, TyPos::Annotation))
         .map(|enforce_user_err_ty| {
             let write_user_err = cx.write_value(quote! { user_err });
+            let ser_user_err = cx.ser_growable(
+                false,
+                quote! {{
+                    ErrorBuilder::new(#es, wr).and_then(|builder| {
+                        #write_user_err?;
+                        builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr)
+                    })
+                }},
+                &es,
+            );
             quote! {
                 let user_err: wire_weaver::Error<'_, #enforce_user_err_ty #detail> = user_err;
                 match user_err {
                     wire_weaver::Error::Api(user_err) => {
-                        let err_builder = __ww_try!(wr, d, ErrorBuilder::new(#es, wr), #es, ResponseSerFailed);
-                        __ww_try!(wr, d, #write_user_err, #es, ResponseSerFailed);
-                        __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
+                        #ser_user_err
                         WrAction::WrittenErr
                     }
                     wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),
@@ -3080,11 +3181,7 @@ fn handle_const(
     ty: &TypeOwned,
 ) -> TokenStream {
     let enforce_ty = ty_def(api_bundle, ty, false, TyPos::Expr).unwrap();
-    let ser_value = ser_value(
-        cx.multi_req,
-        quote! { value },
-        item_err_seq("constant", "VALUE"),
-    );
+    let ser_value = ser_value(cx, quote! { value }, item_err_seq("constant", "VALUE"));
     let ev_kind_builder = cx.prepare_event_kind_builder();
     let consts_trait = &cx.consts_trait;
     let (const_ident, fn_ident) = const_idents(cx.ident_prefix.as_ref(), ident);
@@ -3384,6 +3481,11 @@ fn handle_stream_fn(
         },
     };
     let ev_kind_builder = cx.prepare_event_kind_builder();
+    let ser_opened = cx.ser_growable(
+        true,
+        quote! { opened.ser_head(wr).and_then(|()| #ser_output) },
+        &es_ser,
+    );
     let es_open = item_err_seq("stream", "OPEN");
     let open_call = cx.call(ident, quote! { self.#prefixed_ident(cx, #idx #args_list) });
     // STD-16: a stream function declared `-> Result<T, E>` answers `Result<T, Error<'_, E>>`, one without a result
@@ -3471,8 +3573,7 @@ fn handle_stream_fn(
                         #take_output
                         #open_state
                         #ev_kind_builder
-                        __ww_try!(wr, d, opened.ser_head(wr), #es_ser, ResponseSerFailed);
-                        __ww_try!(wr, d, #ser_output, #es_ser, ResponseSerFailed);
+                        #ser_opened
                         WrAction::WrittenOk
                     }
                     // a stream function answers right away: the session starts with its result
@@ -3599,11 +3700,7 @@ fn handle_stream_fn(
         quote! {}
     } else {
         let ev_kind_builder = cx.prepare_event_kind_builder();
-        let ser_status = ser_value(
-            cx.multi_req,
-            quote! { status },
-            item_err_seq("stream", "STATUS"),
-        );
+        let ser_status = ser_value(cx, quote! { status }, item_err_seq("stream", "STATUS"));
         if cx.no_alloc {
             let es_status = item_err_seq("stream", "STATUS");
             quote! {
@@ -3742,14 +3839,15 @@ fn trait_served_dispatch(
             quote! { ww_client_server::dispatch::reply_opened(wr, d, &opened, #output) }
         } else {
             let ev_kind_builder = cx.prepare_event_kind_builder();
-            let ser_output = maybe_quote(
-                with_output,
-                quote! { __ww_try!(wr, d, #ser_output, #es_ser, ResponseSerFailed); },
-            );
+            let ser_opened = if with_output {
+                quote! { opened.ser_head(wr).and_then(|()| #ser_output) }
+            } else {
+                quote! { opened.ser_head(wr) }
+            };
+            let ser_opened = cx.ser_growable(true, ser_opened, &es_ser);
             quote! {{
                 #ev_kind_builder
-                __ww_try!(wr, d, opened.ser_head(wr), #es_ser, ResponseSerFailed);
-                #ser_output
+                #ser_opened
                 WrAction::WrittenOk
             }}
         }
@@ -3777,7 +3875,7 @@ fn trait_served_dispatch(
             }
         }
     } else {
-        let ser_status = ser_value(cx.multi_req, quote! { status }, es_status);
+        let ser_status = ser_value(cx, quote! { status }, es_status);
         quote! {
             RequestKind::Read => {
                 let status: ww_client_server::stream::StreamStatus = #status_call;
@@ -4082,11 +4180,7 @@ fn handle_stream(
                 // the host names a credit sink's session: an open without a cursor isn't one
                 let es_open = item_err_seq("sink", "KIND_NOT_TAKEN");
                 let es_opened = item_err_seq("sink", "OPENED");
-                let ser_status = ser_value(
-                    cx.multi_req,
-                    quote! { status },
-                    item_err_seq("sink", "STATUS"),
-                );
+                let ser_status = ser_value(cx, quote! { status }, item_err_seq("sink", "STATUS"));
                 let ev_kind_builder_open = cx.prepare_event_kind_builder();
                 let ev_kind_builder_status = cx.prepare_event_kind_builder();
                 let (reply_opened, reply_status) = if cx.no_alloc {
@@ -4621,46 +4715,35 @@ fn ser_root_value(no_alloc: bool, value: TokenStream) -> TokenStream {
     }
 }
 
-/// A value of the framework (valid indices, a sink's status), borrowed in every server.
-fn ser_value(multi_req: bool, ident: TokenStream, es: TokenStream) -> TokenStream {
-    ser_framework_value(multi_req, false, ident, es)
+/// A value of the framework (valid indices, a sink's status) as the answer, borrowed in every server.
+fn ser_value(cx: &ApiServerCGContext<'_>, ident: TokenStream, es: TokenStream) -> TokenStream {
+    ser_framework_value(cx, false, ident, es)
 }
 
 /// [ser_value], of an owned value with `owned` (valid indices from a local trait, CLT-58).
 fn ser_framework_value(
-    multi_req: bool,
+    cx: &ApiServerCGContext<'_>,
     owned: bool,
     ident: TokenStream,
     es: TokenStream,
 ) -> TokenStream {
-    if owned {
-        return if multi_req {
-            quote! {
-                if d.in_multi {
-                    __ww_try!(wr, d, wr.write_owned(& #ident), #es, ResponseSerFailed);
-                } else {
-                    __ww_try!(wr, d, wr.ser_owned(& #ident), #es, ResponseSerFailed);
-                }
-            }
-        } else {
-            quote! {
-                __ww_try!(wr, d, wr.ser_owned(& #ident), #es, ResponseSerFailed);
-            }
-        };
-    }
-    if multi_req {
-        quote! {
-            if d.in_multi {
-                __ww_try!(wr, d, wr.write(& #ident), #es, ResponseSerFailed);
-            } else {
-                __ww_try!(wr, d, #ident.ser_shrink_wrap(wr), #es, ResponseSerFailed);
-            }
-        }
+    let (element, root) = if owned {
+        (
+            quote! { wr.write_owned(& #ident) },
+            quote! { wr.ser_owned(& #ident) },
+        )
     } else {
-        quote! {
-            __ww_try!(wr, d, #ident.ser_shrink_wrap(wr), #es, ResponseSerFailed);
-        }
-    }
+        (
+            quote! { wr.write(& #ident) },
+            quote! { #ident.ser_shrink_wrap(wr) },
+        )
+    };
+    let ser = if cx.multi_req {
+        quote! { if d.in_multi { #element } else { #root } }
+    } else {
+        root
+    };
+    cx.ser_growable(true, ser, &es)
 }
 
 #[cfg(test)]

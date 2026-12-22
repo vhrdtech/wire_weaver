@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mount event closures are `FnMut`, as `EventOut::send_with` takes them (SRV-107).
+
 ### Documentation
 
 - A README, a comment on the `defmt` feature, and a fixed broken doc link in the `udp` module docs.

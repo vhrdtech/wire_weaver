@@ -1,26 +1,23 @@
 //! Events out of the frames of a capture.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use ww_link::can::{CLASSIC_FRAME_LEN, CanId};
 use ww_link::{Kind, Priority};
 
-use crate::assembly::{Assembler, Outcome};
+use crate::assembly::Outcome;
 use crate::capture::{Frame, Record};
 use crate::event::{Address, Broken, BusError, Event, EventKind, Foreign, LinkMessage};
+use crate::interfaces::{Cut, Interfaces};
 use crate::message::{Envelope, Reader};
 use crate::names::Names;
-
-/// The most interfaces followed in one capture. Frames of others are shown as foreign.
-pub const INTERFACES_MAX: usize = 64;
 
 /// Decodes a capture, one [Record] after another. It takes anything: what isn't Chorus, or is broken, becomes an
 /// [Event] that says so, and the next frame goes on.
 pub struct Decoder {
     reader: Reader,
-    interfaces: BTreeMap<Arc<str>, Assembler>,
+    interfaces: Interfaces,
     /// The time of the last record.
     now: Duration,
 }
@@ -30,9 +27,17 @@ impl Decoder {
     pub fn new(names: Names) -> Self {
         Self {
             reader: Reader::new(names),
-            interfaces: BTreeMap::new(),
+            interfaces: Interfaces::default(),
             now: Duration::ZERO,
         }
+    }
+
+    /// Lets the messages whose end has not come hold at most `bytes` of memory together, instead of
+    /// [OPEN_MAX](crate::OPEN_MAX). Above it the oldest ones are given up, each with an event
+    /// ([Broken::TooMuchOpen]).
+    pub fn with_open_max(mut self, bytes: usize) -> Self {
+        self.interfaces.open_max = bytes;
+        self
     }
 
     /// The events of the next frame: none while a message is not complete, or several.
@@ -69,27 +74,33 @@ impl Decoder {
             interface: Arc::clone(&record.interface),
             kind,
         };
-        kinds.into_iter().map(event).collect()
+        let mut events: Vec<Event> = kinds.into_iter().map(event).collect();
+        let cuts = self.interfaces.enforce_limit();
+        events.extend(self.cut(cuts, Broken::TooMuchOpen));
+        events
     }
 
     /// The messages that the end of the capture cut.
     pub fn finish(&mut self) -> Vec<Event> {
-        let mut events = Vec::new();
-        for (interface, assembler) in &mut self.interfaces {
-            for ((from, level), to) in assembler.finish() {
-                events.push(Event {
-                    time: self.now,
-                    interface: Arc::clone(interface),
-                    kind: EventKind::Broken {
-                        from: Address::source(from),
-                        to: self.reader.destination(to),
-                        priority: Priority::saturating(level),
-                        why: Broken::CaptureEnded,
-                    },
-                });
+        let cuts = self.interfaces.finish();
+        self.cut(cuts, Broken::CaptureEnded)
+    }
+
+    fn cut(&self, cuts: Vec<Cut>, why: Broken) -> Vec<Event> {
+        let event = |cut: Cut| {
+            let (from, level) = cut.sender;
+            Event {
+                time: self.now,
+                interface: cut.interface,
+                kind: EventKind::Broken {
+                    from: Address::source(from),
+                    to: self.reader.destination(cut.to),
+                    priority: Priority::saturating(level),
+                    why,
+                },
             }
-        }
-        events
+        };
+        cuts.into_iter().map(event).collect()
     }
 
     fn data(
@@ -98,11 +109,7 @@ impl Decoder {
         id: CanId,
         data: &[u8],
     ) -> Result<Vec<EventKind>, Foreign> {
-        if !self.interfaces.contains_key(interface) && self.interfaces.len() == INTERFACES_MAX {
-            return Err(Foreign::TooManyInterfaces);
-        }
-        let assembler = self.interfaces.entry(Arc::clone(interface)).or_default();
-        let outcomes = assembler.push(id, data);
+        let outcomes = self.interfaces.push(interface, id, data)?;
         let kinds = outcomes
             .into_iter()
             .map(|outcome| self.event(interface, id, outcome));
@@ -164,6 +171,7 @@ mod tests {
     use ww_si::origins::UnixMicros;
 
     use super::*;
+    use crate::interfaces::INTERFACES_MAX;
     use crate::testing::{Frames, HOST};
 
     const NODE: u8 = 5;
@@ -325,6 +333,34 @@ mod tests {
         let sent = bench.send_bytes(false, Kind::Data0 as u8, &[1, 2, 3]);
         let text = "node 48 -> node 5: client-server message, 3 bytes";
         assert_eq!(sent, [text]);
+    }
+
+    #[test]
+    fn unfinished_messages_have_a_limit_together() {
+        const OPEN: usize = 100_000;
+        const SENDERS: u8 = 40;
+        let interface = |source: u8| format!("can{}", source % 2);
+        let mut decoder = Decoder::new(Names::default()).with_open_max(OPEN);
+        let mut events = Vec::new();
+        for source in 1..=SENDERS {
+            let mut frames = Frames::new(source, true).message(NODE, 0, &[1; 5000]);
+            frames.pop();
+            for sent in frames {
+                let record = data(&interface(source), sent.id.to_raw(), true, sent.data);
+                events.extend(decoder.push(&record));
+                assert!(decoder.interfaces.held() <= OPEN);
+            }
+        }
+        // 40 times almost 5000 bytes are twice the limit
+        assert!(events.len() >= 15, "{events:?}");
+        for (event, source) in events.iter().zip(1..) {
+            assert_eq!(*event.interface, interface(source));
+            let why = "broken message, given up, too much was unfinished at once";
+            let text = format!("node {source} -> node 5: {why}");
+            assert_eq!(event.kind.to_string(), text);
+        }
+        let left = decoder.finish().len();
+        assert_eq!(events.len() + left, usize::from(SENDERS));
     }
 
     #[test]

@@ -308,6 +308,9 @@ pub enum Broken {
     Checksum,
     /// A frame of it is malformed.
     BadFrame,
+    /// The unfinished messages held too much memory together, and it was the oldest
+    /// ([Decoder::with_open_max](crate::Decoder::with_open_max)).
+    TooMuchOpen,
     /// The capture ends before it does.
     CaptureEnded,
 }
@@ -321,6 +324,7 @@ impl fmt::Display for Broken {
             Broken::Length => "its length is wrong",
             Broken::Checksum => "its checksum is wrong",
             Broken::BadFrame => "a frame of it is malformed",
+            Broken::TooMuchOpen => "given up, too much was unfinished at once",
             Broken::CaptureEnded => "the capture ends before it does",
         })
     }

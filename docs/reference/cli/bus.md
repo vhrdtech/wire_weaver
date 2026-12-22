@@ -194,6 +194,9 @@ Nothing in the capture stops the command. These show in their place:
 | `error frame` | An error that the CAN interface reports. |
 | `line 12: ...` | A line of the file that is no frame. |
 
+The messages whose end has not come take 64 MiB of memory together at most. Above that, `ww` gives up the oldest one and
+shows it as a `broken message` with the reason `given up, too much was unfinished at once`.
+
 ```text title="ww bus decode --help"
 --8<-- "docs/generated/cli/bus_decode.txt"
 ```

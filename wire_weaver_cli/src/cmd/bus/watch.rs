@@ -67,10 +67,7 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
                             .yellow()
                             .to_string(),
                     ],
-                    Err(RecvError::Closed) => {
-                        let reason = bus.closed();
-                        return reason.unwrap_or_else(|| "it stopped".to_owned());
-                    }
+                    Err(RecvError::Closed) => return anyhow!("{}", discovery.stop_reason()),
                 },
                 _ = poll.tick() => states.changes(&discovery.roster()),
             };
@@ -81,7 +78,7 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
         }
     };
     match stop.guard(run).await {
-        Some(reason) => Err(anyhow!("the CAN bus is closed: {reason}")),
+        Some(e) => Err(e),
         None => Ok(Ran::DONE),
     }
 }

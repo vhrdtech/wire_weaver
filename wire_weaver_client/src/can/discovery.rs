@@ -255,7 +255,7 @@ struct State {
 
 struct Shared {
     state: Mutex<State>,
-    /// [run] has the sender: the receivers end with it
+    /// The sender is the task's: the receivers end with it
     events: broadcast::WeakSender<DiscoveryEvent>,
     /// The task has requests to send, or the state changed for a waiting switch
     wake: Notify,
@@ -342,11 +342,23 @@ impl BusDiscovery {
         state.roster.silent(now).collect()
     }
 
-    /// What discovery notices from now on. It ends when the bus is closed, [CanBus::closed] tells why.
+    /// What discovery notices from now on. The receiver is closed when discovery stops, because the bus closed:
+    /// [Self::stop_reason] tells why.
     pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
         match self.shared.events.upgrade() {
             Some(events) => events.subscribe(),
             None => broadcast::channel(1).1,
+        }
+    }
+
+    /// Why discovery stopped, for an error once a receiver of [Self::events] is closed.
+    pub fn stop_reason(&self) -> String {
+        let routes = &self.bus.shared.routes;
+        let is_closed = routes.closed.lock().expect("not poisoned").is_some();
+        if is_closed {
+            routes.closed()
+        } else {
+            format!("discovery on CAN bus {} stopped", self.bus.name())
         }
     }
 
@@ -606,29 +618,23 @@ impl Shared {
             Duration::from_micros(at.raw()).min(self.start.elapsed() + Duration::from_secs(3600));
         self.start + at
     }
-
-    fn emit(&self, event: DiscoveryEvent) {
-        debug!("CAN discovery: {event:?}");
-        if let Some(events) = self.events.upgrade() {
-            // no receiver: nobody listens
-            let _ = events.send(event);
-        }
-    }
 }
 
-/// The task: messages in, roster timeouts and reads out. The receivers of `_events` end when it ends.
-async fn run(
-    mut port: ChorusPort,
-    shared: Arc<Shared>,
-    _events: broadcast::Sender<DiscoveryEvent>,
-) {
+fn emit(events: &broadcast::Sender<DiscoveryEvent>, event: DiscoveryEvent) {
+    debug!("CAN discovery: {event:?}");
+    // no receiver: nobody listens
+    let _ = events.send(event);
+}
+
+/// The task: messages in, roster timeouts and reads out.
+async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sender<DiscoveryEvent>) {
     let mut buf = [0u8; MESSAGE_MAX];
     loop {
         let now = shared.now();
         let (outgoing, wake_at) = {
             let mut state = shared.state.lock().expect("not poisoned");
             while let Some(event) = state.roster.poll(now) {
-                shared.emit(roster_event(event, &[]));
+                emit(&events, roster_event(event, &[]));
             }
             let mut outgoing = Vec::new();
             while let Some(transmit) = state.roster.poll_transmit(now, &mut buf) {
@@ -665,7 +671,7 @@ async fn run(
             );
             continue;
         };
-        let answers = take(&shared, shared.now(), &message, &chorus);
+        let answers = take(&shared, &events, shared.now(), &message, &chorus);
         for bytes in answers {
             if let Err(e) = port.send(ALL, PRIORITY, &bytes).await {
                 debug!("CAN discovery stopped: {e}");
@@ -678,6 +684,7 @@ async fn run(
 /// Feeds a received message to the roster, the allocator and a waiting switch: the allocator's answers, to All.
 fn take(
     shared: &Shared,
+    events: &broadcast::Sender<DiscoveryEvent>,
     now: DeviceMicros<u64>,
     message: &super::BusMessage,
     chorus: &ChorusMessage<'_>,
@@ -699,11 +706,11 @@ fn take(
     }
     match roster.handle(now, source, chorus) {
         Some(RosterEvent::Conflict { node, unique_ids }) => {
-            shared.emit(DiscoveryEvent::Conflict { node, unique_ids });
+            emit(events, DiscoveryEvent::Conflict { node, unique_ids });
             if let Some(allocator) = allocator
                 && let Some(transmit) = allocator.resolve(node, unique_ids, roster, &mut buf)
             {
-                answers.push(allocated(shared, transmit));
+                answers.push(allocated(events, transmit));
             }
         }
         Some(event) => {
@@ -722,7 +729,7 @@ fn take(
                 }
                 _ => {}
             }
-            shared.emit(event);
+            emit(events, event);
         }
         None => {}
     }
@@ -730,20 +737,18 @@ fn take(
         && let Some(allocator) = allocator
         && let Some(transmit) = allocator.handle(chorus, roster, &mut buf)
     {
-        answers.push(allocated(shared, transmit));
+        answers.push(allocated(events, transmit));
     }
     answers
 }
 
 /// The bytes of the allocator's answer, its [DiscoveryEvent::Allocated] emitted.
-fn allocated(shared: &Shared, transmit: Transmit<'_>) -> Vec<u8> {
+fn allocated(events: &broadcast::Sender<DiscoveryEvent>, transmit: Transmit<'_>) -> Vec<u8> {
     if let Ok(ChorusMessage::Call { args, .. }) = ChorusMessage::from_ww_bytes(transmit.bytes)
         && let Ok(args) = ww_chorus::ww_chorus_api::args::SetNodeIdArgs::from_ww_bytes(args.0)
     {
-        shared.emit(DiscoveryEvent::Allocated {
-            unique_id: args.unique_id,
-            node: args.node,
-        });
+        let (unique_id, node) = (args.unique_id, args.node);
+        emit(events, DiscoveryEvent::Allocated { unique_id, node });
     }
     transmit.bytes.to_vec()
 }

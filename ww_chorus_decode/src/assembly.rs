@@ -28,10 +28,12 @@ pub(crate) enum Outcome {
 }
 
 /// A sender's stream of messages: its source address and priority level.
-type Sender = (u8, u8);
+pub(crate) type Sender = (u8, u8);
 
 /// A message whose first frames came.
 struct Partial {
+    /// The number of its first frame.
+    first_frame: u64,
     to: u8,
     kind: u8,
     len: usize,
@@ -44,16 +46,39 @@ enum Slot {
     Skipping,
 }
 
+/// What is known of an open message from outside.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Open {
+    /// The number of its first frame.
+    pub(crate) first_frame: u64,
+    pub(crate) to: u8,
+    /// The memory its bytes take.
+    pub(crate) held: usize,
+}
+
+impl From<&Partial> for Open {
+    fn from(partial: &Partial) -> Self {
+        Self {
+            first_frame: partial.first_frame,
+            to: partial.to,
+            held: partial.bytes.capacity(),
+        }
+    }
+}
+
 /// Puts together the messages of all senders of one interface. It holds at most one message per sender and priority.
 #[derive(Default)]
 pub(crate) struct Assembler {
     counts: RxCounts<SOURCES, PRIORITY_LEVELS>,
     slots: BTreeMap<Sender, Slot>,
+    /// The number of the last frame taken.
+    frame: u64,
 }
 
 impl Assembler {
-    /// Takes the next frame of the interface.
-    pub(crate) fn push(&mut self, id: CanId, data: &[u8]) -> Vec<Outcome> {
+    /// Takes the next frame of the interface, frame number `frame` of the capture.
+    pub(crate) fn push(&mut self, frame: u64, id: CanId, data: &[u8]) -> Vec<Outcome> {
+        self.frame = frame;
         let mut out = Vec::new();
         let sender = (id.source, id.priority.level());
         match self.counts.check(id.source, id.priority, id.count) {
@@ -72,15 +97,19 @@ impl Assembler {
         out
     }
 
-    /// The messages that the end of the capture cut, with their senders.
-    pub(crate) fn finish(&mut self) -> Vec<(Sender, u8)> {
-        std::mem::take(&mut self.slots)
-            .into_iter()
-            .filter_map(|(sender, slot)| match slot {
-                Slot::Open(partial) => Some((sender, partial.to)),
-                Slot::Skipping => None,
-            })
-            .collect()
+    /// The open message of `sender`.
+    pub(crate) fn open(&self, sender: Sender) -> Option<Open> {
+        match self.slots.get(&sender)? {
+            Slot::Open(partial) => Some(partial.into()),
+            Slot::Skipping => None,
+        }
+    }
+
+    /// Drops the open message of `sender` and skips the frames that still come of it.
+    pub(crate) fn evict(&mut self, sender: Sender) -> Option<Open> {
+        let open = self.open(sender)?;
+        self.slots.insert(sender, Slot::Skipping);
+        Some(open)
     }
 
     /// Drops the open message of `sender`, if there is one, and skips the frames that still come of it.
@@ -155,6 +184,7 @@ impl Assembler {
                 } else {
                     // no space ahead for `len`: nothing says that so many bytes come
                     Slot::Open(Partial {
+                        first_frame: self.frame,
                         to,
                         kind: piece.user_kind,
                         len: piece.len,
@@ -234,7 +264,7 @@ mod tests {
     const NODE: u8 = 1;
 
     fn push(assembler: &mut Assembler, frame: &Sent) -> Vec<Outcome> {
-        assembler.push(frame.id, &frame.data)
+        assembler.push(0, frame.id, &frame.data)
     }
 
     fn push_all(assembler: &mut Assembler, frames: &[Sent]) -> Vec<Outcome> {
@@ -267,7 +297,7 @@ mod tests {
                     assert_eq!(got, [message(kind, &sent)], "fd {fd}, {len} bytes");
                 }
             }
-            assert!(assembler.finish().is_empty());
+            assert!(assembler.slots.is_empty());
         }
     }
 
@@ -349,13 +379,19 @@ mod tests {
     }
 
     #[test]
-    fn the_end_cuts_an_open_message() {
+    fn an_evicted_message_is_skipped() {
+        let mut frames = Frames::new(HOST, false);
         let mut assembler = Assembler::default();
-        let sent = Frames::new(HOST, false).message(NODE, 1, &bytes(20));
-        push(&mut assembler, &sent[0]);
-        let level = sent[0].id.priority.level();
-        assert_eq!(assembler.finish(), [((HOST, level), NODE)]);
-        assert!(assembler.finish().is_empty());
+        let sent = frames.message(NODE, 1, &bytes(20));
+        assembler.push(7, sent[0].id, &sent[0].data);
+        let sender = (HOST, sent[0].id.priority.level());
+        let open = assembler.evict(sender).expect("an open message");
+        assert_eq!((open.first_frame, open.to), (7, NODE));
+        assert!(open.held > 0);
+        assert_eq!(assembler.evict(sender), None);
+        assert!(push_all(&mut assembler, &sent[1..]).is_empty());
+        let next = push_all(&mut assembler, &frames.message(NODE, 1, &[1]));
+        assert_eq!(next, [message(1, &[1])]);
     }
 
     #[test]
@@ -377,7 +413,7 @@ mod tests {
             let longest = if id.packed { 65 } else { 9 };
             let len = next() as usize % longest;
             let data: Vec<u8> = (0..len).map(|_| next() as u8).collect();
-            for outcome in assembler.push(id, &data) {
+            for outcome in assembler.push(i.into(), id, &data) {
                 if let Outcome::Message { bytes, .. } = outcome {
                     assert!(bytes.len() <= MESSAGE_MAX);
                 }

@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicU32, AtomicU64};
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use ww_can_sim::{
@@ -19,6 +20,7 @@ mod discovery;
 mod frame_time;
 mod openers;
 
+use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
 use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
 
@@ -569,6 +571,25 @@ async fn closing_a_bus_closes_its_interface_once() {
     close_all().await.unwrap();
     assert_eq!(again.load(Ordering::Relaxed), 1, "close_all closes it");
     assert!(CanBus::find("sim:close").is_none());
+}
+
+/// The ports of a closed bus end with the reason, as do the events of its discovery: also those made after.
+#[tokio::test(start_paused = true)]
+async fn closing_a_bus_ends_its_ports_and_its_discovery() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let (host, _) = attach_host("sim:ports", &sim);
+    let mut port = host.chorus();
+    let discovery = BusDiscovery::start(&host, DiscoveryConfig::new());
+    let mut events = discovery.events();
+    host.close().await.unwrap();
+
+    let reason = "CAN bus closed: closed by the host".to_owned();
+    let closed = Err(ChorusRecvError::Closed(reason.clone()));
+    assert_eq!(port.recv().await, closed);
+    assert_eq!(host.chorus().recv().await, closed);
+    assert_eq!(events.recv().await, Err(RecvError::Closed));
+    assert_eq!(discovery.events().recv().await, Err(RecvError::Closed));
+    assert_eq!(discovery.stop_reason(), reason);
 }
 
 /// A bus whose last handle goes without a close puts its interface back all the same, and `close_all` awaits it: a

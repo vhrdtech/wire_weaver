@@ -71,10 +71,7 @@ fn names(args: &DecodeArgs) -> Result<Names> {
     let resolver = Resolver::global();
     let mut names = match load_bundle(args)? {
         Some(mut bundle) => {
-            let missing = resolver.inline_skipped(&mut bundle).not_inlined.len();
-            if missing > 0 {
-                tracing::warn!("{missing} type definitions not found, their values show as bytes");
-            }
+            put_back_skipped(resolver, &mut bundle, "the bus API");
             Names::new(bundle)?
         }
         None => Names::default(),
@@ -82,12 +79,20 @@ fn names(args: &DecodeArgs) -> Result<Names> {
     match resolver.snapshot(&discovery_version()) {
         Some(roles) => {
             let mut roles = roles.clone();
-            resolver.inline_skipped(&mut roles);
+            put_back_skipped(resolver, &mut roles, "the discovery roles");
             names.add_roles(roles)?;
         }
         None => tracing::warn!("no snapshot of ww_chorus_api, the discovery roles show as bytes"),
     }
     Ok(names)
+}
+
+/// Puts the definitions that `bundle` skipped back, and warns about those that are not found.
+fn put_back_skipped(resolver: &Resolver, bundle: &mut ApiBundleOwned, of: &str) {
+    let missing = resolver.inline_skipped(bundle).not_inlined.len();
+    if missing > 0 {
+        tracing::warn!("{missing} definitions of {of} not found, their values show as bytes");
+    }
 }
 
 fn load_bundle(args: &DecodeArgs) -> Result<Option<ApiBundleOwned>> {

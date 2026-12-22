@@ -340,7 +340,9 @@ its last run, if any. An id built into the firmware is `KeptId::set`.
 A node without a node id starts with `CanSource::unaddressed` and `CanSink::anonymous`. The server then sends the
 allocation requests and the heartbeats by itself, and answers the info reads and the `BusNode` calls before the
 generated dispatcher sees them. When the node id changes, or the node has listened long enough to use a fixed one, the
-server sets it as the source of the sink and as the own address of the receiver.
+server sets it as the source of the sink and as the own address of the receiver. A node that loses its id or gets
+another one drops the requests that [wait for a shared time](../api/chorus.md#requests-at-a-shared-time), without an
+answer. The values of staged writes stay, and `StagedState::clear()` forgets them.
 
 `take_event` returns what the firmware has to keep or apply. The firmware stores a new node id with its origin over
 reboots. On `IdConflict`, another board uses the node's fixed id: the firmware turns on its fault lamp and leaves the

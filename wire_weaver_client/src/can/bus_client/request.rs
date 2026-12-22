@@ -18,7 +18,7 @@ use ww_si::origins::UnixMicros;
 use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 
 use super::budget::{ReplyLen, message_time};
-use super::collected::{Follow, Replies, Reply, received};
+use super::collected::{Follow, Replies, Reply, Results, received};
 use super::members::{Probe, Roll, Standing};
 use super::session::{SessionCall, SessionRequest, SessionTerms, trait_item};
 use super::{
@@ -410,12 +410,18 @@ where
                 }
             }
         }
-        while (sent && answers.are_due()) || !running.is_empty() {
+        let mut first_late = None;
+        // the timer of tokio fires up to a millisecond after the deadline, so the time is checked as well
+        while ((sent && answers.are_due()) || !running.is_empty()) && Instant::now() < deadline {
             tokio::select! {
                 biased;
                 () = tokio::time::sleep_until(deadline) => break,
                 message = port.recv(), if sent => {
                     if let Some(message) = received(message)? {
+                        if Instant::now() >= deadline {
+                            first_late = Some(message);
+                            break;
+                        }
                         answers.take(&message);
                     }
                 }
@@ -429,12 +435,20 @@ where
                         answers.results.insert(node, result);
                     }
                 }
-                // a node's info may settle whether it is asked
-                Ok(_) | Err(RecvError::Lagged(_)) = events.recv() => {}
+                event = events.recv() => {
+                    // a node's info may settle whether it is asked: nothing more to do for it
+                    if let Err(RecvError::Closed) = event {
+                        return Err(Error::Transport(inner.discovery.stop_reason()));
+                    }
+                }
             }
         }
         let (results, replies) = answers.finish(&sessions);
-        let follow = sent.then_some(Follow { port, replies });
+        let follow = sent.then_some(Follow {
+            first_late,
+            port,
+            replies,
+        });
         Ok(Collected::new(results, budget, follow))
     }
 }
@@ -673,7 +687,7 @@ struct Answers<'a, T, E> {
     replies: Replies<T, E>,
     /// By request id.
     probes: BTreeMap<u32, Probe>,
-    results: BTreeMap<NodeId, NodeResult<T, E>>,
+    results: Results<T, E>,
     has_sessions: bool,
 }
 
@@ -721,10 +735,7 @@ impl<T, E: OutcomeError> Answers<'_, T, E> {
     }
 
     /// The result of every node, the missing and the incompatible ones added.
-    fn finish(
-        self,
-        sessions: &[&SessionNode],
-    ) -> (BTreeMap<NodeId, NodeResult<T, E>>, Replies<T, E>) {
+    fn finish(self, sessions: &[&SessionNode]) -> (Results<T, E>, Replies<T, E>) {
         let mut results = self.results;
         for (node, standing) in self.roll.standings() {
             let result = match standing {

@@ -24,7 +24,8 @@ fn names() -> Names {
     let resolver = Resolver::offline(&tests.join(".."));
     let roles = resolver.snapshot(&discovery_version());
     let mut roles = roles.expect("ww_chorus_api has a snapshot").clone();
-    resolver.inline_skipped(&mut roles);
+    let missing = resolver.inline_skipped(&mut roles).not_inlined;
+    assert!(missing.is_empty(), "{missing:?}");
     names.add_roles(roles).expect("Chorus's own roles");
     names
 }

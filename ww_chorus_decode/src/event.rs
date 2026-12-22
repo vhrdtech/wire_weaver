@@ -45,6 +45,9 @@ pub enum EventKind {
         priority: Priority,
     },
     /// A frame came twice, as CAN allows after an error in its last bit. The second one is dropped.
+    ///
+    /// Only the sender's frame count tells it, which has 6 bits. So it can also be a new frame: the first one of a
+    /// sender that started again at the same count, or the next one after exactly 63 lost frames.
     Repeated {
         /// The sender.
         from: Address,
@@ -193,7 +196,8 @@ pub struct Message {
 pub struct Timed {
     /// The time on the bus's shared clock, UTC since 1970.
     pub at: Duration,
-    /// The id under which nodes answer that they queued the request.
+    /// The id under which nodes answer that they queued the request. A sender that gives the request the same id
+    /// leaves the two answers alike: both show as the request's result.
     pub seq: Option<u32>,
 }
 
@@ -308,6 +312,9 @@ pub enum Broken {
     Checksum,
     /// A frame of it is malformed.
     BadFrame,
+    /// The unfinished messages held too much memory together, and it was the oldest
+    /// ([Decoder::with_open_max](crate::Decoder::with_open_max)).
+    TooMuchOpen,
     /// The capture ends before it does.
     CaptureEnded,
 }
@@ -321,6 +328,7 @@ impl fmt::Display for Broken {
             Broken::Length => "its length is wrong",
             Broken::Checksum => "its checksum is wrong",
             Broken::BadFrame => "a frame of it is malformed",
+            Broken::TooMuchOpen => "given up, too much was unfinished at once",
             Broken::CaptureEnded => "the capture ends before it does",
         })
     }

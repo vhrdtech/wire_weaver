@@ -66,15 +66,20 @@ pub struct Collected<T, E = Error> {
     follow: Option<Follow<T, E>>,
 }
 
+/// The result of each node.
+pub(super) type Results<T, E> = BTreeMap<NodeId, NodeResult<T, E>>;
+
 /// Where the late answers come in.
 pub(super) struct Follow<T, E> {
+    /// The message that ended the wait for answers: read from the port after the deadline.
+    pub(super) first_late: Option<BusMessage>,
     pub(super) port: ChorusPort,
     pub(super) replies: Replies<T, E>,
 }
 
 impl<T, E> Collected<T, E> {
     pub(super) fn new(
-        answers: BTreeMap<NodeId, NodeResult<T, E>>,
+        answers: Results<T, E>,
         budget: BusBudget,
         follow: Option<Follow<T, E>>,
     ) -> Self {
@@ -137,7 +142,12 @@ impl<T, E: OutcomeError> Collected<T, E> {
     ///
     /// The bus is closed.
     pub async fn wait_late(&mut self, wait: Duration) -> Result<(), Error> {
-        let Some(Follow { port, replies }) = &mut self.follow else {
+        let Some(Follow {
+            first_late,
+            port,
+            replies,
+        }) = &mut self.follow
+        else {
             return Ok(());
         };
         let mut missing: BTreeSet<NodeId> = self
@@ -151,13 +161,19 @@ impl<T, E: OutcomeError> Collected<T, E> {
         }
         let deadline = Instant::now() + wait;
         while !missing.is_empty() {
-            let message = tokio::select! {
-                biased;
-                message = port.recv() => message,
-                () = tokio::time::sleep_until(deadline) => break,
-            };
-            let Some(message) = received(message)? else {
-                continue;
+            let message = match first_late.take() {
+                Some(message) => message,
+                None => {
+                    let message = tokio::select! {
+                        biased;
+                        message = port.recv() => message,
+                        () = tokio::time::sleep_until(deadline) => break,
+                    };
+                    let Some(message) = received(message)? else {
+                        continue;
+                    };
+                    message
+                }
             };
             let Some((node, seq, reply)) = replies.read(&message) else {
                 continue;

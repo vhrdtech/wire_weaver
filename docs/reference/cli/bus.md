@@ -186,6 +186,9 @@ Without the bus API, a group shows as its number, an item as `#1`, and a value a
 A reply holds only the number of its request. `ww` remembers the last 1024 requests, so that a reply shows the item it is
 about. A reply whose request is not in the capture shows as bytes.
 
+Nodes answer a request for a later time twice: when they queued it, and when it ran. If the sender gave both the same
+number, the two answers cannot be told apart, and `ww` reads both as the result.
+
 ### What else is on the bus
 
 Nothing in the capture stops the command. These show in their place:
@@ -194,11 +197,18 @@ Nothing in the capture stops the command. These show in their place:
 |---|---|
 | `frames lost before this one` | The sender's frame counter jumped. The capture or the bus lost frames, or the sender started again. |
 | `broken message` | A message of several frames that cannot be put together, with the reason. |
-| `repeated frame dropped` | A frame came twice, as [CAN allows](../../transport/can.md). |
+| `repeated frame dropped` | A frame came twice, as [CAN allows](../../transport/can.md). It can also be a new frame, see below. |
 | `client-server message`, `link message` | Traffic of a [[link session]] with one node. Its content is not decoded. |
 | `foreign frame` | A frame of another protocol, with its identifier and bytes. |
 | `error frame` | An error that the CAN interface reports. |
 | `line 12: ...` | A line of the file that is no frame. |
+
+A repeated frame is known only by the sender's frame counter, which counts to 63 and starts again at 0. So a sender that
+started again at the same count, or exactly 63 lost frames, also shows as `repeated frame dropped`, and that frame is
+missing from its message.
+
+The messages whose end has not come take 64 MiB of memory together at most. Above that, `ww` gives up the oldest one and
+shows it as a `broken message` with the reason `given up, too much was unfinished at once`.
 
 ```text title="ww bus decode --help"
 --8<-- "docs/generated/cli/bus_decode.txt"

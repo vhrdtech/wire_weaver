@@ -22,9 +22,9 @@ use ww_can_sim::{
     BitRate, Bus, BusConfig, Driver, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
 };
 use ww_chorus::discovery::{
-    Event, IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery,
+    Event, IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery, request,
 };
-use ww_chorus::ww_chorus_api::{BusBitRates, Membership, UniqueId};
+use ww_chorus::ww_chorus_api::{BusBitRates, IdOrigin, Membership, UniqueId};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanFilter, CanSink, CanSource, CanTx};
@@ -946,6 +946,52 @@ async fn a_board_serves_from_its_fixed_id_once_nobody_else_uses_it() {
             let answers = host.ask_replies(id, read(8, item(JOINT, 1))).await;
             assert_eq!(values(answers, 8), [(id, angle_bytes(0))]);
         }
+    })
+    .await;
+}
+
+/// A request that waits for its time was for the node's old id: it doesn't run once the node has another one.
+#[tokio::test(start_paused = true)]
+async fn a_new_node_id_drops_the_requests_that_wait() {
+    on_each(async |served| {
+        let bus = Bus::new(BusConfig::classic(BitRate::M1));
+        let node = |id| ww_chorus::ww_chorus_api::NodeId(UNib32(id));
+        let identity = Identity::new(1, Some(KeptId::set(node(5))));
+        let events: Rc<RefCell<Vec<Event>>> = Rc::default();
+        let (board, seen) = (JointBoard::new(), Rc::clone(&events));
+        plug_discovering(served, &bus, identity, |_| {}, board, seen);
+        let mut host = Host::new(&bus, HOST);
+        bus.sleep(Duration::from_secs(3)).await;
+
+        // under one id it runs at its time
+        let call = freeze(7);
+        let soon = EPOCH + micros(bus.now()) + 10_000;
+        let answers = host.ask_replies(5, at(0, soon, &call)).await;
+        assert_eq!(values(answers, 7), [(5, vec![])]);
+
+        let later = micros(bus.now()) + 5_000_000;
+        host.send(5, at(0, EPOCH + later, &call)).await;
+        bus.sleep(Duration::from_millis(5)).await;
+        let mut buf = [0; 96];
+        let (seq, uid) = (UNib32(0), discovery_uid(1));
+        let set = request::set_node_id(seq, uid, node(6), IdOrigin::Set, &mut buf).unwrap();
+        host.send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
+            .await;
+        bus.sleep(Duration::from_secs(3)).await;
+        let moved = Event::NodeId(Some(KeptId::set(node(6))));
+        assert_eq!(events.borrow()[..], [moved]);
+
+        // the answers around that time are to the read alone
+        let before = Duration::from_micros(later) - Duration::from_millis(10);
+        bus.sleep(before - bus.now()).await;
+        let answers = host.ask_replies(6, read(8, item(JOINT, 1))).await;
+        assert_eq!(values(answers, 8), [(6, angle_bytes(0))]);
+        assert!(micros(bus.now()) > later);
+
+        // and the new id takes timed requests
+        let soon = EPOCH + micros(bus.now()) + 10_000;
+        let answers = host.ask_replies(6, at(0, soon, &call)).await;
+        assert_eq!(values(answers, 7), [(6, vec![])]);
     })
     .await;
 }

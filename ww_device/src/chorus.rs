@@ -447,6 +447,9 @@ mod node {
             shared: impl FnOnce() -> SharedTime,
         ) -> bool;
 
+        /// The node id in use, `None` without one.
+        fn node(&self) -> Option<NodeId>;
+
         /// When discovery has something to send or do next, on the server's clock.
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant>;
     }
@@ -467,6 +470,11 @@ mod node {
             _shared: impl FnOnce() -> SharedTime,
         ) -> bool {
             false
+        }
+
+        #[inline(always)]
+        fn node(&self) -> Option<NodeId> {
+            None
         }
 
         #[inline(always)]
@@ -520,6 +528,10 @@ mod node {
                     true
                 }
             }
+        }
+
+        fn node(&self) -> Option<NodeId> {
+            self.discovery.node()
         }
 
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant> {
@@ -695,6 +707,9 @@ mod node {
                 rx.set_own(self.discovery.node());
             }
             let transmit = transmit?;
+            // CAN has a key for every destination of discovery: all, the allocator and the node ids that asked. On a
+            // medium without one, this message is dropped and ends the round. Nothing else is lost: what is still due
+            // keeps `wake` in the past, so the next round starts at once.
             Some(BusReply {
                 to: Tx::key_of(transmit.destination)?,
                 priority: Priority::NORMAL,
@@ -790,7 +805,16 @@ mod node {
                     return None;
                 }
                 let shared = || (self.shared)();
-                if self.discovery.receive(now, source, message, shared) {
+                let had = self.discovery.node();
+                let taken = self.discovery.receive(now, source, message, shared);
+                if had.is_some() && self.discovery.node() != had {
+                    // Requests that wait were for the old id: they would run and answer from another one, or from none.
+                    // Only a message takes an id away, so this comes before the next `due`. A staged value stays, it
+                    // is the board's and not the id's. A deferred answer goes out from the new id, where its requester
+                    // no longer expects it.
+                    self.node.clear();
+                }
+                if taken {
                     return None;
                 }
             }

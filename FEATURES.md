@@ -1642,9 +1642,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
-- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
-  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
-  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
+- 🧪 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` switches a CAN controller's bit rates over rtnetlink (link
+  down, new timing, link up), so a bus on SocketCAN follows a switch of the whole bus (CBUS-15). It needs
+  `CAP_NET_ADMIN`: `CanBus::check_bit_rates` asks the kernel before any node hears of the switch. Refused bit rates
+  bring the old ones back, and the bit rates found return with their sample points. Open: the first check and
+  `just hw-socketcan` on a real controller. See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.

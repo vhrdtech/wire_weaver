@@ -1,5 +1,6 @@
 //! The ignored tests need a vcan interface, `vcan0` or the one `WW_VCAN` names: `just hw-vcan` runs them once root
-//! added it (`ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up`).
+//! added it (`ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up`). The one on a real controller needs the
+//! interface `WW_CAN` names, up on a bus with another node, and `CAP_NET_ADMIN`: `just hw-socketcan`.
 
 use std::num::NonZeroU8;
 use std::sync::Arc;
@@ -33,6 +34,84 @@ async fn a_name_too_long_is_refused() {
         panic!("IFNAMSIZ is 16 with its NUL");
     };
     assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");
+}
+
+/// What a switch changes, without a socket.
+fn link() -> Link {
+    Link {
+        window: TxWindow::new(InFlight::new()),
+        switches: AtomicU32::new(0),
+    }
+}
+
+#[test]
+fn an_interface_down_by_us_is_told_from_one_down_by_others() {
+    let link = link();
+    let idle = link.switches();
+    assert!(!link.was_switched(idle), "somebody else took it down");
+    let switching = Switching::start(&link);
+    assert!(link.was_switched(idle), "a call that began before");
+    let during = link.switches();
+    drop(switching);
+    assert!(link.was_switched(during), "a call that began during it");
+    assert!(link.was_switched(idle), "a call that spans it");
+    assert!(!link.was_switched(link.switches()), "it is over");
+}
+
+#[tokio::test]
+#[ignore = "needs a vcan interface: just hw-vcan"]
+async fn a_virtual_interface_has_no_bit_rates_to_switch() {
+    let socket = SocketCan::open(&vcan(), InFlight::new()).expect("a vcan interface");
+    assert_eq!(socket.bit_rates(), None);
+    let rates = BusBitRates {
+        nominal: ww_si::Fixed::new(500_000),
+        data: socket.is_fd().then_some(ww_si::Fixed::new(2_000_000)),
+    };
+    let e = socket.set_bit_rates(rates).await.expect_err("no bit rates");
+    assert_eq!(e.kind(), io::ErrorKind::Unsupported);
+}
+
+/// Half the bit rate and back, with a receive and a send on their way each time.
+#[tokio::test]
+#[ignore = "needs a CAN controller and CAP_NET_ADMIN: just hw-socketcan"]
+async fn a_real_controller_switches_and_returns() {
+    let interface = std::env::var("WW_CAN").expect("WW_CAN names the interface");
+    let socket =
+        Arc::new(SocketCan::open(&interface, InFlight::new()).expect("a CAN interface that is up"));
+    let found = socket.bit_rates().expect("the interface of a controller");
+    let half = BusBitRates {
+        nominal: ww_si::Fixed::new(found.nominal.get() / 2),
+        data: found.data,
+    };
+    let timing = || {
+        let rates = socket.rates.as_ref().expect("a controller");
+        links::setup(rates.index)
+            .expect("the kernel answers")
+            .expect("a controller")
+    };
+    let before = timing();
+    let receiver = tokio::spawn({
+        let socket = socket.clone();
+        async move {
+            loop {
+                if let Err(e) = socket.receive().await {
+                    return e;
+                }
+            }
+        }
+    });
+    socket.check_bit_rates(half).await.expect("CAP_NET_ADMIN");
+    socket.set_bit_rates(half).await.expect("half the bit rate");
+    assert_eq!(timing().rates, half);
+    socket.set_bit_rates(found).await.expect("the old bit rate");
+    assert_eq!(timing(), before, "the sample points too");
+    assert!(!receiver.is_finished(), "the socket outlives both switches");
+    let frame = CanFrame::new(1, false, &[]).expect("a classic frame");
+    for _ in 0..3 {
+        let sent = socket.send(&frame).await;
+        sent.expect("another node acknowledges at the old bit rate");
+    }
+    receiver.abort();
 }
 
 /// Sends frames of falling identifiers, which a controller sending by identifier would reorder, and checks another

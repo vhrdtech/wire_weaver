@@ -247,6 +247,16 @@ pub trait CanInterface: Send + Sync + 'static {
         )))
     }
 
+    /// Whether [CanInterface::set_bit_rates] to `rates` can work now, changing nothing: a permission it needs, a limit it
+    /// knows. A switch of the whole bus asks this before it tells any node.
+    fn check_bit_rates(
+        &self,
+        rates: BusBitRates,
+    ) -> impl Future<Output = std::io::Result<()>> + Send {
+        _ = rates;
+        std::future::ready(Ok(()))
+    }
+
     /// Puts the controller back as the interface found it. Called once, by [CanBus::close], which a program awaits
     /// before it ends. An interface that changed nothing does nothing. A restore in `Drop` alone can't finish when
     /// the program ends right after.
@@ -275,6 +285,11 @@ trait Control: Send + Sync {
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
 
+    fn check(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+
     fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
 }
 
@@ -292,6 +307,13 @@ impl<I: CanInterface> Control for I {
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
         Box::pin(self.set_bit_rates(rates))
+    }
+
+    fn check(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(self.check_bit_rates(rates))
     }
 
     fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
@@ -672,6 +694,26 @@ impl CanBus {
     /// The interface can't switch ([CanBus::bit_rates]), `rates` has a data bit rate on classic CAN or none on
     /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
     pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        self.keeps_format(rates)?;
+        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
+        self.shared.control.set(rates).await?;
+        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
+        Ok(())
+    }
+
+    /// Whether [CanBus::set_bit_rates] to `rates` can work now, without changing anything.
+    ///
+    /// # Errors
+    ///
+    /// Those of [CanBus::set_bit_rates] that are known before: the interface can't switch, `rates` doesn't keep the
+    /// bus's format, or the program may not switch it (a SocketCAN interface needs `CAP_NET_ADMIN`).
+    pub async fn check_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        self.keeps_format(rates)?;
+        self.shared.control.check(rates).await
+    }
+
+    /// The interface can switch, and `rates` keep the bus's format.
+    fn keeps_format(&self, rates: BusBitRates) -> std::io::Result<()> {
         check_rates(self.shared.format, rates)?;
         if self.bit_rates().is_none() {
             return Err(std::io::Error::new(
@@ -682,9 +724,6 @@ impl CanBus {
                 ),
             ));
         }
-        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
-        self.shared.control.set(rates).await?;
-        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
         Ok(())
     }
 

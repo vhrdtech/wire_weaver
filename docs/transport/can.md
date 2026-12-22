@@ -325,8 +325,20 @@ row. A node without a node id can't answer. It takes part when it hears the step
 
 The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
 change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
-`ww_can_bus` can do this. A SocketCAN interface can't yet, because the change needs the `CAP_NET_ADMIN` capability
-and netlink (TR-39).
+`ww_can_bus` can do this, and so can the SocketCAN interface of a CAN controller. A virtual interface such as `vcan0`
+has no bit rate to switch.
+
+Linux lets a program change a SocketCAN interface only with the `CAP_NET_ADMIN` capability. The host asks the kernel for
+that before it sends the first step, so without the capability `switch_bit_rate` returns an error and no node hears of
+the switch. Run the program as root, or give it the capability with `setcap cap_net_admin+ep PROGRAM`. The switch takes
+the interface down and up again. This has effects outside of the program:
+
+- Other programs on the same interface get the error `ENETDOWN` once and lose the frames of that moment.
+- The interface keeps the new bit rates after the program ends, as if `ip link` had set them.
+- The kernel chooses the sample points for new bit rates. When the host returns to the bit rates that it found, it
+  also restores their sample points.
+- A program that is killed between the switch and `Keep` leaves the interface at the new bit rates, while the nodes
+  return to theirs. `ip link` sets it back.
 
 ### On a node
 
@@ -393,7 +405,7 @@ after the shared time, or about 5 seconds after it when a node may have missed t
 host's UTC by default, for nodes whose clocks are synced to it, over their sessions or by [the time of the
 bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, at
 })` counts on tokio's clock instead, from the shared time `at` at the instant `start`, for simulated nodes. Before it
-sends anything, `switch_bit_rate` refuses an interface that can't switch, a time less than a second ahead, and bit rates
+sends anything, `switch_bit_rate` refuses an interface that can't switch or that the program may not switch, a time less than a second ahead, and bit rates
 that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
 the host alone, for example after `set_bit_rate` moved the only board on a bench.
 

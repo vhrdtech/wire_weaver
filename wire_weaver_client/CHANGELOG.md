@@ -65,6 +65,7 @@
 
 ### Fixes
 
+- `ww bus budget`'s sizes of fixed types with padding inside are exact (P2401#22dec-2059).
 - `BusRequest::collect` returns at once when no online node has the role or is in the group (CBUS-4).
 - A sync of a `BusClient` that isn't sent uses no number, so nodes count no missed sync for it (CBUS-4).
 - `BusDiscovery` starts its request ids at random: hosts with one node id take no answer of each other (CBUS-2).
@@ -104,6 +105,8 @@
 
 ### Features
 
+- SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).
+- `CanBus::check_bit_rates` and `CanInterface::check_bit_rates` tell whether a switch can work, changing nothing (TR-39).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

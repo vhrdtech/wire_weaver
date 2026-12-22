@@ -35,6 +35,8 @@ struct SimInterface {
     lost: AtomicU64,
     /// None: it can't switch its bit rates
     switches: Option<Switches>,
+    /// Why this program may not switch them, as SocketCAN without `CAP_NET_ADMIN`
+    denied: Option<&'static str>,
     /// How many times [CanInterface::close] ran
     closes: Arc<AtomicU32>,
 }
@@ -47,11 +49,12 @@ impl SimInterface {
             fd,
             lost: AtomicU64::new(0),
             switches: Some(Switches::default()),
+            denied: None,
             closes: Arc::default(),
         }
     }
 
-    /// One that can't switch its bit rates, as SocketCAN.
+    /// One that can't switch its bit rates, as a virtual SocketCAN interface.
     fn fixed_rates(node: Node, fd: bool) -> Self {
         SimInterface {
             switches: None,
@@ -108,6 +111,15 @@ impl CanInterface for SimInterface {
         let now = tokio::time::Instant::now();
         switches.lock().expect("not poisoned").push((now, rates));
         Ok(())
+    }
+
+    async fn check_bit_rates(&self, _rates: BusBitRates) -> std::io::Result<()> {
+        self.denied.map_or(Ok(()), |why| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                why,
+            ))
+        })
     }
 
     async fn close(&self) -> std::io::Result<()> {

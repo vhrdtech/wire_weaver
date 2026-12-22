@@ -86,6 +86,31 @@ each share one. The count table holds one byte per sender, `SOURCES` times `LEVE
 Each class assembles one split message at a time. A message of a higher class can therefore arrive while a long one
 of a lower class is still coming in. The assembly buffer holds a message slot for each class.
 
+A small node can have fewer slots, even one. A one-frame message, such as an alarm, still arrives while a long one
+fills the only slot, and neither is lost. Two split messages at once need two slots: with one, the second drops the
+first.
+
+### What goes first
+
+The identifier decides which node's frame goes first. Inside one node, the messages wait for each other, so a long
+reply could hold back an alarm. Two optional parts of `ww_device` change that. Firmware that uses neither pays
+nothing for them.
+
+- **Urgent events pass a long reply.** `can::UrgentQueue`, behind the feature `urgent`, is a `static` queue that any
+  task or interrupt can push an event into. `CanSink::with_urgent` sends its events before everything else, also
+  between two frames of a split message. An event must fit one frame. It passes only a message of a class that every
+  receiver keeps apart from its own. It waits at most for the frames that the controller already holds, and one more.
+- **Requests are served by priority.** `waiting::RequestQueue`, behind the feature `waiting`, takes in the requests
+  that have arrived, and the server serves the one with the highest priority first. Both servers take the queue with
+  `with_waiting`. At most 16 requests in a row overtake an older one, so none waits forever. The queue also empties
+  the controller's receive FIFO while the requests wait.
+
+Requests of one priority keep their order in both cases. On a 32-bit device, a `RequestQueue` takes
+`SLOTS * (BYTES + 16) + 8` bytes of RAM, and an `UrgentQueue` takes `BYTES` and at most 20 bytes more per slot.
+
+The host does the same without any setup. Its requests and the messages of a `CanBus` go out by priority, and an
+urgent message of one frame passes a split one.
+
 ### What it costs
 
 Measured on the `can_blinky` firmware with `opt-level = "z"` and fat LTO, the release profile of the board's crate:
@@ -143,12 +168,70 @@ The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in de
 
 A node has one [[connection]] at a time. Several programs share it through the hub.
 
-### One request in flight per node
+### Several programs on one bus
+
+A bus has one host: one node id, one allocator, and one source of the time. Two programs that each open the interface
+would both take that part and mix up each other's answers. The [[hub]] solves this. It opens the interface once and
+shares the bus between the programs.
+
+`CanBus::open_shared(name)` gives a program its part of the bus. When the user's hub runs, the program goes through it.
+Without a hub, the call opens the interface as `CanBus::open_named` does. Discovery and the
+[client of a bus API](../api/chorus.md#asking-many-nodes-from-a-host) work the same way on both:
+
+```rust
+--8<-- "tests/chorus/tests/it/hub.rs:program"
+```
+
+The test connects to a hub in its own process with `CanBus::over_hub`, which takes the `ClientConfig` of the hub.
+
+The hub divides the work like this:
+
+- **Requests:** Each program gets a block of request ids. The hub reads the id of an answer and passes the answer only
+  to the program that asked. It refuses a request with an id of another program.
+- **Events:** Heartbeats and published values go to every program. A program that starts later first gets the nodes that
+  the hub knows.
+- **The host's part:** The hub reads the node info, serves the allocator, and gives the bus its time as long as one
+  program wants that. Without such a program, the hub only listens.
+- **Load:** The messages of all programs wait in one queue, by priority. The hub does not limit a program's share.
+- **The end of a program:** When a program ends or crashes, its connection closes, and the hub frees its request ids.
+  The hub closes the interface 30 s after the last program left (`WW_HUB_LINGER`).
+
+When the hub restarts, a program attaches again by itself. A request that is sent in between fails at once. The bus
+closes when no hub is there for 10 s.
+
+In the hub, a bus has the key `can:<bus>`, and a node of it has the key `can:<bus>:<unique id>`. A node keeps this key
+when it gets another node id. `HubClient` lists the buses with their nodes in `buses().list()`.
+
+Some operations need the interface itself, so they fail through the hub: `CanBus::set_bit_rates`,
+`BusDiscovery::switch_bit_rate`, and `BusTime`. A connection to one node goes through the hub by its key, not through
+the shared bus. The allocator's table starts empty when the hub starts.
+
+### Requests in flight per node
 
 The bus has no flow control. A node drops frames once its receive FIFO is full, for example while it sends a long
-reply. An STM32G0's FIFO holds 3 frames. Until TR-37 sizes a window of requests from the node's device info, keep
-one request in flight per node: the client does not hold back a second one. A request that loses a frame is answered
-by its timeout.
+reply. The FIFO of an STM32G0 holds 3 frames. A request that loses a frame is answered only by its timeout.
+
+The node therefore tells each host how many frames of requests it has room for, in `LinkConfig::rx_frames`. The host
+counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
+answered or times out. A request longer than the whole room goes alone. The requests held back go out by priority.
+
+A held-back request keeps its timeout: the wait counts, and the node gets what is left of it. It is never sent once it
+timed out or its caller went away. At most 1024 requests wait on a connection. The client refuses another one at once
+with `Error::TooManyWaiting`.
+
+When the caller of a request in flight goes away, the request may still lie in the FIFO. The host keeps its room taken
+until the answer or the timeout.
+
+Set `rx_frames` to the frames that the FIFO holds, less one for a ping, divided by the number of hosts that talk to
+the node at once. The `can_blinky` firmware serves 2 hosts from a FIFO of 3 frames, so it sets 1. At 0, the default,
+hosts don't limit themselves.
+
+Two things are outside this count:
+
+- Messages without a reply, such as a call that expects none, take no room. A program that sends many of them in a row
+  can still overrun a slow node.
+- A call that the node answers later, from a deferred [[handler]], takes its room until the answer comes. With a small
+  `rx_frames`, such a call holds back the ones after it.
 
 ## Discovery
 
@@ -187,8 +270,9 @@ The uptime counts seconds in 23 bits and wraps after 97 days: the host unwraps i
 by less than half the range has rebooted. The `fixed` bit says whether the node may leave its node id by itself, as
 [Two boards on one node id](#two-boards-on-one-node-id) explains.
 
-When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its firmware
-version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
+When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its serial
+number, its firmware version and its API. It asks again until the node answers. A roll call reads the info of
+every node at once.
 
 ### Node ids by plug-and-play
 
@@ -325,16 +409,29 @@ row. A node without a node id can't answer. It takes part when it hears the step
 
 The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
 change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
-`ww_can_bus` can do this. A SocketCAN interface can't yet, because the change needs the `CAP_NET_ADMIN` capability
-and netlink (TR-39).
+`ww_can_bus` can do this, and so can the SocketCAN interface of a CAN controller. A virtual interface such as `vcan0`
+has no bit rate to switch.
+
+Linux lets a program change a SocketCAN interface only with the `CAP_NET_ADMIN` capability. The host asks the kernel for
+that before it sends the first step, so without the capability `switch_bit_rate` returns an error and no node hears of
+the switch. Run the program as root, or give it the capability with `setcap cap_net_admin+ep PROGRAM`. The switch takes
+the interface down and up again. This has effects outside of the program:
+
+- Other programs on the same interface get the error `ENETDOWN` once and lose the frames of that moment.
+- The interface keeps the new bit rates after the program ends, as if `ip link` had set them.
+- The kernel chooses the sample points for new bit rates. When the host returns to the bit rates that it found, it
+  also restores their sample points.
+- A program that is killed between the switch and `Keep` leaves the interface at the new bit rates, while the nodes
+  return to theirs. `ip link` sets it back.
 
 ### On a node
 
 A node takes part in discovery through `ww_device`'s server, the async or the
 [blocking one](../api/chorus.md#without-an-async-runtime). `Server::with_discovery` adds a `NodeDiscovery` to a
 server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
-is a `const fn`. It takes the node's unique id, its API hash and versions, and the `KeptId` that the node kept from
-its last run, if any. An id built into the firmware is `KeptId::set`.
+is a `const fn`. It takes the node's unique id, its serial number, its API hash and versions, and the `KeptId` that the
+node kept from its last run, if any. An id built into the firmware is `KeptId::set`. Give a board with USB the serial
+number of its USB descriptor here: hosts then see that the USB device and the CAN node are one board.
 
 ```rust
 --8<-- "tests/chorus/tests/it/bus.rs:discovery"
@@ -383,7 +480,8 @@ The figures below come from the same program as those of Chorus, with discovery 
 ```
 
 It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
-shares its node id with another board, and when a board is silent because its fixed id is in use. It serves the
+shares its node id with another board, and when a board is silent because its fixed id is in use. It also tells when a
+node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. It serves the
 allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
 id, and `switch_bit_rate` changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
@@ -393,9 +491,10 @@ after the shared time, or about 5 seconds after it when a node may have missed t
 host's UTC by default, for nodes whose clocks are synced to it, over their sessions or by [the time of the
 bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, at
 })` counts on tokio's clock instead, from the shared time `at` at the instant `start`, for simulated nodes. Before it
-sends anything, `switch_bit_rate` refuses an interface that can't switch, a time less than a second ahead, and bit rates
-that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
-the host alone, for example after `set_bit_rate` moved the only board on a bench.
+sends anything, `switch_bit_rate` refuses an interface that can't switch or that the program may not switch, a time
+less than a second ahead, and bit rates that don't keep the format the bus was attached with: a data bit rate on
+CAN FD only. `CanBus::set_bit_rates` switches the host alone, for example after `set_bit_rate` moved the only board on
+a bench.
 
 A program that asks many nodes at once builds its [bus client](../api/chorus.md#asking-many-nodes-from-a-host) on the
 `BusDiscovery`. From a shell, [`ww bus ls` and `ww bus watch`](../reference/cli/bus.md) show the roster and its events,
@@ -416,7 +515,7 @@ the same as any sender can call a node's methods. A security review of discovery
 - `BusNode::switch_bit_rate` and `BusNode::switch_step` from any sender, which take the nodes that commit to it off
   the bus: for 4 seconds, or for good with a `Keep`.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
-- A forged `TimeSync` with a better quality, which moves the clock of every node that follows the bus, and so the
+- A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus, and so the
   moment at which a request at a shared time or a bit rate switch happens.
 
 ## The time of the bus
@@ -454,17 +553,45 @@ Any node whose controller stamps what it sends can be the master, and so can the
 
 | Quality | Clock |
 |---|---|
+| 0 | Of the node or host that is set to be the master, see below |
 | 2 | On a sync line, such as IRIG-B or PPS |
 | 6 | Given by a PC: the host itself, or a node that a host steers |
 | One more than its master's | A node that followed the bus |
+| 15 | Without a source for 10 seconds (`time::HOLDOVER`) |
 
-A master that hears a better one stops at once. Between two masters of the same quality, the lower node id stays. A
-node with a better clock than the master's takes over without waiting. All others stand by, and one takes over after
-3 seconds of silence and 20 ms for each step of its node id. The bus then goes on with the time of that node, which
-keeps the rate it learned. A node that never had the time sends nothing.
+The boards agree on it without a host, and no message is needed for it but the syncs and the heartbeats (STD-51). Among
+clocks of the same quality, the board with the lowest hash of its unique id is the best; its
+heartbeat tells the hash. A board that sends no heartbeat comes after those that do, by its node id, and so does
+the host.
 
-A firmware's clock should therefore keep its time for more than 5 seconds without a sync, in holdover, before it
-reports that it runs free.
+- **The master leaves.** The nodes notice after 3 seconds of silence. The best one sends its first sync at most
+  3.32 seconds after the last one of the old master (`time::TAKEOVER`). It goes on with the time of the bus and with
+  the rate it learned, so the time doesn't jump. A node that never had the time sends nothing.
+- **Two masters hear each other**, for example when the two halves of a split bus are joined again. The worse one stops
+  as soon as it knows that it is the worse one. For two clocks of the same quality that is after the next heartbeat of
+  the other, within a second.
+- **A better clock appears.** Its node takes over after its clock was better than the master's for 5 seconds
+  (`time::HOLD`). A clock of the same quality never takes over from a master.
+- **A clock comes and goes**, such as a sync line with a loose contact. If a node took over and lost its clock again
+  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the master, it is 5 seconds
+  again.
+- **The master loses its sync line or its PC**, but stays on the bus. It counts as good as before for 10 seconds, and
+  then as the worst clock. A node that a PC steers, for example, takes over 5 seconds later. A node that carries on the
+  time of a master that left does the same. If no better clock is there, it goes on with the time.
+
+An installation can also choose the master itself:
+
+| `Mastership` | What the node or host does |
+|---|---|
+| `Auto` | It takes part as above. This is the default |
+| `Explicit` | It is the master while it has a time from a sync line or from a PC, before all others |
+| `Never` | It only follows |
+
+A node sets it with `NodeTime::set_mastership`, and the host with `BusTimeConfig::mastership`. If the explicit master
+leaves, the others go on without it. Two explicit masters on a bus are settled like any two clocks of one quality.
+
+A firmware's clock should therefore count as on its source for `time::HOLDOVER` after the last point, before it reports
+`TimeSource::Free`. It keeps its time after that too.
 
 ### On a node
 
@@ -476,15 +603,23 @@ static, like the node's:
 ```
 
 The second argument is the shared clock of the firmware, the one it serves as `ww_timebase::Clock` and gives to
-`with_chorus`. It implements `BusClock`: where its time comes from, what the shared time is at a time since boot, and how
-to take a new point of the line. A real clock slews to the point. This one, from a test, takes it at once:
+`with_chorus`. It implements `BusClock`: where its time comes from, what the shared time of its line is at a time
+since boot, and how to take a new point of the line. The clock has to slew to the point, because the line of a new
+master may be far from the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its
+rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than
+128 ms is set at once.
+A master that still slews sends the time it goes to, `line_at`, so the nodes don't learn the rate of its slew.
+
+A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it in an `Rc`:
 
 ```rust
 --8<-- "tests/chorus/tests/it/time.rs:clock"
 ```
 
-A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`, and one that a host steers reports
-`TimeSource::Host`. The shared clock's `SyncSource` is `Bus` while it follows the master.
+A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`. A clock that has both the bus and a host
+takes the bus, unless the point's `quality` is worse than a host's. A clock that a host steers reports
+`TimeSource::Host`. `SlewClock` reports `TimeSource::Free` 10 seconds after its last point. The shared clock's
+`SyncSource` is `Bus` while it follows the master.
 
 The CAN driver has to give the timestamps:
 
@@ -525,7 +660,7 @@ It needs an interface with timestamps: `CanInterface::stamps_tx`, `send_marked`,
 UTC. SocketCAN and gs_usb interfaces don't give it, and `BusTime::start` returns an error there. A host with such an
 interface steers one node over its session, and that node gives the time to the bus.
 
-The host leaves the bus to a node on a sync line. It doesn't take its own time from the bus.
+The host leaves the bus to a node on a sync line, unless `BusTime::start_with` makes it the explicit master. It doesn't take its own time from the bus.
 
 ## CAN FD
 

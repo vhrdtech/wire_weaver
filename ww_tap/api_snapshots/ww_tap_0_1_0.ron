@@ -1,7 +1,7 @@
 // ww_tap 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: c1485411bff6052800afee022af81d51fcaadf429f711b4afe6ff0f76ca29e82
-(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+// shrink_wrap sha256: b4c5d53f611d53294a6d6ee7368aad96ba28f26bae0f14063ee0650555b84755
+(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "The link tap: what crosses a wire_weaver link, recorded at the transport edge, for monitors, statistics and",
     "captures (TR-14).",
     "",
@@ -127,6 +127,9 @@
             "A byte stream other than a local socket (TR-19): TCP, a command\'s stdio, a stream the program opened;",
             "messages as they are.",
         ], ident: "ByteStream", fields: Unit, discriminant: 10, since: None),
+        (docs: [
+            "A node of a CAN bus, see [Framer::Can] for its frames (TR-36).",
+        ], ident: "Can", fields: Unit, discriminant: 11, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: Unsized, repr: BitAligned(4), crate_idx: 0, docs: [
         "How frames are packed (`ww_framer`), see `ww_link` for each medium\'s configuration.",
@@ -146,6 +149,15 @@
                 "What every frame starts with, before the first head.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
+        (docs: [
+            "The bus link\'s frames on CAN (`ww_link::can`). A frame is recorded as its identifier, then its data field,",
+            "see [split_can_frame].",
+        ], ident: "Can", fields: Named([
+            (ident: Some("fd"), default: None, since: None, ty: Bool, docs: [
+                "CAN FD (`ww_link::CanFdFraming`): the heads are in the data field. Classic CAN (`ww_link::CanFraming`)",
+                "has the head of its one piece in the identifier.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: Unsized, repr: BitAligned(4), crate_idx: 0, docs: [], ident: "FramerChecksum", generics: [], variants: [
         (docs: [], ident: "None", fields: Unit, discriminant: 0, since: None),

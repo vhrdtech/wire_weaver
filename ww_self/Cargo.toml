@@ -44,7 +44,7 @@ fuzz = ["std"]
 
 [dependencies]
 anyhow = { workspace = true, optional = true }
-exact_units = { workspace = true, features = ["shrink_wrap"] }
+exact_units = { workspace = true, features = ["shrink_wrap", "time"] }
 quote = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }

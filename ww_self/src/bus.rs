@@ -1,7 +1,8 @@
-//! The bus API of a Chorus bus (`#[chorus_bus]`, CBUS-1): the groups and sync points that the nodes of one bus share,
-//! beside the roles. A role is an item of the root trait that names a trait (`ww_impl!(joint: Joint)`); on the bus a
-//! request names it by the trait's `ww_global` id, so the bus API only adds what is bus-specific.
+//! The bus API of a Chorus bus (`#[chorus_bus]`, CBUS-1): the groups, sync points and liveliness that the nodes of one
+//! bus share, beside the roles. A role is an item of the root trait that names a trait (`ww_impl!(joint: Joint)`);
+//! on the bus a request names it by the trait's `ww_global` id, so the bus API only adds what is bus-specific.
 
+use exact_units::Micros;
 use shrink_wrap::prelude::*;
 
 /// Most groups of one bus API, counting each group of an array (`group!(leg[4]: ..)` is 4): a group's id is a
@@ -12,6 +13,7 @@ pub const BUS_GROUPS_MAX: u32 = 30;
 /// points are named on the wire by their position, so new ones are appended. Evolvable.
 #[derive_shrink_wrap(
     owned(feature = "std"),
+    elide_defaults,
     cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
     derive(Clone, Debug, PartialEq)
 )]
@@ -21,6 +23,10 @@ pub struct BusApi<'i> {
     pub groups: RefVec<'i, BusGroup<'i>>,
     /// The sync points in declaration order: `ChorusMessage::Sync` names one by its index here.
     pub sync_points: RefVec<'i, BusSyncPoint<'i>>,
+    /// The roles whose nodes publish within a period (CBUS-10), at most one entry per role. `None` and an empty list
+    /// both mean none; `None` in a bundle made before.
+    #[default = None]
+    pub liveliness: Option<RefVec<'i, BusLiveliness<'i>>>,
 }
 
 /// A group, or an array of groups, of nodes that serve one role (`group!(leg[4]: Joint, members = 3)`). A request
@@ -72,8 +78,29 @@ pub struct BusStagedItem<'i> {
     pub path: RefVec<'i, UNib32>,
 }
 
+/// How often the nodes of a role publish (`liveliness!(joint, within = 20 ms)`, CBUS-10): a host flags a node whose
+/// publications of the role are further apart. Evolvable.
+#[derive_shrink_wrap(
+    owned(feature = "std"),
+    cfg_attr_owned(feature = "serde", derive(serde::Deserialize, serde::Serialize)),
+    derive(Clone, Debug, PartialEq)
+)]
+pub struct BusLiveliness<'i> {
+    /// The role, by the resource id of its `ww_impl!` item in the bus API's root trait.
+    pub role: UNib32,
+    /// Its doc comment.
+    pub docs: &'i str,
+    /// The longest time between two publications of any of the role's items, never 0.
+    pub within: Micros<u32>,
+}
+
 #[cfg(feature = "std")]
 impl BusApiOwned {
+    /// The liveliness of every role that declares one, in declaration order.
+    pub fn liveliness(&self) -> &[BusLivelinessOwned] {
+        self.liveliness.as_deref().unwrap_or_default()
+    }
+
     /// The first group id of each entry of [BusApiOwned::groups], in order: an array of groups takes ids from
     /// it up.
     pub fn first_group_ids(&self) -> Vec<u32> {

@@ -20,6 +20,7 @@
 
 ### Features
 
+- `liveliness!(role, within = 20 ms)` in a `#[chorus_bus]` root; the generated bus client watches it (CBUS-10).
 - `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).
 - Generated `<Root>ByPath` observes a level's properties (CLT-111).
 - Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).

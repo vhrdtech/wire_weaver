@@ -1,7 +1,7 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 20290eab9234045f0b2e2cbb79c1c908b1e02dbc6fc8cc1c28255eb67d433661
-(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+// shrink_wrap sha256: d4422dc60cacb2d3b23950389a0282e625dddbfc08fe67ed7034b124a879950b
+(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
     "medium\'s own header, so the message carries none of it.",
@@ -132,6 +132,60 @@
         247,
         129,
     ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "prefix::One", signature: [
+        129,
+        32,
+        146,
+        214,
+        17,
+        229,
+        133,
+        62,
+        228,
+        161,
+        205,
+        166,
+        73,
+        233,
+        168,
+        205,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Byte", signature: [
+        246,
+        97,
+        201,
+        112,
+        195,
+        29,
+        248,
+        129,
+        46,
+        58,
+        95,
+        194,
+        212,
+        187,
+        219,
+        83,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Chunk", signature: [
+        213,
+        254,
+        128,
+        51,
+        148,
+        187,
+        102,
+        189,
+        104,
+        165,
+        87,
+        92,
+        61,
+        117,
+        18,
+        197,
+    ]),
     SkippedFullVersion(crate_idx: 1, type_name: "units::Second", signature: [
         250,
         180,
@@ -175,7 +229,7 @@
             "The request reached the item and failed there, or the node\'s dispatch refused its path or arguments: the",
             "same error a point-to-point request gets.",
         ], ident: "Request", fields: Unnamed([
-            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 10), docs: [], slot: None, series_opaque: false),
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 13), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 0, since: None),
         (docs: [
             "The request names a trait the node doesn\'t serve. Only a request to this node alone gets it: a node ignores",
@@ -238,10 +292,10 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "Request id, 0 for no reply.",
             ], slot: None, series_opaque: false),
-            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
                 "The method.",
             ], slot: None, series_opaque: false),
-            (ident: Some("args"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("args"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "Arguments, put into a struct and serialized, as in a point-to-point call.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 0, since: None),
@@ -251,7 +305,7 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "Request id.",
             ], slot: None, series_opaque: false),
-            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
                 "The property.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
@@ -261,10 +315,10 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "Request id, 0 for no reply.",
             ], slot: None, series_opaque: false),
-            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
                 "The property.",
             ], slot: None, series_opaque: false),
-            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "The serialized value.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 2, since: None),
@@ -278,10 +332,10 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "Request id, 0 for no reply.",
             ], slot: None, series_opaque: false),
-            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+            (ident: Some("target"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
                 "The property.",
             ], slot: None, series_opaque: false),
-            (ident: Some("values"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("values"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "The serialized values in rank order.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 3, since: None),
@@ -292,14 +346,14 @@
                 "Request id, 0 for no reply.",
             ], slot: None, series_opaque: false),
             (ident: Some("point"), default: None, since: None, ty: Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 13)),
+                Type(OutOfLine(type_idx: 16)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ]), docs: [
                 "The sync point.",
             ], slot: None, series_opaque: false),
             (ident: Some("n"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 14)),
+                Type(OutOfLine(type_idx: 17)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "Which sync of the sync point this is.",
@@ -317,7 +371,7 @@
             (ident: Some("t"), default: None, since: None, ty: Instance(type_idx: 2, args: [
                 Type(OutOfLine(type_idx: 5)),
                 Type(Instance(type_idx: 0, args: [
-                    Type(OutOfLine(type_idx: 7)),
+                    Type(OutOfLine(type_idx: 10)),
                     Type(OutOfLine(type_idx: 6)),
                     Type(NumericAny(Base(U64))),
                     Type(OutOfLine(type_idx: 4)),
@@ -325,7 +379,7 @@
             ]), docs: [
                 "When, on the bus\'s shared clock (UTC); a time that passed runs at once.",
             ], slot: None, series_opaque: false),
-            (ident: Some("inner"), default: None, since: None, ty: Box(OutOfLine(type_idx: 11)), docs: [
+            (ident: Some("inner"), default: None, since: None, ty: Box(OutOfLine(type_idx: 14)), docs: [
                 "The request to run then, decoded when it is read.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 5, since: None),
@@ -333,34 +387,34 @@
             "A node\'s own update of an item at the top level of a trait, sent to whoever listens, with no request",
             "before it. Never answered.",
         ], ident: "Publish", fields: Named([
-            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
                 "The trait\'s id in the `ww_global` ledger.",
             ], slot: None, series_opaque: false),
             (ident: Some("item"), default: None, since: None, ty: Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ]), docs: [
                 "The item, by its resource index in the trait.",
             ], slot: None, series_opaque: false),
-            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "The serialized value.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 6, since: None),
         (docs: [
             "[ChorusMessage::Publish] of an item deeper in a trait.",
         ], ident: "PublishPath", fields: Named([
-            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
                 "The trait\'s id in the `ww_global` ledger.",
             ], slot: None, series_opaque: false),
             (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ])), docs: [
                 "The item\'s resource path inside the trait.",
             ], slot: None, series_opaque: false),
-            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "The serialized value.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 7, since: None),
@@ -370,7 +424,7 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "The request\'s id.",
             ], slot: None, series_opaque: false),
-            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 8), docs: [
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
                 "The serialized value: empty for a method without one and for a write.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 8, since: None),
@@ -380,7 +434,7 @@
             (ident: Some("seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
                 "The request\'s id.",
             ], slot: None, series_opaque: false),
-            (ident: Some("error"), default: None, since: None, ty: OutOfLine(type_idx: 9), docs: [
+            (ident: Some("error"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
                 "Why.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 9, since: None),
@@ -388,14 +442,19 @@
             "A node\'s heartbeat, once a second to All (CBUS-2): one classic CAN frame with its kind. A node in",
             "[ww_chorus_api::Mode::Initialization] without a node id sends none.",
         ], ident: "Heartbeat", fields: Unnamed([
-            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 17), docs: [], slot: None, series_opaque: false),
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 20), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 10, since: None),
         (docs: [
             "The bus\'s shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame",
             "with its kind.",
         ], ident: "TimeSync", fields: Unnamed([
-            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [], slot: None, series_opaque: false),
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 21), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 11, since: None),
+        (docs: [
+            "A message of a bulk transfer: the same bytes for many nodes in chunks, and the nodes\' reports ([bulk]).",
+        ], ident: "Bulk", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 22), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 12, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "The item a request is about: a trait and the item\'s resource path inside it, as in the trait\'s own",
@@ -408,7 +467,7 @@
             "An item at the top level of the group\'s trait.",
         ], ident: "GroupItem", fields: Unnamed([
             (ident: None, default: None, since: None, ty: Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ]), docs: [], slot: None, series_opaque: false),
@@ -416,11 +475,11 @@
         (docs: [
             "An item at the top level of a trait.",
         ], ident: "Item", fields: Named([
-            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
                 "The trait\'s id in the `ww_global` ledger.",
             ], slot: None, series_opaque: false),
             (ident: Some("item"), default: None, since: None, ty: Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ]), docs: [
@@ -431,7 +490,7 @@
             "An item deeper in the group\'s trait.",
         ], ident: "GroupPath", fields: Unnamed([
             (ident: None, default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ])), docs: [], slot: None, series_opaque: false),
@@ -439,11 +498,11 @@
         (docs: [
             "An item deeper in a trait.",
         ], ident: "Path", fields: Named([
-            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
+            (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
                 "The trait\'s id in the `ww_global` ledger.",
             ], slot: None, series_opaque: false),
             (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
-                Type(OutOfLine(type_idx: 16)),
+                Type(OutOfLine(type_idx: 19)),
                 Type(NumericAny(Base(UNib32))),
                 Type(OutOfLine(type_idx: 4)),
             ])), docs: [
@@ -553,6 +612,241 @@
         36,
         12,
     ]),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "One message of a bulk transfer, in a [ChorusMessage::Bulk](crate::ChorusMessage::Bulk).",
+    ], ident: "BulkMessage", generics: [], variants: [
+        (docs: [
+            "Offers a transfer, or goes on with it. Every node it reaches answers with a report.",
+        ], ident: "Announce", fields: Named([
+            (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 23)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The transfer.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 24)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The number of this question.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("offer"), default: None, since: None, ty: OutOfLine(type_idx: 25), docs: [
+                "What it brings.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 0, since: None),
+        (docs: [
+            "One chunk. Not answered.",
+        ], ident: "Chunk", fields: Named([
+            (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 23)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The transfer.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("index"), default: None, since: None, ty: Instance(type_idx: 1, args: [
+                Type(OutOfLine(type_idx: 9)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 4)),
+            ]), docs: [
+                "Which one.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("data"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
+                "Its bytes.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+        (docs: [
+            "Asks every node it reaches for a report.",
+        ], ident: "Query", fields: Named([
+            (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 23)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The transfer.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 24)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The number of this question.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
+        (docs: [
+            "A node\'s answer to an announcement or a query, to the sender alone.",
+        ], ident: "Report", fields: Named([
+            (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 23)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The transfer.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 24)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The question\'s number.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("progress"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+                "How far the node is.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 3, since: None),
+        (docs: [
+            "The sender gives up: the nodes forget the transfer. Not answered.",
+        ], ident: "Abort", fields: Named([
+            (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
+                Type(OutOfLine(type_idx: 23)),
+                Type(NumericAny(Base(U8))),
+            ]), docs: [
+                "The transfer.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 4, since: None),
+    ], path: Some([
+        "bulk",
+    ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A bulk transfer of one sender: `Seq<Transfer, u8>` numbers them.",
+    ], ident: "Transfer", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus", name: "Transfer"), names: (symbol: "transfer", ascii: None, long: "transfer", plural: "transfers", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus", name: "Transfer"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A question of a sender of a bulk transfer to the nodes: `Seq<Round, u8>` numbers them.",
+    ], ident: "Round", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus", name: "Round"), names: (symbol: "round", ascii: None, long: "round", plural: "rounds", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus", name: "Round"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "What a transfer brings, told before its first chunk.",
+    ], ident: "Offer", generics: [], fields: Named([
+        (ident: Some("chunk_size"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 7)),
+            Type(NumericAny(Base(U16))),
+            Type(OutOfLine(type_idx: 4)),
+        ]), docs: [
+            "Bytes of each chunk but the last, which has the rest.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("size"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 7)),
+            Type(NumericAny(Base(U32))),
+            Type(OutOfLine(type_idx: 4)),
+        ]), docs: [
+            "Bytes of the whole.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("crc"), default: None, since: None, ty: OutOfLine(type_idx: 27), docs: [
+            "The checksum of the whole.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
+            "What it is for: the id in the `ww_global` ledger of the trait whose nodes take it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("about"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
+            "What that trait wants to know first, serialized as it says: a product id, a version, a signature.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "bulk",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "How far a node is with a transfer.",
+    ], ident: "Progress", generics: [], variants: [
+        (docs: [
+            "The node doesn\'t know the transfer: it joined late, or started again.",
+        ], ident: "NotHere", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The node takes chunks.",
+        ], ident: "Receiving", fields: Named([
+            (ident: Some("dropped"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 9)),
+                Type(OutOfLine(type_idx: 7)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 4)),
+            ]), docs: [
+                "Chunks its writer had no room for so far, each time one came. They count as missing.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("next"), default: None, since: None, ty: Instance(type_idx: 1, args: [
+                Type(OutOfLine(type_idx: 9)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 4)),
+            ]), docs: [
+                "The first chunk it misses. It has every one before it.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("window"), default: None, since: None, ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 9)),
+                Type(OutOfLine(type_idx: 7)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 4)),
+            ]), docs: [
+                "How many chunks from `next` on it keeps account of. It ignores later ones.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("have"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
+                "Which of these it has: chunk `next + i` is bit `i % 8` of byte `i / 8`. Zero bytes at the end are left",
+                "out.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+        (docs: [
+            "The node has every chunk, and writes or checks the last of them.",
+        ], ident: "Checking", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "The verdict: all of it is written, and the checksum is right.",
+        ], ident: "Done", fields: Unit, discriminant: 3, since: None),
+        (docs: [
+            "The verdict: the node didn\'t take it, or it went wrong.",
+        ], ident: "Failed", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 4, since: None),
+    ], path: Some([
+        "bulk",
+    ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "The checksum of everything a transfer carries: CRC-32/ISO-HDLC, the one of zip and Ethernet",
+        "(`ww_crc::CRC32_ISO_HDLC`).",
+    ], ident: "Crc32", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U32)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "bulk",
+    ]), instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "Why a node has no use for a transfer, or lost it.",
+    ], ident: "BulkError", generics: [], variants: [
+        (docs: [
+            "The node doesn\'t serve the trait, or what the offer says about itself is not for this node.",
+        ], ident: "NotForThisNode", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "It is larger than the node\'s storage for it.",
+        ], ident: "TooBig", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "The node can\'t write chunks of this size: more than its receive buffer holds, or not a multiple of what its",
+            "storage writes at once.",
+        ], ident: "ChunkSize", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "Another transfer runs: a node takes one at a time.",
+        ], ident: "Busy", fields: Unit, discriminant: 3, since: None),
+        (docs: [
+            "The node\'s storage failed.",
+        ], ident: "Write", fields: Unit, discriminant: 4, since: None),
+        (docs: [
+            "The checksum of what was written is wrong.",
+        ], ident: "Checksum", fields: Unit, discriminant: 5, since: None),
+    ], path: Some([
+        "bulk",
+    ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
 ], traits: [], ext_crates: [
     (crate_id: "ww_chorus", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 1, patch: 2, pre: None, build: None)),

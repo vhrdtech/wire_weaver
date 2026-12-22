@@ -104,7 +104,7 @@ edition, and the ground must load the database that matches the flight software.
 | Large data | ST[13] splits a large packet into parts; files go over CFDP or another file protocol below ST[23] | Each side states its longest message at link setup, and the framer splits a message over packets; streams carry results longer than that |
 | Several items in one request | ST[20] reports or sets several parameters in one telecommand; ST[3] groups many parameters into one housekeeping report | A [[multi request]] reads, writes or calls several items at one level, or one item across a whole [[array]]; each item answers in its own slot, and a [[server]] opts in with `multi_req = true` |
 | Small messages in one packet | Space Packets fill fixed-length telemetry frames sent at a constant rate; idle data fills the gaps | The [[framer]] packs requests, replies and events into one frame during the [[accumulation window]], 1 ms on full-speed USB; a small message's head is 1 byte |
-| Urgent traffic | Virtual channels share the link in an order each mission chooses; telecommand bypass frames skip retransmission, not the queue | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; queues served in priority order are planned |
+| Urgent traffic | Virtual channels share the link in an order each mission chooses; telecommand bypass frames skip retransmission, not the queue | A priority from 0 to 7 on every request; 4 and up skips the accumulation window, and so does its reply; the host sends waiting requests by priority, and a device can serve them so |
 
 [Packing messages into packets](framing.md) compares how each framework fills its packets.
 

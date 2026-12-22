@@ -948,6 +948,8 @@ impl crate::Hub {
         options: CaptureOptions,
     ) -> Result<CaptureId, Box<CaptureErrorOwned>> {
         let (registry, owner, caller) = self.captures_for(connection, Act::Start)?;
+        let key = crate::bus::device_key(self, key.to_owned());
+        let key = key.as_str();
         if !crate::device::has_transport(key) || self.lent_to(key).is_some() {
             return Err(CaptureErrorOwned::UnknownDevice.into());
         }

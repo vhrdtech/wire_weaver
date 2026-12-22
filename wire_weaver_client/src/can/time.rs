@@ -13,10 +13,12 @@ use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::ChorusMessage;
-use ww_chorus::time::{PERIOD, TimeMaster};
+use ww_chorus::time::{Candidate, PERIOD, TimeMaster};
 use ww_chorus::ww_chorus_api::{NodeId, TimeQuality};
 use ww_si::Millis;
 use ww_si::origins::DeviceMicros;
+
+pub use ww_chorus::time::Mastership;
 
 #[cfg(doc)]
 use super::CanInterface;
@@ -25,8 +27,45 @@ use super::{ALL, CanBus, ChorusPort, ChorusRecvError, SourceId};
 /// Room for a sync, one classic frame.
 const SYNC_MAX: usize = 8;
 
+/// How a host takes part in the time of a bus.
+#[derive(Copy, Clone, Debug)]
+pub struct BusTimeConfig {
+    period: Millis<u16>,
+    mastership: Mastership,
+}
+
+impl BusTimeConfig {
+    /// A sync each [PERIOD], and [Mastership::Auto].
+    pub const fn new() -> Self {
+        BusTimeConfig {
+            period: PERIOD,
+            mastership: Mastership::Auto,
+        }
+    }
+
+    /// The time between two syncs, 100 ms to 1 s.
+    #[must_use]
+    pub const fn period(mut self, period: Millis<u16>) -> Self {
+        self.period = period;
+        self
+    }
+
+    /// Whether the host may be the time master. [Mastership::Explicit] puts it before a node on a sync line.
+    #[must_use]
+    pub const fn mastership(mut self, mastership: Mastership) -> Self {
+        self.mastership = mastership;
+        self
+    }
+}
+
+impl Default for BusTimeConfig {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// The host's part in the time of a bus, see the [module docs](self). Dropping it stops its task, and a standby takes
-/// over after 3 s.
+/// over within [TAKEOVER](ww_chorus::time::TAKEOVER).
 pub struct BusTime {
     master: Arc<Mutex<TimeMaster>>,
     task: tokio::task::AbortHandle,
@@ -39,21 +78,22 @@ impl Drop for BusTime {
 }
 
 impl BusTime {
-    /// Starts on `bus`, on the current tokio runtime: the host is a standby first, and the master after 3 to 4.3 s
-    /// without one, or at once when its clock is better than the master's. A sync goes out each [PERIOD].
+    /// Starts on `bus`, on the current tokio runtime: the host is a standby first, and the master after 3.2 s
+    /// without one, or once its clock was better than the master's for [HOLD](ww_chorus::time::HOLD).
     ///
     /// # Errors
     ///
-    /// The bus's interface doesn't tell when a frame started on the wire.
+    /// The bus's interface doesn't tell when a frame started on the wire, or the bus goes through the ww hub, which
+    /// gives it the time itself while a program is its host.
     ///
     /// # Panics
     ///
     /// Outside of a tokio runtime.
     pub fn start(bus: &CanBus) -> Result<BusTime, String> {
-        Self::start_with(bus, PERIOD)
+        Self::start_with(bus, BusTimeConfig::new())
     }
 
-    /// [BusTime::start] with another time between two syncs, 100 ms to 1 s.
+    /// [BusTime::start] with a [BusTimeConfig].
     ///
     /// # Errors
     ///
@@ -62,15 +102,22 @@ impl BusTime {
     /// # Panics
     ///
     /// Outside of a tokio runtime.
-    pub fn start_with(bus: &CanBus, period: Millis<u16>) -> Result<BusTime, String> {
+    pub fn start_with(bus: &CanBus, config: BusTimeConfig) -> Result<BusTime, String> {
+        if !bus.shared.has_interface() {
+            return Err(format!(
+                "CAN bus {} is shared through the ww hub, which gives it its time",
+                bus.name()
+            ));
+        }
         if !bus.shared.control.stamps_tx() {
             return Err(format!(
                 "the interface of CAN bus {} doesn't tell when a frame started, so the host can't give the bus its time",
                 bus.name()
             ));
         }
-        let master = Arc::new(Mutex::new(TimeMaster::new(period)));
-        let task = tokio::spawn(run(bus.chorus(), master.clone())).abort_handle();
+        let master = Arc::new(Mutex::new(TimeMaster::new(config.period)));
+        let quality = config.mastership.quality(TimeQuality::HOST);
+        let task = tokio::spawn(run(bus.chorus(), master.clone(), quality)).abort_handle();
         Ok(BusTime { master, task })
     }
 
@@ -86,10 +133,13 @@ impl BusTime {
 }
 
 /// The task: other masters' syncs in, the host's out.
-async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>) {
+async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>, quality: Option<TimeQuality>) {
     let bus = port.bus().clone();
-    let own = Some(NodeId(UNib32(u32::from(bus.own().get()))));
-    let quality = Some(TimeQuality::HOST);
+    // it sends no heartbeat: of two masters as good, a board stays
+    let own = Some(Candidate {
+        node: NodeId(UNib32(u32::from(bus.own().get()))),
+        uid_hash: None,
+    });
     let start = Instant::now();
     let now = || {
         let passed = start.elapsed().as_micros();
@@ -102,7 +152,7 @@ async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>) {
                 master.started(stamp.mark, stamp.started);
             }
             let sync = master.poll(now(), own, quality);
-            (sync, master.poll_at(now(), own))
+            (sync, master.poll_at(now()))
         };
         if let Some(sync) = sync {
             let mark = sync.seq.get().value();
@@ -121,13 +171,19 @@ async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>) {
         };
         match message {
             Ok(message) => {
-                if let SourceId::Node(from) = message.source
-                    && let Ok(ChorusMessage::TimeSync(sync)) =
-                        ChorusMessage::from_ww_bytes(&message.bytes)
-                {
-                    let from = NodeId(UNib32(u32::from(from.get())));
-                    let mut master = master.lock().expect("not poisoned");
-                    master.receive(now(), own, quality, from, &sync);
+                let SourceId::Node(from) = message.source else {
+                    continue;
+                };
+                let from = NodeId(UNib32(u32::from(from.get())));
+                let mut master = master.lock().expect("not poisoned");
+                match ChorusMessage::from_ww_bytes(&message.bytes) {
+                    Ok(ChorusMessage::TimeSync(sync)) => {
+                        master.receive(now(), own, quality, from, &sync);
+                    }
+                    Ok(ChorusMessage::Heartbeat(heartbeat)) => {
+                        master.heartbeat(from, heartbeat.uid_hash);
+                    }
+                    _ => {}
                 }
             }
             Err(ChorusRecvError::Missed(missed)) => trace!("CAN bus time missed {missed} messages"),

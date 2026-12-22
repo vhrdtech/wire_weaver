@@ -868,9 +868,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   key per PC (`ww hub key`), and peers allowlisted by key and source address with SRV-37 rules. Built when a PC without
   ssh needs it.
 - 💡 **SRV-14 FPGA server** · `v0.5.x`.
-- 📋 **SRV-44 Device serves waiting requests by priority** — Requests that arrived in one frame are handled in order.
-  Done looks like the highest priority (CLT-50) taken first, so its reply leaves first. `TODO(SRV-44)` in `ww_device`
-  `server.rs` and `blocking.rs`.
+- 🧪 **SRV-44 Device serves waiting requests by priority** — `with_waiting` gives either server of `ww_device` a
+  `waiting::RequestQueue` (feature `waiting`): the highest priority (CLT-50) is served first, one priority in order, and
+  at most 16 requests in a row pass an older one. `SLOTS * (BYTES + 16) + 8` bytes of RAM. Open: the first check, and
+  a run on a board. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
+  `can::tests::device_order`.
 - 📋 **SRV-45 Hub queues by priority across clients** — The hub (SRV-29) forwards each client's requests in the order
   they came and flushes urgent ones at once (CLT-50). With several busy clients on one device, one client's urgent
   request can still wait behind another's batch in the device link's queue. Done looks like what waits there sorted by
@@ -1357,6 +1359,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   devices served in the process, holders' lock files). Each entry has its key, `Reach` (hub, direct, both) and
   `DeviceState`; `watch()` follows hotplug, hub, LAN and in-process changes. `ww list` uses it. See
   `docs/advanced/hub_sharing.md#every-device-in-one-list`; tested in `tests/hub_reconnect` (`device_list`).
+- 🧪 **CLT-112 One board on USB and CAN is one device** — A node tells its USB serial number in `NodeInfo::serial`;
+  `device_list::boards()` joins a list's entries by it, and `ww list` shows one row with an `ALSO` column. Open: the
+  first check, the hub's serial of a CAN node from `NodeInfoOwned::serial_text()`, and a bench board on both.
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
   call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
   `tests/methods` (`call_while_disconnected_fails_at_once`).
@@ -1527,10 +1532,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   item's `t` is a `DeviceMicros<u64>` unwrapped per handle; untimed and observe streams and the dynamic client keep
   `Second`. See [Docs](docs/advanced/batched_streams.md), `docs/std_library/time_unwrapping.md`,
   `tests/streams_batched`, `tests/generics`, `tests/quantities`, `tests/series`.
-- 📋 **CLT-52 Host send queue ordered by priority** — Priority (CLT-50) only decides when a frame is flushed.
-  Requests waiting for a free seq or for the transport go out in the order they were made. Done means the event loop
-  sorts that queue by priority before the framer, so an urgent request overtakes a long queue of default ones.
-  `TODO(CLT-52)` in `event_loop/core/tx.rs`.
+- 🧪 **CLT-52 Host send queue ordered by priority** — Requests that wait for a free seq, for room at the device
+  (TR-37) or for the transport go out by priority, one priority in the order they were made, so an urgent request
+  overtakes a long queue of default ones. The messages of a `CanBus` do too. Open: the first check. See
+  [framer](docs/advanced/framer.md), `wire_weaver_client` `can::tx_queue`.
 - 💡 **CLT-67 Wire form of an `AnyQuantity`'s unit in Python** — `ww.Quantity` keeps the resolved unit (symbol,
   `dim`, `to_si()`), not the `SIExpr` it came in (a `Def` or a `Ref`, STD-107), and writes the API's units by
   reference (CLT-66). A `unit_expr` view and a way to write a unit in full would let the conformance corpus check
@@ -1607,7 +1612,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `FramedRxOwned` reassemble each sender's split messages in a slot of their own, with a `SeqRx` per slot. The medium
   gives each frame a key (on CAN, the source id and priority class), the firmware sizes the slots (`N`, one by
   default at no cost), and `abort(key)` drops one sender's partial message. A sender without a slot takes the least
-  recently heard slot without a partial message, or else drops the least recently heard partial (`SlotStats`).
+  recently heard slot without a partial message. When there is none, its whole messages pass the slots, and its `Start`
+  (with a frame prefix any frame) drops the least recently heard partial (`SlotStats`).
   `ww_device`'s `PacketSource` hands its key to the framer. See
   [several senders](docs/advanced/framer.md#several-senders), fuzz target `framer-keyed`.
 - ✅ **TR-28 Bus link: one ww_link session per peer** — A `ww_device::Server` serves up to `N` hosts on one medium
@@ -1655,17 +1661,26 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
-- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
-  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
-  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
-- 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
-  of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
-  urgent message overtakes a long one of the same sender, classic and FD.
-- 📋 **TR-36 CAN on the link tap** — `ww_tap` has no CAN medium and no CAN framer, so a CAN connection records its
-  session and messages but no frames. Done means `Medium::Can` and a framer form that keeps each frame's identifier.
-- 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
-  full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
-  from the node's device info.
+- 🧪 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` switches a CAN controller's bit rates over rtnetlink (link
+  down, new timing, link up), so a bus on SocketCAN follows a switch of the whole bus (CBUS-15). It needs
+  `CAP_NET_ADMIN`: `CanBus::check_bit_rates` asks the kernel before any node hears of the switch. Refused bit rates
+  bring the old ones back, and the bit rates found return with their sample points. Open: the first check and
+  `just hw-socketcan` on a real controller. See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
+- 🧪 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
+  of waiting for its End: on the host always, on a device for the events of a `can::UrgentQueue` (feature `urgent`,
+  `CanSink::with_urgent`). A receiver with one slot loses neither message. Open: the first check, and a run on a
+  board. A device's urgent replies wait for the message being sent. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
+  `can::tests::priority` and `can::tests::device_order`.
+- 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
+  identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't
+  know `Framer::Can` yet and has to pair the host's messages with frames that priorities reorder (TR-35). See
+  [capturing traffic](docs/advanced/tap.md#frames-on-can).
+- 🧪 **TR-37 Requests in flight per CAN node** — A node names the request frames its RX FIFO has room for
+  (`LinkConfig::rx_frames`, `DeviceInfo::rx_frames`, EVO-110), and a host holds back requests beyond that. Requests
+  without a reply are not counted. Open: the first check, and `can_blinky` on the board. See
+  [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node), `wire_weaver_client`
+  `can::tests::request_window`.
 - 📋 **TR-7 UART** · `v0.5.x`.
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
@@ -1774,8 +1789,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Left out: streams, sinks and mounts; a warning for an error outside `#[errors(..)]`; write-each, sync and `At` in
   `ww bus call`. `wire_weaver_client` `can::bus_client`; tests `tests/chorus` (`client`), `tests/can_cli`.
   [Docs](docs/api/chorus.md#asking-many-nodes-from-a-host).
-- 📋 **CBUS-22 A bus as one hub device** — The hub shows a bus with its nodes under it, and several programs share its
-  roster and send bus requests through it. Today a program with a `BusClient` opens the CAN interface itself.
+- 🧪 **CBUS-22 A bus as one hub device** — The hub opens a CAN bus once and shares it: each program gets its own answers
+  by its block of request ids, and all get the events. The hub serves the allocator and gives the time. A node's key
+  is `can:<bus>:<unique id>`. `CanBus::open_shared` uses the hub when one runs, as do `ww bus` and `ww list --can`;
+  `ww_hub::bus::access` is the one place for the rights of CBUS-12. Tests: `tests/chorus` (`hub`). Missing: the first
+  check, and a run with two programs on a real bus. Left out: a bit-rate switch through the hub, a load limit per
+  program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
+  [Docs](docs/transport/can.md#several-programs-on-one-bus).
 - ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
   priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
@@ -1792,8 +1812,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
   recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
-- 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
-  collected and parts resent to the nodes that missed them.
+- 🧪 **CBUS-7 Multicast bulk transfer** — A host sends the same bytes, such as a firmware image, once to a group or to
+  all nodes, within a share of the bus. The nodes report what they miss, only that goes again, and each node ends with a
+  verdict. A late or slow node has its turn after the others; a transfer can be aborted, or goes on where it stopped.
+  `ww_chorus::bulk` has the messages and `BulkReceiver` (a bitmap of 16 bytes, no I/O), `ww_device` `with_bulk` on both
+  servers, `wire_weaver_client` `can::bulk::BulkTransfer`. Docs `docs/api/bulk.md`, tests `tests/chorus` (`bulk`),
+  conformance cases `chorus.bulk.*`. Left out: a node as the sender, a late node that takes chunks from the middle, fewer
+  reports from large groups. Missing: a first run of the checks, a test on boards, the flash cost.
 - ✅ **CBUS-8 Chorus decoder** — `ww bus decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
   role, item, group and values, by the bus API's `ww_self`. Replies are named by their requests; lost, broken and foreign
   frames show in their place. `ww_chorus_decode` is the library, its `CaptureSource` takes other sources. Not there: the
@@ -1805,8 +1830,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `can::frame_time`, `ww bus budget`; tests in `wire_weaver_client` (`can::tests::budget`, against `ww_can_sim`
   traffic). Requests at a shared time count with their time. Left out: requests with replies, link sessions, items in
   resource arrays, and several messages in one CAN FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
-- 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
-  node that misses one, not only after missed heartbeats.
+- 🧪 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period
+  (`liveliness!(imu, within = 100 ms)` in the bus API), and the host flags a node that misses it, apart from missed
+  heartbeats, with the time since when, and clears it. `BusApi::liveliness`, `BusDiscovery::watch_liveliness`, the
+  generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
+  first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
+  not known to have the role, and nodes have no publishing API of their own yet. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
@@ -1987,6 +2016,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   (`ww_snapshots::cargo::path_crates`); a miss of a narrowed lookup is not remembered by the fallback. Test
   `shared_dependency_type_is_named_once_for_every_item_it_reaches`: 3.0 s to 0.05 s. Tests `ww_snapshots`
   `a_path_crate_is_not_looked_for_in_other_projects_checkouts`, `path_crates_are_the_crates_outside_cargo_home`.
+- 🧪 **EVO-110 `DeviceInfo::rx_frames`** — A field appended to `ww_link::DeviceInfo` for TR-37, wire line `w1.3`: a
+  `u8`, 0 where a device doesn't send it, so older hosts and devices keep working. Conformance case
+  `device_info.rx_frames`. Open: the first check, and the case's golden bytes.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`
@@ -2757,10 +2789,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
   sector (`docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
-- 💡 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
+- 🧪 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
   choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
   with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
+  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
+  takeover within `TAKEOVER`, `HOLDOVER` for a clock whose source went, and `SlewClock`, which doesn't jump.
+  The tie-break is the 16-bit hash of the unique id, which is all a heartbeat carries. Missing: the check
+  of the workspace, a run on boards (CBUS-6), Ethernet and USB.
+  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,
   `Decibel`, `Loss<L>`, `Absorbance`, `DampingRatio`, `Metres100`, ...) reach `ww_si` and every API through its

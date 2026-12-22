@@ -8,6 +8,9 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
+#[cfg(feature = "std")]
+use ww_chorus_api::NodeInfoOwned;
+use ww_chorus_api::{BusBitRates, NodeId, NodeInfo, UniqueId};
 use ww_si::prefix::One;
 use ww_si::units::Record;
 use ww_si::{Bytes, Fixed, Nanos, RangeU64};
@@ -48,6 +51,9 @@ pub trait Hub {
 
     /// Recording of devices' links (SRV-64): captures, saving them, live watches.
     ww_impl!(captures: Captures);
+
+    /// CAN buses several programs share (CBUS-22).
+    ww_impl!(buses: Buses);
 }
 
 /// A program holding a device directly hands its live link to the hub (CLT-44, `docs/transport/hub.md`): the hub goes
@@ -970,3 +976,229 @@ impl core::fmt::Display for CaptureErrorOwned {
 
 #[cfg(feature = "std")]
 impl std::error::Error for CaptureErrorOwned {}
+
+/// Longest name of a bus, see [Buses::attach].
+pub const MAX_BUS_NAME_LEN: usize = 256;
+/// Longest message to a bus, see [Buses::send].
+pub const MAX_BUS_MESSAGE_LEN: usize = 4096;
+
+/// CAN buses the hub holds for several programs at once (CBUS-22, `docs/transport/can.md`). The hub alone owns the
+/// interface and is the bus's one host: it follows the nodes, hands out node ids and gives the bus its time.
+///
+/// A connection attaches to one bus and then exchanges Chorus messages (`ww_chorus::ChorusMessage`) with its nodes. An
+/// answer reaches only the program that asked, by the block of request ids it was given; what a node sends to all or
+/// to a group reaches every attached program. Everything a program has here goes with its connection.
+#[ww_trait]
+pub trait Buses {
+    /// The buses the hub holds for programs, each with the nodes heard on it.
+    #[effect(read)]
+    fn list() -> RefVec<'i, BusEntry<'i>>;
+
+    /// Attaches this connection to the bus `name`, as `--can` takes it: opened when the hub doesn't hold it yet, and
+    /// closed again a while after its last program left. What the bus carries from then on waits for
+    /// [Buses::feed]. A connection has one bus at a time; closing its feed leaves the bus.
+    #[effect(edit)]
+    fn attach(name: MaxLen<&'i str, MAX_BUS_NAME_LEN>) -> Result<BusAttached, BusError<'i>>;
+
+    /// What the program wants the hub to do on the bus. The hub does what any attached program wants, and only
+    /// listens when none wants more.
+    #[effect(edit)]
+    fn take_part(part: BusPart) -> Result<(), BusError<'i>>;
+
+    /// Sends a Chorus message from the hub's node id. The answer comes once the message waits for the bus in its
+    /// place: messages of one priority leave in the order their answers were given, whichever program sent them. A
+    /// request id is 0 or one of [BusAttached::request_ids]. The number of a sync is the hub's: it counts the syncs of
+    /// all programs.
+    #[effect(edit)]
+    fn send(
+        destination: BusAddress,
+        priority: BusPriority,
+        message: MaxLen<RefVec<'i, u8>, MAX_BUS_MESSAGE_LEN>,
+    ) -> Result<(), BusError<'i>>;
+
+    /// What happens on the bus: first what the hub knows of its nodes ([BusItem::Ready] ends it), then every message
+    /// for this program and what the hub learns. Ends when the bus closes, after [BusItem::Closed].
+    stream!(feed: BusItem<'i>);
+}
+
+/// A bus the hub holds, see [Buses::list].
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct BusEntry<'i> {
+    /// The registry's key of the bus, `can:<name>`.
+    pub key: &'i str,
+    /// Its name, as [Buses::attach] takes it.
+    pub name: &'i str,
+    /// Programs attached to it.
+    pub programs: Fixed<Program, One, u32>,
+    /// The hub's node id on it.
+    pub own: NodeId,
+    /// The nodes heard, by node id.
+    pub nodes: RefVec<'i, BusNodeEntry<'i>>,
+}
+
+/// A node of a bus, see [BusEntry::nodes].
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct BusNodeEntry<'i> {
+    /// The registry's key of the node: `can:<bus>:<unique id>`, 32 hex digits, which stays when the node gets another
+    /// node id. `can:<bus>:<node id>` until the node told its unique id.
+    pub key: &'i str,
+    /// Its node id now.
+    pub node: NodeId,
+    /// Whether its heartbeats come.
+    pub online: bool,
+    /// What it told about itself, `None` until it did.
+    pub info: Option<NodeInfo<'i>>,
+}
+
+ww_si::unit! {
+    /// A program attached to a bus, counted.
+    pub struct Program = "program", base;
+}
+
+/// What a program gets from [Buses::attach].
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct BusAttached {
+    /// The hub's node id on the bus: what the program sends comes from it, answers are addressed to it.
+    pub own: NodeId,
+    /// The bus's frames.
+    pub format: BusFormat,
+    /// The interface's bit rates, when it tells them.
+    pub bit_rates: Option<BusBitRates>,
+    /// The request ids of this program, as long as it is attached.
+    pub request_ids: BusRequestIds,
+}
+
+/// The request ids `first..first + count` of a program on a bus.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct BusRequestIds {
+    /// The first, a `seq` of `ww_chorus::ChorusMessage`.
+    pub first: UNib32,
+    /// How many.
+    pub count: Fixed<Message, One, u16>,
+}
+
+/// The frames of a bus.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq),
+    ww_repr = unib32
+)]
+pub enum BusFormat {
+    /// Classic CAN frames
+    Classic,
+    /// Packed CAN FD frames
+    Fd {
+        /// Their data is sent at the data phase bit rate
+        rate_switch: bool,
+    },
+}
+
+/// What a program wants the hub to do on a bus, see [Buses::take_part]. A program that said nothing only listens.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, Default, PartialEq, Eq)
+)]
+pub struct BusPart {
+    /// Be the bus's host: read each node's info when it joins, and give the bus its time where the interface can.
+    pub host: bool,
+    /// Hand out node ids to boards without one.
+    pub allocator: bool,
+}
+
+/// A 7-bit address of a bus: a node id, a group, the allocator or all.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct BusAddress(pub u8);
+
+/// A message's priority level, 0 to 7, the highest first.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct BusPriority(pub u8);
+
+/// What [Buses::feed] sends.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq), ww_repr = unib32)]
+pub enum BusItem<'i> {
+    /// A Chorus message from the bus
+    Message {
+        source: BusAddress,
+        destination: BusAddress,
+        priority: BusPriority,
+        bytes: RefVec<'i, u8>,
+    },
+    /// Messages before this one were lost, the program reads too slowly
+    Missed { count: Fixed<Message, One, u64> },
+    /// The hub knows what this node tells about itself
+    Info { node: NodeId, info: NodeInfo<'i> },
+    /// Two boards answered as one node id
+    Conflict {
+        node: NodeId,
+        first: UniqueId,
+        second: UniqueId,
+    },
+    /// The hub's allocator holds this node id for this board
+    Allocated { unique_id: UniqueId, node: NodeId },
+    /// What the hub knew when the program attached is told
+    Ready,
+    /// The bus closed: nothing more comes
+    Closed { why: &'i str },
+}
+
+/// Why a [Buses] call failed.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq), ww_repr = unib32)]
+pub enum BusError<'i> {
+    /// The bus can't be opened: no such bus, or another program has its interface
+    Open { why: &'i str },
+    /// This connection is attached to a bus already
+    Attached,
+    /// This connection isn't attached to a bus
+    NotAttached,
+    /// The bus has as many programs as it can tell apart
+    TooManyPrograms,
+    /// Not a Chorus message, a wrong address or priority, or a request id of another program
+    BadMessage { why: &'i str },
+    /// This program may not do it
+    NotAllowed { why: &'i str },
+    /// The bus is closed
+    Closed { why: &'i str },
+}
+
+ww_api::api_error!(BusError<'i>);
+#[cfg(feature = "std")]
+ww_api::api_error!(BusErrorOwned);
+
+#[cfg(feature = "std")]
+impl core::fmt::Display for BusErrorOwned {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            BusErrorOwned::Open { why } => write!(f, "{why}"),
+            BusErrorOwned::Attached => write!(f, "the connection is attached to a bus already"),
+            BusErrorOwned::NotAttached => write!(f, "the connection is attached to no bus"),
+            BusErrorOwned::TooManyPrograms => write!(f, "too many programs use this bus"),
+            BusErrorOwned::BadMessage { why } => write!(f, "message refused: {why}"),
+            BusErrorOwned::NotAllowed { why } => write!(f, "not allowed: {why}"),
+            BusErrorOwned::Closed { why } => write!(f, "{why}"),
+            BusErrorOwned::Unknown(n) => write!(f, "bus error {n} of a newer hub"),
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+impl std::error::Error for BusErrorOwned {}

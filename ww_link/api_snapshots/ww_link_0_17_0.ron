@@ -1,7 +1,7 @@
 // ww_link 0.17.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 284f9632aef3d99ba3d5247d694b48ccbdda2ae48379b3d0b02a9787e7e74646
-(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+// shrink_wrap sha256: b976357c096977656d6c8cfff83eb9d68c4e635a6b289f5babe2fae646f560b2
+(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "WireWeaver link layer: message kinds and their payloads carried over [ww_framer] frames.",
     "",
     "This crate is sans-IO and `no_std`: it only knows how to encode a [Message] into framer",
@@ -114,6 +114,11 @@
             "the error kinds added with them to a host whose [LinkSetup::host_model_wire] knows them. A host sends a",
             "context or a cancel only when this is set: an older reader, a firmware too, takes the context\'s flag for the",
             "reserved bit and reads on from the wrong place. `false` from a device built before it existed.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("rx_frames"), default: Some(Bool(false)), since: None, ty: NumericAny(Base(U8)), docs: [
+            "Frames of requests a host may have in flight to this device, for a medium without flow control (TR-37, CAN):",
+            "what its receive FIFO holds, less what other hosts and the link\'s pings take. A longer request goes alone. A",
+            "host doesn\'t limit itself at 0, as from a device built before it existed.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     SkippedFullVersion(crate_idx: 1, type_name: "CompactVersion", signature: [
@@ -249,7 +254,7 @@
 ], traits: [], ext_crates: [
     (crate_id: "ww_link", version: (major: 0, minor: 17, patch: 0, pre: None, build: None)),
     (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
-], root_omitted: None, wire: Some((line: 1, revision: 2)), ext_wire: Some([
-    Some((line: 1, revision: 2)),
+], root_omitted: None, wire: Some((line: 1, revision: 3)), ext_wire: Some([
+    Some((line: 1, revision: 3)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

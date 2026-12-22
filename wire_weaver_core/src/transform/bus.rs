@@ -1,11 +1,13 @@
 //! `#[chorus_bus]` (CBUS-1): an API root that is a Chorus bus API. Its `ww_impl!` items are the roles, each a trait
 //! with a `ww_global` id, which is how the bus names it. Beside them, `group!(leg[4]: Joint, members = 3)` declares
-//! groups of nodes serving a role and `sync!(step: joint.torque)` the sync points with their staged items; neither
-//! takes a resource id, both go into [ApiBundleOwned::bus](ww_self::ApiBundleOwned::bus).
+//! groups of nodes serving a role, `sync!(step: joint.torque)` the sync points with their staged items and
+//! `liveliness!(joint, within = 20 ms)` how often a role's nodes publish; none takes a resource id, all go into
+//! [ApiBundleOwned::bus](ww_self::ApiBundleOwned::bus).
 
 use super::{crate_walker::CrateContext, util::collect_docs};
 use anyhow::{Context, Result, anyhow};
-use proc_macro2::Ident;
+use exact_units::Micros;
+use proc_macro2::{Ident, TokenStream};
 use shrink_wrap::UNib32;
 use std::collections::HashSet;
 use syn::parse::{Parse, ParseStream};
@@ -14,7 +16,8 @@ use syn::{Attribute, ItemTrait, LitInt, Token, TraitItem, parse2};
 use ww_self::bus::BUS_GROUPS_MAX;
 use ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned, BusApiOwned,
-    BusGroupOwned, BusStagedItemOwned, BusSyncPointOwned, Multiplicity, PropertyAccess,
+    BusGroupOwned, BusLivelinessOwned, BusStagedItemOwned, BusSyncPointOwned, Multiplicity,
+    PropertyAccess,
 };
 
 /// The attribute of a bus API root.
@@ -33,9 +36,9 @@ pub(crate) fn is_bus_root(item_trait: &ItemTrait) -> bool {
         .any(|a| a.path().is_ident(BUS_ROOT_ATTR))
 }
 
-/// A macro item of a bus API root that is no resource: `group!` or `sync!`.
+/// A macro item of a bus API root that is no resource: `group!`, `sync!` or `liveliness!`.
 pub(crate) fn is_bus_item(kind: &str) -> bool {
-    matches!(kind, "group" | "sync")
+    matches!(kind, "group" | "sync" | "liveliness")
 }
 
 /// Arguments of `group!(spine: Joint, members = 2)` and `group!(leg[4]: Joint, members = 3)`.
@@ -107,6 +110,52 @@ impl Parse for SyncMacroArgs {
     }
 }
 
+/// Arguments of `liveliness!(joint, within = 20 ms)`.
+struct LivelinessMacroArgs {
+    role: Ident,
+    within: Micros<u32>,
+}
+
+impl Parse for LivelinessMacroArgs {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let role = input.parse()?;
+        let _comma: Token![,] = input.parse()?;
+        let key: Ident = input.parse()?;
+        if key != "within" {
+            return Err(syn::Error::new(key.span(), "expected `within = 20 ms`"));
+        }
+        let _eq: Token![=] = input.parse()?;
+        let number: LitInt = input.parse()?;
+        // `20 ms` is a number and a name, `20ms` one number with a suffix
+        let unit = match number.suffix() {
+            "" => input.parse::<Ident>()?.to_string(),
+            suffix => suffix.to_owned(),
+        };
+        let _trailing: Option<Token![,]> = input.parse()?;
+        if !input.is_empty() {
+            return Err(input.error("expected liveliness!(role, within = 20 ms)"));
+        }
+        let in_micros = match unit.as_str() {
+            "us" => 1,
+            "ms" => 1_000,
+            "s" => 1_000_000,
+            _ => {
+                let message = format!("`{unit}` is no unit of a period: us, ms or s");
+                return Err(syn::Error::new(number.span(), message));
+            }
+        };
+        let within = number.base10_parse::<u32>()?.checked_mul(in_micros);
+        match within {
+            Some(0) => Err(syn::Error::new(number.span(), "a period is longer than 0")),
+            Some(within) => Ok(LivelinessMacroArgs {
+                role,
+                within: Micros::new(within),
+            }),
+            None => Err(syn::Error::new(number.span(), "a period is 4294 s at most")),
+        }
+    }
+}
+
 /// A role of the bus root: its `ww_impl!` item and its trait.
 struct Role<'a> {
     item: &'a ApiItemOwned,
@@ -164,6 +213,7 @@ pub(crate) fn convert_bus(
     let mut bus = BusApiOwned {
         groups: vec![],
         sync_points: vec![],
+        liveliness: None,
     };
     let mut names = HashSet::new();
     for trait_item in &item_trait.items {
@@ -235,6 +285,13 @@ pub(crate) fn convert_bus(
                     staged,
                 });
             }
+            "liveliness" => {
+                let liveliness = bus.liveliness.get_or_insert_default();
+                let entry = role_liveliness(tokens, docs, &roles, liveliness)
+                    .with_context(|| format!("#[chorus_bus] {}", item_trait.ident))
+                    .context(cx.err_context())?;
+                liveliness.push(entry);
+            }
             _ => {}
         }
     }
@@ -245,6 +302,32 @@ pub(crate) fn convert_bus(
         ));
     }
     Ok(Some(bus))
+}
+
+/// The entry of a `liveliness!`, for a role that has none in `declared` yet.
+fn role_liveliness(
+    tokens: TokenStream,
+    docs: String,
+    roles: &[Role],
+    declared: &[BusLivelinessOwned],
+) -> Result<BusLivelinessOwned> {
+    let args: LivelinessMacroArgs =
+        parse2(tokens).map_err(|e| anyhow!("parsing liveliness! arguments: {e}"))?;
+    let ident = &args.role;
+    let role = roles
+        .iter()
+        .find(|r| *ident == r.item.ident)
+        .ok_or_else(|| anyhow!("liveliness: `{ident}` is not a role (`ww_impl!({ident}: Trait)`)"))?
+        .item
+        .id;
+    if declared.iter().any(|entry| entry.role == role) {
+        return Err(anyhow!("the liveliness of `{ident}` is declared twice"));
+    }
+    Ok(BusLivelinessOwned {
+        role,
+        docs,
+        within: args.within,
+    })
 }
 
 /// `joint.limits.max`: the role `joint`, then the resource ids of `limits` in its trait and `max` in that.

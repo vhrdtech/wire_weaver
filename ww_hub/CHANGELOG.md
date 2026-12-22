@@ -11,7 +11,10 @@
 
 ### Features
 
-- The registry names an open CAN node's product, API and serial (its unique id, read from the node).
+- The hub shares a CAN bus between programs: it owns the interface, the allocator and the time (CBUS-22).
+- The registry keys a node of a shared CAN bus `can:<bus>:<unique id>`, kept when its node id changes (CBUS-22).
+- `serve_in_process` serves the hub's API to clients of the same process, for tests and simulators (CBUS-22).
+- The registry names an open CAN node's product, API and serial (its unique id when it tells no serial).
 - Key `can:<bus>:<node>` opens a node of a CAN bus attached in the hub's process (TR-6).
 - `Claims::give_live` drains the caller's tunnel, pauses the device's link and gives it back live (CLT-98).
 - `Claims::give` closes a device and ends the caller's tunnels as moved, refusing while other programs use it (CLT-97).

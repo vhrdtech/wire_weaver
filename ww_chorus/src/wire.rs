@@ -20,6 +20,7 @@ pub(crate) mod kind {
     pub(crate) const REFUSED: u8 = 9;
     pub(crate) const HEARTBEAT: u8 = 10;
     pub(crate) const TIME_SYNC: u8 = 11;
+    pub(crate) const BULK: u8 = 12;
 }
 
 /// Discriminants of [ChorusTarget](crate::ChorusTarget).

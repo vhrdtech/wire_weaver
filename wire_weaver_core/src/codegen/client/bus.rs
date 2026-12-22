@@ -1,7 +1,8 @@
 //! The client of a `#[chorus_bus]` root (CBUS-4, `client = "bus_client"`), over
 //! `wire_weaver_client::can::bus_client::BusClient`:
 //!
-//! - `RobotBus`, named by the user: `all()`, `node(id)`, `group(Leg::new(1)?)`, `role::<Joint>()` and `sync()`.
+//! - `RobotBus`, named by the user: `all()`, `node(id)`, `group(Leg::new(1)?)`, `role::<Joint>()` and `sync()`. It has
+//!   the discovery watch the roles with a `liveliness!` (CBUS-10).
 //! - `Joint`, a type per role's trait: a function per method, property and level in it, for the nodes it was made for.
 //!   Each trait has a module of its own, as two crates may have one of the same name.
 //! - `Leg`, a type per `group!`, which fixes the role its members serve.
@@ -68,7 +69,8 @@ pub(crate) fn bus_client(
         .collect::<Result<Vec<_>>>()?;
     let nodes = nodes_type(&names, &roles);
     let syncs = syncs_type(&names, &roles, bus)?;
-    let top = client_type(&names, &root.trait_name, wire, !bus.sync_points.is_empty());
+    let liveliness = watched_roles(&roles, bus)?;
+    let top = client_type(&names, &root.trait_name, wire, bus, &liveliness);
     Ok(quote! {
         #top
         #nodes
@@ -165,7 +167,44 @@ fn wire_version(wire: WireVersion) -> TokenStream {
     quote! { wire_weaver_client::ww_version::WireVersion::new(#line, #revision) }
 }
 
-fn client_type(names: &Names, bus_name: &str, wire: WireVersion, has_syncs: bool) -> TokenStream {
+/// What `new` does with the discovery for the roles that publish within a period (CBUS-10), nothing without one.
+fn watched_roles(roles: &[Role<'_>], bus: &BusApiOwned) -> Result<TokenStream> {
+    if bus.liveliness().is_empty() {
+        return Ok(quote! {});
+    }
+    let mut watched = vec![];
+    for entry in bus.liveliness() {
+        let role = roles.iter().find(|role| role.item.id == entry.role);
+        let role = role.context("a liveliness has no role")?.ident();
+        let within = entry.within.get();
+        let mut ids = vec![];
+        for (group, first) in bus.groups.iter().zip(bus.first_group_ids()) {
+            if group.role == entry.role {
+                for id in first..first.saturating_add(group.count.0) {
+                    let id = u8::try_from(id)
+                        .with_context(|| format!("group `{}` is too big", group.ident))?;
+                    ids.push(quote! { wire_weaver_client::can::bus_client::GroupId(#id) });
+                }
+            }
+        }
+        watched.push(quote! {
+            wire_weaver_client::can::discovery::RoleLiveliness::new(
+                <#role as wire_weaver_client::can::bus_client::BusRole>::TRAIT.gid,
+                wire_weaver_client::ww_si::Micros::new(#within),
+            )
+            .groups(&[#(#ids),*])
+        });
+    }
+    Ok(quote! { discovery.watch_liveliness([#(#watched),*]); })
+}
+
+fn client_type(
+    names: &Names,
+    bus_name: &str,
+    wire: WireVersion,
+    bus: &BusApiOwned,
+    liveliness: &TokenStream,
+) -> TokenStream {
     let Names {
         client,
         nodes,
@@ -176,7 +215,7 @@ fn client_type(names: &Names, bus_name: &str, wire: WireVersion, has_syncs: bool
         "The host's client of the bus `{bus_name}`: a request to every node with a role, to a group or to one node, and an \
          answer from each. Clones share one state."
     );
-    let sync = has_syncs.then(|| {
+    let sync = (!bus.sync_points.is_empty()).then(|| {
         quote! {
             /// The sync points: each applies what was staged for it, on every node together.
             pub fn sync(&self) -> #syncs {
@@ -199,11 +238,13 @@ fn client_type(names: &Names, bus_name: &str, wire: WireVersion, has_syncs: bool
                 wire_weaver_client::can::bus_client::BusClientConfig::new(#wire)
             }
 
-            /// A client on the bus `discovery` follows, with the settings from `config()`.
+            /// A client on the bus `discovery` follows, with the settings from `config()`. `discovery` watches the
+            /// roles that publish within a period from now on.
             pub fn new(
                 discovery: std::sync::Arc<wire_weaver_client::can::discovery::BusDiscovery>,
                 config: wire_weaver_client::can::bus_client::BusClientConfig,
             ) -> Self {
+                #liveliness
                 Self { client: wire_weaver_client::can::bus_client::BusClient::new(discovery, config) }
             }
 
@@ -743,6 +784,35 @@ mod tests {
             }
         }
         assert_eq!(count(&bus), 1);
+    }
+
+    #[test]
+    fn a_role_that_publishes_within_a_period_is_watched() {
+        let mut bus = load("chorus_bus_api", "Robot");
+        let code = |bus: &ApiBundleOwned| without_spaces(&generate(bus, "RobotBus"));
+        let client = "wire_weaver_client::can::bus_client::";
+        let role = |name: &str| format!("<{name}as{client}BusRole>::TRAIT.gid,");
+        let imu = code(&bus);
+        assert!(imu.contains("discovery.watch_liveliness(["), "{imu}");
+        assert!(imu.contains(&role("Imu")), "{imu}");
+        assert!(imu.contains("Micros::new(100000u32)"), "{imu}");
+        assert!(imu.contains(".groups(&[])"), "no group is for it: {imu}");
+
+        // the joints: four legs and the spine
+        let api = bus.bus.as_mut().expect("a bus API");
+        let joint = api.groups[0].role;
+        api.liveliness.as_mut().expect("the IMU's")[0].role = joint;
+        let joints = code(&bus);
+        assert!(joints.contains(&role("Joint")), "{joints}");
+        for id in 0..5 {
+            let group = format!("{client}GroupId({id}u8)");
+            assert!(joints.contains(&group), "{group}: {joints}");
+        }
+        assert!(!joints.contains("GroupId(5u8)"), "{joints}");
+
+        bus.bus.as_mut().expect("a bus API").liveliness = None;
+        let none = code(&bus);
+        assert!(!none.contains("watch_liveliness"), "{none}");
     }
 
     /// The items the robot's bus has none of: arguments, results and arrays.

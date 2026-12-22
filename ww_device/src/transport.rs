@@ -9,7 +9,7 @@ use core::marker::PhantomData;
 
 use crate::SessionKey;
 use crate::time::Instant;
-use wire_weaver::Priority;
+use wire_weaver::{ConnectionId, Priority};
 use ww_framer::SlotStats;
 use ww_framer::prefix::FrameCtx;
 use ww_framer::prefix::PrefixStats;
@@ -99,6 +99,25 @@ pub trait MessageTx {
     /// away from. A server of one session never calls it.
     fn switch_to(&mut self, to: Self::Key, state: Self::PeerState) -> Self::PeerState;
 
+    /// Whether urgent events from outside of the server's loop can pass a message in progress (`can::UrgentQueue`,
+    /// TR-35). False by default: the code for them is left out.
+    const URGENT: bool = false;
+
+    /// Wait until such an event waits. Cancel-safe. Never ready by default.
+    fn wait_urgent(&mut self) -> impl Future<Output = ()> {
+        core::future::pending()
+    }
+
+    /// Send the next of them, ahead of what is held back. No-op when none waits.
+    fn write_urgent(&mut self) -> impl Future<Output = Result<(), Self::Error>> {
+        core::future::ready(Ok(()))
+    }
+
+    /// The session in `slot` is up with this host, or down (`None`): where such events go.
+    fn set_session(&mut self, slot: usize, host: Option<(ConnectionId, Self::Key)>) {
+        let _ = (slot, host);
+    }
+
     /// Have the medium note when the next frame starts on the wire, under `mark`. By default nothing, for media that
     /// can't tell.
     fn mark(&mut self, mark: u8) {
@@ -172,6 +191,29 @@ pub trait PacketSink {
     /// priority, the frame being filled is sent before a message of another. False by default: frames are packed
     /// whatever the priority, and [FrameMeta::priority] is [Priority::NORMAL].
     const USES_PRIORITY: bool = false;
+
+    /// See [MessageTx::URGENT].
+    const URGENT: bool = false;
+
+    /// See [MessageTx::wait_urgent].
+    fn wait_urgent(&mut self) -> impl Future<Output = ()> {
+        core::future::pending()
+    }
+
+    /// Send the next urgent event, if it may go before a frame of `passing`, or whatever its priority with `None`,
+    /// between two messages.
+    fn write_urgent(
+        &mut self,
+        passing: Option<Priority>,
+    ) -> impl Future<Output = Result<(), Self::Error>> {
+        let _ = passing;
+        core::future::ready(Ok(()))
+    }
+
+    /// See [MessageTx::set_session].
+    fn set_session(&mut self, slot: usize, host: Option<(ConnectionId, Self::Key)>) {
+        let _ = (slot, host);
+    }
 
     /// Send the next packets to `to` ([MessageTx::switch_to]).
     fn switch_to(&mut self, to: Self::Key);
@@ -393,16 +435,23 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<
         let Some((len, out_of_band)) = self.framer.flush_frame() else {
             return Ok(false);
         };
-        let frame = &self.framer.buf()[..len];
-        // at submit time; nothing of the tap is used after the await, which would grow the future also with NoTap
-        if self.tap.wants_frames() {
-            self.tap.frame(Dir::Tx, frame);
-        }
         let priority = if P::USES_PRIORITY {
             self.priority
         } else {
             Priority::NORMAL
         };
+        if P::URGENT {
+            // one per frame, so that the message in progress gets to its end (TR-35)
+            self.sink
+                .write_urgent(Some(priority))
+                .await
+                .map_err(FramedError::Transport)?;
+        }
+        let frame = &self.framer.buf()[..len];
+        // at submit time; nothing of the tap is used after the await, which would grow the future also with NoTap
+        if self.tap.wants_frames() {
+            self.tap.frame(Dir::Tx, frame);
+        }
         let meta = FrameMeta {
             out_of_band,
             priority,
@@ -421,6 +470,22 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<
     type Error = FramedError<P::Error>;
     type Key = P::Key;
     type PeerState = FrameCtx;
+    const URGENT: bool = P::URGENT;
+
+    fn wait_urgent(&mut self) -> impl Future<Output = ()> {
+        self.sink.wait_urgent()
+    }
+
+    async fn write_urgent(&mut self) -> Result<(), Self::Error> {
+        self.sink
+            .write_urgent(None)
+            .await
+            .map_err(FramedError::Transport)
+    }
+
+    fn set_session(&mut self, slot: usize, host: Option<(ConnectionId, P::Key)>) {
+        self.sink.set_session(slot, host);
+    }
 
     async fn write_message(
         &mut self,

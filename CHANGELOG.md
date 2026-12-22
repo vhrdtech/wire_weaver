@@ -11,6 +11,18 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Urgent CAN messages pass a long one that is being sent, in both directions (TR-35). See `ww_device`, `wire_weaver_client`, `ww_link`.
+- A device can serve waiting requests by priority (SRV-44). See `ww_device`.
+- A host sends waiting requests by priority (CLT-52). See `wire_weaver_client`.
+- A host sends a CAN node no more requests than its receive FIFO holds (TR-37). See `ww_link`, `ww_device`, `wire_weaver_client`.
+- Several programs share a CAN bus through the hub (CBUS-22). See `ww_hub`, `ww_hub_api`, `wire_weaver_client`, `wire_weaver_cli`.
+- A CAN node tells its USB serial; `ww list` shows a board on both once. See `ww_chorus_api`, `wire_weaver_cli`.
+- The link tap records the frames of a CAN connection with their identifiers (TR-36). See `ww_tap`, `wire_weaver_client`.
+- A SocketCAN interface follows a bit-rate switch of its CAN bus (TR-39). See `wire_weaver_client`.
+- The sizes of fixed Chorus types with padding inside are exact (P2401#22dec-2059). See `ww_chorus`.
+- A host sends one firmware image to many CAN nodes at once (CBUS-7). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
+- A CAN bus role declares its publishing period; the host flags nodes that miss it (CBUS-10). See `wire_weaver_client`.
+- The boards of a CAN bus choose its time master; one takes over without a jump (STD-51). See `ww_chorus`.
 - The ww hub sends its own API to programs that do not know it (SRV-109). See `ww_hub`.
 - A host asks a role or group of a CAN bus and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.

@@ -1,5 +1,5 @@
 //! What the hub tells about the CAN nodes it opens (`can:<bus>:<node>`): product and API from the link, serial from
-//! the node's info, read from that node alone once it is open.
+//! the node's info, read from that node alone once it is open. Until then a key's unique id stands for the serial.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +12,7 @@ use wire_weaver_client::can::discovery::{NodeId, node_info};
 use ww_hub_api::DeviceEntryOwned;
 
 use crate::Hub;
+use crate::bus::{Board, CanKey};
 use crate::locked::Locked;
 
 /// How long the hub waits for an open node's heartbeat and info: a heartbeat period and the answer, with margin.
@@ -22,7 +23,7 @@ const INFO_WAIT: Duration = Duration::from_secs(5);
 pub(crate) struct CanNode {
     /// The API's short name (API-81), else its crate's name.
     pub(crate) product: String,
-    /// The node's unique id in hex, once it answered.
+    /// The node's serial, or its unique id in hex when it has none, once it answered.
     pub(crate) serial: String,
     /// `crate@version`.
     pub(crate) api: String,
@@ -47,16 +48,10 @@ impl CanNode {
     }
 }
 
-/// The bus and node of a `can:<bus>:<node>` key.
-fn bus_and_node(key: &str) -> Option<(&str, u8)> {
-    let (bus, node) = key.strip_prefix("can:")?.rsplit_once(':')?;
-    Some((bus, node.parse().ok()?))
-}
-
-/// Records what the link of the node `key` told, and reads its unique id from it in the background: no-op for a key
+/// Records what the link of the node `key` told, and reads its serial from it in the background: no-op for a key
 /// that isn't a CAN node's.
 pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
-    let Some((bus, node)) = bus_and_node(key) else {
+    let Some(CanKey { bus, board }) = CanKey::parse(key) else {
         return;
     };
     let version = &info.user_api_version;
@@ -66,7 +61,10 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
         product: short_name
             .clone()
             .unwrap_or_else(|| version.crate_id.to_string()),
-        serial: String::new(),
+        serial: match board {
+            Board::Unique(id) => hex::encode(id.0),
+            Board::Node(_) => String::new(),
+        },
         api: format!(
             "{}@{}.{}.{}",
             version.crate_id,
@@ -78,17 +76,27 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
         short_name,
     };
     hub.state.locked().can_nodes.insert(key.to_string(), facts);
-    let Some(bus) = CanBus::find(bus) else {
+    let Some(bus) = CanBus::find(&bus) else {
         return;
     };
     let (hub, key) = (hub.clone(), key.to_string());
     tokio::spawn(async move {
+        let at = crate::bus::opened_as(&hub, &key).await;
+        let Some(Board::Node(node)) = at.and_then(|at| CanKey::parse(&at)).map(|at| at.board)
+        else {
+            debug!("ww hub: {key} is on no node id now");
+            return;
+        };
         let Some(info) = node_info(&bus, NodeId(UNib32(u32::from(node))), INFO_WAIT).await else {
             debug!("ww hub: {key} told no node info");
             return;
         };
+        // another board may have the node id by now
+        if matches!(board, Board::Unique(id) if id != info.unique_id) {
+            return;
+        }
         if let Some(facts) = hub.state.locked().can_nodes.get_mut(&key) {
-            facts.serial = hex::encode(info.unique_id.0);
+            facts.serial = info.serial_text();
         }
     });
 }
@@ -96,14 +104,6 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_can_key_names_its_bus_and_node() {
-        assert_eq!(bus_and_node("can:ww_can@1M:16"), Some(("ww_can@1M", 16)));
-        assert_eq!(bus_and_node("can:vcan0:3"), Some(("vcan0", 3)));
-        assert_eq!(bus_and_node("usb:c0de:cafe:1"), None);
-        assert_eq!(bus_and_node("can:vcan0"), None);
-    }
 
     #[test]
     fn a_node_fills_only_what_the_entry_lacks() {

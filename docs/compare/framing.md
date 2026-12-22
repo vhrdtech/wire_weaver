@@ -85,10 +85,10 @@ packets into fixed-size frames.
 - **A window on an idle link.** Zenoh batches only under back-pressure, so a lone message on an idle link goes out
   at once. In WireWeaver a message of default priority waits for the window, at most 1 ms on full-speed USB. An urgent
   request skips it.
-- **Priority decides when, not yet in which order.** Today priority decides only when a frame goes out. Serving
-  waiting messages in priority order is planned: CLT-52 host-priority-queue, SRV-44 device-priority-queue and SRV-45
-  hub-priority-queue in [FEATURES.md](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md). Zenoh and F
-  Prime do this already.
+- **Priority decides when and in which order.** The host sends its waiting requests by priority. A device serves
+  them so when its firmware adds a queue for it. The [[hub]] doesn't yet order the requests of different programs:
+  SRV-45 hub-priority-queue in [FEATURES.md](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md). Zenoh
+  and F Prime also serve their queues in priority order.
 - **The reply follows the request.** The device sends its reply to an urgent request at once. A [[handler]] reads the
   priority with `cx.priority()`.
 

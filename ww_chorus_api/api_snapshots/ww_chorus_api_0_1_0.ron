@@ -1,7 +1,7 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 8747b8fc0ea8243eb033cff561cda21e366bbc6c0e7262a09c383449ddd10f85
-(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+// shrink_wrap sha256: 850f2ffdeeb2f6bfe585423612b0f3255a03686cf4e983a83eb5319dc7c2b22b
+(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
     "- [Heartbeat]: what every node sends once a second, in one classic CAN frame.",
@@ -16,8 +16,9 @@
     (id: 1, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Flat, since: None, ident: "BusNode", docs: [], optional: None, meta: None, identity: None),
 ], compact_id: None, meta: None), types: [
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
-        "A node\'s own 128-bit id: the MCU\'s unique id hashed with the product id, the same on every boot. Nodes are",
-        "configured by it before they have a node id ([BusNode::set_node_id]).",
+        "A node\'s own 128-bit id, the same on every boot: the MCU\'s unique id, filled up with zero bytes. Nodes are",
+        "configured by it before they have a node id ([BusNode::set_node_id]). The text on the board\'s label is",
+        "[NodeInfo::serial].",
     ], ident: "UniqueId", generics: [], fields: Unnamed([
         (ident: None, default: None, since: None, ty: Array(len: Fixed(16), ty: NumericAny(Base(U8))), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
@@ -45,6 +46,10 @@
         ], slot: None, series_opaque: false),
         (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 15)), docs: [
             "The groups the node is a member of, with its rank in each.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("serial"), default: Some(Bool(false)), since: None, ty: Option(some_ty: String), docs: [
+            "The board\'s serial number, the same text as its USB serial number, so a host sees that a board on USB and a",
+            "node on CAN are one. `None` when the board has none.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Enum((size: Sized(size_bits: 0), repr: BitAligned(4), crate_idx: 0, docs: [

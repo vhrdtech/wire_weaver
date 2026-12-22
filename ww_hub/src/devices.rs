@@ -136,6 +136,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
             node.fill(entry);
         }
     }
+    crate::bus::add_to_registry(hub, &mut entries);
     entries.into_values().collect()
 }
 

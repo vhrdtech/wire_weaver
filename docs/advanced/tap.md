@@ -66,6 +66,22 @@ so with `LinkEvent::Lost`, so no loss is silent. A closed link records `LinkEven
 The session's peer names the device: a USB serial number or an address. Two devices of one API recorded into one
 capture therefore stay apart, and one device is the same in every capture and after a reconnect.
 
+### Frames on CAN
+
+A CAN frame needs its identifier to be read: it holds the sender, the destination, the priority and a counter. On
+classic CAN it also holds the head of the [[framer]]. So a record of a CAN frame is the identifier (4 bytes, little
+endian), then the data field. `ww_tap::split_can_frame` splits them, and `ww_link::can::CanId::from_raw` reads the
+identifier.
+
+A bus carries the frames of many nodes. The tap of a connection gets only these:
+
+- **Sent.** The frames of this connection's messages, in the order they go to the interface. A message with a higher
+  priority can overtake another one, so this order can differ from the order of the messages. The host's own Chorus
+  messages (`ChorusPort`) are not recorded, because they belong to no connection.
+- **Received.** The frames of the connected node that the host takes in. These include its Chorus messages, which have
+  no message record because they belong to no connection. Repeated frames are not recorded; `CanBus::stats` counts
+  them.
+
 ## Captures and decoding
 
 A capture file is made of tape blocks, written and read by the crates of

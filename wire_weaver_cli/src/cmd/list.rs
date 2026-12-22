@@ -9,7 +9,9 @@ use wire_weaver_client::can::discovery::{self, Heard, HeardNode, Member, NodeInf
 use wire_weaver_client::can::{
     AdapterList, AdapterRate, AdapterState, CanAdapter, CanBus, CanNodeId, UnknownBus,
 };
-use wire_weaver_client::device_list::{DeviceList, DeviceState, ListedDevice, Reach};
+use wire_weaver_client::device_list::{
+    DeviceList, DeviceState, ListedBoard, ListedDevice, Reach, boards,
+};
 use wire_weaver_client::holders::Holder;
 use wire_weaver_client::{DeviceInfo, product_by_hash};
 
@@ -71,13 +73,12 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
         sources = sources.all_usb();
     }
     let config = selection.client_config();
-    let mut devices: Vec<_> = sources
-        .list()
-        .await?
-        .into_iter()
-        .filter(|d| config.matches(&d.info))
-        .collect();
-    devices.sort_by(|a, b| a.info.location.cmp(&b.info.location));
+    let mut devices = boards(sources.list().await?);
+    devices.retain(|b| {
+        let mut entries = std::iter::once(&b.device).chain(&b.also);
+        entries.any(|d| config.matches(&d.info))
+    });
+    devices.sort_by(|a, b| a.device.info.location.cmp(&b.device.info.location));
 
     if selection.uses_file() {
         eprintln!("Filtering by {selection}, use --no-config to ignore ww.toml");
@@ -181,9 +182,10 @@ fn shell_word(word: &str) -> String {
     }
 }
 
-/// Opens the CAN bus `bus`, named as `--can` takes it. An unknown name is an error that lists the buses there are.
+/// Opens the CAN bus `bus`, named as `--can` takes it, through the hub when one runs (CBUS-22). An unknown name is
+/// an error that lists the buses there are.
 pub(crate) async fn open_can(bus: &str) -> Result<CanBus> {
-    CanBus::open_named(bus).await.map_err(|e| {
+    CanBus::open_shared(bus).await.map_err(|e| {
         // it names the bus and lists the others
         if e.is::<UnknownBus>() {
             e
@@ -268,7 +270,7 @@ fn can_row(n: &HeardNode, product: impl Fn(&[u8]) -> Option<String>) -> [String;
     let (product, serial, firmware) = match &n.info {
         Some(info) => (
             product_text(info, product),
-            hex::encode(info.unique_id.0),
+            escape(&info.serial_text()).into_owned(),
             firmware_text(info),
         ),
         None => (
@@ -382,15 +384,26 @@ fn list_probes(plain: bool) -> Result<()> {
 
 /// One `ww list --plain` line: the device's fields, how it is reached and its state. Every device/hub-supplied
 /// field is escaped (TOOL-19): `location` carries the raw USB serial too, `product` and `label` are free text.
-fn plain_line(d: &ListedDevice) -> String {
+fn plain_line(board: &ListedBoard) -> String {
+    let d = &board.device;
     // DeviceInfo's own Display interleaves literal text (quotes, `serial=`, ..) with the device's own strings;
     // escaping the whole rendered line is safe because this line never carries colour codes
-    format!(
+    let mut line = format!(
         "{} via={} state=\"{}\"",
         Untrusted(&d.info.to_string()),
         reach_text(d.reach),
         state_text(&d.state)
-    )
+    );
+    if !board.also.is_empty() {
+        line.push_str(&format!(" also=\"{}\"", also_text(&board.also)));
+    }
+    line
+}
+
+/// The ALSO column: the other ways to the same board, `can:can0:3 open (hub)`, keys escaped.
+fn also_text(also: &[ListedDevice]) -> String {
+    let text = |d: &ListedDevice| format!("{} {}", escape(&d.key), state_text(&d.state));
+    also.iter().map(text).collect::<Vec<_>>().join(", ")
 }
 
 fn reach_text(reach: Reach) -> &'static str {
@@ -434,24 +447,34 @@ fn state_text(state: &DeviceState) -> String {
 }
 
 /// The devices as a table.
-fn print_table(devices: &[ListedDevice]) {
+fn print_table(devices: &[ListedBoard]) {
     let (header, rows) = table(devices);
     crate::cmd::hub::print_table(&header, rows);
 }
 
-/// The header and rows of the table: the STATE column only when a device isn't free.
-fn table(devices: &[ListedDevice]) -> (Vec<&'static str>, Vec<Vec<String>>) {
-    let with_state = devices.iter().any(|d| d.state != DeviceState::Present);
+/// The header and rows of the table: the STATE column only when a device isn't free, the ALSO column only when a board
+/// is reached in more than one way.
+fn table(devices: &[ListedBoard]) -> (Vec<&'static str>, Vec<Vec<String>>) {
+    let with_state = devices
+        .iter()
+        .any(|b| b.device.state != DeviceState::Present);
+    let with_also = devices.iter().any(|b| !b.also.is_empty());
     let mut header = vec!["LOCATION", "PRODUCT", "SERIAL", "API", "HASH", "LABEL"];
     if with_state {
         header.push("STATE");
     }
+    if with_also {
+        header.push("ALSO");
+    }
     let rows = devices
         .iter()
-        .map(|d| {
-            let mut row = device_row(&d.info).to_vec();
+        .map(|b| {
+            let mut row = device_row(&b.device.info).to_vec();
             if with_state {
-                row.push(state_text(&d.state));
+                row.push(state_text(&b.device.state));
+            }
+            if with_also {
+                row.push(also_text(&b.also));
             }
             row
         })
@@ -598,6 +621,33 @@ mod tests {
         }
     }
 
+    fn board(device: ListedDevice) -> ListedBoard {
+        ListedBoard {
+            device,
+            also: Vec::new(),
+        }
+    }
+
+    /// A board on USB and on a CAN bus is one row, with its node on the bus and who has it.
+    #[test]
+    fn a_board_on_two_transports_shows_both() {
+        let usb = device("Widget", "", DeviceState::Present);
+        let mut can = device("Widget", "", DeviceState::Open);
+        can.key = "can:can0\x1b:3".into();
+        can.transport = wire_weaver_client::device_list::Transport::Can;
+        let devices = boards(vec![can, usb]);
+        let also = "can:can0\\u{1b}:3 open (hub)";
+        let (header, rows) = table(&devices);
+        assert_eq!(header.last(), Some(&"ALSO"));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].last().map(String::as_str), Some(also));
+        let line = plain_line(&devices[0]);
+        assert!(
+            line.ends_with(&format!("state=\"free\" also=\"{also}\"")),
+            "{line}"
+        );
+    }
+
     /// The plain line escapes the same way, product and label both, and the holder's program in the state
     /// (TOOL-19).
     #[test]
@@ -607,7 +657,7 @@ mod tests {
             "left\u{202e}bench",
             DeviceState::Held(Box::new(holder("\x1b[2Jprog"))),
         );
-        let line = plain_line(&d);
+        let line = plain_line(&board(d));
         assert!(line.contains("\\u{1b}]0;evil\\u{7}Widget"), "{line}");
         assert!(line.contains("left\\u{202e}bench"), "{line}");
         assert!(line.contains("held by \\u{1b}[2Jprog (pid 42)"), "{line}");
@@ -619,12 +669,13 @@ mod tests {
     /// Free devices alone: no STATE column; one held device adds it, with who holds it.
     #[test]
     fn table_shows_state_when_a_device_is_not_free() {
-        let free = device("Widget", "", DeviceState::Present);
+        let free = board(device("Widget", "", DeviceState::Present));
         let (header, rows) = table(std::slice::from_ref(&free));
         assert_eq!(header.last(), Some(&"LABEL"));
         assert_eq!(rows[0].len(), 6);
 
-        let held = device("Widget", "", DeviceState::Held(Box::new(holder("scope"))));
+        let held = DeviceState::Held(Box::new(holder("scope")));
+        let held = board(device("Widget", "", held));
         let (header, rows) = table(&[free, held]);
         assert_eq!(header.last(), Some(&"STATE"));
         assert_eq!(rows[0][6], "free");

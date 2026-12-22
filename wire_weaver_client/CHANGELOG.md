@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
+- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).
 - `clock_sync` fits with `ww_clock_fit`: `rate_ppb` is an `i32` field and `slope` is gone (CBUS-5).
@@ -38,6 +40,12 @@
 
 ### Added
 
+- Requests that wait for the transport or a free seq go out by priority, one priority in order (CLT-52).
+- Requests in flight to a CAN node stay within the frames it has room for, `DeviceInfo::rx_frames` (TR-37).
+- A waiting request times out, goes with its caller, and is refused behind 1024 others: `Error::TooManyWaiting` (TR-37).
+- A dropped caller's request keeps its room at a CAN node until its answer or its timeout (TR-37).
+- `can::ChorusPort::send_tracked`: its `SendTicket` tells when the interface has the last frame, or the bus closed (CBUS-7).
+- `can::bulk::BulkTransfer`: a paced transfer to a group or all nodes, a verdict per node (CBUS-7).
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).
 - `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).
 - `can::discovery::listen`, `DiscoveryConfig::listen_only`, `CanBus::open_named`, `product_by_hash`: a bus's nodes, heard or roll-called.
@@ -65,6 +73,14 @@
 
 ### Fixes
 
+- The `socketcan` feature builds on musl targets again.
+- In-process link setup waits 5 s for the device instead of 250 ms: a loaded PC no longer fails it.
+- A SocketCAN interface that refuses its new and its old bit rates closes the bus instead of leaving it deaf (TR-39).
+- `CanBus::bit_rates` is right after a `set_bit_rates` whose future was dropped (TR-39).
+- A connection to a CAN node that is refused records no session on the link tap (TR-36).
+- A `Cancel` goes out at its request's priority, so it never overtakes the request (CLT-52).
+- A loopback test and a request both made during link setup no longer hang the event loop (CLT-52).
+- `ww bus budget`'s sizes of fixed types with padding inside are exact (P2401#22dec-2059).
 - `BusRequest::collect` returns at once when no online node has the role or is in the group (CBUS-4).
 - A sync of a `BusClient` that isn't sent uses no number, so nodes count no missed sync for it (CBUS-4).
 - `BusDiscovery` starts its request ids at random: hosts with one node id take no answer of each other (CBUS-2).
@@ -105,6 +121,14 @@
 
 ### Features
 
+- `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).
+- `BusDiscovery::set_role` changes at run time whether the host listens, reads infos or allocates (CBUS-22).
+- `device_list::boards` joins the entries of one board on USB and CAN by serial number; new `Transport::Can`.
+- A connection to a CAN node records its frames on the link tap, each with its identifier (TR-36).
+- SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).
+- `CanBus::check_bit_rates` and `CanInterface::check_bit_rates` tell whether a switch can work, changing nothing (TR-39).
+- A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
+- `BusDiscovery::watch_liveliness`, `missed_publications`: online nodes that don't publish a role within its period (CBUS-10).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

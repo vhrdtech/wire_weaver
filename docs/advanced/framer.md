@@ -73,8 +73,12 @@ goes out, by the same rules on both sides:
 
 `.urgent()` or `.priority(Priority::HIGHEST)` on a call makes its request urgent, and `default_priority` in a
 client's config does so for every request. A [[handler]] reads the priority as `cx.priority()`. Firmware sends what waits at
-once with `server.sink().sink.flush()`. Serving queues in priority order is planned: CLT-52
-host-priority-queue, SRV-44 device-priority-queue and SRV-45 hub-priority-queue in
+once with `server.sink().sink.flush()`.
+
+The priority also orders what waits. The host sends its waiting requests by priority, and those of one priority in the
+order they were made. A device serves requests in the order they arrive, unless its firmware gives the server a queue
+with `with_waiting` ([What goes first](../transport/can.md#what-goes-first)). The [[hub]] doesn't order the requests of
+different programs yet: SRV-45 hub-priority-queue in
 [FEATURES.md](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md).
 
 ## Checksum and tail
@@ -194,12 +198,14 @@ are checked per sender.
 `N` slots plus one frame. `N` is a constant chosen with the firmware, usually the number of senders the device talks
 to. With one slot, the default, `FramedRx` works as without a key and costs the same.
 
-A frame from a sender without a slot takes one, in this order:
+A frame from a sender without a slot takes the least recently heard slot that holds no partial message. When every
+slot holds one, it depends on the frame prefix:
 
-1. The least recently heard slot that holds no partial message.
-2. When every slot holds one, the least recently heard slot. The framer drops its partial message and counts it in
-   `slot_stats().evicted`.
+- Without a prefix, as on CAN, the frame passes the slots. The framer reads its whole messages in place, and the
+  partial messages stay. Only a `Start` takes the least recently heard slot.
+- With a prefix, the frame takes the least recently heard slot, because the sender's frame counter needs one.
 
+The framer drops the partial message of a slot taken from another sender and counts it in `slot_stats().evicted`.
 Whole messages never wait in a slot, so an eviction never loses one.
 
 A medium adapter that sees a sender's partial message broken, for example by a gap in a counter of its own or a

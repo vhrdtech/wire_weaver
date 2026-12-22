@@ -292,8 +292,9 @@ where
     /// Sends the request without asking for an answer: one message, whatever the number of nodes. It is sent also when
     /// every node known is incompatible, so that a stop reaches whoever is there.
     ///
-    /// A request sent after this returned reaches every node after this one. As a node that isn't on the bus, one whose
-    /// own connection is down misses it: only [Self::collect] tells.
+    /// A request of the same or a lower priority sent after this returned reaches every node after this one; one of a
+    /// higher priority may overtake it. As a node that isn't on the bus, one whose own connection is down misses it:
+    /// only [Self::collect] tells.
     ///
     /// # Errors
     ///
@@ -366,7 +367,7 @@ where
             roll,
             replies: Replies {
                 own: bus.own(),
-                seq: next_seq(),
+                seq: next_seq(bus),
                 decode: self.how.decode,
                 resource: self.how.resource,
             },
@@ -380,7 +381,7 @@ where
             let priority = self.terms.priority;
             outgoing.send(&mut port, answers.replies.seq, 1).await?;
             for probe in probes {
-                let seq = next_seq();
+                let seq = next_seq(bus);
                 answers.probes.insert(seq.0, probe);
                 let bytes = probe_message(seq, probe)?;
                 port.send(BusTarget::Node(probe.node).address()?, priority, &bytes)
@@ -632,20 +633,21 @@ impl Outgoing<'_> {
         sessions: usize,
         reply_len: ReplyLen,
     ) -> Result<BusBudget, Error> {
-        let format = self.inner.discovery.bus().format();
+        let bus = self.inner.discovery.bus();
+        let format = bus.format();
         let rates = self.inner.bit_rates();
         let time = |bytes: &[u8]| message_time(format, rates, bytes).map_err(Error::Transport);
-        let mut requests = time(&self.encode(next_seq(), SyncSeq::new(0))?)?;
+        let mut requests = time(&self.encode(next_seq(bus), SyncSeq::new(0))?)?;
         // each node with its own connection gets a message of its own
         requests *= u32::try_from(1 + sessions).unwrap_or(u32::MAX);
         let mut probes_time = Duration::ZERO;
         for probe in probes {
-            probes_time += time(&probe_message(next_seq(), *probe)?)?;
+            probes_time += time(&probe_message(next_seq(bus), *probe)?)?;
         }
         let reply = |len: usize| {
             let data = vec![0; len];
             let message = ChorusMessage::Value {
-                seq: next_seq(),
+                seq: next_seq(bus),
                 data: TailBytes(&data),
             };
             time(&serialize(&message, len)?)

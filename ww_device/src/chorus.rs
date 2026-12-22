@@ -10,6 +10,8 @@
 //!
 //! A node that follows the bus's time, or gives it (CBUS-5), has its `NodeTime` there as well (`with_time`), with the
 //! shared clock it steers.
+//!
+//! A node that takes bulk transfers (CBUS-7) gets its `BulkReceiver` and the writer of its storage with `with_bulk`.
 
 use crate::link::SessionKey;
 use crate::time::Instant;
@@ -290,6 +292,11 @@ pub use node::{
 };
 
 #[cfg(feature = "chorus")]
+mod bulk;
+#[cfg(feature = "chorus")]
+pub use bulk::{Bulking, Member};
+
+#[cfg(feature = "chorus")]
 mod node {
     use super::{
         BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NodeKey, sealed,
@@ -301,8 +308,8 @@ mod node {
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
     use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
-    use ww_chorus::time::{BusClock, NodeTime};
-    use ww_chorus::ww_chorus_api::NodeId;
+    use ww_chorus::time::{BusClock, Candidate, NodeTime};
+    use ww_chorus::ww_chorus_api::{NodeId, UidHash};
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
     use ww_client_server::held::SharedTime;
     use ww_client_server::ww_si::origins::DeviceMicros;
@@ -494,6 +501,9 @@ mod node {
         /// The node id in use, `None` without one.
         fn node(&self) -> Option<NodeId>;
 
+        /// The hash of the unique id its heartbeats tell, `None` without heartbeats.
+        fn uid_hash(&self) -> Option<UidHash>;
+
         /// When discovery has something to send or do next, on the server's clock.
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant>;
     }
@@ -518,6 +528,11 @@ mod node {
 
         #[inline(always)]
         fn node(&self) -> Option<NodeId> {
+            None
+        }
+
+        #[inline(always)]
+        fn uid_hash(&self) -> Option<UidHash> {
             None
         }
 
@@ -576,6 +591,10 @@ mod node {
 
         fn node(&self) -> Option<NodeId> {
             self.discovery.node()
+        }
+
+        fn uid_hash(&self) -> Option<UidHash> {
+            Some(self.discovery.uid_hash())
         }
 
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant> {
@@ -765,10 +784,11 @@ mod node {
 
     /// What [Time] sends, on a medium that can tell when a frame started. Sealed.
     pub trait TimeMedium<K, Tx>: Time {
-        /// [BusMedium::poll_transmit].
+        /// [BusMedium::poll_transmit]. `uid_hash` is what the node's heartbeats tell of its unique id.
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
+            uid_hash: Option<UidHash>,
             tx: &mut Tx,
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>>;
@@ -779,6 +799,7 @@ mod node {
         fn poll_transmit<'b>(
             &mut self,
             _now: Instant,
+            _uid_hash: Option<UidHash>,
             _tx: &mut Tx,
             _out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
@@ -790,6 +811,7 @@ mod node {
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
+            uid_hash: Option<UidHash>,
             tx: &mut Tx,
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
@@ -798,7 +820,10 @@ mod node {
                     .started(stamp.mark, micros(stamp.started), &self.clock);
             }
             let own = tx.time_source();
-            let own = own.map(|node| NodeId(UNib32(u32::from(node.0))));
+            let own = own.map(|node| Candidate {
+                node: NodeId(UNib32(u32::from(node.0))),
+                uid_hash,
+            });
             let sync = self
                 .time
                 .poll_transmit(micros(now), own, &mut self.clock, out)?;
@@ -963,8 +988,9 @@ mod node {
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
             // a sync is 8 bytes: `out` serves discovery once none is due
+            let uid_hash = self.discovery.uid_hash();
             if T::SERVES
-                && let Some(sync) = self.time.poll_transmit(now, tx, &mut *out)
+                && let Some(sync) = self.time.poll_transmit(now, uid_hash, tx, &mut *out)
             {
                 let BusReply {
                     to,

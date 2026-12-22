@@ -26,13 +26,16 @@ ww_version.workspace = true
 [dev-dependencies]
 book_outputs.workspace = true
 tests_common.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }
-wire_weaver_client = { workspace = true, features = ["can"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
+wire_weaver_client = { workspace = true, features = ["can", "hub", "in_process"] }
 wire_weaver_core.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 ww_chorus_decode.workspace = true
+ww_crc = { workspace = true, features = ["table-slice16"] }
 ww_device = { workspace = true, features = ["chorus", "std"] }
 ww_framer.workspace = true
+ww_hub.workspace = true
+ww_hub_api = { workspace = true, features = ["std"] }
 ww_link.workspace = true
 ww_tap.workspace = true
 

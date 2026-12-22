@@ -1,4 +1,4 @@
-ww_self model format 0.16.0
+ww_self model format 0.17.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -638,6 +638,16 @@ BusApiOwned: Struct(
                 ),
             ),
         },
+        Named {
+            name: "liveliness",
+            value: Option(
+                Seq(
+                    TypeName(
+                        "BusLivelinessOwned",
+                    ),
+                ),
+            ),
+        },
     ],
 )
 BusGroupOwned: Struct(
@@ -660,6 +670,22 @@ BusGroupOwned: Struct(
         },
         Named {
             name: "members",
+            value: U32,
+        },
+    ],
+)
+BusLivelinessOwned: Struct(
+    [
+        Named {
+            name: "role",
+            value: U32,
+        },
+        Named {
+            name: "docs",
+            value: Str,
+        },
+        Named {
+            name: "within",
             value: U32,
         },
     ],

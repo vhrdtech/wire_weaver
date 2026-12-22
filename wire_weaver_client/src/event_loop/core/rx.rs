@@ -245,6 +245,7 @@ impl RxCore {
                 seq,
                 done_tx,
                 timeout,
+                priority,
                 hook,
                 retry,
                 detail,
@@ -255,6 +256,7 @@ impl RxCore {
                         seq,
                         done_tx,
                         timeout,
+                        priority,
                         hook,
                         retry,
                         detail,
@@ -648,10 +650,13 @@ impl RxCore {
 
     // Helpers
 
-    /// Freed seq numbers, and what streams send (`Ack`, `Resend`), to tx.
+    /// Freed seq numbers and room at the device, and what streams send (`Ack`, `Resend`), to tx.
     fn forward_freed(&mut self, now: Instant) {
         for seq in self.dispatcher.take_freed() {
             self.output.push_back(RxOutput::ToTx(ToTx::Freed(seq)));
+        }
+        for seq in self.dispatcher.take_received() {
+            self.output.push_back(RxOutput::ToTx(ToTx::Received(seq)));
         }
         for (retry, done_tx, timeout, hook) in self.dispatcher.take_retries() {
             self.output.push_back(RxOutput::ToTx(ToTx::RetryFull {
@@ -718,6 +723,7 @@ impl RxCore {
         self.last_rx_at = None;
         // freed seqs don't matter anymore, tx clears in-flight on exit
         self.dispatcher.take_freed();
+        self.dispatcher.take_received();
         for (_, done_tx, _, _) in self.dispatcher.take_retries() {
             _ = done_tx.send(Err(Error::Disconnected));
         }

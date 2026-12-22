@@ -1,18 +1,21 @@
 //! `ww bus watch`: what happens on a bus, as it happens.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-use clap::Args;
+use clap::{Args, ValueHint};
 use console::style;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{Instant, MissedTickBehavior, interval};
 use wire_weaver_client::can::discovery::{
-    BusDiscovery, DiscoveryConfig, DiscoveryEvent, Member, NodeId, SilentBoard,
+    BusDiscovery, DiscoveryConfig, DiscoveryEvent, Member, NodeId, PublishMiss, SilentBoard,
 };
+use wire_weaver_client::ww_version::GlobalTypeId;
 
-use super::{info_text, open_selected};
+use super::api::BusApi;
+use super::{API_ID, info_text, open_selected};
 use crate::cmd::list::{member_state_text, uptime_text};
 use crate::device::Selection;
 use crate::registry::Ran;
@@ -23,26 +26,45 @@ const POLL_PERIOD: Duration = Duration::from_millis(200);
 
 /// Nodes that join, restart, go offline or change their mode or health, a line each until stopped
 ///
-/// Each node that joins is asked for its node info. Every line starts with the time since the start. Stop it with q or
-/// Ctrl+C.
+/// Each node that joins is asked for its node info. Every line starts with the time since the start. With --api, a node
+/// that doesn't publish a role within the period the bus API declares (liveliness!) has a line too, and another when it
+/// publishes again. Stop it with q or Ctrl+C.
 ///
 /// Examples:
 ///
 ///   ww bus watch --can can0
+///   ww bus watch --can can0 --api tests/chorus_bus_api
 ///   ww bus watch --can can0 --listen-only
 #[derive(Args)]
 #[command(verbatim_doc_comment)]
 pub(super) struct WatchArgs {
-    /// Send nothing: only what the heartbeats tell
+    /// Folder of the crate that defines the bus API, to tell which nodes don't publish in time
+    #[arg(id = API_ID, long = "api", value_name = "DIR", value_hint = ValueHint::DirPath)]
+    api: Option<PathBuf>,
+
+    /// Trait name, when the crate has more than one
+    #[arg(long, value_name = "TRAIT", requires = API_ID)]
+    name: Option<String>,
+
+    /// Send nothing: only what the nodes tell by themselves
     #[arg(long)]
     listen_only: bool,
 }
 
 /// `ww bus watch`.
 pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran> {
+    let api = match &args.api {
+        Some(path) => Some(BusApi::load(path, args.name)?),
+        None => None,
+    };
+    let liveliness = match &api {
+        Some(api) => api.liveliness()?,
+        None => vec![],
+    };
     let mut stop = StopSignal::install();
     let bus = open_selected(selection, "watch").await?;
     let discovery = BusDiscovery::start(&bus, DiscoveryConfig::new().listen_only(args.listen_only));
+    discovery.watch_liveliness(liveliness);
     let mut events = discovery.events();
     let quit_key = QuitKey::listen(&stop);
     eprintln!(
@@ -54,6 +76,10 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
         }
     );
     let started = Instant::now();
+    let lines_of = Lines {
+        api: api.as_ref(),
+        started,
+    };
     let mut states = States::default();
     let mut poll = interval(POLL_PERIOD);
     poll.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -61,7 +87,7 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
         loop {
             let lines = tokio::select! {
                 event = events.recv() => match event {
-                    Ok(event) => vec![event_line(&event, &discovery.roster())],
+                    Ok(event) => vec![lines_of.event_line(&event, &discovery.roster())],
                     Err(RecvError::Lagged(missed)) => vec![
                         style(format!("{missed} events missed: `ww bus ls` shows the bus as it is now"))
                             .yellow()
@@ -112,49 +138,90 @@ impl States {
     }
 }
 
-fn event_line(event: &DiscoveryEvent, roster: &[Member]) -> String {
-    let id = |node: &NodeId| style(node.0.0).bold().to_string();
-    let state = |node: &NodeId| {
-        let member = roster.iter().find(|member| member.node == *node);
-        member.map_or_else(String::new, |member| {
-            let uptime = uptime_text(member.uptime.get());
-            format!(": {}, up {uptime}", member_state_text(member))
-        })
-    };
-    match event {
-        DiscoveryEvent::Joined(node) => {
-            format!(
-                "node {} {}{}",
+/// What the lines need besides the event.
+struct Lines<'a> {
+    api: Option<&'a BusApi>,
+    /// When the command started, which every line's time counts from
+    started: Instant,
+}
+
+impl Lines<'_> {
+    /// `imu`, or the trait's id when no bus API names it.
+    fn role(&self, role: GlobalTypeId) -> String {
+        let name = self.api.and_then(|api| api.role_name(role));
+        name.map_or_else(|| format!("role {}", role.id.0), str::to_owned)
+    }
+
+    fn missed_line(&self, miss: &PublishMiss) -> String {
+        let since = miss.since.saturating_duration_since(self.started);
+        format!(
+            "node {} {} {} since +{:.1} s, its period is {:?}",
+            style(miss.node.0.0).bold(),
+            style("doesn't publish").red(),
+            self.role(miss.role),
+            since.as_secs_f64(),
+            Duration::from_micros(u64::from(miss.within.get()))
+        )
+    }
+
+    fn event_line(&self, event: &DiscoveryEvent, roster: &[Member]) -> String {
+        let id = |node: &NodeId| style(node.0.0).bold().to_string();
+        let state = |node: &NodeId| {
+            let member = roster.iter().find(|member| member.node == *node);
+            member.map_or_else(String::new, |member| {
+                let uptime = uptime_text(member.uptime.get());
+                format!(": {}, up {uptime}", member_state_text(member))
+            })
+        };
+        match event {
+            DiscoveryEvent::Joined(node) => {
+                format!(
+                    "node {} {}{}",
+                    id(node),
+                    style("joined").green(),
+                    state(node)
+                )
+            }
+            DiscoveryEvent::Rebooted(node) => {
+                let what = style("started again").yellow();
+                format!("node {} {what}{}", id(node), state(node))
+            }
+            DiscoveryEvent::Offline(node) => {
+                format!("node {} is {}", id(node), style("offline").red())
+            }
+            DiscoveryEvent::Info { node, info } => {
+                format!("node {}: {}", id(node), info_text(info))
+            }
+            DiscoveryEvent::Conflict {
+                node,
+                unique_ids: [a, b],
+            } => format!(
+                "node {}: {}, {} and {}",
                 id(node),
-                style("joined").green(),
-                state(node)
-            )
-        }
-        DiscoveryEvent::Rebooted(node) => {
-            let what = style("started again").yellow();
-            format!("node {} {what}{}", id(node), state(node))
-        }
-        DiscoveryEvent::Offline(node) => {
-            format!("node {} is {}", id(node), style("offline").red())
-        }
-        DiscoveryEvent::Info { node, info } => format!("node {}: {}", id(node), info_text(info)),
-        DiscoveryEvent::Conflict {
-            node,
-            unique_ids: [a, b],
-        } => format!(
-            "node {}: {}, {} and {}",
-            id(node),
-            style("two boards have this id").red(),
-            hex::encode(a.0),
-            hex::encode(b.0)
-        ),
-        DiscoveryEvent::Silent(board) => silent_line(board),
-        DiscoveryEvent::Allocated { unique_id, node } => {
-            format!(
-                "node {} given to board {}",
+                style("two boards have this id").red(),
+                hex::encode(a.0),
+                hex::encode(b.0)
+            ),
+            DiscoveryEvent::Silent(board) => silent_line(board),
+            DiscoveryEvent::Allocated { unique_id, node } => {
+                format!(
+                    "node {} given to board {}",
+                    id(node),
+                    hex::encode(unique_id.0)
+                )
+            }
+            DiscoveryEvent::PublishMissed(miss) => self.missed_line(miss),
+            DiscoveryEvent::PublishResumed {
+                node,
+                role,
+                quiet_for,
+            } => format!(
+                "node {} publishes {} {}, after {:.1} s without",
                 id(node),
-                hex::encode(unique_id.0)
-            )
+                self.role(*role),
+                style("again").green(),
+                quiet_for.as_secs_f64()
+            ),
         }
     }
 }
@@ -172,8 +239,45 @@ pub(super) fn silent_line(board: &SilentBoard) -> String {
 #[cfg(test)]
 mod tests {
     use shrink_wrap::UNib32;
+    use wire_weaver_client::ww_si::Micros;
 
+    use super::super::api::tests::robot;
     use super::*;
+
+    #[test]
+    fn a_role_that_is_not_published_is_named_with_its_time() {
+        let api = robot();
+        let started = Instant::now();
+        let node = NodeId(UNib32(5));
+        let role = GlobalTypeId::new(518);
+        let missed = DiscoveryEvent::PublishMissed(PublishMiss {
+            node,
+            role,
+            within: Micros::new(100_000),
+            since: started + Duration::from_millis(12_300),
+        });
+        let resumed = DiscoveryEvent::PublishResumed {
+            node,
+            role,
+            quiet_for: Duration::from_millis(1_500),
+        };
+        let line = |api: Option<&BusApi>, event: &DiscoveryEvent| {
+            let line = Lines { api, started }.event_line(event, &[]);
+            console::strip_ansi_codes(&line).into_owned()
+        };
+        assert_eq!(
+            line(Some(&api), &missed),
+            "node 5 doesn't publish imu since +12.3 s, its period is 100ms"
+        );
+        assert_eq!(
+            line(Some(&api), &resumed),
+            "node 5 publishes imu again, after 1.5 s without"
+        );
+        assert_eq!(
+            line(None, &resumed),
+            "node 5 publishes role 518 again, after 1.5 s without"
+        );
+    }
 
     #[test]
     fn a_node_has_a_line_when_its_state_changes_while_it_is_online() {

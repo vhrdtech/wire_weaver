@@ -16,13 +16,18 @@ use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod budget;
+mod device_order;
 mod discovery;
 mod frame_time;
 mod openers;
+mod priority;
+mod request_window;
+mod send_ticket;
+mod tap;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
-use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
+use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, link_config, serve_with};
 
 /// Bit-rate switches of a [SimInterface], with the time of each: the simulated bus keeps its bit rate.
 type Switches = Arc<Mutex<Vec<(tokio::time::Instant, BusBitRates)>>>;
@@ -35,6 +40,10 @@ struct SimInterface {
     lost: AtomicU64,
     /// None: it can't switch its bit rates
     switches: Option<Switches>,
+    /// Why this program may not switch them, as SocketCAN without `CAP_NET_ADMIN`
+    denied: Option<&'static str>,
+    /// How long it takes to switch
+    switch_time: Duration,
     /// How many times [CanInterface::close] ran
     closes: Arc<AtomicU32>,
 }
@@ -47,11 +56,13 @@ impl SimInterface {
             fd,
             lost: AtomicU64::new(0),
             switches: Some(Switches::default()),
+            denied: None,
+            switch_time: Duration::ZERO,
             closes: Arc::default(),
         }
     }
 
-    /// One that can't switch its bit rates, as SocketCAN.
+    /// One that can't switch its bit rates, as a virtual SocketCAN interface.
     fn fixed_rates(node: Node, fd: bool) -> Self {
         SimInterface {
             switches: None,
@@ -105,9 +116,21 @@ impl CanInterface for SimInterface {
             .switches
             .as_ref()
             .expect("called only when it sets them");
+        if !self.switch_time.is_zero() {
+            tokio::time::sleep(self.switch_time).await;
+        }
         let now = tokio::time::Instant::now();
         switches.lock().expect("not poisoned").push((now, rates));
         Ok(())
+    }
+
+    async fn check_bit_rates(&self, _rates: BusBitRates) -> std::io::Result<()> {
+        self.denied.map_or(Ok(()), |why| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                why,
+            ))
+        })
     }
 
     async fn close(&self) -> std::io::Result<()> {
@@ -139,6 +162,18 @@ fn start_device_in<F: CanForm + 'static>(
     mpsc::UnboundedReceiver<LinkEvent>,
     tokio::task::JoinHandle<()>,
 ) {
+    start_device_with::<F>(node, own, link_config())
+}
+
+/// [start_device_in] with a link config.
+fn start_device_with<F: CanForm + 'static>(
+    node: Node,
+    own: CanNodeId,
+    config: ww_device::LinkConfig<'static>,
+) -> (
+    mpsc::UnboundedReceiver<LinkEvent>,
+    tokio::task::JoinHandle<()>,
+) {
     const SLOT: usize = DEV_MAX_MESSAGE;
     let (events_tx, events_rx) = mpsc::unbounded_channel();
     let fd = F::FRAME_LEN > CLASSIC_FRAME_LEN;
@@ -159,7 +194,8 @@ fn start_device_in<F: CanForm + 'static>(
             _,
             ww_device::transport::RxFramer<'_, F, ww_link::can::CanSender, 3>,
         >::with_slots(source, &mut assembly, SLOT);
-        serve(ww_device::FramedTx::new(sink, &mut tx_frame), rx, events_tx).await
+        let tx = ww_device::FramedTx::new(sink, &mut tx_frame);
+        serve_with(config, tx, rx, events_tx).await
     });
     (events_rx, dev)
 }
@@ -178,7 +214,7 @@ impl Transport for To {
     async fn connect(
         &mut self,
         _: DeviceHandle,
-        tap: crate::tap::ClientTap,
+        tap: ClientTap,
         max_message_len: usize,
     ) -> Result<Opened<CanTx, CanRx>, String> {
         let handle = Box::new(NodeHandle {
@@ -242,7 +278,7 @@ fn kind(attempt: &Attempt<'_>) -> Option<MessageKind> {
 }
 
 /// Requests in flight at a time in [host_and_device_talk_over_can]: their frames fit the device's RX FIFO while it
-/// sends a reply. The bus has no flow control (TR-37).
+/// sends a reply. The bus has no flow control, and this device names no limit (`LinkConfig::rx_frames`).
 const WINDOW: usize = 8;
 
 #[tokio::test(start_paused = true)]
@@ -324,8 +360,9 @@ async fn nodes_on_one_bus_have_an_event_loop_each() {
             assert_eq!(two.unwrap()[..20], [2; 20]);
 
             // a node has one connection at a time; the hub shares it
-            assert!(host.open(node_id(1), 64).is_err());
-            assert!(host.open(host.own(), 64).is_err());
+            let tap = ClientTap::default();
+            assert!(host.open(node_id(1), 64, tap.clone()).is_err());
+            assert!(host.open(host.own(), 64, tap).is_err());
             assert_eq!(key(host.name(), node_id(2)), "can:two:2");
         })
         .await
@@ -663,4 +700,34 @@ async fn a_chorus_port_hears_anonymous_nodes_and_sends_to_all() {
             assert_eq!(frame.data(), [1, 2, 3]);
         })
         .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_switch_nobody_waits_for_is_known_and_goes_first() {
+    let bus = Bus::new(BusConfig::classic(BitRate::M1));
+    let interface = SimInterface {
+        switch_time: Duration::from_millis(10),
+        ..SimInterface::new(bus.attach(NodeConfig::default()), false)
+    };
+    let switches = interface.switches.clone().unwrap();
+    let host = CanBus::attach("switch-dropped", interface, CanBusConfig::new()).unwrap();
+    let rates = |nominal| BusBitRates {
+        nominal: ww_si::Fixed::new(nominal),
+        data: None,
+    };
+    let (slow, slower) = (rates(250_000), rates(125_000));
+
+    let early = Duration::from_millis(1);
+    let dropped = tokio::time::timeout(early, host.set_bit_rates(slow)).await;
+    assert!(dropped.is_err(), "it takes longer");
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(host.bit_rates(), Some(slow));
+
+    let dropped = tokio::time::timeout(early, host.set_bit_rates(slower)).await;
+    assert!(dropped.is_err(), "it takes longer");
+    host.set_bit_rates(slow).await.unwrap();
+    assert_eq!(host.bit_rates(), Some(slow));
+    let switches = switches.lock().unwrap();
+    let order: Vec<_> = switches.iter().map(|(_at, rates)| *rates).collect();
+    assert_eq!(order, [slow, slower, slow]);
 }

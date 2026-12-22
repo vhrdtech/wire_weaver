@@ -111,7 +111,7 @@ impl fmt::Display for BusBudget {
 /// # Errors
 ///
 /// It is too long for the framer.
-pub(super) fn message_time(
+pub(in crate::can) fn message_time(
     format: CanFormat,
     rates: BusBitRates,
     message: &[u8],

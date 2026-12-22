@@ -16,8 +16,8 @@ use wire_weaver_client::can::{CanBus, CanBusConfig};
 use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Fault, Node as SimNode, NodeConfig};
 use ww_chorus::Node;
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
-use ww_chorus::time::{BusClock, NodeTime, PERIOD, Steer, TimeSource};
-use ww_chorus::ww_chorus_api::{BusBitRates, NodeId};
+use ww_chorus::time::{BusClock, NodeTime, PERIOD, SlewClock, Steer, TimeSource};
+use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanSink, CanSource};
 use ww_device::{Clock, FramedTx, Server, blocking};
@@ -33,17 +33,17 @@ use crate::bus::{
 };
 use crate::message::{JOINT, at, item, step, torques, write_each};
 
-/// A board's shared clock, as its firmware would have it: here it takes each point at once instead of slewing.
+/// A board's shared clock, as its firmware would have it.
 #[derive(Clone)]
 struct Shared {
     crystal: Crystal,
-    line: Rc<Cell<Option<(TimeSource, Steer)>>>,
+    slewed: Rc<Cell<SlewClock>>,
 }
 
 impl Shared {
     fn now(&self) -> SharedTime {
         let local = DeviceMicros::from_raw(self.crystal.now().as_micros());
-        match self.shared_at(local) {
+        match self.slewed.get().shared_at(local) {
             Some(shared) => SharedTime::Locked(shared),
             None => SharedTime::Free,
         }
@@ -60,20 +60,18 @@ impl Shared {
 
 // --8<-- [start:clock]
 impl BusClock for Shared {
-    fn source(&self) -> Option<TimeSource> {
-        self.line.get().map(|(source, _)| source)
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        self.slewed.get().source(now)
     }
 
-    fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        let (_, line) = self.line.get()?;
-        let passed = i128::from(local.raw()) - i128::from(line.local.raw());
-        let passed = passed * (1_000_000_000 + i128::from(line.rate.get())) / 1_000_000_000;
-        let shared = i128::from(line.shared.raw()) + passed;
-        Some(UnixMicros::from_raw(u64::try_from(shared).expect("UTC")))
+    fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        self.slewed.get().line_at(local)
     }
 
     fn steer(&mut self, steer: Steer) {
-        self.line.set(Some((TimeSource::Bus, steer)));
+        let mut slewed = self.slewed.get();
+        slewed.steer_from(TimeSource::Bus, steer);
+        self.slewed.set(slewed);
     }
 }
 // --8<-- [end:clock]
@@ -114,7 +112,7 @@ pub(crate) fn plug(
         bus: bus.clone(),
         clock: Shared {
             crystal: Crystal::new(bus, boot, ppb),
-            line: Rc::default(),
+            slewed: Rc::default(),
         },
         events: Rc::default(),
         torque_at: Rc::default(),
@@ -376,6 +374,8 @@ async fn a_board_gives_the_time_on_when_the_host_goes() {
 
         let host = BusTime::start(&can).expect("it has timestamps");
         bus.sleep(Duration::from_secs(4)).await;
+        assert!(!host.is_master(), "better, but not for long enough");
+        bus.sleep(Duration::from_secs(4)).await;
         assert!(host.is_master(), "its clock is better");
         assert!(worst(&bus, &boards) <= 3);
     })
@@ -398,8 +398,11 @@ async fn a_board_with_the_time_serves_a_bus_without_a_host() {
             shared: UnixMicros::from_raw(EPOCH + micros(bus.now())),
             rate: Ppb::new(30_001),
             error: Micros::new(1),
+            quality: TimeQuality::LINE,
         };
-        boards[1].clock.line.set(Some((TimeSource::Line, line)));
+        let mut clock = SlewClock::new();
+        assert!(clock.steer_from(TimeSource::Line, line));
+        boards[1].clock.slewed.set(clock);
         bus.sleep(Duration::from_secs(4)).await;
         assert_eq!(boards[0].follows.get(), Some(NodeId(UNib32(7))));
         assert!(worst(&bus, &boards) <= 3);

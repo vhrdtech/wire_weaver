@@ -6,6 +6,10 @@
 //! ([InFlight]), so the next frame waits for the one before even where the controller has several transmit buffers.
 //! Frames the socket's receive queue dropped (`SO_RXQ_OVFL`) and the controller's RX overflow error frames are
 //! counted as lost.
+//!
+//! [CanInterface::set_bit_rates] switches a CAN controller over rtnetlink, which needs the `CAP_NET_ADMIN` capability:
+//! it takes the interface down, for other programs on it too, and up again with the new bit rates. Those stay when the
+//! program ends, as if `ip link` had set them. The socket stays bound over that.
 
 mod frame;
 mod links;
@@ -15,15 +19,18 @@ use std::io;
 use std::mem::{size_of, size_of_val};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::unix::AsyncFd;
+use tokio::sync::watch;
 use tokio::time::Instant;
-use tracing::trace;
+use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
-use super::{CanFrame, CanInterface};
+use super::{BusBitRates, CanFrame, CanInterface};
 use frame::{CANFD_MTU, Received};
+use links::NotSwitched;
 pub(super) use links::list;
 
 /// How long a send waits before it tries again when the interface's transmit queue is full (`ENOBUFS`), which poll
@@ -35,12 +42,135 @@ pub struct SocketCan {
     fd: AsyncFd<OwnedFd>,
     interface: String,
     fd_frames: bool,
-    window: TxWindow,
+    link: Arc<Link>,
+    /// The controller's bit rates, `None` when it has none to set
+    rates: Option<Arc<Rates>>,
     confirm_timeout: Duration,
     /// Frames lost and not taken yet
     lost: AtomicU32,
     /// The socket's drop counter when last seen
     drops: AtomicU32,
+}
+
+/// What a switch of the bit rates changes for frames on their way.
+struct Link {
+    window: TxWindow,
+    /// Counts up when a switch starts and when it ends: odd while this program has the interface down
+    switches: AtomicU32,
+    /// A switch left the interface down. The socket tells that only once, and a receive during the switch may have
+    /// taken it for the switch's own
+    stays_down: watch::Sender<bool>,
+}
+
+impl Link {
+    fn new(in_flight: InFlight) -> Self {
+        Link {
+            window: TxWindow::new(in_flight),
+            switches: AtomicU32::new(0),
+            stays_down: watch::Sender::new(false),
+        }
+    }
+
+    fn switches(&self) -> u32 {
+        self.switches.load(Ordering::SeqCst)
+    }
+
+    /// Whether this program had the interface down after `before`, the count read before a socket call.
+    fn was_switched(&self, before: u32) -> bool {
+        before % 2 == 1 || self.switches() != before
+    }
+
+    /// Waits until a switch leaves the interface down, at once when one did. Cancel-safe.
+    async fn stays_down(&self) -> io::Error {
+        let mut stays_down = self.stays_down.subscribe();
+        let told = stays_down.wait_for(|down| *down).await.map(|_down| ());
+        told.expect("`self` holds the sender");
+        io::Error::new(
+            io::ErrorKind::NetworkDown,
+            "the CAN interface refused its new and its old bit rates and stays down",
+        )
+    }
+
+    /// Settles what a switch did to frames on their way and to `socket`, before it counts as over.
+    fn settle(&self, switched: Result<(), NotSwitched>, socket: &OwnedFd) -> io::Result<()> {
+        let (result, stays_down) = match switched {
+            // frames in flight are still confirmed
+            Err(NotSwitched::Untouched(e)) => return Err(e),
+            Ok(()) => (Ok(()), false),
+            Err(NotSwitched::Back(e)) => (Err(e), false),
+            Err(NotSwitched::Down(e)) => (Err(e), true),
+        };
+        self.stays_down.send_replace(stays_down);
+        // the interface went down: no frame in flight comes back
+        self.window.clear();
+        if stays_down {
+            return result;
+        }
+        // up again: the error of having been down waits on the socket for its next call
+        let pending = take_error(socket);
+        result?;
+        pending.map(|_down| ())
+    }
+}
+
+/// A switch in progress, in [Link::switches].
+struct Switching<'a>(&'a Link);
+
+impl<'a> Switching<'a> {
+    fn start(link: &'a Link) -> Self {
+        link.switches.fetch_add(1, Ordering::SeqCst);
+        Switching(link)
+    }
+}
+
+impl Drop for Switching<'_> {
+    fn drop(&mut self) {
+        self.0.switches.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// The bit rates of a controller that can switch them.
+struct Rates {
+    index: libc::c_uint,
+    /// As the interface was found: its sample points come back with its bit rates
+    found: links::Setup,
+    /// As it runs now, held over a switch
+    now: Mutex<links::Setup>,
+}
+
+impl Rates {
+    /// The bit rates of the interface `index`; `None` when it can't switch them or the kernel doesn't tell.
+    fn of(index: libc::c_uint, interface: &str, fd_frames: bool) -> Option<Arc<Rates>> {
+        let found = links::setup(index).unwrap_or_else(|e| {
+            debug!("SocketCAN {interface}: its bit rates can't be read: {e}");
+            None
+        });
+        let found = found.filter(|setup| setup.rates.data.is_some() == fd_frames)?;
+        Some(Arc::new(Rates {
+            index,
+            now: Mutex::new(found.clone()),
+            found,
+        }))
+    }
+
+    /// Switches the controller; `socket` is the one bound to it. Blocks until the interface is up again.
+    fn switch(&self, to: BusBitRates, link: &Link, socket: &OwnedFd) -> io::Result<()> {
+        let mut now = self.now.lock().expect("not poisoned");
+        let setup = if to == self.found.rates {
+            self.found.clone()
+        } else {
+            links::Setup::new(to)
+        };
+        let switching = Switching::start(link);
+        let switched = links::switch(self.index, &now, &setup);
+        let took = switched.is_ok();
+        let settled = link.settle(switched, socket);
+        drop(switching);
+        if took {
+            *now = setup;
+        }
+        settled
+    }
 }
 
 impl SocketCan {
@@ -111,7 +241,8 @@ impl SocketCan {
             fd,
             interface: interface.to_owned(),
             fd_frames,
-            window: TxWindow::new(in_flight),
+            link: Arc::new(Link::new(in_flight)),
+            rates: Rates::of(index, interface, fd_frames),
             confirm_timeout: in_flight.timeout(),
             lost: AtomicU32::new(0),
             drops: AtomicU32::new(0),
@@ -131,6 +262,47 @@ impl SocketCan {
             self.lost.fetch_add(lost, Ordering::Relaxed);
         }
     }
+
+    /// The bit rates, when they can switch to `rates`.
+    fn switchable(&self, rates: BusBitRates) -> io::Result<Arc<Rates>> {
+        let Some(switchable) = &self.rates else {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!(
+                    "CAN interface {} has no bit rates to switch",
+                    self.interface
+                ),
+            ));
+        };
+        if rates.data.is_some() != self.fd_frames {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "CAN interface {} keeps its format: a data bit rate on CAN FD only",
+                    self.interface
+                ),
+            ));
+        }
+        Ok(switchable.clone())
+    }
+
+    /// Runs a call to rtnetlink, which waits for the controller's driver, off the async threads. It runs to its end
+    /// even when this future is dropped.
+    async fn change(
+        &self,
+        change: impl FnOnce() -> io::Result<()> + Send + 'static,
+    ) -> io::Result<()> {
+        let done = tokio::task::spawn_blocking(change).await;
+        done.map_err(io::Error::other)?.map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!(
+                    "CAN interface {} did not switch its bit rates: {e}",
+                    self.interface
+                ),
+            )
+        })
+    }
 }
 
 impl CanInterface for SocketCan {
@@ -142,9 +314,10 @@ impl CanInterface for SocketCan {
             ));
         }
         let (bytes, len) = frame::encode(frame)?;
-        self.window.reserve().await?;
-        let deadline = Instant::now() + self.confirm_timeout;
+        self.link.window.reserve().await?;
+        let mut deadline = Instant::now() + self.confirm_timeout;
         loop {
+            let switches = self.link.switches();
             let mut ready = self.fd.writable().await?;
             match ready.try_io(|fd| write(fd.as_raw_fd(), &bytes[..len])) {
                 Ok(Ok(())) => return Ok(()),
@@ -157,26 +330,40 @@ impl CanInterface for SocketCan {
                     }
                     tokio::time::sleep(TX_QUEUE_FULL_RETRY).await;
                 }
+                Ok(Err(e)) if went_down(&e) && self.link.was_switched(switches) => {
+                    // the end of the switch frees every place, this frame's too
+                    self.link.window.reserve().await?;
+                    deadline = Instant::now() + self.confirm_timeout;
+                }
                 Ok(Err(e)) => return Err(e),
                 Err(_would_block) => {}
             }
         }
     }
 
-    /// Cancel-safe: the only await is the readiness of the socket, a frame is read and returned without one.
+    /// Cancel-safe: the only await is the readiness of the socket or the end of the link, a frame is read and returned
+    /// without one.
     async fn receive(&self) -> io::Result<CanFrame> {
         let mut bytes = [0; CANFD_MTU];
         loop {
-            let mut ready = self.fd.readable().await?;
+            let mut ready = tokio::select! {
+                biased;
+                e = self.link.stays_down() => return Err(e),
+                ready = self.fd.readable() => ready?,
+            };
+            let switches = self.link.switches();
             let Ok(message) = ready.try_io(|fd| receive(fd.as_raw_fd(), &mut bytes)) else {
                 continue;
             };
-            let message = message?;
+            let message = match message {
+                Err(e) if went_down(&e) && self.link.was_switched(switches) => continue,
+                message => message?,
+            };
             if let Some(drops) = message.drops {
                 self.count_drops(drops);
             }
             if message.own {
-                self.window.confirm();
+                self.link.window.confirm();
                 continue;
             }
             match frame::decode(&bytes[..message.len]) {
@@ -196,6 +383,51 @@ impl CanInterface for SocketCan {
     fn is_fd(&self) -> bool {
         self.fd_frames
     }
+
+    fn bit_rates(&self) -> Option<BusBitRates> {
+        self.rates.as_ref().map(|rates| rates.found.rates)
+    }
+
+    /// Takes the interface down and up again with `rates`; frames in flight are lost. A controller that refuses them is
+    /// up at its old bit rates again; one that refuses those too stays down, and the bus closes.
+    async fn set_bit_rates(&self, rates: BusBitRates) -> io::Result<()> {
+        let switchable = self.switchable(rates)?;
+        let link = self.link.clone();
+        let socket = self.fd.get_ref().try_clone()?;
+        self.change(move || switchable.switch(rates, &link, &socket))
+            .await
+    }
+
+    /// Asks the kernel whether this program may change the interface.
+    async fn check_bit_rates(&self, rates: BusBitRates) -> io::Result<()> {
+        let index = self.switchable(rates)?.index;
+        self.change(move || links::may_change(index)).await
+    }
+}
+
+/// The kernel took the interface down.
+fn went_down(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(libc::ENETDOWN)
+}
+
+/// Takes the error that waits on the socket, `None` when there is none.
+fn take_error(fd: &OwnedFd) -> io::Result<Option<io::Error>> {
+    let mut error: libc::c_int = 0;
+    let mut len = libc::socklen_t::try_from(size_of_val(&error)).expect("4 bytes");
+    // SAFETY: `error` is a c_int that outlives the call, `len` its size.
+    let r = unsafe {
+        libc::getsockopt(
+            fd.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_ERROR,
+            (&raw mut error).cast(),
+            &raw mut len,
+        )
+    };
+    if r < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((error != 0).then(|| io::Error::from_raw_os_error(error)))
 }
 
 /// An `ifreq` naming `interface`.
@@ -229,8 +461,9 @@ fn ioctl_ifreq(
     // SAFETY: `raw` is a socket this function just opened and nothing else owns.
     let socket = unsafe { OwnedFd::from_raw_fd(raw) };
     let mut ifreq = *ifreq;
+    // the request is an int on musl, an unsigned long on glibc
     // SAFETY: both requests read the name and write one member of the union of the `ifreq` passed.
-    let r = unsafe { libc::ioctl(socket.as_raw_fd(), request, &raw mut ifreq) };
+    let r = unsafe { libc::ioctl(socket.as_raw_fd(), request as libc::Ioctl, &raw mut ifreq) };
     if r < 0 {
         let e = io::Error::last_os_error();
         return Err(io::Error::new(
@@ -242,7 +475,7 @@ fn ioctl_ifreq(
 }
 
 fn set_option(
-    fd: &OwnedFd,
+    fd: &impl AsRawFd,
     level: libc::c_int,
     name: libc::c_int,
     value: libc::c_int,

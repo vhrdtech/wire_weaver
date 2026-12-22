@@ -36,6 +36,7 @@ use ww_link::can::{FIRST_GROUP, LAST_GROUP};
 use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 
 pub use budget::BusBudget;
+pub(in crate::can) use budget::message_time;
 pub use collected::{Collected, NodeAnswer, NodeResult};
 pub use property::{BusProperty, ReadOnly, ReadWrite, Readable, Writable, WriteOnly};
 pub use request::{BusRequest, BusScope};
@@ -45,7 +46,7 @@ pub use ww_chorus::ChorusErrorOwned;
 pub use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
 
 use super::discovery::BusDiscovery;
-use super::{ALL, BitRate, FIRST_NODE, LAST_NODE, random_below};
+use super::{ALL, BitRate, CanBus, FIRST_NODE, LAST_NODE, random_below};
 use crate::Error;
 use members::RoleFacts;
 
@@ -78,7 +79,7 @@ pub enum BusTarget {
 
 impl BusTarget {
     /// The destination address on CAN.
-    fn address(self) -> Result<u8, Error> {
+    pub(in crate::can) fn address(self) -> Result<u8, Error> {
         let address = match self {
             BusTarget::All => Some(ALL),
             BusTarget::Group(group) => FIRST_GROUP
@@ -251,10 +252,10 @@ impl RequestIds {
     }
 }
 
-/// A request id no other request of this process waits for.
-fn next_seq() -> UNib32 {
+/// A request id no other request on `bus` waits for: this process's, or one the ww hub gave it for the bus they share.
+fn next_seq(bus: &CanBus) -> UNib32 {
     static IDS: LazyLock<RequestIds> = LazyLock::new(RequestIds::new);
-    IDS.next()
+    bus.next_request_id().unwrap_or_else(|| IDS.next())
 }
 
 /// The resource path `path`.

@@ -10,6 +10,7 @@
 
 ### Features
 
+- `#[chorus_bus]` takes `liveliness!(role, within = 20 ms)`: the role's nodes publish within the period (CBUS-10).
 - `ww_codegen!(bus_api :: Bus for BusName, client = "bus_client")`: requests to roles, groups and nodes, an answer from each (CBUS-4).
 - `ww_codegen!(.., chorus = ..)` no longer needs `no_alloc = true` (CBUS-14).
 - `ww_codegen!(.., chorus = bus_api::Bus)`: `CHORUS`, the table a bus node is served from, and a const per `group!` (CBUS-3).

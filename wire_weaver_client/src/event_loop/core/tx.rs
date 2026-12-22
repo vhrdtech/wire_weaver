@@ -11,7 +11,9 @@ use wire_weaver::grow::GrowBuffer;
 use ww_link::{DisconnectReason, LinkSetup, Message};
 use ww_version::{FullVersionOwned, VersionOwned};
 
+use super::frame_window::FrameWindow;
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
+use super::send_queue::{SendQueue, waiting_priority};
 use super::{FullRetry, ToRx, ToTx, host_hello, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
 use crate::detail::{DetailRenderer, DetailRenderers};
@@ -21,7 +23,7 @@ use crate::event_loop::command::{
     StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
-use crate::event_loop::transport::LinkSetupPacing;
+use crate::event_loop::transport::{FramesOf, LinkSetupPacing};
 use crate::global_paths::{AbsoluteRetry, GlobalPaths};
 use crate::tap::{ClientTap, LinkEvents};
 use crate::tracing::TraceEvent;
@@ -34,6 +36,9 @@ const PING_INTERVAL: Duration = Duration::from_millis(ww_link::PING_INTERVAL_MS)
 const FORWARD_HOLD: Duration = Duration::from_millis(1);
 
 const SEQ_CYCLE_MAX: SeqTy = 127;
+
+/// Requests that wait for a seq or for room at the device at once; more are refused with [Error::TooManyWaiting].
+const WAITING_MAX: usize = 1024;
 
 /// A device that hasn't answered the hello after this long is late: one warning names it, the resends before it are
 /// logged at debug level only.
@@ -123,6 +128,13 @@ enum Flow {
 /// Request bytes and where to report the response, see [TxCore::held_until_up].
 type HeldMessage = (Vec<u8>, Waiter, Option<Box<StreamOpenHook>>);
 
+/// A request that waits for a seq or for room at the device, see [TxCore::waiting].
+struct WaitingRequest {
+    message: HeldMessage,
+    /// The wait counts towards the request's timeout: it fails then, sent or not
+    deadline: Instant,
+}
+
 /// A [Command::LoopbackTest] waiting for the link to come up.
 struct HeldLoopback {
     duration: Duration,
@@ -153,6 +165,25 @@ impl From<Option<(ResponseSender, Duration)>> for Waiter {
 impl Waiter {
     fn expects_reply(&self) -> bool {
         matches!(self, Waiter::Response(..) | Waiter::Forward(Some(_), _))
+    }
+
+    fn timeout(&self) -> Duration {
+        match self {
+            Waiter::NoReply => Duration::ZERO,
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout,
+        }
+    }
+
+    fn set_timeout(&mut self, left: Duration) {
+        match self {
+            Waiter::NoReply => {}
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout = left,
+        }
+    }
+
+    /// The caller gave up: its future is dropped.
+    fn is_gone(&self) -> bool {
+        matches!(self, Waiter::Response(done_tx, ..) if done_tx.is_closed())
     }
 
     /// The request won't go out: tell whoever waits.
@@ -217,6 +248,8 @@ pub(crate) struct TxCore {
     next_seq: SeqTy,
     pub(crate) max_seq: SeqTy,
     in_flight: HashSet<SeqTy>,
+    /// The room the requests in flight take at the device
+    window: FrameWindow,
     /// `ww_global` id, major and minor version of traits the device answered `TraitNotFound` to with a compact
     /// path: their requests go out with a `GlobalFull` path on this connection (API-20)
     full_only: HashSet<(u32, u32, u32)>,
@@ -230,12 +263,13 @@ pub(crate) struct TxCore {
     /// RxCore reports the connection to the user before LinkReady reaches tx, so the first
     /// requests can legitimately arrive here a bit early.
     /// Also messages sent while a loopback test runs, sent out once it is done.
-    held_until_up: VecDeque<HeldMessage>,
+    held_until_up: SendQueue<HeldMessage>,
     /// The device reads request contexts (SRV-47, `DeviceInfo::request_context`): calls carry their deadline and
     /// trace.
     request_context: bool,
-    /// Requests that wait for a seq number to be freed (all are in flight), sent in order as seqs come back.
-    waiting_for_seq: VecDeque<HeldMessage>,
+    /// Requests that wait for a seq number to be freed or for room at the device (TR-37), sent by priority as these
+    /// come back (CLT-52). While one waits and the link can send, there is none for the next one.
+    waiting: SendQueue<WaitingRequest>,
     /// The receivers of [Command::SendDetached] requests not answered yet: kept here, so that rx doesn't take their
     /// caller for gone and cancel them. Dropped once answered (or timed out).
     detached: Vec<crate::event_loop::rx_dispatcher::ResponseReceiver>,
@@ -378,12 +412,13 @@ impl TxCore {
             next_seq: 1,
             max_seq: crate::DEFAULT_MAX_SEQ,
             in_flight: HashSet::new(),
+            window: FrameWindow::default(),
             full_only: HashSet::new(),
             global_paths: None,
             detail_renderers: None,
-            held_until_up: VecDeque::new(),
+            held_until_up: SendQueue::default(),
             request_context: false,
-            waiting_for_seq: VecDeque::new(),
+            waiting: SendQueue::default(),
             detached: Vec::new(),
             loopback: None,
             loopback_held: None,
@@ -503,8 +538,10 @@ impl TxCore {
             Duration::from_micros(u64::from(device_info.packet_accumulation_time_us));
         self.device_max_message_len = device_info.dev_max_message_len as usize;
         self.request_context = device_info.request_context;
+        self.window.set_room(device_info.rx_frames);
         self.next_seq = link.next_seq.clamp(1, self.max_seq.max(1));
         self.in_flight = link.in_flight.iter().copied().collect();
+        self.window.clear();
         self.full_only = link
             .full_only
             .iter()
@@ -537,16 +574,71 @@ impl TxCore {
         self.release_held(now);
     }
 
-    /// The first request waiting for a free seq takes one (or waits again, first), the rest keep waiting behind it.
+    /// How the medium that opened counts frames, see [MessageTx::frames_of](crate::event_loop::transport::MessageTx).
+    pub fn set_frames_of(&mut self, frames_of: Option<FramesOf>) {
+        self.window.set_frames_of(frames_of);
+    }
+
+    /// The waiting requests go out, without those that are too late or that nobody waits for anymore.
     fn send_waiting(&mut self, now: Instant) {
-        if self.phase != Phase::Up {
-            return;
+        self.drop_waiting(now);
+        self.send_fitting(now);
+    }
+
+    /// Drops the waiting requests whose timeout ended, which fail, and those whose caller went away.
+    fn drop_waiting(&mut self, now: Instant) {
+        let gone = self
+            .waiting
+            .extract(|request| is_due(Some(request.deadline), now) || request.message.1.is_gone());
+        for WaitingRequest { message, .. } in gone {
+            debug!("a waiting request timed out or its caller went away, not sent");
+            message.1.fail(Error::Timeout, &mut self.output);
         }
-        let mut waiting = std::mem::take(&mut self.waiting_for_seq);
-        if let Some((bytes, done_tx, hook)) = waiting.pop_front() {
-            self.on_send_message(now, bytes, done_tx, hook);
+    }
+
+    /// When the first waiting request times out.
+    fn waiting_due(&self) -> Option<Instant> {
+        self.waiting.iter().map(|request| request.deadline).min()
+    }
+
+    /// The waiting requests go out, by priority, as far as seqs are free and the device has room. One that doesn't
+    /// fit holds back the ones after it, or it would never go.
+    fn send_fitting(&mut self, now: Instant) {
+        while self.phase == Phase::Up && self.loopback.is_none() {
+            let Some(next) = self.waiting.peek_mut() else {
+                return;
+            };
+            // the device and rx get what the wait left of it
+            let left = next.deadline.saturating_duration_since(now);
+            next.message.1.set_timeout(left);
+            let before = self.next_seq;
+            let Some(seq) = self.next_seq() else {
+                return;
+            };
+            if !self.has_room_for_next(seq) {
+                self.in_flight.remove(&seq);
+                // not to `seq`: one above the cycle would take the counter out of it
+                self.next_seq = before;
+                return;
+            }
+            if let Some(request) = self.waiting.pop() {
+                self.send_with_seq(now, seq, request.message);
+            }
         }
-        self.waiting_for_seq.extend(waiting);
+    }
+
+    /// Whether the device has room for the next waiting request, sent with `seq` (TR-37).
+    fn has_room_for_next(&self, seq: SeqTy) -> bool {
+        if !self.window.limits() {
+            return true;
+        }
+        let Some(request) = self.waiting.peek() else {
+            return true;
+        };
+        let (bytes, waiter, _) = &request.message;
+        let mut bytes = bytes.clone();
+        // one that can't be sent takes no room
+        self.seal(seq, &mut bytes, waiter).is_err() || self.window.fits(&bytes)
     }
 
     /// The paused link's state, for the link residual (CLT-44).
@@ -589,9 +681,17 @@ impl TxCore {
         if let Some(t) = self.loopback_held.take() {
             self.start_loopback_test(now, t.duration, t.packet_size, t.params, t.progress_tx);
         }
-        while let Some((bytes, done_tx, hook)) = self.held_until_up.pop_front() {
+        self.send_held(now);
+    }
+
+    /// Hands on what was held, by priority; a loopback test that just started holds it again.
+    fn send_held(&mut self, now: Instant) {
+        let mut held = std::mem::take(&mut self.held_until_up);
+        while let Some((bytes, done_tx, hook)) = held.pop() {
             self.on_send_message(now, bytes, done_tx, hook);
         }
+        // what waited for a seq when the link was paused or the test started
+        self.send_waiting(now);
     }
 
     pub fn handle(&mut self, now: Instant, input: TxInput) {
@@ -656,6 +756,7 @@ impl TxCore {
                 self.flush_due(),
                 self.next_ping_at,
                 self.loopback.as_ref().map(|t| t.poll_timeout()),
+                self.waiting_due(),
             ]
             .into_iter()
             .flatten()
@@ -898,7 +999,12 @@ impl TxCore {
                 self.output
                     .push_back(TxOutput::ToRx(ToRx::ForwardSink(sink)));
             }
-            Command::CallerGone => self.output.push_back(TxOutput::ToRx(ToRx::CallerGone)),
+            Command::CallerGone => {
+                // sent already: rx cancels it
+                self.output.push_back(TxOutput::ToRx(ToRx::CallerGone));
+                self.held_until_up.extract(|message| message.1.is_gone());
+                self.send_waiting(now);
+            }
             Command::ForwardFlush => {
                 if self.phase == Phase::Up && self.unflushed_since.is_some() {
                     self.flush(now);
@@ -970,7 +1076,7 @@ impl TxCore {
     fn on_send_message(
         &mut self,
         now: Instant,
-        mut bytes: Vec<u8>,
+        bytes: Vec<u8>,
         done_tx: Waiter,
         hook: Option<Box<StreamOpenHook>>,
     ) {
@@ -980,7 +1086,8 @@ impl TxCore {
         ) || self.loopback.is_some()
         {
             trace!("holding SendMessage until link is up and no loopback test runs");
-            self.held_until_up.push_back((bytes, done_tx, hook));
+            self.held_until_up
+                .push(waiting_priority(&bytes), (bytes, done_tx, hook));
             return;
         }
         if self.phase != Phase::Up {
@@ -988,61 +1095,84 @@ impl TxCore {
             done_tx.fail(Error::Disconnected, &mut self.output);
             return;
         }
-        let seq = if done_tx.expects_reply() {
-            // after the ones already waiting, so requests go out in order
-            let seq = match self.waiting_for_seq.is_empty() {
-                true => self.next_seq(),
-                false => None,
-            };
-            let Some(seq) = seq else {
-                trace!("all seq numbers in flight, the request waits for one");
-                self.waiting_for_seq.push_back((bytes, done_tx, hook));
-                return;
-            };
-            seq
-        } else {
-            0
+        if !done_tx.expects_reply() {
+            return self.send_with_seq(now, 0, (bytes, done_tx, hook));
+        }
+        self.drop_waiting(now);
+        if self.waiting.len() >= WAITING_MAX {
+            warn!("{WAITING_MAX} requests wait to be sent already, refusing another one");
+            let error = Error::TooManyWaiting { limit: WAITING_MAX };
+            done_tx.fail(error, &mut self.output);
+            return;
+        }
+        // with others already waiting no seq is free, it takes its place among them; where frames count, it may be
+        // a shorter one that goes first and fits
+        let may_go = self.waiting.is_empty() || self.window.limits();
+        let request = WaitingRequest {
+            deadline: now + done_tx.timeout(),
+            message: (bytes, done_tx, hook),
         };
+        let priority = waiting_priority(&request.message.0);
+        self.waiting.push(priority, request);
+        if may_go {
+            self.send_fitting(now);
+        }
+        if !self.waiting.is_empty() {
+            trace!("all seq numbers in flight or no room at the device, the request waits");
+        }
+    }
+
+    /// Puts `seq` and the call's terms on a request, as it goes out, and gives what to send instead when the device
+    /// doesn't know its trait. Fails for one that can't be sent.
+    fn seal(
+        &self,
+        seq: SeqTy,
+        bytes: &mut Vec<u8>,
+        waiter: &Waiter,
+    ) -> Result<Option<Box<FullRetry>>, Error> {
         // the call's terms go on the request only for a device that said it reads them: an older one, a firmware
         // too, would take the context's flag for the reserved bit and misread the rest (SRV-47)
         if self.request_context
-            && let Waiter::Response(_, timeout, trace) = &done_tx
+            && let Waiter::Response(_, timeout, trace) = waiter
         {
-            with_context(&mut bytes, *timeout, *trace);
+            with_context(bytes, *timeout, *trace);
         }
-        let retry = match done_tx {
+        let retry = match waiter {
             Waiter::Forward(..) => None,
-            _ => self.global_retry(&mut bytes),
+            _ => self.global_retry(bytes),
         };
         // NOTE: this is the only use of Request in this crate, a bit unfortunate to mix it in here, but otherwise
         // every CommandSender have to get a unique seq number somehow and previous implementation that was doing that
         // was much uglier and had limitations (see the last use of it at git sha: 0113fa4)
         // Requests are serialized with a 5-byte seq placeholder, drop the part of it not needed for this seq.
-        let error = match ww_client_server::Request::set_seq(&mut bytes, seq).map(|t| t.len()) {
-            Ok(trimmed_len) => {
-                bytes.drain(..bytes.len() - trimmed_len);
-                let limit = self.message_limit();
-                if bytes.len() > limit.agreed() {
-                    let error = Error::MessageTooBig {
-                        what: wire_weaver::call::MessageKind::Request,
-                        len: Some(bytes.len()),
-                        limit,
-                    };
-                    warn!("{error}, dropping");
-                    Some(error)
-                } else {
-                    None
-                }
-            }
-            Err(e) => {
-                warn!("malformed request, dropping: {e:?}");
-                Some(Error::Other(format!("malformed request: {e:?}")))
+        let trimmed_len = ww_client_server::Request::set_seq(bytes, seq)
+            .map(|trimmed| trimmed.len())
+            .map_err(|e| Error::Other(format!("malformed request: {e:?}")))?;
+        bytes.drain(..bytes.len() - trimmed_len);
+        let limit = self.message_limit();
+        if bytes.len() > limit.agreed() {
+            return Err(Error::MessageTooBig {
+                what: wire_weaver::call::MessageKind::Request,
+                len: Some(bytes.len()),
+                limit,
+            });
+        }
+        Ok(retry)
+    }
+
+    /// Sends a request with `seq` in its place (0: no answer expected), or fails it and frees `seq`.
+    fn send_with_seq(&mut self, now: Instant, seq: SeqTy, (mut bytes, done_tx, hook): HeldMessage) {
+        let retry = match self.seal(seq, &mut bytes, &done_tx) {
+            Ok(retry) => retry,
+            Err(error) => {
+                warn!("{error}, dropping");
+                self.in_flight.remove(&seq);
+                done_tx.fail(error, &mut self.output);
+                return;
             }
         };
-        if let Some(error) = error {
-            self.in_flight.remove(&seq);
-            done_tx.fail(error, &mut self.output);
-            return;
+        if done_tx.expects_reply() {
+            self.window.sent(seq, &bytes);
         }
         // read once seq is in its place: in the placeholder's zeros it would be misread
         let priority = ww_client_server::Request::peek_priority(&bytes).unwrap_or_default();
@@ -1054,6 +1184,7 @@ impl TxCore {
                     seq,
                     done_tx,
                     timeout,
+                    priority,
                     hook,
                     retry,
                     detail,
@@ -1069,7 +1200,6 @@ impl TxCore {
             priority,
             message: bytes,
         });
-        // TODO(CLT-52): send waiting requests in priority order, not only flush the urgent ones early
         match priority.is_urgent() {
             // an urgent request (CLT-50) doesn't wait for the window, it takes what accumulated before it along
             true => self.flush(now),
@@ -1174,8 +1304,10 @@ impl TxCore {
             Duration::from_micros(a.device_info.packet_accumulation_time_us as u64);
         self.device_max_message_len = a.device_info.dev_max_message_len as usize;
         self.request_context = a.device_info.request_context;
+        self.window.set_room(a.device_info.rx_frames);
         self.next_seq = a.next_seq.clamp(1, self.max_seq.max(1));
         self.in_flight = a.in_flight.into_iter().collect();
+        self.window.clear();
         self.full_only = a.full_only.into_iter().collect();
         self.phase = Phase::Up;
         self.next_ping_at = Some(now + a.ping_in);
@@ -1204,6 +1336,7 @@ impl TxCore {
                     Duration::from_micros(info.packet_accumulation_time_us as u64);
                 self.device_max_message_len = info.dev_max_message_len as usize;
                 self.request_context = info.request_context;
+                self.window.set_room(info.rx_frames);
                 self.phase = Phase::LinkSetup;
                 self.next_link_setup_retry_at = None;
                 self.link_setup_started = None;
@@ -1273,10 +1406,15 @@ impl TxCore {
                 None => _ = retry.done_tx.send(Err(Error::RemoteError(retry.error))),
             },
             // a tunnel's seq freed before rx moved to the device's: the device's are in flight as the hub left them
-            ToTx::Freed(_) if self.rekeying => {}
+            ToTx::Freed(_) | ToTx::Received(_) if self.rekeying => {}
             ToTx::Freed(seq) => {
                 self.in_flight.remove(&seq);
+                self.window.received(seq);
                 self.forget_answered_detached();
+                self.send_waiting(now);
+            }
+            ToTx::Received(seq) => {
+                self.window.received(seq);
                 self.send_waiting(now);
             }
             ToTx::Rekeyed => {
@@ -1331,6 +1469,9 @@ impl TxCore {
                 {
                     let status = test.on_timer(now);
                     self.drive_loopback_test(now, status)?;
+                }
+                if is_due(self.waiting_due(), now) {
+                    self.send_waiting(now);
                 }
                 let accumulated_due = is_due(self.flush_due(), now);
                 if accumulated_due {
@@ -1449,9 +1590,7 @@ impl TxCore {
             info!("loopback test finished");
             // drops progress_tx, which tells the user it is over
             self.loopback = None;
-            while let Some((bytes, done_tx, hook)) = self.held_until_up.pop_front() {
-                self.on_send_message(now, bytes, done_tx, hook);
-            }
+            self.send_held(now);
         }
         Ok(())
     }
@@ -1567,9 +1706,10 @@ impl TxCore {
         self.link_setup_deadline = None;
         self.link_setup_started = None;
         self.in_flight.clear();
-        let waiting = self.waiting_for_seq.drain(..);
-        let held: Vec<_> = self.held_until_up.drain(..).chain(waiting).collect();
-        for (_, done_tx, _) in held {
+        self.window.clear();
+        let waiting = std::iter::from_fn(|| self.waiting.pop()).map(|request| request.message);
+        let held = std::iter::from_fn(|| self.held_until_up.pop());
+        for (_, done_tx, _) in held.chain(waiting) {
             done_tx.fail(Error::Disconnected, &mut self.output);
         }
         if notify_rx {
@@ -1602,6 +1742,29 @@ mod tests {
         );
         tx.in_flight.remove(&2);
         assert_eq!(tx.next_seq(), Some(2));
+    }
+
+    /// The only room is taken while all small seqs are in flight: the seq tried above them is no start for the
+    /// next cycle.
+    #[test]
+    fn no_room_with_all_small_seqs_in_flight_keeps_the_cycle() {
+        let now = Instant::now();
+        let mut tx = TxCore::new(Duration::from_secs(1));
+        tx.phase = Phase::Up;
+        tx.window.set_frames_of(Some(|_| 1));
+        tx.window.set_room(1);
+        tx.in_flight = (1..=SEQ_CYCLE_MAX).collect();
+        tx.window.sent(1, &[0]);
+        let (done_tx, _done_rx) = tokio::sync::oneshot::channel();
+        let mut bytes = vec![0; wire_weaver::shrink_wrap::UVlq32Backfill::LEN];
+        bytes.push(1);
+        let waiter = Waiter::Response(done_tx.into(), Duration::from_secs(1), None);
+        tx.on_send_message(now, bytes, waiter, None);
+        assert_eq!(tx.waiting.len(), 1);
+        tx.on_from_rx(now, ToTx::Freed(1)).unwrap();
+        assert!(tx.waiting.is_empty());
+        assert_eq!(tx.next_seq, 2, "seq 1 went out");
+        assert!(tx.in_flight.contains(&1));
     }
 
     #[test]

@@ -217,6 +217,7 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
                     group: GroupId(1),
                     rank: Rank::new(1),
                 }],
+                serial: Some("1E0038000A50315448313520"),
                 max_node_id: NodeId(wire_weaver::shrink_wrap::UNib32(63)),
                 id_policy: IdPolicy::ByOrigin,
                 heartbeat_period: ww_si::Millis::new(1000),
@@ -236,40 +237,15 @@ pub fn own_id() -> CanNodeId {
     CanNodeId::new(5).expect("a node id")
 }
 
-/// The board's shared clock for the bus's time (CBUS-5), which takes each point at once.
-#[cfg(feature = "chorus-bus-time")]
-pub struct SteeredClock(Cell<Option<ww_chorus::time::Steer>>);
-
-#[cfg(feature = "chorus-bus-time")]
-impl ww_chorus::time::BusClock for &'static SteeredClock {
-    fn source(&self) -> Option<ww_chorus::time::TimeSource> {
-        self.0.get().map(|_| ww_chorus::time::TimeSource::Bus)
-    }
-
-    fn shared_at(
-        &self,
-        local: ww_si::origins::DeviceMicros<u64>,
-    ) -> Option<ww_si::origins::UnixMicros<u64>> {
-        let steer = self.0.get()?;
-        let passed = local.raw() as i64 - steer.local.raw() as i64;
-        let shared = steer.shared.raw() as i64 + passed;
-        Some(ww_si::origins::UnixMicros::from_raw(shared as u64))
-    }
-
-    fn steer(&mut self, steer: ww_chorus::time::Steer) {
-        self.0.set(Some(steer));
-    }
-}
-
 /// The board's part in the bus's time (CBUS-5) and the clock it steers.
 #[cfg(feature = "chorus-bus-time")]
 pub fn bus_time() -> (
     &'static mut ww_chorus::time::NodeTime,
-    &'static SteeredClock,
+    &'static Cell<ww_chorus::time::SlewClock>,
 ) {
-    use ww_chorus::time::{NodeTime, PERIOD};
+    use ww_chorus::time::{NodeTime, PERIOD, SlewClock};
     static TIME: ConstStaticCell<NodeTime> = ConstStaticCell::new(NodeTime::new(PERIOD));
-    static CLOCK: ConstStaticCell<SteeredClock> =
-        ConstStaticCell::new(SteeredClock(Cell::new(None)));
+    static CLOCK: ConstStaticCell<Cell<SlewClock>> =
+        ConstStaticCell::new(Cell::new(SlewClock::new()));
     (TIME.take(), CLOCK.take())
 }

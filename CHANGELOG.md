@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 - A server's connections hold a few KiB each at any message limit, was six times the limit (SRV-107). See `wire_weaver_server`.
 - A client's connection holds 160 KB at any message limit, was twice the limit (CLT-109). See `wire_weaver_client`.
 - `ww list --can` alone lists the CAN buses; a wrong name answers with them (TOOL-44). See `wire_weaver_client`, `wire_weaver_cli`.

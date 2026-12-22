@@ -1158,6 +1158,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
   [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- ✅ **CLT-111 Observing properties by path** — `PathOp::Observe` observes properties of a trait level by path, a mode
+  each. Its answer yields values with their device times, the samples of a `+batched` property one by one, and why it
+  ended. `by_path::observable` lists what a level offers. The same on a `Commander`, `PlantByPath` and a mount slot's
+  view, also through the hub, sharing the level's one subscription (CLT-28). Arrays of properties and `Samples` of a
+  local implementation are refused. Pointers: [docs](docs/advanced/in_process_levels.md#observing-by-path),
+  `tests/serve_trait` (`observe_path_tests`), `tests/observe_arrays`, `tests/observe_batched` (`by_path`), `tests/mounts`
+  (`observe_path`).
 - ✅ **CLT-109 A client's buffers follow its messages** — `TxOwned` and `FramedRxOwned` of `ww_framer` and the link
   messages' scratch start at 4 KiB at most, grow up to the message limit with the bytes they take, and are small again
   after a run of small messages. A length in a head allocates nothing, and slots of a `CanBus` grow together. What is

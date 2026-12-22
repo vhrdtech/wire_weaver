@@ -17,8 +17,8 @@ use crate::tests::std_client::Client;
 
 // --8<-- [start:slot_impl]
 /// A TV whose hub slot is a cell the program fills; it has no extensions.
-struct LocalTvImpl {
-    hub: Arc<MountCell>,
+pub(super) struct LocalTvImpl {
+    pub(super) hub: Arc<MountCell>,
 }
 
 impl LocalTv for LocalTvImpl {
@@ -59,7 +59,7 @@ impl LocalTv for LocalTvImpl {
     }
 }
 
-async fn client(tv: &TvProcess) -> Client {
+pub(super) async fn client(tv: &TvProcess) -> Client {
     Client::config(|c| {
         c.in_process_path(tv.path.clone())
             .resolver(tests_common::resolver())

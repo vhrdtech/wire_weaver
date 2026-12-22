@@ -5,6 +5,8 @@
 
 #[cfg(test)]
 mod tests {
+    mod by_path;
+
     use observe_batched_api::Reading;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};

@@ -108,6 +108,7 @@
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).
 - `CanBus::closed` tells why a bus is closed, `None` while it works (CBUS-4).
+- `Commander` and `MountView` observe properties by path, sharing the level's one subscription (CLT-111).
 - `can::list_adapters` finds the CAN buses this PC can open, with name, state and bit rate, opening none (TR-42).
 - `can::time::BusTime`: the host gives a CAN bus its time; `CanInterface::send_marked` and `take_tx_stamp` for interfaces with timestamps (CBUS-5).
 - `BusDiscovery::silent` lists the boards that are silent because another one uses their fixed node id (CBUS-17).

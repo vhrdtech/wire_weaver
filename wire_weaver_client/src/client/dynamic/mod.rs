@@ -17,7 +17,7 @@
 //! # }
 //! ```
 
-use crate::client::dyn_observe::{BatchedSlot, DynConfig, DynObserver, DynUpdate, LevelSchema};
+use crate::client::dyn_observe::{DynConfig, DynObserver, DynUpdate, LevelSchema};
 use crate::client::dyn_positioned::{DynPositionedStream, DynStreamOpen};
 use crate::client::keyed::KeyNotes;
 use crate::client::prepared_stream_open::RawOpenResult;
@@ -42,8 +42,8 @@ use ww_client_server::{
 use ww_numeric::NumericValue;
 use ww_self::errors::{error_list_contains, error_value_name, fmt_error_list};
 use ww_self::{
-    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Batching,
-    Delivery, ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess, TypeOwned, ValueOwned,
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Delivery,
+    ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess, TypeOwned, ValueOwned,
 };
 
 /// API root, trait, method, property, stream or an array of them, found by walking an [ApiBundleOwned].
@@ -628,39 +628,7 @@ impl DynResource {
     }
 
     pub(crate) fn observe_schema(&self) -> Result<LevelSchema, Error> {
-        let level = self.level()?;
-        let props_iter = level
-            .items
-            .iter()
-            .filter(|item| matches!(item.multiplicity, Multiplicity::Flat))
-            .filter_map(|item| match &item.kind {
-                ApiItemKindOwned::Property {
-                    ty,
-                    access:
-                        PropertyAccess::ReadOnly { observe: true }
-                        | PropertyAccess::ReadWrite { observe: true },
-                    batched,
-                    ..
-                } => Some((item, ty, *batched)),
-                _ => None,
-            });
-        let mut props = vec![];
-        let mut batched_slots = vec![];
-        for (item, ty, batched) in props_iter {
-            let slot = match batched {
-                None => None,
-                Some(Batching::SharedClock) => Some(BatchedSlot::new(ty)),
-                Some(other) => {
-                    return Err(Error::User(format!(
-                        "+batched property {}: batching {other:?} this client doesn't know for properties",
-                        item.ident
-                    )));
-                }
-            };
-            props.push((item.id.0, item.ident.clone(), ty.clone()));
-            batched_slots.push(slot);
-        }
-        Ok(LevelSchema::new(self.bundle.clone(), props, batched_slots))
+        LevelSchema::of(self.bundle.clone(), self.level()?)
     }
 
     /// Observe this trait level's `+observe` properties without generated code (TOOL-11): one device subscription

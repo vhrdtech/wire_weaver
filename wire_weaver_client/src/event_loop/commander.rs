@@ -937,6 +937,11 @@ impl Commander {
         self.prepare_observe_with(path, cfg, crate::observe::Extract::Samples(extract))
     }
 
+    /// What the device says its firmware image leaves out.
+    pub(crate) fn image_facts(&self) -> ww_version::ImageFacts {
+        self.facts().connected_device.image_facts
+    }
+
     fn prepare_observe_with<U: LevelUpdate, T>(
         &self,
         path: PathKind<'_>,
@@ -944,7 +949,7 @@ impl Commander {
         extract: crate::observe::Extract<U, T>,
     ) -> PreparedObserve<U, T> {
         let entries = crate::observe::LevelConfig::to_entries(&cfg);
-        let image_facts = self.facts().connected_device.image_facts;
+        let image_facts = self.image_facts();
         let resolved = self
             .check_observe_supported()
             .and_then(|()| crate::client::observe::check_samples_taken(image_facts, &entries))
@@ -970,6 +975,8 @@ impl Commander {
             },
             queue_bytes: self.stream_queue_bytes,
             extract,
+            with_last: false,
+            timeout: None,
         }
     }
 

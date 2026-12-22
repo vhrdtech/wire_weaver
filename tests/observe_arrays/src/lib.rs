@@ -5,6 +5,7 @@
 
 #[cfg(test)]
 mod tests {
+    mod by_path;
     use std::collections::BTreeSet;
     use std::time::Duration;
     use tests_common::TestDevice;
@@ -242,7 +243,7 @@ mod tests {
         client: Client,
     }
 
-    async fn start(path: &str) -> Bench {
+    fn start_device(path: &str) -> TestDevice {
         let _ = tracing_subscriber::fmt::try_init();
         let server = server::Server {
             browser_state: [0; 3],
@@ -255,13 +256,17 @@ mod tests {
             now_us: 0,
             buf: vec![0; 512],
         };
-        let device = tests_common::start_device_async(
+        tests_common::start_device_async(
             path,
             server,
             observe_arrays_api::ARRAYS_FULL_GID,
             observe_arrays_api::ARRAYS_WIRE_VERSION,
             tests_common::api!(server::api_impl),
-        );
+        )
+    }
+
+    async fn start(path: &str) -> Bench {
+        let device = start_device(path);
         let client = Client::config(|c| {
             c.in_process_path(device.path())
                 .resolver(tests_common::resolver())

@@ -94,9 +94,29 @@ pub mod hub {
         pub hung: Arc<Hung>,
         pub lamp_on: bool,
         pub observe: api_impl::ObserveState,
+        pub update_buf: Vec<u8>,
     }
 
     impl wire_weaver_server::Backend for Hub {
+        fn next_wake(&mut self, now: Instant) -> Option<Instant> {
+            self.observe
+                .next_wake(now.as_micros())
+                .map(Instant::from_micros)
+        }
+
+        async fn poll(
+            &mut self,
+            out: &mut EventWriter<'_, impl MessageSink>,
+            medium: (),
+            now: Instant,
+        ) {
+            let mut buf = std::mem::take(&mut self.update_buf);
+            let _ = self
+                .poll_properties(out, medium, now.as_micros(), &mut buf)
+                .await;
+            self.update_buf = buf;
+        }
+
         fn cancel(&mut self, seq: u32) {
             self.hung.1.lock().unwrap().push(seq);
         }
@@ -127,6 +147,7 @@ pub mod hub {
 
         async fn lamp_toggle(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<bool> {
             self.lamp_on = !self.lamp_on;
+            self.mark_changed_lamp_on();
             Ready(self.lamp_on)
         }
 
@@ -334,6 +355,7 @@ mod tests {
     use super::*;
 
     mod local_trait;
+    mod observe_path;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 
@@ -427,6 +449,7 @@ mod tests {
                     hung: for_backends.clone(),
                     lamp_on: false,
                     observe: hub::api_impl::ObserveState::new(Default::default()),
+                    update_buf: vec![0; MESSAGE_LEN_MAX],
                 };
                 let shutdown = async {
                     let _ = stopped.await;

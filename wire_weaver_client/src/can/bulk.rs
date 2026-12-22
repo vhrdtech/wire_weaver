@@ -68,6 +68,7 @@ pub struct BulkConfig {
     expected: Vec<NodeId>,
     only_expected: bool,
     bit_rates: Option<BusBitRates>,
+    number: Option<TransferSeq>,
     silent_after: Duration,
     patience: Duration,
 }
@@ -87,6 +88,7 @@ impl BulkConfig {
             expected: Vec::new(),
             only_expected: false,
             bit_rates: None,
+            number: None,
             silent_after: Duration::from_secs(10),
             patience: Duration::from_secs(30),
         }
@@ -121,6 +123,13 @@ impl BulkConfig {
     /// The bus's bit rates, for an interface that doesn't tell them.
     pub fn bit_rates(mut self, rates: BusBitRates) -> Self {
         self.bit_rates = Some(rates);
+        self
+    }
+
+    /// The transfer's number, instead of the next one of this process, whose first is random (tests). The nodes tell the
+    /// transfers of one host apart by it.
+    pub fn number(mut self, number: TransferSeq) -> Self {
+        self.number = Some(number);
         self
     }
 
@@ -314,10 +323,11 @@ impl BulkTransfer {
             chunks: ChunkCount::new(UNib32(chunks)),
             sent: ChunkCount::new(UNib32(0)),
         });
+        let next = || TransferSeq::new(NEXT_TRANSFER.fetch_add(1, Ordering::Relaxed));
         Ok(BulkTransfer {
             port: bus.chorus(),
             destination,
-            number: TransferSeq::new(NEXT_TRANSFER.fetch_add(1, Ordering::Relaxed)),
+            number: config.number.unwrap_or_else(next),
             chunk_size,
             size,
             crc: Crc32(ww_crc::CRC32_ISO_HDLC.checksum(&what.data)),

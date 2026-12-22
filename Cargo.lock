@@ -799,6 +799,7 @@ dependencies = [
  "ww_chorus",
  "ww_chorus_decode",
  "ww_client_server",
+ "ww_crc",
  "ww_device",
  "ww_framer",
  "ww_link",

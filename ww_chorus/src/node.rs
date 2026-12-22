@@ -371,7 +371,8 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
     }
 
     /// How many syncs of the sync point at `point` in the bus API the node did not get, from the jumps in their
-    /// numbers. A jump to 0 is no missed one: there a requester starts, or starts again. `None` when the bus API declares no such sync point.
+    /// numbers. A jump to 0 is no missed one: there a requester starts, or starts again. `None` when the bus API
+    /// declares no such sync point.
     pub fn missed_syncs(&self, point: usize) -> Option<Fixed<units::Sync, One, u16>> {
         self.table.sync_points.get(point)?;
         Some(Fixed::new(self.syncs[point].missed))

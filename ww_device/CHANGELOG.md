@@ -67,6 +67,7 @@
 
 ### Fixes
 
+- A node that loses or changes its id drops the `At` requests that wait, was running them (CBUS-2).
 - A bus reply no longer delays the next ping of a link session with nothing to flush (CBUS-3).
 - A mount slot refuses a request whose seq is in flight already, so its answer reaches one caller (TR-28).
 - `ModuleSlot::forward` returns the module's reply `Replied`, so it needs no room in `event_scratch` (SRV-66).

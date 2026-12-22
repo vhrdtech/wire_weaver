@@ -176,6 +176,11 @@ impl<'a> Roll<'a> {
         self.standings().all(|(_, s)| s == Standing::NotAsked)
     }
 
+    /// Whether discovery hears any node, in the target or not. When it does, it knows who is on the bus.
+    pub(super) fn has_online(&self) -> bool {
+        self.nodes.iter().any(|candidate| candidate.online)
+    }
+
     /// Whether every node in the target is incompatible, and there is one.
     pub(super) fn all_incompatible(&self) -> bool {
         let mut asked = self

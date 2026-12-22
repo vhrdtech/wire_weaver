@@ -9,8 +9,9 @@
 //!   the trait. Whether boards with an API hash do is asked once, one board of each kind, together with the first
 //!   request that needs it.
 //! - **When it returns.** As soon as every online node asked has answered, at the deadline otherwise. A node that is
-//!   offline is [NodeResult::Missing] without a wait, unless the request is to it alone. When discovery knows no node
-//!   to wait for, whoever answers until the deadline is collected.
+//!   offline is [NodeResult::Missing] without a wait, unless the request is to it alone. When none of the online
+//!   nodes is one to ask, it returns at once. When discovery hears no node at all, whoever answers until the
+//!   deadline is collected.
 //! - **The deadline** is computed from the medium: the frames of the request and of a reply per node, each at its
 //!   longest, and time for the nodes to handle it. [BusRequest::budget] prints it, [BusRequest::deadline] replaces it.
 //! - **Versions.** A node built for another line of the bus API, or for a revision from before the item, is

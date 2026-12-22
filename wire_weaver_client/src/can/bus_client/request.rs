@@ -654,7 +654,7 @@ impl Outgoing<'_> {
             .standings()
             .filter(|(_, standing)| matches!(standing, Standing::Asked | Standing::Unknown));
         let replies = match asked.count() {
-            0 if sessions == 0 && roll.is_empty() => usize::from(LAST_NODE),
+            0 if sessions == 0 && roll.is_empty() && !roll.has_online() => usize::from(LAST_NODE),
             asked => asked + sessions,
         };
         let until = self.terms.at.map(|t| self.inner.discovery.until(t));
@@ -701,8 +701,8 @@ impl<T, E: OutcomeError> Answers<'_, T, E> {
     /// Whether an answer over Chorus is still waited for.
     fn are_due(&self) -> bool {
         if self.roll.is_empty() {
-            // nobody known: whoever answers until the deadline
-            return !self.has_sessions;
+            // nobody known: whoever answers until the deadline. With others online, none of them can.
+            return !self.has_sessions && !self.roll.has_online();
         }
         self.roll.standings().any(|(node, standing)| {
             matches!(standing, Standing::Asked | Standing::Unknown)

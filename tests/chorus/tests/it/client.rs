@@ -225,6 +225,43 @@ async fn a_node_that_left_is_missing_at_the_deadline_and_at_once_when_offline() 
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_request_for_a_role_nobody_online_has_ends_early() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client no role", |_, _| {});
+        leg.torso();
+        leg.ready(4).await;
+        for joint in &leg.joints {
+            joint.abort();
+        }
+        leg.bus.sleep(Duration::from_secs(5)).await;
+        // the torso is asked whether it has a joint with the first request, the second one knows
+        for _ in 0..2 {
+            let start = Instant::now();
+            let angles = leg.angle(BusTarget::All).collect().await.unwrap();
+            assert!(angles.answers().is_empty());
+            assert!(!angles.is_all_ok());
+            let took = start.elapsed();
+            assert!(took < Duration::from_millis(5), "took {took:?}");
+            assert!(angles.budget().total() > Duration::from_millis(20));
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_waits_for_whoever_answers_when_nobody_is_known() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client nobody", |_, _| {});
+        let start = Instant::now();
+        // before the first heartbeat
+        let angles = leg.angle(BusTarget::All).collect().await.unwrap();
+        assert!(angles.answers().is_empty());
+        assert!(start.elapsed() >= angles.budget().total());
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn late_answers_are_kept_apart() {
     on_each(async |served| {
         let leg = Leg::new(served, "client late", |_, _| {});

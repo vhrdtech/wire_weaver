@@ -286,8 +286,9 @@ A `Collected<T>` has a `NodeResult` for each node that the request was for, not 
 The client finds an incompatible node before it sends anything. It compares the wire version that the node told
 discovery with the `#[since]` of the item.
 
-`collect` returns as soon as every node has answered. It waits until the deadline only when a node is missing. An answer
-that comes after the deadline does not change the result, and `wait_late` collects such answers separately.
+`collect` returns as soon as every node has answered. It waits until the deadline only when a node is missing, or
+when discovery has not heard any node. When no online node has the role or is in the group, it returns at once. An
+answer that comes after the deadline does not change the result, and `wait_late` collects such answers separately.
 
 ### The deadline
 

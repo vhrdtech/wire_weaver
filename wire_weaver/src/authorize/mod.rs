@@ -43,7 +43,8 @@ pub enum Access {
     Read,
     /// Opening, closing or a sideband of a stream.
     Stream,
-    /// Observing properties of a trait level.
+    /// Observing properties of a trait level. The [Access::Read] of each property observed is asked after it, so a
+    /// policy that refuses a read refuses observing it too.
     Observe,
     /// The API's model, at the root or below.
     Introspect,
@@ -393,6 +394,30 @@ impl Verdict {
             }
         }
     }
+
+    /// This verdict and `then`'s, for a request that takes both: a denial by either denies it, and the last
+    /// [Principal] named is the one it runs for. `then` isn't asked after a denial.
+    pub fn and_then(self, then: impl FnOnce() -> Verdict) -> Verdict {
+        match self {
+            Verdict::Deny(denied) => Verdict::Deny(denied),
+            Verdict::Allow => then(),
+            first @ (Verdict::AllowFor(_) | Verdict::Pending(_)) => match then() {
+                Verdict::Allow => first,
+                Verdict::Deny(denied) => Verdict::Deny(denied),
+                second @ Verdict::AllowFor(_) if !matches!(first, Verdict::Pending(_)) => second,
+                second => Verdict::Pending(Pending::new(async move {
+                    let first = match first.resolve().await {
+                        Ok(principal) => principal,
+                        Err(denied) => return Verdict::Deny(denied),
+                    };
+                    match second.resolve().await {
+                        Ok(second) => second.or(first).map_or(Verdict::Allow, Verdict::AllowFor),
+                        Err(denied) => Verdict::Deny(denied),
+                    }
+                })),
+            },
+        }
+    }
 }
 
 impl From<Result<(), Denied>> for Verdict {
@@ -737,6 +762,39 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    fn resolved(verdict: Verdict) -> Result<Option<Principal>, Denied> {
+        futures_lite::future::block_on(verdict.resolve())
+    }
+
+    fn later(verdict: Verdict) -> Verdict {
+        Verdict::Pending(Pending::new(async move { verdict }))
+    }
+
+    #[test]
+    fn both_verdicts_must_allow() {
+        let (one, two) = (Principal(1), Principal(2));
+        let deny = || Verdict::Deny(Denied::because("no"));
+        type Make = fn(Verdict) -> Verdict;
+        let ways: [Make; 2] = [|v| v, later];
+        for first in ways {
+            for second in ways {
+                let both = |a, b| resolved(first(a).and_then(|| second(b)));
+                assert_eq!(both(Verdict::Allow, Verdict::Allow).unwrap(), None);
+                let named = both(Verdict::AllowFor(one), Verdict::Allow);
+                assert_eq!(named.unwrap(), Some(one));
+                let named = both(Verdict::Allow, Verdict::AllowFor(two));
+                assert_eq!(named.unwrap(), Some(two));
+                let named = both(Verdict::AllowFor(one), Verdict::AllowFor(two));
+                assert_eq!(named.unwrap(), Some(two));
+                assert!(both(deny(), Verdict::Allow).is_err());
+                assert!(both(Verdict::Allow, deny()).is_err());
+                assert!(both(Verdict::AllowFor(one), deny()).is_err());
+            }
+        }
+        let denied = deny().and_then(|| panic!("asked after a denial"));
+        assert!(matches!(denied, Verdict::Deny(_)));
+    }
 
     #[test]
     fn levels_add_their_steps_to_the_path() {

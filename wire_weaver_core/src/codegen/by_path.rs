@@ -8,8 +8,9 @@
 //! with the structs of its methods' arguments, the same ones a server decodes. A sink takes its items as their
 //! bytes, decoded one by one as the implementation reads them. A path below a mount slot goes to the slot's view.
 //! A counted or reliable stream opens with its items' positions and resumes from a cursor (CLT-88). A batched stream
-//! gives its items one by one, a timed one each as its `Timed` value (CLT-89). Observing and the presence changes of
-//! a slot have no path operation and answer `Unimplemented`.
+//! gives its items one by one, a timed one each as its `Timed` value (CLT-89). A level's properties are
+//! observed at its path through their `observe_<name>` functions (CLT-111). The presence changes of a slot have no path
+//! operation and answer `Unimplemented`.
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::{args_struct_ident, args_structs};
 use crate::codegen::local_trait::{
@@ -83,7 +84,7 @@ pub(crate) fn gen_by_path(
     let root_fn = fn_name(0);
     let doc = format!(
         " Any implementor of [{root}] reached by path with the bytes of arguments and values (CLT-90): methods, \
-         property reads and writes, streams, sinks, valid indices, `keyed!` companions and requests into mount slots, \
+         property reads, writes and observing, streams, sinks, valid indices, `keyed!` companions and requests into mount slots, \
          as `wire_weaver::by_path::ByPath`. Wrap an `Authorized` implementor to have the hook asked."
     );
     ts.extend(quote! {
@@ -163,6 +164,7 @@ impl Gen<'_> {
                 arms.push(quote! { #id => { #arm } });
             }
         }
+        let observe = self.observe();
         Ok(quote! {
             #[doc(hidden)]
             mod #args_mod {
@@ -180,7 +182,7 @@ impl Gen<'_> {
                 ::std::boxed::Box::pin(async move {
                     use wire_weaver::by_path::{self as bp, PathAnswer, PathOp};
                     let ::core::option::Option::Some((&id, rest)) = path.split_first() else {
-                        return Err(bp::no_item(path));
+                        #observe
                     };
                     let _ = (ww_level, cx, rest, &op);
                     match id {
@@ -190,6 +192,48 @@ impl Gen<'_> {
                 })
             }
         })
+    }
+
+    /// The answer at the level's own path: its properties observed, or no item.
+    fn observe(&self) -> TokenStream {
+        let trait_path = &self.r.trait_path;
+        let mut arms = vec![];
+        let mut others = vec![];
+        for item in &self.r.local.level.items {
+            let id = Literal::u32_unsuffixed(item.id.0);
+            match self.fn_of(item, LocalFnKind::Observe) {
+                Some(f) => {
+                    let ident = &f.ident;
+                    arms.push(quote! {
+                        #id => if observation.takes(property) {
+                            observation.add(#id, #trait_path::#ident(ww_level, cx).await?);
+                        },
+                    });
+                }
+                None => others.push(id),
+            }
+        }
+        let others = (!others.is_empty()).then(|| {
+            quote! { #(#others)|* => observation.refuse(property.index, ObserveRefusal::NotObservable), }
+        });
+        quote! {
+            use wire_weaver::observe::{LocalObservation, ObserveRefusal};
+            let PathOp::Observe(properties) = op else {
+                return Err(bp::no_item(path));
+            };
+            let mut observation = LocalObservation::new();
+            for property in properties {
+                if !observation.is_first(property.index) {
+                    continue;
+                }
+                match property.index {
+                    #(#arms)*
+                    #others
+                    _ => observation.refuse(property.index, ObserveRefusal::NoSuchIndex),
+                }
+            }
+            return Ok(PathAnswer::Observed(observation.finish()));
+        }
     }
 
     /// The functions of the item at `item` of the level.

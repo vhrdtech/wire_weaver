@@ -4,6 +4,7 @@
 
 use crate::client::dyn_positioned::EntryBytes;
 use crate::client::keyed::as_ref;
+use crate::client::observe_path;
 use crate::client::positioned::Second;
 use crate::client::prepared_stream_open::{
     PreparedStreamOpen, RawOpenResult, StreamHandle, StreamOpenResult,
@@ -232,6 +233,9 @@ async fn request(
         PathOp::Sink(items) => {
             sink(cmd, at, path, items).await?;
             PathAnswer::Bytes(Vec::new())
+        }
+        PathOp::Observe(properties) => {
+            PathAnswer::Observed(observe_path::observe(cmd, cx, path, properties).await?)
         }
     })
 }

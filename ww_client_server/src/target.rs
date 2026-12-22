@@ -9,6 +9,7 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec};
 
 pub use wire_weaver::authorize::{Access, PayloadKind, Place, TraitRef};
 
+use crate::observe::ObserveMode;
 use crate::{PathKind, Request, RequestKind, ResourceIndex};
 
 /// What a request does where, and what it carries there.
@@ -101,6 +102,32 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
     })
 }
 
+/// The resource indices of the properties the `Observe` in `request` asks for in its level, each once; empty for a
+/// request of another kind. A property it turns `Off` isn't one.
+///
+/// # Errors
+///
+/// [Unplaced::Unreadable] when the request doesn't decode with this build.
+pub fn observed(request: &[u8]) -> Result<Vec<u32>, Unplaced> {
+    let req = Request::from_ww_bytes(request).map_err(|_| Unplaced::Unreadable)?;
+    let timed = match &req.kind {
+        RequestKind::At { kind, .. } => Some(kind.read().map_err(|_| Unplaced::Unreadable)?),
+        _ => None,
+    };
+    let RequestKind::Observe { cfg } = timed.as_ref().unwrap_or(&req.kind) else {
+        return Ok(Vec::new());
+    };
+    let cfg = cfg.read().map_err(|_| Unplaced::Unreadable)?;
+    let mut indices = std::collections::BTreeSet::new();
+    for entry in cfg.entries.iter() {
+        let entry = entry.map_err(|_| Unplaced::Unreadable)?;
+        if entry.mode != ObserveMode::Off {
+            indices.insert(entry.index.get().0);
+        }
+    }
+    Ok(indices.into_iter().collect())
+}
+
 #[cfg(test)]
 mod tests {
     use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32, UVlq32, UVlq32Backfill};
@@ -184,6 +211,38 @@ mod tests {
             target(&request(&[2], timed(timed(write())))),
             Err(Unplaced::NoResource)
         );
+    }
+
+    #[test]
+    fn an_observe_names_its_properties() {
+        use crate::observe::{ObserveEntry, ObserveRequestOwned};
+        let entry = |index, mode| ObserveEntry {
+            index: ResourceIndex::new(UNib32(index)),
+            mode,
+        };
+        let on = ObserveMode::OnChange {
+            min: ww_si::Micros::new(UNib32(0)),
+        };
+        let observe = || RequestKindOwned::Observe {
+            cfg: Box::new(ObserveRequestOwned {
+                entries: vec![
+                    entry(4, on),
+                    entry(9, ObserveMode::Off),
+                    entry(2, on),
+                    entry(4, on),
+                ],
+                patch: true,
+                budget: None,
+            }),
+        };
+        assert_eq!(observed(&request(&[1], observe())), Ok(vec![2, 4]));
+        let timed = RequestKindOwned::At {
+            t: crate::timed::AT_ONCE,
+            kind: Box::new(observe()),
+        };
+        assert_eq!(observed(&request(&[1], timed)), Ok(vec![2, 4]));
+        assert_eq!(observed(&request(&[1], RequestKindOwned::Read)), Ok(vec![]));
+        assert_eq!(observed(&[0xff; 3]), Err(Unplaced::Unreadable));
     }
 
     #[test]

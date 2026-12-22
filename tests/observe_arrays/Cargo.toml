@@ -15,13 +15,16 @@ default = ["std"]
 std = []
 
 [dev-dependencies]
+futures-lite.workspace = true
 observe_arrays_api.workspace = true
 tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["clock_sync", "usb"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "local_socket", "usb"] }
 ww_client_server.workspace = true
+ww_hub.workspace = true
+ww_local_socket.workspace = true
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 

@@ -6,7 +6,8 @@ use crate::PreparedDisconnect;
 use crate::Stream;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
-    LevelRoute, LevelUpdate, ObserveConfig, ObserveRegistry, Pending, PreparedObserve, send_pending,
+    LevelRoute, LevelUpdate, MountedObserves, ObserveConfig, ObserveRegistry, Pending,
+    PreparedObserve, send_pending,
 };
 use crate::client::pending::QueuedAnswer;
 use crate::client::positioned::Shared;
@@ -96,6 +97,8 @@ pub struct Commander {
     /// Keys of keyed arrays the client learned (CLT-72), see [Commander::keyed].
     pub(crate) keys: KeyCaches,
     observes: ObserveRegistry,
+    /// The registries of the mount views by their prefix, for the views of one slot share theirs
+    mounted_observes: MountedObserves,
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
@@ -205,6 +208,7 @@ pub(crate) struct WeakCommander {
     consts: ConstCache,
     keys: KeyCaches,
     observes: ObserveRegistry,
+    mounted_observes: MountedObserves,
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Weak<crate::clock_sync::auto::Shared>>,
 }
@@ -235,6 +239,7 @@ impl WeakCommander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            mounted_observes: self.mounted_observes.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
             #[cfg(feature = "clock_sync")]
@@ -387,6 +392,7 @@ impl Commander {
             consts: ConstCache::default(),
             keys: KeyCaches::default(),
             observes: ObserveRegistry::default(),
+            mounted_observes: MountedObserves::default(),
             reconnect: None,
             clones: Arc::new(AtomicBool::new(false)),
             loop_thread: current_thread_runtime(),
@@ -937,6 +943,11 @@ impl Commander {
         self.prepare_observe_with(path, cfg, crate::observe::Extract::Samples(extract))
     }
 
+    /// What the device says its firmware image leaves out.
+    pub(crate) fn image_facts(&self) -> ww_version::ImageFacts {
+        self.facts().connected_device.image_facts
+    }
+
     fn prepare_observe_with<U: LevelUpdate, T>(
         &self,
         path: PathKind<'_>,
@@ -944,7 +955,7 @@ impl Commander {
         extract: crate::observe::Extract<U, T>,
     ) -> PreparedObserve<U, T> {
         let entries = crate::observe::LevelConfig::to_entries(&cfg);
-        let image_facts = self.facts().connected_device.image_facts;
+        let image_facts = self.image_facts();
         let resolved = self
             .check_observe_supported()
             .and_then(|()| crate::client::observe::check_samples_taken(image_facts, &entries))
@@ -970,6 +981,8 @@ impl Commander {
             },
             queue_bytes: self.stream_queue_bytes,
             extract,
+            with_last: false,
+            timeout: None,
         }
     }
 
@@ -1223,9 +1236,11 @@ impl Commander {
     }
 
     /// A view of the API mounted at `api` (CLT-84), the path of a slot's `api` as the device names it: the same link,
-    /// its own device facts (nothing learned yet), trait paths, `const` values, keys and kept streams, sinks and
-    /// observers. Requests go out with `api` in front of their path.
+    /// its own device facts (nothing learned yet), trait paths, `const` values, keys and kept streams and sinks. The
+    /// observed levels are shared by the slot's views, as the device has one subscription per level. Requests go out
+    /// with `api` in front of their path.
     pub(crate) fn mount_view(&self, api: Vec<ResourceIndex>) -> Commander {
+        let observes = self.mounted_observes.of(&api);
         let view = Commander {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
             base_path: None,
@@ -1253,7 +1268,8 @@ impl Commander {
             sinks: SinkRegistry::default(),
             consts: ConstCache::default(),
             keys: KeyCaches::default(),
-            observes: ObserveRegistry::default(),
+            observes,
+            mounted_observes: self.mounted_observes.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
             clones: self.clones.clone(),
@@ -1296,6 +1312,7 @@ impl Commander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            mounted_observes: self.mounted_observes.clone(),
             #[cfg(feature = "clock_sync")]
             clock_sync: self.clock_sync.as_ref().map(Arc::downgrade),
         }

@@ -97,11 +97,11 @@ about the slot:
 | `presence(cx)` | whether a backend is mounted, and which API it serves |
 | `presence_changes(cx)` | an `ItemStream` of the presence now and after each change |
 | `api(cx)` | the mounted API's model, `None` while nothing is mounted or the model is unknown |
-| `request(cx, path, op)` | a call, read, write, stream open or resume, or sink at `path` in the mounted API |
+| `request(cx, path, op)` | a call, read, write, stream open or resume, sink, or observe at `path` in the mounted API |
 
 Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
 the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, `open`,
-`resume`, and `sink` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
+`resume`, `sink`, and `observe` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the TV process mounts:
 
 ```rust
@@ -167,6 +167,7 @@ and encodes the answer as the wire carries it:
 | a sink, `PathOp::Sink` | empty, once the sink closed; each item is its bytes, a byte slice's item the bytes themselves |
 | an array's id, `PathOp::Read` | its valid indices |
 | a `keyed!` companion | `index_of`, `key`, and `keys` by their ids under the companion |
+| a level's own path, `PathOp::Observe` | the values of its properties as they change, as `PathAnswer::Observed` |
 | a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]` goes to the slot's view |
 
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
@@ -174,6 +175,37 @@ Wrap an `Authorized` implementor to have its hook asked, with the same paths and
 sink with an `ErrorKind::Internal` error, after the items before it. Batched streams and items that the
 local trait leaves out answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
 of a device answers a property's write error as an `ErrorKind::Internal` error, without the error's bytes.
+
+## Observing by path
+
+`PathOp::Observe` [[observes]] [[properties]] of one [[trait level]], named by the level's path (empty for the root). A
+caller that has only the API's model asks `by_path::observable(api, path)` which properties of the level can be
+observed. Each comes with its index, name, and type, and with `batched` set when the device can send every sample:
+
+```rust
+--8<-- "tests/serve_trait/src/observe_path_tests.rs:observe"
+```
+
+The answer is an `Observation`. `granted` and `refused` say what is observed, and why the rest is not. `updates` yields
+one item at a time:
+
+| `Observed` | When |
+|------------|------|
+| `Value { index, t, value }` | each granted property's value now, then its updates; `t` is the device's time when the update has one |
+| `Missed { updates }` | updates were lost on the way |
+| `Disconnected`, `Resumed` | the link went down, or is back, on a connection that is kept |
+| `Ended(reason)` | the last item: `LevelGone` for a removed element or an unmounted backend, `DeviceGone` for a lost device |
+
+The samples of a `+batched` property come one by one, oldest first, each with its own time. Dropping `updates` ends the
+observation. The same request works on a local implementation, on a `Commander`, and on a mount slot's view, also
+through the [[hub]].
+
+On a device it joins the level's one subscription, so a value may come again when another
+[[observer]] joins. A local implementation sends every change and refuses `ObserveMode::Samples`. Arrays of properties
+(`name[]`) can't be observed.
+
+A hook is asked about the level (`Access::Observe`), then about the read of each property. One refusal refuses the
+whole request.
 
 ## Where to go next
 

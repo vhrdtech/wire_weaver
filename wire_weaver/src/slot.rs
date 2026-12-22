@@ -25,6 +25,7 @@ use crate::authorize::{
 };
 use crate::by_path::{ByPath, PathAnswer, PathOp, sink_payload_kind};
 use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
+use crate::observe::{Observation, ObserveProperty};
 use crate::stream::{Cursor, Positioned};
 
 /// What fills a mount slot: an API reached by path ([ByPath]) that says whether it is there.
@@ -262,6 +263,7 @@ impl<'a> SlotView<'a> {
     /// Does `op` at `path` in the mounted API. A hook sees the mounted API's items with their effects when its
     /// model is known, and no items otherwise. A sink's items are asked one by one, each as the write a server
     /// sees, after its open: a denied one is dropped, and the first denial is the answer once the sink closed.
+    /// An observe is asked as observing the level, then as the read of each of its properties: one denial denies it.
     ///
     /// # Errors
     ///
@@ -277,7 +279,16 @@ impl<'a> SlotView<'a> {
         }
         let api = self.backend.api();
         let below = Below::Request(path, api.as_deref(), op.payload());
-        let cx = self.ask(cx, op.access(), below).await?;
+        let mut cx = self.ask(cx, op.access(), below).await?;
+        if let PathOp::Observe(properties) = &op {
+            let mut path = path.to_vec();
+            for property in properties {
+                path.push(property.index);
+                let below = Below::Request(&path, api.as_deref(), None);
+                cx = self.ask(&cx, Access::Read, below).await?;
+                path.pop();
+            }
+        }
         let PathOp::Sink(items) = op else {
             return self.backend.request(&cx, path, op).await;
         };
@@ -364,6 +375,23 @@ impl<'a> SlotView<'a> {
         self.request(cx, path, PathOp::Resume(cursor))
             .await?
             .into_positioned()
+    }
+
+    /// Observes `properties` of the trait level at `level` (the root: an empty path) in the mounted API, which
+    /// [observable](crate::by_path::observable) lists.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::request]; `Denied` when a hook denies observing the level or the read of one of the properties.
+    pub async fn observe(
+        &self,
+        cx: &CallContext,
+        level: &[u32],
+        properties: Vec<ObserveProperty>,
+    ) -> Result<Observation, Error> {
+        self.request(cx, level, PathOp::Observe(properties))
+            .await?
+            .into_observation()
     }
 
     /// Writes `items`, each as its bytes, to the sink at `path`, and returns once the sink closed.

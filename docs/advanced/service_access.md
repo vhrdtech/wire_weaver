@@ -62,7 +62,9 @@ The server gets the hook together with the API's model, which gives the hook eac
 
 `Resource` says what the request does and where:
 
-- `access`: `Call`, `Write`, `Read`, `Stream`, `Observe` or `Introspect`.
+- `access`: `Call`, `Write`, `Read`, `Stream`, `Observe` or `Introspect`. [[Observing|observing]] is asked several times: `Observe`
+  at the [[trait level]], then `Read` for each [[property]] observed. One refusal refuses the whole request, so a policy
+  that refuses a read refuses observing it too.
 - `place`: the path as the request names it, absolute or a trait wherever it sits (`TraitRef`).
 - `path`: the path from the root, [[array]] indices included, also of a global path when the server has the API's model.
 - `multi`: whether this is a [[multi request]], which reaches [[resources]] under `path`.
@@ -181,7 +183,7 @@ too. What the hook sees for a call through `Authorized`:
 
 | `Resource` field | For a local call |
 |---|---|
-| `access` | `Call` for a method and a keyed array's `index_of`, `Read` for a property read, valid indices and a key, `Write` for a property write and each item of a [[sink]], `Stream` for a stream, `keys` and a sink's call |
+| `access` | `Call` for a method and a keyed array's `index_of`, `Read` for a property read, valid indices and a key, `Write` for a property write and each item of a [[sink]], `Stream` for a stream, `keys` and a sink's call, `Observe` then `Read` for observing a property |
 | `place`, `path` | always absolute: item ids from the root, each array index after its array's id |
 | `items` | one `Step` per level on the way and the item, with the effects and `ww_self` metadata of the API's model |
 | `multi` | `false` |

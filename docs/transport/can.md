@@ -520,10 +520,10 @@ static, like the node's:
 ```
 
 The second argument is the shared clock of the firmware, the one it serves as `ww_timebase::Clock` and gives to
-`with_chorus`. It implements `BusClock`: where its time comes from, what the shared time of its line is at a time since boot, and how
-to take a new point of the line. The clock has to slew to the point, because the line of a new master may be far from
-the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its rate, so 1 ms takes
-0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than 128 ms is set at once.
+`with_chorus`. It implements `BusClock`: where its time comes from, what the shared time of its line is at a time
+since boot, and how to take a new point of the line. The clock has to slew to the point, because the line of a new
+master may be far from the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its
+rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than 128 ms is set at once.
 A master that still slews sends the time it goes to, `line_at`, so the nodes don't learn the rate of its slew.
 
 A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it in an `Rc`:
@@ -534,7 +534,8 @@ A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it i
 
 A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`. A clock that has both the bus and a host
 takes the bus, unless the point's `quality` is worse than a host's. A clock that a host steers reports
-`TimeSource::Host`. `SlewClock` reports `TimeSource::Free` 10 seconds after its last point. The shared clock's `SyncSource` is `Bus` while it follows the master.
+`TimeSource::Host`. `SlewClock` reports `TimeSource::Free` 10 seconds after its last point. The shared clock's
+`SyncSource` is `Bus` while it follows the master.
 
 The CAN driver has to give the timestamps:
 

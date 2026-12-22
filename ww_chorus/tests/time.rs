@@ -710,6 +710,73 @@ fn a_clock_that_comes_and_goes_does_not_move_the_master() {
     assert_eq!(bus.masters(), [7]);
 }
 
+/// Polls `master` each 100 ms from `from` to `to`, in ms, while node 9 sends syncs of `theirs`. Tells when it
+/// was master first.
+fn hold_against(
+    master: &mut TimeMaster,
+    (from, to): (u64, u64),
+    quality: Option<TimeQuality>,
+    theirs: Option<TimeQuality>,
+) -> Option<u64> {
+    let own = Some(candidate(1));
+    let mut first = None;
+    for ms in (from..to).step_by(100) {
+        let now = DeviceMicros::from_raw(ms * 1000);
+        if let Some(theirs) = theirs {
+            let sync = TimeSync {
+                seq: TimeSyncSeq::new(U4::new(0).unwrap()),
+                quality: theirs,
+                prev: UnixMicros::from_raw(U52::new(0).unwrap()),
+            };
+            master.receive(now, own, quality, node(9), &sync);
+        }
+        master.poll(now, own, quality);
+        if master.is_master() {
+            first = first.or(Some(ms));
+        }
+    }
+    first
+}
+
+#[test]
+fn a_minute_as_the_master_makes_the_hold_short_again() {
+    let (line, host) = (Some(TimeQuality::LINE), Some(TimeQuality::HOST));
+    let mut master = TimeMaster::new(PERIOD);
+    // it takes over and loses its clock soon after, twice
+    assert_eq!(
+        hold_against(&mut master, (0, 6_000), line, host),
+        Some(5_000)
+    );
+    assert_eq!(hold_against(&mut master, (6_000, 7_000), None, host), None);
+    let first = hold_against(&mut master, (7_000, 18_000), line, host);
+    assert_eq!(first, Some(17_000));
+    assert_eq!(
+        hold_against(&mut master, (18_000, 19_000), None, host),
+        None
+    );
+    // the other master goes, and it is the master for longer than a minute
+    let first = hold_against(&mut master, (19_000, 90_000), line, None);
+    assert!(first.is_some_and(|first| first < 23_000), "{first:?}");
+    assert_eq!(
+        hold_against(&mut master, (90_000, 91_000), None, host),
+        None
+    );
+    let first = hold_against(&mut master, (91_000, 100_000), line, host);
+    assert_eq!(first, Some(96_000));
+}
+
+#[test]
+fn a_master_that_gives_way_with_a_good_clock_keeps_its_hold() {
+    let mut master = TimeMaster::new(PERIOD);
+    let (host, worst) = (Some(TimeQuality::HOST), Some(TimeQuality::WORST));
+    let first = hold_against(&mut master, (0, 6_000), host, worst);
+    assert_eq!(first, Some(5_000));
+    let line = Some(TimeQuality::LINE);
+    assert_eq!(hold_against(&mut master, (6_000, 7_000), host, line), None);
+    let first = hold_against(&mut master, (7_000, 13_000), host, worst);
+    assert_eq!(first, Some(12_000));
+}
+
 #[test]
 fn a_master_whose_sync_line_goes_leaves_the_bus_to_a_host() {
     let mut bus = Bus::new(vec![

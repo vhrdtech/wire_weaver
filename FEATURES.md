@@ -2766,8 +2766,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
   Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
-  takeover within `TAKEOVER`, and `SlewClock`, which doesn't jump. The tie-break is the 16-bit hash of the unique id,
-  which is all a heartbeat carries. Missing: the check of the workspace, a run on boards (CBUS-6), Ethernet and USB.
+  takeover within `TAKEOVER`, `HOLDOVER` for a clock whose source went, and `SlewClock`, which doesn't jump.
+  The tie-break is the 16-bit hash of the unique id, which is all a heartbeat carries. Missing: the check of the workspace, a run on boards (CBUS-6), Ethernet and USB.
   Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,

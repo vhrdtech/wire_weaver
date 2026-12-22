@@ -11,8 +11,8 @@
 //! - **When a standby starts:** after a silence of [SILENCE] and up to 0.32 s more, the best quality first
 //!   ([TAKEOVER]), or once its own quality was better than the master's for [HOLD]. An equal one never takes over from a
 //!   master. A clock that never had the time never sends.
-//! - **A clock that comes and goes:** a node that took over from a master and wasn't one for a minute waits twice as
-//!   long the next time, up to [HOLD_MAX].
+//! - **A clock that comes and goes:** a node that took over from a master and lost its clock within a minute waits
+//!   twice as long the next time, up to [HOLD_MAX]. After a minute as the master it is [HOLD] again.
 //! - **A source that goes:** a sync line, a host or a master that gave no point for [HOLDOVER] counts no more. The clock
 //!   runs on with the worst quality, so any clock with a source takes the bus from it.
 //! - **A master by configuration:** [Mastership].
@@ -68,7 +68,7 @@ const WAIT_PER_PLACE: u64 = 1_000;
 /// The places among standbys of one quality. Two on one place start together, and the worse one stops.
 const PLACES: u32 = 20;
 
-/// How long a node that took over from a master stays one for its next [HOLD] to be the shortest again, in µs.
+/// How long a node is the master for its next [HOLD] to be the shortest again, in µs.
 const STEADY: u64 = 60_000_000;
 
 /// The node ids whose unique ids are kept, those of CAN. A node with a higher one counts as without a heartbeat.
@@ -230,6 +230,17 @@ struct Heard {
     at: u64,
 }
 
+/// How this clock became the master.
+#[derive(Copy, Clone, Debug)]
+struct Takeover {
+    /// Raw µs when it did
+    at: u64,
+    /// Its quality then
+    quality: TimeQuality,
+    /// From a master that still sent
+    displaced: bool,
+}
+
 /// Whether this clock is the bus's time master, and its syncs. For a host by itself, for a node in [NodeTime]. Times
 /// `now` are the owner's own, from any start.
 pub struct TimeMaster {
@@ -249,8 +260,8 @@ pub struct TimeMaster {
     better_since: Option<u64>,
     /// How long it has to be, in µs
     hold: u64,
-    /// Raw µs when it took over from a master that still sent, while it is master since then
-    displaced_at: Option<u64>,
+    /// While it is the master
+    takeover: Option<Takeover>,
     /// Raw µs when a standby takes over if nothing changes, as of the last poll
     start_at: Option<u64>,
     /// The hashes of the unique ids of the nodes, by node id, 0 while not known
@@ -276,7 +287,7 @@ impl TimeMaster {
             silent_from: None,
             better_since: None,
             hold: HOLD.get() as u64,
-            displaced_at: None,
+            takeover: None,
             start_at: None,
             uids: [0; NODES],
         }
@@ -324,7 +335,7 @@ impl TimeMaster {
             {
                 return false;
             }
-            self.stop(now.raw());
+            self.stop(now.raw(), quality);
         } else if let Some(heard) = self.heard
             && heard.from != from
             && now.raw().saturating_sub(heard.at) < u64::from(SILENCE.get())
@@ -340,12 +351,16 @@ impl TimeMaster {
         true
     }
 
-    fn stop(&mut self, now: u64) {
-        if let Some(displaced_at) = self.displaced_at.take() {
-            self.hold = match now.saturating_sub(displaced_at) < STEADY {
-                true => (self.hold * 2).min(u64::from(HOLD_MAX.get())),
-                false => u64::from(HOLD.get()),
-            };
+    /// Its clock has `quality` now. One that gives way to a better clock with its own as good as before didn't flap: it
+    /// keeps its hold.
+    fn stop(&mut self, now: u64, quality: Option<TimeQuality>) {
+        if let Some(takeover) = self.takeover.take() {
+            let got_worse = quality.is_none_or(|quality| quality > takeover.quality);
+            if now.saturating_sub(takeover.at) >= STEADY {
+                self.hold = u64::from(HOLD.get());
+            } else if takeover.displaced && got_worse {
+                self.hold = (self.hold * 2).min(u64::from(HOLD_MAX.get()));
+            }
         }
         self.next_at = None;
         self.stamp_at = None;
@@ -372,7 +387,7 @@ impl TimeMaster {
         self.start_at = None;
         let (Some(own), Some(quality)) = (own, quality) else {
             if self.is_master() {
-                self.stop(now);
+                self.stop(now, None);
                 self.silent_from = Some(now);
             }
             self.better_since = None;
@@ -395,7 +410,11 @@ impl TimeMaster {
                     return None;
                 }
                 self.better_since = None;
-                self.displaced_at = self.heard.map(|_| now);
+                self.takeover = Some(Takeover {
+                    at: now,
+                    quality,
+                    displaced: self.heard.is_some(),
+                });
                 now
             }
         };

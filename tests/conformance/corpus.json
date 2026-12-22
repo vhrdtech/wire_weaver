@@ -1498,6 +1498,54 @@
       "note": "a time master's first sync: the time of the one before isn't known"
     },
     {
+      "name": "chorus.bulk.announce",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Announce": {"transfer": 3, "round": 1, "offer": {"chunk_size": 128, "size": 100000, "crc": 3421780262, "trait_gid": 500, "about": [1, 2]}}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a bulk transfer's offer (CBUS-7), answered with a report by every node it reaches"
+    },
+    {
+      "name": "chorus.bulk.chunk",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Chunk": {"transfer": 3, "index": 100, "data": [222, 173, 190, 239]}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "one chunk of a bulk transfer: its bytes start at a byte, whatever the size of its index"
+    },
+    {
+      "name": "chorus.bulk.query",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Query": {"transfer": 3, "round": 2}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the sender of a bulk transfer asks how far the nodes are"
+    },
+    {
+      "name": "chorus.bulk.report.receiving",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Report": {"transfer": 3, "round": 2, "progress": {"Receiving": {"dropped": 1, "next": 100, "window": 128, "have": [6]}}}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node misses chunk 100, has 101 and 102, and had no room for one"
+    },
+    {
+      "name": "chorus.bulk.report.failed",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Report": {"transfer": 3, "round": 2, "progress": {"Failed": "Checksum"}}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a node's verdict on a bulk transfer"
+    },
+    {
+      "name": "chorus.bulk.abort",
+      "type": "ChorusMessage",
+      "value": {"Bulk": {"Abort": {"transfer": 3}}},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the sender of a bulk transfer gives up"
+    },
+    {
       "name": "chorus.args.set_node_id",
       "type": "SetNodeIdArgs",
       "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "node": 12, "origin": "Allocated"},

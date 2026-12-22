@@ -8,6 +8,7 @@
 - `NodeConfig` gains `id_policy`; `request::set_node_id` takes an `IdOrigin` (CBUS-17).
 - `BitRateSwitch` runs a whole switch, `SwitchOutcome` replaces `SwitchStatus`; `NodeDiscovery::due` and `sleep` take the node's clock (CBUS-16).
 - `Event::TryBitRate` and `ReturnBitRate` replace `SwitchBitRate`: firmware stores only `SetBitRate`'s bit rates (CBUS-16).
+- `ChorusMessage` gains `Bulk`: an exhaustive `match` needs an arm for it (CBUS-7).
 - `ChorusMessage::At` has its time `t` as a `UnixMicros<u64>`, was a `ww_si::Second`: other bytes (EVO-106).
 
 ### Fixes
@@ -18,6 +19,7 @@
 
 ### Features
 
+- `bulk`: the messages of a transfer to many nodes, and `BulkReceiver`, a node's part, sans-IO (CBUS-7).
 - `time::NodeTime`: a node follows the bus's time master, or is it; `TimeMaster` alone for a host, `BusClock` for the firmware's clock (CBUS-5).
 - `ChorusMessage::TimeSync`, kind 11: the shared time from the bus's time master (CBUS-5).
 - A fixed node id never moves: `Event::IdConflict`, `NodeDiscovery::conflict`, `RosterEvent::Silent` and `Roster::silent` show two boards on one (CBUS-17).

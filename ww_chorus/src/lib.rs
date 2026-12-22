@@ -8,6 +8,9 @@ mod node;
 mod table;
 mod wire;
 
+use bulk::BulkMessage;
+#[cfg(feature = "std")]
+use bulk::BulkMessageOwned;
 pub use node::{
     Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,
     SYNCS_DEFAULT, connection, requester, translate,
@@ -23,6 +26,7 @@ use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
+pub mod bulk;
 pub mod discovery;
 pub mod time;
 
@@ -35,6 +39,14 @@ pub mod units {
     ww_si::unit! {
         /// A sync point of a bus API, numbered in declaration order: `Index<SyncPoint, UNib32>`.
         pub struct SyncPoint = "sync point" (long "sync point"), base;
+    }
+    ww_si::unit! {
+        /// A bulk transfer of one sender: `Seq<Transfer, u8>` numbers them.
+        pub struct Transfer = "transfer" (long "transfer"), base;
+    }
+    ww_si::unit! {
+        /// A question of a sender of a bulk transfer to the nodes: `Seq<Round, u8>` numbers them.
+        pub struct Round = "round" (long "round"), base;
     }
 }
 
@@ -151,6 +163,8 @@ pub enum ChorusMessage<'i> {
     /// The bus's shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame
     /// with its kind.
     TimeSync(TimeSync) = 11,
+    /// A message of a bulk transfer: the same bytes for many nodes in chunks, and the nodes' reports ([bulk]).
+    Bulk(BulkMessage<'i>) = 12,
     /// A message kind this build doesn't know, with its discriminant: one from a newer version. Nothing after the
     /// discriminant is read, so its `seq` is unknown too: a node ignores it.
     #[future_version]
@@ -221,7 +235,8 @@ pub enum ChorusError<'i> {
 }
 
 impl ChorusMessage<'_> {
-    /// The request id of a request or a reply; `None` for a publication, a heartbeat and an unknown kind.
+    /// The request id of a request or a reply; `None` for a publication, a heartbeat, a bulk transfer and an
+    /// unknown kind.
     pub fn seq(&self) -> Option<UNib32> {
         match self {
             ChorusMessage::Call { seq, .. }
@@ -236,6 +251,7 @@ impl ChorusMessage<'_> {
             | ChorusMessage::PublishPath { .. }
             | ChorusMessage::Heartbeat(_)
             | ChorusMessage::TimeSync(_)
+            | ChorusMessage::Bulk(_)
             | ChorusMessage::Unknown(_) => None,
         }
     }

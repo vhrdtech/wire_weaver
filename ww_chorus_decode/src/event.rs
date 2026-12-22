@@ -224,6 +224,8 @@ pub enum Action {
     Heartbeat,
     /// Tells the bus's shared time.
     TimeSync,
+    /// Is part of a bulk transfer.
+    Bulk,
     /// Can't be read.
     Unreadable,
 }
@@ -258,6 +260,7 @@ impl fmt::Display for Message {
             Action::Refuse => write!(f, "refuse {subject}: {detail}")?,
             Action::Heartbeat => write!(f, "heartbeat: {detail}")?,
             Action::TimeSync => write!(f, "time sync: {detail}")?,
+            Action::Bulk => write!(f, "bulk {detail}")?,
             Action::Unreadable => write!(f, "unreadable: {detail}")?,
         }
         if let Some(seq) = self.seq {

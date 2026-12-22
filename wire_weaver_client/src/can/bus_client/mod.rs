@@ -1,7 +1,7 @@
 //! The host's client of a bus API over Chorus (CBUS-4): one request to every node with a role, to a group or to one
 //! node, and an answer from each.
 //!
-//! A [BusClient] sends on a [CanBus](super::CanBus) whose nodes a [BusDiscovery] follows. Its requests are made by the
+//! A [BusClient] sends on a [CanBus] whose nodes a [BusDiscovery] follows. Its requests are made by the
 //! client that `ww_codegen!(.., client = "bus_client")` generates for a `#[chorus_bus]` root, or by hand with a
 //! [BusScope]. [BusRequest::collect] sends one and returns [Collected]: a [NodeResult] for each node.
 //!

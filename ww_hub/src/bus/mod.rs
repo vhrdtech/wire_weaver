@@ -216,11 +216,11 @@ pub(crate) async fn attach(
 }
 
 async fn open_and_join(hub: &Arc<Hub>, asker: Asker, name: &str) -> Result<Joined, BusErrorOwned> {
-    // spirit-level: allow(lock-held-across) held until the bus is among the open ones, so one program opens it; opening an interface ends
     let _opening = hub.buses.opening.lock().await;
     if let Some(joined) = hub.buses.join(name, asker)? {
         return Ok(joined);
     }
+    // spirit-level: allow(lock-held-across) held until the bus is among the open ones, so one program opens it; opening an interface ends
     let bus = Bus::open(name)
         .await
         .map_err(|why| BusErrorOwned::Open { why })?;
@@ -325,12 +325,12 @@ impl Attachment {
         let sent = match outgoing::sync_point(&chorus) {
             None => self.port.send(destination.0, priority, message).await,
             Some(point) => {
-                // spirit-level: allow(lock-held-across) held until the sync has its place on the bus, so the numbers of a sync point leave in order; the bus takes a message or closes
                 let mut syncs = self.bus.syncs.lock().await;
                 let numbered =
                     outgoing::numbered(&chorus, point, &syncs, message.len()).map_err(bad)?;
                 // counted before: a request dropped while it waits may be sent still
                 syncs.sent(point);
+                // spirit-level: allow(lock-held-across) held until the sync has its place on the bus, so the numbers of a sync point leave in order; the bus takes a message or closes
                 let sent = self.port.send(destination.0, priority, &numbered).await;
                 if sent.is_err() {
                     syncs.not_sent(point);

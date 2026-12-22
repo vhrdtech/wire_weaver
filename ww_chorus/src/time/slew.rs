@@ -100,7 +100,9 @@ impl SlewClock {
     pub fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
         let (_, line) = self.line?;
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
-        let slewed = mul_ppb(passed.max(0), SLEW.get()).unsigned_abs();
+        let slewed = mul_ppb(Micros::new(passed.max(0)), SLEW)
+            .get()
+            .unsigned_abs();
         let left = self.off.unsigned_abs().saturating_sub(slewed) as i64;
         let off = left * self.off.signum();
         let shared = self.line_at(local)?.raw();
@@ -111,7 +113,7 @@ impl SlewClock {
     pub fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
         let (_, line) = self.line?;
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
-        let ahead = mul_ppb(passed, line.rate.get());
+        let ahead = mul_ppb(Micros::new(passed), line.rate).get();
         let shared = line.shared.raw();
         Some(UnixMicros::from_raw(
             shared.wrapping_add_signed(passed + ahead),
@@ -141,10 +143,10 @@ impl BusClock for &Cell<SlewClock> {
     }
 }
 
-/// `us` times `ppb`, rounded to the nearest µs.
-const fn mul_ppb(us: i64, ppb: i32) -> i64 {
-    let ppb = ppb as i64;
-    us / PPB * ppb + (us % PPB * ppb + PPB / 2).div_euclid(PPB)
+/// How far a clock off by `rate` gets in `span`, rounded to the nearest µs.
+fn mul_ppb(span: Micros<i64>, rate: Ppb<i32>) -> Micros<i64> {
+    let (span, rate) = (span.get(), i64::from(rate.get()));
+    Micros::new(span / PPB * rate + (span % PPB * rate + PPB / 2).div_euclid(PPB))
 }
 
 #[cfg(test)]

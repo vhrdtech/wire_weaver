@@ -220,6 +220,7 @@ async fn ports_and_discovery_events_end_when_the_bus_closes() {
     let (host, discovery) = host_discovery("discovery closed bus", &bus);
     let mut port = host.chorus();
     let mut events = discovery.events();
+    assert_eq!(host.closed(), None);
     host.close().await.unwrap();
 
     let second = Duration::from_secs(1);
@@ -234,6 +235,7 @@ async fn ports_and_discovery_events_end_when_the_bus_closes() {
     assert_eq!(discovery.events().recv().await, Err(RecvError::Closed));
     assert!(host.chorus().recv().await.is_err());
     assert!(discovery.stop_reason().contains("closed by the host"));
+    assert_eq!(host.closed().as_deref(), Some("closed by the host"));
 }
 
 #[tokio::test(start_paused = true)]

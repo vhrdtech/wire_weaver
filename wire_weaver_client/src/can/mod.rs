@@ -718,6 +718,12 @@ impl CanBus {
         self.shared.control.close().await
     }
 
+    /// Why the bus is closed, `None` while it works: its interface failed, or [Self::close] ran.
+    pub fn closed(&self) -> Option<String> {
+        let reason = self.shared.routes.closed.lock().expect("not poisoned");
+        reason.clone()
+    }
+
     /// What the bus dropped so far, frames the controller lost included.
     pub fn stats(&self) -> CanStats {
         *self.shared.routes.stats.lock().expect("not poisoned")

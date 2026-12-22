@@ -11,7 +11,6 @@ use tracing::debug;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_chorus::ww_chorus_api::NodeId;
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;

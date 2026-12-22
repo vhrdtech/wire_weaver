@@ -42,6 +42,9 @@ pub struct BusScope {
     pub(super) target: BusTarget,
     pub(super) role: CompactVersion,
     pub(super) members: Option<u8>,
+    /// Where the items are in the trait.
+    base: Arc<[u32]>,
+    since: Option<WireVersion>,
 }
 
 impl BusScope {
@@ -53,7 +56,28 @@ impl BusScope {
             target,
             role,
             members: None,
+            base: Arc::from([]),
+            since: None,
         }
+    }
+
+    /// The requests of the level at `path` of this one: paths start there.
+    pub fn level(&self, path: &[u32]) -> Self {
+        BusScope {
+            base: self.join(path),
+            ..self.clone()
+        }
+    }
+
+    /// The items are in the bus API since this wire version, see [BusRequest::since]. A later one set before stays: an
+    /// item isn't older than the level it is in.
+    pub fn since(mut self, since: WireVersion) -> Self {
+        self.since = Some(later(self.since, since));
+        self
+    }
+
+    fn join(&self, path: &[u32]) -> Arc<[u32]> {
+        self.base.iter().chain(path).copied().collect()
     }
 
     /// The group has this many members: a [BusProperty::write_each] with more values is an error.
@@ -66,7 +90,7 @@ impl BusScope {
     /// a `Result`, [CallError](crate::CallError) for one with it; `resource` names the method in errors.
     pub fn call<T, E>(
         &self,
-        path: impl Into<Arc<[u32]>>,
+        path: &[u32],
         args: Result<Vec<u8>, Error>,
         resource: &'static str,
     ) -> BusRequest<T, E>
@@ -74,7 +98,7 @@ impl BusScope {
         T: DeserializeShrinkWrapOwned + Send + 'static,
         E: DecodeReply<T> + Send + 'static,
     {
-        let (role, path) = (self.role, path.into());
+        let (role, path) = (self.role, self.join(path));
         let session: SessionCall<T, E> = {
             let path = path.clone();
             Box::new(move |node, terms, args| {
@@ -108,11 +132,18 @@ impl BusScope {
     /// The property at `path` of the trait, `resource` its name in errors.
     pub fn property<T, A, E>(
         &self,
-        path: impl Into<Arc<[u32]>>,
+        path: &[u32],
         resource: &'static str,
     ) -> BusProperty<T, A, E> {
-        BusProperty::new(self.clone(), path.into(), resource)
+        BusProperty::new(self.clone(), self.join(path), resource)
     }
+}
+
+/// The one of two revisions of a bus API that has both items.
+fn later(before: Option<WireVersion>, since: WireVersion) -> WireVersion {
+    before
+        .filter(|before| before.revision > since.revision)
+        .unwrap_or(since)
 }
 
 /// What a request does with its item.
@@ -173,7 +204,9 @@ impl<T, E> BusRequest<T, E> {
         how: How<T, E>,
     ) -> Self {
         let (client, roles) = (scope.client.clone(), vec![scope.role.gid]);
-        Self::with_roles(client, scope.target, roles, payload, how)
+        let mut request = Self::with_roles(client, scope.target, roles, payload, how);
+        request.terms.since = scope.since;
+        request
     }
 
     fn with_roles(
@@ -200,9 +233,10 @@ impl<T, E> BusRequest<T, E> {
     }
 
     /// The item is in the bus API since this wire version: a node built for an older one is
-    /// [NodeResult::Incompatible]. Generated clients set it from the item's `#[since]`.
+    /// [NodeResult::Incompatible]. Generated clients set it from the item's `#[since]`. The later one stays when the
+    /// level the item is in has its own.
     pub fn since(mut self, since: WireVersion) -> Self {
-        self.terms.since = Some(since);
+        self.terms.since = Some(later(self.terms.since, since));
         self
     }
 

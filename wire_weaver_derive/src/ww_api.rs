@@ -259,9 +259,10 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             "std_client" => ClientModel::StdFullClient,
             "trait_client" => ClientModel::StdTraitClient,
             "sub_level" => ClientModel::StdSubLevelClient,
+            "bus_client" => ClientModel::StdBusClient,
             _ => {
                 return Err(format!(
-                    "client must be std_client, trait_client, sub_level or raw, got: '{}'",
+                    "client must be std_client, trait_client, sub_level, bus_client or raw, got: '{}'",
                     args.ext.client
                 ));
             }
@@ -277,6 +278,11 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
         );
         codegen_ts.append_all(ts);
         if !args.ext.impl_local_trait.is_empty() {
+            if model == ClientModel::StdBusClient {
+                return Err(
+                    "impl_local_trait: a call of a local trait has one answer, a bus client gets one per node".into(),
+                );
+            }
             let trait_path = syn::parse_str::<syn::Path>(&args.ext.impl_local_trait)
                 .map_err(|e| format!("impl_local_trait must be a trait path: {e}"))?;
             codegen_ts.append_all(gen_local_trait_client_impl(

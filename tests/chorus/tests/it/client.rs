@@ -6,13 +6,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chorus::{joint_board::JointBoard, torso::Torso};
-use chorus_bus_api::{Angle, JOINT_COMPACT_GID, JointTorque, ROBOT_WIRE_VERSION};
+use chorus_bus_api::{Angle, JOINT_COMPACT_GID, JointTorque};
 use tokio::task::{JoinHandle, LocalSet};
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::can::bus_client::{
-    BusClient, BusClientConfig, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned,
-    Collected, NodeResult, ReadOnly, ReadWrite, SessionNode,
+    BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected, NodeResult,
+    ReadOnly, ReadWrite, SessionNode,
 };
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SharedClock};
 use wire_weaver_client::can::{CanBus, CanBusConfig};
@@ -27,7 +27,10 @@ use ww_version::{CompactVersion, WireVersion};
 use crate::bus::{
     Client, EPOCH, HostInterface, Identity, Switches, micros, node_id, serve, serve_discovering,
 };
+use crate::robot::{self, Joint, RobotBus, Spine};
 
+/// The trait of the role that the leg's nodes serve.
+const JOINT: CompactVersion = JOINT_COMPACT_GID.expect("in the ww_global ledger");
 const LEG: GroupId = GroupId(1);
 /// The nodes of the leg, by rank.
 const JOINTS: [u32; 3] = [4, 5, 6];
@@ -50,7 +53,7 @@ static MEMBERS: [Membership; 3] = [member(0), member(1), member(2)];
 struct Leg {
     bus: Bus,
     can: CanBus,
-    client: BusClient,
+    robot: RobotBus,
     joints: Vec<JoinHandle<()>>,
 }
 
@@ -84,7 +87,7 @@ impl Leg {
             change(rank, &mut identity);
             let join = move |node: &mut Node<8, 4, 64, 2>| {
                 node.join(JointBoard::CHORUS_LEG.at(LEG.0), rank).unwrap();
-                node.join_role(JOINT_COMPACT_GID.gid, rank).unwrap();
+                node.join_role(JOINT.gid, rank).unwrap();
             };
             let mut board = JointBoard::new();
             board.angle = Angle::new(i16::from(rank) + 10);
@@ -99,7 +102,7 @@ impl Leg {
         });
         Leg {
             joints: joints.collect(),
-            client: BusClient::new(discovery, BusClientConfig::new(ROBOT_WIRE_VERSION)),
+            robot: RobotBus::new(discovery, RobotBus::config()),
             bus,
             can,
         }
@@ -126,29 +129,31 @@ impl Leg {
     /// Until `count` boards have their ids and told their infos.
     async fn ready(&self, count: usize) {
         let wait = Duration::from_secs(8);
-        assert!(self.client.wait_nodes(count, wait).await, "{count} nodes");
+        assert!(self.robot.client().wait_nodes(count, wait).await, "{count} nodes");
     }
 
-    fn scope(&self, target: BusTarget) -> BusScope {
-        BusScope::new(&self.client, target, JOINT_COMPACT_GID).members(3)
+    fn joints(&self, target: BusTarget) -> Joint {
+        match target {
+            BusTarget::All => self.robot.all().joint(),
+            BusTarget::Group(_) => self.robot.group(robot::Leg::FRONT_RIGHT),
+            BusTarget::Node(node) => self.robot.node(node).joint(),
+        }
     }
 
     fn freeze(&self, target: BusTarget) -> BusRequest<(), Error> {
-        self.scope(target).call([2u32], Ok(vec![]), "joint.freeze")
+        self.joints(target).freeze()
     }
 
     fn angle(&self, target: BusTarget) -> BusProperty<Angle, ReadOnly> {
-        self.scope(target).property([1u32], "joint.angle")
+        self.joints(target).angle()
     }
 
     fn torque(&self, target: BusTarget) -> BusProperty<JointTorque, ReadWrite> {
-        self.scope(target).property([0u32], "joint.torque")
+        self.joints(target).torque()
     }
 
     fn step(&self) -> BusRequest<(), Error> {
-        const STAGED: &[(CompactVersion, &[u32])] =
-            &[(JOINT_COMPACT_GID, &[0]), (JOINT_COMPACT_GID, &[3, 0])];
-        self.client.sync(0, "step", STAGED)
+        self.robot.sync().step()
     }
 }
 
@@ -413,11 +418,11 @@ async fn a_node_without_chorus_answers_over_its_session() {
             .expect("connect");
             let last = node(SESSION.into());
             let session = SessionNode::new(last, session.cmd.clone())
-                .ranked_role(JOINT_COMPACT_GID.gid, Rank::new(3));
-            let config = BusClientConfig::new(ROBOT_WIRE_VERSION).session(session);
+                .ranked_role(JOINT.gid, Rank::new(3));
+            let config = RobotBus::config().session(session);
             let discovery = Arc::new(BusDiscovery::start(&leg.can, DiscoveryConfig::new()));
             let leg = Leg {
-                client: BusClient::new(discovery, config),
+                robot: RobotBus::new(discovery, config),
                 ..leg
             };
             leg.ready(3).await;
@@ -431,8 +436,9 @@ async fn a_node_without_chorus_answers_over_its_session() {
             );
             assert!(leg.freeze(all).collect().await.unwrap().is_all_ok());
 
-            let scope = BusScope::new(&leg.client, all, JOINT_COMPACT_GID);
-            let torque: BusProperty<JointTorque> = scope.property([0u32], "joint.torque");
+            // as a program without the generated client does
+            let scope = BusScope::new(leg.robot.client(), all, JOINT);
+            let torque: BusProperty<JointTorque> = scope.property(&[0], "joint.torque");
             let written = torque.write_each([1, 2, 3, 4].map(JointTorque::new));
             assert!(written.collect().await.unwrap().is_all_ok());
             let stepped = leg.step().collect().await.unwrap();
@@ -459,8 +465,35 @@ async fn waiting_for_nodes_that_are_not_there_ends() {
             leg.ready(3).await;
             let start = Instant::now();
             let wait = Duration::from_secs(1);
-            assert!(!leg.client.wait_nodes(4, wait).await);
+            assert!(!leg.robot.client().wait_nodes(4, wait).await);
             assert!(start.elapsed() >= wait);
         })
         .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_level_in_a_role_is_reached_through_it() {
+    LocalSet::new()
+        .run_until(async {
+            let leg = Leg::new("client level", |_, _| {});
+            leg.ready(3).await;
+            let limits = leg.robot.role::<Joint>().limits();
+            let highest = JOINTS.map(|node| (node, JointTorque::new(i16::MAX)));
+            assert_eq!(values(&limits.max().collect().await.unwrap()), highest);
+            let written = limits.max().write(JointTorque::new(500)).collect().await;
+            assert!(written.unwrap().is_all_ok());
+            assert!(leg.step().collect().await.unwrap().is_all_ok());
+            let lower = JOINTS.map(|node| (node, JointTorque::new(500)));
+            assert_eq!(values(&limits.max().collect().await.unwrap()), lower);
+        })
+        .await;
+}
+
+#[test]
+fn groups_are_numbered_as_the_nodes_number_them() {
+    let ids = robot::Leg::ALL.map(|leg| (leg.index(), leg.id()));
+    let table = JointBoard::CHORUS_LEG;
+    assert_eq!(ids, [0, 1, 2, 3].map(|index| (index, table.at(index))));
+    assert_eq!(robot::Leg::new(4), None);
+    assert_eq!(Spine.id(), JointBoard::CHORUS_SPINE.at(0));
 }

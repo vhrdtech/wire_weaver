@@ -28,7 +28,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
 use ww_chorus::SyncSeq;
-use ww_chorus::ww_chorus_api::{BusBitRates, GroupId, NodeId};
+use ww_chorus::ww_chorus_api::BusBitRates;
 use ww_client_server::ResourceIndex;
 use ww_link::can::{FIRST_GROUP, LAST_GROUP};
 use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
@@ -37,8 +37,10 @@ pub use budget::BusBudget;
 pub use collected::{Collected, NodeAnswer, NodeResult};
 pub use property::{BusProperty, ReadOnly, ReadWrite, Readable, Writable, WriteOnly};
 pub use request::{BusRequest, BusScope};
+pub use role::{BusGroup, BusRole};
 pub use session::SessionNode;
 pub use ww_chorus::ChorusErrorOwned;
+pub use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
 
 use super::discovery::BusDiscovery;
 use super::{ALL, BitRate, FIRST_NODE, LAST_NODE};
@@ -50,6 +52,7 @@ mod collected;
 mod members;
 mod property;
 mod request;
+mod role;
 mod session;
 
 /// Request ids of bus clients: discovery numbers its requests from 1 to 0x3fff with the same node id. As many as these

@@ -2,6 +2,7 @@
 //! * Client's index chain contains all indices up to last level (resource IDs + array index if used)
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::args_structs;
+use crate::codegen::client::bus as client_bus;
 use crate::codegen::client::observe as client_observe;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare, track_files};
@@ -104,6 +105,10 @@ pub enum ClientModel {
     /// line's client sets when it reaches the trait (`shared_sub_levels`). One type for every line that has the
     /// trait with the same signature; no global paths, the device is unchanged.
     StdSubLevelClient,
+    /// A client of a `#[chorus_bus]` root (CBUS-4), `client = "bus_client"`: the struct named by `client_struct_path`
+    /// (a plain identifier) is generated too, over `wire_weaver_client::can::bus_client::BusClient`, with a type per
+    /// role and group. A request goes to many nodes and each answers.
+    StdBusClient,
 }
 
 impl ClientModel {
@@ -113,6 +118,7 @@ impl ClientModel {
             ClientModel::StdFullClient => false,
             ClientModel::StdTraitClient => false,
             ClientModel::StdSubLevelClient => false,
+            ClientModel::StdBusClient => false,
         }
     }
 }
@@ -137,6 +143,12 @@ pub fn gen_client(
 ) -> TokenStream {
     let config: GenClientConfigRaw = config.into();
     let api_bundle = &CodegenBundle::new(api_bundle, &config.crate_paths);
+    if config.model == ClientModel::StdBusClient {
+        return client_bus::bus_client(api_bundle, &config).unwrap_or_else(|e| {
+            let msg = format!("client = \"bus_client\": {e:#}");
+            quote! { compile_error!(#msg); }
+        });
+    }
     let additional_use = if matches!(
         config.model,
         ClientModel::StdFullClient | ClientModel::StdTraitClient | ClientModel::StdSubLevelClient
@@ -960,18 +972,7 @@ fn handle_method(
     resource: &str,
 ) -> TokenStream {
     let (args_ser, args_list, _args_names) = ser_args(api_bundle, ident, args, model.no_alloc());
-    // a method returning Result<T, E> gives Result<T, CallError<E>> instead of Result<Result<T, E>, Error>
-    let output_ty = match return_type {
-        Some(return_type) => match return_type.get_in_line(api_bundle).unwrap() {
-            TypeOwned::Result { ok_ty, err_ty } => {
-                let ok_ty = ty_def(api_bundle, ok_ty, true, TyPos::Arg).unwrap();
-                let err_ty = ty_def(api_bundle, err_ty, true, TyPos::Arg).unwrap();
-                quote! { #ok_ty, wire_weaver_client::CallError<#err_ty> }
-            }
-            _ => ty_def(api_bundle, return_type, true, TyPos::Arg).unwrap(),
-        },
-        None => quote! { () },
-    };
+    let output_ty = call_output_ty(api_bundle, return_type.as_ref());
 
     let path_kind = path_kind(path_mode, gid_paths);
     let mut docs = docs.to_vec();
@@ -990,6 +991,25 @@ fn handle_method(
             let path_kind = #path_kind;
             self.cmd.prepare_call(path_kind, args_bytes, #resource) #with_error_list
         }
+    }
+}
+
+/// The generic arguments of a prepared call: the type a method returns, and the error of one that returns
+/// `Result<T, E>`, which gives `Result<T, CallError<E>>` instead of `Result<Result<T, E>, Error>`.
+pub(crate) fn call_output_ty(
+    api_bundle: &CodegenBundle,
+    return_type: Option<&TypeOwned>,
+) -> TokenStream {
+    let Some(return_type) = return_type else {
+        return quote! { () };
+    };
+    match return_type.get_in_line(api_bundle).unwrap() {
+        TypeOwned::Result { ok_ty, err_ty } => {
+            let ok_ty = ty_def(api_bundle, ok_ty, true, TyPos::Arg).unwrap();
+            let err_ty = ty_def(api_bundle, err_ty, true, TyPos::Arg).unwrap();
+            quote! { #ok_ty, wire_weaver_client::CallError<#err_ty> }
+        }
+        _ => ty_def(api_bundle, return_type, true, TyPos::Arg).unwrap(),
     }
 }
 
@@ -1027,7 +1047,7 @@ fn with_error_list_call(
 
 /// `# Errors` section of a method's, stream function's or property write's docs from its `#[errors(..)]` list
 /// (API-32), each entry with its variant's doc line.
-fn error_list_doc(
+pub(crate) fn error_list_doc(
     errors: &[ErrorVariantOwned],
     err_ty: Option<&TypeOwned>,
     api_bundle: &CodegenBundle,
@@ -1505,7 +1525,7 @@ fn handle_stream(
     }
 }
 
-fn ser_args(
+pub(crate) fn ser_args(
     api_bundle: &CodegenBundle,
     method_ident: &Ident,
     args: &[ArgumentOwned],

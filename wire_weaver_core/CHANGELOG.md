@@ -19,6 +19,7 @@
 
 ### Features
 
+- `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).
 - Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).
 - `chorus = bus_api::Bus` generates the table of the bus roles a server has (CBUS-3).
 - `sync!` refuses a property that is not `#[staged]` (CBUS-3).

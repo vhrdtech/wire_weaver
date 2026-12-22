@@ -37,7 +37,6 @@ pub struct BusProperty<T, A = ReadWrite, E = Error> {
     scope: BusScope,
     path: Arc<[u32]>,
     resource: &'static str,
-    since: Option<WireVersion>,
     _types: PhantomData<fn() -> (T, A, E)>,
 }
 
@@ -47,25 +46,25 @@ impl<T, A, E> BusProperty<T, A, E> {
             scope,
             path,
             resource,
-            since: None,
             _types: PhantomData,
         }
     }
 
     /// The property is in the bus API since this wire version, see [BusRequest::since].
     pub fn since(mut self, since: WireVersion) -> Self {
-        self.since = Some(since);
+        self.scope = self.scope.since(since);
         self
     }
 
-    fn request<R, F>(self, op: Op, data: Result<Vec<u8>, Error>, how: How<R, F>) -> BusRequest<R, F> {
+    fn request<R, F>(
+        self,
+        op: Op,
+        data: Result<Vec<u8>, Error>,
+        how: How<R, F>,
+    ) -> BusRequest<R, F> {
         let path = self.path;
         let payload = data.map(|data| Payload::Item { op, path, data });
-        let request = BusRequest::new(&self.scope, payload, how);
-        match self.since {
-            Some(since) => request.since(since),
-            None => request,
-        }
+        BusRequest::new(&self.scope, payload, how)
     }
 }
 

@@ -1,12 +1,12 @@
 use crate::device::Selection;
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::untrusted::{Untrusted, escape};
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use clap::{Args, FromArgMatches};
 use std::time::Duration;
 use tracing::level_filters::LevelFilter;
 use wire_weaver_client::DeviceInfo;
-use wire_weaver_client::can::CanNodeId;
+use wire_weaver_client::can::{AdapterList, AdapterRate, AdapterState, CanAdapter, CanNodeId};
 use wire_weaver_client::device_list::{DeviceList, DeviceState, ListedDevice, Reach};
 use wire_weaver_client::holders::Holder;
 
@@ -49,6 +49,10 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
             "`ww list` finds USB devices and debug probes; --websocket {url} names one device already"
         );
     }
+    if let Some(("", None)) = selection.can_bus() {
+        list_can_buses(args.plain, &wire_weaver_client::can::list_adapters().await);
+        return Ok(());
+    }
     if let Some((bus, node)) = selection.can_bus() {
         return list_can(&args, bus, node).await;
     }
@@ -89,13 +93,103 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     Ok(())
 }
 
+/// The CAN buses of this PC (`ww list --can`), each with the name that opens it; what the names mean goes to stderr.
+fn list_can_buses(plain: bool, list: &AdapterList) {
+    for failed in &list.failed {
+        eprintln!("warning: not listed, {}", escape(failed));
+    }
+    if list.adapters.is_empty() {
+        eprintln!(
+            "No CAN buses found: plug in a USB CAN adapter or a board serving ww_can_bus, or set up a SocketCAN \
+             interface"
+        );
+        return;
+    }
+    let rows = bus_rows(list);
+    if plain {
+        for [bus, short, state, rate, product, label] in rows {
+            println!(
+                "{bus} short={short} state=\"{state}\" bit_rate={rate} product=\"{product}\" label=\"{label}\""
+            );
+        }
+    } else {
+        let header = ["BUS", "SHORT", "STATE", "BIT RATE", "PRODUCT", "LABEL"];
+        crate::cmd::hub::print_table(&header, rows.into_iter().map(Vec::from).collect());
+    }
+    for line in bus_notes(list) {
+        eprintln!("{line}");
+    }
+}
+
+/// One row per CAN bus: name, shorter name, state, bit rate, product, label.
+fn bus_rows(list: &AdapterList) -> Vec<[String; 6]> {
+    let or_dash = |text: &str| match text {
+        "" => "-".to_owned(),
+        text => escape(text).into_owned(),
+    };
+    let row = |a: &CanAdapter| {
+        let rate = match a.rate {
+            AdapterRate::InName => "in the name".to_owned(),
+            AdapterRate::OfInterface(_) => a.rate.text().unwrap_or_else(|| "-".to_owned()),
+        };
+        let short = a.short.as_deref().map(|short| a.typed(short));
+        [
+            escape(&a.typed(&a.name)).into_owned(),
+            or_dash(&short.unwrap_or_default()),
+            escape(a.state.text()).into_owned(),
+            rate,
+            or_dash(&a.product),
+            escape(&a.label).into_owned(),
+        ]
+    };
+    list.adapters.iter().map(row).collect()
+}
+
+/// What to know to type a name of `list`, with a command that works as it is.
+fn bus_notes(list: &AdapterList) -> Vec<String> {
+    let usable = || {
+        let opens = |a: &&CanAdapter| matches!(a.state, AdapterState::Opens(_));
+        list.adapters.iter().filter(opens)
+    };
+    let mut notes = vec![];
+    if list.adapters.iter().any(|a| a.rate == AdapterRate::InName) {
+        notes.push(AdapterList::RATE_HELP.to_owned());
+    }
+    if usable().any(|a| a.more_channels) {
+        notes.push("#1 before the @ is the second channel of an adapter that has one".to_owned());
+    }
+    if let Some(a) = usable().next() {
+        notes.push(format!(
+            "The nodes of a bus: ww list --can {}",
+            shell_word(&a.example())
+        ));
+    }
+    notes
+}
+
+/// `word` as a shell takes it: quoted when it has more than plain characters, so a label with a space works too.
+fn shell_word(word: &str) -> String {
+    let word = escape(word);
+    let plain = |c: char| c.is_alphanumeric() || "_-:@./".contains(c);
+    if word.chars().all(plain) {
+        word.into_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
 /// The nodes of the CAN bus `bus` (only `node` when given), heard for `--listen-ms`; with `--roll-call` their node
 /// info too. Sends nothing without `--roll-call`.
 async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result<()> {
-    use wire_weaver_client::can::{CanBus, discovery};
-    let opened = CanBus::open_named(bus)
-        .await
-        .with_context(|| format!("opening the CAN bus {bus}"))?;
+    use wire_weaver_client::can::{CanBus, UnknownBus, discovery};
+    let opened = CanBus::open_named(bus).await.map_err(|e| {
+        // it names the bus and lists the others
+        if e.is::<UnknownBus>() {
+            e
+        } else {
+            e.context(format!("opening the CAN bus {}", escape(bus)))
+        }
+    })?;
     let window = Duration::from_millis(args.listen_ms);
     let heard = discovery::listen(&opened, window, args.roll_call).await;
     for (id, [a, b]) in &heard.conflicts {
@@ -376,6 +470,49 @@ mod tests {
         }
     }
 
+    fn buses() -> AdapterList {
+        let opens = |text: &str| AdapterState::Opens(text.into());
+        let rates = wire_weaver_client::can::BusBitRates {
+            nominal: wire_weaver_client::can::BitRate::new(500_000),
+            data: None,
+        };
+        AdapterList::from_iter([
+            CanAdapter::new("ww_can:0B135A01", AdapterRate::InName, opens("free"))
+                .short(Some("ww_can".into()))
+                .product("Bridge\x1b[2J")
+                .label("left")
+                .with_more_channels(),
+            CanAdapter::new("can0", AdapterRate::OfInterface(Some(rates)), opens("up")),
+        ])
+    }
+
+    #[test]
+    fn a_can_bus_row_has_the_name_to_type() {
+        let rows = bus_rows(&buses());
+        let expected = [
+            "ww_can:0B135A01@RATE",
+            "ww_can@RATE",
+            "free",
+            "in the name",
+            "Bridge\\u{1b}[2J",
+            "left",
+        ];
+        assert_eq!(rows[0], expected);
+        assert_eq!(rows[1][..4], ["can0", "-", "up", "500k"]);
+    }
+
+    #[test]
+    fn the_notes_end_in_a_command_that_works() {
+        let notes = bus_notes(&buses());
+        assert_eq!(notes.len(), 3, "{notes:?}");
+        assert_eq!(
+            notes.last().map(String::as_str),
+            Some("The nodes of a bus: ww list --can ww_can@1M")
+        );
+        assert_eq!(shell_word("ww_can:it's@1M"), r"'ww_can:it'\''s@1M'");
+        assert_eq!(bus_notes(&AdapterList::default()), Vec::<String>::new());
+    }
+
     /// A device whose product string carries a terminal title-change escape (TOOL-19): the table row comes out
     /// with the ESC and BEL bytes escaped, keeping the rest of the text readable.
     #[test]
@@ -472,12 +609,14 @@ fn command() -> clap::Command {
         .about("List connected devices implementing a WireWeaver API, without opening them")
         .long_about(
             "List connected devices implementing a WireWeaver API, without opening them\n\nOnly devices matching the \
-             device selection (flags, env variables and ww.toml) are shown.\n\nWith --can BUS, the nodes of a CAN bus: \
+             device selection (flags, env variables and ww.toml) are shown.\n\nWith --can alone, the CAN buses this PC can \
+             open (USB adapters, boards serving ww_can_bus, SocketCAN interfaces), each with the name to type; none is \
+             opened.\n\nWith --can BUS, the nodes of a CAN bus: \
              ww opens the bus and only listens to the heartbeat each node sends once a second (node id, state, \
              uptime, a hash of its API and of its unique id), sending no frame (its controller acknowledges frames, as \
              every controller on the bus does). --roll-call then sends one node info \
              read to every node, which each answers with its API hash, unique id and firmware version: product and \
-             serial come from those. Examples:\n\n  ww list\n  ww list --can ww_can@1M\n  ww list --can can0 \
+             serial come from those. Examples:\n\n  ww list\n  ww list --can\n  ww list --can ww_can@1M\n  ww list --can can0 \
              --roll-call\n  ww list --probes",
         )
 }

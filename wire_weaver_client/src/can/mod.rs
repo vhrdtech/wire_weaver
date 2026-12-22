@@ -26,6 +26,9 @@
 //! | a prefix registered with a [CanOpener] | what that crate opens: `ww_can@500k` a board serving `ww_can_bus` (ww_stdlib's `ww_can_bridge`) | `can` |
 //! | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | a gs_usb adapter (`gs_usb::GsUsbConfig`): `gs_usb@500k`, `gs_usb:0035003A#1@1M/5M` (CAN FD) | `gs_usb` |
 //! | any other, `can0`, `vcan0` | the SocketCAN interface of that name on Linux, set up and up | `socketcan` |
+//!
+//! [list_adapters] finds the buses this PC can open, with the name of each; a name that opens none is an
+//! [UnknownBus], which lists them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
@@ -45,6 +48,10 @@ use ww_link::can::{
 };
 use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
+pub use adapters::{
+    AdapterList, AdapterRate, AdapterState, CanAdapter, ListFn, ListFuture, UnknownBus,
+    list_adapters, list_adapters_blocking,
+};
 pub use in_flight::InFlight;
 pub use name::{AdapterName, ParseNameError};
 pub use rx_queue::RxQueue;
@@ -53,6 +60,7 @@ pub use ww_link::can::{
     ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, FIRST_NODE, LAST_NODE, SourceId,
 };
 
+mod adapters;
 pub mod discovery;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
@@ -554,7 +562,7 @@ impl CanBus {
     ///
     /// # Errors
     ///
-    /// The interface can't be opened.
+    /// The interface can't be opened, or `name` names none: [UnknownBus].
     pub async fn open_named(name: &str) -> Result<CanBus, anyhow::Error> {
         find_or_open(name).await
     }
@@ -876,7 +884,8 @@ pub(crate) fn try_connect_blocking(
             }
             runtime.block_on(find_or_open(&name))?
         }
-        None => found_or(&name, open_builtin(&name))?,
+        None => found_or(&name, open_builtin(&name))
+            .map_err(|e| UnknownBus::explain(&name, e, list_adapters_blocking()))?,
     };
     start_node(bus, &name, node, cmd_rx)
 }
@@ -958,7 +967,10 @@ async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
         Some(opener) => opener.open(name).await,
         None => open_builtin(name),
     };
-    found_or(name, opened)
+    match found_or(name, opened) {
+        Ok(bus) => Ok(bus),
+        Err(e) => Err(UnknownBus::explain(name, e, list_adapters().await)),
+    }
 }
 
 /// `opened`, or the bus another connection opened meanwhile: it holds the adapter or the name.
@@ -974,25 +986,28 @@ pub type OpenFn = fn(String) -> OpenFuture;
 
 /// A kind of CAN interface another crate opens by bus name, registered with `inventory::submit!` (TR-38). A connection
 /// to a bus no [CanBus] is attached as, whose name is the prefix or starts with it and one of `:`, `#` and `@`, runs
-/// its [OpenFn]; registered prefixes come before the built-in gs_usb and SocketCAN names.
+/// its [OpenFn]; registered prefixes come before the built-in gs_usb and SocketCAN names. Its [ListFn] finds the
+/// adapters there are for [list_adapters].
 ///
 /// ```ignore
 /// inventory::submit! {
-///     wire_weaver_client::can::CanOpener::new(ww_can_bridge::PREFIX, ww_can_bridge::open)
+///     wire_weaver_client::can::CanOpener::new(ww_can_bridge::PREFIX, ww_can_bridge::open, ww_can_bridge::list)
 /// }
 /// ```
 pub struct CanOpener {
     prefix: &'static str,
     open: OpenFn,
+    list: ListFn,
 }
 
 inventory::collect!(CanOpener);
 
 impl CanOpener {
     /// Bus names that are `prefix` or start with it and one of `:`, `#` and `@` are opened with `open`, which
-    /// attaches the interface it opens as the name it is given ([CanBus::attach]).
-    pub const fn new(prefix: &'static str, open: OpenFn) -> Self {
-        CanOpener { prefix, open }
+    /// attaches the interface it opens as the name it is given ([CanBus::attach]). `list` names the adapters such
+    /// names open now, without opening one.
+    pub const fn new(prefix: &'static str, open: OpenFn, list: ListFn) -> Self {
+        CanOpener { prefix, open, list }
     }
 
     /// The start of the bus names it opens.
@@ -1018,64 +1033,6 @@ impl CanOpener {
         }
         Ok(bus)
     }
-}
-
-/// A way to name a CAN bus in [ClientConfig::can](crate::ClientConfig::can): what completion offers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BusNameKind {
-    /// How the name starts: a [CanOpener]'s prefix, `gs_usb`, or a whole SocketCAN interface name
-    pub start: String,
-    /// Whether a bit rate follows (`@1M`): not for a SocketCAN interface, which is set up with its own
-    pub takes_bit_rate: bool,
-    /// What opens it, for people
-    pub what: &'static str,
-}
-
-/// The bus names a connection opens in this program: each registered [CanOpener]'s prefix, `gs_usb` with the
-/// `gs_usb` feature, and the SocketCAN interfaces of this PC with the `socketcan` feature (Linux).
-pub fn bus_names() -> Vec<BusNameKind> {
-    let mut names = Vec::new();
-    names.extend(
-        inventory::iter::<CanOpener>
-            .into_iter()
-            .map(|o| BusNameKind {
-                start: o.prefix.to_owned(),
-                takes_bit_rate: true,
-                what: "a registered interface",
-            }),
-    );
-    #[cfg(feature = "gs_usb")]
-    names.push(BusNameKind {
-        start: GS_USB_PREFIX.to_owned(),
-        takes_bit_rate: true,
-        what: "a gs_usb adapter",
-    });
-    #[cfg(all(feature = "socketcan", target_os = "linux"))]
-    names.extend(socketcan_interfaces().into_iter().map(|start| BusNameKind {
-        start,
-        takes_bit_rate: false,
-        what: "a SocketCAN interface",
-    }));
-    names
-}
-
-/// The network interfaces of type CAN (`ARPHRD_CAN`, 280) in `/sys/class/net`, sorted.
-#[cfg(all(feature = "socketcan", target_os = "linux"))]
-fn socketcan_interfaces() -> Vec<String> {
-    /// `ARPHRD_CAN` of `linux/if_arp.h`
-    const ARPHRD_CAN: &str = "280";
-    let Ok(dir) = std::fs::read_dir("/sys/class/net") else {
-        return vec![];
-    };
-    let mut names: Vec<String> = dir
-        .filter_map(Result::ok)
-        .filter(|e| {
-            std::fs::read_to_string(e.path().join("type")).is_ok_and(|t| t.trim() == ARPHRD_CAN)
-        })
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
 }
 
 /// The registered [CanOpener] of the bus `name`, if any.
@@ -1110,9 +1067,7 @@ fn open_builtin(name: &str) -> Result<CanBus, anyhow::Error> {
             return CanBus::attach(name, adapter, config);
         }
         #[cfg(not(feature = "gs_usb"))]
-        bail!(
-            "no CAN bus is attached as {name}, and opening a gs_usb adapter needs the gs_usb feature"
-        );
+        bail!("this program was built without gs_usb adapters");
     }
     #[cfg(all(feature = "socketcan", target_os = "linux"))]
     {
@@ -1121,10 +1076,7 @@ fn open_builtin(name: &str) -> Result<CanBus, anyhow::Error> {
         CanBus::attach(name, socket, config)
     }
     #[cfg(not(all(feature = "socketcan", target_os = "linux")))]
-    bail!(
-        "no CAN bus is attached as {name} (CanBus::attach), and opening a SocketCAN interface needs Linux and the \
-         socketcan feature"
-    )
+    bail!("no adapter this program opens has this name")
 }
 
 /// CAN FD with a rate switch on an interface that has it, classic CAN otherwise.

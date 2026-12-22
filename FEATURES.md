@@ -1620,6 +1620,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   prefix of bus names and a function that opens the interface and attaches it. A connection to a bus of such a name
   opens it, so a program gets a kind of interface by linking the crate (ww_stdlib's `ww_can_bridge`, `ww_can@500k`).
   See [CAN, host side](docs/transport/can.md#host-side), `can::tests::openers`.
+- 🧪 **TR-42 CAN adapters list themselves** — `can::list_adapters` finds the CAN buses a PC can open, with name,
+  state and bit rate, and opens none: each `CanOpener` brings its own `ListFn`, gs_usb adapters come from the USB
+  enumeration, SocketCAN interfaces from rtnetlink. A name that opens nothing is a `can::UnknownBus` with the closest
+  name and the list. Hardware check open. [Docs](docs/transport/can.md#host-side).
 - ✅ **TR-40 An awaited close of a CAN bus** — `CanBus::close` closes the bus for every holder and awaits
   `CanInterface::close`, which puts the controller back as the interface found it; `can::close_all` closes every bus
   of the process. `ww` closes them after a command, the hub before it exits. A restore in `Drop` alone did not finish
@@ -2516,6 +2520,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- 🧪 **TOOL-44 `ww list --can` without a bus** — Lists the CAN buses this PC can open, each with the name to type
+  (TR-42); the shell completes the same names, and a name that opens nothing answers with them in every command. Tests
+  in `tests/can_cli`. Hardware check open. [Docs](docs/reference/cli/devices.md#ww-list).
 - ✅ **TOOL-42 Connecting from a device's command line** · `v0.6` — The crate `ww_connect_cli` shows a spinner, lets the
   person choose one of several matching devices with the arrow keys, and prints the time of each phase for `-v`.
   Without a terminal it fails with the devices and the flag that chooses one. Tests: `tests/connect_cli` on a pty.

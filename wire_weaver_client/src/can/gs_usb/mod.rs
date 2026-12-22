@@ -29,7 +29,8 @@ use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
 use super::{
-    AdapterName, BusBitRates, CanFrame, CanInterface, GS_USB_PREFIX, ParseNameError, RxQueue,
+    AdapterName, AdapterRate, AdapterState, BusBitRates, CanAdapter, CanFrame, CanInterface,
+    GS_USB_PREFIX, ParseNameError, RxQueue,
 };
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
 
@@ -298,27 +299,119 @@ impl CanInterface for GsUsb {
 
 /// The adapter `serial` names, or the only one.
 fn find_adapter(serial: Option<&str>) -> Result<DeviceInfo, anyhow::Error> {
-    let adapters: Vec<DeviceInfo> = nusb::list_devices()
-        .wait()?
-        .filter(|d| ADAPTERS.contains(&(d.vendor_id(), d.product_id())))
-        .filter(|d| serial.is_none_or(|s| d.serial_number() == Some(s)))
-        .collect();
-    match (adapters.len(), serial) {
-        (1, _) => Ok(adapters.into_iter().next().expect("one")),
-        (0, Some(serial)) => anyhow::bail!("no gs_usb adapter with serial number {serial}"),
-        (0, None) => anyhow::bail!("no gs_usb adapter"),
-        (_, _) => {
-            let serials: Vec<&str> = adapters
-                .iter()
-                .map(|d| d.serial_number().unwrap_or("(none)"))
-                .collect();
-            anyhow::bail!(
-                "{} gs_usb adapters, name one by its serial number: {}",
-                adapters.len(),
-                serials.join(", ")
-            )
+    let mut adapters = plugged_in()?;
+    if let Some(serial) = serial {
+        adapters.retain(|d| {
+            d.serial_number()
+                .is_some_and(|s| s.eq_ignore_ascii_case(serial))
+        });
+    }
+    match (adapters.len(), adapters.pop(), serial) {
+        (1, Some(adapter), _) => Ok(adapter),
+        (0, _, Some(serial)) => {
+            anyhow::bail!("no gs_usb adapter with serial number {serial} is plugged in")
+        }
+        (0, _, None) => anyhow::bail!("no gs_usb adapter is plugged in"),
+        (count, _, Some(serial)) => {
+            anyhow::bail!("{count} gs_usb adapters have the serial number {serial}")
+        }
+        (count, _, None) => {
+            anyhow::bail!("{count} gs_usb adapters are plugged in, name one by its serial number")
         }
     }
+}
+
+/// Every gs_usb adapter of this PC.
+fn plugged_in() -> Result<Vec<DeviceInfo>, anyhow::Error> {
+    Ok(nusb::list_devices()
+        .wait()?
+        .filter(|d| ADAPTERS.contains(&(d.vendor_id(), d.product_id())))
+        .collect())
+}
+
+/// The gs_usb adapters of this PC with their bus names, none opened. A channel count is known only once an adapter
+/// is open.
+pub(super) fn list() -> Result<Vec<CanAdapter>, anyhow::Error> {
+    let found: Vec<Found> = plugged_in()?
+        .iter()
+        .map(|d| Found {
+            serial: d.serial_number().unwrap_or_default().to_owned(),
+            product: d.product_string().unwrap_or(GS_USB_PREFIX).to_owned(),
+            kernel: kernel_interfaces(d),
+        })
+        .collect();
+    Ok(adapters(&found))
+}
+
+/// What the USB enumeration says of an adapter.
+struct Found {
+    serial: String,
+    product: String,
+    /// The SocketCAN interfaces of the kernel's driver, when that holds it
+    kernel: Option<Vec<String>>,
+}
+
+fn adapters(found: &[Found]) -> Vec<CanAdapter> {
+    let only = found.len() == 1;
+    found
+        .iter()
+        .map(|adapter| {
+            let named = !adapter.serial.is_empty();
+            let state = match &adapter.kernel {
+                Some(interfaces) if interfaces.is_empty() => {
+                    AdapterState::Blocked("held by the kernel's gs_usb driver".to_owned())
+                }
+                Some(interfaces) => AdapterState::Blocked(format!(
+                    "held by the kernel's gs_usb driver, use {}",
+                    interfaces.join(", ")
+                )),
+                None if !named && !only => AdapterState::Blocked(
+                    "it has no serial number to name it by, unplug the other gs_usb adapters"
+                        .to_owned(),
+                ),
+                None => AdapterState::Opens("plugged in".to_owned()),
+            };
+            let name = if named {
+                format!("{GS_USB_PREFIX}:{}", adapter.serial)
+            } else {
+                GS_USB_PREFIX.to_owned()
+            };
+            CanAdapter::new(name, AdapterRate::InName, state)
+                .short((named && only).then(|| GS_USB_PREFIX.to_owned()))
+                .product(adapter.product.as_str())
+                .with_more_channels()
+        })
+        .collect()
+}
+
+/// The network interfaces the kernel's gs_usb driver made of `device`; `None` when that driver doesn't hold it.
+#[cfg(target_os = "linux")]
+fn kernel_interfaces(device: &DeviceInfo) -> Option<Vec<String>> {
+    kernel_interfaces_at(device.sysfs_path())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn kernel_interfaces(_: &DeviceInfo) -> Option<Vec<String>> {
+    None
+}
+
+/// [kernel_interfaces] of the USB device at `device` in sysfs: its USB interfaces are the directories `1-2:1.0` in it.
+#[cfg(target_os = "linux")]
+fn kernel_interfaces_at(device: &std::path::Path) -> Option<Vec<String>> {
+    let names = |dir: std::path::PathBuf| -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return vec![];
+        };
+        let names = entries.filter_map(|e| e.ok()?.file_name().into_string().ok());
+        names.collect()
+    };
+    let interface = names(device.to_owned()).into_iter().find(|name| {
+        let driver = std::fs::read_link(device.join(name).join("driver"));
+        driver.is_ok_and(|driver| driver.file_name() == Some("gs_usb".as_ref()))
+    })?;
+    let mut interfaces = names(device.join(interface).join("net"));
+    interfaces.sort();
+    Some(interfaces)
 }
 
 /// The adapter's vendor-specific interface, the first one.
@@ -542,6 +635,63 @@ mod tests {
             .parse::<GsUsbConfig>()
             .expect_err("channel 256");
         assert!(error.to_string().contains("above 255"), "{error}");
+    }
+
+    fn found(serial: &str, kernel: Option<&[&str]>) -> Found {
+        Found {
+            serial: serial.into(),
+            product: "candleLight USB to CAN adapter".into(),
+            kernel: kernel.map(|names| names.iter().map(|n| (*n).to_owned()).collect()),
+        }
+    }
+
+    /// Name, short name and whether it opens.
+    fn rows(found: &[Found]) -> Vec<(String, Option<String>, bool)> {
+        let opens = |a: &CanAdapter| matches!(a.state, AdapterState::Opens(_));
+        adapters(found)
+            .into_iter()
+            .map(|a| (a.name.clone(), a.short.clone(), opens(&a)))
+            .collect()
+    }
+
+    #[test]
+    fn adapters_are_named_by_serial_and_the_only_one_by_its_prefix_too() {
+        let short = Some("gs_usb".to_owned());
+        assert_eq!(
+            rows(&[found("0035003A", None)]),
+            [("gs_usb:0035003A".to_owned(), short, true)]
+        );
+        assert_eq!(
+            rows(&[found("", None)]),
+            [("gs_usb".to_owned(), None, true)]
+        );
+        assert_eq!(
+            rows(&[found("0035003A", None), found("", None)]),
+            [
+                ("gs_usb:0035003A".to_owned(), None, true),
+                ("gs_usb".to_owned(), None, false)
+            ]
+        );
+    }
+
+    #[test]
+    fn an_adapter_of_the_kernel_points_at_its_interface() {
+        let held = adapters(&[found("0035003A", Some(&["can0", "can1"]))]);
+        let state = held.first().map(|a| a.state.clone());
+        let expected = "held by the kernel's gs_usb driver, use can0, can1".to_owned();
+        assert_eq!(state, Some(AdapterState::Blocked(expected)));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_kernel_driver_is_found_in_sysfs() {
+        let device = std::env::temp_dir().join(format!("ww_gs_usb_{}", std::process::id()));
+        let interface = device.join("1-2:1.0");
+        std::fs::create_dir_all(interface.join("net").join("can0")).unwrap();
+        assert_eq!(kernel_interfaces_at(&device), None, "no driver");
+        std::os::unix::fs::symlink("/drivers/gs_usb", interface.join("driver")).unwrap();
+        assert_eq!(kernel_interfaces_at(&device), Some(vec!["can0".to_owned()]));
+        std::fs::remove_dir_all(&device).unwrap();
     }
 
     /// candleLight's limits, a 48 MHz clock

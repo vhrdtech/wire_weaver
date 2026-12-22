@@ -77,7 +77,7 @@ setting `can`. The bus name says which interface `ww` opens:
 
 | Bus name                         | Interface                                                              |
 |----------------------------------|------------------------------------------------------------------------|
-| `ww_can@1M`, `ww_can:SERIAL@1M`  | a USB board that serves the `ww_can_bus` API, at 1 Mbit/s              |
+| `ww_can@1M`, `ww_can:SERIAL@1M`, `ww_can:LABEL@1M` | a USB board that serves the `ww_can_bus` API, at 1 Mbit/s |
 | `gs_usb@500k`, `gs_usb:SERIAL#1@1M/5M` | a gs_usb adapter: its channel, bit rate and CAN FD data bit rate |
 | `can0`, `vcan0`, any other       | the SocketCAN interface of that name on Linux, already set up and up   |
 
@@ -92,7 +92,7 @@ lists them, each with the name to type. `ww` opens the bus for the command and c
 board then gets its configuration back. Ctrl-C closes the bus too, and `ww` exits with code 130. A second Ctrl-C exits
 at once and leaves the bus as it is.
 
-`ww list --can BUS` lists the nodes of a bus, see [`ww list`](../reference/cli/devices.md#ww-list).
+`ww list --can` lists the buses, each with the name to type, and `ww list --can BUS` the nodes of one, see [`ww list`](../reference/cli/devices.md#ww-list).
 
 ## What happens to the USB filters
 

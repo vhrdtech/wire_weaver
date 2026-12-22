@@ -17,6 +17,12 @@ rustix.workspace = true
 [target.'cfg(windows)'.dependencies]
 crossterm.workspace = true
 
+[features]
+# `--can gs_usb@RATE`: USB adapters speaking gs_usb
+gs_usb = ["wire_weaver_client/gs_usb"]
+# `--can can0`: the SocketCAN interfaces of Linux
+socketcan = ["wire_weaver_client/socketcan"]
+
 [dependencies]
 anyhow.workspace = true
 clap = { workspace = true, features = ["derive", "env"] }

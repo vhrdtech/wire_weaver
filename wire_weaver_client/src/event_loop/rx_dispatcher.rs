@@ -13,6 +13,7 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing::{debug, trace, warn};
+use wire_weaver::Priority;
 use wire_weaver::prelude::UVlq32Backfill;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrapOwned};
 use ww_client_server::ResourceIndex;
@@ -89,6 +90,8 @@ pub(crate) enum DispatcherCommand {
         seq: SeqTy,
         done_tx: ResponseSender,
         timeout: Duration,
+        /// The request's own
+        priority: Priority,
         /// The request opens a counted or reliable stream
         hook: Option<Box<StreamOpenHook>>,
         /// The request has a `GlobalCompact` path: sent again with this one on `TraitNotFound` (API-20)
@@ -107,16 +110,26 @@ pub(crate) enum DispatcherCommand {
     },
 }
 
+/// A sent request that waits for its answer.
+struct Waiting {
+    done_tx: ResponseSenderWrapper,
+    prune_at: Instant,
+    /// End of [LATE_REPLY_WINDOW], or [Self::prune_at] when that is later
+    release_at: Instant,
+    /// Its `Cancel` goes out with the same one: sorted by priority on the way, it never overtakes the request
+    priority: Priority,
+}
+
 #[derive(Default)]
 pub(crate) struct RxDispatcher {
     is_connected: bool,
     /// The device reads request contexts and `Cancel` (SRV-47): a request that times out or whose caller went away
     /// is cancelled on it, [Self::take_cancels].
     pub(crate) request_context: bool,
-    /// Requests to cancel on the device, by seq.
-    cancels: Vec<SeqTy>,
-    /// Waiting for an answer: response sender, timeout instant and [LATE_REPLY_WINDOW] end.
-    response_map: HashMap<SeqTy, (ResponseSenderWrapper, Instant, Instant)>,
+    /// Requests to cancel on the device: seq and priority.
+    cancels: Vec<(SeqTy, Priority)>,
+    /// Waiting for an answer, by seq.
+    response_map: HashMap<SeqTy, Waiting>,
     /// Requests that open a counted or reliable stream, by seq
     stream_opens: HashMap<SeqTy, Box<StreamOpenHook>>,
     /// Requests with a `GlobalCompact` path, by seq: the same request with a `GlobalFull` path and the timeout
@@ -155,6 +168,9 @@ pub(crate) struct RxDispatcher {
     /// last [Self::take_freed].
     /// The tx side allocates seq numbers and needs to know when they can be reused.
     freed: Vec<SeqTy>,
+    /// Requests that take no room at the device anymore while their seq stays in use, since the last
+    /// [Self::take_received]: it keeps them until their time, or they timed out.
+    received: Vec<SeqTy>,
     /// Both sides' limits of the current link, from link setup: a reply the device refused for its length is
     /// answered with [Error::MessageTooBig] naming them
     pub(crate) message_limit: Option<crate::MessageLimit>,
@@ -194,11 +210,12 @@ impl RxDispatcher {
                 seq,
                 done_tx,
                 timeout,
+                priority,
                 hook,
                 retry,
                 detail,
             } => {
-                if self.respond_later(now, seq, done_tx, timeout) {
+                if self.respond_later(now, seq, done_tx, timeout, priority) {
                     if let Some(hook) = hook {
                         self.stream_opens.insert(seq, hook);
                     }
@@ -270,6 +287,7 @@ impl RxDispatcher {
             return false;
         };
         if let Ok(EventKind::Queued { wait }) = &event.result {
+            self.received.push(seq);
             *prune_at += wait_of(*wait);
             *release_at += wait_of(*wait);
         }
@@ -342,10 +360,10 @@ impl RxDispatcher {
                 .collect()
         }
         let mut waiting = HashMap::new();
-        for (seq, (mut done_tx, timeout_at, release_at)) in self.response_map.drain() {
+        for (seq, mut request) in self.response_map.drain() {
             match map.get(&seq) {
-                Some(device) => _ = waiting.insert(*device, (done_tx, timeout_at, release_at)),
-                None => _ = done_tx.send(Err(Error::Disconnected)),
+                Some(device) => _ = waiting.insert(*device, request),
+                None => _ = request.done_tx.send(Err(Error::Disconnected)),
             }
         }
         self.response_map = waiting;
@@ -359,15 +377,21 @@ impl RxDispatcher {
         self.cancels = self
             .cancels
             .iter()
-            .filter_map(|s| map.get(s).copied())
+            .filter_map(|(seq, priority)| Some((*map.get(seq)?, *priority)))
             .collect();
         // tunnel seqs: the device's seqs in flight are the tx side's now
         self.freed.clear();
+        self.received.clear();
     }
 
     /// Seq numbers that became reusable since the last call.
     pub fn take_freed(&mut self) -> Vec<SeqTy> {
         std::mem::take(&mut self.freed)
+    }
+
+    /// Requests that take no room at the device anymore, though their seq stays in use, since the last call (TR-37).
+    pub fn take_received(&mut self) -> Vec<SeqTy> {
+        std::mem::take(&mut self.received)
     }
 
     /// Requests to send again with a `GlobalFull` path, since the last call.
@@ -392,6 +416,7 @@ impl RxDispatcher {
         seq: SeqTy,
         done_tx: ResponseSender,
         timeout: Duration,
+        priority: Priority,
     ) -> bool {
         if seq == 0 {
             _ = done_tx.send(Err(Error::User(
@@ -407,10 +432,15 @@ impl RxDispatcher {
         let release_at = prune_at.max(now + LATE_REPLY_WINDOW);
         let replaced = self.response_map.insert(
             seq,
-            (ResponseSenderWrapper(Some(done_tx)), prune_at, release_at),
+            Waiting {
+                done_tx: ResponseSenderWrapper(Some(done_tx)),
+                prune_at,
+                release_at,
+                priority,
+            },
         );
-        if let Some((mut done_tx, _, _)) = replaced {
-            _ = done_tx.send(Err(Error::User(
+        if let Some(mut replaced) = replaced {
+            _ = replaced.done_tx.send(Err(Error::User(
                 "Seq used for this request was used again".into(),
             )));
             // the seq is still in use by the new request, so it is not freed here
@@ -428,22 +458,25 @@ impl RxDispatcher {
         let due: Vec<SeqTy> = self
             .response_map
             .iter()
-            .filter(|(_, (_, prune_at, _))| is_due(prune_at))
+            .filter(|(_, request)| is_due(&request.prune_at))
             .map(|(seq, _)| *seq)
             .collect();
         for seq in due {
             self.stream_opens.remove(&seq);
             self.full_retries.remove(&seq);
             self.details.remove(&seq);
-            if let Some((mut done_tx, _, release_at)) = self.response_map.remove(&seq) {
-                _ = done_tx.send(Err(Error::Timeout));
+            if let Some(mut request) = self.response_map.remove(&seq) {
+                let release_at = request.release_at;
+                _ = request.done_tx.send(Err(Error::Timeout));
                 trace!("pruned {seq:?}");
                 if self.request_context {
-                    self.cancels.push(seq);
+                    self.cancels.push((seq, request.priority));
                 }
                 if is_due(&release_at) {
                     self.freed.push(seq);
                 } else {
+                    // may still lie in its FIFO: better that than to wait for the late answer that never comes
+                    self.received.push(seq);
                     self.timed_out.insert(seq, release_at);
                 }
             }
@@ -460,6 +493,7 @@ impl RxDispatcher {
                 if is_due(&release_at) {
                     self.freed.push(seq);
                 } else {
+                    self.received.push(seq);
                     self.timed_out.insert(seq, release_at);
                 }
             }
@@ -482,17 +516,20 @@ impl RxDispatcher {
         let dropped: Vec<SeqTy> = self
             .response_map
             .iter()
-            .filter(|(_, (done_tx, _, _))| done_tx.0.as_ref().is_some_and(|tx| tx.is_closed()))
+            .filter(|(_, request)| {
+                let done_tx = request.done_tx.0.as_ref();
+                done_tx.is_some_and(|tx| tx.is_closed())
+            })
             .map(|(seq, _)| *seq)
             .collect();
         for seq in dropped {
             self.stream_opens.remove(&seq);
             self.full_retries.remove(&seq);
             self.details.remove(&seq);
-            if self.response_map.remove(&seq).is_some() {
+            if let Some(request) = self.response_map.remove(&seq) {
                 trace!("caller of {seq:?} went away");
                 self.timed_out.insert(seq, now + LATE_REPLY_WINDOW);
-                self.cancels.push(seq);
+                self.cancels.push((seq, request.priority));
             }
         }
     }
@@ -501,10 +538,10 @@ impl RxDispatcher {
     pub fn take_cancels(&mut self) -> Vec<Vec<u8>> {
         self.cancels
             .drain(..)
-            .filter_map(|seq| {
+            .filter_map(|(seq, priority)| {
                 let req = ww_client_server::RequestOwned {
                     seq: UVlq32Backfill(0),
-                    priority: ww_client_server::Priority::NORMAL.to_wire(),
+                    priority: priority.to_wire(),
                     context: None,
                     path_kind: PathKindOwned::Absolute { path: vec![] },
                     kind: RequestKindOwned::Cancel {
@@ -522,7 +559,7 @@ impl RxDispatcher {
     pub fn next_prune_at(&self) -> Option<Instant> {
         self.response_map
             .values()
-            .map(|(_, prune_at, _)| *prune_at)
+            .map(|request| request.prune_at)
             .chain(self.forwards.values().map(|(_, prune_at, _)| *prune_at))
             .chain(self.timed_out.values().copied())
             .min()
@@ -862,12 +899,13 @@ impl RxDispatcher {
 
     /// The device runs the request with `seq` after `wait` (API-66): its timeout runs from then.
     fn request_queued(&mut self, seq: SeqTy, wait: Duration) {
-        if let Some((done_tx, prune_at, release_at)) = self.response_map.get_mut(&seq) {
-            *prune_at += wait;
-            *release_at += wait;
-            if let Some(done_tx) = &mut done_tx.0 {
+        if let Some(request) = self.response_map.get_mut(&seq) {
+            request.prune_at += wait;
+            request.release_at += wait;
+            if let Some(done_tx) = &mut request.done_tx.0 {
                 done_tx.queued();
             }
+            self.received.push(seq);
         } else if let Some(release_at) = self.timed_out.get_mut(&seq) {
             *release_at += wait;
         } else {
@@ -886,9 +924,9 @@ impl RxDispatcher {
     ) -> Option<(ResponseSenderWrapper, Option<DetailRenderer>)> {
         self.full_retries.remove(&seq);
         let detail = self.details.remove(&seq);
-        let (done_tx, _, _) = self.response_map.remove(&seq)?;
+        let request = self.response_map.remove(&seq)?;
         self.freed.push(seq);
-        Some((done_tx, detail))
+        Some((request.done_tx, detail))
     }
 
     /// Reply to a request that is not waited for: either a late reply to a timed out one, whose seq can be reused
@@ -907,8 +945,8 @@ impl RxDispatcher {
         self.stream_opens.clear();
         self.full_retries.clear();
         self.details.clear();
-        for (seq, (mut done_tx, _, _)) in self.response_map.drain() {
-            _ = done_tx.send(Err(Error::Disconnected));
+        for (seq, mut request) in self.response_map.drain() {
+            _ = request.done_tx.send(Err(Error::Disconnected));
             self.freed.push(seq);
         }
         let forwards: Vec<_> = self.forwards.drain().collect();

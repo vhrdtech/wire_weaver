@@ -26,7 +26,7 @@ use super::core::TxCore;
     allow(unused_imports, reason = "only used by some transports")
 )]
 use super::transport::Transport;
-use super::transport::{MessageRx, MessageTx, Paused, SharedClaim};
+use super::transport::{FramesOf, MessageRx, MessageTx, Paused, SharedClaim};
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -154,6 +154,13 @@ macro_rules! media {
                 match self {
                     $($(#[$cfg])* MediumTx::$variant(tx) => tx.flush().await,)*
                     MediumTx::Other(tx) => tx.flush_boxed().await,
+                }
+            }
+
+            fn frames_of(&self) -> Option<FramesOf> {
+                match self {
+                    $($(#[$cfg])* MediumTx::$variant(tx) => tx.frames_of(),)*
+                    MediumTx::Other(_) => None,
                 }
             }
 

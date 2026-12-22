@@ -37,9 +37,33 @@ pub trait TimedRequests: sealed::Sealed {
 
     /// Forgets every one that waits: the medium is gone, or its only session.
     fn clear(&mut self);
+
+    /// Whether requests wait for their turn by priority (SRV-44, `waiting::Waiting`): without, each is served when it
+    /// arrives, and the server leaves out the code below.
+    const TURNS: bool = false;
+
+    /// Keeps a request that came on `connection` until its [turn](Self::next_turn), false when it can't wait.
+    fn keep(&mut self, _request: &[u8], _connection: ConnectionId) -> bool {
+        false
+    }
+
+    /// Whether a request that waits has its turn before the received `message` of `kind` is looked at.
+    fn turn_before(&mut self, _kind: u8, _message: &[u8]) -> bool {
+        false
+    }
+
+    /// The request whose turn it is, and the connection it came on.
+    fn next_turn(&mut self) -> Option<(ConnectionId, &[u8])> {
+        None
+    }
+
+    /// Whether a request waits for its turn.
+    fn waits(&self) -> bool {
+        false
+    }
 }
 
-mod sealed {
+pub(crate) mod sealed {
     pub trait Sealed {}
     impl Sealed for super::NoTimed {}
     #[cfg(feature = "timed")]

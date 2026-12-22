@@ -813,6 +813,11 @@ pub fn table() -> Vec<Typed> {
             request_context: true,
             ..device_info(false, Some(ww_link::WireVersion::new(2, 3)))
         }),
+        // the frames of requests the device takes at a time (TR-37), appended after request_context
+        case_debug("device_info.rx_frames", || ww_link::DeviceInfoOwned {
+            rx_frames: 3,
+            ..device_info(false, Some(ww_link::WireVersion::new(2, 3)))
+        }),
         case_debug("link_setup.without_meta", || link_setup(None, None)),
         case_debug("link_setup.wire_version", || {
             link_setup(None, Some(ww_link::WireVersion::new(2, 3)))
@@ -2208,6 +2213,7 @@ fn device_info(
         image_facts: ww_link::ImageFacts { no_observe_samples },
         user_api_wire,
         request_context: false,
+        rx_frames: 0,
     }
 }
 

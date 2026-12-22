@@ -128,7 +128,7 @@ trybuild.workspace = true
 wire_weaver_core = { workspace = true }
 ww_byte_stream = { workspace = true, features = ["device"] }
 ww_can_sim = { workspace = true, features = ["ww_device"] }
-ww_device = { workspace = true, features = ["futures-io", "std"] }
+ww_device = { workspace = true, features = ["futures-io", "std", "urgent", "waiting"] }
 ww_self = { workspace = true, features = ["fuzz", "std"] }
 ww_stream = { workspace = true, features = ["std", "lz4"] }
 

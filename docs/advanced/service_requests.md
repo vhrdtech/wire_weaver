@@ -10,8 +10,10 @@ server and each connection hold at most, and how a server shuts down.
 
 ## The order of requests
 
-The [[requests]] of one [[connection]] start in the order they arrive. How they run depends on the item, as the
-`receiver_model` of the [[server]] says ([Sync, async and shared handlers](../api/handlers.md)):
+The [[requests]] of one [[connection]] start in the order they arrive. The [[client]] sends requests of one priority
+in the order they were made, but a request of a higher priority can pass others that still wait to be sent. How they
+run depends on the item, as the `receiver_model` of the [[server]] says
+([Sync, async and shared handlers](../api/handlers.md)):
 
 - Shared calls and reads run side by side through their `&self` [[handlers]]. A quick call is answered while a slow
   one still runs, and replies come back in the order the calls finish.

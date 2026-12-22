@@ -187,6 +187,8 @@ impl DeviceLinkInfo {
             ping_interval: Duration::from_millis(PING_INTERVAL_MS),
             peer_timeout: Duration::from_millis(PEER_TIMEOUT_MS),
             request_context: false,
+            // the hub keeps to the device's own limit, for all its clients together
+            rx_frames: 0,
         }
     }
 

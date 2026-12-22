@@ -15,6 +15,7 @@
 //!   port; `embassy-net` sockets with the `embassy-net` feature, the standard library's with `std`.
 //! - [can] — the bus link on CAN as a medium over a CAN driver, hosts told apart by their node ids.
 //! - [chorus] — the bus API beside the sessions, or alone (feature `chorus`): a `ww_chorus::Node` in the server.
+//! - `waiting` (feature `waiting`) — a queue the server serves requests from by priority.
 //! - [Server] — async glue: `wait()` (cancel-safe, `select` it with anything else) and `handle()`
 //!   (link logic + backend), plus a [Sink] to send stream updates from anywhere in the loop.
 //! - [blocking::Server] — the same for devices without async: packets are pushed in, time is polled.
@@ -43,6 +44,8 @@ pub mod timed;
 pub mod transport;
 #[cfg(feature = "udp")]
 pub mod udp;
+#[cfg(feature = "waiting")]
+pub mod waiting;
 #[cfg(feature = "ws")]
 pub mod ws;
 

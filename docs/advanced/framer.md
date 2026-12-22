@@ -73,8 +73,12 @@ goes out, by the same rules on both sides:
 
 `.urgent()` or `.priority(Priority::HIGHEST)` on a call makes its request urgent, and `default_priority` in a
 client's config does so for every request. A [[handler]] reads the priority as `cx.priority()`. Firmware sends what waits at
-once with `server.sink().sink.flush()`. Serving queues in priority order is planned: CLT-52
-host-priority-queue, SRV-44 device-priority-queue and SRV-45 hub-priority-queue in
+once with `server.sink().sink.flush()`.
+
+The priority also orders what waits. The host sends its waiting requests by priority, and those of one priority in the
+order they were made. A device serves requests in the order they arrive, unless its firmware gives the server a queue
+with `with_waiting` ([What goes first](../transport/can.md#what-goes-first)). The [[hub]] doesn't order the requests of
+different programs yet: SRV-45 hub-priority-queue in
 [FEATURES.md](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md).
 
 ## Checksum and tail

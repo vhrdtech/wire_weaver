@@ -9,16 +9,17 @@ use chorus::joint_board::JointBoard;
 use chorus_bus_api::Angle;
 use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, LocalSet};
+use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver_client::ClientConfig;
 use wire_weaver_client::can::bus_client::NodeResult;
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent, Role};
-use wire_weaver_client::can::{CanBus, CanBusConfig, ChorusPort};
+use wire_weaver_client::can::{ALL, CanBus, CanBusConfig, ChorusPort};
 use wire_weaver_client::hub::HubClient;
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
-use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::{Event, KeptId};
 use ww_chorus::ww_chorus_api::NodeId;
+use ww_chorus::{ChorusMessage, SyncPointIndex, SyncSeq};
 use ww_hub::HubConfig;
 use ww_hub_api::{BusEntryOwned, BusNodeEntryOwned};
 
@@ -231,6 +232,27 @@ async fn each_program_gets_its_own_answers_and_all_get_the_events() {
         }
         let listed = lab.listed().await.expect("the hub has the bus");
         assert_eq!(listed.programs.get(), 2);
+    };
+    LocalSet::new().run_until(test).await;
+}
+
+/// A program that waits for its message to be sent isn't told that the bus closed.
+#[tokio::test(start_paused = true)]
+async fn a_message_the_hub_took_is_sent() {
+    let test = async {
+        let lab = Lab::new("hub ticket");
+        let _hub = lab.hub().await;
+        let program = lab.program(DiscoveryConfig::new()).await;
+        let sync = ChorusMessage::Sync {
+            seq: UNib32(0),
+            point: SyncPointIndex::new(UNib32(0)),
+            n: SyncSeq::new(0),
+        };
+        let mut buf = [0; 16];
+        let sync = sync.to_ww_bytes(&mut buf).unwrap();
+        let mut port = program.can.chorus();
+        let ticket = port.send_tracked(ALL, Priority::NORMAL, sync).await;
+        ticket.unwrap().sent().await.unwrap();
     };
     LocalSet::new().run_until(test).await;
 }

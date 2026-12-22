@@ -41,8 +41,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::bail;
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::AbortHandle;
+use tokio::time::Instant;
 use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
@@ -88,7 +89,7 @@ mod tx_queue;
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::Command;
-use crate::event_loop::transport::{MessageRx, MessageTx, Opened, Selected, Transport};
+use crate::event_loop::transport::{FramesOf, MessageRx, MessageTx, Opened, Selected, Transport};
 use crate::tap::ClientTap;
 use tx_queue::{TxMessage, TxQueue, send_frames};
 use ww_tap::{Dir, Tap};
@@ -603,6 +604,8 @@ struct Watch {
     mark: Option<u8>,
     /// Every frame is recorded in it
     tap: Option<ClientTap>,
+    /// Told when the interface has its last frame
+    sent: Option<oneshot::Sender<Instant>>,
 }
 
 /// A message for one node's event loop.
@@ -916,7 +919,10 @@ impl CanBus {
                     self.shared.name
                 ));
             }
-            return hub.send(destination, priority, message).await;
+            hub.send(destination, priority, message).await?;
+            // that it waits in the hub's queue is all this program learns
+            watch.sent();
+            return Ok(());
         }
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
@@ -1500,6 +1506,13 @@ impl TxFramer {
     }
 }
 
+/// The frames `request` takes on a bus of `format`.
+fn frames_of(format: CanFormat, request: &[u8]) -> usize {
+    let frames = TxFramer::new(format).frames(ww_link::Kind::Data0 as u8, request);
+    // one that can't be framed fails when it is sent
+    frames.map_or(0, |frames| frames.len())
+}
+
 impl MessageTx for CanTx {
     async fn write_message(
         &mut self,
@@ -1521,6 +1534,17 @@ impl MessageTx for CanTx {
                 watch,
             )
             .await
+    }
+
+    fn frames_of(&self) -> Option<FramesOf> {
+        let count: FramesOf = match self.framer {
+            TxFramer::Classic(_) => |request| frames_of(CanFormat::Classic, request),
+            TxFramer::Fd { .. } => |request| {
+                let format = CanFormat::Fd { rate_switch: false };
+                frames_of(format, request)
+            },
+        };
+        Some(count)
     }
 
     /// Every message is handed to the bus whole when it is written.
@@ -1637,6 +1661,39 @@ pub struct ChorusPort {
     framer: TxFramer,
 }
 
+/// A message on its way out, from [ChorusPort::send_tracked]. Dropped, the message goes out all the same.
+#[must_use = "it tells when the message was sent; `ChorusPort::send` is for one that nobody waits for"]
+pub struct SendTicket {
+    bus: CanBus,
+    sent: oneshot::Receiver<Instant>,
+}
+
+impl std::fmt::Debug for SendTicket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SendTicket")
+            .field("bus", &self.bus.name())
+            .finish_non_exhaustive()
+    }
+}
+
+impl SendTicket {
+    /// Waits until the message's last frame was handed to the bus's interface, and returns when that was. The frame
+    /// may not be on the wire yet: the interface and its controller have queues of their own, on SocketCAN the
+    /// kernel's.
+    ///
+    /// On a bus that goes through the ww hub ([CanBus::open_shared]) it is when the hub took the message into its own
+    /// queue, which the messages of all programs share.
+    ///
+    /// # Errors
+    ///
+    /// The bus closed before that.
+    pub async fn sent(self) -> Result<Instant, String> {
+        self.sent
+            .await
+            .map_err(|_| self.bus.shared.routes.closed())
+    }
+}
+
 /// Why [ChorusPort::recv] returned no message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ChorusRecvError {
@@ -1690,6 +1747,40 @@ impl ChorusPort {
                 watch,
             )
             .await
+    }
+
+    /// [Self::send], and the ticket tells when the message left the bus's queue, where those of a higher priority go
+    /// ahead of it: for a sender that paces itself or waits for an answer.
+    ///
+    /// # Errors
+    ///
+    /// Those of [Self::send].
+    pub async fn send_tracked(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<SendTicket, String> {
+        let (sent_tx, sent) = oneshot::channel();
+        let watch = Watch {
+            sent: Some(sent_tx),
+            ..Watch::default()
+        };
+        let kind = Kind::Data1 as u8;
+        self.bus
+            .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
+            .await?;
+        Ok(SendTicket {
+            bus: self.bus.clone(),
+            sent,
+        })
     }
 
     /// [Self::send], and the interface notes when the message's first frame started on the wire under `mark`: only on

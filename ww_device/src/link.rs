@@ -55,6 +55,10 @@ pub struct LinkConfig<'a> {
     /// in [DeviceInfo::request_context]: a host server that acts on them, never a firmware (its `ww_client_server`
     /// without `std` reads neither). `false` from [LinkConfig::new].
     pub request_context: bool,
+    /// Frames of requests a host may have in flight (TR-37), told to it in [DeviceInfo::rx_frames]: on CAN, what the
+    /// controller's receive FIFO holds, less one for a ping and divided by the hosts that talk to the device at once.
+    /// 0 from [LinkConfig::new]: hosts don't limit themselves, for a medium with flow control.
+    pub rx_frames: u8,
     /// Data messages are accumulated into one frame for this long before the frame is sent.
     /// Host is told to use the same value.
     pub accumulation_time: Duration,
@@ -80,6 +84,7 @@ impl<'a> LinkConfig<'a> {
             image_facts,
             api_model_version,
             request_context: false,
+            rx_frames: 0,
             accumulation_time: Duration::from_millis(1),
             ping_interval: Duration::from_millis(PING_INTERVAL_MS),
             peer_timeout: Duration::from_millis(PEER_TIMEOUT_MS),
@@ -566,6 +571,7 @@ impl<K> Session<K> {
                 image_facts: config.image_facts,
                 user_api_wire: config.user_api_wire,
                 request_context: config.request_context,
+                rx_frames: config.rx_frames,
             })
         } else if self.pending.link_ready {
             self.pending.link_ready = false;

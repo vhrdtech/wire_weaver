@@ -21,8 +21,8 @@ pub(super) fn each(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usi
         return Ok(None);
     };
     let size = bits.div_ceil(8);
-    // a value with padding inside is longer than its bits
-    Ok((max(bundle, ty)? == Some(size)).then_some(size))
+    // a value with padding inside is longer than its bits, and a value of no bytes needs no message
+    Ok((size != 0 && max(bundle, ty)? == Some(size)).then_some(size))
 }
 
 /// The most bytes a value takes as the data of a message, `None` when it can grow without a limit.
@@ -37,20 +37,67 @@ pub(super) fn max(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usiz
 
 /// The bits of a type whose values all have the same size, `ElementSize::Sized` of the generated code.
 fn sized_bits(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usize>> {
-    let size = match ty.get_in_line(bundle)? {
-        TypeOwned::Bool => return Ok(Some(1)),
-        TypeOwned::NumericAny(number) => return Ok(fixed_width(base(number))),
-        TypeOwned::Struct(item) if item.is_transparent() => {
-            return sized_bits(bundle, &item.transparent_field()?.ty);
+    match ty.get_in_line(bundle)? {
+        // these have a fixed size only as a field
+        TypeOwned::Array { .. } | TypeOwned::Tuple(_) => Ok(None),
+        ty => field_bits(bundle, ty),
+    }
+}
+
+/// [sized_bits] of a field. The model says that a struct or an enum is `sized`, but not how many bits it takes: they
+/// are added up from its fields, padding excluded.
+fn field_bits(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usize>> {
+    Ok(match ty.get_in_line(bundle)? {
+        TypeOwned::Bool | TypeOwned::Flag => Some(1),
+        TypeOwned::NumericAny(number) => fixed_width(base(number)),
+        TypeOwned::Range(base) | TypeOwned::RangeInclusive(base) => {
+            fixed_width(base).map(|bits| 2 * bits)
         }
-        TypeOwned::Struct(item) => &item.size,
-        TypeOwned::Enum(item) => &item.size,
-        _ => return Ok(None),
-    };
-    Ok(match size {
-        ElementSize::Sized { size_bits } => Some(*size_bits),
+        TypeOwned::Array { len, ty } => {
+            let len = usize::try_from(len.fixed()?)?;
+            field_bits(bundle, ty)?.map(|bits| bits.saturating_mul(len))
+        }
+        TypeOwned::Tuple(types) => sum_bits(bundle, types)?,
+        TypeOwned::Struct(item) if item.is_transparent() => {
+            sized_bits(bundle, &item.transparent_field()?.ty)?
+        }
+        TypeOwned::Struct(item) if matches!(item.size, ElementSize::Sized { .. }) => {
+            let fields = as_slice(&item.fields).iter();
+            sum_bits(bundle, fields.map(|field| &field.ty))?
+        }
+        TypeOwned::Enum(item) if matches!(item.size, ElementSize::Sized { .. }) => {
+            // the variants have the same size
+            let first = item.variants.first();
+            let fields = first.map(|variant| as_slice(&variant.fields));
+            let fields = fields.unwrap_or_default().iter();
+            let payload = sum_bits(bundle, fields.map(|field| &field.ty))?;
+            let discriminant = match &item.repr {
+                Repr::Nibble => 4,
+                Repr::BitAligned(bits) => usize::from(*bits),
+                Repr::UNib32 => return Ok(None),
+                Repr::ByteAlignedU8 => 8,
+                Repr::ByteAlignedU16 => 16,
+                Repr::ByteAlignedU32 => 32,
+            };
+            payload.map(|bits| bits.saturating_add(discriminant))
+        }
         _ => None,
     })
+}
+
+/// The bits of `types` one after another, `None` when one of them has no fixed size.
+fn sum_bits<'a>(
+    bundle: &ApiBundleOwned,
+    types: impl IntoIterator<Item = &'a TypeOwned>,
+) -> Result<Option<usize>> {
+    let mut sum = 0usize;
+    for ty in types {
+        let Some(bits) = field_bits(bundle, ty)? else {
+            return Ok(None);
+        };
+        sum = sum.saturating_add(bits);
+    }
+    Ok(Some(sum))
 }
 
 fn base(number: &NumericAnyTypeOwned) -> &NumericBaseType {
@@ -322,7 +369,7 @@ fn last_discriminant(item: &ItemEnumOwned) -> u32 {
 mod tests {
     use std::path::Path;
 
-    use ww_self::Length;
+    use ww_self::{ApiItemKindOwned, Length};
 
     use super::*;
 
@@ -381,5 +428,34 @@ mod tests {
         assert_eq!(each(&number(NumericBaseType::I16)), Some(2));
         assert_eq!(each(&number(NumericBaseType::UNib32)), None);
         assert_eq!(each(&TypeOwned::String), None);
+    }
+
+    #[test]
+    fn sized_structs_and_enums_fit_a_write_each() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/conformance_api");
+        let mut bundle =
+            wire_weaver_core::load(&path, Some("Conformance".into()), false).unwrap();
+        ww_self::generics::prepare(&mut bundle).unwrap();
+        let size = |name: &str| {
+            let item = bundle.root.items.iter().find(|item| item.ident == name);
+            let ApiItemKindOwned::Property { ty, .. } = &item.unwrap().kind else {
+                panic!("{name} is not a property");
+            };
+            each(&bundle, ty).unwrap()
+        };
+        // two i16 and a bool
+        assert_eq!(size("sized"), Some(5));
+        // a u8 discriminant, and a u16 in every variant
+        assert_eq!(size("command"), Some(3));
+        // a bool and a nibble in the first byte, a u64, an f32
+        assert_eq!(size("plain_sized"), Some(13));
+        assert_eq!(size("wrapped_sized"), Some(13));
+        // arrays inside: a u8, a u32, [u8; 4], [i16; 2]
+        assert_eq!(size("fixed_nested"), Some(13));
+        assert_eq!(size("range"), Some(4));
+        // these can grow, or have no fixed size by themselves
+        for name in ["rgb", "address", "fixed_maybe", "array_u16", "tuple"] {
+            assert_eq!(size(name), None, "{name}");
+        }
     }
 }

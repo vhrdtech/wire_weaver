@@ -1001,7 +1001,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     }
 
     /// Sends what follows to the session's host, on a medium that numbers its hosts.
-    fn to_host(&mut self) -> Result<(), SendError> {
+    fn switch_to_host(&mut self) -> Result<(), SendError> {
         if size_of::<K>() == 0 {
             return Ok(());
         }
@@ -1028,7 +1028,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), SendError> {
-        self.to_host()?;
+        self.switch_to_host()?;
         self.write_message(kind, priority, message)
     }
 
@@ -1118,7 +1118,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     }
 
     fn transmit(&mut self, transmit: Transmit<'_>) -> Result<(), SendError> {
-        self.to_host()?;
+        self.switch_to_host()?;
         match transmit {
             Transmit::NewSession => {
                 self.out.framer.new_session();

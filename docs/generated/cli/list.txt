@@ -2,12 +2,16 @@ List connected devices implementing a WireWeaver API, without opening them
 
 Only devices matching the device selection (flags, env variables and ww.toml) are shown.
 
+With --can alone, the CAN buses this PC can open (USB adapters, boards serving ww_can_bus, SocketCAN interfaces), each
+with the name to type; none is opened.
+
 With --can BUS, the nodes of a CAN bus: ww opens the bus and only listens to the heartbeat each node sends once a second
 (node id, state, uptime, a hash of its API and of its unique id), sending no frame (its controller acknowledges frames,
 as every controller on the bus does). --roll-call then sends one node info read to every node, which each answers with
 its API hash, unique id and firmware version: product and serial come from those. Examples:
 
   ww list
+  ww list --can
   ww list --can ww_can@1M
   ww list --can can0 --roll-call
   ww list --probes

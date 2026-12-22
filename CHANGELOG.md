@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww list --can` alone lists the CAN buses; a wrong name answers with them (TOOL-44). See `wire_weaver_client`, `wire_weaver_cli`.
 - `im_promise` follows its default branch; programs naming it drop `branch = "next"`.
 - A node id set by a person is fixed: a second board on it stays silent (CBUS-17). See `ww_chorus`.
 - A bit-rate switch that a CAN node refuses strands no node (CBUS-16). See `ww_chorus`, `wire_weaver_client`.

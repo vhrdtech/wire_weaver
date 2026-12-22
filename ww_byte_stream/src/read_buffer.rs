@@ -38,11 +38,13 @@ impl ReadBuffer {
         }
     }
 
+    #[cfg(feature = "ws")]
     pub(crate) fn len_max(&self) -> usize {
         self.len_max
     }
 
     /// Where the unread bytes start in [bytes](Self::bytes).
+    #[cfg(feature = "ws")]
     pub(crate) fn start(&self) -> usize {
         self.start
     }
@@ -52,10 +54,12 @@ impl ReadBuffer {
     }
 
     /// The whole buffer: what was read before is still there until the next [fill](Self::fill).
+    #[cfg(any(feature = "ws", test))]
     pub(crate) fn bytes(&self) -> &[u8] {
         &self.buf
     }
 
+    #[cfg(feature = "ws")]
     pub(crate) fn bytes_mut(&mut self) -> &mut [u8] {
         &mut self.buf
     }

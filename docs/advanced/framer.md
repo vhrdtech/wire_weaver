@@ -242,7 +242,8 @@ calls `LinkTx` and `LinkRx`:
 | `abort(key)`, `slot_stats()` | Drops one sender's partial message; counts the dropped partial messages. |
 
 With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the same methods; the host's
-[[transports|transport]] use them. The `defmt` feature formats the frame prefix types for firmware logs.
+[[transports|transport]] use them. The `Vec` starts small, grows with the bytes the framer takes, up to the size given
+to `new`, and shrinks after a run of small messages. The `defmt` feature formats the frame prefix types for firmware logs.
 
 ## Testing
 

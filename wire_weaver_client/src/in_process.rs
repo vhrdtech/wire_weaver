@@ -792,12 +792,12 @@ impl Transport for InProcessTransport {
                 framer: tx_framer,
                 tap: tap.clone(),
             }),
-            rx: HostRx::Channel(ChannelRx {
+            rx: HostRx::Channel(Box::new(ChannelRx {
                 from_device: to_host_rx,
                 message: None,
                 framer: rx_framer,
                 tap,
-            }),
+            })),
         })
     }
 }
@@ -847,7 +847,7 @@ impl MessageTx for HostTx {
 
 /// Host rx half of an in-process connection
 pub(crate) enum HostRx {
-    Channel(ChannelRx),
+    Channel(Box<ChannelRx>),
     #[cfg(feature = "ws")]
     Ws(crate::ws::WsRx<tokio::io::DuplexStream>),
 }

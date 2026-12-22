@@ -96,6 +96,8 @@ async fn discovery_shows_by_name() {
             bus.sleep(Duration::from_secs(4)).await;
             let mut host = Host::new(&bus, HOST);
             host.ask(4, read(3, item(BUS_NODE_GID, INFO))).await;
+            // it answers a roll call after a random wait of up to 65 ms
+            bus.sleep(Duration::from_millis(100)).await;
 
             let texts = texts(&decode(&bus.candump(), names()));
             let heartbeat = |text: &String| {
@@ -163,9 +165,9 @@ async fn a_lost_frame_does_not_stop_it() {
         .run_until(async {
             let robot = Robot::new(Served::Async);
             let mut host = Host::new(&robot.bus, HOST);
-            let values = torques(&[10, -20, 30]);
-            host.ask(FIRST_GROUP + 2, write_each(0, group_item(0), &values))
-                .await;
+            // a value for each joint, too long for one frame
+            let values = torques(&[1; 12]);
+            host.ask(ALL, write_each(0, item(JOINT, 0), &values)).await;
             host.ask(ALL, step(0, 1)).await;
 
             let log = robot.bus.candump();
@@ -188,7 +190,7 @@ async fn a_lost_frame_does_not_stop_it() {
                 "foreign frame 1F334455 0x0102: another protocol",
                 "foreign frame 123 0x0102: an 11-bit identifier",
                 "node 48: frames lost before this one",
-                "node 48 -> leg[2]: broken message, some of its frames are lost",
+                "node 48 -> all: broken message, some of its frames are lost",
                 "node 48 -> all: sync step, number 1",
             ];
             assert_eq!(texts(&events), expected);

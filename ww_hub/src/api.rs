@@ -3,6 +3,7 @@
 //! backend of its own until the client leaves or the hub exits (SRV-67).
 
 use crate::locked::Locked;
+use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,7 +16,7 @@ use wire_weaver::{DisconnectReason, Peer};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::local_socket::device::{DeviceRx, DeviceTx};
 use wire_weaver_server::opened::{OpenedListener, OpenedSender};
-use wire_weaver_server::{Connection, Limits, PumpId, Pumps};
+use wire_weaver_server::{Connection, Limits, Listener, PumpId, Pumps};
 use ww_hub_api::{
     AdoptErrorOwned, BusAddress, BusAttached, BusEntryOwned, BusErrorOwned, BusPart, BusPriority,
     CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned,
@@ -51,30 +52,37 @@ pub(crate) fn server(
 ) -> (Opened, impl Future<Output = ()> + Send + 'static) {
     let (opened, listener): (Opened, OpenedListener<_, _>) =
         wire_weaver_server::opened::opened(QUEUED_MAX);
-    let serve = async move {
-        let link = ww_device::LinkConfig::new(
-            ww_hub_api::HUB_FULL_GID,
-            ww_hub_api::HUB_WIRE_VERSION,
-            server::api_impl::api_hash(),
-            server::api_impl::image_facts(),
-            ww_client_server::COMPACT_VERSION,
-        );
-        let limits = Limits {
-            connections_max: CONNECTIONS_MAX,
-            shutdown_grace: EXIT_GRACE,
-            ..Limits::default()
-        };
-        let make = move |connection: &Connection| server::Server::new(hub.clone(), connection);
-        let served = wire_weaver_server::Server::new(TokioClock::new())
-            .limits(limits)
-            .serve(link, listener, make, stop)
-            .await;
-        match served {
-            Ok(()) => {}
-            Err(never) => match never {},
-        }
+    (opened, serve(hub, listener, stop))
+}
+
+/// Serves the hub's API to the connections of `listener` until `stop` completes with the reason clients are told,
+/// then ends once they are disconnected.
+pub(crate) async fn serve<L: Listener<Error = Infallible>>(
+    hub: Arc<Hub>,
+    listener: L,
+    stop: impl Future<Output = DisconnectReason>,
+) {
+    let link = ww_device::LinkConfig::new(
+        ww_hub_api::HUB_FULL_GID,
+        ww_hub_api::HUB_WIRE_VERSION,
+        server::api_impl::api_hash(),
+        server::api_impl::image_facts(),
+        ww_client_server::COMPACT_VERSION,
+    );
+    let limits = Limits {
+        connections_max: CONNECTIONS_MAX,
+        shutdown_grace: EXIT_GRACE,
+        ..Limits::default()
     };
-    (opened, serve)
+    let make = move |connection: &Connection| server::Server::new(hub.clone(), connection);
+    let served = wire_weaver_server::Server::new(TokioClock::new())
+        .limits(limits)
+        .serve(link, listener, make, stop)
+        .await;
+    match served {
+        Ok(()) => {}
+        Err(never) => match never {},
+    }
 }
 
 /// Runs `work` to its end on a task of its own, also when its request is dropped (its deadline, a cancel, the client

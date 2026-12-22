@@ -272,15 +272,17 @@ async fn close_idle(hub: &Weak<Hub>, bus: &Weak<Bus>) {
 }
 
 impl Attachment {
-    /// The items for `Buses::feed`, once.
+    /// The items for `Buses::feed`, once. Its end is told as a closed bus, unless the hub exits: the program then
+    /// attaches through the next hub.
     pub(crate) fn feed(&mut self) -> Option<impl Stream<Item = BusItemOwned> + Send + 'static> {
         let items = self.items.take()?;
-        let can = self.bus.can.clone();
-        let state = Some((items, can));
+        let (can, exit) = (self.bus.can.clone(), self.hub.shutdown.subscribe());
+        let state = Some((items, can, exit));
         Some(futures_util::stream::unfold(state, |state| async move {
-            let (mut items, can) = state?;
+            let (mut items, can, exit) = state?;
             Some(match items.recv().await {
-                Some(item) => (item, Some((items, can))),
+                Some(item) => (item, Some((items, can, exit))),
+                None if exit.borrow().is_some() => return None,
                 None => {
                     let why = can.closed().unwrap_or_else(|| "the bus closed".to_owned());
                     (BusItemOwned::Closed { why }, None)
@@ -341,7 +343,15 @@ impl Attachment {
         sent.map_err(|why| match self.bus.can.closed() {
             Some(why) => BusErrorOwned::Closed { why },
             None => bad(why),
-        })
+        })?;
+        // the hub's allocator, when it serves, must not give the id to another board
+        if let Some((unique_id, node)) = outgoing::given_id(&chorus)
+            && self.bus.discovery.insert_allocation(unique_id, node)
+        {
+            self.bus
+                .give_all(&BusItemOwned::Allocated { unique_id, node });
+        }
+        Ok(())
     }
 }
 

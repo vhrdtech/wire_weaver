@@ -6,7 +6,10 @@
 use std::collections::BTreeMap;
 
 use wire_weaver::shrink_wrap::prelude::*;
-use ww_chorus::{ChorusMessage, SyncPointIndex, SyncSeq};
+use ww_chorus::discovery::BUS_NODE_GID;
+use ww_chorus::ww_chorus_api::args::{SetNodeIdArgs, bus_node};
+use ww_chorus::ww_chorus_api::{NodeId, UniqueId};
+use ww_chorus::{ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
 
 use super::ids::Block;
 
@@ -53,6 +56,23 @@ pub(crate) fn sync_point(message: &ChorusMessage<'_>) -> Option<u32> {
         },
         _ => None,
     }
+}
+
+/// The node id `message` gives to a board, now.
+pub(crate) fn given_id(message: &ChorusMessage<'_>) -> Option<(UniqueId, NodeId)> {
+    let ChorusMessage::Call {
+        target: ChorusTarget::Item { trait_gid, item },
+        args,
+        ..
+    } = message
+    else {
+        return None;
+    };
+    if *trait_gid != BUS_NODE_GID || item.get().0 != bus_node::SET_NODE_ID {
+        return None;
+    }
+    let args = SetNodeIdArgs::from_ww_bytes(args.0).ok()?;
+    Some((args.unique_id, args.node))
 }
 
 /// Checks a message a program with the request ids `block` sends: a request, which may ask for answers only under
@@ -173,6 +193,18 @@ mod tests {
             data: TailBytes(&[]),
         };
         assert!(check(&answer, block).is_err());
+    }
+
+    #[test]
+    fn a_given_node_id_is_seen() {
+        let (board, node) = (UniqueId([7; 16]), NodeId(UNib32(9)));
+        let mut buf = [0u8; 96];
+        let origin = ww_chorus::ww_chorus_api::IdOrigin::Set;
+        let call =
+            ww_chorus::discovery::request::set_node_id(UNib32(1), board, node, origin, &mut buf);
+        let call = ChorusMessage::from_ww_bytes(call.unwrap()).unwrap();
+        assert_eq!(given_id(&call), Some((board, node)));
+        assert_eq!(given_id(&sync(1, 0, 0)), None);
     }
 
     #[test]

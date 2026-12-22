@@ -406,32 +406,7 @@ impl Bound {
         socket: PathBuf,
         listener: ww_local_socket::Listener,
     ) -> Bound {
-        let (shutdown, _) = watch::channel(None);
-        let hub = Arc::new(Hub {
-            state: Mutex::new(State::new(Instant::now())),
-            devices: Mutex::new(BTreeMap::new()),
-            buses: bus::Buses::default(),
-            linger: config.linger,
-            steering: Mutex::new(sync::Steering::new(config.sync, config.sync_linger)),
-            sync_stats: Fanout::new(QUEUE_MAX),
-            steerer: wire_weaver_client::clock_sync::steerer(Some(
-                &wire_weaver_client::ClientMeta::new().program("ww hub"),
-            )),
-            state_dir: config.state_dir.clone(),
-            sync_options: config.sync_options.clone(),
-            shutdown,
-            events: Fanout::new(QUEUE_MAX),
-            started_ms: unix_ms(),
-            started_by: started_by(),
-            idle_exit: config.idle_exit,
-            socket: socket.clone(),
-            version: config.version.clone(),
-            handing_over: std::sync::atomic::AtomicBool::new(false),
-            adopt_attach: config.adopt_attach,
-            adoptions: Mutex::new(Default::default()),
-            resolver: config.resolver,
-            captures: config.captures.clone().map(captures::Registry::new),
-        });
+        let hub = Hub::new(&config, socket.clone());
         Bound {
             config,
             _lock: lock,
@@ -519,6 +494,28 @@ impl Bound {
         info!("ww hub exits: {exit:?}");
         exit
     }
+}
+
+/// Serves the API of a hub to clients in this process, which connect to `path`
+/// ([wire_weaver_client::ClientConfig::in_process_path]), until `stop` completes or a client asks for a shutdown: for
+/// tests and simulators, on a paused clock too. It is a hub beside the user's: it takes no `hub.lock`, serves no
+/// tunnels to devices and never exits idle. The CAN buses it opened close with it.
+///
+/// `config`'s idle exit and its captures' wait are not used.
+pub async fn serve_in_process(path: &str, config: &HubConfig, stop: impl Future<Output = ()>) {
+    let hub = Hub::new(config, PathBuf::new());
+    let listener =
+        wire_weaver_server::in_process::InProcessListener::new(path, api::MAX_MESSAGE_LEN);
+    let mut asked = hub.shutdown.subscribe();
+    let stopped = async {
+        tokio::select! {
+            () = stop => hub.request_shutdown(),
+            // the sender is in `hub`
+            _ = asked.wait_for(Option::is_some) => {}
+        }
+        hub.api_closing_reason()
+    };
+    api::serve(hub.clone(), listener, stopped).await;
 }
 
 /// `hub.lock`, locked exclusively and with our pid written into it, or `None` when another hub holds it.
@@ -750,6 +747,36 @@ fn started_by() -> String {
 }
 
 impl Hub {
+    /// The state of a hub with `config` that listens on `socket`.
+    fn new(config: &HubConfig, socket: PathBuf) -> Arc<Hub> {
+        let (shutdown, _) = watch::channel(None);
+        Arc::new(Hub {
+            state: Mutex::new(State::new(Instant::now())),
+            devices: Mutex::new(BTreeMap::new()),
+            buses: bus::Buses::default(),
+            linger: config.linger,
+            steering: Mutex::new(sync::Steering::new(config.sync, config.sync_linger)),
+            sync_stats: Fanout::new(QUEUE_MAX),
+            steerer: wire_weaver_client::clock_sync::steerer(Some(
+                &wire_weaver_client::ClientMeta::new().program("ww hub"),
+            )),
+            state_dir: config.state_dir.clone(),
+            sync_options: config.sync_options.clone(),
+            shutdown,
+            events: Fanout::new(QUEUE_MAX),
+            started_ms: unix_ms(),
+            started_by: started_by(),
+            idle_exit: config.idle_exit,
+            socket,
+            version: config.version.clone(),
+            handing_over: std::sync::atomic::AtomicBool::new(false),
+            adopt_attach: config.adopt_attach,
+            adoptions: Mutex::new(Default::default()),
+            resolver: config.resolver,
+            captures: config.captures.clone().map(captures::Registry::new),
+        })
+    }
+
     /// What `Hub::info` answers.
     pub(crate) fn info(&self) -> ww_hub_api::HubInfoOwned {
         ww_hub_api::HubInfoOwned {

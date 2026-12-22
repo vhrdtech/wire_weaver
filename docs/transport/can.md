@@ -238,6 +238,8 @@ Two boards with one fixed id that start together both listen. The one with the l
 so it gets the id and the other becomes silent. When their starts differ by more than their listening times do, the
 board that is ready first gets the id.
 
+#### Resolving the conflict
+
 A person resolves the conflict, because no program can know which board belongs on the id:
 
 1. The host sends `DiscoveryEvent::Silent` with the unique id of the silent board, and that of the board that uses the
@@ -246,6 +248,8 @@ A person resolves the conflict, because no program can know which board belongs 
    silent board takes messages to All, so it hears this too.
 3. If the person moved the board that used the id, the silent board needs a `set_node_id` too, with the id it had. It
    also takes the id after a restart, when it hears nobody there.
+
+#### Conflicts that show late
 
 Some conflicts take longer to show:
 

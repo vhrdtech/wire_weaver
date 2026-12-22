@@ -207,7 +207,7 @@ pub fn parse(text: &str) -> Result<Snapshot> {
     if hash != saved && format != ww_self::VERSION {
         bail!(
             "saved in model format {}, which this tool reads only where the fields added since (an item's \
-             `effects` and `staged`, a stream's `track`, a crate's settings groups, its moved types) don't change the bytes, and here they do: re-save it (`ww api save` in \
+             `effects` and `staged`, a stream's `track`, a crate's settings groups, its moved types, a bus's `liveliness`) don't change the bytes, and here they do: re-save it (`ww api save` in \
              the crate at the commit of that version)",
             format_triplet(&format)
         );
@@ -343,7 +343,7 @@ fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 12] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
     (
         VersionTriplet::new(0, 4, 0),
         // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
@@ -459,8 +459,16 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 12] = [
         VersionTriplet::new(0, 14, 0),
         &[("MetaOwned", "staged"), ("ApiBundleOwned", "bus")],
     ),
-    // API-66
-    (VersionTriplet::new(0, 15, 0), &[("MetaOwned", "staged")]),
+    // API-66, CBUS-10
+    (
+        VersionTriplet::new(0, 15, 0),
+        &[("MetaOwned", "staged"), ("BusApiOwned", "liveliness")],
+    ),
+    // CBUS-10
+    (
+        VersionTriplet::new(0, 16, 0),
+        &[("BusApiOwned", "liveliness")],
+    ),
 ];
 
 /// Fields of the model, as (serde name of the struct, field), that a file of model `format` doesn't have: added in a

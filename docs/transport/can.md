@@ -383,7 +383,8 @@ The figures below come from the same program as those of Chorus, with discovery 
 ```
 
 It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
-shares its node id with another board, and when a board is silent because its fixed id is in use. It serves the
+shares its node id with another board, and when a board is silent because its fixed id is in use. It also tells when a
+node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. It serves the
 allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
 id, and `switch_bit_rate` changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 

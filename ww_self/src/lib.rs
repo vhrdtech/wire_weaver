@@ -16,9 +16,11 @@ pub use track::TrackOwned;
 pub use track::{SERIES_DEPTH_MAX, SeriesShape};
 pub use track::{Track, TrackLayout};
 pub mod bus;
-pub use bus::{BusApi, BusGroup, BusStagedItem, BusSyncPoint};
+pub use bus::{BusApi, BusGroup, BusLiveliness, BusStagedItem, BusSyncPoint};
 #[cfg(feature = "std")]
-pub use bus::{BusApiOwned, BusGroupOwned, BusStagedItemOwned, BusSyncPointOwned};
+pub use bus::{
+    BusApiOwned, BusGroupOwned, BusLivelinessOwned, BusStagedItemOwned, BusSyncPointOwned,
+};
 #[cfg(feature = "std")]
 mod alloc;
 #[cfg(feature = "std")]
@@ -99,7 +101,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 16, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 17, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -158,8 +160,8 @@ pub struct ApiBundle<'i> {
     /// in a bundle made before.
     #[default = None]
     pub short_name: Option<&'i str>,
-    /// The groups and sync points of a Chorus bus API (`#[chorus_bus]`, CBUS-1), whose roles are the root's trait
-    /// items. `None` for any other root and in a bundle made before.
+    /// The groups, sync points and liveliness of a Chorus bus API (`#[chorus_bus]`, CBUS-1), whose roles are the
+    /// root's trait items. `None` for any other root and in a bundle made before.
     #[default = None]
     pub bus: Option<BusApi<'i>>,
     // Hash of ApiBundle with docs present (for a bundle with no docs) and vice versa.

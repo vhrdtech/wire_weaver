@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
 - `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).
@@ -105,6 +106,7 @@
 
 ### Features
 
+- `BusDiscovery::watch_liveliness`, `missed_publications`: online nodes that don't publish a role within its period (CBUS-10).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

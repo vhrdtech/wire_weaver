@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A role of a CAN bus API declares its publishing period; the host flags nodes that miss it (CBUS-10). See `wire_weaver_client`.
 - The boards of a CAN bus choose the master of its time, and one takes over without a jump (STD-51). See `ww_chorus`.
 - A host asks a role or a group of a CAN bus at once and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.

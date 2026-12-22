@@ -1792,8 +1792,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `can::frame_time`, `ww bus budget`; tests in `wire_weaver_client` (`can::tests::budget`, against `ww_can_sim`
   traffic). Requests at a shared time count with their time. Left out: requests with replies, link sessions, items in
   resource arrays, and several messages in one CAN FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
-- 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
-  node that misses one, not only after missed heartbeats.
+- 🧪 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period
+  (`liveliness!(imu, within = 100 ms)` in the bus API), and the host flags a node that misses it, apart from missed
+  heartbeats, with the time since when, and clears it. `BusApi::liveliness`, `BusDiscovery::watch_liveliness`, the
+  generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
+  first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
+  not known to have the role, and nodes have no publishing API of their own yet. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in

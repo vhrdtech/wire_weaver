@@ -6,7 +6,7 @@
 //! to this node and to every node, drops repeats and tells the framer of a gap in a sender's counts, which drops
 //! that sender's split message; [CanSource::stats] says what it dropped.
 //!
-//! A [blocking::Server](crate::blocking::Server) takes the same two, over a [BlockingCanTx] and without a receive half:
+//! A [blocking::Server] takes the same two, over a [BlockingCanTx] and without a receive half:
 //! its frames are pushed in with [on_can_frame](crate::blocking::Server::on_can_frame).
 //!
 //! Both take the bus's form: `ww_link::CanFraming` (classic CAN, the default) or `ww_link::CanFdFraming` (CAN FD,
@@ -75,7 +75,7 @@ pub trait CanTx {
     }
 }
 
-/// The transmit half of a CAN driver for a [blocking::Server](crate::blocking::Server): [CanTx] without `async`.
+/// The transmit half of a CAN driver for a [blocking::Server]: [CanTx] without `async`.
 pub trait BlockingCanTx {
     type Error;
 
@@ -382,7 +382,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
     }
 }
 
-/// The senders of a [blocking::Server](crate::blocking::Server) on CAN. Its frames are pushed in, so `D` is `()`.
+/// The senders of a [blocking::Server] on CAN. Its frames are pushed in, so `D` is `()`.
 impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> blocking::Senders
     for CanSource<(), SOURCES, LEVELS, F>
 {

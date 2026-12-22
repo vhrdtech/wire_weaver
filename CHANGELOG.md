@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A host asks a role or a group of a CAN bus at once and gets a result per node (CBUS-4). See `wire_weaver_client`.
+- A host asks a role or group of a CAN bus and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.
 - `ww bus ls`, `watch`, `call` and `assign` work on the nodes of a CAN bus (CBUS-4). See `wire_weaver_cli`.
 - `ww bus budget` computes the load of a CAN bus from its bus API (CBUS-9). See `wire_weaver_client`, `wire_weaver_cli`.

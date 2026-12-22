@@ -240,7 +240,8 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
   `docs/advanced/ecc_flash.md`), `ww_lz4`.
 - **Host tools**: `wire_weaver_cli` (library: the generic `ww` commands and the registry each command registers
   with, `registry::CommandDef`), `cargo ww` (the example `ww_generic`: generic commands only), `ww_hub`/`ww_hub_api` (the per-user hub),
-  `ww_clock_sync`, `ww_tap`, `wire_weaver_py` (Python, a library) with its wheel `wire_weaver_wheel` (vhrdtech/ww_tools),
+  `ww_clock_sync`, `ww_clock_fit` (the clock estimator, also of a node on a bus), `ww_tap`,
+  `wire_weaver_py` (Python, a library) with its wheel `wire_weaver_wheel` (vhrdtech/ww_tools),
   `wire_weaver_evolution` (the compatibility checker), `wire_weaver_tool` (egui viewer, `docs/dev_tool.md`).
   Layer 7, the `ww` binary (plugins `ww NAME` run `ww-NAME` from PATH) and the Python wheel, is vhrdtech/ww_tools: it
   links ww_stdlib's (`ww_std_cli`), logring's and chunky_mcu_updater's commands and takes this repository by git, so

@@ -8,6 +8,7 @@ mod layout;
 mod mailboxes;
 mod packed;
 mod power;
+mod stamps;
 mod traffic;
 
 use ww_can_sim::{BitRate, Bus, BusConfig, Event, Frame, Id, Node, NodeConfig, NodeKey};

@@ -48,7 +48,14 @@
 //! - Dropping a [Node] is a power loss, also in the middle of its frame.
 //!
 //! Not simulated: remote frames, overload frames other than the one after an error in the last bit of a frame, bit
-//! timing (sample points, oscillator tolerance, propagation delay) and classic controllers on a CAN FD bus.
+//! timing (sample points, oscillator tolerance, a cable too long for its bit rate) and classic controllers on a CAN FD
+//! bus.
+//!
+//! # Hardware timestamps
+//!
+//! [Received::started] and [Node::take_started] are what a controller's timestamps say: when a frame's start of frame
+//! passed the node, [NodeConfig::cable] apart for nodes on a long cable. A `Crystal` (feature `ww_device`) turns them
+//! into a node's own clock, which drifts.
 
 mod bus;
 mod controller;
@@ -64,11 +71,12 @@ mod timing;
 
 pub use bus::{Bus, BusConfig};
 #[cfg(feature = "ww_device")]
-pub use device::Driver;
+pub use device::{Crystal, Driver};
 pub use fault::{Attempt, Fault, Field};
 pub use frame::{CLASSIC_LEN_MAX, FD_LEN_MAX, Filter, Format, Frame, FrameError, Id};
 pub use log::{Event, LogEntry};
 pub use node::{
-    ErrorState, FifoFull, Node, NodeConfig, NodeKey, Received, Recovery, SendError, Stats, TxOrder,
+    ErrorState, FifoFull, Node, NodeConfig, NodeKey, Received, Recovery, SendError, Started, Stats,
+    TxOrder,
 };
 pub use timing::BitRate;

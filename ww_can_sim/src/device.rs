@@ -1,10 +1,66 @@
-//! [Driver]: a simulated node as the CAN driver of a `ww_device` server or link.
+//! [Driver]: a simulated node as the CAN driver of a `ww_device` server or link, and [Crystal], its clock.
 
 use std::convert::Infallible;
+use std::time::Duration;
 
-use ww_device::can::{CanRx, CanRxFrame, CanTx};
+use ww_device::can::{CanRx, CanRxFrame, CanTx, TxStamp};
+use ww_device::{Clock, Instant};
 
-use crate::{Frame, Id, Node, SendError};
+use crate::{Bus, Frame, Id, Node, SendError};
+
+/// Parts of a rate in ppb.
+const BILLION: i128 = 1_000_000_000;
+
+/// A node's own µs clock: it runs faster or slower than the bus's time and started at another value. Its server's
+/// [Clock], and with [Driver::with_crystal] what its controller stamps frames with.
+#[derive(Clone)]
+pub struct Crystal {
+    bus: Bus,
+    /// What it showed when the bus was made
+    boot: Duration,
+    ppb: i32,
+}
+
+impl Crystal {
+    /// A clock that showed `boot` when `bus` was made and runs `ppb` faster than it.
+    pub fn new(bus: &Bus, boot: Duration, ppb: i32) -> Self {
+        Crystal {
+            bus: bus.clone(),
+            boot,
+            ppb,
+        }
+    }
+
+    /// What it shows at `at` since the bus was made.
+    ///
+    /// # Panics
+    ///
+    /// After some 500 000 years.
+    pub fn at(&self, at: Duration) -> Instant {
+        let passed = at.as_nanos() as i128 * (BILLION + i128::from(self.ppb)) / BILLION;
+        let shown = self.boot.as_nanos() as i128 + passed;
+        Instant::from_micros(u64::try_from(shown / 1000).expect("a short test"))
+    }
+
+    /// When it shows `at`, since the bus was made; zero for before that.
+    fn when(&self, at: Instant) -> Duration {
+        let passed = i128::from(at.as_micros()) * 1000 - self.boot.as_nanos() as i128;
+        let rate = BILLION + i128::from(self.ppb);
+        let passed = (passed.max(0) * BILLION + rate - 1) / rate;
+        Duration::from_nanos(u64::try_from(passed).unwrap_or(u64::MAX / 2))
+    }
+}
+
+impl Clock for Crystal {
+    fn now(&self) -> Instant {
+        self.at(self.bus.now())
+    }
+
+    async fn wait_until(&self, at: Instant) {
+        let left = self.when(at).saturating_sub(self.bus.now());
+        self.bus.sleep(left).await;
+    }
+}
 
 /// A node of the simulated bus as a `ww_device` CAN driver: one for the sink, one for the source.
 pub struct Driver {
@@ -13,6 +69,8 @@ pub struct Driver {
     lost: u64,
     /// Sends CAN FD frames, with a rate switch when `Some(true)`
     fd: Option<bool>,
+    /// Stamps the frames, `None` for a controller without timestamps
+    crystal: Option<Crystal>,
 }
 
 impl Driver {
@@ -22,6 +80,7 @@ impl Driver {
             node,
             lost: 0,
             fd: None,
+            crystal: None,
         }
     }
 
@@ -30,6 +89,14 @@ impl Driver {
         Driver {
             fd: Some(rate_switch),
             ..Driver::new(node)
+        }
+    }
+
+    /// Stamps the frames it receives and those sent with a mark by `crystal`.
+    pub fn with_crystal(self, crystal: Crystal) -> Self {
+        Driver {
+            crystal: Some(crystal),
+            ..self
         }
     }
 }
@@ -42,13 +109,29 @@ impl CanTx for Driver {
     /// # Panics
     ///
     /// `id` is wider than 29 bits, or `data` is longer than the format allows or not a DLC length.
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), SendError> {
+    async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
         let id = Id::extended(id).expect("the link sends 29-bit identifiers");
         let frame = match self.fd {
             Some(rate_switch) => Frame::fd(id, data, rate_switch).expect("a DLC length"),
             None => Frame::classic(id, data).expect("at most 8 bytes"),
         };
-        self.node.send(frame).await
+        match mark {
+            Some(mark) => self.node.send_marked(frame, mark).await,
+            None => self.node.send(frame).await,
+        }
+    }
+
+    fn stamps_tx(&self) -> bool {
+        self.crystal.is_some()
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        let crystal = self.crystal.as_ref()?;
+        let started = self.node.take_started()?;
+        Some(TxStamp {
+            mark: started.mark,
+            started: crystal.at(started.at),
+        })
     }
 }
 
@@ -56,13 +139,15 @@ impl CanRx for Driver {
     type Error = Infallible;
 
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
-        let frame = self.node.recv().await.frame;
+        let received = self.node.recv().await;
+        let frame = received.frame;
         let data = frame.data();
         buf[..data.len()].copy_from_slice(data);
         Ok(CanRxFrame {
             id: frame.id().raw(),
             extended: frame.id().is_extended(),
             len: data.len(),
+            stamp: self.crystal.as_ref().map(|c| c.at(received.started)),
         })
     }
 

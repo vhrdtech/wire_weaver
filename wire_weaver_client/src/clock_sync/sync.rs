@@ -253,7 +253,7 @@ pub(crate) async fn run(
     let mut estimator = Estimator::new(options.estimator);
     let mut status = Status::default();
     if let Some(rate) = options.rate_cache.as_ref().and_then(RateCache::load) {
-        estimator.set_prior(Some(rate.slope));
+        estimator.set_prior(Some(rate.rate_ppb));
         status.rate_from_cache = true;
     }
     let mut next_save = options.save_rate_every.as_nanos() as u64;
@@ -315,7 +315,7 @@ pub(crate) async fn run(
             && received >= next_save
         {
             next_save = received + options.save_rate_every.as_nanos() as u64;
-            if let Err(e) = cache.store(fit.slope) {
+            if let Err(e) = cache.store(fit.rate_ppb) {
                 status.error = Some(format!(
                     "saving the rate to {}: {e}",
                     cache.path().display()
@@ -349,7 +349,7 @@ async fn steer(
     status: &mut Status,
 ) {
     // the point at the device's present, by the fit
-    let local = fit.local_at(host.monotonic_ns() as f64).max(0.0) as u64;
+    let local = fit.local_at(host.monotonic_ns() as i64).max(0) as u64;
     let point = match device_time.steer_point(fit, local, host.utc_offset()) {
         Ok(point) => ww_timebase::SteerPointOwned {
             steerer: Some(steerer.clone()),

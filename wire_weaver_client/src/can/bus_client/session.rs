@@ -1,10 +1,12 @@
 //! Nodes of a bus API without Chorus: a request to the bus reaches each through its own connection, all at once.
 
+use std::fmt::Debug;
 use std::pin::Pin;
 use std::time::Duration;
 
+use tokio::task::JoinSet;
 use wire_weaver::Priority;
-use wire_weaver::shrink_wrap::prelude::RefVec;
+use wire_weaver::shrink_wrap::prelude::{DeserializeShrinkWrapOwned, RefVec};
 use ww_chorus::ChorusErrorOwned;
 use ww_chorus::ww_chorus_api::{Membership, NodeId, Rank};
 use ww_client_server::{PathKind, ResourceIndex};
@@ -12,7 +14,10 @@ use ww_si::origins::UnixMicros;
 use ww_version::{CompactVersion, GlobalTypeId};
 
 use super::BusTarget;
-use crate::Commander;
+use crate::{
+    Commander, DecodeReply, Error, OutcomeError, PreparedCall, PreparedCommit, PreparedRead,
+    PreparedWrite,
+};
 
 /// A node of the bus API that is reached through its own connection, over any transport: firmware without Chorus, or a
 /// board on another link. The host knows its roles, groups and ranks, since the node itself has none.
@@ -101,16 +106,99 @@ impl SessionNode {
 pub(super) struct SessionTerms {
     pub(super) priority: Priority,
     pub(super) at: Option<UnixMicros<u64>>,
-    /// From when the request runs.
+    /// For an answer, from when the request runs.
     pub(super) timeout: Duration,
 }
 
-pub(super) type SessionFuture<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+type SessionFuture<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+
+/// The request to one [SessionNode], not sent yet.
+pub(super) trait SessionRequest<T, E>: Send {
+    /// Sends it and waits for the answer.
+    fn ask(self: Box<Self>) -> SessionFuture<T, E>;
+
+    /// Sends it without asking for an answer: once the future is done, a request sent later arrives later.
+    fn tell(self: Box<Self>) -> SessionFuture<(), Error>;
+}
+
+impl<T, E> SessionRequest<T, E> for PreparedCall<T, E>
+where
+    T: DeserializeShrinkWrapOwned + Send + 'static,
+    E: DecodeReply<T> + Send + 'static,
+{
+    fn ask(self: Box<Self>) -> SessionFuture<T, E> {
+        Box::pin((*self).call())
+    }
+
+    fn tell(self: Box<Self>) -> SessionFuture<(), Error> {
+        Box::pin((*self).call_forget())
+    }
+}
+
+impl<T> SessionRequest<T, Error> for PreparedRead<T>
+where
+    T: DeserializeShrinkWrapOwned + Debug + Send + 'static,
+{
+    fn ask(self: Box<Self>) -> SessionFuture<T, Error> {
+        Box::pin((*self).read())
+    }
+
+    /// A read without an answer does nothing on the node.
+    fn tell(self: Box<Self>) -> SessionFuture<(), Error> {
+        Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+impl<E> SessionRequest<(), E> for PreparedWrite<E>
+where
+    E: OutcomeError + Send + 'static,
+{
+    fn ask(self: Box<Self>) -> SessionFuture<(), E> {
+        Box::pin((*self).write())
+    }
+
+    fn tell(self: Box<Self>) -> SessionFuture<(), Error> {
+        Box::pin((*self).write_forget())
+    }
+}
+
+/// The commits of a sync point's items, all at once: the first error is the result.
+impl SessionRequest<(), Error> for Vec<PreparedCommit> {
+    fn ask(self: Box<Self>) -> SessionFuture<(), Error> {
+        let commits = (*self).into_iter();
+        all(commits.map(PreparedCommit::commit).collect())
+    }
+
+    fn tell(self: Box<Self>) -> SessionFuture<(), Error> {
+        let commits = (*self).into_iter();
+        all(commits.map(PreparedCommit::commit_forget).collect())
+    }
+}
+
+/// Runs `requests` together.
+fn all<F>(requests: Vec<F>) -> SessionFuture<(), Error>
+where
+    F: Future<Output = Result<(), Error>> + Send + 'static,
+{
+    Box::pin(async move {
+        let mut running: JoinSet<_> = requests.into_iter().collect();
+        let mut result = Ok(());
+        while let Some(done) = running.join_next().await {
+            let done = done.unwrap_or_else(|e| Err(Error::Other(e.to_string())));
+            result = result.and(done);
+        }
+        result
+    })
+}
 
 /// The request of a [BusRequest](super::BusRequest) to one [SessionNode], with the request's serialized arguments or
 /// value; or why the node can't take it.
 pub(super) type SessionCall<T, E> = Box<
-    dyn Fn(&SessionNode, &SessionTerms, &[u8]) -> Result<SessionFuture<T, E>, ChorusErrorOwned>
+    dyn Fn(
+            &SessionNode,
+            &SessionTerms,
+            &[u8],
+        ) -> Result<Box<dyn SessionRequest<T, E>>, ChorusErrorOwned>
         + Send
         + Sync,
 >;

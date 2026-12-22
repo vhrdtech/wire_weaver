@@ -31,7 +31,7 @@
 //! [UnknownBus], which lists them.
 
 use std::collections::{BTreeMap, HashMap};
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -53,7 +53,7 @@ pub use adapters::{
     list_adapters, list_adapters_blocking,
 };
 pub use in_flight::InFlight;
-pub use name::{AdapterName, ParseNameError, parse_bit_rates};
+pub use name::{AdapterName, ParseBitRatesError, ParseNameError, parse_bit_rates};
 pub use rx_queue::RxQueue;
 pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
 use ww_si::origins::UnixMicros;
@@ -718,6 +718,12 @@ impl CanBus {
         self.shared.control.close().await
     }
 
+    /// Why the bus is closed, `None` while it works: its interface failed, or [Self::close] ran.
+    pub fn closed(&self) -> Option<String> {
+        let reason = self.shared.routes.closed.lock().expect("not poisoned");
+        reason.clone()
+    }
+
     /// What the bus dropped so far, frames the controller lost included.
     pub fn stats(&self) -> CanStats {
         *self.shared.routes.stats.lock().expect("not poisoned")
@@ -809,9 +815,15 @@ impl CanBus {
     }
 }
 
+/// A random number below `end`, another one at each call and in each process.
+fn random_below(end: u32) -> u32 {
+    let random = RandomState::new().hash_one(end) % u64::from(end);
+    u32::try_from(random).expect("below `end`")
+}
+
 /// Random first counts, so that a host that starts again is not taken for a repeat of its last frames.
 fn random_counts() -> [u8; PRIORITY_LEVELS] {
-    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    let mut hasher = RandomState::new().build_hasher();
     hasher.write_u8(0);
     hasher.finish().to_le_bytes()
 }

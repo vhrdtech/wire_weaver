@@ -13,7 +13,8 @@
 //! - **Silent boards:** a board whose fixed id another board uses reports itself ([Roster::silent]). A person gives
 //!   one of the two another id by its unique id ([request::set_node_id]).
 //!
-//! Requests number from [Roster::next_seq]: whoever shares the host's node id on the bus takes other numbers.
+//! Requests number from [Roster::next_seq]: whoever shares the host's node id on the bus takes other numbers, and
+//! two hosts with one node id start at random ([Roster::first_seq]).
 
 use wire_weaver::prelude::*;
 use ww_chorus_api::args::{IdConflictArgs, allocator};
@@ -86,6 +87,8 @@ struct Slot {
     /// The request id of the last node info read to it, and when it was sent
     info_seq: Option<(UNib32, u64)>,
     info_due: bool,
+    /// Whether it answered since it joined, rebooted or told another API hash
+    answered: bool,
 }
 
 /// What a [Roster] noticed.
@@ -146,6 +149,14 @@ impl<const N: usize> Roster<N> {
     /// without reading the info of each node that joins. For a host only listening on a bus that isn't its own.
     pub const fn listen_only(mut self) -> Self {
         self.reads_info = false;
+        self
+    }
+
+    /// A roster whose request ids ([Roster::next_seq]) start at a place given by `first`, any number, instead of at 1.
+    /// A host passes a random one: another host with its node id, or its own program started again, would otherwise
+    /// take the answers to the same ids for its own, those of an allocator and of a bit-rate switch too.
+    pub const fn first_seq(mut self, first: u32) -> Self {
+        self.next_seq = 1 + first % SEQ_MAX;
         self
     }
 
@@ -300,6 +311,7 @@ impl<const N: usize> Roster<N> {
                 member: fresh,
                 info_seq: None,
                 info_due: self.reads_info,
+                answered: false,
             });
             return Some(RosterEvent::Joined(node));
         };
@@ -309,6 +321,7 @@ impl<const N: usize> Roster<N> {
                 member: fresh,
                 info_seq: None,
                 info_due: self.reads_info,
+                answered: false,
             };
             return Some(RosterEvent::Joined(node));
         }
@@ -326,7 +339,10 @@ impl<const N: usize> Roster<N> {
             member.uptime = LongUptime::new(raw);
             true
         };
-        let unanswered = member.unique_id.is_none()
+        if rebooted || api_changed {
+            slot.answered = false;
+        }
+        let unanswered = !slot.answered
             && slot
                 .info_seq
                 .is_none_or(|(_, sent_at)| now.saturating_sub(sent_at) >= period);
@@ -349,6 +365,7 @@ impl<const N: usize> Roster<N> {
             return None;
         }
         let info = NodeInfo::from_ww_bytes(data).ok()?;
+        slot.answered = true;
         match slot.member.unique_id {
             Some(known) if known != info.unique_id => Some(RosterEvent::Conflict {
                 node,

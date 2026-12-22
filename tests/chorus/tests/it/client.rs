@@ -9,18 +9,18 @@ use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JOINT_COMPACT_GID, JointTorque};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
-use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver_client::Error;
 use wire_weaver_client::can::bus_client::{
     BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected,
     NodeResult, ReadOnly, ReadWrite, SessionNode,
 };
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SharedClock};
-use wire_weaver_client::can::{CanBus, CanBusConfig};
+use wire_weaver_client::can::{CanBus, CanBusConfig, ChorusPort};
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
-use ww_chorus::Node;
 use ww_chorus::discovery::KeptId;
 use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
+use ww_chorus::{ChorusMessage, Node};
 use ww_si::origins::UnixMicros;
 use ww_version::{CompactVersion, WireVersion};
 
@@ -220,6 +220,43 @@ async fn a_node_that_left_is_missing_at_the_deadline_and_at_once_when_offline() 
         assert!(matches!(angles.get(node(5)), Some(NodeResult::Missing)));
         assert_eq!(angles.values().count(), 2);
         assert!(start.elapsed() < Duration::from_millis(5));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_for_a_role_nobody_online_has_ends_early() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client no role", |_, _| {});
+        leg.torso();
+        leg.ready(4).await;
+        for joint in &leg.joints {
+            joint.abort();
+        }
+        leg.bus.sleep(Duration::from_secs(5)).await;
+        // the torso is asked whether it has a joint with the first request, the second one knows
+        for _ in 0..2 {
+            let start = Instant::now();
+            let angles = leg.angle(BusTarget::All).collect().await.unwrap();
+            assert!(angles.answers().is_empty());
+            assert!(!angles.is_all_ok());
+            let took = start.elapsed();
+            assert!(took < Duration::from_millis(5), "took {took:?}");
+            assert!(angles.budget().total() > Duration::from_millis(20));
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_waits_for_whoever_answers_when_nobody_is_known() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client nobody", |_, _| {});
+        let start = Instant::now();
+        // before the first heartbeat
+        let angles = leg.angle(BusTarget::All).collect().await.unwrap();
+        assert!(angles.answers().is_empty());
+        assert!(start.elapsed() >= angles.budget().total());
     })
     .await;
 }
@@ -437,6 +474,45 @@ async fn a_request_without_an_answer_reaches_every_joint() {
     .await;
 }
 
+/// The numbers of the syncs `port` heard, up to a pause.
+async fn sync_numbers(port: &mut ChorusPort) -> Vec<u8> {
+    let mut numbers = vec![];
+    while let Ok(message) = tokio::time::timeout(Duration::from_millis(5), port.recv()).await {
+        let message = message.unwrap();
+        if let Ok(ChorusMessage::Sync { n, .. }) = ChorusMessage::from_ww_bytes(&message.bytes) {
+            numbers.push(n.get());
+        }
+    }
+    numbers
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sync_that_is_not_sent_uses_no_number() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client sync numbers", |_, _| {});
+        leg.ready(3).await;
+        let listener = HostInterface(leg.bus.attach(NodeConfig::default()), Switches::default());
+        let config = CanBusConfig::new().own(node_id(100));
+        let name = bus_name("client sync numbers listener", served);
+        let listener = CanBus::attach(name, listener, config).unwrap();
+        let mut port = listener.chorus();
+
+        assert!(leg.step().collect().await.unwrap().is_all_ok());
+        // every joint was built before it: nothing goes out
+        let step = leg.step().since(WireVersion::new(1, 1));
+        assert!(step.budget().is_some());
+        let stepped = step.collect().await.unwrap();
+        assert_eq!(nodes(&stepped), JOINTS);
+        for answer in stepped.answers() {
+            assert!(matches!(answer.result, NodeResult::Incompatible { .. }));
+        }
+        leg.step().repeat(2).send().await.unwrap();
+        leg.step().send().await.unwrap();
+        assert_eq!(sync_numbers(&mut port).await, [0, 1, 1, 2]);
+    })
+    .await;
+}
+
 /// The node with a session: it serves Chorus too, which the client doesn't use then.
 const SESSION: u8 = 20;
 
@@ -449,7 +525,7 @@ async fn a_node_without_chorus_answers_over_its_session() {
         board.angle = Angle::new(20);
         let seen = Rc::default();
         tokio::task::spawn_local(serve::<2, _>(leg.bus.clone(), SESSION, |_| {}, board, seen));
-        let session = Client::config(|c| {
+        let device = Client::config(|c| {
             c.can(bus_name("client session", served), node_id(SESSION))
                 .resolver(tests_common::resolver())
         })
@@ -458,7 +534,7 @@ async fn a_node_without_chorus_answers_over_its_session() {
         .expect("connect");
         let last = node(SESSION.into());
         let session =
-            SessionNode::new(last, session.cmd.clone()).ranked_role(JOINT.gid, Rank::new(3));
+            SessionNode::new(last, device.cmd.clone()).ranked_role(JOINT.gid, Rank::new(3));
         let config = RobotBus::config().session(session);
         let discovery = Arc::new(BusDiscovery::start(&leg.can, DiscoveryConfig::new()));
         let leg = Leg {
@@ -474,6 +550,15 @@ async fn a_node_without_chorus_answers_over_its_session() {
             values(&angles),
             expected.map(|(n, raw)| (n, Angle::new(raw)))
         );
+        // without an answer, but before whatever the program sends the node next
+        assert!(!device.read_brake().read().await.unwrap());
+        leg.freeze(all).send().await.unwrap();
+        assert!(device.read_brake().read().await.unwrap());
+        let write = leg.torque(all).write(JointTorque::new(9));
+        write.send().await.unwrap();
+        leg.step().send().await.unwrap();
+        let torque = device.joint().read_torque().read().await.unwrap();
+        assert_eq!(torque, JointTorque::new(9));
         assert!(leg.freeze(all).collect().await.unwrap().is_all_ok());
 
         // as a program without the generated client does

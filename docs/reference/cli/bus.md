@@ -126,22 +126,28 @@ You name an item by a role or a group, and by its path in the trait of the role:
 | `--sync step=500` | A sync of the sync point `step`, 500 times a second |
 | `--write leg.torque=500` | A message to each leg, with a value for each joint of the leg |
 | `--write joint.torque=500` | The same for every group of the role `joint` |
+| `--timed step` | The sync or write of that name runs [at a shared time](../../api/chorus.md#requests-at-a-shared-time), so its messages are longer |
 | `--publish joint.angle=50` | A message from each node that serves `joint`, 50 times a second |
 | `--heartbeat 1` | A heartbeat from each node, once a second by default |
 | `--time-sync 4` | The time master's messages, 4 a second by default, 0 without a master |
 
 A role has as many nodes as its groups have members. For a role without groups, `--nodes imu=2` says how many there are.
-A board that serves two roles counts as two nodes, so give `--nodes-total` when there are such boards. The command lists
-every number that it did not get as "Not counted", because it never guesses one.
+A board that serves two roles counts as two nodes, so give `--nodes-total` when there are such boards.
+
+A sync point or a staged property without a rate, and a role without a number of nodes, are listed as "Not counted",
+because the command never guesses a number. The bus API does not say which properties are published, so a property that
+you give no `--publish` for is not in that list. A request that is sent several times against a lost frame, with
+`repeat(2)`, has a message for each time: give it twice its rate.
 
 The table shows the load of each item and of all together, for each bit rate. The first number is the worst case: the
 frames have the most stuff bits that their length allows. The second number is typical, with random data. Both take the
 longest value of the item's type. A type that can grow without a limit, such as a `String`, needs `--size` with the most
-bytes a value takes.
+bytes a value takes. A type whose values all have the same size takes no `--size`.
 
 A bit rate fits when the worst case of all items is at most `--limit`, 70 % by default. The rest of the time is for what
 the command does not count: requests and their replies, link sessions, and frames that are sent again after an
-error. The command exits with 1 when no bit rate fits, so a script can check the bit rate that you chose:
+error. While something is listed as "Not counted", the result holds for the counted messages alone, and the command says
+so. The command exits with 1 when no bit rate fits, so a script can check the bit rate that you chose:
 
 ```sh
 ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --bit-rate 1M/5M --limit 50

@@ -12,6 +12,8 @@
 
 ### Fixes
 
+- `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
+- `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
 - `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).
 
 ### Features
@@ -20,6 +22,7 @@
 - `ChorusMessage::TimeSync`, kind 11: the shared time from the bus's time master (CBUS-5).
 - A fixed node id never moves: `Event::IdConflict`, `NodeDiscovery::conflict`, `RosterEvent::Silent` and `Roster::silent` show two boards on one (CBUS-17).
 - A bit-rate switch that a node refuses or does not commit to leaves every node at the old bit rates (CBUS-16).
+- `Roster::first_seq` starts a host's request ids elsewhere than at 1, so two hosts don't mix answers (CBUS-2).
 - `Roster::read_info` asks one online node for its info.
 - `Roster::listen_only`: a roster that reads no node info by itself, only a roll call's answers.
 - `discovery::roster::Roster`, `allocator::IdAllocator`, `bit_rate::BitRateSwitch`, `request`: the host's sans-IO discovery side (CBUS-2).

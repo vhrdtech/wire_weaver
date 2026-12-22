@@ -11,6 +11,9 @@
 //! - A board that serves two roles counts as two nodes, unless [Traffic::nodes_total] says how many there are.
 //! - On CAN FD, each message has its own frames, though a sender may put several into one.
 //!
+//! A request that [is repeated](super::bus_client::BusRequest::repeat) is sent that many times more often: give it a
+//! rate that says so.
+//!
 //! Requests with replies (calls, reads, writes with a `seq`), link sessions and frames sent again after an error are
 //! not counted: the limit leaves the room for them.
 
@@ -27,6 +30,7 @@ use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, BusApiOwned, BusGroupOwned,
     Multiplicity, PropertyAccess, TypeOwned,
 };
+use ww_si::origins::UnixMicros;
 use ww_si::prefix::{Milli, One};
 use ww_si::units::{Frame, Hertz, Item};
 use ww_si::{Bytes, Fixed, Ppm};
@@ -87,6 +91,9 @@ pub struct Traffic {
     /// gets one message with a value for each member. Named by a role (`joint.torque`), every group of the role does.
     /// A role without groups, or a property whose values differ in size, takes a message for each node.
     pub writes: Vec<(String, Rate)>,
+    /// The syncs and writes, by their names in [Self::syncs] and [Self::writes], that run at a shared time
+    /// ([BusRequest::at](super::bus_client::BusRequest::at)): the time makes their messages longer.
+    pub timed: Vec<String>,
     /// Published properties, with the rate of each node that serves the role or is in the group.
     pub publishes: Vec<(String, Rate)>,
     /// How many nodes serve a role, by its name. A role with groups has their members unless it is listed here.
@@ -94,7 +101,7 @@ pub struct Traffic {
     /// How many nodes are on the bus, `None` for the nodes of all roles added up.
     pub nodes_total: Option<NodeCount>,
     /// The most bytes a value of a written or published property takes, instead of the most its type can: needed for
-    /// one that can grow without a limit.
+    /// one that can grow without a limit, refused for one whose values all have the same size.
     pub sizes: Vec<(String, Bytes<u32>)>,
     /// Heartbeats of each node.
     pub heartbeat: Rate,
@@ -108,6 +115,7 @@ impl Default for Traffic {
         Traffic {
             syncs: Vec::new(),
             writes: Vec::new(),
+            timed: Vec::new(),
             publishes: Vec::new(),
             nodes: Vec::new(),
             nodes_total: None,
@@ -255,6 +263,23 @@ pub enum BudgetError {
     /// A value can grow without a limit.
     #[error("the type of `{0}` has no maximum size: say how many bytes a value takes at most")]
     SizeUnknown(String),
+    /// The size of a value that has only one.
+    #[error("every value of `{0}` has the same size: leave the size out")]
+    SizeFixed(String),
+    /// One thing has two numbers.
+    #[error("the {what} of `{name}` is given twice")]
+    GivenTwice {
+        /// What the numbers are.
+        what: &'static str,
+        /// What they are of.
+        name: String,
+    },
+    /// Something that runs at a shared time is not sent.
+    #[error("`{0}` can't run at a shared time: no sync or write of that name has a rate")]
+    TimedNotSent(String),
+    /// A role that messages can't name. `#[chorus_bus]` refuses one.
+    #[error("the trait of role `{0}` has no `ww_global` id, which is how a message names it")]
+    RoleWithoutId(String),
     /// A message that is too long for the bus link.
     #[error("a message about `{name}` can't be sent: {reason}")]
     Message {
@@ -444,8 +469,10 @@ impl Property<'_> {
         }
     }
 
-    fn trait_gid(&self) -> GlobalTypeId {
-        GlobalTypeId::new(self.role.level.compact_id.map_or(0, |id| id.0))
+    fn trait_gid(&self) -> Result<GlobalTypeId, BudgetError> {
+        let id = self.role.level.compact_id;
+        let id = id.ok_or_else(|| BudgetError::RoleWithoutId(self.role.item.ident.clone()))?;
+        Ok(GlobalTypeId::new(id.0))
     }
 
     fn resource_path(&self) -> Vec<ResourceIndex> {
@@ -467,10 +494,11 @@ struct Bus<'a> {
     api: &'a BusApiOwned,
     roles: Vec<Role<'a>>,
     nodes_total: Option<u32>,
+    timed: &'a [String],
 }
 
 impl<'a> Bus<'a> {
-    fn new(bundle: &'a ApiBundleOwned, traffic: &Traffic) -> Result<Self, BudgetError> {
+    fn new(bundle: &'a ApiBundleOwned, traffic: &'a Traffic) -> Result<Self, BudgetError> {
         let Some(api) = &bundle.bus else {
             return Err(BudgetError::NotABus(bundle.root.trait_name.clone()));
         };
@@ -488,18 +516,31 @@ impl<'a> Bus<'a> {
                 groups,
             });
         }
-        for (name, count) in &traffic.nodes {
+        for (at, (name, count)) in traffic.nodes.iter().enumerate() {
+            if traffic.nodes[..at].iter().any(|(other, _)| other == name) {
+                return Err(BudgetError::GivenTwice {
+                    what: "number of nodes",
+                    name: name.clone(),
+                });
+            }
             let Some(index) = roles.iter().position(|role| role.item.ident == *name) else {
                 let known = roles.iter().map(|role| role.item.ident.clone());
                 return Err(unknown("role", name, known.collect()));
             };
             roles[index].nodes = Some(count.get());
         }
+        for name in &traffic.timed {
+            let mut sent = traffic.syncs.iter().chain(&traffic.writes);
+            if !sent.any(|(sent, _)| sent == name) {
+                return Err(BudgetError::TimedNotSent(name.clone()));
+            }
+        }
         Ok(Bus {
             bundle,
             api,
             roles,
             nodes_total: traffic.nodes_total.map(Fixed::get),
+            timed: &traffic.timed,
         })
     }
 
@@ -557,8 +598,17 @@ impl<'a> Bus<'a> {
     fn messages(&self, traffic: &Traffic) -> Result<Vec<Message>, BudgetError> {
         let mut sizes = HashMap::new();
         for (name, size) in &traffic.sizes {
+            let property = self.property(name)?;
+            if size::is_fixed(self.bundle, property.ty).map_err(BudgetError::Model)? {
+                return Err(BudgetError::SizeFixed(name.clone()));
+            }
             let size = usize::try_from(size.get()).unwrap_or(usize::MAX);
-            sizes.insert(self.property(name)?.key(), size);
+            if sizes.insert(property.key(), size).is_some() {
+                return Err(BudgetError::GivenTwice {
+                    what: "size",
+                    name: name.clone(),
+                });
+            }
         }
         let mut messages = Vec::new();
         let nodes = self.nodes_total.unwrap_or_else(|| {
@@ -587,6 +637,19 @@ impl<'a> Bus<'a> {
         Ok(messages)
     }
 
+    /// `request` as it is sent under `name`: with the shared time it runs at, if any.
+    fn request(&self, name: &str, request: ChorusMessageOwned) -> ChorusMessageOwned {
+        if !self.timed.iter().any(|timed| timed == name) {
+            return request;
+        }
+        ChorusMessageOwned::At {
+            seq: UNib32(0),
+            // every time has the same length
+            t: UnixMicros::from_raw(0),
+            inner: Box::new(request),
+        }
+    }
+
     fn sync(&self, name: &str, rate: Rate) -> Result<Message, BudgetError> {
         let points = &self.api.sync_points;
         let index = points.iter().position(|point| point.ident == name);
@@ -599,6 +662,7 @@ impl<'a> Bus<'a> {
             point: SyncPointIndex::new(UNib32(index)),
             n: SyncSeq::new(0),
         };
+        let content = self.request(name, content);
         Message::new(name, MessageType::Sync, rate, 1, &content)
     }
 
@@ -625,6 +689,7 @@ impl<'a> Bus<'a> {
             && !groups.is_empty()
         {
             for group in groups {
+                let given = name;
                 let name = format!("{}.{}", group.ident, property.item);
                 let members = usize::try_from(group.members.0).unwrap_or(usize::MAX);
                 let content = ChorusMessageOwned::WriteEach {
@@ -635,12 +700,13 @@ impl<'a> Bus<'a> {
                     },
                     values: zeros(&name, each.saturating_mul(members))?,
                 };
+                let content = self.request(given, content);
                 let kind = MessageType::WriteEach;
                 out.push(Message::new(&name, kind, rate, group.count.0, &content)?);
             }
             return Ok(());
         }
-        let trait_gid = property.trait_gid();
+        let trait_gid = property.trait_gid()?;
         let content = ChorusMessageOwned::Write {
             seq: UNib32(0),
             target: match property.path.as_slice() {
@@ -655,6 +721,7 @@ impl<'a> Bus<'a> {
             },
             data: self.value(name, &property, sizes)?,
         };
+        let content = self.request(name, content);
         let nodes = property.nodes()?;
         out.push(Message::new(
             name,
@@ -676,7 +743,7 @@ impl<'a> Bus<'a> {
         if matches!(property.access, PropertyAccess::WriteOnly) {
             return Err(BudgetError::WriteOnly(name.to_owned()));
         }
-        let trait_gid = property.trait_gid();
+        let trait_gid = property.trait_gid()?;
         let data = self.value(name, &property, sizes)?;
         let content = match property.path.as_slice() {
             [item] => ChorusMessageOwned::Publish {

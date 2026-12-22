@@ -9,10 +9,12 @@
 //!   the trait. Whether boards with an API hash do is asked once, one board of each kind, together with the first
 //!   request that needs it.
 //! - **When it returns.** As soon as every online node asked has answered, at the deadline otherwise. A node that is
-//!   offline is [NodeResult::Missing] without a wait, unless the request is to it alone. When discovery knows no node
-//!   to wait for, whoever answers until the deadline is collected.
+//!   offline is [NodeResult::Missing] without a wait, unless the request is to it alone. When none of the online
+//!   nodes is one to ask, it returns at once. When discovery hears no node at all, whoever answers until the
+//!   deadline is collected.
 //! - **The deadline** is computed from the medium: the frames of the request and of a reply per node, each at its
 //!   longest, and time for the nodes to handle it. [BusRequest::budget] prints it, [BusRequest::deadline] replaces it.
+//!   Time is counted for values, not for longer errors, which the margin covers.
 //! - **Versions.** A node built for another line of the bus API, or for a revision from before the item, is
 //!   [NodeResult::Incompatible], decided from its node info. A request to several nodes still reaches it, since the
 //!   others get the same frame; what it answers is dropped.
@@ -22,13 +24,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
-use ww_chorus::SyncSeq;
 use ww_chorus::ww_chorus_api::BusBitRates;
 use ww_client_server::ResourceIndex;
 use ww_link::can::{FIRST_GROUP, LAST_GROUP};
@@ -44,7 +45,7 @@ pub use ww_chorus::ChorusErrorOwned;
 pub use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
 
 use super::discovery::BusDiscovery;
-use super::{ALL, BitRate, FIRST_NODE, LAST_NODE};
+use super::{ALL, BitRate, FIRST_NODE, LAST_NODE, random_below};
 use crate::Error;
 use members::RoleFacts;
 
@@ -149,8 +150,8 @@ struct Inner {
     discovery: Arc<BusDiscovery>,
     config: BusClientConfig,
     roles: Mutex<RoleFacts>,
-    /// The number of the next sync, by sync point: one entry per sync point of the bus API
-    syncs: Mutex<HashMap<u32, u8>>,
+    /// The number of the next sync, by sync point, from 0: one entry per sync point of the bus API
+    next_syncs: tokio::sync::Mutex<HashMap<u32, u8>>,
 }
 
 impl BusClient {
@@ -161,7 +162,7 @@ impl BusClient {
             discovery,
             config,
             roles: Mutex::default(),
-            syncs: Mutex::default(),
+            next_syncs: tokio::sync::Mutex::default(),
         };
         BusClient {
             inner: Arc::new(inner),
@@ -228,15 +229,6 @@ impl Inner {
             })
     }
 
-    /// The number of a new sync of `point`.
-    fn next_sync(&self, point: u32) -> SyncSeq {
-        let mut syncs = self.syncs.lock().expect("not poisoned");
-        let next = syncs.entry(point).or_default();
-        let n = *next;
-        *next = n.wrapping_add(1);
-        SyncSeq::new(n)
-    }
-
     /// The nodes with their own connection that a request to `target` for one of `roles` is for.
     fn sessions(&self, target: BusTarget, roles: &[GlobalTypeId]) -> Vec<&SessionNode> {
         let nodes = self.config.sessions.values();
@@ -244,14 +236,51 @@ impl Inner {
     }
 }
 
+/// Numbers requests from [FIRST_SEQ] to twice that, over and over.
+struct RequestIds(AtomicU32);
+
+impl RequestIds {
+    /// Starts at random: another program with this PC's node id, or this one started again, would otherwise take the
+    /// answers to the same ids for its own.
+    fn new() -> Self {
+        RequestIds(AtomicU32::new(random_below(FIRST_SEQ)))
+    }
+
+    fn next(&self) -> UNib32 {
+        UNib32(FIRST_SEQ + self.0.fetch_add(1, Ordering::Relaxed) % FIRST_SEQ)
+    }
+}
+
 /// A request id no other request of this process waits for.
 fn next_seq() -> UNib32 {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    UNib32(FIRST_SEQ + NEXT.fetch_add(1, Ordering::Relaxed) % FIRST_SEQ)
+    static IDS: LazyLock<RequestIds> = LazyLock::new(RequestIds::new);
+    IDS.next()
 }
 
 /// The resource path `path`.
 fn resource_path(path: &[u32]) -> Vec<ResourceIndex> {
     let ids = path.iter().map(|id| ResourceIndex::new(UNib32(*id)));
     ids.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_ids_wrap_without_those_of_discovery() {
+        let ids = RequestIds(AtomicU32::new(FIRST_SEQ - 1));
+        assert_eq!(ids.next(), UNib32(0x7fff));
+        assert_eq!(ids.next(), UNib32(0x4000));
+        let ids = RequestIds(AtomicU32::new(u32::MAX));
+        assert_eq!(ids.next(), UNib32(0x7fff));
+        assert_eq!(ids.next(), UNib32(0x4000));
+    }
+
+    #[test]
+    fn two_programs_do_not_start_at_the_same_request_id() {
+        let first = RequestIds::new().next();
+        // all eight alike by chance: once in 2^112
+        assert!((0..8).any(|_| RequestIds::new().next() != first));
+    }
 }

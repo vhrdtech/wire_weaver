@@ -645,11 +645,7 @@ mod tests {
         let read = Request::parse("joint.angle", &api).expect("a read");
         // i16, little endian: 250 hundredths of a degree
         let answer = read.value(&[0xfa, 0x00], &api.bundle);
-        assert!(answer.ok, "{answer:?}");
-        assert!(
-            answer.text.contains("250") || answer.text.contains("2.5"),
-            "{answer:?}"
-        );
+        assert_eq!(answer, Answer::ok("2.5 °"));
         let cut = read.value(&[0xfa], &api.bundle);
         assert!(!cut.ok, "{cut:?}");
     }

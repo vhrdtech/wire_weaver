@@ -38,8 +38,9 @@ pub mod units {
     }
 }
 
-/// The number of one sync of a sync point, wrapping. A node keeps the last one it applied: a jump other than by one
-/// tells it that it missed a sync.
+/// The number of one sync of a sync point, wrapping. A requester starts at 0 and takes the next number for each sync it
+/// sends. A node keeps the last one it applied: a jump ahead tells it that it missed a sync, but a jump to 0 doesn't,
+/// since a requester may have started again there.
 pub type SyncSeq = ww_si::Seq<units::Sync, u8>;
 
 /// A sync point of the bus API, by its position in the bus API's list.

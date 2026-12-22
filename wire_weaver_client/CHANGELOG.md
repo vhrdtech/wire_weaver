@@ -65,6 +65,10 @@
 
 ### Fixes
 
+- `BusRequest::collect` returns at once when no online node has the role or is in the group (CBUS-4).
+- A sync of a `BusClient` that isn't sent uses no number, so nodes count no missed sync for it (CBUS-4).
+- `BusDiscovery` starts its request ids at random: hosts with one node id take no answer of each other (CBUS-2).
+- CAN bus names with a data bit rate below the nominal one, such as `gs_usb@1M/500k`, are refused (TR-38).
 - A connection held twice its message limit, 33 MB at 16 MiB; its buffers now follow the messages (CLT-109).
 - A device API cached with docs is cached without them too, so `product_by_hash` names such CAN nodes.
 - A `CanBus` dropped unclosed closes its interface; `can::close_all` awaits those closes (TEST-48).
@@ -103,6 +107,7 @@
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).
+- `CanBus::closed` tells why a bus is closed, `None` while it works (CBUS-4).
 - `can::list_adapters` finds the CAN buses this PC can open, with name, state and bit rate, opening none (TR-42).
 - `can::time::BusTime`: the host gives a CAN bus its time; `CanInterface::send_marked` and `take_tx_stamp` for interfaces with timestamps (CBUS-5).
 - `BusDiscovery::silent` lists the boards that are silent because another one uses their fixed node id (CBUS-17).

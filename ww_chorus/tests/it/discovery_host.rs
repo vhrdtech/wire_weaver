@@ -150,6 +150,39 @@ fn a_node_joins_answers_its_info_read_and_goes_offline_after_3_missed_heartbeats
 }
 
 #[test]
+fn request_ids_start_where_the_host_says_and_never_are_0() {
+    let ids = |first| {
+        let mut roster = roster().first_seq(first);
+        [(); 2].map(|()| roster.next_seq().0)
+    };
+    assert_eq!(ids(0), [1, 2]);
+    assert_eq!(ids(0x3ffe), [0x3fff, 1]);
+    // 15 more than a multiple of the 0x3fff ids
+    assert_eq!(ids(u32::MAX), [16, 17]);
+}
+
+/// Two hosts with one node id: each gets the answers to both.
+#[test]
+fn an_answer_to_another_host_is_not_taken() {
+    let (mut ours, mut theirs) = (roster().first_seq(10), roster().first_seq(500));
+    let uid = unique_id(1);
+    let mut seqs = [&mut ours, &mut theirs].map(|roster| {
+        roster.handle(ms(0), Source::Node(node(5)), &heartbeat(10, uid.hash(), 0));
+        let read = reads(roster, ms(0));
+        assert_eq!(read.len(), 1);
+        read[0].1
+    });
+    let info = info_bytes(uid);
+    for roster in [&mut ours, &mut theirs] {
+        let [own, other] = seqs;
+        assert!(answer(roster, node(5), other, &info).is_none());
+        let taken = answer(roster, node(5), own, &info);
+        assert!(matches!(taken, Some(RosterEvent::Info { .. })));
+        seqs.reverse();
+    }
+}
+
+#[test]
 fn a_listen_only_roster_sends_only_a_roll_call() {
     let mut roster = roster().listen_only();
     let uid = unique_id(1);
@@ -255,6 +288,31 @@ fn a_read_goes_again_until_answered_and_after_an_api_change() {
         &heartbeat(4, uid.hash(), 2),
     );
     assert_eq!(reads(&mut roster, ms(3000)).len(), 1, "another API");
+}
+
+#[test]
+fn a_read_lost_after_a_reboot_or_an_api_change_goes_again_until_answered() {
+    // uptime and API hash of the heartbeat that makes the info old
+    for (uptime, api_hash) in [(1, 1), (12, 2)] {
+        let mut roster = roster();
+        let uid = unique_id(1);
+        let info = info_bytes(uid);
+        let hear = |roster: &mut Roster<N>, at: u64, uptime: u32, api_hash: u16| {
+            let hb = heartbeat(uptime, uid.hash(), api_hash);
+            roster.handle(ms(at), Source::Node(node(5)), &hb);
+            reads(roster, ms(at))
+        };
+        let first = hear(&mut roster, 0, 10, 1);
+        assert!(answer(&mut roster, node(5), first[0].1, &info).is_some());
+        assert!(hear(&mut roster, 1000, 11, 1).is_empty(), "answered");
+
+        let lost = hear(&mut roster, 2000, uptime, api_hash);
+        assert_eq!(lost.len(), 1, "its info may be another one");
+        let again = hear(&mut roster, 3000, uptime + 1, api_hash);
+        assert_eq!(again.len(), 1, "not answered: read again");
+        assert!(answer(&mut roster, node(5), again[0].1, &info).is_some());
+        assert!(hear(&mut roster, 4000, uptime + 2, api_hash).is_empty());
+    }
 }
 
 #[test]

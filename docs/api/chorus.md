@@ -203,7 +203,8 @@ a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` un
 
 A `Sync` runs the [commit](../advanced/staged.md) of each staged property of the sync point that the node has. A
 property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
-numbers, and `missed_syncs` returns the count.
+numbers, and `missed_syncs` returns the count. A jump to 0 does not count, because a requester that starts again
+numbers its syncs from 0.
 
 ### Requests at a shared time
 
@@ -285,8 +286,9 @@ A `Collected<T>` has a `NodeResult` for each node that the request was for, not 
 The client finds an incompatible node before it sends anything. It compares the wire version that the node told
 discovery with the `#[since]` of the item.
 
-`collect` returns as soon as every node has answered. It waits until the deadline only when a node is missing. An answer
-that comes after the deadline does not change the result, and `wait_late` collects such answers separately.
+`collect` returns as soon as every node has answered. It waits until the deadline only when a node is missing, or
+when discovery has not heard any node. When no online node has the role or is in the group, it returns at once. An
+answer that comes after the deadline does not change the result, and `wait_late` collects such answers separately.
 
 ### The deadline
 
@@ -334,7 +336,8 @@ ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --pu
 ```
 
 The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
-doesn't say how often an item is written, synced, or published, so the command lists what it got no rate for.
+doesn't say how often an item is written, synced, or published, so the command lists the sync points and staged
+items that it got no rate for.
 
 ## Reading a capture
 

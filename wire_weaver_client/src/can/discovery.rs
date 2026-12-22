@@ -31,7 +31,7 @@ pub use ww_chorus::ww_chorus_api::{BusBitRates, IdOrigin, NodeId, NodeInfoOwned,
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 
-use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId};
+use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId, random_below};
 
 /// One past the highest node id of CAN, the size of the roster and the allocator's table.
 const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
@@ -299,13 +299,14 @@ impl BusDiscovery {
     /// Outside of a tokio runtime.
     pub fn start(bus: &CanBus, config: DiscoveryConfig) -> BusDiscovery {
         let own = node_id(bus.own().get());
+        let roster = Roster::new(own, config.heartbeat_period).first_seq(random_below(u32::MAX));
         let (events, _) = broadcast::channel(EVENTS_MAX);
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 roster: if config.listen_only {
-                    Roster::new(own, config.heartbeat_period).listen_only()
+                    roster.listen_only()
                 } else {
-                    Roster::new(own, config.heartbeat_period)
+                    roster
                 },
                 allocator: (config.allocator && !config.listen_only).then(|| IdAllocator::new(own)),
                 switch: None,

@@ -7,10 +7,10 @@ use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
+use tracing::debug;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_chorus::ww_chorus_api::NodeId;
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
@@ -19,12 +19,12 @@ use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 use super::budget::{ReplyLen, message_time};
 use super::collected::{Follow, Replies, Reply, Results, received};
 use super::members::{Probe, Roll, Standing};
-use super::session::{SessionCall, SessionFuture, SessionTerms, trait_item};
+use super::session::{SessionCall, SessionRequest, SessionTerms, trait_item};
 use super::{
     BusBudget, BusClient, BusProperty, BusTarget, Collected, Inner, NodeResult, SessionNode,
     next_seq, resource_path,
 };
-use crate::can::{BusMessage, LAST_NODE};
+use crate::can::{BusMessage, ChorusPort, LAST_NODE};
 use crate::{DecodeReply, Error, OutcomeError};
 
 /// What a message adds to its arguments and path at most: kinds, request ids, trait id, time and lengths.
@@ -113,7 +113,7 @@ impl BusScope {
                 if let Some(t) = terms.at {
                     call = call.at(t);
                 }
-                Ok(Box::pin(call.call()))
+                Ok(Box::new(call))
             })
         };
         let payload = args.map(|data| Payload::Item {
@@ -273,7 +273,6 @@ impl<T, E> BusRequest<T, E> {
             role: self.roles.first().copied(),
             terms: &self.terms,
             payload,
-            n: SyncSeq::new(0),
         };
         outgoing
             .budget(&roll, &probes, self.sessions(), self.how.reply_len)
@@ -293,6 +292,9 @@ where
     /// Sends the request without asking for an answer: one message, whatever the number of nodes. It is sent also when
     /// every node known is incompatible, so that a stop reaches whoever is there.
     ///
+    /// A request sent after this returned reaches every node after this one. As a node that isn't on the bus, one whose
+    /// own connection is down misses it: only [Self::collect] tells.
+    ///
     /// # Errors
     ///
     /// The request could not be serialized, or the bus is closed.
@@ -309,29 +311,34 @@ where
             target: self.target,
             role: self.roles.first().copied(),
             terms: &self.terms,
-            n: payload.sync_seq(inner),
             payload: &payload,
         };
         if !is_session_only(self.target, &sessions) {
-            let bytes = outgoing.encode(UNib32(0))?;
             let mut port = inner.discovery.bus().chorus();
-            for _ in 0..self.terms.repeat {
-                port.send(self.target.address()?, self.terms.priority, &bytes)
-                    .await
-                    .map_err(Error::Transport)?;
-            }
+            let times = self.terms.repeat;
+            outgoing.send(&mut port, UNib32(0), times).await?;
         }
         let terms = self.terms.for_session(SESSION_GRACE);
+        let mut running = JoinSet::new();
         for node in sessions {
             // a node without a place among the values has nothing to do, as on the bus
             if let Ok(request) = (self.how.session)(node, &terms, payload.data()) {
-                tokio::spawn(request);
+                let node = node.node();
+                running.spawn(async move { (node, request.tell().await) });
+            }
+        }
+        while let Some(done) = running.join_next().await {
+            if let Ok((node, Err(e))) = done {
+                debug!("{} not sent to node {}: {e}", self.how.resource, node.0.0);
             }
         }
         Ok(())
     }
 
     /// Sends the request and collects a result per node: until every online node asked has answered, or the deadline.
+    ///
+    /// An answer is in time when it is read before the deadline. One the bus received in time is late when the program
+    /// stalled past the deadline before it read it: [Collected::wait_late] with zero gives it.
     ///
     /// # Errors
     ///
@@ -347,7 +354,6 @@ where
             target: self.target,
             role: self.roles.first().copied(),
             terms: &self.terms,
-            n: payload.sync_seq(inner),
             payload: &payload,
         };
         let budget = outgoing.budget(&roll, &probes, sessions.len(), self.how.reply_len)?;
@@ -371,11 +377,8 @@ where
         let mut port = bus.chorus();
         let sent = !is_session_only(self.target, &sessions) && !answers.roll.all_incompatible();
         if sent {
-            let bytes = outgoing.encode(answers.replies.seq)?;
             let priority = self.terms.priority;
-            port.send(self.target.address()?, priority, &bytes)
-                .await
-                .map_err(Error::Transport)?;
+            outgoing.send(&mut port, answers.replies.seq, 1).await?;
             for probe in probes {
                 let seq = next_seq();
                 answers.probes.insert(seq.0, probe);
@@ -392,7 +395,7 @@ where
             let node = session.node();
             match (self.how.session)(session, &terms, payload.data()) {
                 Ok(request) => {
-                    running.spawn(async move { (node, request.await) });
+                    running.spawn(async move { (node, request.ask().await) });
                 }
                 Err(why) => {
                     answers.results.insert(node, NodeResult::Refused(why));
@@ -405,7 +408,7 @@ where
             tokio::select! {
                 biased;
                 () = tokio::time::sleep_until(deadline) => break,
-                message = port.recv() => {
+                message = port.recv(), if sent => {
                     if let Some(message) = received(message)? {
                         if Instant::now() >= deadline {
                             first_late = Some(message);
@@ -466,12 +469,12 @@ impl BusRequest<(), Error> {
     }
 }
 
-/// Commits the items of `staged` that `node` has, all at once: the first error is the result.
+/// Commits of the items of `staged` that `node` has.
 fn commit(
     node: &SessionNode,
     terms: &SessionTerms,
     staged: &'static [(CompactVersion, &'static [u32])],
-) -> SessionFuture<(), Error> {
+) -> Box<dyn SessionRequest<(), Error>> {
     let mut commits = Vec::new();
     for (role, path) in staged {
         if !node.serves(role.gid) {
@@ -488,18 +491,7 @@ fn commit(
         }
         commits.push(commit);
     }
-    Box::pin(async move {
-        let mut running = JoinSet::new();
-        for commit in commits {
-            running.spawn(commit.commit());
-        }
-        let mut result = Ok(());
-        while let Some(done) = running.join_next().await {
-            let done = done.unwrap_or_else(|e| Err(Error::Other(e.to_string())));
-            result = result.and(done);
-        }
-        result
-    })
+    Box::new(commits)
 }
 
 /// Whether a request to `target` goes to a node with its own connection, and not over the bus.
@@ -524,14 +516,6 @@ impl Payload {
             Payload::Sync { .. } => &[],
         }
     }
-
-    /// The number of the sync it is, a new one: 0 for an item, which has none.
-    fn sync_seq(&self, inner: &Inner) -> SyncSeq {
-        match self {
-            Payload::Sync { point } => inner.next_sync(*point),
-            Payload::Item { .. } => SyncSeq::new(0),
-        }
-    }
 }
 
 /// A request as it goes out over Chorus.
@@ -542,11 +526,36 @@ struct Outgoing<'a> {
     role: Option<GlobalTypeId>,
     terms: &'a Terms,
     payload: &'a Payload,
-    n: SyncSeq,
 }
 
 impl Outgoing<'_> {
-    fn encode(&self, seq: UNib32) -> Result<Vec<u8>, Error> {
+    /// Sends it `times` times as request `seq`. A sync takes the next number of its sync point: one that fails or is
+    /// given up before its first message is queued uses none, and syncs go out in the order of their numbers.
+    async fn send(&self, port: &mut ChorusPort, seq: UNib32, times: u8) -> Result<(), Error> {
+        let destination = self.target.address()?;
+        // held until it is queued, so that no later number goes out before it
+        let mut sync = match self.payload {
+            Payload::Sync { point } => Some((*point, self.inner.next_syncs.lock().await)),
+            Payload::Item { .. } => None,
+        };
+        let n = match &sync {
+            Some((point, next)) => next.get(point).copied().unwrap_or(0),
+            None => 0,
+        };
+        let bytes = self.encode(seq, SyncSeq::new(n))?;
+        for _ in 0..times {
+            port.send(destination, self.terms.priority, &bytes)
+                .await
+                .map_err(Error::Transport)?;
+            if let Some((point, next)) = &mut sync {
+                next.insert(*point, n.wrapping_add(1));
+            }
+        }
+        Ok(())
+    }
+
+    /// The message as request `seq`; `n` is the number of a sync, an item has none.
+    fn encode(&self, seq: UNib32, n: SyncSeq) -> Result<Vec<u8>, Error> {
         match self.payload {
             Payload::Item { op, path, data } => {
                 let ids = resource_path(path);
@@ -575,7 +584,7 @@ impl Outgoing<'_> {
                 let message = ChorusMessage::Sync {
                     seq,
                     point: SyncPointIndex::new(UNib32(*point)),
-                    n: self.n,
+                    n,
                 };
                 self.timed(&message, 0)
             }
@@ -626,7 +635,7 @@ impl Outgoing<'_> {
         let format = self.inner.discovery.bus().format();
         let rates = self.inner.bit_rates();
         let time = |bytes: &[u8]| message_time(format, rates, bytes).map_err(Error::Transport);
-        let mut requests = time(&self.encode(next_seq())?)?;
+        let mut requests = time(&self.encode(next_seq(), SyncSeq::new(0))?)?;
         // each node with its own connection gets a message of its own
         requests *= u32::try_from(1 + sessions).unwrap_or(u32::MAX);
         let mut probes_time = Duration::ZERO;
@@ -648,7 +657,7 @@ impl Outgoing<'_> {
             .standings()
             .filter(|(_, standing)| matches!(standing, Standing::Asked | Standing::Unknown));
         let replies = match asked.count() {
-            0 if sessions == 0 && roll.is_empty() => usize::from(LAST_NODE),
+            0 if sessions == 0 && roll.is_empty() && !roll.has_online() => usize::from(LAST_NODE),
             asked => asked + sessions,
         };
         let until = self.terms.at.map(|t| self.inner.discovery.until(t));
@@ -695,8 +704,8 @@ impl<T, E: OutcomeError> Answers<'_, T, E> {
     /// Whether an answer over Chorus is still waited for.
     fn are_due(&self) -> bool {
         if self.roll.is_empty() {
-            // nobody known: whoever answers until the deadline
-            return !self.has_sessions;
+            // nobody known: whoever answers until the deadline. With others online, none of them can.
+            return !self.has_sessions && !self.roll.has_online();
         }
         self.roll.standings().any(|(node, standing)| {
             matches!(standing, Standing::Asked | Standing::Unknown)

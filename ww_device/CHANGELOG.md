@@ -31,6 +31,7 @@
 
 ### Features
 
+- `Server::with_time` takes part in the choice of the time master with the unique id of its heartbeats (STD-51).
 - `blocking::Server` serves Chorus too: `with_chorus`, `with_discovery`, `with_time`, with `poll_timed` in the loop (CBUS-13).
 - `blocking::Server::on_bus`, `on_can_frame` and `BlockingCanTx`: a CAN node without an async runtime (CBUS-13).
 - `Server::with_time`: a CAN node steers its shared clock by the bus's time, or gives it (`chorus` feature, CBUS-5).

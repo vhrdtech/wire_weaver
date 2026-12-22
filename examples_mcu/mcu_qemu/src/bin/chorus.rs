@@ -305,7 +305,7 @@ fn bus_time<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx
             };
             bench.message(label, ALL, sync, (Reply::None, state));
         }
-        // 3 s of silence and 20 ms for each node id below its own
+        // 3 s of silence and up to 0.32 s more
         set(start + SYNCS * PERIOD + 4_000_000);
         bench.step("time sync, sent as the master", (Reply::TimeSync, state));
     }

@@ -73,6 +73,7 @@
 
 ### Fixes
 
+- A connection to a CAN node goes through a running hub, so it works while the hub has the bus (CBUS-22).
 - The `socketcan` feature builds on musl targets again.
 - In-process link setup waits 5 s for the device instead of 250 ms: a loaded PC no longer fails it.
 - A SocketCAN interface that refuses its new and its old bit rates closes the bus instead of leaving it deaf (TR-39).

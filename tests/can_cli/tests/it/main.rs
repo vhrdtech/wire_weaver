@@ -1,6 +1,8 @@
 //! The `ww` binary on a CAN bus it opens by name, end to end (TEST-48): each command reaches the board behind the
 //! registered `loop` interface and closes the bus before the process ends, also when it is stopped.
 
+mod hub;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

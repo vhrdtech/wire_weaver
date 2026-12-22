@@ -17,6 +17,7 @@ use tokio::time::{Instant, sleep, timeout_at};
 use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{MaxLen, UNib32};
+use ww_byte_stream::Target;
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, NodeInfoOwned, UniqueId};
 use ww_hub_api::{
     BusAddress, BusAttached, BusErrorOwned, BusFormat, BusItemOwned, BusPart, BusPriority,
@@ -27,6 +28,7 @@ use super::{
     random_below,
 };
 use crate::hub::{HubClient, HubMode, ensure_running, hub_running};
+use crate::local_socket::{OpenError, Tunnel, open, refusal};
 use crate::{CallError, ClientConfig, Stream, StreamError};
 
 /// How long a bus whose hub went away waits for the next one before it closes.
@@ -638,17 +640,62 @@ pub(super) async fn over_hub(name: &str, hub: ClientConfig) -> Result<CanBus, an
     Ok(start(name, at, attached))
 }
 
+/// Whether a bus is reached through the user's hub in `mode`, `None` when not: `Some(true)` starts one.
+fn uses_hub(mode: HubMode) -> Option<bool> {
+    match mode {
+        HubMode::Direct => None,
+        HubMode::Auto => hub_running().then_some(false),
+        HubMode::Prefer | HubMode::Required => Some(true),
+    }
+}
+
+/// A connection to the node `node` of the bus `name` through the user's hub, which has or opens the interface, by the
+/// same rules as [open_shared]. `None` when this process has the bus or opens the interface itself.
+///
+/// # Errors
+///
+/// The hub has the bus and the node can't be reached: opening the interface directly would only find it in use.
+pub(super) async fn open_node(
+    mode: HubMode,
+    name: &str,
+    node: CanNodeId,
+) -> Result<Option<Box<Tunnel>>, anyhow::Error> {
+    if CanBus::find(name).is_some() {
+        return Ok(None);
+    }
+    let Some(starts) = uses_hub(mode) else {
+        return Ok(None);
+    };
+    // attached until the node's tunnel holds the bus: the hub opens the interface, or says why it can't
+    let attached = match attach(&At::User, starts, name).await {
+        Ok(attached) => attached,
+        Err(e) if mode != HubMode::Required && e.leaves_the_interface() => {
+            debug!("CAN bus {name}: opened directly, {e}");
+            return Ok(None);
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let key = format!("can:{name}:{}", node.get());
+    let socket = ensure_running(false).await?;
+    let tunnel = match open(&socket, Target::Device(key.clone())).await {
+        Ok(tunnel) => tunnel,
+        Err(OpenError::Refused { answer, .. }) => {
+            return Err(refusal(format!("{key} through the ww hub"), answer).into());
+        }
+        Err(e @ OpenError::Io(_)) => anyhow::bail!("{key} through the ww hub: {e}"),
+    };
+    drop(attached);
+    Ok(Some(Box::new(tunnel)))
+}
+
 /// [CanBus::open_shared].
 pub(super) async fn open_shared(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
     }
     let mode = HubMode::from_env();
-    let starts = match mode {
-        HubMode::Direct => return CanBus::open_named(name).await,
-        HubMode::Auto if !hub_running() => return CanBus::open_named(name).await,
-        HubMode::Auto => false,
-        HubMode::Prefer | HubMode::Required => true,
+    let Some(starts) = uses_hub(mode) else {
+        return CanBus::open_named(name).await;
     };
     match attach(&At::User, starts, name).await {
         Ok(attached) => Ok(start(name, At::User, attached)),

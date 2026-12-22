@@ -166,7 +166,9 @@ An interface that changes its controller's setup when it opens, such as `ww_can`
 
 The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in decimal: `can:can0:16`.
 
-A node has one [[connection]] at a time. Several programs share it through the hub.
+A node has one [[connection]] at a time. Several programs share it through the hub. When the user's hub runs, a
+connection to a node goes through it, and the hub opens the interface. A process that has the bus open itself uses its
+own bus. `WW_HUB=off` connects directly.
 
 ### Several programs on one bus
 

@@ -3,8 +3,9 @@
 //! wire runs on the real clock, as the `ww` binary's runtime does.
 
 use std::collections::VecDeque;
+use std::fs::{File, TryLockError};
 use std::io::{self, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -32,7 +33,8 @@ use ww_version::{Version, WireVersion};
 
 /// The bus names this crate opens: `loop@1M`.
 pub const PREFIX: &str = "loop";
-/// Names the file the interface writes `opened` and `closed` lines to; unset, it writes none.
+/// Names the file the interface writes `opened` and `closed` lines to; unset, it writes none. With it, the interface
+/// is one program's at a time, as a USB adapter is: another process that opens it is refused.
 pub const MARKS_ENV: &str = "WW_LOOP_MARKS";
 /// Holds after how many received frames the interface is unplugged: it fails from then on; unset, it never does.
 pub const UNPLUG_ENV: &str = "WW_LOOP_UNPLUG_AFTER";
@@ -62,6 +64,8 @@ struct WireFrame {
 pub fn open(name: String) -> OpenFuture {
     Box::pin(async move {
         AdapterName::parse(PREFIX, &name)?;
+        let marks = std::env::var_os(MARKS_ENV).map(PathBuf::from);
+        let held = marks.as_deref().map(hold).transpose()?;
         let (to_board, board_rx) = mpsc::channel(WIRE_FRAMES_MAX);
         let to_host = Arc::new(ToHost::default());
         let board_lost = Arc::new(AtomicU32::new(0));
@@ -73,7 +77,8 @@ pub fn open(name: String) -> OpenFuture {
             to_board,
             to_host: to_host.clone(),
             board_lost,
-            marks: std::env::var_os(MARKS_ENV).map(PathBuf::from),
+            marks,
+            held,
             frames_left: frames_left()?.map(AtomicU32::new),
         };
         std::thread::Builder::new()
@@ -82,6 +87,19 @@ pub fn open(name: String) -> OpenFuture {
         host.mark("opened")?;
         CanBus::attach(name, host, CanBusConfig::new())
     })
+}
+
+/// Takes the interface whose marks go to `marks` for this process: its lock, which goes with the process too.
+fn hold(marks: &Path) -> io::Result<File> {
+    let lock = File::create(marks.with_extension("lock"))?;
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(TryLockError::WouldBlock) => Err(io::Error::new(
+            io::ErrorKind::ResourceBusy,
+            "the interface is held by another program",
+        )),
+        Err(TryLockError::Error(e)) => Err(e),
+    }
 }
 
 /// What [UNPLUG_ENV] holds.
@@ -144,6 +162,8 @@ struct HostInterface {
     /// Frames the board's side had no room for, the board's to count
     board_lost: Arc<AtomicU32>,
     marks: Option<PathBuf>,
+    /// What keeps other processes from opening the interface, see [hold]
+    held: Option<File>,
     /// Frames to receive until it is unplugged, `None` when it never is
     frames_left: Option<AtomicU32>,
 }
@@ -200,7 +220,8 @@ impl CanInterface for HostInterface {
     }
 
     async fn close(&self) -> io::Result<()> {
-        self.mark("closed")
+        self.mark("closed")?;
+        self.held.as_ref().map_or(Ok(()), File::unlock)
     }
 }
 

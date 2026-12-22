@@ -127,7 +127,10 @@ mod tests {
         let commands: [(&[&str], bool); 6] = [
             (&["ls", "--api", "DIR", "--name", "Robot"], true),
             (&["call", "all", "joint.angle", "--api", "DIR"], true),
-            (&["decode", "bus.log", "--api", "DIR", "--name", "Robot"], true),
+            (
+                &["decode", "bus.log", "--api", "DIR", "--name", "Robot"],
+                true,
+            ),
             (&["watch"], false),
             (&["assign", "1e0038", "5"], false),
             (&["budget", "DIR"], false),

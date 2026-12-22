@@ -109,6 +109,7 @@ impl Reader {
             return (Body::unreadable(detail), Some(timed));
         }
         let body = self.body(envelope, inner);
+        // with one id for both, nothing tells the answers apart: they show as the request's
         if seq != body.seq {
             let request = Pending {
                 role: body.role.clone(),

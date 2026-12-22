@@ -290,6 +290,16 @@ mod tests {
     }
 
     #[test]
+    fn a_timed_request_with_one_id_shows_two_results() {
+        let mut bench = Bench::new();
+        bench.send(&at(1, &call(1)));
+        let text = "node 5 -> node 48: reply BusNode.#7: done, seq 1";
+        for _ in 0..2 {
+            assert_eq!(bench.send(&value(1, &[])), [text]);
+        }
+    }
+
+    #[test]
     fn a_timed_request_in_another_is_not_followed() {
         let sent = Bench::new().send(&at(1, &at(2, &call(3))));
         assert_eq!(sent.len(), 1);

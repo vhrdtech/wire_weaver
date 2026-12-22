@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww bus budget` computes the load of a CAN bus from its bus API (CBUS-9). See `wire_weaver_client`, `wire_weaver_cli`.
 - An STM32 node on FDCAN can be the time master of its CAN bus (CBUS-20). See `wire_weaver_can_mcan`.
 - A server's connections hold a few KiB each at any message limit, was six times the limit (SRV-107). See `wire_weaver_server`.
 - A client's connection holds 160 KB at any message limit, was twice the limit (CLT-109). See `wire_weaver_client`.

@@ -10,6 +10,7 @@ const PAGES: &[(&str, &str)] = &[
     ("list", "reference/cli/devices.md#ww-list"),
     ("usb-loopback", "reference/cli/usb_loopback.md"),
     ("api", "reference/cli/api.md"),
+    ("bus", "reference/cli/bus.md"),
     ("introspect", "reference/cli/devices.md#ww-introspect"),
     ("call", "reference/cli/devices.md#ww-call"),
     ("explain", "reference/cli/explain.md"),

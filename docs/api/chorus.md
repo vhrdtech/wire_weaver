@@ -230,6 +230,19 @@ A `Heartbeat` message is a node's sign of life, sent to All about once a second.
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
 host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
 
+## Bus load
+
+The bus API and the rates of its messages are enough to compute how busy a CAN bus will be, before any board exists.
+[`ww bus budget`](../reference/cli/bus.md#ww-bus-budget) does it for a crate with a bus API, and
+`wire_weaver_client::can::budget::compute` for a program:
+
+```sh
+ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50 --nodes imu=2
+```
+
+The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
+doesn't say how often an item is written, synced, or published, so the command lists what it got no rate for.
+
 ## What comes next
 
 A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for `At`

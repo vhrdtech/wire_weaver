@@ -21,6 +21,11 @@ ww_client_server.workspace = true
 ww_device.workspace = true
 ww_si.workspace = true
 
-# A global allocator is unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.
+[lints.cargo]
+unused_workspace_dependencies = "deny"
+
+# A global allocator is unsafe code; every unsafe block has a `// SAFETY:` comment.
 [lints.rust]
+# `cargo fuzz` builds with `--cfg fuzzing`: ww_self and ww_stream gate their fuzz entry points on it
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere

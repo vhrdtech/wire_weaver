@@ -82,8 +82,7 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
     let (hub, key) = (hub.clone(), key.to_string());
     tokio::spawn(async move {
         let at = crate::bus::opened_as(&hub, &key).await;
-        let Some(Board::Node(node)) = at.and_then(|at| CanKey::parse(&at)).map(|at| at.board)
-        else {
+        let Some(Board::Node(node)) = at.and_then(|at| CanKey::parse(&at)).map(|at| at.board) else {
             debug!("ww hub: {key} is on no node id now");
             return;
         };

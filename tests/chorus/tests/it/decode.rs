@@ -13,7 +13,7 @@ use ww_chorus_decode::{Candump, CaptureSource, Decoder, Event, Names, discovery_
 use ww_framer::traits::MessageKind;
 use ww_link::can::{ALL, CanId, FIRST_GROUP};
 
-use crate::bus::{EPOCH, HOST, Host, Robot, TORSO, micros};
+use crate::bus::{EPOCH, HOST, Host, Robot, Served, TORSO, micros};
 use crate::message::{JOINT, at, freeze, group_item, item, read, step, torques, write, write_each};
 use crate::time::plug;
 
@@ -48,7 +48,7 @@ fn texts(events: &[Event]) -> Vec<String> {
 async fn messages_show_by_name() {
     LocalSet::new()
         .run_until(async {
-            let robot = Robot::new();
+            let robot = Robot::new(Served::Async);
             robot.torso();
             let mut host = Host::new(&robot.bus, HOST);
             let values = torques(&[10, -20, 30]);
@@ -89,7 +89,7 @@ async fn discovery_shows_by_name() {
     LocalSet::new()
         .run_until(async {
             let bus = Bus::new(BusConfig::classic(BitRate::M1));
-            plug(&bus, 4, 0, Duration::ZERO, true);
+            plug(Served::Async, &bus, 4, 0, Duration::ZERO, true);
             // it listens first whether another board has its fixed id
             bus.sleep(Duration::from_secs(4)).await;
             let mut host = Host::new(&bus, HOST);
@@ -114,7 +114,7 @@ async fn discovery_shows_by_name() {
 async fn book_output_a_group_answers() {
     LocalSet::new()
         .run_until(async {
-            let robot = Robot::new();
+            let robot = Robot::new(Served::Async);
             let mut host = Host::new(&robot.bus, HOST);
             let values = torques(&[10, -20, 30]);
             let each = write_each(0, group_item(0), &values);
@@ -141,7 +141,7 @@ async fn book_output_a_group_answers() {
 async fn without_the_api_numbers_show() {
     LocalSet::new()
         .run_until(async {
-            let robot = Robot::new();
+            let robot = Robot::new(Served::Async);
             let mut host = Host::new(&robot.bus, HOST);
             host.ask(FIRST_GROUP + 2, read(0, group_item(1))).await;
             host.ask(ALL, step(0, 1)).await;
@@ -159,7 +159,7 @@ async fn without_the_api_numbers_show() {
 async fn a_lost_frame_does_not_stop_it() {
     LocalSet::new()
         .run_until(async {
-            let robot = Robot::new();
+            let robot = Robot::new(Served::Async);
             let mut host = Host::new(&robot.bus, HOST);
             let values = torques(&[10, -20, 30]);
             host.ask(FIRST_GROUP + 2, write_each(0, group_item(0), &values))

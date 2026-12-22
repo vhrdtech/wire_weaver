@@ -327,7 +327,8 @@ and netlink (TR-39).
 
 ### On a node
 
-A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
+A node takes part in discovery through `ww_device`'s server, the async or the
+[blocking one](../api/chorus.md#without-an-async-runtime). `Server::with_discovery` adds a `NodeDiscovery` to a
 server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
 is a `const fn`. It takes the node's unique id, its API hash and versions, and the `KeptId` that the node kept from
 its last run, if any. An id built into the firmware is `KeptId::set`.
@@ -457,8 +458,8 @@ reports that it runs free.
 
 ### On a node
 
-`Server::with_time` adds a `NodeTime` to a server that serves the bus with `with_chorus`. The state is static, like the
-node's:
+`Server::with_time` adds a `NodeTime` to a server that serves the bus with `with_chorus`, async or blocking. The state is
+static, like the node's:
 
 ```rust
 --8<-- "tests/chorus/tests/it/time.rs:time"
@@ -481,6 +482,7 @@ The CAN driver has to give the timestamps:
   the master is and can't follow it.
 - `CanTx::send` gets a mark with a sync. `CanTx::take_tx_stamp` later returns that mark and when its frame started. A
   driver that has this returns true from `CanTx::stamps_tx`. A node without it follows and is never the master.
+  `BlockingCanTx` of the blocking server has the same three methods.
 
 A 16-bit counter at 1 MHz wraps every 65 ms. `ww_device::can::instant_of` turns its value into the server's time, if
 the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7, `wire_weaver_can_mcan` stamps

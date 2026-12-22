@@ -120,7 +120,7 @@ impl PacketSink for ScriptSink {
 }
 
 /// The bench: the board, the script's side of the bus and the step it is at.
-struct Bench<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> {
+struct Bench<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx>> {
     server:
         Server<'static, chorus_server::Tx, Rx, ManualClock, (), 0, ww_device::timed::NoTimed, H>,
     board: &'static mut JointBoard,
@@ -131,7 +131,7 @@ struct Bench<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> {
     run: usize,
 }
 
-impl<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> Bench<H> {
+impl<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx>> Bench<H> {
     /// Sends `message` to `to`, runs the board on it and checks its reply and its state.
     fn message(
         &mut self,
@@ -204,7 +204,7 @@ impl<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> Bench<H> {
 
 /// The firmware's loop, until nothing is left to do.
 #[inline(never)]
-fn serve<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>>(
+fn serve<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx>>(
     server: &mut Server<
         'static,
         chorus_server::Tx,
@@ -268,7 +268,7 @@ fn step(n: u8) -> ChorusMessage<'static> {
 
 /// The board hears a master, then takes over from it, twice.
 #[cfg(feature = "chorus-bus-time")]
-fn bus_time<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>>(
+fn bus_time<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx>>(
     bench: &mut Bench<H>,
     wires: &'static chorus_server::Wires,
     clock: &'static Cell<u64>,

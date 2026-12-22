@@ -16,6 +16,7 @@
 
 ### Breaking
 
+- `DiscoveryTx`, `TimeTx` and `BusMedium` take the sender key as a type parameter: implementations name it (CBUS-13).
 - `CanTx::send` takes a `mark`, `CanRxFrame` and `Addressed` gain `stamp`: pass `None` without hardware timestamps (CBUS-5).
 - `take_event` gives a node id as a `KeptId`, and `IdConflict` when another board uses the fixed id (CBUS-17).
 - `take_event` gives `TryBitRate` and `ReturnBitRate` for a switch of the whole bus, was `SwitchBitRate` (CBUS-16).
@@ -30,6 +31,8 @@
 
 ### Features
 
+- `blocking::Server` serves Chorus too: `with_chorus`, `with_discovery`, `with_time`, with `poll_timed` in the loop (CBUS-13).
+- `blocking::Server::on_bus`, `on_can_frame` and `BlockingCanTx`: a CAN node without an async runtime (CBUS-13).
 - `Server::with_time`: a CAN node steers its shared clock by the bus's time, or gives it (`chorus` feature, CBUS-5).
 - `CanTx::take_tx_stamp`, `TxStamp` and `can::instant_of`: a CAN driver's hardware timestamps (CBUS-5).
 - `Server::with_chorus` serves the bus requests of a Chorus node with the same handlers (`chorus` feature, CBUS-3).

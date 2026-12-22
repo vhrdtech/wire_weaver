@@ -26,6 +26,7 @@ use crate::Priority;
 #[cfg(feature = "chorus")]
 use crate::fmt::warn;
 use crate::link::SessionKey;
+use crate::time::Instant;
 use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
@@ -42,7 +43,45 @@ pub trait CanTx {
     /// Waits while the controller's queue is full, but never without a limit: a controller repeats a frame no node
     /// acknowledges for ever, and a server that waits for it serves none of its links. After the limit, drop the
     /// frames in the queue and return an error.
-    fn send(&mut self, id: u32, data: &[u8]) -> impl Future<Output = Result<(), Self::Error>>;
+    ///
+    /// With a `mark` the controller notes when the frame started on the wire (M_CAN: a TX event with this message
+    /// marker), for [take_tx_stamp](Self::take_tx_stamp). Sending never waits for it. A driver that can't
+    /// ([stamps_tx](Self::stamps_tx)) gets none.
+    fn send(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+    ) -> impl Future<Output = Result<(), Self::Error>>;
+
+    /// Whether the driver can tell when a marked frame started on the wire. False by default: the node is then never
+    /// the time master of its bus (CBUS-5).
+    fn stamps_tx(&self) -> bool {
+        false
+    }
+
+    /// The next marked frame that went out since the last call. The driver reads the controller's stamp in its
+    /// interrupt, before the counter wraps ([instant_of]).
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        None
+    }
+}
+
+/// When a marked frame started on the wire, see [CanTx::send].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct TxStamp {
+    pub mark: u8,
+    /// The start of the frame that was acknowledged, on the clock of the server ([Clock](crate::Clock)).
+    pub started: Instant,
+}
+
+/// The time of a controller's 16-bit timestamp `stamp`, when its counter shows `counter` at `now`. The counter runs
+/// free at 1 MHz (STM32 FDCAN: TIM3, `TSCC.TSS = 10`), so call it within 65 ms of the frame, with `now` and `counter`
+/// read together.
+pub fn instant_of(now: Instant, counter: u16, stamp: u16) -> Instant {
+    let ago = u64::from(counter.wrapping_sub(stamp));
+    Instant::from_micros(now.as_micros().saturating_sub(ago))
 }
 
 /// A frame [CanRx::receive] read.
@@ -54,6 +93,10 @@ pub struct CanRxFrame {
     /// A 29-bit identifier.
     pub extended: bool,
     pub len: usize,
+    /// When the frame started on the wire, by the controller's own timestamp ([instant_of]) on the clock of the server
+    /// ([Clock](crate::Clock)): a node follows the time of its bus with it (CBUS-5). `None` from a driver without
+    /// timestamps, never a time read by software.
+    pub stamp: Option<Instant>,
 }
 
 /// The receive half of a CAN driver.
@@ -89,6 +132,8 @@ pub struct CanSink<D, F = CanFraming> {
     transmitter: CanTransmitter<F>,
     /// The host frames go to, every node before the first session.
     to: u8,
+    /// Of the next frame, see [MessageTx::mark](crate::MessageTx::mark)
+    mark: Option<u8>,
 }
 
 impl<D: CanTx, F: CanForm> CanSink<D, F> {
@@ -98,6 +143,7 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
             driver,
             transmitter: CanTransmitter::new(own),
             to: ALL,
+            mark: None,
         }
     }
 
@@ -107,6 +153,7 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
             driver,
             transmitter: CanTransmitter::anonymous(pseudo),
             to: ALL,
+            mark: None,
         }
     }
 
@@ -136,6 +183,10 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
         self.to = to.get();
     }
 
+    fn mark(&mut self, mark: u8) {
+        self.mark = Some(mark);
+    }
+
     /// A frame without head bits, sent as a Full one of channel 0 on classic CAN, with the bits of its first byte
     /// on CAN FD.
     fn write_packet(&mut self, packet: &[u8]) -> impl Future<Output = Result<(), D::Error>> {
@@ -159,7 +210,7 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
     ) -> impl Future<Output = Result<(), D::Error>> {
         let head = F::id_head(frame, meta.out_of_band);
         let id = self.transmitter.next_id(self.to, head, meta.priority);
-        self.driver.send(id.to_raw(), frame)
+        self.driver.send(id.to_raw(), frame, self.mark.take())
     }
 }
 
@@ -237,6 +288,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
                         _ => Destination::Device,
                     },
                     priority: delivery.priority,
+                    stamp: frame.stamp,
                 };
                 return Ok(ReceivedFrame {
                     len: frame.len,
@@ -316,6 +368,32 @@ impl<
             Some(source) => self.sink_mut().set_source(source),
             None => warn!("a node id CAN doesn't have, kept the old source"),
         }
+    }
+}
+
+/// The bus's time (CBUS-5) goes to every node, from a node with an id whose driver stamps what it sends.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanTx,
+    F: CanForm,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> crate::chorus::TimeTx for crate::FramedTx<'_, CanSink<D, F>, T, W>
+{
+    fn every_node() -> Option<SourceId> {
+        SourceId::new(ALL)
+    }
+
+    fn time_source(&mut self) -> Option<NodeId> {
+        let sink = self.sink_mut();
+        match sink.source() {
+            SourceId::Node(node) if sink.driver.stamps_tx() => Some(NodeId(u16::from(node.get()))),
+            SourceId::Node(_) | SourceId::Anonymous(_) => None,
+        }
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        self.sink_mut().driver.take_tx_stamp()
     }
 }
 

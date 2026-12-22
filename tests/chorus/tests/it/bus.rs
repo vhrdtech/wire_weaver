@@ -15,7 +15,7 @@ use wire_weaver::{NodeId, Peer, WireWeaverAsyncApiBackend};
 use wire_weaver_client::can::discovery::{
     BusDiscovery, DiscoveryConfig, SharedClock, SwitchOutcome,
 };
-use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
+use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface, TxStamp};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{
     BitRate, Bus, BusConfig, Driver, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
@@ -46,12 +46,12 @@ use crate::message::{
 };
 
 /// The shared time when the bus was made, µs.
-const EPOCH: u64 = 1_800_000_000_000_000;
-const MESSAGE: usize = 256;
+pub(crate) const EPOCH: u64 = 1_800_000_000_000_000;
+pub(crate) const MESSAGE: usize = 256;
 /// The first node id of a host that speaks Chorus. The other host is `wire_weaver_client`'s default.
-const HOST: u8 = 0x30;
+pub(crate) const HOST: u8 = 0x30;
 
-fn node_id(id: u8) -> CanNodeId {
+pub(crate) fn node_id(id: u8) -> CanNodeId {
     CanNodeId::new(id).expect("a node id")
 }
 
@@ -70,7 +70,7 @@ impl Clock for BusClock {
     }
 }
 
-fn micros(at: Duration) -> u64 {
+pub(crate) fn micros(at: Duration) -> u64 {
     u64::try_from(at.as_micros()).expect("a short test")
 }
 
@@ -200,7 +200,7 @@ async fn serve<const N: usize, B: Board>(
     }
 }
 
-type Rx<'a> =
+pub(crate) type Rx<'a> =
     FramedRx<'a, CanSource<Driver, 64, 3>, ww_tap::NoTap, RxFramer<'a, CanFraming, CanSender, 3>>;
 
 /// The robot of the tests on its bus: joint `i` of 12 is node `i + 1`, in leg `i / 3`; every second one serves Chorus
@@ -287,12 +287,12 @@ impl PacketSink for HostSink {
         let id = self
             .transmitter
             .next_id(self.to, meta.out_of_band, meta.priority);
-        self.driver.send(id.to_raw(), frame).await
+        self.driver.send(id.to_raw(), frame, None).await
     }
 }
 
 /// A host that speaks Chorus, without a session.
-struct Host {
+pub(crate) struct Host {
     bus: Bus,
     tx: FramedTx<'static, HostSink>,
     rx: Rx<'static>,
@@ -302,7 +302,7 @@ struct Host {
 const ANSWERS: Duration = Duration::from_millis(20);
 
 impl Host {
-    fn new(bus: &Bus, id: u8) -> Self {
+    pub(crate) fn new(bus: &Bus, id: u8) -> Self {
         let id = node_id(id);
         let sim = bus.attach(NodeConfig {
             rx_fifo_len: 32,
@@ -321,7 +321,7 @@ impl Host {
         }
     }
 
-    async fn send(&mut self, to: u8, message: ChorusMessage<'_>) {
+    pub(crate) async fn send(&mut self, to: u8, message: ChorusMessage<'_>) {
         let mut buf = [0; MESSAGE];
         let bytes = message.to_ww_bytes(&mut buf).unwrap();
         self.tx.switch_to(to, Default::default());
@@ -533,16 +533,34 @@ async fn a_deferred_method_answers_over_the_bus() {
 }
 
 /// The simulated bus as a host with a session has it.
-struct HostInterface(SimNode, Switches);
+pub(crate) struct HostInterface(pub(crate) SimNode, pub(crate) Switches);
 
 /// The bit rates a [HostInterface] was switched to: the simulated bus keeps its own.
-type Switches = Arc<Mutex<Vec<BusBitRates>>>;
+pub(crate) type Switches = Arc<Mutex<Vec<BusBitRates>>>;
 
 impl CanInterface for HostInterface {
     async fn send(&self, frame: &CanFrame) -> std::io::Result<()> {
         let id = Id::extended(frame.id).expect("29 bits");
         let frame = Frame::classic(id, frame.data()).map_err(std::io::Error::other)?;
         self.0.send(frame).await.map_err(std::io::Error::other)
+    }
+
+    fn stamps_tx(&self) -> bool {
+        true
+    }
+
+    async fn send_marked(&self, frame: &CanFrame, mark: u8) -> std::io::Result<()> {
+        let id = Id::extended(frame.id).expect("29 bits");
+        let frame = Frame::classic(id, frame.data()).map_err(std::io::Error::other)?;
+        let sent = self.0.send_marked(frame, mark).await;
+        sent.map_err(std::io::Error::other)
+    }
+
+    fn take_tx_stamp(&self) -> Option<TxStamp> {
+        self.0.take_started().map(|started| TxStamp {
+            mark: started.mark,
+            started: UnixMicros::from_raw(EPOCH + micros(started.at)),
+        })
     }
 
     async fn receive(&self) -> std::io::Result<CanFrame> {
@@ -631,7 +649,7 @@ async fn a_session_and_the_bus_reach_the_same_board() {
 }
 
 /// The node info of the boards that take part in discovery.
-const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
+pub(crate) const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
 
 /// Serves a joint board that takes part in discovery, with the node id it kept, if any, for hosts that speak Chorus
 /// only.
@@ -700,7 +718,7 @@ async fn serve_discovering(
     // --8<-- [end:discovery]
 }
 
-fn discovery_uid(byte: u8) -> UniqueId {
+pub(crate) fn discovery_uid(byte: u8) -> UniqueId {
     UniqueId([byte; 16])
 }
 

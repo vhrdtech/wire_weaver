@@ -41,6 +41,8 @@ chorus = ["ww_device/chorus"]
 chorus-alone = ["chorus"]
 # qemu-chorus and qemu-flash-chorus-link with the node's part in discovery (CBUS-2)
 chorus-discovery = ["chorus"]
+# qemu-chorus and qemu-flash-chorus-link with the node's part in the bus's time (CBUS-5)
+chorus-bus-time = ["chorus"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
 

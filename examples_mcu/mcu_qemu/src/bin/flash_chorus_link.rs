@@ -1,7 +1,7 @@
 //! Flash of a joint board on a CAN bus (CBUS-3), by feature: with a link session only, with a Chorus node too
 //! (`chorus`), with a node that also holds requests for their shared time (`chorus-timed`), with a node and no
-//! session (`chorus-alone`), and with a node that takes part in discovery (`chorus-discovery`, CBUS-2). Built only,
-//! never run: the bus and the clock are opaque, so nothing of the server is dropped. See `src/chorus_server.rs`.
+//! session (`chorus-alone`), with a node that takes part in discovery (`chorus-discovery`, CBUS-2), and with one that
+//! takes part in the bus's time (`chorus-bus-time`, CBUS-5). Built only, never run: the bus and the clock are opaque, so nothing of the server is dropped. See `src/chorus_server.rs`.
 #![no_main]
 #![no_std]
 
@@ -38,6 +38,11 @@ fn main() -> ! {
     };
     #[cfg(feature = "chorus-discovery")]
     let server = server.with_discovery(chorus_server::discovery());
+    #[cfg(feature = "chorus-bus-time")]
+    let server = {
+        let (time, steered) = chorus_server::bus_time();
+        server.with_time(time, steered)
+    };
     let mut server = server;
     let mut run = pin!(server.run(board()));
     let mut cx = Context::from_waker(Waker::noop());

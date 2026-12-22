@@ -4,6 +4,8 @@
 
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).
+- `clock_sync` fits with `ww_clock_fit`: `rate_ppb` is an `i32` field and `slope` is gone (CBUS-5).
+- `Fit::error()` returns `Micros<u32>` and `Fit::rate_bound_ppb` takes `Nanos<u64>`; `EstimatorConfig` has `keep_percent` (CBUS-5).
 - `im_promise` comes from its default branch: a crate naming it drops `branch = "next"` (CLT-101).
 - `BusDiscovery::set_node_id` fixes the id; `Heard` gains `silent`, `DiscoveryEvent` gains `Silent` (CBUS-17).
 - `BusDiscovery::switch_bit_rate` has no `wait`, and returns a `SwitchOutcome` (CBUS-16).
@@ -96,6 +98,7 @@
 ### Features
 
 - `can::list_adapters` finds the CAN buses this PC can open, with name, state and bit rate, opening none (TR-42).
+- `can::time::BusTime`: the host gives a CAN bus its time; `CanInterface::send_marked` and `take_tx_stamp` for interfaces with timestamps (CBUS-5).
 - `BusDiscovery::silent` lists the boards that are silent because another one uses their fixed node id (CBUS-17).
 - `expr::to_expr`: a value as a Rust expression `parse_value` reads back, quantities as `q!(3300 mV)`; `expr` re-exports `ww_quantity::expr` (CLT-103).
 - `CanBus::close` and `can::close_all` await `CanInterface::close`, which puts the controller back as it was (TR-40).

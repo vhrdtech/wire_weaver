@@ -63,6 +63,9 @@ pub struct NodeConfig {
     pub filters: Vec<Filter>,
     /// The way back from bus-off.
     pub recovery: Recovery,
+    /// Where the node is on the cable, as the time a signal takes to it from one end (about 5 ns a metre). It only
+    /// moves [Received::started]: the arbitration and the bits don't see it.
+    pub cable: Duration,
 }
 
 impl Default for NodeConfig {
@@ -75,6 +78,7 @@ impl Default for NodeConfig {
             fifo_full: FifoFull::default(),
             filters: Vec::new(),
             recovery: Recovery::default(),
+            cable: Duration::ZERO,
         }
     }
 }
@@ -98,6 +102,17 @@ pub struct Received {
     /// The sender was error passive (the ESI bit; a classic frame doesn't carry it).
     pub sender_passive: bool,
     /// When its end of frame ended, since the bus was made.
+    pub at: Duration,
+    /// When its start of frame reached this node: what a controller stamps received frames with.
+    pub started: Duration,
+}
+
+/// When a marked frame went out, see [Node::send_marked].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Started {
+    /// The frame's mark.
+    pub mark: u8,
+    /// When the start of frame of the attempt that got through left this node, since the bus was made.
     pub at: Duration,
 }
 
@@ -171,11 +186,30 @@ impl Node {
     ///
     /// [SendError::ClassicBus] for a CAN FD frame on a classic bus.
     pub async fn send(&self, frame: Frame) -> Result<(), SendError> {
-        self.wait(|node| match node.try_send(frame) {
+        self.queue(frame, None).await
+    }
+
+    /// [Self::send], and the controller notes when the frame starts under `mark`, for [Self::take_started]: the TX
+    /// event of an M_CAN. Cancel-safe.
+    ///
+    /// # Errors
+    ///
+    /// [SendError::ClassicBus] for a CAN FD frame on a classic bus.
+    pub async fn send_marked(&self, frame: Frame, mark: u8) -> Result<(), SendError> {
+        self.queue(frame, Some(mark)).await
+    }
+
+    async fn queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
+        self.wait(|node| match node.try_queue(frame, mark) {
             Err(SendError::Full) => None,
             result => Some(result),
         })
         .await
+    }
+
+    /// The oldest marked frame that went out and wasn't taken yet.
+    pub fn take_started(&self) -> Option<Started> {
+        self.with(Controller::take_started)
     }
 
     /// Queues `frame` for sending if a TX mailbox is free.
@@ -184,12 +218,16 @@ impl Node {
     ///
     /// [SendError::Full] when none is, [SendError::ClassicBus] for a CAN FD frame on a classic bus.
     pub fn try_send(&self, frame: Frame) -> Result<(), SendError> {
+        self.try_queue(frame, None)
+    }
+
+    fn try_queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
         let key = self.attached.key;
         self.attached.shared.change(|medium, now| {
             if frame.is_fd() && medium.config.data_rate.is_none() {
                 return Err(SendError::ClassicBus);
             }
-            let queued = medium.node(key).queue(frame, now);
+            let queued = medium.node(key).queue(frame, mark, now);
             queued.then_some(()).ok_or(SendError::Full)
         })
     }

@@ -51,6 +51,8 @@ test-all:
     just test-fuzz-smoke
     # ww_ecc_flash's read modes on a simulated flash (mcu/ workspace)
     just test-ecc-flash
+    # wire_weaver_can_mcan's queue of TX stamps (mcu/ workspace)
+    just test-can-mcan
     # the wasm module images on wasefire-interpreter and wasmi (ww_wasm/ workspace, nightly)
     just test-wasm
     # facade!'s compile errors (CLT-64): trybuild, too slow for nextest's hang limit
@@ -86,6 +88,12 @@ test-default-client:
 test-ecc-flash:
     cargo test -q -p ww_ecc_flash --features stm32h7
     cargo test -q -p ww_ecc_flash --features stm32g0
+
+# wire_weaver_can_mcan's queue of TX stamps, for each chip family
+[working-directory('mcu')]
+test-can-mcan:
+    cargo test -q -p wire_weaver_can_mcan --features h7
+    cargo test -q -p wire_weaver_can_mcan --features g0
 
 # ww_wasm's module ABI and both interpreters running the example images in a mount slot (SRV-85)
 [working-directory('ww_wasm')]

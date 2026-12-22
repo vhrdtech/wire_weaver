@@ -1,6 +1,6 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 53e57ce73e945074dfc781f67ae22caab896b07233716c391c3e6e7767a4bd72
+// shrink_wrap sha256: 8747b8fc0ea8243eb033cff561cda21e366bbc6c0e7262a09c383449ddd10f85
 (magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
@@ -366,6 +366,24 @@
     ], bases: [
         (base: (crate_name: "ww_chorus_api", name: "Member"), exp: (halves: 2)),
     ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 1, type_name: "Seq", signature: [
+        166,
+        197,
+        73,
+        187,
+        138,
+        190,
+        182,
+        202,
+        58,
+        178,
+        137,
+        161,
+        206,
+        213,
+        94,
+        111,
+    ]),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "The first 16 bits of a node\'s API hash (its no-docs hash, `ApiHashPair::no_docs`): a host whose cache knows the",
         "node\'s API by these bits needs no introspection; a change of them tells it to read [NodeInfo] again.",
@@ -406,16 +424,16 @@
         ]), docs: [
             "Time since the node started.",
         ], slot: None, series_opaque: false),
-        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [
+        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 24), docs: [
             "How the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 25), docs: [
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
             "What the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 27), docs: [
             "The hash of the node\'s unique id: two nodes that send with one node id compare it.",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 22), docs: [
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [
             "The first 16 bits of the node\'s API hash.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
@@ -440,6 +458,55 @@
     ], ident: "UidHash", generics: [], fields: Unnamed([
         (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "How good a time master\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
+        "move with jitter, and the choice of the master stays steady.",
+    ], ident: "TimeQuality", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(UB(4))), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
+        "The bus\'s shared time (CBUS-5), from its time master to every node, in one classic CAN frame with the Chorus kind",
+        "before it (64 bits). Each carries the time at which the one before it started on the wire, which the master\'s",
+        "controller measured.",
+        "",
+        "The field widths are set here alone, so that the frame stays one classic CAN frame.",
+    ], ident: "TimeSync", generics: [], fields: Named([
+        (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 22, args: [
+            Type(OutOfLine(type_idx: 30)),
+            Type(NumericAny(Base(UB(4)))),
+        ]), docs: [
+            "This sync\'s number.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
+            "How good the master\'s time is.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [
+            Type(OutOfLine(type_idx: 6)),
+            Type(Instance(type_idx: 7, args: [
+                Type(OutOfLine(type_idx: 8)),
+                Type(OutOfLine(type_idx: 9)),
+                Type(NumericAny(Base(UB(52)))),
+                Type(OutOfLine(type_idx: 10)),
+            ])),
+        ]), docs: [
+            "UTC when the master\'s sync `seq - 1` started on the wire, 0 when the master doesn\'t know it. Lasts until 2112.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A [TimeSync](super::TimeSync) of a time master: `Seq<TimeSyncs, U4>` numbers them.",
+    ], ident: "TimeSyncs", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus_api", name: "TimeSyncs"), names: (symbol: "time sync", ascii: None, long: "time sync", plural: "time syncs", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus_api", name: "TimeSyncs"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "[Allocator::allocate]\'s arguments.",
     ], ident: "AllocateArgs", generics: [], fields: Named([

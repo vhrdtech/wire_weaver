@@ -17,13 +17,14 @@ pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
-use ww_chorus_api::Heartbeat;
 pub use ww_chorus_api::{self, GroupId};
+use ww_chorus_api::{Heartbeat, TimeSync};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
 pub mod discovery;
+pub mod time;
 
 /// Units of this protocol that no other crate needs.
 pub mod units {
@@ -146,6 +147,9 @@ pub enum ChorusMessage<'i> {
     /// A node's heartbeat, once a second to All (CBUS-2): one classic CAN frame with its kind. A node in
     /// [ww_chorus_api::Mode::Initialization] without a node id sends none.
     Heartbeat(Heartbeat) = 10,
+    /// The bus's shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame
+    /// with its kind.
+    TimeSync(TimeSync) = 11,
     /// A message kind this build doesn't know, with its discriminant: one from a newer version. Nothing after the
     /// discriminant is read, so its `seq` is unknown too: a node ignores it.
     #[future_version]
@@ -230,6 +234,7 @@ impl ChorusMessage<'_> {
             ChorusMessage::Publish { .. }
             | ChorusMessage::PublishPath { .. }
             | ChorusMessage::Heartbeat(_)
+            | ChorusMessage::TimeSync(_)
             | ChorusMessage::Unknown(_) => None,
         }
     }

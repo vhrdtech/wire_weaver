@@ -353,7 +353,18 @@ impl<
     const SYNCS: usize,
     const BYTES: usize,
     const AT: usize,
-> Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT>>
+    T,
+>
+    Server<
+        'a,
+        Tx,
+        Rx,
+        C,
+        M,
+        N,
+        Q,
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, crate::chorus::NoDiscovery, T>,
+    >
 {
     /// Takes part in discovery (CBUS-2) with `discovery`, a `static` of the firmware: it takes its own messages
     /// before the node, sends heartbeats and replies, and moves the medium's transmit and receive sides to the node
@@ -370,7 +381,7 @@ impl<
         M,
         N,
         Q,
-        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, crate::chorus::Discovering<'a, 'c>>,
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, crate::chorus::Discovering<'a, 'c>, T>,
     > {
         Server {
             link: self.link,
@@ -382,6 +393,55 @@ impl<
             medium: self.medium,
             timed: self.timed,
             bus: self.bus.with_discovery(discovery),
+        }
+    }
+}
+
+#[cfg(feature = "chorus")]
+impl<
+    'a,
+    Tx: crate::chorus::TimeTx,
+    Rx: MessageRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+> Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D>>
+{
+    /// Takes part in the bus's time (CBUS-5) with `time`, a `static` of the firmware, and `clock`, the shared clock it
+    /// serves as `ww_timebase::Clock`: the node steers it by the time master's syncs, and is the master itself when its
+    /// clock is the best on the bus and its CAN driver stamps what it sends
+    /// ([CanTx::stamps_tx](crate::can::CanTx::stamps_tx)).
+    pub fn with_time<B: ww_chorus::time::BusClock>(
+        self,
+        time: &'a mut ww_chorus::time::NodeTime,
+        clock: B,
+    ) -> Server<
+        'a,
+        Tx,
+        Rx,
+        C,
+        M,
+        N,
+        Q,
+        crate::chorus::ChorusTiming<'a, F, GROUPS, SYNCS, BYTES, AT, D, B>,
+    > {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: self.bus.with_time(time, clock),
         }
     }
 }
@@ -678,7 +738,7 @@ impl<
         if received {
             self.rx.consume();
         }
-        // discovery's own messages: heartbeats, a node's call for an id, replies (CBUS-2)
+        // what the node sends by itself: the bus's time (CBUS-5), heartbeats, its call for an id, replies (CBUS-2)
         if H::SENDS {
             let now = self.clock.now();
             while let Some(message) =
@@ -1053,6 +1113,7 @@ impl<K> InScratch<K> {
             to: self.to,
             priority: self.priority,
             message: scratch.get(..self.len).unwrap_or_default(),
+            mark: None,
         }
     }
 }
@@ -1085,6 +1146,10 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
         let left = out.tx.switch_to(reply.to, Tx::PeerState::default());
         if let Some((slot, _)) = out.to.take() {
             out.peers[slot] = left;
+        }
+        if let Some(mark) = reply.mark {
+            // the frame it starts is the next one: nothing else waits in the framer
+            out.tx.mark(mark);
         }
         let kind = ww_link::Kind::Data1 as u8;
         written = out

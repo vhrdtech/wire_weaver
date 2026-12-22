@@ -390,7 +390,9 @@ struct Shared {
     to_bus: Arc<TxQueue>,
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
-    rates: Mutex<Option<BusBitRates>>,
+    rates: Arc<Mutex<Option<BusBitRates>>>,
+    /// Held while the interface switches its bit rates or closes: one after the other
+    switching: Arc<tokio::sync::Mutex<()>>,
     tasks: Vec<AbortHandle>,
     /// [CanBus::close] ran
     closed: AtomicBool,
@@ -437,7 +439,11 @@ impl Drop for Shared {
             return;
         };
         let control = self.control.clone();
-        let task = runtime.spawn(async move { control.close().await });
+        let switching = self.switching.clone();
+        let task = runtime.spawn(async move {
+            let _turn = switching.lock().await;
+            control.close().await
+        });
         CLOSING
             .lock()
             .expect("not poisoned")
@@ -656,7 +662,7 @@ impl CanBus {
         if buses.contains_key(&name) {
             bail!("a CAN bus is attached as {name} already");
         }
-        let rates = Mutex::new(interface.bit_rates());
+        let rates = Arc::new(Mutex::new(interface.bit_rates()));
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::new());
@@ -698,6 +704,7 @@ impl CanBus {
             to_bus,
             control,
             rates,
+            switching: Arc::default(),
             tasks: vec![send.abort_handle(), receive.abort_handle()],
             closed: AtomicBool::new(false),
             #[cfg(feature = "hub")]
@@ -805,7 +812,8 @@ impl CanBus {
 
     /// Switches the host's interface to `rates` now, frames it holds may be lost: after the nodes were told to, alone
     /// with one board ([BusDiscovery::set_bit_rate](discovery::BusDiscovery::set_bit_rate)) or the whole bus at once
-    /// ([BusDiscovery::switch_bit_rate](discovery::BusDiscovery::switch_bit_rate)).
+    /// ([BusDiscovery::switch_bit_rate](discovery::BusDiscovery::switch_bit_rate)). A switch that began runs to its end
+    /// even when this future is dropped, and [CanBus::bit_rates] follows it.
     ///
     /// # Errors
     ///
@@ -813,10 +821,18 @@ impl CanBus {
     /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
     pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
         self.keeps_format(rates)?;
+        let turn = self.shared.switching.clone().lock_owned().await;
         debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
-        self.shared.control.set(rates).await?;
-        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
-        Ok(())
+        let control = self.shared.control.clone();
+        let now = self.shared.rates.clone();
+        // a task: the interface may be switched when this future is dropped
+        let switched = tokio::spawn(async move {
+            let _turn = turn;
+            control.set(rates).await?;
+            *now.lock().expect("not poisoned") = Some(rates);
+            Ok::<(), std::io::Error>(())
+        });
+        switched.await.map_err(std::io::Error::other)?
     }
 
     /// Whether [CanBus::set_bit_rates] to `rates` can work now, without changing anything.
@@ -873,6 +889,7 @@ impl CanBus {
                 buses.remove(&self.shared.name);
             }
         }
+        let _turn = self.shared.switching.lock().await;
         debug!("CAN bus {}: closing its interface", self.shared.name);
         self.shared.control.close().await
     }
@@ -940,12 +957,12 @@ impl CanBus {
             .map_err(|_| shared.routes.closed())
     }
 
-    /// The halves of an event loop that talks to `node`; the frames of both go to `tap`.
+    /// The halves of an event loop that talks to `node`; the frames of both go to `tap`, after the session's record.
     fn open(
         &self,
         node: CanNodeId,
         max_message_len: usize,
-        tap: ClientTap,
+        mut tap: ClientTap,
     ) -> Result<(CanTx, CanRx), String> {
         if node == self.shared.own {
             return Err(format!("node {} is the host itself", node.get()));
@@ -971,6 +988,17 @@ impl CanBus {
                     self.shared.name
                 ));
             }
+            // nothing refuses the connection any more, and none of the node's frames comes in before the insert
+            let (fd, frame_len) = match self.shared.format {
+                CanFormat::Classic => (false, CanFraming::FRAME_LEN),
+                CanFormat::Fd { .. } => (true, CanFdFraming::FRAME_LEN),
+            };
+            tap.session(&crate::tap::host_session(
+                ww_tap::Medium::Can,
+                ww_tap::Framer::Can { fd },
+                ww_tap::CAN_ID_LEN + frame_len,
+                &key(&self.shared.name, node),
+            ));
             nodes.insert(
                 node.get(),
                 Route {
@@ -1406,19 +1434,6 @@ impl Transport for CanTransport {
         let to = handle
             .downcast::<NodeHandle>()
             .map_err(|_| "expected a CAN node".to_string())?;
-        let peer = key(to.bus.name(), to.node);
-        let mut tap = tap;
-        let (fd, frame_len) = match to.bus.format() {
-            CanFormat::Classic => (false, CanFraming::FRAME_LEN),
-            CanFormat::Fd { .. } => (true, CanFdFraming::FRAME_LEN),
-        };
-        // before the node's first frame can come in
-        tap.session(&crate::tap::host_session(
-            ww_tap::Medium::Can,
-            ww_tap::Framer::Can { fd },
-            ww_tap::CAN_ID_LEN + frame_len,
-            &peer,
-        ));
         let (tx, rx) = to.bus.open(to.node, max_message_len, tap)?;
         Ok(Opened { tx, rx })
     }

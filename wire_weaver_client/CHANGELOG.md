@@ -73,6 +73,9 @@
 
 ### Fixes
 
+- A SocketCAN interface that refuses its new and its old bit rates closes the bus instead of leaving it deaf (TR-39).
+- `CanBus::bit_rates` is right after a `set_bit_rates` whose future was dropped (TR-39).
+- A connection to a CAN node that is refused records no session on the link tap (TR-36).
 - A `Cancel` goes out at its request's priority, so it never overtakes the request (CLT-52).
 - A loopback test and a request both made during link setup no longer hang the event loop (CLT-52).
 - `ww bus budget`'s sizes of fixed types with padding inside are exact (P2401#22dec-2059).

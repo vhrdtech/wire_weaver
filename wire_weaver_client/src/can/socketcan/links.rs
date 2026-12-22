@@ -70,21 +70,42 @@ pub(super) fn may_change(index: u32) -> io::Result<()> {
     change(&mut open()?, &new_link(index, 0, 0, &[]))
 }
 
+/// Why a controller did not switch, and where that leaves it.
+#[derive(Debug)]
+pub(super) enum NotSwitched {
+    /// It never went down
+    Untouched(io::Error),
+    /// It went down and is up at its old timing again
+    Back(io::Error),
+    /// It took neither timing and stays down
+    Down(io::Error),
+}
+
 /// Takes the controller `index` down, sets `to` and brings it up again. When it refuses, it is up at `from` again, the
-/// timing it ran at before.
-pub(super) fn switch(index: u32, from: &Setup, to: &Setup) -> io::Result<()> {
-    let mut socket = open()?;
+/// timing it ran at before, unless it refuses that too.
+pub(super) fn switch(index: u32, from: &Setup, to: &Setup) -> Result<(), NotSwitched> {
+    let mut socket = open().map_err(NotSwitched::Untouched)?;
+    switch_with(index, from, to, |request| change(&mut socket, request))
+}
+
+/// [switch] with `change` for the kernel's answer to each request.
+fn switch_with(
+    index: u32,
+    from: &Setup,
+    to: &Setup,
+    mut change: impl FnMut(&[u8]) -> io::Result<()>,
+) -> Result<(), NotSwitched> {
     // the kernel changes a timing only while the link is down
-    change(&mut socket, &new_link(index, 0, IFF_UP, &[]))?;
-    let Err(refused) = change(&mut socket, &up_with(index, to)) else {
+    change(&new_link(index, 0, IFF_UP, &[])).map_err(NotSwitched::Untouched)?;
+    let Err(refused) = change(&up_with(index, to)) else {
         return Ok(());
     };
-    match change(&mut socket, &up_with(index, from)) {
-        Ok(()) => Err(refused),
-        Err(e) => Err(io::Error::new(
+    match change(&up_with(index, from)) {
+        Ok(()) => Err(NotSwitched::Back(refused)),
+        Err(e) => Err(NotSwitched::Down(io::Error::new(
             refused.kind(),
             format!("{refused}, and it stays down: {e}"),
-        )),
+        ))),
     }
 }
 
@@ -694,5 +715,52 @@ mod tests {
     #[test]
     fn the_kernel_answers_the_dump() {
         dump().unwrap();
+    }
+
+    /// The result of a switch whose requests the kernel answers with `answers`, and the requests it made.
+    fn switch_answered(answers: &[io::Result<()>]) -> (Result<(), NotSwitched>, Vec<Vec<u8>>) {
+        let rates = |nominal| BusBitRates {
+            nominal: Fixed::new(nominal),
+            data: None,
+        };
+        let (from, to) = (Setup::new(rates(500_000)), Setup::new(rates(250_000)));
+        let mut requests = vec![];
+        let switched = switch_with(3, &from, &to, |request| {
+            let answer = &answers[requests.len()];
+            requests.push(request.to_vec());
+            answer
+                .as_ref()
+                .map(|_done| ())
+                .map_err(|e| io::Error::new(e.kind(), e.to_string()))
+        });
+        let expected = [
+            super::new_link(3, 0, IFF_UP, &[]),
+            up_with(3, &to),
+            up_with(3, &from),
+        ];
+        assert_eq!(requests[..], expected[..requests.len()]);
+        (switched, requests)
+    }
+
+    #[test]
+    fn a_refused_switch_tells_where_it_leaves_the_link() {
+        let refused = || Err(io::Error::from(io::ErrorKind::InvalidInput));
+
+        let (switched, requests) = switch_answered(&[Ok(()), Ok(())]);
+        assert!(switched.is_ok());
+        assert_eq!(requests.len(), 2);
+
+        let (switched, requests) = switch_answered(&[refused()]);
+        assert!(matches!(switched, Err(NotSwitched::Untouched(_))));
+        assert_eq!(requests.len(), 1, "nothing more once the link stays up");
+
+        let (switched, _) = switch_answered(&[Ok(()), refused(), Ok(())]);
+        assert!(matches!(switched, Err(NotSwitched::Back(_))));
+
+        let (switched, _) = switch_answered(&[Ok(()), refused(), refused()]);
+        let Err(NotSwitched::Down(e)) = &switched else {
+            panic!("neither timing taken: {switched:?}");
+        };
+        assert!(e.to_string().contains("stays down"), "{e}");
     }
 }

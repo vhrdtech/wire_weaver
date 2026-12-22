@@ -95,8 +95,10 @@ pub(super) enum Fact {
     },
     /// The hub's allocator gave `node` to a board
     Allocated { unique_id: UniqueId, node: NodeId },
-    /// Another hub gave other request ids: those of discovery
+    /// Another hub gave other request ids: those of discovery. The messages of the time without a hub are lost
     Ids(Range<u32>),
+    /// Messages were lost on the way from the hub
+    Missed,
 }
 
 /// The request ids of this program on the bus.
@@ -360,6 +362,8 @@ impl HubLink {
         let mut stats = routes.stats.lock().expect("not poisoned");
         let count = u32::try_from(count).unwrap_or(u32::MAX);
         stats.rx_lost = stats.rx_lost.saturating_add(count);
+        drop(stats);
+        self.tell(Fact::Missed);
     }
 
     /// Takes in an item of the feed, but [BusItemOwned::Closed].

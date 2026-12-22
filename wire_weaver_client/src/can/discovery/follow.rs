@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use tokio::sync::broadcast;
 use tokio::task::AbortHandle;
+use tokio::time::Instant;
 use ww_hub_api::BusPart;
 
 use super::{
@@ -79,6 +80,12 @@ impl Shared {
             Fact::Ids(ids) => {
                 let mut state = self.state.lock().expect("not poisoned");
                 state.roster.set_seqs(ids, random_below(u32::MAX));
+                state.liveliness.host_missed_messages(Instant::now());
+                return;
+            }
+            Fact::Missed => {
+                let mut state = self.state.lock().expect("not poisoned");
+                state.liveliness.host_missed_messages(Instant::now());
                 return;
             }
             Fact::Info { node, info } => {

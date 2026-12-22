@@ -89,6 +89,8 @@ struct Flash {
     takes: GlobalTypeId,
     /// How long it takes to write a chunk
     program_time: Duration,
+    /// How long it takes to check the whole
+    verify_time: Duration,
     /// When it is done with all in its queue
     free_at: Duration,
     bytes: Vec<u8>,
@@ -105,6 +107,7 @@ impl Flash {
             bus: bus.clone(),
             takes: IMAGE,
             program_time: Duration::ZERO,
+            verify_time: Duration::ZERO,
             free_at: Duration::ZERO,
             bytes: Vec::new(),
             crc: Crc32(0),
@@ -176,7 +179,7 @@ impl BulkWriter for FlashWriter {
 
     fn check(&mut self) -> Check {
         let mut flash = self.0.borrow_mut();
-        if !flash.queued().is_zero() {
+        if flash.bus.now() < flash.free_at + flash.verify_time {
             Check::Pending
         } else if flash.is_right() {
             flash.done_at = Some(flash.bus.now());
@@ -625,6 +628,67 @@ async fn a_new_transfer_goes_on_where_the_last_one_stopped() {
         let progress = fleet.transfer(BusTarget::All, config).run().await.unwrap();
         assert_verdicts(&progress, &[1, 2].map(|id| (id, NodeStatus::Done)));
         assert!(sent(&progress) < CHUNKS, "{} chunks", sent(&progress));
+        for id in 1..=2 {
+            fleet.assert_has_image(id);
+        }
+    })
+    .await;
+}
+
+/// The time between two calls of `run` is not the boards' fault: neither for one that checks nor for one still to come.
+#[tokio::test(start_paused = true)]
+async fn a_pause_counts_against_no_board() {
+    on_each(async |served| {
+        let mut fleet = Fleet::new("pause", served);
+        let mut flash = Flash::new(&fleet.bus);
+        flash.verify_time = Duration::from_secs(65);
+        fleet.plug(1, flash);
+        let config = fleet.config().patience(Duration::from_secs(10));
+        let mut transfer = fleet.transfer(BusTarget::All, config);
+        let checking = timeout(Duration::from_secs(4), transfer.run()).await;
+        assert!(checking.is_err(), "board 1 checks");
+        assert_eq!(transfer.progress().borrow().nodes[&node(1)], NodeStatus::Checking);
+        fleet.bus.sleep(Duration::from_secs(60)).await;
+        let progress = transfer.run().await.unwrap();
+        assert_verdicts(&progress, &[(1, NodeStatus::Done)]);
+
+        let mut fleet = Fleet::new("late start", served).with_boards(1);
+        let config = fleet.config().expect([node(2)]);
+        let mut transfer = fleet.transfer(BusTarget::All, config);
+        fleet.bus.sleep(Duration::from_secs(60)).await;
+        let waiting = timeout(Duration::from_secs(3), transfer.run()).await;
+        assert!(waiting.is_err(), "board 2 is still to come");
+        fleet.plug(2, Flash::new(&fleet.bus));
+        let progress = transfer.run().await.unwrap();
+        assert_verdicts(&progress, &[1, 2].map(|id| (id, NodeStatus::Done)));
+    })
+    .await;
+}
+
+/// Images for two kinds of boards at the same time: each board takes its own and is busy for the other.
+#[tokio::test(start_paused = true)]
+async fn two_transfers_of_one_host_leave_each_other_alone() {
+    on_each(async |served| {
+        let mut fleet = Fleet::new("two", served).with_boards(1);
+        let mut other = Flash::new(&fleet.bus);
+        other.takes = JOINT;
+        fleet.plug(2, other);
+        let config = || fleet.config().share(Share::new(300_000));
+        let mut first = fleet.transfer(BusTarget::All, config());
+        let data = BulkData {
+            trait_gid: JOINT,
+            ..data(image())
+        };
+        let config = config().number(TransferSeq::new(2));
+        let mut second = BulkTransfer::new(&fleet.can, BusTarget::All, data, config)
+            .expect("it fits the bus");
+        let (first, second) = tokio::join!(first.run(), second.run());
+        let (done, refused) = (
+            NodeStatus::Done,
+            NodeStatus::Failed(BulkError::NotForThisNode),
+        );
+        assert_verdicts(&first.unwrap(), &[(1, done), (2, refused)]);
+        assert_verdicts(&second.unwrap(), &[(1, refused), (2, done)]);
         for id in 1..=2 {
             fleet.assert_has_image(id);
         }

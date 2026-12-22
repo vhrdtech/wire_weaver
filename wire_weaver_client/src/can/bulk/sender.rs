@@ -22,10 +22,14 @@ const MISSED_MAX: u32 = 2;
 /// it alone is not enough: on a slow bus a burst takes longer.
 const GIVE_UP_QUESTIONS: u32 = 3;
 
+/// Times a node may start over without getting further than ever before, until it is given up: one that restarts at the
+/// same place each time would take the whole for ever.
+const FALLS_MAX: u32 = 3;
+
 /// Bursts in a row a node may hold back most of the others before they go on without it.
 const LAG_MAX: u32 = 3;
 
-/// How long a node may be busy with another sender's transfer: that one is given up for dead after [HOLD].
+/// How long a node may be busy with another transfer: one whose sender is gone is given up for dead after [HOLD].
 const BUSY_WAIT: Duration = Duration::from_micros(HOLD.get() + 2_000_000);
 
 /// How much slower than its share of the bus the transfer goes, in eighths: not at all.
@@ -78,10 +82,21 @@ enum State {
         have: Vec<u8>,
     },
     Checking,
-    /// Another sender's transfer runs there, since this time
+    /// Another transfer runs there, since this time
     Busy(Duration),
     Done,
     Failed(BulkError),
+}
+
+impl State {
+    /// The first chunk it misses, or one after all `chunks` when it checks them. `None` while it takes none.
+    fn place(&self, chunks: u32) -> Option<u32> {
+        match self {
+            State::Receiving { next, .. } => Some(*next),
+            State::Checking => Some(chunks.saturating_add(1)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -91,14 +106,22 @@ struct Node {
     heard: Duration,
     /// When it got further last
     moved: Duration,
-    /// Reports in a row that say the same
+    /// Reports in a row without getting further
     still: u32,
+    /// Where it was when it said so last, see [State::place]
+    place: Option<u32>,
+    /// The furthest it ever was
+    furthest: u32,
+    /// Times it started over since it was there
+    falls: u32,
     /// Answered the last question
     answered: bool,
     /// Questions in a row it didn't answer
     missed: u32,
     /// Its writer had no room for chunks of the last burst
     dropped: bool,
+    /// Chunks its writer had no room for, by its last report
+    drops: u32,
     /// It began to take chunks after the last plan
     joined: bool,
     /// It has its turn when the others are done
@@ -118,9 +141,13 @@ impl Node {
             heard: now,
             moved: now,
             still: 0,
+            place: None,
+            furthest: 0,
+            falls: 0,
             answered: false,
             missed: 0,
             dropped: false,
+            drops: 0,
             joined: false,
             behind: false,
             before: 0,
@@ -132,7 +159,10 @@ impl Node {
     /// The first chunk it misses, and the one after the last it would take now. `None` while it takes none.
     fn window(&self) -> Option<(u32, u32)> {
         match &self.state {
-            State::Receiving { next, window, .. } => Some((*next, next.saturating_add(*window))),
+            // a window of 0 is a fault of the node, and would leave no burst for the others
+            State::Receiving { next, window, .. } if *window > 0 => {
+                Some((*next, next.saturating_add(*window)))
+            }
             _ => None,
         }
     }
@@ -166,7 +196,11 @@ impl Node {
         if self.missed >= GIVE_UP_QUESTIONS && passed(self.heard) >= limits.silent_after {
             return Some(NodeStatus::Silent);
         }
-        let waits = self.behind || matches!(self.state, State::Busy(_));
+        if self.falls >= FALLS_MAX {
+            return Some(NodeStatus::Stuck);
+        }
+        let has_its_turn_later = self.behind && self.window().is_some();
+        let waits = has_its_turn_later || matches!(self.state, State::Busy(_));
         if !waits && self.still >= GIVE_UP_QUESTIONS && passed(self.moved) >= limits.patience {
             return Some(NodeStatus::Stuck);
         }
@@ -192,24 +226,43 @@ impl Node {
         }
     }
 
-    /// Takes a new state. One with a verdict of its own keeps it.
-    fn set(&mut self, state: State, now: Duration) {
+    /// Takes a new state, in a transfer of `chunks` chunks. One with a verdict of its own keeps it.
+    fn set(&mut self, state: State, now: Duration, chunks: u32) {
         if matches!(self.state, State::Done | State::Failed(_)) {
             return;
         }
-        if self.state == state {
+        let place = state.place(chunks);
+        let fell = place
+            .zip(self.place)
+            .is_some_and(|(place, last)| place < last);
+        // a node that starts over gets further from there: a large image takes longer than the patience
+        let further = match place {
+            Some(place) => self.place.is_none_or(|last| place > last),
+            None => self.state == State::Unheard,
+        };
+        if further {
+            self.moved = now;
+            self.still = 0;
+        } else {
             self.still = self.still.saturating_add(1);
-            return;
+        }
+        if fell {
+            self.falls = self.falls.saturating_add(1);
+        }
+        if let Some(place) = place {
+            self.place = Some(place);
+            if place > self.furthest {
+                self.furthest = place;
+                self.falls = 0;
+            }
         }
         if let State::Receiving { next, .. } = &state
-            && !matches!(self.state, State::Receiving { .. })
+            && (fell || !matches!(self.state, State::Receiving { .. }))
         {
             self.joined = true;
             self.before = *next;
         }
         self.state = state;
-        self.moved = now;
-        self.still = 0;
     }
 }
 
@@ -329,7 +382,10 @@ impl Sender {
                 window,
                 have,
             } => {
-                node.dropped |= dropped.get().0 > 0;
+                let drops = dropped.get().0;
+                // fewer than before: it started over
+                node.dropped |= drops > 0 && drops != node.drops;
+                node.drops = drops;
                 State::Receiving {
                     next: next.get().0.min(self.chunks),
                     window: window.get().0,
@@ -346,7 +402,7 @@ impl Sender {
             // a newer node says something new: it is alive, and there is nothing to send it
             Progress::Unknown(_) => State::Checking,
         };
-        node.set(state, now);
+        node.set(state, now, self.chunks);
     }
 
     /// How much slower than its share of the bus to go, in eighths, 8 and more: the nodes' writers set it.
@@ -494,7 +550,7 @@ fn sort_out(nodes: &mut [&mut Node], sending: bool) {
         if node.behind {
             continue;
         }
-        let holds_back = advanced < window / 8 && middle.saturating_sub(next) >= window / 2;
+        let holds_back = advanced < (window / 8).max(1) && middle.saturating_sub(next) >= window / 2;
         node.lag = if holds_back { node.lag + 1 } else { 0 };
         if node.lag >= LAG_MAX {
             node.behind = true;
@@ -695,6 +751,89 @@ mod tests {
         assert_eq!(sender.statuses(now)[&id(3)], NodeStatus::Stuck);
     }
 
+    /// Polls every 10 ms, node 1 answering with what `says` tells for each time, and returns the end.
+    fn until_verdict<'a>(sender: &mut Sender, mut says: impl FnMut(u32) -> Progress<'a>) -> Duration {
+        let mut now = Duration::ZERO;
+        for turn in 0..1000 {
+            if sender.poll(now) == Step::Finished {
+                return now;
+            }
+            now += ms(10);
+            let round = sender.round;
+            sender.report(now, id(1), round, &says(turn));
+        }
+        panic!("no end: {:?}", sender.statuses(now));
+    }
+
+    #[test]
+    fn a_node_that_loses_the_transfer_again_and_again_is_stuck() {
+        let mut sender = sender(1000, &[1]);
+        let end = until_verdict(&mut sender, |turn| match turn % 2 {
+            0 => Progress::NotHere,
+            _ => receiving(0, 32, &[], 0),
+        });
+        assert_eq!(sender.statuses(end)[&id(1)], NodeStatus::Stuck);
+        assert!((ms(3000)..ms(3100)).contains(&end), "gave up at {end:?}");
+    }
+
+    #[test]
+    fn a_node_that_restarts_at_the_same_place_is_stuck() {
+        let mut sender = sender(1000, &[1]);
+        // ten chunks further each time, and from the start after 200
+        let end = until_verdict(&mut sender, |turn| receiving(turn % 21 * 10, 32, &[], 0));
+        assert_eq!(sender.statuses(end)[&id(1)], NodeStatus::Stuck);
+        assert!((ms(600)..ms(700)).contains(&end), "gave up at {end:?}");
+    }
+
+    #[test]
+    fn a_node_that_restarts_once_has_the_time_it_needs() {
+        let mut sender = sender(1000, &[1]);
+        // from the start again after 900 chunks: longer than the patience until it is there again
+        let end = until_verdict(&mut sender, |turn| match turn {
+            0..=90 => receiving(turn * 10, 32, &[], 0),
+            91..=590 => receiving((turn - 91) * 2, 32, &[], 0),
+            _ => Progress::Done,
+        });
+        assert_eq!(sender.statuses(end)[&id(1)], NodeStatus::Done);
+    }
+
+    #[test]
+    fn a_node_without_a_window_holds_nobody_up() {
+        let (mut sender, mut now) = (sender(64, &[1, 2]), Duration::ZERO);
+        let (_, round, _) = until_ask(&mut sender, &mut now);
+        sender.report(now, id(1), round, &receiving(0, 32, &[], 0));
+        sender.report(now, id(2), round, &receiving(0, 0, &[], 0));
+        for next in [32, 64] {
+            let (chunks, round, _) = until_ask(&mut sender, &mut now);
+            assert_eq!(chunks, (next - 32..next).collect::<Vec<_>>());
+            sender.report(now, id(1), round, &receiving(next, 32, &[], 0));
+            sender.report(now, id(2), round, &receiving(0, 0, &[], 0));
+        }
+        let round = sender.round;
+        sender.report(now, id(1), round, &Progress::Done);
+        while sender.poll(now) != Step::Finished {
+            assert!(now < ms(5000), "{:?}", sender.statuses(now));
+            now += ms(10);
+            let round = sender.round;
+            sender.report(now, id(2), round, &receiving(0, 0, &[], 0));
+        }
+        assert_eq!(sender.statuses(now)[&id(1)], NodeStatus::Done);
+        assert_eq!(sender.statuses(now)[&id(2)], NodeStatus::Stuck);
+    }
+
+    #[test]
+    fn a_stuck_node_with_a_small_window_falls_behind() {
+        let (mut sender, mut now) = (sender(64, &[1, 2]), Duration::ZERO);
+        let mut done = 0;
+        for _ in 0..20 {
+            let (chunks, round, _) = until_ask(&mut sender, &mut now);
+            done = chunks.last().map_or(done, |last| done.max(last + 1));
+            sender.report(now, id(1), round, &receiving(done, 32, &[], 0));
+            sender.report(now, id(2), round, &receiving(0, 4, &[], 0));
+        }
+        assert_eq!(done, 64);
+    }
+
     #[test]
     fn a_full_writer_slows_the_pace_until_it_keeps_up() {
         let (mut sender, mut now) = (sender(1000, &[1]), Duration::ZERO);
@@ -702,12 +841,12 @@ mod tests {
         sender.report(now, id(1), round, &receiving(0, 32, &[], 9));
         let (_, round, _) = until_ask(&mut sender, &mut now);
         assert_eq!(sender.pace(), 2 * FULL_PACE);
-        sender.report(now, id(1), round, &receiving(32, 32, &[], 0));
+        sender.report(now, id(1), round, &receiving(32, 32, &[], 9));
         until_ask(&mut sender, &mut now);
         assert_eq!(sender.pace(), 2 * FULL_PACE - 2);
         for _ in 0..20 {
             let round = sender.round;
-            sender.report(now, id(1), round, &receiving(64, 32, &[], 0));
+            sender.report(now, id(1), round, &receiving(64, 32, &[], 9));
             until_ask(&mut sender, &mut now);
         }
         assert_eq!(sender.pace(), FULL_PACE);

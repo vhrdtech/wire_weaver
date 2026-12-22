@@ -192,7 +192,11 @@ async fn the_servers_hook_refuses_observing_through_a_mount() {
     *refuse.lock().unwrap() = true;
     let denied = observe(&view, &[LAMP]).await.err().expect("refused");
     assert_eq!(denied.kind(), ErrorKind::Denied);
-    assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
+    // the refused observer's drop then clears the level on the device: an observe of nothing, asked at the level only
+    let asks = asked.lock().unwrap().clone();
+    let (refused, cleared) = asks.split_at(2);
+    assert_eq!(refused, asks_of_an_observe());
+    assert!(cleared.iter().all(|ask| *ask == asks_of_an_observe()[0]));
 
     *refuse.lock().unwrap() = false;
     let mut updates = observe(&view, &[LAMP]).await.expect("observed");

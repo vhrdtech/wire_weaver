@@ -405,9 +405,10 @@ after the shared time, or about 5 seconds after it when a node may have missed t
 host's UTC by default, for nodes whose clocks are synced to it, over their sessions or by [the time of the
 bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, at
 })` counts on tokio's clock instead, from the shared time `at` at the instant `start`, for simulated nodes. Before it
-sends anything, `switch_bit_rate` refuses an interface that can't switch or that the program may not switch, a time less than a second ahead, and bit rates
-that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
-the host alone, for example after `set_bit_rate` moved the only board on a bench.
+sends anything, `switch_bit_rate` refuses an interface that can't switch or that the program may not switch, a time
+less than a second ahead, and bit rates that don't keep the format the bus was attached with: a data bit rate on
+CAN FD only. `CanBus::set_bit_rates` switches the host alone, for example after `set_bit_rate` moved the only board on
+a bench.
 
 A program that asks many nodes at once builds its [bus client](../api/chorus.md#asking-many-nodes-from-a-host) on the
 `BusDiscovery`. From a shell, [`ww bus ls` and `ww bus watch`](../reference/cli/bus.md) show the roster and its events,

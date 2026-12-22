@@ -3,8 +3,12 @@
 //! interface `WW_CAN` names, up on a bus with another node, and `CAP_NET_ADMIN`: `just hw-socketcan`.
 
 use std::num::NonZeroU8;
+use std::os::unix::net::UnixDatagram;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
+
+use futures_lite::future::poll_once;
 
 use super::*;
 
@@ -36,17 +40,9 @@ async fn a_name_too_long_is_refused() {
     assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");
 }
 
-/// What a switch changes, without a socket.
-fn link() -> Link {
-    Link {
-        window: TxWindow::new(InFlight::new()),
-        switches: AtomicU32::new(0),
-    }
-}
-
 #[test]
 fn an_interface_down_by_us_is_told_from_one_down_by_others() {
-    let link = link();
+    let link = Link::new(InFlight::new());
     let idle = link.switches();
     assert!(!link.was_switched(idle), "somebody else took it down");
     let switching = Switching::start(&link);
@@ -56,6 +52,72 @@ fn an_interface_down_by_us_is_told_from_one_down_by_others() {
     assert!(link.was_switched(during), "a call that began during it");
     assert!(link.was_switched(idle), "a call that spans it");
     assert!(!link.was_switched(link.switches()), "it is over");
+}
+
+/// A datagram socket in place of the CAN one, and the end that writes to it.
+fn on_a_pair() -> (SocketCan, UnixDatagram) {
+    let (socket, other) = UnixDatagram::pair().expect("a pair of sockets");
+    socket.set_nonblocking(true).expect("a socket");
+    // SAFETY: an OwnedFd stays open and keeps its descriptor until the AsyncFd drops it.
+    let fd = unsafe { AsyncFd::register(OwnedFd::from(socket)) };
+    let can = SocketCan {
+        fd: fd.expect("a runtime with IO"),
+        interface: "pair".to_owned(),
+        fd_frames: false,
+        link: Arc::new(Link::new(InFlight::new())),
+        rates: None,
+        confirm_timeout: InFlight::new().timeout(),
+        lost: AtomicU32::new(0),
+        drops: AtomicU32::new(0),
+    };
+    (can, other)
+}
+
+fn refused() -> io::Error {
+    io::Error::from(io::ErrorKind::InvalidInput)
+}
+
+#[tokio::test]
+async fn a_link_that_stays_down_ends_a_waiting_receive() {
+    let (can, _other) = on_a_pair();
+    let mut receiving = pin!(can.receive());
+    assert!(poll_once(&mut receiving).await.is_none(), "no frame yet");
+
+    let settle = |switched| can.link.settle(switched, can.fd.get_ref());
+    settle(Ok(())).expect("switched");
+    settle(Err(NotSwitched::Untouched(refused()))).expect_err("not switched");
+    settle(Err(NotSwitched::Back(refused()))).expect_err("not switched");
+    let waits = poll_once(&mut receiving).await.is_none();
+    assert!(waits, "the link is up after each of them");
+
+    // nothing waits on the socket: a receive during the switch took the error
+    settle(Err(NotSwitched::Down(refused()))).expect_err("not switched");
+    let e = receiving.await.expect_err("the link is down");
+    assert_eq!(e.kind(), io::ErrorKind::NetworkDown, "{e}");
+    let again = can.receive().await.expect_err("still down");
+    assert_eq!(again.kind(), io::ErrorKind::NetworkDown);
+
+    settle(Ok(())).expect("switched");
+    assert!(poll_once(can.receive()).await.is_none(), "up again");
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_link_that_went_down_frees_the_frames_in_flight() {
+    let (can, _other) = on_a_pair();
+    let window = &can.link.window;
+    window.reserve().await.expect("a free place");
+    let settled = can
+        .link
+        .settle(Err(NotSwitched::Untouched(refused())), can.fd.get_ref());
+    settled.expect_err("not switched");
+    let e = window.reserve().await.expect_err("still in flight");
+    assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+
+    let settled = can
+        .link
+        .settle(Err(NotSwitched::Back(refused())), can.fd.get_ref());
+    settled.expect_err("not switched");
+    window.reserve().await.expect("the frame in flight is lost");
 }
 
 #[tokio::test]

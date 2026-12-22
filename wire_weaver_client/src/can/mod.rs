@@ -39,8 +39,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::bail;
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::AbortHandle;
+use tokio::time::Instant;
 use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
@@ -576,6 +577,8 @@ struct Watch {
     mark: Option<u8>,
     /// Every frame is recorded in it
     tap: Option<ClientTap>,
+    /// Told when the interface has its last frame
+    sent: Option<oneshot::Sender<Instant>>,
 }
 
 /// A message for one node's event loop.
@@ -1553,6 +1556,36 @@ pub struct ChorusPort {
     framer: TxFramer,
 }
 
+/// A message on its way out, from [ChorusPort::send_tracked]. Dropped, the message goes out all the same.
+#[must_use = "it tells when the message was sent; `ChorusPort::send` is for one that nobody waits for"]
+pub struct SendTicket {
+    bus: CanBus,
+    sent: oneshot::Receiver<Instant>,
+}
+
+impl std::fmt::Debug for SendTicket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SendTicket")
+            .field("bus", &self.bus.name())
+            .finish_non_exhaustive()
+    }
+}
+
+impl SendTicket {
+    /// Waits until the message's last frame was handed to the bus's interface, and returns when that was. The frame
+    /// may not be on the wire yet: the interface and its controller have queues of their own, on SocketCAN the
+    /// kernel's.
+    ///
+    /// # Errors
+    ///
+    /// The bus closed before that.
+    pub async fn sent(self) -> Result<Instant, String> {
+        self.sent
+            .await
+            .map_err(|_| self.bus.shared.routes.closed())
+    }
+}
+
 /// Why [ChorusPort::recv] returned no message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ChorusRecvError {
@@ -1606,6 +1639,40 @@ impl ChorusPort {
                 watch,
             )
             .await
+    }
+
+    /// [Self::send], and the ticket tells when the message left the bus's queue, where those of a higher priority go
+    /// ahead of it: for a sender that paces itself or waits for an answer.
+    ///
+    /// # Errors
+    ///
+    /// Those of [Self::send].
+    pub async fn send_tracked(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<SendTicket, String> {
+        let (sent_tx, sent) = oneshot::channel();
+        let watch = Watch {
+            sent: Some(sent_tx),
+            ..Watch::default()
+        };
+        let kind = Kind::Data1 as u8;
+        self.bus
+            .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
+            .await?;
+        Ok(SendTicket {
+            bus: self.bus.clone(),
+            sent,
+        })
     }
 
     /// [Self::send], and the interface notes when the message's first frame started on the wire under `mark`: only on

@@ -42,6 +42,7 @@
 
 - Requests that wait for the transport or a free seq go out by priority, one priority in order (CLT-52).
 - Requests in flight to a CAN node stay within the frames it has room for, `DeviceInfo::rx_frames` (TR-37).
+- `can::ChorusPort::send_tracked`: its `SendTicket` tells when the interface has the last frame, or the bus closed (CBUS-7).
 - `can::bulk::BulkTransfer`: a paced transfer to a group or all nodes, a verdict per node (CBUS-7).
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).
 - `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).

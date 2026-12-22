@@ -22,6 +22,7 @@ mod frame_time;
 mod openers;
 mod priority;
 mod request_window;
+mod send_ticket;
 mod tap;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};

@@ -326,10 +326,35 @@ impl From<CanNodeId> for SourceId {
 /// Classes split the 8 levels evenly, the lowest levels in class 0: `LEVELS = 8` is one level per class, `LEVELS = 3`
 /// gives the classes 0..=2, 3..=5 and 6..=7.
 pub const fn priority_class<const LEVELS: usize>(priority: Priority) -> (u8, u8) {
-    let level = priority.level() as usize;
-    let class = level * LEVELS / PRIORITY_LEVELS;
+    let class = class_among(priority, LEVELS);
     let first = (class * PRIORITY_LEVELS).div_ceil(LEVELS);
-    (class as u8, (level - first) as u8)
+    (class as u8, (priority.level() as usize - first) as u8)
+}
+
+const fn class_among(priority: Priority, levels: usize) -> usize {
+    priority.level() as usize * levels / PRIORITY_LEVELS
+}
+
+/// The fewest classes a receiver may keep ([RxCounts]).
+const LEVELS_MIN: usize = 3;
+
+/// Whether a sender may send a one-frame message of `urgent` between the frames of a split message of `split`
+/// (TR-35): the two are in different classes ([priority_class]) for every receiver, however many classes it keeps, so
+/// each one goes on assembling the split message. [Priority::URGENT] may pass [Priority::NORMAL] and below.
+///
+/// A receiver needs a framer slot per class for it, as it does for two senders.
+pub const fn may_overtake(urgent: Priority, split: Priority) -> bool {
+    if !urgent.is_urgent() || urgent.level() <= split.level() {
+        return false;
+    }
+    let mut levels = LEVELS_MIN;
+    while levels <= PRIORITY_LEVELS {
+        if class_among(urgent, levels) == class_among(split, levels) {
+            return false;
+        }
+        levels += 1;
+    }
+    true
 }
 
 /// The transfer counts of a sender, one per priority level: each frame takes the next count of its level, whatever
@@ -364,7 +389,8 @@ impl TxCounts {
 }
 
 /// The sender of a frame as a receiver reassembles its messages: its source and the class of its priority (see
-/// [priority_class]). A sender sends its messages whole, so a class never holds two split messages at once.
+/// [priority_class]). A sender ends a split message before it starts another one, and lets only one-frame messages of
+/// another class pass it ([may_overtake]), so a class never holds two split messages at once.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct CanSender {
@@ -385,7 +411,8 @@ pub enum Sequence {
     /// sender's class is incomplete.
     Gap,
     /// The sender's class went on with another level than its last frame's, whose count says nothing about this
-    /// one's. A sender sends its messages whole, so this frame starts a message unless frames were lost.
+    /// one's. A sender mixes no other level of a class into a split message, so this frame starts a message unless
+    /// frames were lost.
     Switched,
 }
 
@@ -414,7 +441,7 @@ impl<const SOURCES: usize, const LEVELS: usize> RxCounts<SOURCES, LEVELS> {
     pub const fn new() -> Self {
         const {
             assert!(
-                LEVELS >= 3 && LEVELS <= PRIORITY_LEVELS,
+                LEVELS >= LEVELS_MIN && LEVELS <= PRIORITY_LEVELS,
                 "a class holds at most 3 levels, so that a level's offset fits 2 bits"
             );
             assert!(SOURCES <= 128, "a source address is 7 bits");
@@ -1065,6 +1092,21 @@ mod tests {
             CanFdFraming::id_head(&[0b0011_0000, 0x40, 0], ()).channel,
             CanHeadBits::EXTENDED
         );
+    }
+
+    #[test]
+    fn an_urgent_message_overtakes_a_lower_class_only() {
+        let passes = |urgent| {
+            (0..8)
+                .filter(|&split| may_overtake(level(urgent), level(split)))
+                .collect::<Vec<_>>()
+        };
+        assert!(passes(2).is_empty(), "not urgent");
+        assert_eq!(passes(4), [0, 1, 2]);
+        assert_eq!(passes(5), [0, 1, 2]);
+        // with 5 classes, 5 and 6 share one
+        assert_eq!(passes(6), [0, 1, 2, 3, 4]);
+        assert_eq!(passes(7), [0, 1, 2, 3, 4, 5]);
     }
 
     #[test]

@@ -446,6 +446,42 @@ impl<
     }
 }
 
+#[cfg(feature = "chorus")]
+impl<
+    'a,
+    Tx: MessageTx,
+    Rx: MessageRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q,
+    H: BusRequests<Rx::Key> + crate::chorus::Member,
+> Server<'a, Tx, Rx, C, M, N, Q, H>
+{
+    /// Takes bulk transfers (CBUS-7), such as firmware images, with `receiver`, a `static` of the firmware, and
+    /// `writer`, which puts the chunks where they belong. Comes last, after [with_chorus](Self::with_chorus),
+    /// `with_discovery` and `with_time`: `Bulking::chorus` of [bus_mut](Self::bus_mut) is then the node.
+    ///
+    /// The receive buffer must hold a chunk and 8 bytes more.
+    pub fn with_bulk<W: ww_chorus::bulk::BulkWriter, const WORDS: usize>(
+        self,
+        receiver: &'a mut ww_chorus::bulk::BulkReceiver<WORDS>,
+        writer: W,
+    ) -> Server<'a, Tx, Rx, C, M, N, Q, crate::chorus::Bulking<'a, H, W, WORDS>> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: crate::chorus::Bulking::new(self.bus, receiver, writer),
+        }
+    }
+}
+
 impl<
     'a,
     Tx: MessageTx,

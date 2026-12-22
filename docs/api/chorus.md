@@ -67,6 +67,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Value`       | node      | a reply: the request ran, with the value it returned                       |
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
+| `Bulk`        | anyone    | a part of a [bulk transfer](bulk.md), or a node's report about one         |
 | `TimeSync`    | the time master | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
@@ -346,5 +347,6 @@ message with its nodes, role, item and values. The `ww_chorus_decode` crate does
 
 ## What comes next
 
+* [Bulk transfer](bulk.md) sends the same bytes, such as a firmware image, to many nodes at once.
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

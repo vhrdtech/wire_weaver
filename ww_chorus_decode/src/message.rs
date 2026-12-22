@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use shrink_wrap::{DeserializeShrinkWrap, RefVec};
+use ww_chorus::bulk::{BulkMessage, Progress};
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
 use ww_chorus_api::{Heartbeat, TimeSync};
 use ww_client_server::{ErrorKind, ResourceIndex};
@@ -200,6 +201,7 @@ impl Reader {
                 Body::plain(Action::Heartbeat, heartbeat_text(heartbeat))
             }
             ChorusMessage::TimeSync(sync) => Body::plain(Action::TimeSync, time_sync_text(sync)),
+            ChorusMessage::Bulk(message) => Body::plain(Action::Bulk, bulk_text(message)),
             ChorusMessage::At { .. } => Body::unreadable("a timed message in another".to_owned()),
             ChorusMessage::Unknown(kind) => {
                 Body::unreadable(format!("message kind {kind} is not known"))
@@ -426,6 +428,73 @@ fn time_sync_text(sync: &TimeSync) -> String {
     }
     let (secs, micros) = (prev.as_secs(), prev.subsec_micros());
     format!("number {number}, quality {quality}, the one before it was at {secs}.{micros:06}")
+}
+
+fn bulk_text(message: &BulkMessage<'_>) -> String {
+    match message {
+        BulkMessage::Announce {
+            transfer,
+            round,
+            offer,
+        } => format!(
+            "transfer {}, question {}: offers {} bytes in chunks of {}, crc 0x{:08x}, for trait {}",
+            transfer.get(),
+            round.get(),
+            offer.size.get(),
+            offer.chunk_size.get(),
+            offer.crc.0,
+            offer.trait_gid.id.0,
+        ),
+        BulkMessage::Chunk {
+            transfer,
+            index,
+            data,
+        } => {
+            let (transfer, index) = (transfer.get(), index.get().0);
+            format!("transfer {transfer}: chunk {index}, {} bytes", data.0.len())
+        }
+        BulkMessage::Query { transfer, round } => {
+            format!("transfer {}, question {}", transfer.get(), round.get())
+        }
+        BulkMessage::Report {
+            transfer,
+            round,
+            progress,
+        } => {
+            let progress = progress_text(progress);
+            let (transfer, round) = (transfer.get(), round.get());
+            format!("transfer {transfer}, question {round}: {progress}")
+        }
+        BulkMessage::Abort { transfer } => format!("transfer {}: aborted", transfer.get()),
+        BulkMessage::Unknown(number) => format!("message {number} is not known"),
+    }
+}
+
+fn progress_text(progress: &Progress<'_>) -> String {
+    match progress {
+        Progress::NotHere => "not in it".to_owned(),
+        Progress::Receiving {
+            dropped,
+            next,
+            window: _,
+            have,
+        } => {
+            let later: u32 = have.0.iter().map(|byte| byte.count_ones()).sum();
+            let mut text = format!("misses chunk {}", next.get().0);
+            if later > 0 {
+                text += &format!(", has {later} after it");
+            }
+            let dropped = dropped.get().0;
+            if dropped > 0 {
+                text += &format!(", had no room for {dropped}");
+            }
+            text
+        }
+        Progress::Checking => "checks".to_owned(),
+        Progress::Done => "done".to_owned(),
+        Progress::Failed(error) => format!("failed, {error:?}"),
+        Progress::Unknown(number) => format!("state {number} is not known"),
+    }
 }
 
 #[cfg(test)]

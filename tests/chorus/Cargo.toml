@@ -31,6 +31,7 @@ wire_weaver_client = { workspace = true, features = ["can"] }
 wire_weaver_core.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 ww_chorus_decode.workspace = true
+ww_crc = { workspace = true, features = ["table-slice16"] }
 ww_device = { workspace = true, features = ["chorus", "std"] }
 ww_framer.workspace = true
 ww_link.workspace = true

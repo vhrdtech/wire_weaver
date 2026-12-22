@@ -66,6 +66,7 @@ pub use ww_link::can::{
 
 mod adapters;
 pub mod budget;
+pub mod bulk;
 pub mod bus_client;
 pub mod discovery;
 pub mod frame_time;

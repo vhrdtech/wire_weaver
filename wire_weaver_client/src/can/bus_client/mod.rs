@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
 use ww_chorus::SyncSeq;
@@ -175,7 +176,11 @@ impl BusClient {
     /// Waits until `count` nodes are online and told their node info, for `wait` at most. `false` when they were not
     /// there in time. A program that starts waits for its nodes with it: before that, a request can't tell who is
     /// missing.
-    pub async fn wait_nodes(&self, count: usize, wait: Duration) -> bool {
+    ///
+    /// # Errors
+    ///
+    /// The bus closed before they were there.
+    pub async fn wait_nodes(&self, count: usize, wait: Duration) -> Result<bool, Error> {
         let deadline = Instant::now() + wait;
         let discovery = self.discovery();
         let mut events = discovery.events();
@@ -185,12 +190,16 @@ impl BusClient {
                 .iter()
                 .filter(|member| member.online && discovery.info(member.node).is_some());
             if known.count() >= count {
-                return true;
+                return Ok(true);
             }
             tokio::select! {
-                // whatever it was, the count is taken again
-                _ = events.recv() => {}
-                () = tokio::time::sleep_until(deadline) => return false,
+                event = events.recv() => {
+                    // whatever it was, the count is taken again
+                    if let Err(RecvError::Closed) = event {
+                        return Err(Error::Transport(discovery.stop_reason()));
+                    }
+                }
+                () = tokio::time::sleep_until(deadline) => return Ok(false),
             }
         }
     }

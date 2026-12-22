@@ -10,6 +10,7 @@ use clap_complete::{ArgValueCandidates, CompletionCandidate};
 use console::style;
 use shrink_wrap::UNib32;
 use shrink_wrap::tail_bytes::TailBytesOwned;
+use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver_client::can::LAST_NODE;
 use wire_weaver_client::can::bus_client::{
@@ -94,7 +95,7 @@ pub(super) async fn call(args: CallArgs, selection: &Selection) -> Result<Ran> {
     let client = BusClient::new(discovery, BusClientConfig::new(api.wire));
     target
         .wait(client.discovery(), listen_time(args.listen_ms))
-        .await;
+        .await?;
 
     let mut scope = BusScope::new(&client, target.to, request.role);
     if let Some(since) = request.since {
@@ -482,16 +483,21 @@ impl Target {
 
     /// Waits until the nodes of the target told their node info, for `window` at most: a node that isn't known can't
     /// be named as missing. How many there are for `all` only the end of `window` tells.
-    async fn wait(&self, discovery: &BusDiscovery, window: Duration) {
+    async fn wait(&self, discovery: &BusDiscovery, window: Duration) -> Result<()> {
         let mut events = discovery.events();
         let deadline = Instant::now() + window;
         while !self.is_known(discovery) {
             tokio::select! {
-                // whatever it was, the nodes are looked at again
-                _ = events.recv() => {}
-                () = tokio::time::sleep_until(deadline) => return,
+                event = events.recv() => {
+                    // whatever it was, the nodes are looked at again
+                    if let Err(RecvError::Closed) = event {
+                        bail!("{}", discovery.stop_reason());
+                    }
+                }
+                () = tokio::time::sleep_until(deadline) => return Ok(()),
             }
         }
+        Ok(())
     }
 
     fn is_known(&self, discovery: &BusDiscovery) -> bool {

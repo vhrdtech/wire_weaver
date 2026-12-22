@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 use wire_weaver::Priority;
@@ -423,8 +424,12 @@ where
                         answers.results.insert(node, result);
                     }
                 }
-                // a node's info may settle whether it is asked
-                _ = events.recv() => {}
+                event = events.recv() => {
+                    // a node's info may settle whether it is asked: nothing more to do for it
+                    if let Err(RecvError::Closed) = event {
+                        return Err(Error::Transport(inner.discovery.stop_reason()));
+                    }
+                }
             }
         }
         let (results, replies) = answers.finish(&sessions);

@@ -114,20 +114,20 @@ pub(super) async fn assign(args: AssignArgs, selection: &Selection) -> Result<Ra
                     Ok(DiscoveryEvent::Silent(board))
                         if board.unique_id == unique_id && board.node == node =>
                     {
-                        return Outcome::Silent(silent_line(&board));
+                        return Ok(Outcome::Silent(silent_line(&board)));
                     }
                     Ok(_) | Err(RecvError::Lagged(_)) => {}
-                    Err(RecvError::Closed) => return Outcome::Unconfirmed,
+                    Err(RecvError::Closed) => return Err(anyhow!("{}", discovery.stop_reason())),
                 },
                 _ = poll.tick() => {}
             }
             if has_id(&discovery, unique_id, node) {
-                return Outcome::Taken;
+                return Ok(Outcome::Taken);
             }
         }
     };
     let outcome = tokio::select! {
-        outcome = confirm => outcome,
+        outcome = confirm => outcome?,
         () = sleep_until(Instant::now() + CONFIRM_MAX) => Outcome::Unconfirmed,
     };
     let passed = match outcome {

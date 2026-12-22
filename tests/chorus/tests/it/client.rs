@@ -125,9 +125,15 @@ impl Leg {
     async fn ready(&self, count: usize) {
         let wait = Duration::from_secs(8);
         assert!(
-            self.robot.client().wait_nodes(count, wait).await,
+            self.robot.client().wait_nodes(count, wait).await.unwrap(),
             "{count} nodes"
         );
+    }
+
+    /// Closes the host's bus after `delay`, as an adapter that is unplugged does.
+    async fn close_in(&self, delay: Duration) {
+        self.bus.sleep(delay).await;
+        self.can.close().await.unwrap();
     }
 
     fn joints(&self, target: BusTarget) -> Joint {
@@ -498,8 +504,43 @@ async fn waiting_for_nodes_that_are_not_there_ends() {
         leg.ready(3).await;
         let start = Instant::now();
         let wait = Duration::from_secs(1);
-        assert!(!leg.robot.client().wait_nodes(4, wait).await);
+        assert!(!leg.robot.client().wait_nodes(4, wait).await.unwrap());
         assert!(start.elapsed() >= wait);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_closes_ends_a_wait_for_nodes() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client closed wait", |_, _| {});
+        leg.ready(3).await;
+        let start = Instant::now();
+        let (waited, ()) = tokio::join!(
+            leg.robot.client().wait_nodes(4, Duration::from_secs(60)),
+            leg.close_in(Duration::from_millis(10)),
+        );
+        assert!(matches!(waited, Err(Error::Transport(_))), "{waited:?}");
+        // and one that starts after
+        let waited = leg.robot.client().wait_nodes(4, Duration::from_secs(60));
+        assert!(matches!(waited.await, Err(Error::Transport(_))));
+        assert!(start.elapsed() < Duration::from_secs(1));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_closes_ends_a_request() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client closed request", |_, _| {});
+        leg.ready(3).await;
+        // its answer is waited for until the deadline
+        leg.joints[1].abort();
+        let start = Instant::now();
+        let read = leg.angle(GROUP).read().deadline(Duration::from_secs(60));
+        let (angles, ()) = tokio::join!(read.collect(), leg.close_in(Duration::from_millis(10)));
+        assert!(matches!(angles, Err(Error::Transport(_))));
+        assert!(start.elapsed() < Duration::from_secs(1));
     })
     .await;
 }

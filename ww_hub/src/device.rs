@@ -944,7 +944,6 @@ impl Task {
                     released = true;
                     debug!("ww hub: closing {} after {linger:?} without clients", self.key);
                     // the slot is free once the device is: an open before that meets the hub's own hold on it
-                    // spirit-level: allow(lock-held-across) held until the device is closed, so the next open finds it free; the wait has a limit
                     self.let_go().await;
                     // told while the slot is taken: after it, this would strike out the next open
                     self.hub.device_closed(&self.key);

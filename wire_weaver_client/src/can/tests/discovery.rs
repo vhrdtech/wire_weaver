@@ -574,12 +574,42 @@ async fn listening_sends_nothing_and_a_roll_call_reads_every_node() {
                 .collect();
             assert_eq!(infos, [(id(3), Some(uid(1))), (id(9), Some(uid(2)))]);
             assert!(heard.conflicts.is_empty());
+            assert_eq!(heard.closed, None);
             assert!(sent_by(&bus, key) > 0);
 
             let info = node_info(&host, id(9), Duration::from_secs(3)).await;
             assert_eq!(info.map(|i| i.unique_id), Some(uid(2)));
             let absent = node_info(&host, id(20), Duration::from_secs(3)).await;
             assert!(absent.is_none());
+        })
+        .await
+}
+
+/// A bus that closes ends the listening at once, with what was heard and the reason: in the window, and while the
+/// answers of the roll call are waited for.
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_closes_ends_the_listening_with_what_was_heard() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let cases = [("window", 60_000, 1200), ("answers", 1500, 2900)];
+            for (name, window, close_at) in cases {
+                let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+                let (host, _) = attach_host(&format!("discovery closed {name}"), &bus);
+                let _board = Board::plug(&bus, uid(1), Some(KeptId::allocated(id(3))), 1);
+                let start = Instant::now();
+                let close = async {
+                    sleep(Duration::from_millis(close_at)).await;
+                    host.close().await.unwrap();
+                };
+                let listening = listen(&host, Duration::from_millis(window), true);
+                let (heard, ()) = tokio::join!(listening, close);
+                assert!(start.elapsed() < Duration::from_secs(4), "{name}");
+                let nodes: Vec<_> = heard.nodes.iter().map(|n| n.member.node).collect();
+                assert_eq!(nodes, [id(3)], "{name}");
+                assert_eq!(heard.nodes[0].info.is_some(), name == "answers");
+                let reason = heard.closed.as_deref();
+                assert_eq!(reason, Some("CAN bus closed: closed by the host"), "{name}");
+            }
         })
         .await
 }

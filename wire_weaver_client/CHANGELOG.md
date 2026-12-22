@@ -8,6 +8,7 @@
 - `Fit::error()` returns `Micros<u32>` and `Fit::rate_bound_ppb` takes `Nanos<u64>`; `EstimatorConfig` has `keep_percent` (CBUS-5).
 - `im_promise` comes from its default branch: a crate naming it drops `branch = "next"` (CLT-101).
 - `BusDiscovery::set_node_id` fixes the id; `Heard` gains `silent`, `DiscoveryEvent` gains `Silent` (CBUS-17).
+- `can::discovery::Heard` gains `closed`: why the bus closed while `listen` heard it (CBUS-4).
 - `BusDiscovery::switch_bit_rate` has no `wait`, and returns a `SwitchOutcome` (CBUS-16).
 - `CanInterface::bit_rates` and `CanBus::bit_rates` replace `sets_bit_rates`: `None` when the interface can't switch (CBUS-16).
 - `can::gs_usb::ParseNameError` is `can::ParseNameError`, the error of `can::AdapterName` (TR-38).

@@ -11,7 +11,8 @@ use super::api::BusApi;
 use super::{listen_time, open_selected, product};
 use crate::cmd::hub::print_table;
 use crate::cmd::list::{
-    LISTEN_MS_MAX, LISTEN_MS_MIN, firmware_text, member_state_text, uptime_text, warn_heard,
+    LISTEN_MS_MAX, LISTEN_MS_MIN, firmware_text, heard_to_the_end, member_state_text, uptime_text,
+    warn_heard,
 };
 use crate::device::Selection;
 use crate::registry::Ran;
@@ -71,6 +72,7 @@ pub(super) async fn ls(args: LsArgs, selection: &Selection) -> Result<Ran> {
     let heard = discovery::listen(&bus, listen_time(args.listen_ms), !args.listen_only).await;
     warn_heard(&heard);
     if heard.nodes.is_empty() {
+        heard_to_the_end(&heard)?;
         eprintln!(
             "No nodes heard on {} in {} ms",
             crate::untrusted::escape(bus.name()),
@@ -86,6 +88,7 @@ pub(super) async fn ls(args: LsArgs, selection: &Selection) -> Result<Ran> {
     } else {
         print_table(&HEADER, rows.map(Vec::from).collect());
     }
+    heard_to_the_end(&heard)?;
     if args.listen_only {
         eprintln!("Heard only; without --listen-only each node is asked for the rest");
     }

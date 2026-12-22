@@ -171,11 +171,13 @@ pub struct Heard {
     pub conflicts: Vec<(NodeId, [UniqueId; 2])>,
     /// Boards that stay silent, because another board uses their fixed node id.
     pub silent: Vec<SilentBoard>,
+    /// Why the bus closed before the listening was over: what is heard may lack nodes. `None` when it stayed open.
+    pub closed: Option<String>,
 }
 
-/// Listens on `bus` for `window` (a heartbeat period and a half finds every node, 2.1 s every silent board), then with `roll_call` asks every
-/// node heard for its node info and waits for the answers. Sends nothing without `roll_call`
-/// ([DiscoveryConfig::listen_only]).
+/// Listens on `bus` for `window` (a heartbeat period and a half finds every node, 2.1 s every silent board), then
+/// with `roll_call` asks every node heard for its node info and waits for the answers. Sends nothing without
+/// `roll_call` ([DiscoveryConfig::listen_only]). A bus that closes ends it early, with [Heard::closed].
 ///
 /// # Panics
 ///
@@ -183,29 +185,15 @@ pub struct Heard {
 pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
     let discovery = BusDiscovery::start(bus, DiscoveryConfig::new().listen_only(true));
     let mut events = discovery.events();
-    tokio::time::sleep(window).await;
     let mut heard = Heard::default();
     let mut infos = BTreeMap::new();
-    if roll_call {
+    let mut is_open = hear(&mut events, window, &mut heard.conflicts, &mut infos).await;
+    if is_open && roll_call {
         discovery.roll_call();
-        let deadline = Instant::now() + ROLL_CALL_ANSWERS_WAIT;
-        loop {
-            let event = tokio::select! {
-                event = events.recv() => event,
-                () = tokio::time::sleep_until(deadline) => break,
-            };
-            match event {
-                Ok(DiscoveryEvent::Info { node, info }) => {
-                    infos.insert(node, info);
-                }
-                Ok(DiscoveryEvent::Conflict { node, unique_ids }) => {
-                    heard.conflicts.push((node, unique_ids));
-                }
-                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
-                Err(broadcast::error::RecvError::Closed) => break,
-            }
-        }
+        let wait = ROLL_CALL_ANSWERS_WAIT;
+        is_open = hear(&mut events, wait, &mut heard.conflicts, &mut infos).await;
     }
+    heard.closed = (!is_open).then(|| discovery.stop_reason());
     heard.silent = discovery.silent();
     heard.nodes = discovery
         .roster()
@@ -216,6 +204,32 @@ pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
         })
         .collect();
     heard
+}
+
+/// Takes the conflicts and node infos of `events` for `wait`: `false` when the bus closed before.
+async fn hear(
+    events: &mut broadcast::Receiver<DiscoveryEvent>,
+    wait: Duration,
+    conflicts: &mut Vec<(NodeId, [UniqueId; 2])>,
+    infos: &mut BTreeMap<NodeId, NodeInfoOwned>,
+) -> bool {
+    let deadline = Instant::now() + wait;
+    loop {
+        let event = tokio::select! {
+            event = events.recv() => event,
+            () = tokio::time::sleep_until(deadline) => return true,
+        };
+        match event {
+            Ok(DiscoveryEvent::Info { node, info }) => {
+                infos.insert(node, info);
+            }
+            Ok(DiscoveryEvent::Conflict { node, unique_ids }) => {
+                conflicts.push((node, unique_ids));
+            }
+            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+            Err(broadcast::error::RecvError::Closed) => return false,
+        }
+    }
 }
 
 /// The node info of `node` on `bus`, read from it alone once its heartbeat is heard, sending nothing else; `None`

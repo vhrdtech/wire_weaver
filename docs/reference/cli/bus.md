@@ -31,6 +31,9 @@ A board can be silent because another board uses its fixed node id. The command 
 which takes up to 2.1 s, so give `--listen-ms 2500` when a board seems to be missing. With `--listen-only` the command
 sends nothing, and the columns of the node info stay empty.
 
+When the bus closes while the command listens, for example because the adapter was unplugged, it prints the nodes it
+heard until then. Then it fails with the reason and exit code 1.
+
 ```text title="ww bus ls --help"
 --8<-- "docs/generated/cli/bus_ls.txt"
 ```

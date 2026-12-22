@@ -32,8 +32,9 @@ pub mod units {
     }
 }
 
-/// A node's own 128-bit id: the MCU's unique id hashed with the product id, the same on every boot. Nodes are
-/// configured by it before they have a node id ([BusNode::set_node_id]).
+/// A node's own 128-bit id, the same on every boot: the MCU's unique id, filled up with zero bytes. Nodes are
+/// configured by it before they have a node id ([BusNode::set_node_id]). The text on the board's label is
+/// [NodeInfo::serial].
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -297,6 +298,24 @@ pub struct NodeInfo<'i> {
     pub firmware: Version<'i>,
     /// The groups the node is a member of, with its rank in each.
     pub groups: RefVec<'i, Membership>,
+    /// The board's serial number, the same text as its USB serial number, so a host sees that a board on USB and a
+    /// node on CAN are one. `None` when the board has none.
+    #[default = None]
+    pub serial: Option<&'i str>,
+}
+
+#[cfg(feature = "std")]
+impl NodeInfoOwned {
+    /// The serial number to show for the node: [NodeInfo::serial], or the unique id in hex when the node has none.
+    pub fn serial_text(&self) -> String {
+        match self.serial.as_deref() {
+            Some(serial) if !serial.is_empty() => serial.to_owned(),
+            _ => {
+                let bytes = self.unique_id.0.iter();
+                bytes.map(|byte| format!("{byte:02x}")).collect()
+            }
+        }
+    }
 }
 
 /// One bit rate of a bus, in bits per second.

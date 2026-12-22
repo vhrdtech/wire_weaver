@@ -31,6 +31,7 @@ fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(1, 2, 3),
         groups: &[],
+        serial: None,
         max_node_id: NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),
@@ -485,6 +486,35 @@ async fn a_bit_rate_switch_is_refused_before_it_is_sent_when_the_host_can_not_fo
             assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
             sleep(Duration::from_secs(10)).await;
             assert!(board.events().is_empty(), "nothing was sent");
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_switch_the_host_may_not_make_reaches_no_board() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let interface = SimInterface {
+                denied: Some("needs CAP_NET_ADMIN"),
+                ..SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false)
+            };
+            let switches = interface.switches.clone().expect("it can switch");
+            let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+            let host = CanBus::attach("discovery denied", interface, config).unwrap();
+            let discovery = BusDiscovery::start(&host, DiscoveryConfig::new());
+            let board = Board::plug(&bus, uid(1), Some(KeptId::allocated(id(1))), 1);
+            sleep(Duration::from_secs(2)).await;
+            let classic = BusBitRates {
+                nominal: BitRate::new(500_000),
+                data: None,
+            };
+            let t = UnixMicros::from_raw(10_000_000);
+            let refused = discovery.switch_bit_rate(classic, t).await.unwrap_err();
+            assert!(refused.contains("needs CAP_NET_ADMIN"), "{refused}");
+            sleep(Duration::from_secs(10)).await;
+            assert!(board.events().is_empty(), "nothing was sent");
+            assert!(switches.lock().unwrap().is_empty());
         })
         .await
 }

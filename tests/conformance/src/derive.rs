@@ -199,6 +199,24 @@ fn resource(index: u32) -> ww_client_server::ResourceIndex {
     ww_client_server::ResourceIndex::new(UNib32(index))
 }
 
+fn chorus_node_info(serial: Option<&str>) -> chorus::ww_chorus_api::NodeInfoOwned {
+    use chorus::ww_chorus_api::{GroupId, Membership, NodeInfoOwned, Rank, UniqueId};
+    use wire_weaver::ww_version::{ApiHashOwned, VersionOwned, WireVersion};
+    NodeInfoOwned {
+        unique_id: UniqueId([0x5a; 16]),
+        api_hash: ApiHashOwned {
+            hash: vec![0x12, 0x34],
+        },
+        bus_wire: WireVersion::new(1, 0),
+        firmware: VersionOwned::new(1, 2, 3),
+        groups: vec![Membership {
+            group: GroupId(1),
+            rank: Rank::new(2),
+        }],
+        serial: serial.map(str::to_owned),
+    }
+}
+
 fn chorus_item(trait_gid: u32, item: u32) -> chorus::ChorusTargetOwned {
     chorus::ChorusTargetOwned::Item {
         trait_gid: wire_weaver::ww_version::GlobalTypeId::new(trait_gid),
@@ -1019,6 +1037,10 @@ pub fn table() -> Vec<Typed> {
         case_debug("chorus.args.switch_step", || chorus::ww_chorus_api::args::SwitchStepArgs {
             t: ww_si::origins::UnixMicros::from_raw(1_000_000),
             step: chorus::ww_chorus_api::SwitchStep::Keep,
+        }),
+        case_debug("chorus.node_info", || chorus_node_info(None)),
+        case_debug("chorus.node_info.serial", || {
+            chorus_node_info(Some("1E0038000A50315448313520"))
         }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(

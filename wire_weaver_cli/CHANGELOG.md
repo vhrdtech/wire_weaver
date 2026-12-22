@@ -9,6 +9,8 @@
 
 ### Features
 
+- `ww list` shows a board on USB and CAN once, with its CAN node in an `ALSO` column.
+- `ww list --can --roll-call` shows a node's USB serial number, its unique id only without one.
 - `ww bus ls`, `watch`, `call` and `assign` show the nodes of a CAN bus, ask many at once and give node ids (CBUS-4).
 - `ww bus ls` and `ww list --can` fail when the bus closes while they listen, after what they heard (CBUS-4).
 - `ww bus budget` computes the load of a CAN bus at each bit rate from its bus API (CBUS-9).

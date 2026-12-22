@@ -217,6 +217,7 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
                     group: GroupId(1),
                     rank: Rank::new(1),
                 }],
+                serial: Some("1E0038000A50315448313520"),
                 max_node_id: NodeId(wire_weaver::shrink_wrap::UNib32(63)),
                 id_policy: IdPolicy::ByOrigin,
                 heartbeat_period: ww_si::Millis::new(1000),

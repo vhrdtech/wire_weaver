@@ -715,6 +715,7 @@ pub(crate) fn discovery_about(unique_id: UniqueId) -> DiscoveryNodeConfig<'stati
         bus_wire: chorus_bus_api::ROBOT_WIRE_VERSION,
         firmware: Version::new(1, 2, 3),
         groups: &[],
+        serial: None,
         max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),

@@ -23,6 +23,9 @@ connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:
   `HASH` is its signature. The [[wire version]] ([`w2.3`](../../std_library/ww_version.md)) is not in that descriptor, so
   `ww list` cannot show it without connecting. `ww info` does, once the link is set up.
 - `LABEL` is the user label that the firmware set, if any.
+- `ALSO` appears when the [hub](hub.md) has a listed board open as a [CAN node](../../transport/can.md) too. It has the
+  node's key and state, for example `can:can0:3 open (hub)`. A board on USB and a CAN node are one row when they have
+  the same serial number.
 
 Only the devices that fit the [device selection](../../advanced/choosing_a_device.md#the-filters) are shown, so
 `ww list` is also the way to check what a set of filters, or a `ww.toml`, selects. When some of the filters come from
@@ -40,7 +43,8 @@ $ ww list --plain
 usb 003-1 c0de:cafe "VHRD" "WireWeaver Generic" serial=09000F000251313438333634 api=all_gpio_api@0.1.0 hash=5ff989a95162d4d7 via=both state="open (hub)"
 ```
 
-`via` tells how the device is reached (`hub`, `direct`, or `both`), and `state` is the `STATE` column's text.
+`via` tells how the device is reached (`hub`, `direct`, or `both`), and `state` is the `STATE` column's text. `also`
+is the `ALSO` column's text, on lines that have one.
 
 `--probes` lists the [[debug probes]] for [`--rtt`](../../advanced/other_connections.md#through-a-debug-probe), with the
 program that holds each one:
@@ -73,12 +77,11 @@ and this list, and the shell completes the names after `--can`.
 listens: each node sends a heartbeat once a second with its node id, state, uptime and hashes of its API and unique id.
 `ww` sends no frame of its own, though its controller acknowledges frames, as every controller on the bus does.
 `--listen-ms` sets how long it listens. `--roll-call` then sends one node info read to every node, and each answers
-with its API hash, unique id and firmware version. The `PRODUCT` column is the API's short name, else its crate name,
-or `unknown API` with the hash when this machine has not seen the API: build its firmware here, or connect to the
-node once with `ww introspect --can BUS:NODE`. `SERIAL` is the node's
-16-byte unique id in hex. A board with a shorter id can pad it with zero bytes, so its USB serial number can be the
-start of this text, in upper or lower case. [`ww hub status`](hub.md) shows the product and serial of the CAN nodes
-the hub has open.
+with its API hash, serial number and firmware version. The `PRODUCT` column is the API's short name, else its crate
+name, or `unknown API` with the hash when this machine has not seen the API: build its firmware here, or connect to
+the node once with `ww introspect --can BUS:NODE`. `SERIAL` is the board's serial number, the same text as over USB. A
+node that sends none shows its 16-byte unique id in hex, which `ww bus ls` shows for every node.
+[`ww hub status`](hub.md) shows the product and serial of the CAN nodes the hub has open.
 
 ```sh
 ww list --can                            # the CAN buses of this PC

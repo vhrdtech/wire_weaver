@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeDiscovery::new` and `Event::NodeId` take a `KeptId`: a node stores who gave its id too (CBUS-17).
 - `NodeConfig` gains `id_policy`; `request::set_node_id` takes an `IdOrigin` (CBUS-17).
 - `BitRateSwitch` runs a whole switch, `SwitchOutcome` replaces `SwitchStatus`; `NodeDiscovery::due` and `sleep` take the node's clock (CBUS-16).
@@ -12,6 +13,7 @@
 
 ### Fixes
 
+- The slot size of a fixed type with padding inside is exact, by the new shrink_wrap (P2401#22dec-2059).
 - `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
 - `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
 - `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).

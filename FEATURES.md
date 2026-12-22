@@ -1344,6 +1344,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   devices served in the process, holders' lock files). Each entry has its key, `Reach` (hub, direct, both) and
   `DeviceState`; `watch()` follows hotplug, hub, LAN and in-process changes. `ww list` uses it. See
   `docs/advanced/hub_sharing.md#every-device-in-one-list`; tested in `tests/hub_reconnect` (`device_list`).
+- 🧪 **CLT-112 One board on USB and CAN is one device** — A node tells its USB serial number in `NodeInfo::serial`;
+  `device_list::boards()` joins a list's entries by it, and `ww list` shows one row with an `ALSO` column. Open: the
+  first check, the hub's serial of a CAN node from `NodeInfoOwned::serial_text()`, and a bench board on both.
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
   call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
   `tests/methods` (`call_while_disconnected_fails_at_once`).
@@ -1642,14 +1645,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
-- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
-  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
-  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
+- 🧪 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` switches a CAN controller's bit rates over rtnetlink (link
+  down, new timing, link up), so a bus on SocketCAN follows a switch of the whole bus (CBUS-15). It needs
+  `CAP_NET_ADMIN`: `CanBus::check_bit_rates` asks the kernel before any node hears of the switch. Refused bit rates
+  bring the old ones back, and the bit rates found return with their sample points. Open: the first check and
+  `just hw-socketcan` on a real controller. See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
-- 📋 **TR-36 CAN on the link tap** — `ww_tap` has no CAN medium and no CAN framer, so a CAN connection records its
-  session and messages but no frames. Done means `Medium::Can` and a framer form that keeps each frame's identifier.
+- 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
+  identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't
+  know `Framer::Can` yet and has to pair the host's messages with frames that priorities reorder (TR-35). See
+  [capturing traffic](docs/advanced/tap.md#frames-on-can).
 - 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
   full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
   from the node's device info.

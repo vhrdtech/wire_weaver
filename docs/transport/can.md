@@ -523,7 +523,8 @@ The second argument is the shared clock of the firmware, the one it serves as `w
 `with_chorus`. It implements `BusClock`: where its time comes from, what the shared time of its line is at a time
 since boot, and how to take a new point of the line. The clock has to slew to the point, because the line of a new
 master may be far from the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its
-rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than 128 ms is set at once.
+rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than
+128 ms is set at once.
 A master that still slews sends the time it goes to, `line_at`, so the nodes don't learn the rate of its slew.
 
 A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it in an `Rc`:

@@ -1,7 +1,7 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 912e95695ddb70020d49611191457825e82419d5efbb9144913a7e8b1217456e
-(magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
+// shrink_wrap sha256: 786d7c898926f6feff070071c7153a909468c7b40b2cb27a553a8c943f1a2c82
+(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
     "sequence-number bookkeeping ([`max_len`], [`err_seq`]). Generated client and server code builds on these; a",

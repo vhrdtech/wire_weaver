@@ -1244,7 +1244,7 @@
       "name": "device_info.rx_frames",
       "type": "DeviceInfo",
       "value": {"user_api_version": "test 0.1.0", "dev_max_message_len": 2048, "packet_accumulation_time_us": 1000, "token": 7, "image_facts": {"no_observe_samples": false}, "user_api_wire": "w2.3", "rx_frames": 3},
-      "bytes": "?",
+      "bytes": "88810508881050746573740100010200080000e8030700000000000000008230031024",
       "gaps": {"dynamic": "ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "python": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "c": "ww_link's DeviceInfo is a link message, not a type of an API in the model"},
       "note": "ww_link DeviceInfo (TR-37) with the appended rx_frames: a host has at most 3 frames of requests in flight"
     },
@@ -1513,7 +1513,7 @@
       "name": "chorus.bulk.announce",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Announce": {"transfer": 3, "round": 1, "offer": {"chunk_size": 128, "size": 100000, "crc": 3421780262, "trait_gid": 500, "about": [1, 2]}}}},
-      "bytes": "?",
+      "bytes": "c003018000a08601002639f4cbce700102",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "a bulk transfer's offer (CBUS-7), answered with a report by every node it reaches"
     },
@@ -1521,7 +1521,7 @@
       "name": "chorus.bulk.chunk",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Chunk": {"transfer": 3, "index": 100, "data": [222, 173, 190, 239]}}},
-      "bytes": "?",
+      "bytes": "c103cc10deadbeef",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "one chunk of a bulk transfer: its bytes start at a byte, whatever the size of its index"
     },
@@ -1529,7 +1529,7 @@
       "name": "chorus.bulk.query",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Query": {"transfer": 3, "round": 2}}},
-      "bytes": "?",
+      "bytes": "c20302",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "the sender of a bulk transfer asks how far the nodes are"
     },
@@ -1537,7 +1537,7 @@
       "name": "chorus.bulk.report.receiving",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Report": {"transfer": 3, "round": 2, "progress": {"Receiving": {"dropped": 1, "next": 100, "window": 128, "have": [6]}}}}},
-      "bytes": "?",
+      "bytes": "c3030211cc188206",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "a node misses chunk 100, has 101 and 102, and had no room for one"
     },
@@ -1545,7 +1545,7 @@
       "name": "chorus.bulk.report.failed",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Report": {"transfer": 3, "round": 2, "progress": {"Failed": "Checksum"}}}},
-      "bytes": "?",
+      "bytes": "c3030245",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "a node's verdict on a bulk transfer"
     },
@@ -1553,7 +1553,7 @@
       "name": "chorus.bulk.abort",
       "type": "ChorusMessage",
       "value": {"Bulk": {"Abort": {"transfer": 3}}},
-      "bytes": "?",
+      "bytes": "c403",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "the sender of a bulk transfer gives up"
     },
@@ -1585,7 +1585,7 @@
       "name": "chorus.node_info",
       "type": "NodeInfo",
       "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "api_hash": {"hash": [18, 52]}, "bus_wire": {"line": 1, "revision": 0}, "firmware": {"major": 1, "minor": 2, "patch": 3, "pre": null, "build": null}, "groups": [{"group": 1, "rank": 2}], "serial": null},
-      "bytes": "?",
+      "bytes": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a123410123001020012",
       "gaps": {"dynamic": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "explain": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "python": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "c": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model"},
       "note": "BusNode::info of a node without a serial number"
     },
@@ -1593,7 +1593,7 @@
       "name": "chorus.node_info.serial",
       "type": "NodeInfo",
       "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "api_hash": {"hash": [18, 52]}, "bus_wire": {"line": 1, "revision": 0}, "firmware": {"major": 1, "minor": 2, "patch": 3, "pre": null, "build": null}, "groups": [{"group": 1, "rank": 2}], "serial": "1E0038000A50315448313520"},
-      "bytes": "?",
+      "bytes": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a12341012300102803145303033383030304135303331353434383331333532300b12",
       "gaps": {"dynamic": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "explain": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "python": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "c": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model"},
       "note": "BusNode::info with the board's serial number, the text of its USB descriptor (CLT-112)"
     },

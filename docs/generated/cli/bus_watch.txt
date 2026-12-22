@@ -1,18 +1,26 @@
 Nodes that join, restart, go offline or change their mode or health, a line each until stopped
 
-Each node that joins is asked for its node info. Every line starts with the time since the start. Stop it with q or
-Ctrl+C.
+Each node that joins is asked for its node info. Every line starts with the time since the start. With --api, a node
+that doesn't publish a role within the period the bus API declares (liveliness!) has a line too, and another when it
+publishes again. Stop it with q or Ctrl+C.
 
 Examples:
 
   ww bus watch --can can0
+  ww bus watch --can can0 --api tests/chorus_bus_api
   ww bus watch --can can0 --listen-only
 
 Usage: ww bus watch [OPTIONS]
 
 Options:
+      --api <DIR>
+          Folder of the crate that defines the bus API, to tell which nodes don't publish in time
+
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
       --listen-only
-          Send nothing: only what the heartbeats tell
+          Send nothing: only what the nodes tell by themselves
 
   -h, --help
           Print help (see a summary with '-h')
@@ -20,7 +28,7 @@ Options:
   -V, --version
           Print version
 
-Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
---vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
---link-setup-timeout-ms, --config, --no-config
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --vid-pid,
+--usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
 Global flags: `-h` shows them with their help, `ww --help` in full.

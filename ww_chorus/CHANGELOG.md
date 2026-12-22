@@ -16,6 +16,7 @@
 
 ### Fixes
 
+- A node learns its rate again when the one it knows fits no pair of syncs (STD-51).
 - The slot size of a fixed type with padding inside is exact, by the new shrink_wrap (P2401#22dec-2059).
 - `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
 - `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
@@ -25,6 +26,7 @@
 
 - `bulk`: the messages of a transfer to many nodes, and `BulkReceiver`, a node's part, sans-IO (CBUS-7).
 - The boards choose the bus's time master: `Mastership`, takeover within `TAKEOVER`, no flapping (STD-51).
+- `BusClock::line_at`: a time master sends the line its clock slews to, not the slew (STD-51).
 - `time::SlewClock`: a `BusClock` that slews to a new master's time without a jump (STD-51).
 - `time::NodeTime`: a node follows the bus's time master, or is it; `TimeMaster` alone for a host, `BusClock` for the firmware's clock (CBUS-5).
 - `ChorusMessage::TimeSync`, kind 11: the shared time from the bus's time master (CBUS-5).

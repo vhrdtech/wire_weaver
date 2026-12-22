@@ -43,7 +43,7 @@ struct Shared {
 impl Shared {
     fn now(&self) -> SharedTime {
         let local = DeviceMicros::from_raw(self.crystal.now().as_micros());
-        match self.shared_at(local) {
+        match self.slewed.get().shared_at(local) {
             Some(shared) => SharedTime::Locked(shared),
             None => SharedTime::Free,
         }
@@ -64,8 +64,8 @@ impl BusClock for Shared {
         self.slewed.get().source()
     }
 
-    fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        self.slewed.get().shared_at(local)
+    fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        self.slewed.get().line_at(local)
     }
 
     fn steer(&mut self, steer: Steer) {

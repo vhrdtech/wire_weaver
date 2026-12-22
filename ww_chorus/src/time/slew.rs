@@ -89,13 +89,21 @@ impl SlewClock {
     pub fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
         let (_, line) = self.line?;
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
-        let ahead = mul_ppb(passed, line.rate.get());
         let slewed = mul_ppb(passed.max(0), SLEW.get()).unsigned_abs();
         let left = self.off.unsigned_abs().saturating_sub(slewed) as i64;
         let off = left * self.off.signum();
+        let shared = self.line_at(local)?.raw();
+        Some(UnixMicros::from_raw(shared.wrapping_add_signed(off)))
+    }
+
+    /// The shared time of its line at `local`, which it shows once it has slewed there. `None` before the first point.
+    pub fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        let (_, line) = self.line?;
+        let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
+        let ahead = mul_ppb(passed, line.rate.get());
         let shared = line.shared.raw();
         Some(UnixMicros::from_raw(
-            shared.wrapping_add_signed(passed + ahead + off),
+            shared.wrapping_add_signed(passed + ahead),
         ))
     }
 }
@@ -111,8 +119,8 @@ impl BusClock for &Cell<SlewClock> {
         self.get().source()
     }
 
-    fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        self.get().shared_at(local)
+    fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        self.get().line_at(local)
     }
 
     fn steer(&mut self, steer: Steer) {
@@ -157,6 +165,8 @@ mod tests {
             assert_eq!(off(&clock, 1_000_000), 0);
             // 1 ms at 5 µs a ms
             assert_eq!(off(&clock, 1_100_000), to / 2);
+            let line = clock.line_at(DeviceMicros::from_raw(1_100_000));
+            assert_eq!(line, Some(point(1_100_000, to).shared));
             assert_eq!(off(&clock, 1_200_000), to);
             assert_eq!(off(&clock, 9_000_000), to);
             // the same line again, halfway: it goes on as before

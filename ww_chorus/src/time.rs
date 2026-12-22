@@ -19,7 +19,8 @@
 //! - **No jumps:** a node gets the line of another master as a [Steer], and its clock slews to it. [SlewClock] is such
 //!   a clock.
 //! - **What a node drops:** a pair of times whose sync was lost between them, and one far off the line. Three far off
-//!   in a row mean that the master's time stepped: the node starts over, with the rate it knows.
+//!   in a row mean that the master's time stepped: the node starts over, with the rate it knows. When that rate fits the
+//!   next pairs neither, it learns a new one.
 
 use core::time::Duration;
 
@@ -129,8 +130,9 @@ pub trait BusClock {
     /// Where its time is from, or was from last while it coasts. `None` for a clock without the time.
     fn source(&self) -> Option<TimeSource>;
 
-    /// The shared time it showed at `local`, some ms ago. `None` without the time.
-    fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>>;
+    /// The shared time of its line at `local`, some ms ago: what it slews to, not what it shows until it is there. A time
+    /// master sends it, so that the nodes learn its rate and not that of its slew. `None` without the time.
+    fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>>;
 
     /// A point of the bus's time at about now, once or more a second: the source [TimeSource::Bus]. The clock ranks its
     /// sources itself, a sync line before the bus and the bus before a host. It slews to the point: after a change of the
@@ -472,6 +474,14 @@ impl Follower {
         self.fitted = false;
     }
 
+    /// The pairs don't fit `fit`, their line. A rate from before them goes too: it may be what is wrong.
+    fn start_over(&mut self, fit: &Fit) {
+        if fit.prior {
+            self.pairs.set_prior(None);
+        }
+        self.drop_pairs();
+    }
+
     /// The point of the line at `now`, once there is one: the clock slews from the time it shows now.
     fn receive(
         &mut self,
@@ -506,14 +516,14 @@ impl Follower {
                 if self.outliers < OUTLIERS_MAX {
                     return None;
                 }
-                self.drop_pairs();
+                self.start_over(&fit);
             }
         }
         self.outliers = 0;
         self.pairs.add(Sample::one_way(shared, local));
         let fit = self.pairs.fit()?;
         if fit.residual_rms > SCATTER {
-            self.drop_pairs();
+            self.start_over(&fit);
             return None;
         }
         if !fit.prior && self.pairs.span() >= FIT.prior_span.as_micros() as u64 * 1000 {
@@ -673,7 +683,7 @@ impl NodeTime {
 
     /// The sync marked `mark` started on the wire at `at`, by the node's controller.
     pub fn started(&mut self, mark: u8, at: DeviceMicros<u64>, clock: &impl BusClock) {
-        if let Some(shared) = clock.shared_at(at) {
+        if let Some(shared) = clock.line_at(at) {
             self.master.started(mark, shared);
         }
     }

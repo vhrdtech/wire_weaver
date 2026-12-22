@@ -10,6 +10,8 @@
 //!
 //! A node that follows the bus's time, or gives it (CBUS-5), has its `NodeTime` there as well (`with_time`), with the
 //! shared clock it steers.
+//!
+//! A node that takes bulk transfers (CBUS-7) gets its `BulkReceiver` and the writer of its storage with `with_bulk`.
 
 use crate::link::SessionKey;
 use crate::time::Instant;
@@ -288,6 +290,11 @@ pub use node::{
     Chorus, ChorusTiming, Discovering, Discovery, DiscoveryMedium, DiscoveryRx, DiscoveryTx, Later,
     NoDiscovery, NoTime, Time, TimeMedium, TimeTx, Timing,
 };
+
+#[cfg(feature = "chorus")]
+mod bulk;
+#[cfg(feature = "chorus")]
+pub use bulk::{Bulking, Member};
 
 #[cfg(feature = "chorus")]
 mod node {

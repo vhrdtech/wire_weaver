@@ -35,7 +35,8 @@ use ww_link::{CONTROL_PRIORITY, OutOfBand};
 use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
 #[cfg(feature = "chorus")]
 use crate::chorus::{
-    Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, NoDiscovery, NodeKey, TimeTx,
+    Bulking, Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, Member, NoDiscovery,
+    NodeKey, TimeTx,
 };
 use crate::fmt::{debug, error, warn};
 use crate::link::{
@@ -322,6 +323,24 @@ impl<
         clock: B,
     ) -> Server<'a, P, M, Q, ChorusTiming<'a, F, GROUPS, SYNCS, BYTES, AT, D, B>, S, N> {
         self.change(|medium, timed, bus| (medium, timed, bus.with_time(time, clock)))
+    }
+}
+
+#[cfg(feature = "chorus")]
+impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders<Host: NodeKey>, const N: usize>
+    Server<'a, P, M, Q, H, S, N>
+where
+    H: BusRequests<S::Host> + Member,
+{
+    /// Takes bulk transfers (CBUS-7) with `receiver`, a `static` of the firmware, and `writer`, which puts the chunks
+    /// where they belong, as `Server::with_bulk` of the async server does. Comes last, after `with_chorus`,
+    /// `with_discovery` and `with_time`. The receive buffer must hold a chunk and 8 bytes more.
+    pub fn with_bulk<W: ww_chorus::bulk::BulkWriter, const WORDS: usize>(
+        self,
+        receiver: &'a mut ww_chorus::bulk::BulkReceiver<WORDS>,
+        writer: W,
+    ) -> Server<'a, P, M, Q, Bulking<'a, H, W, WORDS>, S, N> {
+        self.change(|medium, timed, bus| (medium, timed, Bulking::new(bus, receiver, writer)))
     }
 }
 

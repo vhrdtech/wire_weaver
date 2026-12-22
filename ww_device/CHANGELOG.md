@@ -8,6 +8,7 @@
 
 ### Features
 
+- `with_bulk` on both servers: a node takes bulk transfers, `chorus::Bulking` wraps its `Chorus` (CBUS-7).
 - `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).
 
 ### Documentation

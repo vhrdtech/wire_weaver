@@ -334,7 +334,8 @@ ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --pu
 ```
 
 The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
-doesn't say how often an item is written, synced, or published, so the command lists what it got no rate for.
+doesn't say how often an item is written, synced, or published, so the command lists the sync points and staged
+items that it got no rate for.
 
 ## Reading a capture
 

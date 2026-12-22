@@ -15,7 +15,7 @@ use ww_chorus::ww_chorus_api::{
 use ww_chorus::{ChorusMessageOwned, ChorusTargetOwned, SyncPointIndex, SyncSeq};
 use ww_client_server::ResourceIndex;
 use ww_link::Kind;
-use ww_self::ApiBundleOwned;
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, ApiLevelOwned, TypeOwned};
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
@@ -36,6 +36,25 @@ fn robot() -> ApiBundleOwned {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/chorus_bus_api");
     let mut bundle = wire_weaver_core::load(&path, None, false).unwrap();
     ww_self::generics::prepare(&mut bundle).unwrap();
+    bundle
+}
+
+/// The definition of the role trait `name`.
+fn role<'a>(bundle: &'a mut ApiBundleOwned, name: &str) -> &'a mut ApiLevelOwned {
+    let mut levels = bundle.traits.iter_mut().filter_map(|at| match at {
+        ApiLevelLocationOwned::InLine { level, .. } => Some(level),
+        _ => None,
+    });
+    levels.find(|level| level.trait_name == name).unwrap()
+}
+
+/// [robot] with a tilt that is a text.
+fn talking_robot() -> ApiBundleOwned {
+    let mut bundle = robot();
+    let ApiItemKindOwned::Property { ty, .. } = &mut role(&mut bundle, "Imu").items[0].kind else {
+        panic!("the tilt is a property");
+    };
+    *ty = TypeOwned::String;
     bundle
 }
 
@@ -91,13 +110,17 @@ fn resource(id: u32) -> ResourceIndex {
 
 /// A message of an item of [walking], with random values.
 fn message(name: &str, random: &mut Random) -> Vec<u8> {
+    content(name, random).to_ww_bytes_owned().unwrap()
+}
+
+fn content(name: &str, random: &mut Random) -> ChorusMessageOwned {
     let seq = UNib32(0);
     let publish = |role, item, data| ChorusMessageOwned::Publish {
         trait_gid: GlobalTypeId::new(role),
         item: resource(item),
         data,
     };
-    let message = match name {
+    match name {
         "heartbeat" => ChorusMessageOwned::Heartbeat(Heartbeat {
             fixed: false,
             uptime: Uptime::new(U23::new(random.draw() >> 9).unwrap()),
@@ -129,8 +152,7 @@ fn message(name: &str, random: &mut Random) -> Vec<u8> {
         "joint.angle" => publish(JOINT, 1, random.bytes(2)),
         "imu.tilt" => publish(IMU, 0, random.bytes(2)),
         other => panic!("no message for {other}"),
-    };
-    message.to_ww_bytes_owned().unwrap()
+    }
 }
 
 /// The name [message] knows `item` by.
@@ -177,6 +199,42 @@ fn an_item_is_as_long_as_its_message() {
 }
 
 #[test]
+fn a_request_at_a_shared_time_is_longer() {
+    let traffic = Traffic {
+        timed: vec!["step".to_owned(), "joint.torque".to_owned()],
+        ..walking()
+    };
+    let budget = compute(&robot(), &traffic, &[rates("1M")], Share::new(700_000)).unwrap();
+    let mut random = Random(0x2022_1222);
+    for (item, now) in budget.items.iter().zip(walking_at(&[rates("1M")]).items) {
+        let name = name(item);
+        let content = content(&name, &mut random);
+        // a write to the role is one to each of its groups
+        let timed = ["step", "leg.torque", "spine.torque"].contains(&name.as_str());
+        let content = match timed {
+            true => ChorusMessageOwned::At {
+                seq: UNib32(0),
+                t: UnixMicros::from_raw(1_798_000_000_123_456),
+                inner: Box::new(content),
+            },
+            false => content,
+        };
+        let len = content.to_ww_bytes_owned().unwrap().len();
+        assert_eq!(usize::try_from(item.size.get()), Ok(len), "{name}");
+        assert_eq!(item.loads[0].worst > now.loads[0].worst, timed, "{name}");
+        assert_eq!(item.size > now.size, timed, "{name}");
+    }
+
+    let traffic = Traffic {
+        timed: vec!["leg.torque".to_owned()],
+        ..walking()
+    };
+    let error = compute(&robot(), &traffic, &[rates("1M")], Share::new(0)).unwrap_err();
+    // the write is named by the role
+    assert!(matches!(error, BudgetError::TimedNotSent(name) if name == "leg.torque"));
+}
+
+#[test]
 fn a_message_longer_than_a_frame_takes_several() {
     let traffic = Traffic {
         publishes: named([("imu.tilt", hertz(1))]),
@@ -186,7 +244,7 @@ fn a_message_longer_than_a_frame_takes_several() {
         ..Traffic::default()
     };
     let both = [rates("1M"), rates("1M/5M")];
-    let budget = compute(&robot(), &traffic, &both, Share::new(700_000)).unwrap();
+    let budget = compute(&talking_robot(), &traffic, &both, Share::new(700_000)).unwrap();
     let item = budget.items.last().unwrap();
     assert_eq!(item.size.get(), 30);
     let frames: Vec<_> = item.loads.iter().map(|load| load.frames.get()).collect();
@@ -363,6 +421,28 @@ fn a_board_with_two_roles_sends_one_heartbeat() {
 }
 
 #[test]
+fn a_size_is_for_a_value_that_can_grow() {
+    let publish = |bundle: &ApiBundleOwned, sizes: Vec<(&'static str, u32)>| {
+        let sizes = sizes.into_iter();
+        let traffic = Traffic {
+            publishes: named([("imu.tilt", hertz(1))]),
+            nodes: named([("imu", NodeCount::new(1))]),
+            sizes: named(sizes.map(|(name, size)| (name, ww_si::Bytes::new(size)))),
+            ..Traffic::default()
+        };
+        compute(bundle, &traffic, &[rates("1M")], Share::new(700_000))
+    };
+    let text = talking_robot();
+    assert!(publish(&text, vec![("imu.tilt", 5)]).is_ok());
+    let unknown = publish(&text, vec![]).unwrap_err();
+    assert!(matches!(unknown, BudgetError::SizeUnknown(name) if name == "imu.tilt"));
+    let twice = publish(&text, vec![("imu.tilt", 5), ("imu.tilt", 6)]).unwrap_err();
+    assert_eq!(twice.to_string(), "the size of `imu.tilt` is given twice");
+    let fixed = publish(&robot(), vec![("imu.tilt", 5)]).unwrap_err();
+    assert!(matches!(fixed, BudgetError::SizeFixed(name) if name == "imu.tilt"));
+}
+
+#[test]
 fn mistakes_are_refused() {
     let refused = |traffic: Traffic| {
         compute(&robot(), &traffic, &[rates("1M")], Share::new(700_000)).unwrap_err()
@@ -399,6 +479,30 @@ fn mistakes_are_refused() {
         sync.to_string(),
         "the bus API has no sync point `stop`, only: step"
     );
+
+    let imu = |name, count| (name, NodeCount::new(count));
+    let twice = refused(Traffic {
+        nodes: named([imu("imu", 2), imu("joint", 14), imu("imu", 3)]),
+        ..Traffic::default()
+    });
+    assert_eq!(
+        twice.to_string(),
+        "the number of nodes of `imu` is given twice"
+    );
+
+    let mut no_id = robot();
+    role(&mut no_id, "Joint").compact_id = None;
+    let traffic = |publishes: Vec<(&'static str, Rate)>| Traffic {
+        writes: named([("joint.torque", hertz(1))]),
+        publishes: named(publishes),
+        ..Traffic::default()
+    };
+    // a message to a group doesn't name the role
+    let to_groups = traffic(vec![]);
+    compute(&no_id, &to_groups, &[rates("1M")], Share::new(0)).unwrap();
+    let published = traffic(vec![("joint.angle", hertz(1))]);
+    let error = compute(&no_id, &published, &[rates("1M")], Share::new(0)).unwrap_err();
+    assert!(matches!(error, BudgetError::RoleWithoutId(role) if role == "joint"));
 
     let mut no_bus = robot();
     no_bus.bus = None;

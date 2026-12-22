@@ -1790,8 +1790,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   time syncs, syncs, writes to groups and published items, each and in total, worst case and typical, and which bit
   rates fit under a limit. The rates of the messages are parameters. `wire_weaver_client` `can::budget` and
   `can::frame_time`, `ww bus budget`; tests in `wire_weaver_client` (`can::tests::budget`, against `ww_can_sim`
-  traffic). Left out: requests with replies, link sessions, items in resource arrays, and several messages in one CAN
-  FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
+  traffic). Requests at a shared time count with their time. Left out: requests with replies, link sessions, items in
+  resource arrays, and several messages in one CAN FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
 - 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
   node that misses one, not only after missed heartbeats.
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.

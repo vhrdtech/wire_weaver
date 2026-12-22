@@ -25,6 +25,11 @@ pub(super) fn each(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usi
     Ok((size != 0 && max(bundle, ty)? == Some(size)).then_some(size))
 }
 
+/// Whether every value has the same size.
+pub(super) fn is_fixed(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<bool> {
+    Ok(field_bits(bundle, ty)?.is_some())
+}
+
 /// The most bytes a value takes as the data of a message, `None` when it can grow without a limit.
 pub(super) fn max(bundle: &ApiBundleOwned, ty: &TypeOwned) -> Result<Option<usize>> {
     let mut walk = Walk {
@@ -453,6 +458,18 @@ mod tests {
         // arrays inside: a u8, a u32, [u8; 4], [i16; 2]
         assert_eq!(size("fixed_nested"), Some(13));
         assert_eq!(size("range"), Some(4));
+        // no value of these is longer than another, though the arrays have a length of their own in a `WriteEach`
+        let array = |ty| TypeOwned::Array {
+            len: Length::Fixed(UNib32(3)),
+            ty: Box::new(ty),
+        };
+        for (ty, fixed) in [
+            (array(number(NumericBaseType::U16)), true),
+            (array(TypeOwned::String), false),
+            (number(NumericBaseType::UNib32), false),
+        ] {
+            assert_eq!(is_fixed(&bundle, &ty).unwrap(), fixed, "{ty:?}");
+        }
         // these can grow, or have no fixed size by themselves
         for name in ["rgb", "address", "fixed_maybe", "array_u16", "tuple"] {
             assert_eq!(size(name), None, "{name}");

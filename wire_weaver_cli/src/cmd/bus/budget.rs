@@ -20,8 +20,10 @@ use crate::registry::Ran;
 /// The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
 ///
 /// Counts heartbeats, time syncs, syncs, writes without replies and published properties, each with the longest value
-/// its type can take. The bus API doesn't say how often they are sent: a rate that is not given is listed as not
-/// counted. An item is named by a role or a group and its path in the role's trait. Exits with 1 when no bit rate fits.
+/// its type can take. The bus API doesn't say how often they are sent, so give the rates: a sync or a staged property
+/// without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
+/// counted, nor listed: published properties without a rate, requests with replies, link sessions and repeated frames.
+/// An item is named by a role or a group and its path in the role's trait. Exits with 1 when no bit rate fits.
 ///
 /// Examples:
 ///
@@ -47,6 +49,10 @@ pub(super) struct BudgetArgs {
     #[arg(long = "write", value_name = "ITEM=HZ", value_parser = named_rate)]
     writes: Vec<(String, Rate)>,
 
+    /// A sync or a write, by its name in --sync or --write, that runs at a shared time: step. Its messages are longer
+    #[arg(long = "timed", value_name = "NAME")]
+    timed: Vec<String>,
+
     /// Times a second each node publishes a property: joint.angle=50
     #[arg(long = "publish", value_name = "ITEM=HZ", value_parser = named_rate)]
     publishes: Vec<(String, Rate)>,
@@ -59,7 +65,7 @@ pub(super) struct BudgetArgs {
     #[arg(long, value_name = "COUNT", value_parser = count)]
     nodes_total: Option<NodeCount>,
 
-    /// The most bytes a value takes, for a type that can grow without a limit: imu.log=32
+    /// The most bytes a value takes, for a type whose values differ in size: imu.log=32
     #[arg(long = "size", value_name = "ITEM=BYTES", value_parser = named_size)]
     sizes: Vec<(String, Bytes<u32>)>,
 
@@ -93,6 +99,7 @@ pub(super) fn budget(args: BudgetArgs) -> Result<Ran> {
     let traffic = Traffic {
         syncs: args.syncs,
         writes: args.writes,
+        timed: args.timed,
         publishes: args.publishes,
         nodes: args.nodes,
         nodes_total: args.nodes_total,
@@ -133,7 +140,11 @@ fn print(budget: &Budget, limit: u8) {
     total.extend(budget.totals.iter().map(|total| {
         let text = loads(total.worst, total.typical);
         let text = style(text).bold();
-        let text = if total.fits { text.green() } else { text.red() };
+        let text = match (total.fits, budget.uncounted.is_empty()) {
+            (true, true) => text.green(),
+            (true, false) => text.yellow(),
+            (false, _) => text.red(),
+        };
         text.to_string()
     }));
     rows.push(total);
@@ -147,15 +158,13 @@ fn print(budget: &Budget, limit: u8) {
         .filter(|(total, _)| total.fits)
         .map(|(_, rate)| rate.as_str())
         .collect();
-    if fits.is_empty() {
-        let text = format!("No bit rate fits under {limit} % in the worst case");
-        println!("{}", style(text).red());
-    } else {
-        println!(
-            "Fits under {limit} % in the worst case: {}",
-            style(fits.join(", ")).green()
-        );
-    }
+    let text = style(verdict(&fits, limit, budget.uncounted.len()));
+    let text = match (fits.is_empty(), budget.uncounted.is_empty()) {
+        (true, _) => text.red(),
+        (false, true) => text.green(),
+        (false, false) => text.yellow(),
+    };
+    println!("{text}");
     for entry in &budget.uncounted {
         let name = &entry.name;
         let text = match entry.missing {
@@ -166,6 +175,20 @@ fn print(budget: &Budget, limit: u8) {
         };
         println!("{} {text}", style("Not counted:").yellow());
     }
+}
+
+/// Which bit rates `fits` are enough: for everything only when nothing is `uncounted`.
+fn verdict(fits: &[&str], limit: u8, uncounted: usize) -> String {
+    let rates = fits.join(", ");
+    let missing = match uncounted {
+        _ if fits.is_empty() => {
+            return format!("No bit rate fits under {limit} % in the worst case");
+        }
+        0 => return format!("Fits under {limit} % in the worst case: {rates}"),
+        1 => "1 more is not counted".to_owned(),
+        more => format!("{more} more are not counted"),
+    };
+    format!("The counted messages alone are under {limit} % in the worst case: {rates}. {missing}:")
 }
 
 fn item_row(item: &ItemLoad) -> Vec<String> {
@@ -294,6 +317,27 @@ mod tests {
     }
 
     #[test]
+    fn a_slower_data_phase_is_refused() {
+        assert!(bit_rates("1M/5M").is_ok());
+        let error = bit_rates("1M/500k").unwrap_err();
+        assert!(error.contains("below the nominal"), "{error}");
+    }
+
+    #[test]
+    fn the_verdict_is_for_the_counted_messages() {
+        assert_eq!(
+            verdict(&["500k", "1M"], 70, 0),
+            "Fits under 70 % in the worst case: 500k, 1M"
+        );
+        assert_eq!(
+            verdict(&["1M"], 70, 1),
+            "The counted messages alone are under 70 % in the worst case: 1M. 1 more is not counted:"
+        );
+        assert!(verdict(&["1M"], 70, 3).ends_with("3 more are not counted:"));
+        assert!(verdict(&[], 70, 3).starts_with("No bit rate fits"));
+    }
+
+    #[test]
     fn a_load_is_rounded_up() {
         assert_eq!(loads(Share::new(123_401), Share::new(700)), "12.35 / 0.07");
     }
@@ -313,6 +357,7 @@ mod tests {
             name: None,
             syncs: vec![("step".to_owned(), Rate::new(500_000))],
             writes: vec![("joint.torque".to_owned(), Rate::new(500_000))],
+            timed: vec!["step".to_owned()],
             publishes: Vec::new(),
             nodes: Vec::new(),
             nodes_total: None,
@@ -322,6 +367,7 @@ mod tests {
             bit_rates: vec![bit_rates(rate).unwrap()],
             limit,
         };
+        // also with the limits and the sensors not counted
         assert!(budget(args("1M", 70)).unwrap().passed);
         // 2500 writes of about 130 bits and 500 syncs are more than a bus at 125 kbit/s carries
         assert!(!budget(args("125k", 100)).unwrap().passed);

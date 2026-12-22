@@ -230,6 +230,11 @@ A `Heartbeat` message is a node's sign of life, sent to All about once a second.
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
 host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
 
+## Reading a capture
+
+[`ww bus-decode`](../reference/cli/bus_decode.md) shows a capture of the bus with the names of the bus API: each
+message with its nodes, role, item and values. The `ww_chorus_decode` crate does the same for a program of your own.
+
 ## What comes next
 
 A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for `At`

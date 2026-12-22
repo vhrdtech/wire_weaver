@@ -465,6 +465,7 @@ nav = [
                     "reference/cli/devices.md",
                     "reference/cli/watching.md",
                     "reference/cli/explain.md",
+                    "reference/cli/bus_decode.md",
                     "reference/cli/api.md",
                     "reference/cli/sync.md",
                     "reference/cli/hub.md",

@@ -83,7 +83,7 @@ impl BusClock for Shared {
 
 /// What a test sees of a board.
 #[derive(Clone)]
-struct Board {
+pub(crate) struct Board {
     clock: Shared,
     events: Rc<RefCell<Vec<Event>>>,
     /// When it took its torque, µs since the bus was made
@@ -93,7 +93,7 @@ struct Board {
 
 /// Plugs in joint `id - 1` as node `id`, `cable` along the bus with a crystal `ppb` fast. With `discovery` it joins the
 /// bus with that id fixed, else it just has it.
-fn plug(bus: &Bus, id: u8, ppb: i32, cable: Duration, discovery: bool) -> Board {
+pub(crate) fn plug(bus: &Bus, id: u8, ppb: i32, cable: Duration, discovery: bool) -> Board {
     let boot = Duration::from_millis(u64::from(id) * 777);
     let board = Board {
         clock: Shared {

@@ -1,0 +1,31 @@
+[package]
+name = "ww_chorus_decode"
+version = "0.1.0"
+authors.workspace = true
+description = "Decodes a capture of a CAN bus with Chorus: each message with its nodes, role, item and values by name"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+hex = { workspace = true, features = ["std"] }
+shrink_wrap = { workspace = true, features = ["std"] }
+thiserror.workspace = true
+ww_chorus = { workspace = true, features = ["std"] }
+ww_chorus_api = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_framer = { workspace = true, features = ["std"] }
+ww_global.workspace = true
+ww_link = { workspace = true, features = ["std"] }
+ww_quantity.workspace = true
+ww_self = { workspace = true, features = ["std"] }
+ww_version = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+ww_si.workspace = true
+
+[lints]
+workspace = true

@@ -787,14 +787,17 @@ dependencies = [
 name = "chorus"
 version = "0.1.0"
 dependencies = [
+ "book_outputs",
  "chorus_bus_api",
  "chorus_node_api",
  "tests_common",
  "tokio",
  "wire_weaver",
  "wire_weaver_client",
+ "wire_weaver_core",
  "ww_can_sim",
  "ww_chorus",
+ "ww_chorus_decode",
  "ww_client_server",
  "ww_device",
  "ww_framer",
@@ -6156,6 +6159,7 @@ dependencies = [
  "wire_weaver_client",
  "wire_weaver_core",
  "wire_weaver_evolution",
+ "ww_chorus_decode",
  "ww_hub",
  "ww_hub_api",
  "ww_numeric",
@@ -6420,6 +6424,26 @@ dependencies = [
  "wire_weaver_evolution",
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "ww_chorus_decode"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "hex",
+ "shrink_wrap",
+ "thiserror 2.0.20",
+ "ww_chorus",
+ "ww_chorus_api",
+ "ww_client_server",
+ "ww_framer",
+ "ww_global",
+ "ww_link",
+ "ww_quantity",
+ "ww_self",
+ "ww_si",
+ "ww_version",
 ]
 
 [[package]]

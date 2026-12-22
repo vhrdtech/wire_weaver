@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `Authorized`'s `observe_<name>` also asks `Access::Read` of the property (SRV-108).
 - Generated replies carry the request's `Route`; a `serve_trait` backend forwards `process_bytes` to `process_request_from` (TR-28).
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).

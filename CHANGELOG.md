@@ -20,6 +20,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A server with `no_alloc = false` can be a Chorus node (CBUS-14). See `wire_weaver_core`, `wire_weaver_derive`.
 - An STM32 node on FDCAN can be the time master of its CAN bus (CBUS-20). See `wire_weaver_can_mcan`.
 - A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
+- Breaking: an authorization hook is asked the read of each observed property (SRV-108). See `wire_weaver_server`.
 
 ## [0.17.0] - 2026-12-22
 

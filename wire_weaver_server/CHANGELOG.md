@@ -38,6 +38,7 @@
 
 ### Breaking
 
+- A hook is asked `Access::Read` of each observed property after `Access::Observe`; refusing it refuses observing (SRV-108).
 - `Connection` has a `server` field: a `Connection` built by hand names it, `ServerTag::NONE` for none (SRV-100).
 - A path below a slot whose API isn't learned has no items; it was the slot's `api` as last step (SRV-79).
 - `mount::Forwarder::forward` takes the handler's `cx.call()`: the backend is told which client called (SRV-79).

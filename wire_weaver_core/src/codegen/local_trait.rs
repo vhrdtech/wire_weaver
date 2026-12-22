@@ -1388,7 +1388,7 @@ fn authorized_impl(
             }
             // asked as the open a server sees, then each item as a write
             LocalFnKind::Sink => (quote! { Stream }, vec![step(item, index)]),
-            // a server asks for observing at the level, whatever the request observes there
+            // as a server asks: observing at the level, then the read of the property (below)
             LocalFnKind::Observe => (quote! { Observe }, vec![]),
             LocalFnKind::ValidIndices => (quote! { Read }, vec![step(item, None)]),
             LocalFnKind::IndexOf | LocalFnKind::Key | LocalFnKind::Keys => {
@@ -1403,6 +1403,17 @@ fn authorized_impl(
             }
             LocalFnKind::Mount => unreachable!("handled above"),
         };
+        let read = (f.kind == LocalFnKind::Observe).then(|| {
+            let step = step(item, None);
+            quote! {
+                let principal = self
+                    .__check(cx, wire_weaver::authorize::Access::Read, &[#step], ::core::option::Option::None)
+                    .resolve()
+                    .await
+                    .map_err(wire_weaver::call::Error::from)?;
+                let cx = &principal.map_or(*cx, |principal| cx.with_principal(principal));
+            }
+        });
         let ident = &f.ident;
         let output = &f.output;
         let defs = f.arg_defs();
@@ -1444,6 +1455,7 @@ fn authorized_impl(
                 #unpack
                 // the implementation runs for the principal the hook named (SRV-95)
                 let cx = &principal.map_or(*cx, |principal| cx.with_principal(principal));
+                #read
                 #forward
             }
         });

@@ -694,6 +694,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   a slot (SRV-79). Pointers: [docs](docs/advanced/service_access.md#what-a-request-carries), `tests/serve_trait`
   `authorized_calls_*`, `tests/host_server` `the_hook_renders_a_requests_payload`, `tests/mounts`
   `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
+- ✅ **SRV-108 The hook sees what is observed** — An `Observe` is asked as `Access::Observe` at its level, then as
+  `Access::Read` of each property, by a server, `Authorized` and a slot's view: a policy that refuses a read refuses
+  observing it. Pointers: [docs](docs/advanced/service_access.md), `tests/serve_trait` (`observe_path_tests`).
 - ✅ **SRV-94 A refusal's reason** — `Denied::because` gives a refusal of the `Authorize` hook a reason, at most
   `DENY_REASON_BYTES_MAX` bytes, that reaches the caller in `ErrorKind::Denied` (EVO-96): `deny_reason()` reads it
   from the client's error and from `call::Error`, through a mount and in process alike. Pointers:

@@ -5,10 +5,13 @@ use anyhow::{Result, bail};
 use clap::{Args, FromArgMatches};
 use std::time::Duration;
 use tracing::level_filters::LevelFilter;
-use wire_weaver_client::DeviceInfo;
-use wire_weaver_client::can::{AdapterList, AdapterRate, AdapterState, CanAdapter, CanNodeId};
+use wire_weaver_client::can::discovery::{self, Heard, HeardNode, Member, NodeInfoOwned};
+use wire_weaver_client::can::{
+    AdapterList, AdapterRate, AdapterState, CanAdapter, CanBus, CanNodeId, UnknownBus,
+};
 use wire_weaver_client::device_list::{DeviceList, DeviceState, ListedDevice, Reach};
 use wire_weaver_client::holders::Holder;
+use wire_weaver_client::{DeviceInfo, product_by_hash};
 
 #[derive(Args)]
 pub(crate) struct ListArgs {
@@ -38,10 +41,10 @@ pub(crate) struct ListArgs {
 }
 
 /// Shortest `--listen-ms`: less misses nodes that send a heartbeat each second.
-const LISTEN_MS_MIN: u64 = 100;
+pub(crate) const LISTEN_MS_MIN: u64 = 100;
 
 /// Longest `--listen-ms`: the longest heartbeat period (65 s) and a half.
-const LISTEN_MS_MAX: u64 = 100_000;
+pub(crate) const LISTEN_MS_MAX: u64 = 100_000;
 
 pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     if let Some(url) = selection.websocket() {
@@ -178,20 +181,20 @@ fn shell_word(word: &str) -> String {
     }
 }
 
-/// The nodes of the CAN bus `bus` (only `node` when given), heard for `--listen-ms`; with `--roll-call` their node
-/// info too. Sends nothing without `--roll-call`.
-async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result<()> {
-    use wire_weaver_client::can::{CanBus, UnknownBus, discovery};
-    let opened = CanBus::open_named(bus).await.map_err(|e| {
+/// Opens the CAN bus `bus`, named as `--can` takes it. An unknown name is an error that lists the buses there are.
+pub(crate) async fn open_can(bus: &str) -> Result<CanBus> {
+    CanBus::open_named(bus).await.map_err(|e| {
         // it names the bus and lists the others
         if e.is::<UnknownBus>() {
             e
         } else {
             e.context(format!("opening the CAN bus {}", escape(bus)))
         }
-    })?;
-    let window = Duration::from_millis(args.listen_ms);
-    let heard = discovery::listen(&opened, window, args.roll_call).await;
+    })
+}
+
+/// Warns on stderr of the node ids two boards answered as, and of the boards that are silent.
+pub(crate) fn warn_heard(heard: &Heard) {
     for (id, [a, b]) in &heard.conflicts {
         eprintln!(
             "warning: two boards answered as node {}: {} and {}",
@@ -207,16 +210,21 @@ async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result
             board.node.0.0
         );
     }
+}
+
+/// The nodes of the CAN bus `bus` (only `node` when given), heard for `--listen-ms`; with `--roll-call` their node
+/// info too. Sends nothing without `--roll-call`.
+async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result<()> {
+    let opened = open_can(bus).await?;
+    let window = Duration::from_millis(args.listen_ms);
+    let heard = discovery::listen(&opened, window, args.roll_call).await;
+    warn_heard(&heard);
     let resolver = ww_snapshots::Resolver::global();
     let rows: Vec<[String; 6]> = heard
         .nodes
         .iter()
         .filter(|n| node.is_none_or(|node| n.member.node.0.0 == u32::from(node.get())))
-        .map(|n| {
-            can_row(n, |hash| {
-                wire_weaver_client::product_by_hash(resolver, hash)
-            })
-        })
+        .map(|n| can_row(n, |hash| product_by_hash(resolver, hash)))
         .collect();
     if rows.is_empty() {
         let what = node.map_or_else(
@@ -245,33 +253,14 @@ async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result
 
 /// One row of `ww list --can`: the heartbeat's fields, and the node info's when it answered a roll call. `product`
 /// names an API by its hash without doc strings.
-fn can_row(
-    n: &wire_weaver_client::can::discovery::HeardNode,
-    product: impl Fn(&[u8]) -> Option<String>,
-) -> [String; 6] {
+fn can_row(n: &HeardNode, product: impl Fn(&[u8]) -> Option<String>) -> [String; 6] {
     let m = &n.member;
-    let state = if m.online {
-        format!(
-            "{}, {}",
-            format!("{:?}", m.heartbeat.mode).to_lowercase(),
-            format!("{:?}", m.heartbeat.health).to_lowercase()
-        )
-    } else {
-        "offline".to_owned()
-    };
     let (product, serial, firmware) = match &n.info {
-        Some(info) => {
-            let hash = &info.api_hash.hash;
-            let product = product(hash)
-                .map(|p| escape(&p).into_owned())
-                .unwrap_or_else(|| format!("unknown API {}", hex::encode(hash)));
-            let f = &info.firmware;
-            (
-                product,
-                hex::encode(info.unique_id.0),
-                format!("{}.{}.{}", f.major.0, f.minor.0, f.patch.0),
-            )
-        }
+        Some(info) => (
+            product_text(info, product),
+            hex::encode(info.unique_id.0),
+            firmware_text(info),
+        ),
         None => (
             // the hash's first two bytes, in the order `ww introspect` prints them
             format!(
@@ -284,7 +273,7 @@ fn can_row(
     };
     [
         m.node.0.0.to_string(),
-        state,
+        member_state_text(m),
         uptime_text(m.uptime.get()),
         product,
         serial,
@@ -292,8 +281,38 @@ fn can_row(
     ]
 }
 
+/// `operational, nominal`: a node's mode and health, or `offline`.
+pub(crate) fn member_state_text(member: &Member) -> String {
+    if !member.online {
+        return "offline".to_owned();
+    }
+    let heartbeat = &member.heartbeat;
+    format!("{:?}, {:?}", heartbeat.mode, heartbeat.health).to_lowercase()
+}
+
+/// The product of a node, by the name `product` has for its API hash, else that hash.
+pub(crate) fn product_text(
+    info: &NodeInfoOwned,
+    product: impl Fn(&[u8]) -> Option<String>,
+) -> String {
+    let hash = &info.api_hash.hash;
+    product(hash).map_or_else(
+        || format!("unknown API {}", hex::encode(hash)),
+        |product| escape(&product).into_owned(),
+    )
+}
+
+/// The firmware version of a node, `1.2.3`.
+pub(crate) fn firmware_text(info: &NodeInfoOwned) -> String {
+    let version = &info.firmware;
+    format!(
+        "{}.{}.{}",
+        version.major.0, version.minor.0, version.patch.0
+    )
+}
+
 /// `3d 4h`, `2h 5m`, `5m 12s`, `12s`.
-fn uptime_text(seconds: u64) -> String {
+pub(crate) fn uptime_text(seconds: u64) -> String {
     let (d, h, m, s) = (
         seconds / 86_400,
         seconds / 3600 % 24,

@@ -216,6 +216,71 @@ costs a third of one that runs.
 The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
 its own stack. In firmware that future is part of an embassy task, which is in static memory.
 
+## Asking many nodes from a host
+
+A host asks the nodes with a client that is generated from the bus API. The client has a type for each role, a type for
+each `group!`, and a method for each sync point. `client = "bus_client"` generates it, in a crate that depends on
+`wire_weaver` and on `wire_weaver_client` with the feature `can`:
+
+```rust
+--8<-- "tests/chorus/tests/it/robot.rs:codegen"
+```
+
+`RobotBus::new(discovery, RobotBus::config())` makes the client. The first argument is the
+[`BusDiscovery`](../transport/can.md#discovery-host-side) of the bus, which knows the nodes that are there. A program that has
+just started calls `client().wait_nodes(count, wait)` first, because the client cannot miss a node that it has never
+heard.
+
+You choose who is asked, then what: `all()` is every node with the role, `node(id)` is one node, and `group(..)` is the
+members of one group. This function gives a torque to each joint of one leg, in one message, and applies them together:
+
+```rust
+--8<-- "tests/chorus/tests/it/client.rs:ask"
+```
+
+A request does nothing until you call `collect` or `send`. With `collect`, the client waits for the answers and returns
+a `Collected`. With `send`, it asks for no answer, for example for an emergency stop.
+
+### One result for each node
+
+A `Collected<T>` has a `NodeResult` for each node that the request was for, not only for those that answered:
+
+| `NodeResult` | Meaning |
+|---|---|
+| `Ok(value)` | The node ran the request. |
+| `Err(error)` | The request ran and failed, with the same error as in a point-to-point call. |
+| `Refused(error)` | The node did not run it, for a reason that only a bus has, such as a clock that is not locked. |
+| `Missing` | The node is known, but no answer came before the deadline, or the node is offline. |
+| `NotMember` | The node answered to a group that its node info does not list. |
+| `Incompatible { wire }` | The node was built for another line of the bus API, or before the item was added. |
+
+The client finds an incompatible node before it sends anything. It compares the wire version that the node told
+discovery with the `#[since]` of the item.
+
+`collect` returns as soon as every node has answered. It waits until the deadline only when a node is missing. An answer
+that comes after the deadline does not change the result, and `wait_late` collects such answers separately.
+
+### The deadline
+
+You do not have to choose a deadline. The client computes one from the bit rate of the bus, the length of the request
+and of the replies, the number of nodes, and the time that a handler may take. `budget()` returns it with its parts, so
+you can print it. `deadline(..)` on the request replaces it.
+
+### Nodes without Chorus
+
+A node that has no Chorus code can take part when you give the client a connection to it, with
+`BusClientConfig::session`. The client then sends such a node a point-to-point request, and puts the answer in the same
+`Collected`.
+
+### What the client leaves out
+
+The generated types have methods and properties. They leave out streams, sinks, and mounted APIs, because a bus request
+has one answer from each node. The documentation of each generated type names the items that it leaves out. You reach
+them through a [connection to one node](../transport/can.md#host-side).
+
+The commands [`ww bus ls`, `watch`, `call`, and `assign`](../reference/cli/bus.md) do the same from a shell, without a
+program of your own.
+
 ## Discovery roles
 
 Two roles of `ww_chorus_api` serve discovery (CBUS-2): every node serves `BusNode` (`ww_global` id 56), and the host
@@ -244,9 +309,6 @@ The result is the load of each item and of all together, in the worst case and t
 doesn't say how often an item is written, synced, or published, so the command lists what it got no rate for.
 
 ## What comes next
-
-A client that sends these requests and collects the replies is not generated yet (CBUS-4). A shared clock for `At`
-(CBUS-5) is planned too.
 
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

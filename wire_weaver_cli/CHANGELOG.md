@@ -9,6 +9,7 @@
 
 ### Features
 
+- `ww bus ls`, `watch`, `call` and `assign` show the nodes of a CAN bus, ask many at once and give node ids (CBUS-4).
 - `ww bus budget` computes the load of a CAN bus at each bit rate from its bus API (CBUS-9).
 - `ww list --can` alone lists the CAN buses with the names to type, their state and bit rate (TOOL-44).
 - Cargo features `socketcan` and `gs_usb`: `--can` opens SocketCAN interfaces and gs_usb adapters (TOOL-44).

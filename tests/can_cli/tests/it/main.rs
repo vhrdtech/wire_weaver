@@ -152,6 +152,8 @@ fn a_name_that_opens_nothing_lists_the_buses() {
         &["info", "--can", "0"],
         &["info", "--can", "lop@1M:2"],
         &["info", "--can"],
+        &["bus", "ls", "--can", "0"],
+        &["bus", "watch", "--can"],
     ] {
         let (ok, _, err) = run_unopened(&scratch, args);
         assert!(!ok, "{args:?}");
@@ -195,6 +197,14 @@ fn the_shell_completes_the_buses() {
     assert!(!marks(&scratch).exists(), "completion opened the bus");
 }
 
+/// Sends Ctrl-C's signal to `child`.
+#[cfg(unix)]
+fn interrupt(child: &std::process::Child) {
+    let pid = i32::try_from(child.id()).expect("a pid");
+    let pid = rustix::process::Pid::from_raw(pid).expect("not 0");
+    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("signalled");
+}
+
 /// Ctrl-C while a command waits: the command is given up, the bus closed, and the exit code says it was stopped.
 #[cfg(unix)]
 #[test]
@@ -218,12 +228,136 @@ fn a_stopped_command_closes_the_bus() {
     {
         std::thread::sleep(Duration::from_millis(10));
     }
-    let pid =
-        rustix::process::Pid::from_raw(i32::try_from(child.id()).expect("a pid")).expect("not 0");
-    rustix::process::kill_process(pid, rustix::process::Signal::INT).expect("signalled");
+    interrupt(&child);
     let output = child.wait_with_output().expect("ww_loop ends");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(130), "{stderr}");
     assert!(stderr.contains("ww: stopping"), "{stderr}");
     assert_eq!(std::fs::read_to_string(&marks).unwrap(), "opened\nclosed\n");
+}
+
+/// The folder of the bus API the board's role is from.
+fn bus_api() -> String {
+    format!("{}/../chorus_bus_api", env!("CARGO_MANIFEST_DIR"))
+}
+
+/// The line of node `node` in the table `out`.
+fn row_of(out: &str, node: u8) -> &str {
+    let node = node.to_string();
+    out.lines()
+        .find(|line| line.split_whitespace().next() == Some(node.as_str()))
+        .unwrap_or_else(|| panic!("no node {node} in {out}"))
+}
+
+#[test]
+fn bus_ls_shows_the_node() {
+    let scratch = scratch("bus-ls");
+    let (out, marks) = run(&scratch, &["bus", "ls", "--can", "loop@1M"]);
+    let row = row_of(&out, BOARD_NODE);
+    for part in ["operational, nominal", &hex(&BOARD_UID.0), "1.2.3", "w1.0"] {
+        assert!(row.contains(part), "{part} is not in {out}");
+    }
+    assert_eq!(marks, "opened\nclosed\n");
+
+    // nothing sent: the unique id is not known
+    let (out, _) = run(&scratch, &["bus", "ls", "--can", "loop@1M", "--listen-only"]);
+    assert!(!out.contains(&hex(&BOARD_UID.0)), "{out}");
+    assert!(row_of(&out, BOARD_NODE).contains("operational"), "{out}");
+}
+
+#[test]
+fn bus_call_shows_what_the_node_answered() {
+    let scratch = scratch("bus-call");
+    let api = bus_api();
+    let call = |target: &str, what: &str| {
+        let args = ["bus", "call", "--can", "loop@1M", "--api", &api, target, what];
+        run(&scratch, &args)
+    };
+    let (out, marks) = call("all", "joint.angle");
+    let row = row_of(&out, BOARD_NODE);
+    assert!(row.contains('0') && !row.contains("answer"), "{out}");
+    assert_eq!(marks, "opened\nclosed\n");
+    let (out, _) = call(&BOARD_NODE.to_string(), "joint.freeze()");
+    assert!(row_of(&out, BOARD_NODE).ends_with("()"), "{out}");
+}
+
+/// A role the node doesn't serve, and a request it can't take: the exit code says it.
+#[test]
+fn bus_call_fails_when_a_node_did_not_run_it() {
+    let scratch = scratch("bus-call-fails");
+    let api = bus_api();
+    let node = BOARD_NODE.to_string();
+    let args = ["bus", "call", "--can", "loop@1M", "--api", &api, &node, "imu.tilt"];
+    let output = ww(&scratch, &args).output().expect("ww_loop runs");
+    let text = format!("{output:?}");
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert_eq!(std::fs::read_to_string(marks(&scratch)).unwrap(), "opened\nclosed\n");
+}
+
+/// What is wrong in the words themselves is told before the bus is opened.
+#[test]
+fn bus_commands_refuse_wrong_words_without_opening_the_bus() {
+    let scratch = scratch("bus-words");
+    let api = bus_api();
+    let on_bus = ["--can", "loop@1M"];
+    let call = |target: &'static str, what: &'static str| {
+        let mut args = vec!["bus", "call", target, what, "--api", &api];
+        args.extend(on_bus);
+        run_unopened(&scratch, &args)
+    };
+    for (target, what, says) in [
+        ("leg", "joint.angle", "leg[0], leg[1]"),
+        ("leg[1]", "imu.tilt", "serve `joint`, not `imu`"),
+        ("all", "joint.angle = 1", "can only be read"),
+        ("70", "joint.angle", "is no node id"),
+    ] {
+        let (ok, _, err) = call(target, what);
+        assert!(!ok, "{target} {what}");
+        assert!(err.contains(says), "{target} {what}: {err}");
+    }
+    for (args, says) in [
+        (&["bus", "ls"][..], "add --can BUS"),
+        (&["bus", "ls", "--can", "loop@1M:2"], "works on a whole bus"),
+        (&["bus", "assign", "--can", "loop@1M", "1e0", "5"], "first 4 or more"),
+        (&["bus", "assign", "--can", "loop@1M", "1e00", "64"], "64"),
+    ] {
+        let (ok, _, err) = run_unopened(&scratch, args);
+        assert!(!ok, "{args:?}");
+        assert!(err.contains(says), "{args:?}: {err}");
+    }
+}
+
+#[test]
+fn bus_assign_moves_the_board_to_another_node_id() {
+    let scratch = scratch("bus-assign");
+    let uid = hex(&BOARD_UID.0);
+    let assign = ["bus", "assign", "--can", "loop@1M", &uid[..6], "5"];
+    let (out, marks) = run(&scratch, &assign);
+    assert!(out.contains(&format!("Board {uid} has node id 5 now")), "{out}");
+    assert_eq!(marks, "opened\nclosed\n");
+}
+
+/// `ww bus watch` shows the node joining until Ctrl-C, which is how it ends: no error.
+#[cfg(unix)]
+#[test]
+fn bus_watch_shows_events_until_stopped() {
+    use std::io::{BufRead as _, BufReader};
+
+    let scratch = scratch("bus-watch");
+    let mut child = ww(&scratch, &["bus", "watch", "--can", "loop@1M"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("ww_loop runs");
+    let stdout = BufReader::new(child.stdout.take().expect("piped"));
+    let joined = format!("node {BOARD_NODE} joined");
+    let mut lines = stdout.lines().map(|line| line.expect("text"));
+    assert!(lines.any(|line| line.contains(&joined)), "{joined}");
+    interrupt(&child);
+    // read to the end: a closed pipe would fail its next line
+    let rest = lines.count();
+    let status = child.wait().expect("ww_loop ends");
+    assert!(status.success(), "{status}, {rest} more lines");
+    assert_eq!(std::fs::read_to_string(marks(&scratch)).unwrap(), "opened\nclosed\n");
 }

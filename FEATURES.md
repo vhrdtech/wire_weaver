@@ -1753,10 +1753,16 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   lamp. A movable id gives way to a fixed one. The host's `Roster` tells of a `SilentBoard`, and a person gives one of
   the two another id by its unique id. [Two boards on one node id](docs/transport/can.md#two-boards-on-one-node-id),
   tests `ww_chorus/tests/it/discovery_host.rs`.
-- 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
-  `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
-  error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without
-  Chorus, a bus as one hub device with its nodes under it, and `ww bus ls` / `watch` / `call` / `assign`.
+- ✅ **CBUS-4 Host bus client and collector** — `ww_codegen!(.., client = "bus_client")` generates the client of a
+  `#[chorus_bus]` root: `bus.all().joint().freeze()`, `bus.group(..).torque().write_each(..)`, `bus.sync().step()`.
+  `collect()` returns a `Collected<T>` with a result per node (ok, error, refused, missing, not a member,
+  incompatible), early when all answered, else at a deadline computed from the medium; late answers are kept apart.
+  Nodes without Chorus are asked over their connections. `ww bus ls` / `watch` / `call` / `assign` do it from a shell.
+  Left out: streams, sinks and mounts; a warning for an error outside `#[errors(..)]`; write-each, sync and `At` in
+  `ww bus call`. `wire_weaver_client` `can::bus_client`; tests `tests/chorus` (`client`), `tests/can_cli`.
+  [Docs](docs/api/chorus.md#asking-many-nodes-from-a-host).
+- 📋 **CBUS-22 A bus as one hub device** — The hub shows a bus with its nodes under it, and several programs share its
+  roster and send bus requests through it. Today a program with a `BusClient` opens the CAN interface itself.
 - ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
   priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in

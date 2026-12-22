@@ -143,7 +143,7 @@ fn plugin_stub(
 /// The words of the command line being completed after `prefix` (the word being completed last, empty if there is
 /// none yet), `None` when the command line is not in `prefix`'s command. The command line is in the environment
 /// bash's adapter passes (`Bash`) or after `--` in the arguments of the other shells.
-fn words_after(prefix: &[&str]) -> Option<Vec<std::ffi::OsString>> {
+pub(crate) fn words_after(prefix: &[&str]) -> Option<Vec<std::ffi::OsString>> {
     let words: Vec<String> = match std::env::var("_WW_COMP_LINE") {
         Ok(line) => {
             let wordbreaks = std::env::var("_WW_COMP_WORDBREAKS").unwrap_or_default();

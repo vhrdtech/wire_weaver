@@ -324,6 +324,39 @@ async fn a_leg_takes_a_torque_each_at_the_step() {
         .await;
 }
 
+// --8<-- [start:ask]
+/// Gives each joint of the front right leg its torque, and lets all three take it at one step. Returns the joints that
+/// did not.
+async fn step_leg(bus: &RobotBus, torques: [JointTorque; 3]) -> Result<Vec<NodeId>, Error> {
+    let leg = bus.group(robot::Leg::FRONT_RIGHT);
+    let staged = leg.torque().write_each(torques).collect().await?;
+    if !staged.is_all_ok() {
+        return Ok(staged.failures().map(|joint| joint.node).collect());
+    }
+    let stepped = bus.sync().step().collect().await?;
+    Ok(stepped.failures().map(|joint| joint.node).collect())
+}
+// --8<-- [end:ask]
+
+#[tokio::test(start_paused = true)]
+async fn a_leg_steps_only_when_all_of_it_took_its_torque() {
+    LocalSet::new()
+        .run_until(async {
+            let leg = Leg::new("client step leg", |_, _| {});
+            leg.ready(3).await;
+            let failed = step_leg(&leg.robot, torques([1, 2, 3])).await.unwrap();
+            assert!(failed.is_empty(), "{failed:?}");
+            leg.joints[1].abort();
+            let failed = step_leg(&leg.robot, torques([4, 5, 6])).await.unwrap();
+            assert_eq!(failed, [node(5)]);
+            // the two that are left didn't step
+            let applied = leg.torque(GROUP).collect().await.unwrap();
+            let expected = [(4, 1), (6, 3)].map(|(n, raw)| (n, JointTorque::new(raw)));
+            assert_eq!(values(&applied), expected);
+        })
+        .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_node_without_a_value_refuses_and_too_many_values_are_not_sent() {
     LocalSet::new()

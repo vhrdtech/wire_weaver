@@ -748,6 +748,12 @@ short = "A fixed region of memory that one side writes and the other reads, wrap
 chapter = "../basic/rtt/"
 
 [[term]]
+name = "roster"
+forms = ["rosters"]
+short = "The host's list of the nodes on a CAN bus, with the state of each one and what it told about itself, kept from the heartbeats and the node infos."
+chapter = "../transport/can/#discovery"
+
+[[term]]
 name = "running totals"
 forms = ["running total"]
 short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."

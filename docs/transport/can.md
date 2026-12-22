@@ -367,7 +367,7 @@ The figures below come from the same program as those of Chorus, with discovery 
 --8<-- "docs/generated/measured/chorus.txt:24:43"
 ```
 
-### Host side
+### Host side { #discovery-host-side }
 
 `wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:
 
@@ -389,6 +389,10 @@ bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, 
 sends anything, `switch_bit_rate` refuses an interface that can't switch, a time less than a second ahead, and bit rates
 that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
 the host alone, for example after `set_bit_rate` moved the only board on a bench.
+
+A program that asks many nodes at once builds its [bus client](../api/chorus.md#asking-many-nodes-from-a-host) on the
+`BusDiscovery`. From a shell, [`ww bus ls` and `ww bus watch`](../reference/cli/bus.md) show the roster and its events,
+and [`ww bus assign`](../reference/cli/bus.md#ww-bus-assign) gives a board another node id.
 
 ### Who may re-address a node
 

@@ -10,6 +10,99 @@ level: advanced
 --8<-- "docs/generated/cli/bus.txt"
 ```
 
+Four commands work on a bus with real nodes, so they need a CAN bus: `--can can0`, or another name that
+[`ww list --can`](devices.md#ww-list) prints. The fifth, `ww bus budget`, needs no bus at all.
+
+## `ww bus ls` { #ww-bus-ls }
+
+`ww bus ls` prints the [[roster]] of a bus: one line for each node that is there. It listens for the heartbeats first,
+then asks all nodes for their node info in one request.
+
+```sh
+ww bus ls --can can0 --api tests/chorus_bus_api
+```
+
+The table shows the state and the uptime from the heartbeat, and the product, the unique id, the firmware, and the wire
+version of the bus API from the node info. A node knows its groups only by number. With `--api`, the command reads the
+bus API from its crate and prints the names: `leg[1] #2` is the member with rank 2 of the second leg.
+
+A board can be silent because another board uses its fixed node id. The command warns of such a board when it hears it,
+which takes up to 2.1 s, so give `--listen-ms 2500` when a board seems to be missing. With `--listen-only` the command
+sends nothing, and the columns of the node info stay empty.
+
+```text title="ww bus ls --help"
+--8<-- "docs/generated/cli/bus_ls.txt"
+```
+
+## `ww bus watch` { #ww-bus-watch }
+
+`ww bus watch` prints a line for each thing that happens on the bus, until you stop it: a node joins, starts again, goes
+offline, or changes its mode or its health. It also tells when two boards use one node id.
+
+Use it to find a board that restarts at random. Such a board looks healthy in `ww bus ls`, but `ww bus watch` prints
+"started again" each time.
+
+```text title="ww bus watch --help"
+--8<-- "docs/generated/cli/bus_watch.txt"
+```
+
+## `ww bus call` { #ww-bus-call }
+
+`ww bus call <target> <what>` sends one request to many nodes and prints what each of them answered. The target is `all`,
+a group such as `leg[1]`, or a node id. The request starts with the role in the bus API, and `--api` names the crate that
+defines that bus API, by default the current folder:
+
+```sh
+ww bus call --can can0 all joint.angle
+ww bus call --can can0 'leg[1]' 'joint.freeze()'
+```
+
+The first command reads the angle of every joint on the bus. The second one calls a method on the three joints of one
+leg. The quotes keep the shell from reading the brackets itself.
+
+Each node gets a line, also a node that did not answer:
+
+| Result | What it means |
+|---|---|
+| A value, or `()` | The node ran the request. |
+| `no answer` | The node is known, but its answer did not arrive in time. |
+| `incompatible: ..` | The firmware was built for a bus API without this item, or for another line of it. |
+| `no longer a member of the group` | The node answered to a group that its node info does not list. |
+| Another text | The node refused the request, or ran it and it failed. |
+
+The command computes how long to wait from the bit rate of the bus and the number of nodes. It prints that time when a
+node did not answer, and `--deadline-ms` replaces it. The exit code is 0 only when every node ran the request, so a
+script can rely on it.
+
+A write of a [staged](../../advanced/staged.md) item does not take effect at once. Each node keeps the value until the
+next sync of its sync point, and the command names that sync point. The command itself cannot send a sync, a value for
+each member of a group, or a request at a shared time. The [generated client](../../api/chorus.md#asking-many-nodes-from-a-host)
+does all three.
+
+```text title="ww bus call --help"
+--8<-- "docs/generated/cli/bus_call.txt"
+```
+
+## `ww bus assign` { #ww-bus-assign }
+
+`ww bus assign <unique id> <node>` gives a board a node id. The board keeps the id after a restart, and the allocator does
+not move it.
+
+```sh
+ww bus assign --can can0 1e0038 5
+```
+
+You name the board by its unique id, because its node id is what changes. The first digits are enough when only one
+board on the bus has them. The command refuses a node id that another board uses, and it waits until it hears the board
+under its new id.
+
+This command also resolves a conflict between
+[two boards on one node id](../../transport/can.md#two-boards-on-one-node-id): give the silent board a free id.
+
+```text title="ww bus assign --help"
+--8<-- "docs/generated/cli/bus_assign.txt"
+```
+
 ## `ww bus budget` { #ww-bus-budget }
 
 `ww bus budget <path>` computes how busy a CAN bus will be, from the source of the crate that defines its bus API. It

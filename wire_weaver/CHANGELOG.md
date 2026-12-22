@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `im_promise` comes from its default branch: a crate naming it drops `branch = "next"` (CLT-101).
 - `process_bytes` of both backend traits takes the caller's `CallContext`; `send_reply_*` take a `Route` (TR-28).
 - `api_id::encoded_len` and `encode` take the short name; `ApiId` has a `short_name` field (API-81).
 - `PathOp::Resume` and `PathAnswer::Positioned` are new variants: add arms to exhaustive matches (CLT-88).

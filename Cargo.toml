@@ -185,7 +185,7 @@ zbus = { version = "6", default-features = false, features = ["default-rt", "pro
 # (`cargo update -p exact_units` / `-p shrink_wrap` moves it); to build against a local checkout, put a [patch] in
 # .cargo/config.toml of the worktree (never committed), as the commented-out one below shows
 exact_units = { version = "0.1.0", git = "https://github.com/romixlab/exact_units", default-features = false }
-im_promise = { version = "0.1.0", git = "https://github.com/romixlab/im_promise", branch = "next", default-features = false }
+im_promise = { version = "0.1.0", git = "https://github.com/romixlab/im_promise", default-features = false }
 shrink_wrap = { version = "0.2.0", git = "https://github.com/romixlab/shrink_wrap", default-features = false }
 # the docs site's WireWeaver highlighter (DOC-11), vendored into docs/ and checked by tests/docs_highlight: by git
 # from ww_lsp, which owns it; Cargo.lock pins the commit

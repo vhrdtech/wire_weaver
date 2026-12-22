@@ -41,6 +41,7 @@ use ww_version::{Version, WireVersion};
 
 use chorus_node_api::joint_board as board_api;
 
+use crate::blocking;
 use crate::message::{
     IMU, JOINT, at, freeze, group_item, item, read, step, torques, write, write_each,
 };
@@ -55,9 +56,40 @@ pub(crate) fn node_id(id: u8) -> CanNodeId {
     CanNodeId::new(id).expect("a node id")
 }
 
+/// The server a scenario's boards have.
+#[derive(Copy, Clone, Debug)]
+pub(crate) enum Served {
+    Async,
+    Blocking,
+}
+
+/// Runs `scenario` with boards on the async server and again, on a bus of its own, with boards on the blocking one.
+pub(crate) async fn on_each(scenario: impl AsyncFn(Served)) {
+    for served in [Served::Async, Served::Blocking] {
+        println!("boards: {served:?}");
+        LocalSet::new().run_until(scenario(served)).await;
+    }
+}
+
+/// What a joint board tells a host that connects.
+pub(crate) fn link_config() -> LinkConfig<'static> {
+    LinkConfig::new(
+        board_api::JOINT_BOARD_FULL_GID,
+        board_api::JOINT_BOARD_WIRE_VERSION,
+        chorus::joint_board::api_impl::api_hash(),
+        chorus::joint_board::api_impl::image_facts(),
+        ww_client_server::COMPACT_VERSION,
+    )
+}
+
+/// The shared time of the boards that don't take it from the bus.
+pub(crate) fn shared_time(bus: Bus) -> impl Fn() -> SharedTime {
+    move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
+}
+
 /// A board's clock, the bus's to the microsecond.
 #[derive(Clone)]
-struct BusClock(Bus);
+pub(crate) struct BusClock(pub(crate) Bus);
 
 impl Clock for BusClock {
     fn now(&self) -> Instant {
@@ -76,7 +108,7 @@ pub(crate) fn micros(at: Duration) -> u64 {
 
 /// What a joint board did, for the test to look at.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Seen {
+pub(crate) struct Seen {
     torque: i16,
     /// When the board took that torque, µs since the bus was made.
     torque_at: u64,
@@ -85,7 +117,7 @@ struct Seen {
 }
 
 /// A board of the tests: what [serve] does with it besides its requests.
-trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
+pub(crate) trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
     const TABLE: &'static Table;
 
     /// Tells the test what the board did until `now`.
@@ -130,19 +162,20 @@ impl Board for Torso {
 }
 
 /// A simulated controller with the filters a Chorus node sets up in a real one.
-fn controller(bus: &Bus, id: CanNodeId) -> SimNode {
+pub(crate) fn controller(bus: &Bus, id: CanNodeId, mailboxes: usize) -> SimNode {
     let filters = [CanFilter::to_node(id), CanFilter::MULTICAST];
     let filters = filters
         .iter()
         .map(|f| Filter::new(Id::extended(f.id).expect("29 bits"), f.mask));
     bus.attach(NodeConfig {
+        mailboxes,
         filters: filters.collect(),
         ..NodeConfig::default()
     })
 }
 
 /// How long a slow joint takes to stop.
-const STOPPING: Duration = Duration::from_millis(5);
+pub(crate) const STOPPING: Duration = Duration::from_millis(5);
 
 /// Serves `board` as node `id` for `N` hosts with a session, after `join` put it in its groups.
 async fn serve<const N: usize, B: Board>(
@@ -153,22 +186,13 @@ async fn serve<const N: usize, B: Board>(
     seen: Rc<RefCell<Seen>>,
 ) {
     let id = node_id(id);
-    let sim = controller(&bus, id);
+    let sim = controller(&bus, id, NodeConfig::default().mailboxes);
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let config = LinkConfig::new(
-        board_api::JOINT_BOARD_FULL_GID,
-        board_api::JOINT_BOARD_WIRE_VERSION,
-        chorus::joint_board::api_impl::api_hash(),
-        chorus::joint_board::api_impl::image_facts(),
-        ww_client_server::COMPACT_VERSION,
-    );
+    let config = link_config();
     let mut node = Node::new(B::TABLE);
     join(&mut node);
-    let shared = {
-        let bus = bus.clone();
-        move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
-    };
+    let shared = shared_time(bus.clone());
     // --8<-- [start:server]
     let source = CanSource::<_, 64, 3>::new(Driver::new(sim.clone()), id).with_groups();
     let mut server = Server::new(
@@ -203,10 +227,11 @@ async fn serve<const N: usize, B: Board>(
 pub(crate) type Rx<'a> =
     FramedRx<'a, CanSource<Driver, 64, 3>, ww_tap::NoTap, RxFramer<'a, CanFraming, CanSender, 3>>;
 
-/// The robot of the tests on its bus: joint `i` of 12 is node `i + 1`, in leg `i / 3`; every second one serves Chorus
-/// only.
+/// The robot of the tests on its bus: joint `i` of 12 is node `i + 1`, in leg `i / 3`; every second one with an async
+/// server serves Chorus only.
 struct Robot {
     bus: Bus,
+    served: Served,
     joints: Vec<Rc<RefCell<Seen>>>,
 }
 
@@ -214,13 +239,17 @@ const TORSO: u8 = 13;
 const SLOW_JOINT: u8 = 14;
 
 impl Robot {
-    fn new() -> Self {
+    fn new(served: Served) -> Self {
         let bus = Bus::new(BusConfig::classic(BitRate::M1));
-        let joints = (0..12).map(|i| Self::joint(&bus, i)).collect();
-        Robot { bus, joints }
+        let joints = (0..12).map(|i| Self::joint(&bus, served, i)).collect();
+        Robot {
+            bus,
+            served,
+            joints,
+        }
     }
 
-    fn joint(bus: &Bus, i: u8) -> Rc<RefCell<Seen>> {
+    fn joint(bus: &Bus, served: Served, i: u8) -> Rc<RefCell<Seen>> {
         let seen = Rc::<RefCell<Seen>>::default();
         let mut board = JointBoard::new();
         board.angle = Angle::new(i.into());
@@ -229,11 +258,17 @@ impl Robot {
             node.join_role(JOINT, i).unwrap();
         };
         let (bus, shown) = (bus.clone(), seen.clone());
-        if i.is_multiple_of(2) {
-            tokio::task::spawn_local(serve::<0, _>(bus, i + 1, join, board, shown));
-        } else {
-            tokio::task::spawn_local(serve::<2, _>(bus, i + 1, join, board, shown));
-        }
+        match served {
+            Served::Async if i.is_multiple_of(2) => {
+                tokio::task::spawn_local(serve::<0, _>(bus, i + 1, join, board, shown))
+            }
+            Served::Async => {
+                tokio::task::spawn_local(serve::<2, _>(bus, i + 1, join, board, shown))
+            }
+            Served::Blocking => {
+                tokio::task::spawn_local(blocking::serve(bus, i + 1, join, board, shown))
+            }
+        };
         seen
     }
 
@@ -246,7 +281,14 @@ impl Robot {
         let mut board = JointBoard::new();
         board.slow = true;
         let (bus, seen) = (self.bus.clone(), Rc::default());
-        tokio::task::spawn_local(serve::<0, _>(bus, SLOW_JOINT, |_| {}, board, seen));
+        match self.served {
+            Served::Async => {
+                tokio::task::spawn_local(serve::<0, _>(bus, SLOW_JOINT, |_| {}, board, seen))
+            }
+            Served::Blocking => {
+                tokio::task::spawn_local(blocking::serve(bus, SLOW_JOINT, |_| {}, board, seen))
+            }
+        };
     }
 
     fn torques(&self) -> Vec<i16> {
@@ -398,138 +440,131 @@ fn angle_bytes(angle: u8) -> Vec<u8> {
 
 #[tokio::test(start_paused = true)]
 async fn one_frame_reaches_every_board() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            robot.torso();
-            let mut host = Host::new(&robot.bus, HOST);
-            assert_silent(&host.ask(ALL, freeze(0)).await);
-            assert_eq!(robot.freezes(), [1; 12]);
-            let peer = Peer::Node(NodeId(HOST.into()));
-            assert_eq!(robot.joints[7].borrow().asked_by, Some(peer));
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        robot.torso();
+        let mut host = Host::new(&robot.bus, HOST);
+        assert_silent(&host.ask(ALL, freeze(0)).await);
+        assert_eq!(robot.freezes(), [1; 12]);
+        let peer = Peer::Node(NodeId(HOST.into()));
+        assert_eq!(robot.joints[7].borrow().asked_by, Some(peer));
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_roll_call_is_answered_by_every_board() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            robot.torso();
-            let mut host = Host::new(&robot.bus, HOST);
-            let answers = host.ask(ALL, read(5, item(JOINT, 1))).await;
-            let expected: Vec<_> = (0..12).map(|i| (i + 1, angle_bytes(i))).collect();
-            assert_eq!(values(answers, 5), expected);
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        robot.torso();
+        let mut host = Host::new(&robot.bus, HOST);
+        let answers = host.ask(ALL, read(5, item(JOINT, 1))).await;
+        let expected: Vec<_> = (0..12).map(|i| (i + 1, angle_bytes(i))).collect();
+        assert_eq!(values(answers, 5), expected);
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_leg_moves_at_the_sync() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            let mut host = Host::new(&robot.bus, HOST);
-            // a value for each joint, more than one frame holds
-            let values = torques(&[10, -20, 30]);
-            let message = write_each(0, group_item(0), &values);
-            assert_silent(&host.ask(FIRST_GROUP + 2, message).await);
-            assert_eq!(robot.torques(), [0; 12], "staged");
-            assert_silent(&host.ask(ALL, step(0, 1)).await);
-            assert_eq!(
-                robot.torques(),
-                [0, 0, 0, 0, 0, 0, 10, -20, 30, 0, 0, 0],
-                "only leg 2"
-            );
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        let mut host = Host::new(&robot.bus, HOST);
+        // a value for each joint, more than one frame holds
+        let values = torques(&[10, -20, 30]);
+        let message = write_each(0, group_item(0), &values);
+        assert_silent(&host.ask(FIRST_GROUP + 2, message).await);
+        assert_eq!(robot.torques(), [0; 12], "staged");
+        assert_silent(&host.ask(ALL, step(0, 1)).await);
+        assert_eq!(
+            robot.torques(),
+            [0, 0, 0, 0, 0, 0, 10, -20, 30, 0, 0, 0],
+            "only leg 2"
+        );
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn twelve_joints_take_their_values_at_one_time() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            let mut host = Host::new(&robot.bus, HOST);
-            let all: Vec<i16> = (1..=12).collect();
-            let values = torques(&all);
-            host.ask(ALL, write_each(0, item(JOINT, 0), &values)).await;
-            let when = micros(robot.bus.now()) + 7_300;
-            let sync = step(0, 1);
-            host.send(ALL, at(0, EPOCH + when, &sync)).await;
-            robot.bus.sleep(Duration::from_millis(5)).await;
-            assert_eq!(robot.torques(), [0; 12], "not yet");
-            robot.bus.sleep(Duration::from_millis(5)).await;
-            assert_eq!(robot.torques(), all);
-            for joint in &robot.joints {
-                assert_eq!(joint.borrow().torque_at, when);
-            }
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        let mut host = Host::new(&robot.bus, HOST);
+        let all: Vec<i16> = (1..=12).collect();
+        let values = torques(&all);
+        host.ask(ALL, write_each(0, item(JOINT, 0), &values)).await;
+        let when = micros(robot.bus.now()) + 7_300;
+        let sync = step(0, 1);
+        host.send(ALL, at(0, EPOCH + when, &sync)).await;
+        robot.bus.sleep(Duration::from_millis(5)).await;
+        assert_eq!(robot.torques(), [0; 12], "not yet");
+        robot.bus.sleep(Duration::from_millis(5)).await;
+        assert_eq!(robot.torques(), all);
+        for joint in &robot.joints {
+            assert_eq!(joint.borrow().torque_at, when);
+        }
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_board_without_the_role_says_so_only_when_asked_alone() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            robot.torso();
-            let mut host = Host::new(&robot.bus, HOST);
-            let answers = host.ask(TORSO, read(3, item(JOINT, 1))).await;
-            match &answers[..] {
-                [
-                    (
-                        TORSO,
-                        ChorusMessageOwned::Refused {
-                            seq,
-                            error: ChorusErrorOwned::TraitNotHere,
-                        },
-                    ),
-                ] => assert_eq!(seq.0, 3),
-                other => panic!("not one refusal: {other:?}"),
-            }
-            let answers = host.ask(ALL, read(4, item(IMU, 0))).await;
-            assert_eq!(values(answers, 4), [(TORSO, angle_bytes(0))]);
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        robot.torso();
+        let mut host = Host::new(&robot.bus, HOST);
+        let answers = host.ask(TORSO, read(3, item(JOINT, 1))).await;
+        match &answers[..] {
+            [
+                (
+                    TORSO,
+                    ChorusMessageOwned::Refused {
+                        seq,
+                        error: ChorusErrorOwned::TraitNotHere,
+                    },
+                ),
+            ] => assert_eq!(seq.0, 3),
+            other => panic!("not one refusal: {other:?}"),
+        }
+        let answers = host.ask(ALL, read(4, item(IMU, 0))).await;
+        assert_eq!(values(answers, 4), [(TORSO, angle_bytes(0))]);
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn hosts_with_equal_seqs_get_their_own_answers() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            let mut one = Host::new(&robot.bus, HOST);
-            let mut two = Host::new(&robot.bus, HOST + 1);
-            let (a, b) = tokio::join!(
-                one.ask(4, read(9, item(JOINT, 1))),
-                two.ask(5, read(9, item(JOINT, 1))),
-            );
-            assert_eq!(values(a, 9), [(4, angle_bytes(3))]);
-            assert_eq!(values(b, 9), [(5, angle_bytes(4))]);
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        let mut one = Host::new(&robot.bus, HOST);
+        let mut two = Host::new(&robot.bus, HOST + 1);
+        let (a, b) = tokio::join!(
+            one.ask(4, read(9, item(JOINT, 1))),
+            two.ask(5, read(9, item(JOINT, 1))),
+        );
+        assert_eq!(values(a, 9), [(4, angle_bytes(3))]);
+        assert_eq!(values(b, 9), [(5, angle_bytes(4))]);
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_deferred_method_answers_over_the_bus() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            robot.slow_joint();
-            let mut host = Host::new(&robot.bus, HOST);
-            host.send(SLOW_JOINT, freeze(1)).await;
-            // the board serves others while the joint stops
-            host.send(SLOW_JOINT, read(2, item(JOINT, 1))).await;
-            let answers = host.answers().await;
-            let seqs = answers.iter().map(|(from, message)| match message {
-                ChorusMessageOwned::Value { seq, .. } => (*from, seq.0),
-                other => panic!("not a value: {other:?}"),
-            });
-            assert_eq!(seqs.collect::<Vec<_>>(), [(SLOW_JOINT, 2), (SLOW_JOINT, 1)]);
-        })
-        .await;
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        robot.slow_joint();
+        let mut host = Host::new(&robot.bus, HOST);
+        host.send(SLOW_JOINT, freeze(1)).await;
+        // the board serves others while the joint stops
+        host.send(SLOW_JOINT, read(2, item(JOINT, 1))).await;
+        let answers = host.answers().await;
+        let seqs = answers.iter().map(|(from, message)| match message {
+            ChorusMessageOwned::Value { seq, .. } => (*from, seq.0),
+            other => panic!("not a value: {other:?}"),
+        });
+        assert_eq!(seqs.collect::<Vec<_>>(), [(SLOW_JOINT, 2), (SLOW_JOINT, 1)]);
+    })
+    .await;
 }
 
 /// The simulated bus as a host with a session has it.
@@ -614,46 +649,56 @@ mod api_client {
 
 #[tokio::test(start_paused = true)]
 async fn a_session_and_the_bus_reach_the_same_board() {
-    LocalSet::new()
-        .run_until(async {
-            let robot = Robot::new();
-            let mut host = Host::new(&robot.bus, HOST);
-            let node = robot.bus.attach(NodeConfig {
-                rx_fifo_len: 32,
-                ..NodeConfig::default()
-            });
-            let config = CanBusConfig::new();
-            let _can =
-                CanBus::attach("chorus", HostInterface(node, Switches::default()), config).unwrap();
-            let client = Client::config(|c| {
-                c.can("chorus", node_id(2))
-                    .resolver(tests_common::resolver())
-            })
-            .connect()
-            .await
-            .expect("connect");
-            let torque = torques(&[5]);
-            let (angle, answers) = tokio::join!(
-                async { client.joint().read_angle().read().await.unwrap() },
-                host.ask(2, write(6, item(JOINT, 0), &torque)),
-            );
-            assert_eq!(angle, Angle::new(1));
-            assert_eq!(values(answers, 6), [(2, vec![])]);
-            let torque = client.joint().read_torque().read().await.unwrap();
-            assert_eq!(torque, JointTorque::new(0), "staged");
-            host.ask(ALL, step(0, 1)).await;
-            let torque = client.joint().read_torque().read().await.unwrap();
-            assert_eq!(torque, JointTorque::new(5));
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        let mut host = Host::new(&robot.bus, HOST);
+        let node = robot.bus.attach(NodeConfig {
+            rx_fifo_len: 32,
+            ..NodeConfig::default()
+        });
+        let config = CanBusConfig::new();
+        let name = format!("chorus {served:?}");
+        let interface = HostInterface(node, Switches::default());
+        let _can = CanBus::attach(&name, interface, config).unwrap();
+        let client = Client::config(|c| {
+            c.can(&name, node_id(2)).resolver(tests_common::resolver())
         })
-        .await;
+        .connect()
+        .await
+        .expect("connect");
+        let torque = torques(&[5]);
+        let (angle, answers) = tokio::join!(
+            async { client.joint().read_angle().read().await.unwrap() },
+            host.ask(2, write(6, item(JOINT, 0), &torque)),
+        );
+        assert_eq!(angle, Angle::new(1));
+        assert_eq!(values(answers, 6), [(2, vec![])]);
+        let torque = client.joint().read_torque().read().await.unwrap();
+        assert_eq!(torque, JointTorque::new(0), "staged");
+        host.ask(ALL, step(0, 1)).await;
+        let torque = client.joint().read_torque().read().await.unwrap();
+        assert_eq!(torque, JointTorque::new(5));
+    })
+    .await;
 }
 
-/// The node info of the boards that take part in discovery.
-pub(crate) const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
+/// What a board that takes part in discovery tells about itself.
+pub(crate) fn discovery_about(unique_id: UniqueId) -> DiscoveryNodeConfig<'static> {
+    DiscoveryNodeConfig {
+        unique_id,
+        api_hash: &[0xcd, 0xab, 0x12, 0x34],
+        bus_wire: WireVersion::new(1, 0),
+        firmware: Version::new(1, 2, 3),
+        groups: &[],
+        max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
+        id_policy: IdPolicy::ByOrigin,
+        heartbeat_period: Millis::new(1000),
+        can_run_at: |_| true,
+    }
+}
 
 /// Serves a joint board that takes part in discovery, with the node id it kept, if any, for hosts that speak Chorus
-/// only.
-/// What discovery told it to do goes to `events`.
+/// only. What discovery told it to do goes to `events`.
 async fn serve_discovering(
     bus: Bus,
     unique_id: UniqueId,
@@ -666,31 +711,11 @@ async fn serve_discovering(
     });
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let config = LinkConfig::new(
-        board_api::JOINT_BOARD_FULL_GID,
-        board_api::JOINT_BOARD_WIRE_VERSION,
-        chorus::joint_board::api_impl::api_hash(),
-        chorus::joint_board::api_impl::image_facts(),
-        ww_client_server::COMPACT_VERSION,
-    );
+    let config = link_config();
     let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
-    let shared = {
-        let bus = bus.clone();
-        move || SharedTime::Locked(UnixMicros::from_raw(EPOCH + micros(bus.now())))
-    };
+    let shared = shared_time(bus.clone());
     let seed = u32::from(unique_id.0[0]);
-    let about = DiscoveryNodeConfig {
-        unique_id,
-        api_hash: &DISCOVERY_API_HASH,
-        bus_wire: WireVersion::new(1, 0),
-        firmware: Version::new(1, 2, 3),
-        groups: &[],
-        max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
-        id_policy: IdPolicy::ByOrigin,
-        heartbeat_period: Millis::new(1000),
-        can_run_at: |_| true,
-    };
-    let mut discovery = NodeDiscovery::new(about, kept, None, seed);
+    let mut discovery = NodeDiscovery::new(discovery_about(unique_id), kept, None, seed);
     // --8<-- [start:discovery]
     let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
     let sink =
@@ -718,139 +743,150 @@ async fn serve_discovering(
     // --8<-- [end:discovery]
 }
 
+/// Plugs in a board that takes part in discovery, see [serve_discovering].
+fn plug_discovering(
+    served: Served,
+    bus: &Bus,
+    unique_id: UniqueId,
+    kept: Option<KeptId>,
+    events: Rc<RefCell<Vec<Event>>>,
+) {
+    let bus = bus.clone();
+    match served {
+        Served::Async => {
+            tokio::task::spawn_local(serve_discovering(bus, unique_id, kept, events));
+        }
+        Served::Blocking => {
+            tokio::task::spawn_local(blocking::serve_discovering(bus, unique_id, kept, events));
+        }
+    }
+}
+
 pub(crate) fn discovery_uid(byte: u8) -> UniqueId {
     UniqueId([byte; 16])
 }
 
 #[tokio::test(start_paused = true)]
 async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
-    LocalSet::new()
-        .run_until(async {
-            let bus = Bus::new(BusConfig::classic(BitRate::M1));
-            let interface = bus.attach(NodeConfig {
-                rx_fifo_len: 32,
-                ..NodeConfig::default()
-            });
-            let switches = Switches::default();
-            let can = CanBus::attach(
-                "chorus discovery",
-                HostInterface(interface, switches.clone()),
-                CanBusConfig::new(),
-            )
-            .unwrap();
-            // the boards' shared time, on the bus's clock
-            let clock = SharedClock::Since {
-                start: tokio::time::Instant::now() - bus.now(),
-                at: UnixMicros::from_raw(EPOCH),
-            };
-            let config = DiscoveryConfig::new().allocator(true).clock(clock);
-            let discovery = BusDiscovery::start(&can, config);
-            let events: Vec<Rc<RefCell<Vec<Event>>>> = (1..=2)
-                .map(|byte| {
-                    let events = Rc::default();
-                    let board = serve_discovering(
-                        bus.clone(),
-                        discovery_uid(byte),
-                        None,
-                        Rc::clone(&events),
-                    );
-                    tokio::task::spawn_local(board);
-                    events
-                })
-                .collect();
-            bus.sleep(Duration::from_secs(3)).await;
+    on_each(async |served| {
+        let bus = Bus::new(BusConfig::classic(BitRate::M1));
+        let interface = bus.attach(NodeConfig {
+            rx_fifo_len: 32,
+            ..NodeConfig::default()
+        });
+        let switches = Switches::default();
+        let can = CanBus::attach(
+            format!("chorus discovery {served:?}"),
+            HostInterface(interface, switches.clone()),
+            CanBusConfig::new(),
+        )
+        .unwrap();
+        // the boards' shared time, on the bus's clock
+        let clock = SharedClock::Since {
+            start: tokio::time::Instant::now() - bus.now(),
+            at: UnixMicros::from_raw(EPOCH),
+        };
+        let config = DiscoveryConfig::new().allocator(true).clock(clock);
+        let discovery = BusDiscovery::start(&can, config);
+        let events: Vec<Rc<RefCell<Vec<Event>>>> = (1..=2)
+            .map(|byte| {
+                let events = Rc::default();
+                plug_discovering(served, &bus, discovery_uid(byte), None, Rc::clone(&events));
+                events
+            })
+            .collect();
+        bus.sleep(Duration::from_secs(3)).await;
 
-            // allocated, heard from their new ids, with their node info
-            let ids: Vec<u8> = events
-                .iter()
-                .map(|events| match events.borrow()[..] {
-                    [Event::NodeId(Some(kept))] => u8::try_from(kept.node.0.0).unwrap(),
-                    ref other => panic!("not one new id: {other:?}"),
-                })
-                .collect();
-            assert_ne!(ids[0], ids[1]);
-            let roster = discovery.roster();
-            let mut online: Vec<u8> = roster
-                .iter()
-                .filter(|member| member.online && member.unique_id.is_some())
-                .map(|member| u8::try_from(member.node.0.0).unwrap())
-                .collect();
-            online.sort_unstable();
-            let mut expected = ids.clone();
-            expected.sort_unstable();
-            assert_eq!(online, expected);
+        // allocated, heard from their new ids, with their node info
+        let ids: Vec<u8> = events
+            .iter()
+            .map(|events| match events.borrow()[..] {
+                [Event::NodeId(Some(kept))] => u8::try_from(kept.node.0.0).unwrap(),
+                ref other => panic!("not one new id: {other:?}"),
+            })
+            .collect();
+        assert_ne!(ids[0], ids[1]);
+        let roster = discovery.roster();
+        let mut online: Vec<u8> = roster
+            .iter()
+            .filter(|member| member.online && member.unique_id.is_some())
+            .map(|member| u8::try_from(member.node.0.0).unwrap())
+            .collect();
+        online.sort_unstable();
+        let mut expected = ids.clone();
+        expected.sort_unstable();
+        assert_eq!(online, expected);
 
-            // the node serves the bus API from its new id, and discovery's messages don't reach it
-            let mut host = Host::new(&bus, HOST);
-            let answers = host.ask(ids[0], read(5, item(JOINT, 1))).await;
-            assert_eq!(values(answers, 5), [(ids[0], angle_bytes(0))]);
+        // the node serves the bus API from its new id, and discovery's messages don't reach it
+        let mut host = Host::new(&bus, HOST);
+        let answers = host.ask(ids[0], read(5, item(JOINT, 1))).await;
+        assert_eq!(values(answers, 5), [(ids[0], angle_bytes(0))]);
 
-            let rates = BusBitRates {
-                nominal: ww_chorus::ww_chorus_api::BitRate::new(500_000),
-                data: None,
-            };
-            let t = UnixMicros::from_raw(EPOCH + micros(bus.now()) + 1_000_000);
-            let outcome = discovery.switch_bit_rate(rates, t).await.unwrap();
-            assert_eq!(outcome, SwitchOutcome::Switched);
-            assert_eq!(*switches.lock().unwrap(), [rates]);
-            for events in &events {
-                assert_eq!(
-                    events.borrow()[1..],
-                    [Event::TryBitRate(rates), Event::SetBitRate(rates)]
-                );
-            }
-        })
-        .await;
+        let rates = BusBitRates {
+            nominal: ww_chorus::ww_chorus_api::BitRate::new(500_000),
+            data: None,
+        };
+        let t = UnixMicros::from_raw(EPOCH + micros(bus.now()) + 1_000_000);
+        let outcome = discovery.switch_bit_rate(rates, t).await.unwrap();
+        assert_eq!(outcome, SwitchOutcome::Switched);
+        assert_eq!(*switches.lock().unwrap(), [rates]);
+        for events in &events {
+            assert_eq!(
+                events.borrow()[1..],
+                [Event::TryBitRate(rates), Event::SetBitRate(rates)]
+            );
+        }
+    })
+    .await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_board_serves_from_its_fixed_id_once_nobody_else_uses_it() {
-    LocalSet::new()
-        .run_until(async {
-            let bus = Bus::new(BusConfig::classic(BitRate::M1));
-            let interface = bus.attach(NodeConfig {
-                rx_fifo_len: 32,
-                ..NodeConfig::default()
-            });
-            let interface = HostInterface(interface, Switches::default());
-            let can = CanBus::attach("chorus fixed ids", interface, CanBusConfig::new()).unwrap();
-            let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().allocator(true));
-            let node = |id| ww_chorus::ww_chorus_api::NodeId(UNib32(id));
-            let plug = |byte| {
-                let events: Rc<RefCell<Vec<Event>>> = Rc::default();
-                let kept = Some(KeptId::set(node(5)));
-                let uid = discovery_uid(byte);
-                let board = serve_discovering(bus.clone(), uid, kept, Rc::clone(&events));
-                tokio::task::spawn_local(board);
-                events
-            };
-            let mut host = Host::new(&bus, HOST);
-            let holder = plug(1);
-            bus.sleep(Duration::from_secs(1)).await;
-            assert_silent(&host.ask_replies(5, read(5, item(JOINT, 1))).await);
-            bus.sleep(Duration::from_secs(2)).await;
-            let answers = host.ask_replies(5, read(6, item(JOINT, 1))).await;
-            assert_eq!(values(answers, 6), [(5, angle_bytes(0))]);
+    on_each(async |served| {
+        let bus = Bus::new(BusConfig::classic(BitRate::M1));
+        let interface = bus.attach(NodeConfig {
+            rx_fifo_len: 32,
+            ..NodeConfig::default()
+        });
+        let interface = HostInterface(interface, Switches::default());
+        let name = format!("chorus fixed ids {served:?}");
+        let can = CanBus::attach(name, interface, CanBusConfig::new()).unwrap();
+        let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().allocator(true));
+        let node = |id| ww_chorus::ww_chorus_api::NodeId(UNib32(id));
+        let plug = |byte| {
+            let events: Rc<RefCell<Vec<Event>>> = Rc::default();
+            let kept = Some(KeptId::set(node(5)));
+            let uid = discovery_uid(byte);
+            plug_discovering(served, &bus, uid, kept, Rc::clone(&events));
+            events
+        };
+        let mut host = Host::new(&bus, HOST);
+        let holder = plug(1);
+        bus.sleep(Duration::from_secs(1)).await;
+        assert_silent(&host.ask_replies(5, read(5, item(JOINT, 1))).await);
+        bus.sleep(Duration::from_secs(2)).await;
+        let answers = host.ask_replies(5, read(6, item(JOINT, 1))).await;
+        assert_eq!(values(answers, 6), [(5, angle_bytes(0))]);
 
-            let newcomer = plug(2);
-            bus.sleep(Duration::from_secs(4)).await;
-            assert_eq!(newcomer.borrow()[..], [Event::IdConflict(node(5))]);
-            assert_eq!(discovery.silent().len(), 1);
-            let answers = host.ask_replies(5, read(7, item(JOINT, 1))).await;
-            assert_eq!(values(answers, 7), [(5, angle_bytes(0))], "one answer");
+        let newcomer = plug(2);
+        bus.sleep(Duration::from_secs(4)).await;
+        assert_eq!(newcomer.borrow()[..], [Event::IdConflict(node(5))]);
+        assert_eq!(discovery.silent().len(), 1);
+        let answers = host.ask_replies(5, read(7, item(JOINT, 1))).await;
+        assert_eq!(values(answers, 7), [(5, angle_bytes(0))], "one answer");
 
-            discovery
-                .set_node_id(discovery_uid(2), node(6))
-                .await
-                .unwrap();
-            bus.sleep(Duration::from_secs(3)).await;
-            let set = Event::NodeId(Some(KeptId::set(node(6))));
-            assert_eq!(newcomer.borrow()[1..], [set]);
-            assert!(holder.borrow().is_empty());
-            for id in [5, 6] {
-                let answers = host.ask_replies(id, read(8, item(JOINT, 1))).await;
-                assert_eq!(values(answers, 8), [(id, angle_bytes(0))]);
-            }
-        })
-        .await;
+        discovery
+            .set_node_id(discovery_uid(2), node(6))
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_secs(3)).await;
+        let set = Event::NodeId(Some(KeptId::set(node(6))));
+        assert_eq!(newcomer.borrow()[1..], [set]);
+        assert!(holder.borrow().is_empty());
+        for id in [5, 6] {
+            let answers = host.ask_replies(id, read(8, item(JOINT, 1))).await;
+            assert_eq!(values(answers, 8), [(id, angle_bytes(0))]);
+        }
+    })
+    .await;
 }

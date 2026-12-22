@@ -1,6 +1,6 @@
 # wire_weaver_can_mcan
 
-This crate runs the CAN medium of `ww_device` on the FDCAN controllers of STM32 G0 and H7 parts. It uses the `mcan` driver from the [canzone](https://github.com/romixlab/canzone) repository.
+This crate runs the CAN medium of `ww_device` on the FDCAN controllers of STM32 G0 and H7 parts. It uses the [canzone](https://github.com/romixlab/canzone) driver.
 
 `McanCan` owns the controller and lends out a transmit half and a receive half. The halves go into `ww_device::can::CanSink` and `ww_device::can::CanSource`, which carry WireWeaver messages in 29-bit identifier frames. Frames leave through the TX FIFO only, so they reach the bus in the order the firmware queued them. `set_filters` keeps the frames for other nodes out of the RX FIFO. A frame lost to a full RX FIFO is counted in the link statistics.
 

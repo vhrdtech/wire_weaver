@@ -1,5 +1,5 @@
 //! The CAN medium of `ww_device` ([CanSink](ww_device::can::CanSink), [CanSource](ww_device::can::CanSource)) on
-//! the mcan driver of Bosch M_CAN controllers (STM32 FDCAN: G0, H7).
+//! the canzone driver of Bosch M_CAN controllers (STM32 FDCAN: G0, H7).
 //!
 //! [McanCan] owns an [FdCan] in normal operation and lends out its two halves, [McanTx] and [McanRx], which may
 //! wait at the same time from different tasks. The interrupt handlers of the instance call [on_interrupt], which
@@ -12,7 +12,7 @@
 //!   node the TX FIFO never empties. A frame that finds no room within the send timeout ([SEND_TIMEOUT], or
 //!   [McanCan::with_send_timeout]) fails with [Error::SendTimeout] and the waiting frames are dropped, so the server
 //!   goes on serving its other links.
-//! - **Receive.** Frames are read from RX FIFO 0, where mcan's default global filter puts every frame that matches
+//! - **Receive.** Frames are read from RX FIFO 0, where canzone's default global filter puts every frame that matches
 //!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
@@ -24,15 +24,15 @@ use core::cell::RefCell;
 use core::future::poll_fn;
 use core::task::Poll;
 
+use canzone::pac::message_ram::FrameFormat;
+use canzone::{
+    ConfigMode, ExtendedFilter, ExtendedId, FdCan, FdCanInstance, FilterAction, FilterMatch, Id,
+    InterruptLine, Interrupts, NormalOperationMode, RxFifo, TxFrameHeader, config::GlobalFilter,
+};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use embassy_time::{Duration, with_timeout};
-use mcan::pac::message_ram::FrameFormat;
-use mcan::{
-    ConfigMode, ExtendedFilter, ExtendedId, FdCan, FdCanInstance, FilterAction, FilterMatch, Id,
-    InterruptLine, Interrupts, NormalOperationMode, RxFifo, TxFrameHeader, config::GlobalFilter,
-};
 use ww_device::Instant;
 use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, instant_of};
 
@@ -61,7 +61,7 @@ pub fn set_filters(can: &mut FdCan<ConfigMode>, filters: &[CanFilter]) -> Result
         can.set_extended_filter(index, element)?;
     }
     if filters.next().is_some() {
-        return Err(Error::Driver(mcan::Error::FilterIndexOutOfRange));
+        return Err(Error::Driver(canzone::Error::FilterIndexOutOfRange));
     }
     can.set_global_filter(GlobalFilter::reject_all());
     Ok(())
@@ -86,7 +86,7 @@ pub enum TxFormat {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     /// The driver refused the frame or the read, e.g. a data length the frame kind can't carry.
-    Driver(mcan::Error),
+    Driver(canzone::Error),
     /// The identifier is wider than 29 bits.
     Identifier,
     /// No room in the TX FIFO within the send timeout: no other node acknowledges, the controller is bus-off, or
@@ -96,8 +96,8 @@ pub enum Error {
     OffBus,
 }
 
-impl From<mcan::Error> for Error {
-    fn from(e: mcan::Error) -> Self {
+impl From<canzone::Error> for Error {
+    fn from(e: canzone::Error) -> Self {
         Error::Driver(e)
     }
 }
@@ -127,10 +127,10 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
     &WAKERS[instance as usize]
 }
 
-/// Interrupt handler. Call it from both interrupt vectors of the instance instead of [mcan::on_interrupt]: it
+/// Interrupt handler. Call it from both interrupt vectors of the instance instead of [canzone::on_interrupt]: it
 /// runs that, then wakes the instance's [McanTx] and [McanRx].
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
-    mcan::on_interrupt(instance, line);
+    canzone::on_interrupt(instance, line);
     let wakers = wakers(instance);
     wakers.tx.wake();
     wakers.rx.wake();
@@ -329,7 +329,7 @@ impl CanRx for McanRx<'_> {
     type Error = Error;
 
     /// Waits for a data frame and copies its data into `buf`, which must hold the longest frame of the bus (8
-    /// bytes, 64 with CAN FD); a shorter one fails with [mcan::Error::BufferTooSmall] and keeps the frame.
+    /// bytes, 64 with CAN FD); a shorter one fails with [canzone::Error::BufferTooSmall] and keeps the frame.
     /// Cancel-safe: a frame is taken out of the FIFO only by the poll that returns it.
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Error> {
         let waker = &wakers(self.can.instance).rx;

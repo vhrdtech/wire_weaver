@@ -336,7 +336,7 @@ cnt_core = { git = "https://github.com/romixlab/cnt", role = "runtime" }
 bedrock_led = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
 bedrock_crash = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
 im_promise = { git = "https://github.com/romixlab/im_promise", role = "runtime" }
-mcan = { git = "https://github.com/romixlab/canzone", role = "runtime" }
+canzone = { git = "https://github.com/romixlab/canzone", role = "runtime" }
 
 # API crates (R1): a crate that defines `#[ww_trait]` APIs describes an API and never runs one. Its normal
 # dependencies, direct or transitive, reach no layer-5 crate (`wire_weaver` first of all) beyond what `ww_api`'s

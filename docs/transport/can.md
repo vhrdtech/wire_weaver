@@ -47,7 +47,7 @@ Both halves can also note when a frame started on the wire, which [the time of t
 
 `CanSink` and `CanSource` put the bus link on these halves, and `FramedTx` and `FramedRx` do the framing on top, as on
 the other media. The `mcu/wire_weaver_can_mcan` crate implements both halves for the M_CAN controllers of the STM32G0
-and STM32H7, on the `mcan` driver. On the STM32H7, its `set_filters` makes the controller reject the frames for other
+and STM32H7, on the `canzone` driver. On the STM32H7, its `set_filters` makes the controller reject the frames for other
 nodes. A device that also serves the requests of a bus API is described in
 [Serving the bus](../api/chorus.md#serving-the-bus).
 
@@ -550,7 +550,7 @@ firmware builds for the STM32G0B1. The hardware check is CBUS-6, with B129 nodes
 covers what the simulation leaves out:
 
 - Edge filtering stays off. Erratum 2.15.1 of ES0548, "Desynchronization under specific condition with edge filtering
-  enabled", says the FDCAN "may desynchronize and incorrectly receive the first bit of the frame". The `mcan` driver
+  enabled", says the FDCAN "may desynchronize and incorrectly receive the first bit of the frame". The `canzone` driver
   keeps `CCCR.EFBI` at 0. The check reads it back.
 - Frames leave in the order they were queued, across a count wrap from 63 to 0, on the TX FIFO.
 - A full RX FIFO sets `RF0L`, and `CanStats::rx_lost` counts it.

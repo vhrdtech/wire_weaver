@@ -80,6 +80,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
 
 [[package]]
+name = "canzone"
+version = "0.3.0"
+source = "git+https://github.com/romixlab/canzone#5f725b791ee898d81cf7172f563ec38078e0e8c8"
+dependencies = [
+ "bitfield-struct",
+ "defmt 1.1.1",
+ "exact_units",
+ "portable-atomic",
+ "static_cell",
+]
+
+[[package]]
 name = "cargo_toml"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -516,7 +528,7 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 [[package]]
 name = "exact_units"
 version = "0.1.2"
-source = "git+https://github.com/romixlab/exact_units#a0ffe7d9c6bfa93f895b0938c6b99d7adf987720"
+source = "git+https://github.com/romixlab/exact_units#bb65ac723350a3cba6555158508cd179705c98d1"
 dependencies = [
  "defmt 1.1.1",
  "libm",
@@ -644,19 +656,6 @@ name = "managed"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ca88d725a0a943b096803bd34e73a4437208b6077654cc4ecb2947a5f91618d"
-
-[[package]]
-name = "mcan"
-version = "0.2.2"
-source = "git+https://github.com/romixlab/canzone#e60d1c2e959486e9df54018c377729d5c7aaf2cc"
-dependencies = [
- "bitfield-struct",
- "cortex-m",
- "defmt 1.1.1",
- "exact_units",
- "portable-atomic",
- "static_cell",
-]
 
 [[package]]
 name = "memchr"
@@ -889,7 +888,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -901,7 +900,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1215,10 +1214,10 @@ dependencies = [
 name = "wire_weaver_can_mcan"
 version = "0.1.0"
 dependencies = [
+ "canzone",
  "defmt 1.1.1",
  "embassy-sync",
  "embassy-time",
- "mcan",
  "ww_device",
 ]
 

@@ -1,7 +1,7 @@
 //! The blinky example device (`examples/blinky_device`) on B129A (STM32G0B1CE), over CAN: FDCAN1 on its TCAN1044V
 //! transceiver (TX PD1, RX PB8, standby PC13), 1 Mbit/s classic frames, node id 16. The LED is PB14.
 //!
-//! The medium is `ww_device::can` on the mcan driver (`mcu/wire_weaver_can_mcan`): frames leave in the order they
+//! The medium is `ww_device::can` on the canzone driver (`mcu/wire_weaver_can_mcan`): frames leave in the order they
 //! were queued, a lost frame drops only the message it belonged to. Run with `just run-b129a-can_blinky` in
 //! `examples_mcu/nucleo_g0b1re`; the host side is in `docs/transport/can.md`.
 #![no_std]
@@ -9,6 +9,7 @@
 #![feature(impl_trait_in_assoc_type)]
 
 use blinky_device::{Blinky, Led};
+use canzone::{FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming};
 use cnt as _; // the linker script cnt.x that .cargo/config.toml names comes with it
 use cortex_m::peripheral::NVIC;
 use cortex_m_rt::exception;
@@ -19,7 +20,6 @@ use embassy_stm32::interrupt;
 use embassy_stm32::rcc::mux::Fdcansel;
 use embassy_stm32::rcc::{Hse, HseMode, Pll, PllMul, PllPreDiv, PllRDiv, PllSource, Sysclk};
 use embassy_stm32::time::Hertz;
-use mcan::{FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming};
 use static_cell::{ConstStaticCell, StaticCell};
 use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, TxFormat, set_filters};
 use ww_device::can::{CanFilter, CanSink, CanSource};
@@ -126,7 +126,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let mut blinky = Blinky::new(LED.init(BoardLed(led)));
 
     // --8<-- [start:controller]
-    mcan::embassy::configure_pins!(tx: p.PD1, rx: p.PB8);
+    canzone::embassy::configure_pins!(tx: p.PD1, rx: p.PB8);
     let mut instances = unwrap!(FdCanInstances::new());
     let can = unwrap!(instances.take_enabled(FdCanInstance::FdCan1));
     let mut can = unwrap!(can.into_config_mode());

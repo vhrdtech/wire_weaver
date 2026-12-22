@@ -38,7 +38,9 @@ pub(crate) fn bus_client(
         );
     };
     let Some(client) = config.client_struct_path.get_ident() else {
-        bail!("it generates the client struct itself: name it with a plain identifier, `for RobotBus`");
+        bail!(
+            "it generates the client struct itself: name it with a plain identifier, `for RobotBus`"
+        );
     };
     if !config.shared_sub_levels.is_empty() {
         bail!("a level of a role is reached through the role, sub_levels can't replace it");
@@ -536,11 +538,7 @@ struct Place {
 }
 
 impl Place {
-    fn new(
-        api_bundle: &CodegenBundle,
-        level: &ApiLevelOwned,
-        item: &ApiItemOwned,
-    ) -> Result<Self> {
+    fn new(api_bundle: &CodegenBundle, level: &ApiLevelOwned, item: &ApiItemOwned) -> Result<Self> {
         let id = item.id.0;
         let (index_arg, path) = match &item.multiplicity {
             Multiplicity::Flat => (quote! {}, quote! { &[#id] }),
@@ -604,11 +602,7 @@ fn method(api_bundle: &CodegenBundle, item: &ApiItemOwned, place: &Place) -> Tok
     }
 }
 
-fn property(
-    api_bundle: &CodegenBundle,
-    item: &ApiItemOwned,
-    place: &Place,
-) -> Result<TokenStream> {
+fn property(api_bundle: &CodegenBundle, item: &ApiItemOwned, place: &Place) -> Result<TokenStream> {
     let ApiItemKindOwned::Property {
         ty,
         access,

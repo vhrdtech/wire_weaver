@@ -173,6 +173,9 @@ mod tests {
         let rates = budget().rates;
         let one = message_time(CanFormat::Classic, rates, &[0; 3]).unwrap();
         let more = message_time(CanFormat::Classic, rates, &[0; 40]).unwrap();
-        assert!(more > one * 5, "{more:?} for five frames and more of {one:?}");
+        assert!(
+            more > one * 5,
+            "{more:?} for five frames and more of {one:?}"
+        );
     }
 }

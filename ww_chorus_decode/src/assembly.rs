@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 
 use ww_framer::pieces::{Piece, pieces_out_of_band, verify_split};
 use ww_framer::traits::MessageKind;
-use ww_link::can::{
-    CanFdFraming, CanForm, CanFraming, CanId, PRIORITY_LEVELS, RxCounts, Sequence,
-};
+use ww_link::can::{CanFdFraming, CanForm, CanFraming, CanId, PRIORITY_LEVELS, RxCounts, Sequence};
 
 use crate::event::Broken;
 

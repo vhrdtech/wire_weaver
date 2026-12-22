@@ -104,11 +104,8 @@ pub(super) async fn call(args: CallArgs, selection: &Selection) -> Result<Ran> {
     let deadline = args.deadline_ms.map(Duration::from_millis);
     let answers = match &request.op {
         Op::Call { args } => {
-            let call = scope.call::<TailBytesOwned, Error>(
-                &request.path,
-                Ok(args.clone()),
-                RESOURCE,
-            );
+            let call =
+                scope.call::<TailBytesOwned, Error>(&request.path, Ok(args.clone()), RESOURCE);
             let value = |bytes: &TailBytesOwned| request.value(&bytes.0, bundle);
             collect(call, deadline, &request, &api, value).await?
         }
@@ -214,9 +211,14 @@ async fn collect<T: Send + 'static>(
             NodeResult::NotMember => Answer::failed("no longer a member of the group"),
             NodeResult::Incompatible { wire } => Answer::failed(match request.since {
                 Some(since) if wire.line == api.wire.line => {
-                    format!("incompatible: built for bus API {wire}, the item is there since {since}")
+                    format!(
+                        "incompatible: built for bus API {wire}, the item is there since {since}"
+                    )
                 }
-                _ => format!("incompatible: built for bus API {wire}, this one is {}", api.wire),
+                _ => format!(
+                    "incompatible: built for bus API {wire}, this one is {}",
+                    api.wire
+                ),
             }),
         };
         (answer.node, text)
@@ -451,8 +453,8 @@ impl Target {
         if text.bytes().all(|byte| byte.is_ascii_digit()) && !text.is_empty() {
             let node = text.parse::<u8>().ok();
             let node = node.filter(|id| (1..=LAST_NODE).contains(id));
-            let node = node
-                .ok_or_else(|| anyhow!("{text} is no node id: they go from 1 to {LAST_NODE}"))?;
+            let node =
+                node.ok_or_else(|| anyhow!("{text} is no node id: they go from 1 to {LAST_NODE}"))?;
             return Ok(Target {
                 to: BusTarget::Node(NodeId(UNib32(u32::from(node)))),
                 members: 0,
@@ -614,7 +616,10 @@ mod tests {
         assert_eq!(read.role_name, "joint");
         assert_eq!(read.role.gid, GlobalTypeId::new(517));
         let chain = ids(&api, "joint.limits.max");
-        assert_eq!((read.role_id, read.path.as_slice()), (chain[0], &chain[1..]));
+        assert_eq!(
+            (read.role_id, read.path.as_slice()),
+            (chain[0], &chain[1..])
+        );
 
         for text in ["joint.freeze", "joint.freeze()"] {
             let call = Request::parse(text, &api).expect("a call");
@@ -630,7 +635,10 @@ mod tests {
         // i16, little endian: 250 hundredths of a degree
         let answer = read.value(&[0xfa, 0x00], &api.bundle);
         assert!(answer.ok, "{answer:?}");
-        assert!(answer.text.contains("250") || answer.text.contains("2.5"), "{answer:?}");
+        assert!(
+            answer.text.contains("250") || answer.text.contains("2.5"),
+            "{answer:?}"
+        );
         let cut = read.value(&[0xfa], &api.bundle);
         assert!(!cut.ok, "{cut:?}");
     }
@@ -684,9 +692,20 @@ mod tests {
 
     #[test]
     fn completion_lists_the_items_of_every_role() {
-        let names: Vec<String> = role_items(&robot()).into_iter().map(|item| item.0).collect();
-        for name in ["joint.torque", "joint.freeze()", "joint.limits.max", "imu.tilt"] {
-            assert!(names.iter().any(|n| n == name), "{name} is not in {names:?}");
+        let names: Vec<String> = role_items(&robot())
+            .into_iter()
+            .map(|item| item.0)
+            .collect();
+        for name in [
+            "joint.torque",
+            "joint.freeze()",
+            "joint.limits.max",
+            "imu.tilt",
+        ] {
+            assert!(
+                names.iter().any(|n| n == name),
+                "{name} is not in {names:?}"
+            );
         }
     }
 }

@@ -679,12 +679,11 @@ async fn a_session_and_the_bus_reach_the_same_board() {
         let name = format!("chorus {served:?}");
         let interface = HostInterface(node, Switches::default());
         let _can = CanBus::attach(&name, interface, config).unwrap();
-        let client = Client::config(|c| {
-            c.can(&name, node_id(2)).resolver(tests_common::resolver())
-        })
-        .connect()
-        .await
-        .expect("connect");
+        let client =
+            Client::config(|c| c.can(&name, node_id(2)).resolver(tests_common::resolver()))
+                .connect()
+                .await
+                .expect("connect");
         let torque = torques(&[5]);
         let (angle, answers) = tokio::join!(
             async { client.joint().read_angle().read().await.unwrap() },
@@ -815,9 +814,9 @@ pub(crate) fn plug_discovering(
         Served::Blocking => tokio::task::spawn_local(blocking::serve_discovering::<
             BlockingJointBoard,
         >(bus, identity, join, board, events)),
-        Served::Owned => tokio::task::spawn_local(
-            blocking::serve_discovering::<OwnedJointBoard>(bus, identity, join, board, events),
-        ),
+        Served::Owned => tokio::task::spawn_local(blocking::serve_discovering::<OwnedJointBoard>(
+            bus, identity, join, board, events,
+        )),
     }
 }
 

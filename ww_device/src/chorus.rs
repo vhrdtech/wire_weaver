@@ -674,9 +674,7 @@ mod node {
     }
 
     /// Heartbeats, the allocator's call of a node without an id, and replies to discovery's requests.
-    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx> DiscoveryMedium<K, Tx, Rx>
-        for Discovering<'_, '_>
-    {
+    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx> DiscoveryMedium<K, Tx, Rx> for Discovering<'_, '_> {
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,

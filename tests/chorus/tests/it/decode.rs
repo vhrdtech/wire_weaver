@@ -75,7 +75,9 @@ async fn messages_show_by_name() {
                 "node 13 -> node 48: refuse joint.angle: no such role on this node, seq 6",
                 "node 48 -> node 8: write joint.torque = 5 mN·m, seq 7",
                 "node 8 -> node 48: reply joint.torque: done, seq 7",
-                &format!("node 48 -> node 8: at {when} call joint.freeze(), seq 9, queued as seq 8"),
+                &format!(
+                    "node 48 -> node 8: at {when} call joint.freeze(), seq 9, queued as seq 8"
+                ),
                 "node 8 -> node 48: reply joint.freeze: queued, seq 8",
                 "node 8 -> node 48: reply joint.freeze: done, seq 9",
             ];

@@ -260,7 +260,10 @@ fn bus_ls_shows_the_node() {
     assert_eq!(marks, "opened\nclosed\n");
 
     // nothing sent: the unique id is not known
-    let (out, _) = run(&scratch, &["bus", "ls", "--can", "loop@1M", "--listen-only"]);
+    let (out, _) = run(
+        &scratch,
+        &["bus", "ls", "--can", "loop@1M", "--listen-only"],
+    );
     assert!(!out.contains(&hex(&BOARD_UID.0)), "{out}");
     assert!(row_of(&out, BOARD_NODE).contains("operational"), "{out}");
 }
@@ -270,7 +273,9 @@ fn bus_call_shows_what_the_node_answered() {
     let scratch = scratch("bus-call");
     let api = bus_api();
     let call = |target: &str, what: &str| {
-        let args = ["bus", "call", "--can", "loop@1M", "--api", &api, target, what];
+        let args = [
+            "bus", "call", "--can", "loop@1M", "--api", &api, target, what,
+        ];
         run(&scratch, &args)
     };
     let (out, marks) = call("all", "joint.angle");
@@ -287,11 +292,16 @@ fn bus_call_fails_when_a_node_did_not_run_it() {
     let scratch = scratch("bus-call-fails");
     let api = bus_api();
     let node = BOARD_NODE.to_string();
-    let args = ["bus", "call", "--can", "loop@1M", "--api", &api, &node, "imu.tilt"];
+    let args = [
+        "bus", "call", "--can", "loop@1M", "--api", &api, &node, "imu.tilt",
+    ];
     let output = ww(&scratch, &args).output().expect("ww_loop runs");
     let text = format!("{output:?}");
     assert_eq!(output.status.code(), Some(1), "{text}");
-    assert_eq!(std::fs::read_to_string(marks(&scratch)).unwrap(), "opened\nclosed\n");
+    assert_eq!(
+        std::fs::read_to_string(marks(&scratch)).unwrap(),
+        "opened\nclosed\n"
+    );
 }
 
 /// What is wrong in the words themselves is told before the bus is opened.
@@ -318,7 +328,10 @@ fn bus_commands_refuse_wrong_words_without_opening_the_bus() {
     for (args, says) in [
         (&["bus", "ls"][..], "add --can BUS"),
         (&["bus", "ls", "--can", "loop@1M:2"], "works on a whole bus"),
-        (&["bus", "assign", "--can", "loop@1M", "1e0", "5"], "first 4 or more"),
+        (
+            &["bus", "assign", "--can", "loop@1M", "1e0", "5"],
+            "first 4 or more",
+        ),
         (&["bus", "assign", "--can", "loop@1M", "1e00", "64"], "64"),
     ] {
         let (ok, _, err) = run_unopened(&scratch, args);
@@ -333,7 +346,10 @@ fn bus_assign_moves_the_board_to_another_node_id() {
     let uid = hex(&BOARD_UID.0);
     let assign = ["bus", "assign", "--can", "loop@1M", &uid[..6], "5"];
     let (out, marks) = run(&scratch, &assign);
-    assert!(out.contains(&format!("Board {uid} has node id 5 now")), "{out}");
+    assert!(
+        out.contains(&format!("Board {uid} has node id 5 now")),
+        "{out}"
+    );
     assert_eq!(marks, "opened\nclosed\n");
 }
 
@@ -359,5 +375,8 @@ fn bus_watch_shows_events_until_stopped() {
     let rest = lines.count();
     let status = child.wait().expect("ww_loop ends");
     assert!(status.success(), "{status}, {rest} more lines");
-    assert_eq!(std::fs::read_to_string(marks(&scratch)).unwrap(), "opened\nclosed\n");
+    assert_eq!(
+        std::fs::read_to_string(marks(&scratch)).unwrap(),
+        "opened\nclosed\n"
+    );
 }

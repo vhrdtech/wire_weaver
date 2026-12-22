@@ -427,7 +427,13 @@ mod tests {
 
     #[test]
     fn error_frames() {
-        let text = |class| BusError { class, data: vec![] }.to_string();
+        let text = |class| {
+            BusError {
+                class,
+                data: vec![],
+            }
+            .to_string()
+        };
         assert_eq!(text(0x40), "error frame: bus off");
         let ack = "error frame: no acknowledgment, bus error";
         assert_eq!(text(0x20 | 0x80), ack);

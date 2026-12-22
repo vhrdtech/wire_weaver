@@ -155,10 +155,14 @@ macro_rules! blocking_board {
 
 blocking_board!(
     /// The board of a firmware without a heap.
-    BlockingJointBoard, api_impl, no_alloc = true
+    BlockingJointBoard,
+    api_impl,
+    no_alloc = true
 );
 
 blocking_board!(
     /// A board whose server has owned values, as one on a PC does (CBUS-14).
-    OwnedJointBoard, owned_api_impl, no_alloc = false
+    OwnedJointBoard,
+    owned_api_impl,
+    no_alloc = false
 );

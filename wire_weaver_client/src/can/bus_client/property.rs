@@ -213,7 +213,10 @@ mod tests {
     #[test]
     fn too_many_values_and_values_without_a_size_are_refused() {
         let many = serialize_each("torque", [1i16, 2, 3], Some(2)).unwrap_err();
-        assert!(many.to_string().contains("3 values for 2 members"), "{many}");
+        assert!(
+            many.to_string().contains("3 values for 2 members"),
+            "{many}"
+        );
         let text = serialize_each("name", ["knee".to_owned()], None).unwrap_err();
         assert!(text.to_string().contains("no fixed size"), "{text}");
     }

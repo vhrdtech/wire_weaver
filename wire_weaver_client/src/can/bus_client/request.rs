@@ -130,11 +130,7 @@ impl BusScope {
     }
 
     /// The property at `path` of the trait, `resource` its name in errors.
-    pub fn property<T, A, E>(
-        &self,
-        path: &[u32],
-        resource: &'static str,
-    ) -> BusProperty<T, A, E> {
+    pub fn property<T, A, E>(&self, path: &[u32], resource: &'static str) -> BusProperty<T, A, E> {
         BusProperty::new(self.clone(), self.join(path), resource)
     }
 }
@@ -198,11 +194,7 @@ pub struct BusRequest<T, E = Error> {
 }
 
 impl<T, E> BusRequest<T, E> {
-    pub(super) fn new(
-        scope: &BusScope,
-        payload: Result<Payload, Error>,
-        how: How<T, E>,
-    ) -> Self {
+    pub(super) fn new(scope: &BusScope, payload: Result<Payload, Error>, how: How<T, E>) -> Self {
         let (client, roles) = (scope.client.clone(), vec![scope.role.gid]);
         let mut request = Self::with_roles(client, scope.target, roles, payload, how);
         request.terms.since = scope.since;
@@ -282,7 +274,8 @@ impl<T, E> BusRequest<T, E> {
             payload,
             n: SyncSeq::new(0),
         };
-        outgoing.budget(&roll, &probes, self.sessions(), self.how.reply_len)
+        outgoing
+            .budget(&roll, &probes, self.sessions(), self.how.reply_len)
             .ok()
     }
 
@@ -634,11 +627,11 @@ impl Outgoing<'_> {
             time(&serialize(&message, len)?)
         };
         // the answers to probes are not known to be short
-        let probe_replies = reply(ReplyLen::Assumed.bytes())?
-            * u32::try_from(probes.len()).unwrap_or(u32::MAX);
-        let asked = roll.standings().filter(|(_, standing)| {
-            matches!(standing, Standing::Asked | Standing::Unknown)
-        });
+        let probe_replies =
+            reply(ReplyLen::Assumed.bytes())? * u32::try_from(probes.len()).unwrap_or(u32::MAX);
+        let asked = roll
+            .standings()
+            .filter(|(_, standing)| matches!(standing, Standing::Asked | Standing::Unknown));
         let replies = match asked.count() {
             0 if sessions == 0 && roll.is_empty() => usize::from(LAST_NODE),
             asked => asked + sessions,

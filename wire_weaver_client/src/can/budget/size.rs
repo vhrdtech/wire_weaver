@@ -7,7 +7,9 @@ use anyhow::{Result, bail};
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::{ElementSize, MaxSize};
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType};
-use ww_self::{ApiBundleOwned, FieldOwned, FieldsOwned, ItemEnumOwned, ItemStructOwned, Repr, TypeOwned};
+use ww_self::{
+    ApiBundleOwned, FieldOwned, FieldsOwned, ItemEnumOwned, ItemStructOwned, Repr, TypeOwned,
+};
 
 /// The longest value that is sized, in bits: more than any message carries.
 const VALUE_BITS_MAX: usize = 8 * 64 * 1024;

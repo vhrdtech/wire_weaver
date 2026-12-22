@@ -11,8 +11,8 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::can::bus_client::{
-    BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected, NodeResult,
-    ReadOnly, ReadWrite, SessionNode,
+    BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected,
+    NodeResult, ReadOnly, ReadWrite, SessionNode,
 };
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SharedClock};
 use wire_weaver_client::can::{CanBus, CanBusConfig};
@@ -117,20 +117,17 @@ impl Leg {
             ..Identity::new(9, kept)
         };
         let events = Rc::default();
-        let board = serve_discovering(
-            self.bus.clone(),
-            identity,
-            |_| {},
-            Torso::default(),
-            events,
-        );
+        let board = serve_discovering(self.bus.clone(), identity, |_| {}, Torso::default(), events);
         tokio::task::spawn_local(board);
     }
 
     /// Until `count` boards have their ids and told their infos.
     async fn ready(&self, count: usize) {
         let wait = Duration::from_secs(8);
-        assert!(self.robot.client().wait_nodes(count, wait).await, "{count} nodes");
+        assert!(
+            self.robot.client().wait_nodes(count, wait).await,
+            "{count} nodes"
+        );
     }
 
     fn joints(&self, target: BusTarget) -> Joint {
@@ -361,10 +358,7 @@ async fn a_node_without_a_value_refuses_and_too_many_values_are_not_sent() {
         assert_eq!(written.values().count(), 2);
         let refused = written.get(node(6));
         assert!(
-            matches!(
-                refused,
-                Some(NodeResult::Refused(ChorusErrorOwned::NoSlot))
-            ),
+            matches!(refused, Some(NodeResult::Refused(ChorusErrorOwned::NoSlot))),
             "{refused:?}"
         );
         let four = [1, 2, 3, 4].map(JointTorque::new);
@@ -425,13 +419,7 @@ async fn a_node_without_chorus_answers_over_its_session() {
         let mut board = JointBoard::new();
         board.angle = Angle::new(20);
         let seen = Rc::default();
-        tokio::task::spawn_local(serve::<2, _>(
-            leg.bus.clone(),
-            SESSION,
-            |_| {},
-            board,
-            seen,
-        ));
+        tokio::task::spawn_local(serve::<2, _>(leg.bus.clone(), SESSION, |_| {}, board, seen));
         let session = Client::config(|c| {
             c.can(bus_name("client session", served), node_id(SESSION))
                 .resolver(tests_common::resolver())
@@ -440,8 +428,8 @@ async fn a_node_without_chorus_answers_over_its_session() {
         .await
         .expect("connect");
         let last = node(SESSION.into());
-        let session = SessionNode::new(last, session.cmd.clone())
-            .ranked_role(JOINT.gid, Rank::new(3));
+        let session =
+            SessionNode::new(last, session.cmd.clone()).ranked_role(JOINT.gid, Rank::new(3));
         let config = RobotBus::config().session(session);
         let discovery = Arc::new(BusDiscovery::start(&leg.can, DiscoveryConfig::new()));
         let leg = Leg {

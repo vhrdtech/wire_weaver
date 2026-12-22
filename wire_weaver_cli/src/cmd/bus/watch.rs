@@ -42,8 +42,7 @@ pub(super) struct WatchArgs {
 pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran> {
     let mut stop = StopSignal::install();
     let bus = open_selected(selection, "watch").await?;
-    let discovery =
-        BusDiscovery::start(&bus, DiscoveryConfig::new().listen_only(args.listen_only));
+    let discovery = BusDiscovery::start(&bus, DiscoveryConfig::new().listen_only(args.listen_only));
     let mut events = discovery.events();
     let quit_key = QuitKey::listen(&stop);
     eprintln!(
@@ -122,7 +121,12 @@ fn event_line(event: &DiscoveryEvent, roster: &[Member]) -> String {
     };
     match event {
         DiscoveryEvent::Joined(node) => {
-            format!("node {} {}{}", id(node), style("joined").green(), state(node))
+            format!(
+                "node {} {}{}",
+                id(node),
+                style("joined").green(),
+                state(node)
+            )
         }
         DiscoveryEvent::Rebooted(node) => {
             let what = style("started again").yellow();
@@ -144,7 +148,11 @@ fn event_line(event: &DiscoveryEvent, roster: &[Member]) -> String {
         ),
         DiscoveryEvent::Silent(board) => silent_line(board),
         DiscoveryEvent::Allocated { unique_id, node } => {
-            format!("node {} given to board {}", id(node), hex::encode(unique_id.0))
+            format!(
+                "node {} given to board {}",
+                id(node),
+                hex::encode(unique_id.0)
+            )
         }
     }
 }
@@ -174,7 +182,10 @@ mod tests {
         assert_eq!(change(Some("operational, nominal")), None);
         let line = change(Some("operational, warning")).expect("a line");
         let line = console::strip_ansi_codes(&line).into_owned();
-        assert_eq!(line, "node 3 is operational, warning, was operational, nominal");
+        assert_eq!(
+            line,
+            "node 3 is operational, warning, was operational, nominal"
+        );
         // back after it was offline: the event says so
         assert_eq!(change(None), None);
         assert_eq!(change(Some("operational, nominal")), None);

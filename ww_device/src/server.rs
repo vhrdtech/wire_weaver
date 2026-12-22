@@ -14,9 +14,7 @@ use wire_weaver::{
 
 #[cfg(feature = "chorus")]
 use crate::chorus::Chorus;
-use crate::chorus::{
-    BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus,
-};
+use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,

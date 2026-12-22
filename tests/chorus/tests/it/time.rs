@@ -13,9 +13,7 @@ use wire_weaver_client::can::discovery::{
 };
 use wire_weaver_client::can::time::BusTime;
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use ww_can_sim::{
-    BitRate, Bus, BusConfig, Crystal, Driver, Fault, Node as SimNode, NodeConfig,
-};
+use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Fault, Node as SimNode, NodeConfig};
 use ww_chorus::Node;
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
 use ww_chorus::time::{BusClock, NodeTime, PERIOD, Steer, TimeSource};

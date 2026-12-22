@@ -514,7 +514,11 @@ impl<'a> Bus<'a> {
         let Some(role) = role else {
             let groups = self.api.groups.iter().map(|group| group.ident.clone());
             let roles = self.roles.iter().map(|role| role.item.ident.clone());
-            return Err(unknown("group or role", first, groups.chain(roles).collect()));
+            return Err(unknown(
+                "group or role",
+                first,
+                groups.chain(roles).collect(),
+            ));
         };
         let mut level = role.level;
         let mut path = Vec::new();
@@ -774,9 +778,7 @@ impl<'a> Bus<'a> {
             })?;
             names.push(item.ident.as_str());
             if depth + 1 < path.len() {
-                level = item
-                    .get_as_level(self.bundle)
-                    .map_err(BudgetError::Model)?;
+                level = item.get_as_level(self.bundle).map_err(BudgetError::Model)?;
             }
         }
         Ok(names.join("."))

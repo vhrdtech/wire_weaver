@@ -124,7 +124,9 @@ pub(crate) async fn serve<B: BlockingBoard>(
         if board.joint().owes_an_answer() && stopped.is_none() {
             stopped = Some(Instant::from_micros(micros(bus.now() + STOPPING)));
         }
-        board.joint().show(&mut seen.borrow_mut(), micros(bus.now()));
+        board
+            .joint()
+            .show(&mut seen.borrow_mut(), micros(bus.now()));
     }
 }
 

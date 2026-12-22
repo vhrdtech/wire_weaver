@@ -331,7 +331,16 @@ mod tests {
     #[test]
     fn frames_that_are_none() {
         assert_eq!(frame("123"), Err(LineError::NoFrame));
-        for id in ["", "+12", "12", "800", "1234", "40000000", "123456789", "é1"] {
+        for id in [
+            "",
+            "+12",
+            "12",
+            "800",
+            "1234",
+            "40000000",
+            "123456789",
+            "é1",
+        ] {
             assert_eq!(frame(&format!("{id}#00")), Err(LineError::BadId), "{id}");
         }
         for payload in ["0", "0g", "#", "#g00", "#é", "é"] {

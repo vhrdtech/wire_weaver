@@ -124,15 +124,16 @@ fn print(budget: &Budget, limit: u8) {
     let mut header = vec!["ITEM", "MESSAGE", "PER SECOND", "BYTES"];
     header.extend(rates.iter().map(String::as_str));
     let mut rows: Vec<Vec<String>> = budget.items.iter().map(item_row).collect();
-    let mut total = vec!["total".to_owned(), String::new(), String::new(), String::new()];
+    let mut total = vec![
+        "total".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
+    ];
     total.extend(budget.totals.iter().map(|total| {
         let text = loads(total.worst, total.typical);
         let text = style(text).bold();
-        let text = if total.fits {
-            text.green()
-        } else {
-            text.red()
-        };
+        let text = if total.fits { text.green() } else { text.red() };
         text.to_string()
     }));
     rows.push(total);
@@ -178,7 +179,10 @@ fn item_row(item: &ItemLoad) -> Vec<String> {
         rate_text(item.rate.get()),
         item.size.get().to_string(),
     ];
-    let loads = item.loads.iter().map(|load| loads(load.worst, load.typical));
+    let loads = item
+        .loads
+        .iter()
+        .map(|load| loads(load.worst, load.typical));
     row.extend(loads);
     row
 }

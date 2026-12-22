@@ -291,15 +291,8 @@ impl<
     pub fn with_discovery<'c>(
         self,
         discovery: &'a mut ww_chorus::discovery::NodeDiscovery<'c>,
-    ) -> Server<
-        'a,
-        P,
-        M,
-        Q,
-        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, Discovering<'a, 'c>, T>,
-        S,
-        N,
-    > {
+    ) -> Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, Discovering<'a, 'c>, T>, S, N>
+    {
         self.change(|medium, timed, bus| (medium, timed, bus.with_discovery(discovery)))
     }
 }

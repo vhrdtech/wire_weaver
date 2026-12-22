@@ -100,7 +100,10 @@ fn a_length_without_a_dlc_is_padded() {
     assert_eq!(typical(true, 9, fd), typical(true, 12, fd));
     // without a data bit rate, more than 8 bytes are a CAN FD frame at the nominal one
     let slow = worst_case(true, 64, rates(1_000_000, None));
-    assert_eq!(slow, worst_case(true, 64, rates(1_000_000, Some(1_000_000))));
+    assert_eq!(
+        slow,
+        worst_case(true, 64, rates(1_000_000, Some(1_000_000)))
+    );
 }
 
 #[test]

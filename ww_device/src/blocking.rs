@@ -521,7 +521,7 @@ where
         now: Instant,
     ) -> EventWriter<'_, Sink<'_, 'a, P, S::Host, H::Later<'_>>> {
         let core = &mut self.core;
-        let (_, later) = H::split(core.scratch);
+        let (_, later) = H::split(core.scratch, core.bus.answers());
         let ctx = Ctx {
             link: &mut core.link,
             out: &mut core.out,
@@ -806,6 +806,8 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         medium: B::Medium,
         scratch: Scratch<'_>,
     ) {
+        // asked here, for a request of the bus borrows it while it runs
+        let answers = bus.answers();
         loop {
             let call = match core::mem::replace(&mut arrived, Arrived::Nothing) {
                 Arrived::Reply(reply) => {
@@ -815,7 +817,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 // without a queue and a node nothing more: the one call of `serve` stays, not a loop around it
                 Arrived::Request(request) if !Q::QUEUES && !H::SERVES => {
                     let call = self.of_session(request);
-                    self.serve::<B, H>(call, backend, medium, scratch);
+                    self.serve::<B, H>(call, backend, medium, scratch, answers);
                     return;
                 }
                 Arrived::Request(request) => self.of_session(request),
@@ -859,7 +861,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 reply: &mut *scratch.reply,
                 event: &mut *scratch.event,
             };
-            let reply = self.serve::<B, H>(call, backend, medium, parts);
+            let reply = self.serve::<B, H>(call, backend, medium, parts, answers);
             if H::SERVES && of_bus {
                 let reply = scratch.reply.get(reply).unwrap_or_default();
                 if let Some(reply) = bus.answered(reply, scratch.event) {
@@ -892,20 +894,21 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     }
 
     /// Serve one request: the events the backend's handlers send, then the reply. Returns where the reply to a
-    /// request of the bus is in the reply scratch, for the node.
+    /// request of the bus is in the reply scratch, for the node. `answers` is [BusRequests::answers].
     fn serve<B: WireWeaverApiBackend, H: BusRequests<K>>(
         &mut self,
         call: Call<'_>,
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
+        answers: bool,
     ) -> Range<usize> {
         let Scratch {
             reply: scratch,
             event: event_scratch,
         } = scratch;
         let (base, size) = (scratch.as_ptr() as usize, scratch.len());
-        let (scratch, later) = H::split(scratch);
+        let (scratch, later) = H::split(scratch, answers);
         let (request, scratch) = crate::into_mount(call.request, scratch, |request, buf| {
             backend.global_into_mount(request, buf)
         });

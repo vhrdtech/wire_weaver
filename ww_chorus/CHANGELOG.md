@@ -32,3 +32,4 @@
 - `Table`, what a node serves of its bus, with `Groups` and `each_size` (CBUS-3).
 - `Node` runs bus requests through a generated server: groups, ranks, `WriteEach`, syncs and replies (CBUS-3).
 - `Node` keeps `AT` requests until their shared time (CBUS-3).
+- `Node::forget_own` drops the waiting requests to the node alone, for a node that loses its id (CBUS-2).

@@ -187,8 +187,13 @@ impl<const SLOTS: usize, const BYTES: usize> Held<SLOTS, BYTES> {
 
     /// Forget the messages that came on `connection`, with no answer: its session is gone.
     pub fn forget(&mut self, connection: ConnectionId) {
+        self.forget_if(|on| on == connection);
+    }
+
+    /// Forget the messages that came on a connection `gone` names, with no answer.
+    pub fn forget_if(&mut self, gone: impl Fn(ConnectionId) -> bool) {
         let slots = self.slots.iter_mut();
-        for slot in slots.filter(|slot| slot.connection == connection) {
+        for slot in slots.filter(|slot| gone(slot.connection)) {
             slot.len = 0;
         }
     }

@@ -650,6 +650,8 @@ impl<
                 let sent = send_reply(&mut self.link, &mut self.out, &self.clock, reply);
                 PollOutOfLine(sent).await;
             }
+            // asked here, for a request of the bus borrows it while it runs
+            let answers = self.bus.answers();
             let step = if let Some((slot, key, request)) = request.take() {
                 let connection = self.link.connection(slot);
                 match self.timed.arrived(request, connection, self.scratch) {
@@ -706,7 +708,7 @@ impl<
                 Some(slot) => self.link.agreed_max_message_len(slot),
                 None => self.link.max_message_len(),
             };
-            let (scratch, later) = H::split(self.scratch);
+            let (scratch, later) = H::split(self.scratch, answers);
             let mut sink = Sink {
                 link: &mut self.link,
                 out: &mut self.out,
@@ -785,7 +787,7 @@ impl<
                 link: &mut self.link,
                 out: &mut self.out,
                 clock: &self.clock,
-                later: H::split(self.scratch).1,
+                later: H::split(self.scratch, self.bus.answers()).1,
             },
             self.event_scratch,
         )

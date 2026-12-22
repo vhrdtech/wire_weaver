@@ -29,6 +29,10 @@ const DEPTH_MAX: usize = 16;
 /// numbered from 1 and never get there.
 const CONNECTION: u32 = 1 << 31;
 
+/// Set in the [ConnectionId] under which a request to this node alone waits for its time: it is for the node's id, one
+/// to a group or to all is not. Handlers never see it, for [requester] drops it.
+const TO_NODE: u32 = 1 << 30;
+
 /// The connection the requests of the node `requester` come on, in the handlers' `cx.call()`.
 pub const fn connection(requester: NodeId) -> ConnectionId {
     ConnectionId(CONNECTION | requester.0 as u32)
@@ -464,7 +468,10 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
             seq,
             priority: self.job.priority,
         };
-        let connection = connection(self.job.from);
+        let mut connection = connection(self.job.from);
+        if to == Destination::Node {
+            connection.0 |= TO_NODE;
+        }
         match self.held.put(message, t, connection, waiting) {
             Ok(_) => {
                 // its own seq is for when it ran
@@ -515,9 +522,15 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         self.held.sleep(shared)
     }
 
-    /// Forget every request that waits for its time, with no answer: the node leaves the bus, or takes another id.
+    /// Forget every request that waits for its time, with no answer: the node leaves the bus.
     pub fn clear(&mut self) {
         self.held.clear();
+    }
+
+    /// Forget the requests to this node alone that wait for their time, with no answer: the node loses its id or takes
+    /// another one. Those to its groups and to all don't depend on the id, and still run.
+    pub fn forget_own(&mut self) {
+        self.held.forget_if(|on| on.0 & TO_NODE != 0);
     }
 
     /// What the request of `kind` whose fields `rd` holds makes the node run, its request in the buffer.

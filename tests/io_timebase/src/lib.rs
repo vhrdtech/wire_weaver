@@ -348,10 +348,14 @@ mod tests {
                 };
                 let line_locked = matches!(m.sync_config, SyncConfig::Slave { .. })
                     && m.sync_status.state == SyncState::Locked;
-                // best first: the list's order, or the fixed ranking (a line before the host)
+                // best first: the list's order, or the fixed ranking (a line before the bus before the host)
                 let rank = |s: SyncSource| match &self.sources {
                     Some(list) => list.iter().position(|l| *l == s),
-                    None => Some(if s == SyncSource::Host { 1 } else { 0 }),
+                    None => Some(match s {
+                        SyncSource::Host => 2,
+                        SyncSource::Bus => 1,
+                        _ => 0,
+                    }),
                 };
                 let host = rank(SyncSource::Host);
                 if host.is_none() || (line_locked && rank(line) < host) {
@@ -832,7 +836,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ww_io_timebase_{}", std::process::id()));
         let cache = RateCache::in_dir(&dir, "mock-0001");
         // the mock runs 1 % fast
-        cache.store(1.0 / 1.01).unwrap();
+        cache.store(-9_900_990).unwrap();
         let options = ww_clock_sync::Options {
             rate_cache: Some(cache.clone()),
             ..fast_options()
@@ -879,11 +883,11 @@ mod tests {
         // the mock runs 1 % fast in real time: the fit has it within its own bound, which holds however loaded the
         // PC is (round trips of milliseconds only widen it); how close the fit gets is the estimator's tests' job
         let fit = status.fit.unwrap();
-        let bound = fit.rate_bound_ppb(1_000).unwrap();
+        let bound = fit.rate_bound_ppb(ww_si::Nanos::new(1_000)).unwrap();
         assert!(
-            (fit.rate_ppb() + 9_900_990).unsigned_abs() <= bound,
+            (fit.rate_ppb + 9_900_990).unsigned_abs() <= bound,
             "{} ppb, bound {bound} ppb",
-            fit.rate_ppb()
+            fit.rate_ppb
         );
         assert_eq!(status.source, Some(SyncSource::Host));
         let device_status = status.device.unwrap();

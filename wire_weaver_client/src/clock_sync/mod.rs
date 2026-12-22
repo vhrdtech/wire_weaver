@@ -20,7 +20,6 @@
 
 pub(crate) mod auto;
 mod device_time;
-mod estimator;
 mod host_clock;
 mod rate_cache;
 mod sync;
@@ -28,7 +27,11 @@ mod sync;
 pub use auto::{ClockSteering, ENV, Phase, rate_key, serves_host_sync};
 pub(crate) use auto::{Start, enabled_from_env, prepare, start};
 pub use device_time::{DeviceTime, DeviceTimeError};
-pub use estimator::{Added, Estimator, EstimatorConfig, Fit, Sample};
 pub use host_clock::HostClock;
 pub use rate_cache::{CachedRate, RateCache, STATE_DIR_ENV, state_dir};
 pub use sync::{ClockClient, ClockSync, Options, Pace, Status, steerer};
+pub use ww_clock_fit::{Added, EstimatorConfig, Fit, Sample};
+
+/// Fits a device's clock over the host's monotonic clock, from up to 512 readings ([ww_clock_fit], which nodes of a
+/// bus use too).
+pub type Estimator = ww_clock_fit::Estimator<512>;

@@ -39,7 +39,7 @@ settings_api = { path = "../../examples/settings_api", default-features = false,
 wire_weaver_usb_embassy = { path = "../../mcu/wire_weaver_usb_embassy", optional = true }
 wire_weaver_can_mcan = { path = "../../mcu/wire_weaver_can_mcan", features = ["g0", "defmt"], optional = true }
 # the FDCAN driver under wire_weaver_can_mcan, for the can bin's bring-up
-mcan = { version = "0.2.1", git = "https://github.com/romixlab/canzone", features = ["g0", "embassy", "defmt"], optional = true }
+canzone = { version = "0.3.0", git = "https://github.com/romixlab/canzone", features = ["g0", "embassy", "defmt"], optional = true }
 ww_device = { path = "../../ww_device", features = ["defmt", "embassy-time"] }
 wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
 ww_client_server = { path = "../../ww_client_server", default-features = false }
@@ -58,7 +58,7 @@ defmt_rtt = ["dep:defmt-rtt"]
 rtt_target = ["dep:rtt-target", "ww_device/rtt"]
 usb = ["dep:embassy-usb", "dep:wire_weaver_usb_embassy"]
 # the blinky device over CAN on B129A's FDCAN1, for the can_blinky bin
-can = ["dep:mcan", "dep:wire_weaver_can_mcan", "dep:ww_tap"]
+can = ["dep:canzone", "dep:wire_weaver_can_mcan", "dep:ww_tap"]
 # the thermometer example device (examples/thermometer_device) on the chip's temperature sensor, for the thermometer bin
 thermometer = ["usb", "dep:thermometer_api", "dep:thermometer_device"]
 # settings_api::SettingsDemo kept in flash through ww_settings, for the settings bin

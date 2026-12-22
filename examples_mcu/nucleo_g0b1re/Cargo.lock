@@ -164,6 +164,7 @@ version = "0.1.0"
 dependencies = [
  "bedrock_crash",
  "blinky_device",
+ "canzone",
  "cnt",
  "cortex-m",
  "cortex-m-rt",
@@ -175,7 +176,6 @@ dependencies = [
  "embassy-sync",
  "embassy-time",
  "embassy-usb",
- "mcan",
  "portable-atomic",
  "rtt-target",
  "settings_api",
@@ -191,6 +191,20 @@ dependencies = [
  "ww_settings",
  "ww_si",
  "ww_tap",
+]
+
+[[package]]
+name = "canzone"
+version = "0.3.0"
+source = "git+https://github.com/romixlab/canzone#5f725b791ee898d81cf7172f563ec38078e0e8c8"
+dependencies = [
+ "bitfield-struct",
+ "cortex-m",
+ "defmt 1.1.1",
+ "embassy-sync",
+ "exact_units",
+ "portable-atomic",
+ "static_cell",
 ]
 
 [[package]]
@@ -888,7 +902,7 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 [[package]]
 name = "exact_units"
 version = "0.1.2"
-source = "git+https://github.com/romixlab/exact_units#a0ffe7d9c6bfa93f895b0938c6b99d7adf987720"
+source = "git+https://github.com/romixlab/exact_units#bb65ac723350a3cba6555158508cd179705c98d1"
 dependencies = [
  "defmt 1.1.1",
  "libm",
@@ -1087,20 +1101,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
 dependencies = [
  "regex-automata",
-]
-
-[[package]]
-name = "mcan"
-version = "0.2.2"
-source = "git+https://github.com/romixlab/canzone#e60d1c2e959486e9df54018c377729d5c7aaf2cc"
-dependencies = [
- "bitfield-struct",
- "cortex-m",
- "defmt 1.1.1",
- "embassy-sync",
- "exact_units",
- "portable-atomic",
- "static_cell",
 ]
 
 [[package]]
@@ -1421,7 +1421,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -1433,7 +1433,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#dcba9f087d2bc824f18d55dec421afb3dc99e490"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1910,10 +1910,11 @@ dependencies = [
 name = "wire_weaver_can_mcan"
 version = "0.1.0"
 dependencies = [
+ "canzone",
  "defmt 1.1.1",
  "embassy-sync",
  "embassy-time",
- "mcan",
+ "heapless 0.9.3",
  "ww_device",
 ]
 

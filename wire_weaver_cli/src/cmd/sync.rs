@@ -96,7 +96,7 @@ impl From<&Status> for View {
             fitted: s.fit.is_some(),
             source: s.source,
             answered: s.answered,
-            rate_ppb: s.fit.map(|f| f.rate_ppb()),
+            rate_ppb: s.fit.map(|f| f.rate_ppb),
             min_rtt: s.fit.map(|f| f.min_rtt),
             residual: s.residual,
             check_rtt: s.check_rtt,
@@ -548,6 +548,7 @@ fn row(name: &str, s: &View, note: Option<&str>) -> Row {
     let source = match s.source {
         Some(SyncSource::Host) => "host".into(),
         Some(SyncSource::Line { format }) => format!("line {format:?}"),
+        Some(SyncSource::Bus) => "bus".into(),
         Some(SyncSource::Unknown(n)) => format!("<unknown {n}>"),
         // its source list leaves the host out
         None if s.answered => "none".into(),

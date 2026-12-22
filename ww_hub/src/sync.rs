@@ -330,7 +330,7 @@ fn fill(e: &mut SyncEntryOwned, s: &Status) {
     e.steerer = device.and_then(|d| d.steerer.clone());
     e.noted = device.and_then(|d| d.noted.clone());
     e.followed = s.followed;
-    e.rate_ppb = s.fit.map(|f| f.rate_ppb());
+    e.rate_ppb = s.fit.map(|f| f.rate_ppb);
     e.rate_from_cache = s.fit.is_some_and(|f| f.prior);
     e.min_rtt_ns = s.fit.map(|f| f.min_rtt);
     e.residual_ns = s.residual;

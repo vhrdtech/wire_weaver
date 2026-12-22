@@ -8,6 +8,10 @@
 
 - Crate moved from `ww_stdlib/ww_timebase` to the repo root, beside `ww_link` and `ww_framer` (architecture-layers.md R5): framework by content, not a standard API. Name and version unchanged; `repository` now points at `wire_weaver` instead of `ww_stdlib`.
 
+### Features
+
+- `SyncSource::Bus`: a node's shared clock follows the time master of its bus, ranked between line and host (CBUS-5).
+
 ### Breaking
 
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

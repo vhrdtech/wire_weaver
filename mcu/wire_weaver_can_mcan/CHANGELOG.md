@@ -4,11 +4,14 @@
 
 ### Breaking
 
+- The driver crate is `canzone` 0.3, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
 - `McanCan::new` takes no `FdCanInstance`: drop the argument, the driver knows its instance (CBUS-3).
 
 ### Features
 
+- `with_timestamps` stamps marked sent frames too: a node can be its bus's time master; `take_lost_tx_stamps` counts losses (CBUS-20).
+- `McanCan::with_timestamps` stamps received frames by the FDCAN's counter, for the bus's time (CBUS-5).
 - `McanCan::reconfigure` sends the queued frames, then sets filters or bit timing for a new node id or bit rate (CBUS-2).
 - A frame waits at most `SEND_TIMEOUT` for the bus, so a node alone on it keeps serving its other links (TR-6).
 - `set_filters` rejects frames for other nodes in the controller, on the STM32G0 and H7 (CBUS-3).
-- `McanCan`, `McanTx`, `McanRx`: the `ww_device::can` medium on mcan's FDCAN driver for STM32 G0 and H7 (TR-6).
+- `McanCan`, `McanTx`, `McanRx`: the `ww_device::can` medium on canzone's FDCAN driver for STM32 G0 and H7 (TR-6).

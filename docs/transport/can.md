@@ -43,9 +43,11 @@ The `can` module of `ww_device` is the device's end. A CAN driver gives it two h
 - `CanRx` reads a frame. It also says how often the controller lost frames to a full receive FIFO (M_CAN's `RF0L`,
   bxCAN's `FOVR`).
 
+Both halves can also note when a frame started on the wire, which [the time of the bus](#the-time-of-the-bus) needs.
+
 `CanSink` and `CanSource` put the bus link on these halves, and `FramedTx` and `FramedRx` do the framing on top, as on
 the other media. The `mcu/wire_weaver_can_mcan` crate implements both halves for the M_CAN controllers of the STM32G0
-and STM32H7, on the `mcan` driver. On the STM32H7, its `set_filters` makes the controller reject the frames for other
+and STM32H7, on the `canzone` driver. On the STM32H7, its `set_filters` makes the controller reject the frames for other
 nodes. A device that also serves the requests of a bus API is described in
 [Serving the bus](../api/chorus.md#serving-the-bus).
 
@@ -353,13 +355,13 @@ that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
 envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.2 KB of flash and 272 bytes of static
-memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,400 instructions.
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,500 instructions.
 
 Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:23:42"
+--8<-- "docs/generated/measured/chorus.txt:24:43"
 ```
 
 ### Host side
@@ -378,7 +380,8 @@ id, and `switch_bit_rate` changes the bit rate of the whole bus and says how tha
 At the shared time, `switch_bit_rate` switches the host's interface with `CanBus::set_bit_rates`. Tokio's timer has a
 step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
 after the shared time, or about 5 seconds after it when a node may have missed the call-off. The shared time is the
-host's UTC by default, for nodes whose clocks are synced to it. `DiscoveryConfig::clock(SharedClock::Since { start, at
+host's UTC by default, for nodes whose clocks are synced to it, over their sessions or by [the time of the
+bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, at
 })` counts on tokio's clock instead, from the shared time `at` at the instant `start`, for simulated nodes. Before it
 sends anything, `switch_bit_rate` refuses an interface that can't switch, a time less than a second ahead, and bit rates
 that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
@@ -399,6 +402,115 @@ the same as any sender can call a node's methods. A security review of discovery
 - `BusNode::switch_bit_rate` and `BusNode::switch_step` from any sender, which take the nodes that commit to it off
   the bus: for 4 seconds, or for good with a `Keep`.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
+- A forged `TimeSync` with a better quality, which moves the clock of every node that follows the bus, and so the
+  moment at which a request at a shared time or a bit rate switch happens.
+
+## The time of the bus
+
+Requests at a shared time and the switch of a bus's bit rate need every node to have the same time. A host can give
+the time to one node over its [[link session]], but then it needs a session with every node. On the bus, one sender
+gives the time to all nodes at once, without a session (CBUS-5). That sender is the time master.
+
+The master sends a `TimeSync` message to every node, four times a second by default. The message goes out at the most
+urgent priority, in one classic frame:
+
+| Field | Bits | What it holds |
+|---|---|---|
+| Kind | 4 | 11, `TimeSync` among the Chorus messages |
+| `seq` | 4 | A count of the master's syncs |
+| `quality` | 4 | How good the master's clock is; lower is better |
+| `prev` | 52 | UTC in µs when the sync before this one started on the wire, or 0 when the master doesn't know it |
+
+A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
+of the one before. The CAN controllers of the master and of every node note when the start of a frame passed. A node
+that hears two syncs in a row therefore has a pair of times for the first one: the master's and its own. No time in
+the pair was read by software, so interrupts and queues don't add to the error.
+
+A node keeps the last 16 pairs and fits a line through them, with the same estimator the host uses for a device
+(`ww_clock_fit`), in integers. The line gives the node the offset of its clock and the rate of its crystal. A lost sync
+costs one or two pairs. A pair that lies more than 50 µs from the line is dropped, and three of them in a row start a
+new line.
+
+On the simulated bus, nodes whose crystals are off by up to 50 ppm stay within 3 µs of UTC. The precision on hardware
+is not measured yet (CBUS-6).
+
+### Who the master is
+
+Any node whose controller stamps what it sends can be the master, and so can the host. The one with the best clock is:
+
+| Quality | Clock |
+|---|---|
+| 2 | On a sync line, such as IRIG-B or PPS |
+| 6 | Given by a PC: the host itself, or a node that a host steers |
+| One more than its master's | A node that followed the bus |
+
+A master that hears a better one stops at once. Between two masters of the same quality, the lower node id stays. A
+node with a better clock than the master's takes over without waiting. All others stand by, and one takes over after
+3 seconds of silence and 20 ms for each step of its node id. The bus then goes on with the time of that node, which
+keeps the rate it learned. A node that never had the time sends nothing.
+
+A firmware's clock should therefore keep its time for more than 5 seconds without a sync, in holdover, before it
+reports that it runs free.
+
+### On a node
+
+`Server::with_time` adds a `NodeTime` to a server that serves the bus with `with_chorus`. The state is static, like the
+node's:
+
+```rust
+--8<-- "tests/chorus/tests/it/time.rs:time"
+```
+
+The second argument is the shared clock of the firmware, the one it serves as `ww_timebase::Clock` and gives to
+`with_chorus`. It implements `BusClock`: where its time comes from, what the shared time is at a time since boot, and how
+to take a new point of the line. A real clock slews to the point. This one, from a test, takes it at once:
+
+```rust
+--8<-- "tests/chorus/tests/it/time.rs:clock"
+```
+
+A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`, and one that a host steers reports
+`TimeSource::Host`. The shared clock's `SyncSource` is `Bus` while it follows the master.
+
+The CAN driver has to give the timestamps:
+
+- `CanRxFrame::stamp` is when the frame started on the wire, on the clock of the server. A node without it knows who
+  the master is and can't follow it.
+- `CanTx::send` gets a mark with a sync. `CanTx::take_tx_stamp` later returns that mark and when its frame started. A
+  driver that has this returns true from `CanTx::stamps_tx`. A node without it follows and is never the master.
+
+A 16-bit counter at 1 MHz wraps every 65 ms. `ww_device::can::instant_of` turns its value into the server's time, if
+the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7, `wire_weaver_can_mcan` stamps
+received and sent frames after `McanCan::with_timestamps`. It takes a function that reads the server's clock and TIM3
+together. The firmware runs TIM3 at 1 MHz over all 16 bits and selects it with `TimestampSource::FromTIM3` in the
+configuration of the `canzone` driver. The STM32H7 also needs a TX event FIFO in its message RAM layout. Without one,
+the node follows and is never the master.
+
+A signal takes about 5 ns for each metre of cable. At 100 m that is half a microsecond, and `NodeTime::set_delay`
+takes it off for a node far from the master.
+
+### What it costs
+
+At `fw-z`, the bus's time adds about 9.2 KB of flash and 664 bytes of static memory to the joint board. A sync that
+steers the clock costs about 31,000 instructions, and the other steps cost about 300 more than without it:
+
+```console
+--8<-- "docs/generated/measured/chorus.txt:44:63"
+```
+
+### On the host
+
+`wire_weaver_client::can::time::BusTime` makes the host a master of a `CanBus`:
+
+```rust
+--8<-- "tests/chorus/tests/it/time.rs:host"
+```
+
+It needs an interface with timestamps: `CanInterface::stamps_tx`, `send_marked`, and `take_tx_stamp`, whose time is
+UTC. SocketCAN and gs_usb interfaces don't give it, and `BusTime::start` returns an error there. A host with such an
+interface steers one node over its session, and that node gives the time to the bus.
+
+The host leaves the bus to a node on a sync line. It doesn't take its own time from the bus.
 
 ## CAN FD
 
@@ -441,7 +553,7 @@ firmware builds for the STM32G0B1. The hardware check is CBUS-6, with B129 nodes
 covers what the simulation leaves out:
 
 - Edge filtering stays off. Erratum 2.15.1 of ES0548, "Desynchronization under specific condition with edge filtering
-  enabled", says the FDCAN "may desynchronize and incorrectly receive the first bit of the frame". The `mcan` driver
+  enabled", says the FDCAN "may desynchronize and incorrectly receive the first bit of the frame". The `canzone` driver
   keeps `CCCR.EFBI` at 0. The check reads it back.
 - Frames leave in the order they were queued, across a count wrap from 63 to 0, on the TX FIFO.
 - A full RX FIFO sets `RF0L`, and `CanStats::rx_lost` counts it.
@@ -450,4 +562,5 @@ covers what the simulation leaves out:
 - The 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
+- The precision of [the time of the bus](#the-time-of-the-bus), with a logic analyzer on two nodes.
 - The `ww_can` backend: `ww` reaches a B129 node through a B135 that serves `ww_can_bus`.

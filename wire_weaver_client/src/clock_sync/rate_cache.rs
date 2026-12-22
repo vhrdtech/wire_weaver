@@ -11,7 +11,7 @@ pub const STATE_DIR_ENV: &str = "WW_STATE_DIR";
 const MAX_AGE: Duration = Duration::from_secs(90 * 24 * 3600);
 
 /// One device's clock rate against this PC's monotonic clock, as the last [ClockSync](super::ClockSync) of it
-/// measured: the slope of its fit ([Fit::slope](super::Fit::slope)). Shared by every program that steers on this
+/// measured: the rate of its fit ([Fit::rate_ppb](super::Fit::rate_ppb)). Shared by every program that steers on this
 /// PC (the hub, `ww sync`, an app in direct mode): the file is per user and per device serial, written whole to a
 /// temporary file and renamed into place, so a reader never sees half of it.
 ///
@@ -25,8 +25,8 @@ pub struct RateCache {
 /// What [RateCache] keeps.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct CachedRate {
-    /// Host ns per device ns.
-    pub slope: f64,
+    /// The host's rate minus the device's, in ppb.
+    pub rate_ppb: i32,
     /// When it was measured, ms since the Unix epoch.
     pub saved_ms: u64,
 }
@@ -72,28 +72,25 @@ impl RateCache {
             }
         }
         let rate = CachedRate {
-            slope: 1.0 + rate_ppb? * 1e-9,
+            rate_ppb: rate_ppb?.round() as i32,
             saved_ms: saved_ms?,
         };
         let age = unix_ms().saturating_sub(rate.saved_ms);
-        (rate.slope.is_finite() && rate.slope > 0.0 && age < MAX_AGE.as_millis() as u64)
-            .then_some(rate)
+        (rate.rate_ppb > -1_000_000_000 && age < MAX_AGE.as_millis() as u64).then_some(rate)
     }
 
-    /// Saves `slope` as measured now.
-    pub fn store(&self, slope: f64) -> io::Result<()> {
+    /// Saves `rate_ppb` as measured now.
+    pub fn store(&self, rate_ppb: i32) -> io::Result<()> {
         let dir = self.path.parent().unwrap_or(Path::new("."));
         std::fs::create_dir_all(dir)?;
         let tmp = self
             .path
             .with_extension(format!("toml.{}.tmp", std::process::id()));
         let mut file = std::fs::File::create(&tmp)?;
-        // ppb with a fraction: a slope near 1 loses digits as f64 text, the difference doesn't
         write!(
             file,
             "# ww_clock_sync: this device's clock rate against this PC's (STD-49, SRV-31)\n\
-             rate_ppb = {:.3}\nsaved_ms = {}\n",
-            (slope - 1.0) * 1e9,
+             rate_ppb = {rate_ppb}\nsaved_ms = {}\n",
             unix_ms()
         )?;
         file.sync_all()?;
@@ -149,16 +146,19 @@ mod tests {
         let cache = RateCache::in_dir(&dir, "B135/0042 x");
         assert!(cache.path().ends_with("clock_rates/B135_0042_x.toml"));
         assert_eq!(cache.load(), None);
-        let slope = 1.0 / 1.01;
-        cache.store(slope).unwrap();
+        cache.store(-9_900_990).unwrap();
         let rate = cache.load().unwrap();
-        assert!((rate.slope - slope).abs() < 1e-12, "{}", rate.slope);
+        assert_eq!(rate.rate_ppb, -9_900_990);
         assert!(rate.saved_ms > 0);
         // a second write replaces it, no temporary file left
-        cache.store(1.0 + 20e-6).unwrap();
-        assert!((cache.load().unwrap().slope - (1.0 + 20e-6)).abs() < 1e-12);
+        cache.store(20_000).unwrap();
+        assert_eq!(cache.load().unwrap().rate_ppb, 20_000);
         let files = std::fs::read_dir(dir.join("clock_rates")).unwrap().count();
         assert_eq!(files, 1);
+        // files of older versions have a fraction
+        let text = format!("rate_ppb = -9900990.099\nsaved_ms = {}\n", unix_ms());
+        std::fs::write(cache.path(), text).unwrap();
+        assert_eq!(cache.load().unwrap().rate_ppb, -9_900_990);
         // too old, or garbage: not used
         std::fs::write(cache.path(), "rate_ppb = 5\nsaved_ms = 1000\n").unwrap();
         assert_eq!(cache.load(), None);

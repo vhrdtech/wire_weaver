@@ -8,6 +8,7 @@ use core::future::Future;
 use core::marker::PhantomData;
 
 use crate::SessionKey;
+use crate::time::Instant;
 use wire_weaver::Priority;
 use ww_framer::SlotStats;
 use ww_framer::prefix::FrameCtx;
@@ -34,6 +35,9 @@ pub type RxFramer<'a, F = UsbFraming, K = (), const N: usize = 1> = FramingRx<'a
 pub struct Addressed {
     pub to: Destination,
     pub priority: Priority,
+    /// When its last frame started on the wire, by the receiver's controller (CAN with hardware timestamps, see
+    /// [CanRxFrame::stamp](crate::can::CanRxFrame::stamp)). `None` on a medium that doesn't tell.
+    pub stamp: Option<Instant>,
 }
 
 impl Addressed {
@@ -41,6 +45,7 @@ impl Addressed {
     pub const DEVICE: Addressed = Addressed {
         to: Destination::Device,
         priority: Priority::NORMAL,
+        stamp: None,
     };
 }
 
@@ -93,6 +98,12 @@ pub trait MessageTx {
     /// switched away from last, `Default` for a host not sent to before; returns the state of the host switched
     /// away from. A server of one session never calls it.
     fn switch_to(&mut self, to: Self::Key, state: Self::PeerState) -> Self::PeerState;
+
+    /// Have the medium note when the next frame starts on the wire, under `mark`. By default nothing, for media that
+    /// can't tell.
+    fn mark(&mut self, mark: u8) {
+        let _ = mark;
+    }
 
     /// Send the device's hello ([Transmit::Hello](crate::link::Transmit::Hello)): in the medium's frozen frame,
     /// alone, outside the framer ([Framing::hello_frame]). By default, for media without a frozen frame yet, as a
@@ -164,6 +175,11 @@ pub trait PacketSink {
 
     /// Send the next packets to `to` ([MessageTx::switch_to]).
     fn switch_to(&mut self, to: Self::Key);
+
+    /// See [MessageTx::mark].
+    fn mark(&mut self, mark: u8) {
+        let _ = mark;
+    }
 
     /// Write one packet. Should fail eventually if the other side does not read, so that the device
     /// notices a host that is gone without disconnecting.
@@ -452,6 +468,10 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<
         self.framer.continue_at(state);
         self.sink.switch_to(to);
         left
+    }
+
+    fn mark(&mut self, mark: u8) {
+        self.sink.mark(mark);
     }
 
     async fn write_hello(&mut self, hello: &Hello) -> Result<(), Self::Error> {

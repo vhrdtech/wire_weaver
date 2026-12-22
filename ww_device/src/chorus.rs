@@ -707,6 +707,9 @@ mod node {
                 rx.set_own(self.discovery.node());
             }
             let transmit = transmit?;
+            // CAN has a key for every destination of discovery: all, the allocator and the node ids that asked. On a
+            // medium without one, this message is dropped and ends the round. Nothing else is lost: what is still due
+            // keeps `wake` in the past, so the next round starts at once.
             Some(BusReply {
                 to: Tx::key_of(transmit.destination)?,
                 priority: Priority::NORMAL,

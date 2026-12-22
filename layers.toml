@@ -279,6 +279,7 @@ ww_chorus_api = { layer = "runtime", no_std = true }
 ww_byte_stream = { layer = "runtime" }
 ww_calloop = { layer = "runtime" }
 ww_can_sim = { layer = "runtime" }
+ww_clock_fit = { layer = "runtime", no_std = true }
 ww_clock_sync = { layer = "runtime" }
 ww_connect_cli = { layer = "runtime" }
 ww_device = { layer = "runtime", no_std = true, unsafe = true }

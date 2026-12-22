@@ -15,7 +15,8 @@ use ww_framer::traits::MessageKind;
 use ww_link::can::{ALL, CLASSIC_FRAME_LEN, FD_FRAME_LEN};
 use ww_link::{CanFdFraming, CanFraming, CanId};
 
-use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx};
+use crate::Instant;
+use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx, instant_of};
 use crate::transport::{
     FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
 };
@@ -178,7 +179,7 @@ struct Driver {
 impl CanTx for Driver {
     type Error = ();
 
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), ()> {
+    async fn send(&mut self, id: u32, data: &[u8], _mark: Option<u8>) -> Result<(), ()> {
         self.wire.borrow_mut().push_back((id, true, data.to_vec()));
         Ok(())
     }
@@ -194,6 +195,7 @@ impl CanRx for Driver {
             id,
             extended,
             len: data.len(),
+            stamp: None,
         })
     }
 
@@ -542,4 +544,15 @@ fn a_source_without_an_id_keeps_frames_to_every_node_only() {
     frame_to(7);
     let (len, _) = block(source.read_packet(&mut buf)).unwrap();
     assert_eq!(&buf[..len], &[7]);
+}
+
+#[test]
+fn a_stamp_is_told_by_the_server_clock_past_the_counter_wrap() {
+    let now = Instant::from_micros(1_000_000);
+    assert_eq!(instant_of(now, 500, 400).as_micros(), 999_900);
+    // the counter wrapped since the frame
+    assert_eq!(instant_of(now, 10, 0xfff0).as_micros(), 999_974);
+    // the frame of this µs, and one as old as the counter tells
+    assert_eq!(instant_of(now, 7, 7), now);
+    assert_eq!(instant_of(now, 7, 8).as_micros(), 1_000_000 - 65_535);
 }

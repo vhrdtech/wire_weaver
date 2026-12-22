@@ -4,6 +4,10 @@
 
 - A README.
 
+### Breaking
+
+- `Fit`, `Sample` and `EstimatorConfig` are `ww_clock_fit`'s, in integers (CBUS-5): see `wire_weaver_client/CHANGELOG.md`.
+
 ### Features
 
 - The code moved into `wire_weaver_client::clock_sync` (CLT-46), where every direct connection steers by itself;

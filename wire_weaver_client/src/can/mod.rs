@@ -56,6 +56,8 @@ pub use in_flight::InFlight;
 pub use name::{AdapterName, ParseNameError};
 pub use rx_queue::RxQueue;
 pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
+use ww_si::origins::UnixMicros;
+
 pub use ww_link::can::{
     ALL, ALLOCATOR, AnonymousId, CanNodeId, CanStats, FIRST_NODE, LAST_NODE, SourceId,
 };
@@ -69,6 +71,7 @@ mod name;
 mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
+pub mod time;
 
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
@@ -190,6 +193,28 @@ pub trait CanInterface: Send + Sync + 'static {
     /// count wraps from 63 to 0 and would overtake the frames before it. Waits while the controller's queue is full.
     fn send(&self, frame: &CanFrame) -> impl Future<Output = std::io::Result<()>> + Send;
 
+    /// Whether the interface tells when a frame it sent started on the wire ([CanInterface::send_marked]): the host can
+    /// then give the bus its time ([BusTime](time::BusTime)). False by default.
+    fn stamps_tx(&self) -> bool {
+        false
+    }
+
+    /// [CanInterface::send], in the same queue, and the interface notes when the frame started on the wire under `mark`,
+    /// for [CanInterface::take_tx_stamp]. Called only when [CanInterface::stamps_tx].
+    fn send_marked(
+        &self,
+        frame: &CanFrame,
+        mark: u8,
+    ) -> impl Future<Output = std::io::Result<()>> + Send {
+        _ = mark;
+        self.send(frame)
+    }
+
+    /// The oldest marked frame that went out and wasn't taken yet.
+    fn take_tx_stamp(&self) -> Option<TxStamp> {
+        None
+    }
+
     /// The next frame from the bus. Must be cancel-safe. An error closes the bus.
     fn receive(&self) -> impl Future<Output = std::io::Result<CanFrame>> + Send;
 
@@ -227,8 +252,21 @@ pub trait CanInterface: Send + Sync + 'static {
     }
 }
 
+/// When a frame of [CanInterface::send_marked] started on the wire.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct TxStamp {
+    pub mark: u8,
+    /// UTC when the start of the frame that was acknowledged left the controller, by the controller's timestamp: µs from
+    /// the wire, never a time read by software. The interface knows how its controller's clock runs against UTC.
+    pub started: UnixMicros<u64>,
+}
+
 /// What a [CanBus] calls on its interface besides sending and receiving, whatever the interface's type.
 trait Control: Send + Sync {
+    fn stamps_tx(&self) -> bool;
+
+    fn take_tx_stamp(&self) -> Option<TxStamp>;
+
     fn set(
         &self,
         rates: BusBitRates,
@@ -238,6 +276,14 @@ trait Control: Send + Sync {
 }
 
 impl<I: CanInterface> Control for I {
+    fn stamps_tx(&self) -> bool {
+        CanInterface::stamps_tx(self)
+    }
+
+    fn take_tx_stamp(&self) -> Option<TxStamp> {
+        CanInterface::take_tx_stamp(self)
+    }
+
     fn set(
         &self,
         rates: BusBitRates,
@@ -463,6 +509,8 @@ struct TxMessage {
     /// 7 bits: a node id, a group, [ALLOCATOR] or [ALL]
     destination: u8,
     priority: Priority,
+    /// Of its first frame, see [CanInterface::send_marked]
+    mark: Option<u8>,
     frames: Vec<(CanHeadBits, CanFrame)>,
 }
 
@@ -665,11 +713,13 @@ impl CanBus {
         kind: u8,
         priority: Priority,
         message: &[u8],
+        mark: Option<u8>,
     ) -> Result<(), String> {
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
             destination,
             priority,
+            mark,
             frames,
         };
         let shared = &self.shared;
@@ -744,12 +794,16 @@ async fn send_frames<I: CanInterface, F: CanForm>(
     mut transmitter: CanTransmitter<F>,
     routes: Arc<Routes>,
 ) {
-    while let Some(message) = messages.recv().await {
+    while let Some(mut message) = messages.recv().await {
         for (head, mut frame) in message.frames {
             let id = transmitter.next_id(message.destination, head, message.priority);
             frame.id = id.to_raw();
             trace!("tx CAN {:08X}#{:02x?}", frame.id, frame.data());
-            if let Err(e) = interface.send(&frame).await {
+            let sent = match message.mark.take() {
+                Some(mark) => interface.send_marked(&frame, mark).await,
+                None => interface.send(&frame).await,
+            };
+            if let Err(e) = sent {
                 routes.close(format!("send: {e}"));
                 return;
             }
@@ -1253,7 +1307,14 @@ impl MessageTx for CanTx {
         message: &[u8],
     ) -> Result<(), String> {
         self.bus
-            .send(&mut self.framer, self.node.get(), kind, priority, message)
+            .send(
+                &mut self.framer,
+                self.node.get(),
+                kind,
+                priority,
+                message,
+                None,
+            )
             .await
     }
 
@@ -1412,14 +1473,24 @@ impl ChorusPort {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), String> {
+        let kind = Kind::Data1 as u8;
         self.bus
-            .send(
-                &mut self.framer,
-                destination,
-                Kind::Data1 as u8,
-                priority,
-                message,
-            )
+            .send(&mut self.framer, destination, kind, priority, message, None)
+            .await
+    }
+
+    /// [Self::send], and the interface notes when the message's first frame started on the wire under `mark`: only on
+    /// one that can ([CanInterface::stamps_tx]).
+    async fn send_marked(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+        mark: u8,
+    ) -> Result<(), String> {
+        let (kind, mark) = (Kind::Data1 as u8, Some(mark));
+        self.bus
+            .send(&mut self.framer, destination, kind, priority, message, mark)
             .await
     }
 

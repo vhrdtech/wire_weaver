@@ -7,7 +7,7 @@ use core::convert::Infallible;
 use core::future::pending;
 
 use static_cell::ConstStaticCell;
-use ww_device::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx};
+use ww_device::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx, TxStamp};
 use ww_device::transport::RxFramer;
 use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, Server};
 use ww_link::CanFraming;
@@ -35,6 +35,9 @@ pub struct Wire {
     frames: RefCell<[(u32, [u8; FRAME_LEN], usize); FRAMES_MAX]>,
     written: Cell<usize>,
     read: Cell<usize>,
+    /// The time on the controller's clock, for its timestamps
+    pub now: Cell<u64>,
+    marked: Cell<Option<TxStamp>>,
 }
 
 impl Wire {
@@ -43,6 +46,8 @@ impl Wire {
             frames: RefCell::new([(0, [0; FRAME_LEN], 0); FRAMES_MAX]),
             written: Cell::new(0),
             read: Cell::new(0),
+            now: Cell::new(0),
+            marked: Cell::new(None),
         }
     }
 
@@ -64,14 +69,26 @@ impl CanTx for &Wire {
     type Error = Infallible;
 
     #[inline(never)]
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Infallible> {
+    async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Infallible> {
         assert!(self.waiting() < FRAMES_MAX, "nobody reads the bus");
         let written = self.written.get();
         let mut bytes = [0; FRAME_LEN];
         bytes[..data.len()].copy_from_slice(data);
         self.frames.borrow_mut()[written % FRAMES_MAX] = (id, bytes, data.len());
         self.written.set(written + 1);
+        if let Some(mark) = mark {
+            let started = Instant::from_micros(self.now.get());
+            self.marked.set(Some(TxStamp { mark, started }));
+        }
         Ok(())
+    }
+
+    fn stamps_tx(&self) -> bool {
+        cfg!(feature = "chorus-bus-time")
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        self.marked.take()
     }
 }
 
@@ -87,6 +104,7 @@ impl CanRx for &Wire {
             id,
             extended: true,
             len,
+            stamp: cfg!(feature = "chorus-bus-time").then(|| Instant::from_micros(self.now.get())),
         })
     }
 
@@ -204,7 +222,9 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
                 heartbeat_period: ww_si::Millis::new(1000),
                 can_run_at: |_| true,
             },
-            Some(KeptId::allocated(NodeId(wire_weaver::shrink_wrap::UNib32(5)))),
+            Some(KeptId::allocated(NodeId(wire_weaver::shrink_wrap::UNib32(
+                5,
+            )))),
             None,
             1,
         ));
@@ -214,4 +234,42 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
 /// The board's id on the bus.
 pub fn own_id() -> CanNodeId {
     CanNodeId::new(5).expect("a node id")
+}
+
+/// The board's shared clock for the bus's time (CBUS-5), which takes each point at once.
+#[cfg(feature = "chorus-bus-time")]
+pub struct SteeredClock(Cell<Option<ww_chorus::time::Steer>>);
+
+#[cfg(feature = "chorus-bus-time")]
+impl ww_chorus::time::BusClock for &'static SteeredClock {
+    fn source(&self) -> Option<ww_chorus::time::TimeSource> {
+        self.0.get().map(|_| ww_chorus::time::TimeSource::Bus)
+    }
+
+    fn shared_at(
+        &self,
+        local: ww_si::origins::DeviceMicros<u64>,
+    ) -> Option<ww_si::origins::UnixMicros<u64>> {
+        let steer = self.0.get()?;
+        let passed = local.raw() as i64 - steer.local.raw() as i64;
+        let shared = steer.shared.raw() as i64 + passed;
+        Some(ww_si::origins::UnixMicros::from_raw(shared as u64))
+    }
+
+    fn steer(&mut self, steer: ww_chorus::time::Steer) {
+        self.0.set(Some(steer));
+    }
+}
+
+/// The board's part in the bus's time (CBUS-5) and the clock it steers.
+#[cfg(feature = "chorus-bus-time")]
+pub fn bus_time() -> (
+    &'static mut ww_chorus::time::NodeTime,
+    &'static SteeredClock,
+) {
+    use ww_chorus::time::{NodeTime, PERIOD};
+    static TIME: ConstStaticCell<NodeTime> = ConstStaticCell::new(NodeTime::new(PERIOD));
+    static CLOCK: ConstStaticCell<SteeredClock> =
+        ConstStaticCell::new(SteeredClock(Cell::new(None)));
+    (TIME.take(), CLOCK.take())
 }

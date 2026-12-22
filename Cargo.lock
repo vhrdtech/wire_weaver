@@ -6200,6 +6200,7 @@ dependencies = [
  "ww_can_sim",
  "ww_chorus",
  "ww_client_server",
+ "ww_clock_fit",
  "ww_date_time",
  "ww_device",
  "ww_dns_sd",
@@ -6406,6 +6407,7 @@ dependencies = [
  "wire_weaver_evolution",
  "ww_chorus_api",
  "ww_client_server",
+ "ww_clock_fit",
  "ww_si",
  "ww_version",
 ]
@@ -6427,6 +6429,13 @@ dependencies = [
  "wire_weaver",
  "ww_error",
  "ww_global",
+ "ww_si",
+]
+
+[[package]]
+name = "ww_clock_fit"
+version = "0.1.0"
+dependencies = [
  "ww_si",
 ]
 

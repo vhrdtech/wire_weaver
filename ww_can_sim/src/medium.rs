@@ -422,7 +422,7 @@ impl Medium {
                     if repeated {
                         self.send_failed(*key, true, at);
                     } else {
-                        self.node(*key).sent();
+                        self.node(*key).sent(flight.started);
                     }
                 }
                 let error = if repeated {
@@ -442,17 +442,20 @@ impl Medium {
 
     /// Hands a frame that got through to its receivers, the ones its fault names left out.
     fn deliver(&mut self, flight: &InFlight) {
-        let received = Received {
-            frame: flight.frame,
-            sender_passive: flight.sender_passive,
-            at: flight.due,
-        };
+        let sender = self.nodes.get(&flight.first_sender);
+        let sender = sender.map_or(Duration::ZERO, |node| node.config.cable);
         let mut reached = false;
         for key in &flight.receivers {
             if !self.is_on_bus(*key) {
                 continue;
             }
             let node = self.node(*key);
+            let received = Received {
+                frame: flight.frame,
+                sender_passive: flight.sender_passive,
+                at: flight.due,
+                started: flight.started + sender.abs_diff(node.config.cable),
+            };
             match &flight.fault {
                 Some(Fault::ReceiverError(faulty)) if faulty == key => node.receive_failed(false),
                 Some(Fault::LastEofBit { missed_by }) if missed_by.contains(key) => {

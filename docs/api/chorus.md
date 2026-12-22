@@ -67,6 +67,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Value`       | node      | a reply: the request ran, with the value it returned                       |
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
+| `TimeSync`    | the time master | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
 that runs the request answers with `Value` or `Refused` of the same `seq`, sent to the requester alone. Replies are
@@ -180,7 +181,8 @@ numbers, and `missed_syncs` returns the count.
 
 `At` needs a place to wait. `Node<8, 4, 64, 2>` keeps two requests of up to 64 bytes each. The last parameter is 0 by
 default: such a node refuses every `At` and has no code for it. The time is a `UnixMicros<u64>`, microseconds since
-the Unix epoch.
+the Unix epoch. The nodes get the time from the bus itself, see
+[the time of the bus](../transport/can.md#the-time-of-the-bus), or from a host with a session.
 
 ### Filtering in the CAN controller
 
@@ -198,16 +200,16 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:22"
+--8<-- "docs/generated/measured/chorus.txt:2:23"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:44:64"
+    --8<-- "docs/generated/measured/chorus.txt:65:86"
     ```
 
-At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
+At `fw-z`, the node adds about 3.5 KB of flash to a device that already serves link sessions. A device that serves
 the bus only is about 5.7 KB smaller than one that serves sessions only. A request for a role that the node lacks
 costs a third of one that runs.
 

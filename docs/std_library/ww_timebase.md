@@ -57,12 +57,12 @@ The calls:
 * `SyncConfig` - `Off`, `Master { format: SyncFormat }`, `Slave { format: SyncFormat }`; `unib32` [[discriminant]],
   [[evolvable]].
 * `SyncFormat` - `IrigB`, `Pps`; `unib32` discriminant, evolvable.
-* `SyncSource` - `Host`, `Line { format }`: what the shared clock follows; `unib32` discriminant, evolvable.
+* `SyncSource` - `Host`, `Line { format }`, `Bus`: what the shared clock follows; `unib32` discriminant, evolvable.
 * `SyncStatus<'i>` - the sync state and what the clock follows:
     * `state: SyncState`, `offset: Option<Second>` (local minus shared time at the last lock) and
       `last_lock: Option<Second>`;
     * `source: Option<SyncSource>` and `error: Option<Second>`, the estimated bound against UTC;
-    * `slew_us: Option<i32>`, the offset still to slew in;
+    * `slew: Option<Micros<i32>>`, the offset still to slew in;
     * `steerer: Option<Steerer>`, the host whose points it follows, and `noted: Option<Steerer>`, another one it only
       notes (see [one steerer at a time](#one-steerer-at-a-time)).
 
@@ -71,8 +71,8 @@ The calls:
   [States](#states); `unib32` discriminant, evolvable.
 * `TimeMapPoint` - one `time_map` item: `local: Second`, `shared: Second` (UTC, in the [[prefix]] and storage of
   `local`), `state: SyncState`, `source: Option<SyncSource>` (`#[default = None]`).
-* `SteerPoint<'i>` - `local: Second`, `shared_us: u64` (UTC), `rate_ppb: i32`, `error_us: u32`: device time `local`
-  is shared time `shared_us`, and shared time runs `rate_ppb` parts per billion faster than local time from there
+* `SteerPoint<'i>` - `local: Second`, `shared: UnixMicros<u64>` (UTC), `rate: Ppb<i32>`, `error: Micros<u32>`: device time `local`
+  is shared time `shared`, and shared time runs `rate` parts per billion faster than local time from there
   on; `steerer: Option<Steerer>` (`#[default = None]`) says who sends it.
 * `Steerer<'i>` - `id: u64` (random per steering program, what the device tells steerers apart by), `host: &str`,
   `program: &str` (`ww hub`, `ww`, an app), `pid: u32`.
@@ -89,10 +89,13 @@ Shared time is UTC, whatever it comes from, and every source of it is an estimat
 follows its best source and only measures the others:
 
 1. a sync line it is locked to as a slave (IRIG-B, PPS): µs between the boards on the line;
-2. its host, steering it over the API (`steer`): tens of µs to the host over USB. Against UTC it is only as good as
+2. the time master of its CAN bus, whose frames both controllers stamp
+   ([the time of the bus](../transport/can.md#the-time-of-the-bus)): µs between the nodes of the bus. Against UTC it is
+   as good as the master's own source;
+3. its host, steering it over the API (`steer`): tens of µs to the host over USB. Against UTC it is only as good as
    the host's NTP, which is ms;
-3. **holdover** on the last source, with its last offset and rate;
-4. **free**: no shared time yet.
+4. **holdover** on the last source, with its last offset and rate;
+5. **free**: no shared time yet.
 
 A line has exactly one master, set explicitly with `configure_sync`. The master's own shared clock follows its host,
 or later a GPS receiver, and the master drives the line from it. Slaves follow the line and fall back to their host
@@ -118,7 +121,7 @@ configuration. `sync_status()` says which source the device follows (`source`) a
 | `Holdover`  | the last one    | the points stopped: coasting on the last offset and rate, the error grows with time            |
 | `Conflict`  | -               | the master of a line sees another master on it                                               |
 
-The lock tolerance is the device's own. To enter `Locked`, `slew_us` (what is left to slew in) plus the source's own
+The lock tolerance is the device's own. To enter `Locked`, `slew` (what is left to slew in) plus the source's own
 error must be within it. A new point that finds the clock more than twice that far off, or steps it, goes back to
 `Acquiring`.
 
@@ -177,13 +180,13 @@ The host steers a device in a loop:
    monotonic clock.
 2. It keeps the readings with the shortest round trips, whose midpoint is closest to when the device read its clock.
 3. It fits a line through them over a sliding window: an offset and a rate.
-4. About once a second it sends the fit as a `SteerPoint`: the device's `local` time, its UTC `shared_us` in µs,
-   `rate_ppb`, and the host's own error estimate `error_us`.
+4. About once a second it sends the fit as a `SteerPoint`: the device's `local` time, its UTC `shared` in µs,
+   `rate`, and the host's own error estimate `error`.
 
 The host adds the wall clock's offset from the monotonic clock as it sends. A step of the wall clock therefore moves
 the points without disturbing the fit.
 
-On its own, the device runs `shared(t) = shared_us + (t - local) * (1 + rate_ppb * 1e-9)`. It answers with the source
+On its own, the device runs `utc(t) = shared + (t - local) * (1 + rate * 1e-9)`. It answers with the source
 it follows: `Host` when it took the point. It answers with a `Line` when it is locked to something better and only
 noted the point. The host then correlates the device through `time_map` instead of steering it.
 
@@ -195,7 +198,7 @@ the [[hub]].
 
 * `SteerPoint::local` is in the [[prefix]] and storage of the device's `now()`. A device without 64-bit numbers,
   such as a Cortex-M0+ answering `U32` µs, gets 32 bits that wrap as its `now()` does. The host unwraps its readings
-  ([`ww_si::Unwrapper`](ww_si.md)). `shared_us` is a plain `u64`, since UTC needs all 64 bits. A `Second` in a `U64`
+  ([`ww_si::Unwrapper`](ww_si.md)). `shared` is a `UnixMicros<u64>`, since UTC needs all 64 bits. A `Second` in a `U64`
   would make such a device enable 64-bit numbers for one field.
 * The host side is `wire_weaver_client::clock_sync`, behind its `clock_sync` feature, which is on by default. The
   `ww_clock_sync` crate re-exports it for any process holding a device [[connection]]: the `ww` CLI, or a device's own

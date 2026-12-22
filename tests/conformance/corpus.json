@@ -1482,6 +1482,22 @@
       "note": "the heartbeat of a node whose id is fixed (CBUS-17): the bit above the uptime's 23"
     },
     {
+      "name": "chorus.time_sync",
+      "type": "ChorusMessage",
+      "value": {"TimeSync": {"seq": 5, "quality": 6, "prev": 1798000000123456}},
+      "bytes": "b56663457f504240",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the time master's sync (CBUS-5): the sync before it started at this UTC; 64 bits, one classic CAN frame"
+    },
+    {
+      "name": "chorus.time_sync.first",
+      "type": "ChorusMessage",
+      "value": {"TimeSync": {"seq": 0, "quality": 2, "prev": 0}},
+      "bytes": "b020000000000000",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "a time master's first sync: the time of the one before isn't known"
+    },
+    {
       "name": "chorus.args.set_node_id",
       "type": "SetNodeIdArgs",
       "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "node": 12, "origin": "Allocated"},

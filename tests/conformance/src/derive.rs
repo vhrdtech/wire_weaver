@@ -987,6 +987,24 @@ pub fn table() -> Vec<Typed> {
                 api_hash: ApiHashBits(0x1234),
             })
         }),
+        case_debug("chorus.time_sync", || {
+            use chorus::ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
+            use wire_weaver::shrink_wrap::un::{U4, U52};
+            chorus::ChorusMessageOwned::TimeSync(TimeSync {
+                seq: TimeSyncSeq::new(U4::new(5).unwrap()),
+                quality: TimeQuality::HOST,
+                prev: ww_si::origins::UnixMicros::from_raw(U52::new(1_798_000_000_123_456).unwrap()),
+            })
+        }),
+        case_debug("chorus.time_sync.first", || {
+            use chorus::ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
+            use wire_weaver::shrink_wrap::un::{U4, U52};
+            chorus::ChorusMessageOwned::TimeSync(TimeSync {
+                seq: TimeSyncSeq::new(U4::new(0).unwrap()),
+                quality: TimeQuality::LINE,
+                prev: ww_si::origins::UnixMicros::from_raw(U52::new(0).unwrap()),
+            })
+        }),
         case_debug("chorus.args.set_node_id", || chorus::ww_chorus_api::args::SetNodeIdArgs {
             unique_id: chorus::ww_chorus_api::UniqueId([0x5a; 16]),
             node: chorus::ww_chorus_api::NodeId(UNib32(12)),

@@ -113,11 +113,20 @@ impl std::error::Error for ParseNameError {}
 
 /// Whether `text` is what follows the `@`: `BITRATE[/DATA_BITRATE]`.
 pub(super) fn is_bit_rates(text: &str) -> bool {
+    parse_bit_rates(text).is_some()
+}
+
+/// The bit rates of `BITRATE[/DATA_BITRATE]`, as after the `@` of an [AdapterName]: `500k`, `1M/5M`. `None` when
+/// `text` does not have the form, or a bit rate is zero or above `u32::MAX` bit/s.
+pub fn parse_bit_rates(text: &str) -> Option<BusBitRates> {
     let (nominal, data) = match text.split_once('/') {
-        Some((nominal, data)) => (nominal, Some(data)),
+        Some((nominal, data)) => (nominal, Some(bit_rate(data)?)),
         None => (text, None),
     };
-    bit_rate(nominal).is_some() && data.is_none_or(|data| bit_rate(data).is_some())
+    Some(BusBitRates {
+        nominal: bit_rate(nominal)?,
+        data,
+    })
 }
 
 /// `500k`, `1M`, `125000`; not zero.

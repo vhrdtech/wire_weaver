@@ -14,6 +14,7 @@ use ww_device::can::{CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
+mod budget;
 mod discovery;
 mod frame_time;
 mod openers;

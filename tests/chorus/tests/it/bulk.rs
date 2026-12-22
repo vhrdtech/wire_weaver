@@ -89,6 +89,8 @@ struct Flash {
     takes: GlobalTypeId,
     /// How long it takes to write a chunk
     program_time: Duration,
+    /// How long it takes to check the whole
+    verify_time: Duration,
     /// When it is done with all in its queue
     free_at: Duration,
     bytes: Vec<u8>,
@@ -105,6 +107,7 @@ impl Flash {
             bus: bus.clone(),
             takes: IMAGE,
             program_time: Duration::ZERO,
+            verify_time: Duration::ZERO,
             free_at: Duration::ZERO,
             bytes: Vec::new(),
             crc: Crc32(0),
@@ -176,7 +179,7 @@ impl BulkWriter for FlashWriter {
 
     fn check(&mut self) -> Check {
         let mut flash = self.0.borrow_mut();
-        if !flash.queued().is_zero() {
+        if flash.bus.now() < flash.free_at + flash.verify_time {
             Check::Pending
         } else if flash.is_right() {
             flash.done_at = Some(flash.bus.now());
@@ -632,6 +635,67 @@ async fn a_new_transfer_goes_on_where_the_last_one_stopped() {
     .await;
 }
 
+/// The time between two calls of `run` is not the boards' fault: neither for one that checks nor for one still to come.
+#[tokio::test(start_paused = true)]
+async fn a_pause_counts_against_no_board() {
+    on_each(async |served| {
+        let mut fleet = Fleet::new("pause", served);
+        let mut flash = Flash::new(&fleet.bus);
+        flash.verify_time = Duration::from_secs(65);
+        fleet.plug(1, flash);
+        let config = fleet.config().patience(Duration::from_secs(10));
+        let mut transfer = fleet.transfer(BusTarget::All, config);
+        let checking = timeout(Duration::from_secs(4), transfer.run()).await;
+        assert!(checking.is_err(), "board 1 checks");
+        assert_eq!(transfer.progress().borrow().nodes[&node(1)], NodeStatus::Checking);
+        fleet.bus.sleep(Duration::from_secs(60)).await;
+        let progress = transfer.run().await.unwrap();
+        assert_verdicts(&progress, &[(1, NodeStatus::Done)]);
+
+        let mut fleet = Fleet::new("late start", served).with_boards(1);
+        let config = fleet.config().expect([node(2)]);
+        let mut transfer = fleet.transfer(BusTarget::All, config);
+        fleet.bus.sleep(Duration::from_secs(60)).await;
+        let waiting = timeout(Duration::from_secs(3), transfer.run()).await;
+        assert!(waiting.is_err(), "board 2 is still to come");
+        fleet.plug(2, Flash::new(&fleet.bus));
+        let progress = transfer.run().await.unwrap();
+        assert_verdicts(&progress, &[1, 2].map(|id| (id, NodeStatus::Done)));
+    })
+    .await;
+}
+
+/// Images for two kinds of boards at the same time: each board takes its own and is busy for the other.
+#[tokio::test(start_paused = true)]
+async fn two_transfers_of_one_host_leave_each_other_alone() {
+    on_each(async |served| {
+        let mut fleet = Fleet::new("two", served).with_boards(1);
+        let mut other = Flash::new(&fleet.bus);
+        other.takes = JOINT;
+        fleet.plug(2, other);
+        let config = || fleet.config().share(Share::new(300_000));
+        let mut first = fleet.transfer(BusTarget::All, config());
+        let data = BulkData {
+            trait_gid: JOINT,
+            ..data(image())
+        };
+        let config = config().number(TransferSeq::new(2));
+        let mut second = BulkTransfer::new(&fleet.can, BusTarget::All, data, config)
+            .expect("it fits the bus");
+        let (first, second) = tokio::join!(first.run(), second.run());
+        let (done, refused) = (
+            NodeStatus::Done,
+            NodeStatus::Failed(BulkError::NotForThisNode),
+        );
+        assert_verdicts(&first.unwrap(), &[(1, done), (2, refused)]);
+        assert_verdicts(&second.unwrap(), &[(1, refused), (2, done)]);
+        for id in 1..=2 {
+            fleet.assert_has_image(id);
+        }
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_board_that_leaves_is_silent_and_the_others_finish() {
     on_each(async |served| {
@@ -706,6 +770,39 @@ async fn it_keeps_to_its_share_of_the_bus() {
             });
         let load = busy.sum::<Duration>().as_secs_f64() / time.as_secs_f64();
         assert!((0.15..0.21).contains(&load), "{load}");
+    })
+    .await;
+}
+
+/// More urgent frames leave the transfer about 5 % of the bus. It waits for each of its messages to go out, so that the
+/// boards have the time for their answers, and no healthy one is given up.
+#[tokio::test(start_paused = true)]
+async fn it_gets_through_beside_other_traffic() {
+    const CYCLE: Duration = Duration::from_millis(10);
+    on_each(async |served| {
+        let fleet = Fleet::new("busy bus", served).with_boards(2);
+        let busy = fleet.bus.attach(NodeConfig::default());
+        let bus = fleet.bus.clone();
+        let traffic = tokio::task::spawn_local(async move {
+            let id = Id::standard(1).expect("11 bits");
+            let frame = Frame::classic(id, &[0x55; 8]).expect("8 bytes");
+            loop {
+                let start = bus.now();
+                // the last frames wait in the controller still
+                while bus.now() < start + CYCLE.mul_f32(0.9) {
+                    busy.send(frame).await.expect("a frame for every bus");
+                }
+                bus.sleep((start + CYCLE).saturating_sub(bus.now())).await;
+            }
+        });
+        let config = fleet.config().silent_after(Duration::from_secs(1));
+        let bytes: Arc<[u8]> = Arc::from(&image()[..64 * 128]);
+        let mut transfer = BulkTransfer::new(&fleet.can, BusTarget::All, data(bytes), config)
+            .expect("it fits the bus");
+        let progress = transfer.run().await.unwrap();
+        traffic.abort();
+        assert_verdicts(&progress, &[1, 2].map(|id| (id, NodeStatus::Done)));
+        assert_eq!(sent(&progress), 64, "each chunk went out once");
     })
     .await;
 }

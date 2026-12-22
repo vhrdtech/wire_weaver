@@ -280,7 +280,7 @@ fn a_busy_writer_gets_the_chunk_again() {
         have: vec![],
     };
     assert_eq!(board.query(), dropped);
-    assert_eq!(board.query(), receiving(1, &[]), "told once");
+    assert_eq!(board.query(), dropped, "a lost report loses nothing");
     board.ram.answer = None;
     for i in 1..4 {
         board.chunk(&data, i);
@@ -378,8 +378,44 @@ fn the_same_offer_goes_on_and_another_starts_over() {
     assert_eq!((board.ram.begun, board.ram.aborted), (1, 0));
     assert_eq!(board.query(), Said::NotHere, "the old number is gone");
     let other = image(21 * CHUNK);
+    board.now = HOLD.get();
     assert_eq!(board.announce_from(HOST, 77, &other), receiving(0, &[]));
     assert_eq!((board.ram.begun, board.ram.aborted), (2, 1));
+}
+
+#[test]
+fn a_second_transfer_of_the_same_sender_waits_for_the_first() {
+    let (data, other) = (image(2 * CHUNK), image(3 * CHUNK));
+    let busy = Said::Failed(BulkError::Busy);
+    let mut board = Board::new();
+    board.announce(&data);
+    board.chunk(&data, 0);
+    assert_eq!(board.announce_from(HOST, 2, &other), busy);
+    assert_eq!(board.query(), receiving(1, &[]));
+    board.chunk(&data, 1);
+    assert_eq!(board.receiver.state(), ReceiverState::Done);
+    assert_eq!(
+        board.announce_from(HOST, 2, &other),
+        busy,
+        "the first one's sender doesn't know the verdict yet"
+    );
+    assert_eq!(board.query(), Said::Done);
+    assert_eq!(board.ram.begun, 1);
+    assert_eq!(board.announce_from(HOST, 2, &other), receiving(0, &[]));
+    assert_eq!((board.ram.begun, board.ram.aborted), (2, 0));
+}
+
+#[test]
+fn offers_that_are_refused_do_not_keep_a_dead_transfer_alive() {
+    let (data, other) = (image(2 * CHUNK), image(3 * CHUNK));
+    let busy = Said::Failed(BulkError::Busy);
+    let mut board = Board::new();
+    board.announce(&data);
+    board.now = HOLD.get() - 1;
+    assert_eq!(board.announce_from(HOST, 2, &other), busy);
+    board.now = HOLD.get();
+    assert_eq!(board.announce_from(HOST, 2, &other), receiving(0, &[]));
+    assert_eq!(board.ram.aborted, 1);
 }
 
 #[test]

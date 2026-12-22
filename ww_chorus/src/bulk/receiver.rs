@@ -13,7 +13,8 @@ use ww_si::{Fixed, Micros};
 /// bytes.
 pub const WINDOW_WORDS_DEFAULT: usize = 4;
 
-/// How long a transfer is its sender's alone. Another sender takes the node over once it heard nothing for so long.
+/// How long a node keeps a transfer whose sender is silent. Until then it is [BulkError::Busy] for every other offer, and
+/// for the same one from another sender.
 pub const HOLD: Micros<u64> = Micros::new(10_000_000);
 
 /// What became of a chunk.
@@ -72,7 +73,8 @@ pub enum ReceiverState {
         /// How many there are in all.
         chunks: ChunkCount,
     },
-    /// Every chunk is here, the writer checks them.
+    /// Every chunk is here, the writer checks them. Only a question of the sender asks it again, so a node whose sender
+    /// left stays here until one comes back.
     Checking,
     /// All of it is written and right.
     Done,
@@ -121,6 +123,8 @@ struct Transfer {
     identity: Identity,
     chunks: u32,
     state: State,
+    /// Its verdict is in a report: another transfer may take its place
+    told: bool,
     /// When its sender was heard last, in µs of the node's clock
     heard: u64,
 }
@@ -130,15 +134,16 @@ struct Transfer {
 /// It keeps account of the next `WORDS × 32` chunks from the first one missing, a bit for each, and hands every
 /// chunk to a [BulkWriter] as it comes; no chunk is stored here. Later chunks are ignored: they come again.
 ///
-/// It sends only answers. The transfer outlives its sender: one that comes back with the same [Offer], also from
-/// another node, goes on where it was.
+/// It sends only answers. The transfer outlives its sender: one that comes back with the same [Offer] goes on where it
+/// was, from another node once the first was silent for [HOLD]. Until then every other offer gets
+/// [BulkError::Busy].
 pub struct BulkReceiver<const WORDS: usize = WINDOW_WORDS_DEFAULT> {
     transfer: Option<Transfer>,
     /// The first chunk missing
     next: u32,
     /// The chunks from `next` on that are here, the first at bit 0 of the first word
     have: [u32; WORDS],
-    /// Chunks the writer had no room for since the last report
+    /// Chunks of this transfer the writer had no room for
     dropped: u32,
 }
 
@@ -286,13 +291,17 @@ impl<const WORDS: usize> BulkReceiver<WORDS> {
         let identity = Identity::of(offer);
         let runs = self.runs();
         if let Some(held) = &mut self.transfer {
-            if runs && held.from != from && now.saturating_sub(held.heard) < HOLD.get() {
+            let same = held.identity == identity;
+            let open = runs || !held.told;
+            let alive = now.saturating_sub(held.heard) < HOLD.get();
+            // also for its own sender: two transfers of one host would end each other in turns
+            if open && alive && !(same && held.from == from) {
                 return Err(BulkError::Busy);
             }
             let repeated = held.from == from && held.number == number;
             // a new start tries again what failed, the same one asked again doesn't
             let goes_on = repeated || !matches!(held.state, State::Failed(_));
-            if held.identity == identity && goes_on {
+            if same && goes_on {
                 held.from = from;
                 held.number = number;
                 held.heard = now;
@@ -326,6 +335,7 @@ impl<const WORDS: usize> BulkReceiver<WORDS> {
             identity,
             chunks: chunks.unwrap_or(0),
             state,
+            told: false,
             heard: now,
         });
         Ok(())
@@ -393,9 +403,11 @@ impl<const WORDS: usize> BulkReceiver<WORDS> {
     }
 
     fn report<'b>(&mut self, question: (u8, u8), out: &'b mut [u8]) -> Option<&'b [u8]> {
-        let status = match self.transfer?.state {
+        let transfer = self.transfer.as_mut()?;
+        transfer.told = matches!(transfer.state, State::Done | State::Failed(_));
+        let status = match transfer.state {
             State::Receiving => Status::Receiving {
-                dropped: core::mem::take(&mut self.dropped),
+                dropped: self.dropped,
                 next: self.next,
                 window: Self::WINDOW,
                 have: &self.have,

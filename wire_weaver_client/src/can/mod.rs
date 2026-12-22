@@ -53,7 +53,7 @@ pub use adapters::{
     list_adapters, list_adapters_blocking,
 };
 pub use in_flight::InFlight;
-pub use name::{AdapterName, ParseNameError, parse_bit_rates};
+pub use name::{AdapterName, ParseBitRatesError, ParseNameError, parse_bit_rates};
 pub use rx_queue::RxQueue;
 pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
 use ww_si::origins::UnixMicros;

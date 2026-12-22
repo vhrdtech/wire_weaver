@@ -25,7 +25,7 @@ impl AdapterName {
     ///
     /// # Errors
     ///
-    /// `name` does not have the form, or a bit rate is zero or above `u32::MAX` bit/s.
+    /// `name` does not have the form, or its bit rates are none ([parse_bit_rates]).
     pub fn parse(prefix: &str, name: &str) -> Result<Self, ParseNameError> {
         let error = |reason| ParseNameError::new(prefix, name, reason);
         let rest = name
@@ -55,21 +55,10 @@ impl AdapterName {
                     .to_owned(),
             ),
         };
-        let (nominal, data) = match rates.split_once('/') {
-            Some((nominal, data)) => (nominal, Some(data)),
-            None => (rates, None),
-        };
-        let nominal = bit_rate(nominal).ok_or_else(|| error("a bit rate is 500k, 1M or 125000"))?;
-        let data = match data {
-            Some(data) => {
-                Some(bit_rate(data).ok_or_else(|| error("a data bit rate is 2M, 5M or 2000000"))?)
-            }
-            None => None,
-        };
         Ok(AdapterName {
             serial,
             channel,
-            rates: BusBitRates { nominal, data },
+            rates: parse_bit_rates(rates).map_err(|e| error(e.0))?,
         })
     }
 }
@@ -113,19 +102,41 @@ impl std::error::Error for ParseNameError {}
 
 /// Whether `text` is what follows the `@`: `BITRATE[/DATA_BITRATE]`.
 pub(super) fn is_bit_rates(text: &str) -> bool {
-    parse_bit_rates(text).is_some()
+    parse_bit_rates(text).is_ok()
 }
 
-/// The bit rates of `BITRATE[/DATA_BITRATE]`, as after the `@` of an [AdapterName]: `500k`, `1M/5M`. `None` when
-/// `text` does not have the form, or a bit rate is zero or above `u32::MAX` bit/s.
-pub fn parse_bit_rates(text: &str) -> Option<BusBitRates> {
+/// Text that is not the bit rates of a bus, see [parse_bit_rates].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct ParseBitRatesError(&'static str);
+
+/// The bit rates of `BITRATE[/DATA_BITRATE]`, as after the `@` of an [AdapterName]: `500k`, `1M/5M`.
+///
+/// # Errors
+///
+/// `text` does not have the form, a bit rate is zero or above `u32::MAX` bit/s, or the data bit rate is below the
+/// nominal one.
+pub fn parse_bit_rates(text: &str) -> Result<BusBitRates, ParseBitRatesError> {
     let (nominal, data) = match text.split_once('/') {
-        Some((nominal, data)) => (nominal, Some(bit_rate(data)?)),
+        Some((nominal, data)) => (nominal, Some(data)),
         None => (text, None),
     };
-    Some(BusBitRates {
-        nominal: bit_rate(nominal)?,
-        data,
+    let nominal = bit_rate(nominal).ok_or(ParseBitRatesError("a bit rate is 500k, 1M or 125000"))?;
+    let Some(data) = data else {
+        return Ok(BusBitRates {
+            nominal,
+            data: None,
+        });
+    };
+    let data = bit_rate(data).ok_or(ParseBitRatesError("a data bit rate is 2M, 5M or 2000000"))?;
+    if data < nominal {
+        return Err(ParseBitRatesError(
+            "the data bit rate, after the `/`, is below the nominal one",
+        ));
+    }
+    Ok(BusBitRates {
+        nominal,
+        data: Some(data),
     })
 }
 
@@ -196,9 +207,22 @@ mod tests {
             "gs_usb#x@500k",
             "gs_usb@5000M",
             "gs_usb@1M/",
+            "gs_usb@1M/500k",
         ] {
             assert!(AdapterName::parse("gs_usb", name).is_err(), "{name}");
         }
+    }
+
+    #[test]
+    fn the_data_phase_is_no_slower_than_the_rest() {
+        assert_eq!(
+            parse_bit_rates("1M/1M"),
+            Ok(rates(1_000_000, Some(1_000_000)))
+        );
+        let error = parse_bit_rates("1M/999999").expect_err("a slower data phase");
+        assert!(error.to_string().contains("below the nominal"), "{error}");
+        let error = AdapterName::parse("gs_usb", "gs_usb@1M/500k").expect_err("a slower one");
+        assert!(error.to_string().contains("below the nominal"), "{error}");
     }
 
     #[test]

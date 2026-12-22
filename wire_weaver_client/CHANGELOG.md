@@ -65,6 +65,7 @@
 
 ### Fixes
 
+- CAN bus names with a data bit rate below the nominal one, such as `gs_usb@1M/500k`, are refused (TR-38).
 - A connection held twice its message limit, 33 MB at 16 MiB; its buffers now follow the messages (CLT-109).
 - A device API cached with docs is cached without them too, so `product_by_hash` names such CAN nodes.
 - A `CanBus` dropped unclosed closes its interface; `can::close_all` awaits those closes (TEST-48).

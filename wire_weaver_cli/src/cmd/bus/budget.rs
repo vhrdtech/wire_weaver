@@ -220,7 +220,7 @@ pub(crate) fn bit_rates_text(rates: BusBitRates) -> String {
 }
 
 fn bit_rates(text: &str) -> Result<BusBitRates, String> {
-    parse_bit_rates(text).ok_or_else(|| "a bit rate is 500k, 1M, 125000 or 1M/5M".to_owned())
+    parse_bit_rates(text).map_err(|e| e.to_string())
 }
 
 /// A rate in hertz, down to a thousandth: `500`, `0.5`.

@@ -1,230 +1,167 @@
 name: CI
 
-# Based on https://github.com/ameknite/rust-ci-cd-template/blob/main/.github/workflows/ci.yaml
-# clippy and rustdoc use --all-features to cover feature gated code. Tests can't: with `defmt` enabled, host test
-# binaries fail to link, as there is no defmt global logger (undefined `_defmt_write`, ...).
+# The standard workflow, the same in every repository: `lint` runs `just lint`, `test` runs `just test`, so a PC and
+# CI run the same recipe. The toolchain is rust-toolchain.toml's; tools are prebuilt binaries at the versions named
+# here. Jobs beyond these two have their own names below them. Tests run without --all-features: with
+# `defmt` on, host test binaries don't link.
 
 on:
+  push:
+    branches: [master, next]
+  pull_request:
   merge_group:
   workflow_dispatch:
   workflow_call:
-  pull_request:
-  push:
-    branches: [master]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
+
 env:
   CARGO_TERM_COLOR: always
 
-# The toolchain is rust-toolchain.toml's (setup-rust-toolchain reads it), the one local builds use; the nightly jobs
-# name theirs.
 jobs:
-  fmt:
-    name: rustfmt
+  lint:
+    name: just lint
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: rustfmt
-          cache: false
-      - run: cargo fmt --all --check
-
-  cargo-sort:
-    name: cargo sort
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-sort
-      # --grouped keeps the blank line separated groups in [workspace.dependencies]
-      - run: cargo sort --workspace --grouped --check
-
-  typos:
-    name: typos
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: crate-ci/typos@v1
-
-  spl:
-    name: spirit_level
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # the commit lints read the branch's history against master
           fetch-depth: 0
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
-          components: clippy
-      # cargo-msrv builds with the declared rust-version (Cargo.toml [workspace.package])
-      - run: rustup toolchain install 1.99.0 --profile minimal
-      - uses: taiki-e/install-action@v2
+          # a tool cached at an older pin would count as installed for spl
+          cache-bin: "false"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just,cargo-binstall
-      # a released spl, so a lint added there reaches this job with the commit that moves the tag;
-      # its own build warnings are not this repository's (setup-rust-toolchain denies them by default)
-      - run: cargo install --locked --git https://github.com/romixlab/spirit_level --tag v0.9.1 spirit_level_cli
+          tool: just@1.59.0,cargo-sort@2.1.5,cargo-binstall
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: spl
+        with:
+          path: ~/.cargo/bin/spl
+          key: spl-v0.20.0-${{ runner.os }}-${{ runner.arch }}
+      # spl has no prebuilt release; its own build warnings are not this repository's
+      - if: steps.spl.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/romixlab/spirit_level --tag v0.20.0 spirit_level_cli
         env:
           CARGO_BUILD_WARNINGS: warn
-      # the tools spl's adapters run, at the versions spl is tested against (`spl tools needed`)
+      # typos, cargo-machete, cargo-deny and the rest, at the versions spl is tested with
       - run: spl tools needed --spec --missing | xargs -r cargo binstall -y
-      # the assembled book pages first, so the link and nav lints see them
-      - run: just book-assemble
-      - run: just spl
+      # cargo-msrv builds with the declared rust-version
+      - run: spl tools needed --toolchains --missing | xargs -r -n1 rustup toolchain install --profile minimal
+      - run: just lint
 
-  clippy:
-    name: clippy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          components: clippy
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-  doc:
-    name: rustdoc
-    runs-on: ubuntu-latest
-    env:
-      RUSTDOCFLAGS: -D warnings
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - run: cargo doc --workspace --no-deps --all-features
-
+  # fetch-depth: 0 so the frozen golden bytes guard (TEST-24) finds the merge base with origin/master. On a push
+  # to master that is HEAD itself, so CONFORMANCE_BASE names the commit before the push.
   test:
-    name: test
+    name: just test
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CONFORMANCE_BASE: ${{ github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && github.event.before || '' }}
     steps:
-      # fetch-depth: 0 so the frozen golden bytes guard (TEST-24) can find the merge base with origin/master
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: cargo-nextest
-      # on push to master, origin/master is already HEAD, so the default merge-base lookup in the frozen golden
-      # bytes guard (TEST-24) would compare the corpus with itself; CONFORMANCE_BASE names the pushed range's
-      # actual prior commit instead (empty on other events, where the default lookup is right: a PR's
-      # origin/master still differs from HEAD; event.before is the all-zero sentinel on a branch's first push,
-      # meaning there is no prior commit to compare against either).
-      - run: cargo nextest run --workspace --all-targets --profile ci
-        env:
-          CONFORMANCE_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
-      # nextest does not run doctests
-      - run: cargo test --workspace --doc
-      # facade!'s compile errors (CLT-64): trybuild, ignored by nextest as it builds the crate again
-      - run: cargo test -p wire_weaver_client --test facade_ui -- --ignored
-      # the client alone, as a downstream crate builds it: no dev-dependency or workspace member adds tokio features
-      - run: cargo check -p wire_weaver_client --lib
-      # a shared item's &mut self handler doesn't compile (SRV-65): trybuild, as above
-      - run: cargo test -p shared_handlers --test shared_ui -- --ignored
-      # what wire_version!, source_bundle! and own_snapshot! refuse at compile time (EVO-91): trybuild, as above
-      - run: cargo test -p derive_compile_fail --test derive_ui -- --ignored
+          tool: just@1.59.0,cargo-nextest@0.9.151
+      - run: just test
+
+  # `just check`, a job per part. The boards pin their own nightly (rust-toolchain.toml), whose new lints should not break
+  # the build.
+  check:
+    name: just check-${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - core
+          - mcu
+          - wasm
+          - examples-mcu-qemu
+          - examples-mcu-qemu-m4f
+          - examples-mcu-nucleo-h743zi2
+          - examples-mcu-nucleo-g0b1re
+          - examples-mcu-stm32h725ig
+          - examples-mcu-rp2
+          - examples-mcu-ecc-flash-g0b1
+          - examples-mcu-ecc-flash-h7
+          - examples-mcu-size-bench-reply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache-key: ${{ matrix.part }}
+          build-warnings: warn
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: just@1.59.0
+      - run: just check-${{ matrix.part }}
 
   miri:
-    name: miri (observe cells)
+    name: miri
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           toolchain: nightly-2026-11-19
           components: miri, rust-src
           cache: false
-      - run: cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib cells_tests
-        env:
-          MIRIFLAGS: -Zmiri-many-seeds=0..16
-
-  # the conformance matrix's Python consumer (TEST-23): wire_weaver_py of this commit built by maturin; the derive,
-  # dynamic and C consumers run in `test`. The shipped wheel, ww and their tests are vhrdtech/ww_tools's CI.
-  conformance-py:
-    name: conformance (Python)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: astral-sh/setup-uv@v10.2.0
-      - run: uv run --group dev pytest -q tests
-        working-directory: tests/conformance_py
-
-  # ww_lz4's blocks decoded by C liblz4 (python-lz4)
-  lz4-c:
-    name: ww_lz4 against liblz4
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: astral-sh/setup-uv@v10.2.0
-      - run: cargo run -q -p ww_lz4 --example liblz4_vectors | uv run -q --script ww_lz4/tests/liblz4/check.py
-
-  # the docs site's own Markdown extensions (docs_ext: the `bits` fence)
-  docs-ext:
-    name: docs extensions (Python)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.2.0
-      - run: uv run --group dev pytest -q docs_ext
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: just@1.59.0
+      - run: just miri
 
   coverage:
     name: coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONFORMANCE_BASE: ${{ github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && github.event.before || '' }}
     steps:
-      # fetch-depth: 0 so the frozen golden bytes guard (TEST-24) can find the merge base with origin/master
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           components: llvm-tools-preview
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: cargo-llvm-cov,cargo-nextest
-      # see the `test` job for why CONFORMANCE_BASE is set this way (TEST-24)
+          tool: cargo-llvm-cov@0.9.4,cargo-nextest@0.9.151
       - run: cargo llvm-cov nextest --workspace --profile ci --lcov --output-path lcov.info
-        env:
-          CONFORMANCE_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
-      - uses: codecov/codecov-action@v7
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
           files: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
   semver-checks:
     name: semver checks
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: cargo-semver-checks
+          tool: cargo-semver-checks@0.52.0
       # Only crates already on crates.io have a baseline to compare against, never published ones would fail.
       # Default features only: older releases don't build with all of them (defmt).
       - name: cargo semver-checks
@@ -240,52 +177,3 @@ jobs:
             fi
           done
           cargo semver-checks "${packages[@]}" --default-features
-
-  mcu:
-    name: check mcu workspace
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-workspaces: mcu
-          target: thumbv6m-none-eabi,thumbv7em-none-eabihf
-      - run: cargo check --workspace --exclude ww_ecc_flash
-        working-directory: mcu
-      - run: cargo check -p ww_ecc_flash --features nmi-handler --target thumbv6m-none-eabi
-        working-directory: mcu
-      - run: cargo check -p ww_ecc_flash --features stm32h7 --target thumbv7em-none-eabihf
-        working-directory: mcu
-      - run: cargo test -p ww_ecc_flash --features stm32h7
-        working-directory: mcu
-      - run: cargo test -p ww_ecc_flash --features stm32g0
-        working-directory: mcu
-
-  examples-mcu:
-    name: check ${{ matrix.board }} ${{ matrix.args }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - board: mcu_qemu
-          - board: nucleo_h743zi2
-          - board: usb_stm32h725ig
-          - board: nucleo_g0b1re
-            args: --features usb
-          - board: nucleo_g0b1re
-            args: --no-default-features --features nucleo_g0b1re,rtt_target
-          - board: ecc_flash_g0b1
-            args: --bins
-          - board: ecc_flash_h7
-    steps:
-      - uses: actions/checkout@v7
-      # toolchain (nightly) and target come from the board's rust-toolchain.toml
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          rust-src-dir: examples_mcu/${{ matrix.board }}
-          cache-workspaces: examples_mcu/${{ matrix.board }}
-          # nightly toolchain, new lints should not break the build
-          build-warnings: warn
-      - run: cargo check ${{ matrix.args }}
-        working-directory: examples_mcu/${{ matrix.board }}

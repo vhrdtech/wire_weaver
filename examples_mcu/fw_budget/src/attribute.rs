@@ -15,11 +15,10 @@
 //! Instruction boundaries come from `llvm-objdump -d`; a literal pool counts as the code it belongs to. The ELF
 //! needs debug info (`debug = 2` keeps the inlined frames, `strip` removes them).
 
-use crate::Res;
+use crate::{Res, disassemble};
 use object::{Object, ObjectSymbol, SymbolKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::process::Command;
 
 /// One inlined frame of an instruction, innermost first in a chain.
 #[derive(Clone, Debug, PartialEq)]
@@ -331,14 +330,7 @@ fn functions(file: &object::File) -> Vec<Func> {
 
 /// `(address, size)` of every instruction inside the functions, from `llvm-objdump -d`.
 fn instructions(elf: &Path, funcs: &[Func]) -> Res<Vec<(u64, u64)>> {
-    let out = Command::new("llvm-objdump")
-        .args(["-d", "--no-show-raw-insn"])
-        .arg(elf)
-        .output()?;
-    if !out.status.success() {
-        return Err("llvm-objdump failed".into());
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
+    let text = disassemble(elf, false)?;
     let addrs: BTreeSet<u64> = text
         .lines()
         .filter_map(|l| u64::from_str_radix(l.trim_start().split_once(':')?.0, 16).ok())

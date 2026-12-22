@@ -259,6 +259,26 @@ fn output(cmd: &mut Command) -> Res<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// The disassembly of `elf` by the `llvm-objdump` of the pinned toolchain (its `llvm-tools` component), so a machine
+/// needs no LLVM of its own; `demangle` writes Rust names out.
+fn disassemble(elf: &Path, demangle: bool) -> Res<String> {
+    let libdir = output(Command::new("rustc").args(["--print", "target-libdir"]))?;
+    let objdump = Path::new(libdir.trim()).with_file_name("bin/llvm-objdump");
+    if !objdump.exists() {
+        return Err(format!(
+            "no {}: `rustup component add llvm-tools`",
+            objdump.display()
+        )
+        .into());
+    }
+    let mut cmd = Command::new(objdump);
+    cmd.args(["-d", "--no-show-raw-insn"]);
+    if demangle {
+        cmd.arg("-C");
+    }
+    output(cmd.arg(elf))
+}
+
 /// Symbol size of `name` (demangled) in `elf`; `None` when the linker left it out.
 pub fn flash_of_symbol(elf: &Path, name: &str) -> Option<u64> {
     let data = std::fs::read(elf).ok()?;

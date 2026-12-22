@@ -1,9 +1,10 @@
 use std::fs::File;
 use std::io::{Read, Write};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::Duration;
 
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
-use rustix::termios::{Winsize, tcsetwinsize};
+use rustix::termios::{LocalModes, Winsize, tcgetattr, tcsetwinsize};
 
 const UP: &[u8] = b"\x1b[A";
 const DOWN: &[u8] = b"\x1b[B";
@@ -14,6 +15,23 @@ fn connect_cli() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_connect_cli"));
     command.env("TERM", "xterm").env("NO_COLOR", "1");
     command
+}
+
+/// Waits until `child` reads keys one by one: before that its terminal is in line mode, which takes a Ctrl+C for
+/// itself and passes nothing on.
+fn wait_for_raw_mode(master: &File, child: &mut Child) {
+    while tcgetattr(master)
+        .unwrap()
+        .local_modes
+        .contains(LocalModes::ICANON)
+    {
+        assert_eq!(
+            child.try_wait().unwrap(),
+            None,
+            "ended before it read a key"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
 }
 
 /// Runs the command on a pty and presses each key once the list is drawn again; all it wrote, and its exit status.
@@ -56,6 +74,7 @@ fn at_terminal(keys: &[&[u8]]) -> (String, ExitStatus) {
         if rows > drawn {
             drawn = rows;
             if let Some(key) = keys.next() {
+                wait_for_raw_mode(&master, &mut child);
                 master.write_all(key).unwrap();
             }
         }

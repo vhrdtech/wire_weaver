@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, sleep_until};
 use wire_weaver::shrink_wrap::prelude::*;
+use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::{
     Destination, Event, IdPolicy, KeptId, NodeConfig, NodeDiscovery, PseudoId, Source, Taken,
 };
@@ -209,6 +210,33 @@ fn online(discovery: &BusDiscovery) -> Vec<NodeId> {
 
 fn drain(events: &mut broadcast::Receiver<DiscoveryEvent>) -> Vec<DiscoveryEvent> {
     std::iter::from_fn(|| events.try_recv().ok()).collect()
+}
+
+/// Hosts with one node id get each other's answers: only the request ids tell whose they are.
+#[tokio::test(start_paused = true)]
+async fn hosts_do_not_start_at_the_same_request_id() {
+    let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+    let host = |id: u8| {
+        let interface = SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false);
+        let config = CanBusConfig::new().own(CanNodeId::new(id).unwrap());
+        CanBus::attach(format!("request ids {id}"), interface, config).unwrap()
+    };
+    let listener = host(100);
+    let mut port = listener.chorus();
+    let mut seqs = vec![];
+    // a node id each, so that the listener takes no frame for a repeat of another host's
+    for id in 101..=108 {
+        let discovery = BusDiscovery::start(&host(id), DiscoveryConfig::new());
+        discovery.roll_call();
+        let message = port.recv().await.unwrap();
+        assert_eq!(message.source, SourceId::Node(CanNodeId::new(id).unwrap()));
+        match ChorusMessage::from_ww_bytes(&message.bytes).unwrap() {
+            ChorusMessage::Read { seq, .. } => seqs.push(seq),
+            other => panic!("not a roll call: {other:?}"),
+        }
+    }
+    // all eight alike by chance: once in 2^98
+    assert!(seqs.iter().any(|seq| *seq != seqs[0]), "{seqs:?}");
 }
 
 /// Nobody waits forever for a bus that is gone, as after an unplugged adapter.

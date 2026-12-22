@@ -31,7 +31,7 @@
 //! [UnknownBus], which lists them.
 
 use std::collections::{BTreeMap, HashMap};
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -815,9 +815,15 @@ impl CanBus {
     }
 }
 
+/// A random number below `end`, another one at each call and in each process.
+fn random_below(end: u32) -> u32 {
+    let random = RandomState::new().hash_one(end) % u64::from(end);
+    u32::try_from(random).expect("below `end`")
+}
+
 /// Random first counts, so that a host that starts again is not taken for a repeat of its last frames.
 fn random_counts() -> [u8; PRIORITY_LEVELS] {
-    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    let mut hasher = RandomState::new().build_hasher();
     hasher.write_u8(0);
     hasher.finish().to_le_bytes()
 }

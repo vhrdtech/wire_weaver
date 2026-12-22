@@ -20,9 +20,7 @@
 //!
 //! One `BusClient` per bus and host node id, cloned where it is needed: nodes count the syncs they missed per sender.
 
-use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap};
-use std::hash::BuildHasher;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -46,7 +44,7 @@ pub use ww_chorus::ChorusErrorOwned;
 pub use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
 
 use super::discovery::BusDiscovery;
-use super::{ALL, BitRate, FIRST_NODE, LAST_NODE};
+use super::{ALL, BitRate, FIRST_NODE, LAST_NODE, random_below};
 use crate::Error;
 use members::RoleFacts;
 
@@ -253,10 +251,7 @@ impl RequestIds {
     /// Starts at random: another program with this PC's node id, or this one started again, would otherwise take the
     /// answers to the same ids for its own.
     fn new() -> Self {
-        let first = RandomState::new().hash_one(FIRST_SEQ) % u64::from(FIRST_SEQ);
-        RequestIds(AtomicU32::new(
-            u32::try_from(first).expect("below FIRST_SEQ"),
-        ))
+        RequestIds(AtomicU32::new(random_below(FIRST_SEQ)))
     }
 
     fn next(&self) -> UNib32 {

@@ -24,11 +24,10 @@ ROOT = Path(__file__).resolve().parents[3]
 def hub_device(tmp_path_factory):
     runtime_dir = tmp_path_factory.mktemp("ww-runtime")
     env = dict(os.environ, WW_RUNTIME_DIR=str(runtime_dir))
-    process = subprocess.Popen(
-        ["cargo", "run", "-q", "-p", "bench_supply", "--bin", "bench_supply_hub_device"],
-        cwd=ROOT,
-        env=env,
-    )
+    device = ["-q", "-p", "bench_supply", "--bin", "bench_supply_hub_device"]
+    # built first: the deadline below is for the device's start alone
+    subprocess.run(["cargo", "build", *device], cwd=ROOT, check=True)
+    process = subprocess.Popen(["cargo", "run", *device], cwd=ROOT, env=env)
     socket = runtime_dir / "ww" / "hub.sock"
     deadline = time.monotonic() + 60
     while not socket.exists():

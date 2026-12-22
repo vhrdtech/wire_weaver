@@ -317,11 +317,21 @@ pub(crate) async fn serve<Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
     rx: Rx,
     events_tx: mpsc::UnboundedSender<LinkEvent>,
 ) {
+    serve_with(link_config(), tx, rx, events_tx).await;
+}
+
+/// [serve] with another config than [link_config].
+pub(crate) async fn serve_with<Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
+    config: LinkConfig<'static>,
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
+    events_tx: mpsc::UnboundedSender<LinkEvent>,
+) {
     // a reply as big as the largest request fits, e.g. a loopback echo
     let mut scratch = [0u8; DEV_MAX_MESSAGE];
     let mut event_scratch = [0u8; 512];
     let mut server = ww_device::Server::new(
-        link_config(),
+        config,
         tx,
         rx,
         TokioClock(tokio::time::Instant::now()),
@@ -926,6 +936,7 @@ async fn previous_session_leftovers_are_dropped() {
         image_facts: Default::default(),
         user_api_wire: Some(ww_version::WireVersion::new(9, 0)),
         request_context: false,
+        rx_frames: 0,
     });
     let big = [0x5Au8; 300];
     let mut to_host = old_session_packets(

@@ -58,22 +58,31 @@ impl<T> SendQueue<T> {
 
     /// The next item: the first of the highest priority, or the oldest one once [OVERTAKES_MAX] went ahead of it.
     pub(super) fn pop(&mut self) -> Option<T> {
+        let (level, overtakes) = self.next_level()?;
+        self.overtakes = overtakes;
+        self.levels[level].pop_front().map(|(_, item)| item)
+    }
+
+    /// What [Self::pop] gives next.
+    pub(super) fn peek(&self) -> Option<&T> {
+        let (level, _) = self.next_level()?;
+        self.levels[level].front().map(|(_, item)| item)
+    }
+
+    /// The level the next item comes from, and the overtakes once it is taken.
+    fn next_level(&self) -> Option<(usize, u8)> {
         let oldest = self.oldest_number()?;
         let highest = self.levels.iter().rposition(|level| !level.is_empty())?;
         let is_oldest = |level: &VecDeque<(u64, T)>| {
             level.front().is_some_and(|(number, _)| *number == oldest)
         };
-        let level = if is_oldest(&self.levels[highest]) {
-            self.overtakes = 0;
-            highest
+        if is_oldest(&self.levels[highest]) {
+            Some((highest, 0))
         } else if self.overtakes >= OVERTAKES_MAX {
-            self.overtakes = 0;
-            self.levels.iter().position(is_oldest)?
+            Some((self.levels.iter().position(is_oldest)?, 0))
         } else {
-            self.overtakes += 1;
-            highest
-        };
-        self.levels[level].pop_front().map(|(_, item)| item)
+            Some((highest, self.overtakes + 1))
+        }
     }
 }
 
@@ -118,7 +127,9 @@ mod tests {
         let mut sent = vec![];
         for n in 0..40 {
             queue.push(Priority::URGENT, n);
-            sent.extend(queue.pop());
+            let next = queue.peek().copied();
+            assert_eq!(next, queue.pop());
+            sent.extend(next);
         }
         let max = usize::from(OVERTAKES_MAX);
         assert_eq!(sent[max], 1000);

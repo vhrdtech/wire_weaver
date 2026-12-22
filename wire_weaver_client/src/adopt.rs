@@ -253,6 +253,7 @@ pub(crate) mod tests {
             image_facts: Default::default(),
             user_api_wire: Some(ww_version::WireVersion::new(1, 0)),
             request_context: false,
+            rx_frames: 0,
         };
         LinkResidualOwned {
             token: 7,

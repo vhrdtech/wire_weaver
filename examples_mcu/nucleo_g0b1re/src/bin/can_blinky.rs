@@ -157,9 +157,12 @@ async fn main(_spawner: embassy_executor::Spawner) {
         MAX_MESSAGE_LEN,
     );
     let tx = FramedTx::new(CanSink::new(tx, own), &mut buffers.tx_frame);
+    let mut config = Blinky::link_config();
+    // the RX FIFO's 3 frames, less one for a ping, for 2 hosts: a request in flight each
+    config.rx_frames = 1;
     let server = Server::init(
         SERVER.uninit(),
-        Blinky::link_config(),
+        config,
         tx,
         rx,
         EmbassyClock,

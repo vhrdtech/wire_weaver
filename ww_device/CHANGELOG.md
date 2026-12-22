@@ -10,6 +10,7 @@
 
 - `can::UrgentQueue` with `CanSink::with_urgent` (feature `urgent`): one-frame events pass a long reply (TR-35).
 - `waiting::RequestQueue` with `with_waiting` (feature `waiting`): both servers serve waiting requests by priority (SRV-44).
+- `LinkConfig::rx_frames`: a CAN node names the request frames its receive FIFO has room for (TR-37).
 - `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).
 
 ### Documentation
@@ -18,6 +19,7 @@
 
 ### Breaking
 
+- `LinkConfig` gains `rx_frames`: struct literals that name every field add it (TR-37).
 - `DiscoveryTx`, `TimeTx` and `BusMedium` take the sender key as a type parameter: implementations name it (CBUS-13).
 - `CanTx::send` takes a `mark`, `CanRxFrame` and `Addressed` gain `stamp`: pass `None` without hardware timestamps (CBUS-5).
 - `take_event` gives a node id as a `KeptId`, and `IdConflict` when another board uses the fixed id (CBUS-17).

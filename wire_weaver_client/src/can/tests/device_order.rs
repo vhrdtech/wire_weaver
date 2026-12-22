@@ -17,7 +17,7 @@ use ww_device::{Clock as _, FramedRx, FramedTx};
 use ww_link::can::CanSender;
 
 use super::*;
-use crate::event_loop::device_e2e_tests::{Echo, TokioClock, link_config};
+use crate::event_loop::device_e2e_tests::{Echo, TokioClock, serve};
 
 /// What an urgent event carries, to find it on the bus.
 const ALARM: [u8; 2] = [0xA5, 0x5A];
@@ -42,7 +42,7 @@ fn payload(priority: Priority, id: u8) -> [u8; 2] {
 }
 
 /// The host's side of a simulated bus of form `F`.
-fn attach_host_in<F: CanForm>(name: &str, bus: &Bus) -> CanBus {
+pub(super) fn attach_host_in<F: CanForm>(name: &str, bus: &Bus) -> CanBus {
     let fd = F::FRAME_LEN > CLASSIC_FRAME_LEN;
     let format = match fd {
         true => CanFormat::Fd { rate_switch: true },
@@ -146,7 +146,10 @@ async fn an_urgent_event_passes_a_reply_on_can_fd() {
 }
 
 /// Sends these requests at once, and returns their ids in the order they were answered.
-async fn answered(cmd_tx: &mpsc::Sender<Command>, requests: &[(Priority, u8)]) -> Vec<u8> {
+pub(super) async fn answered(
+    cmd_tx: &mpsc::Sender<Command>,
+    requests: &[(Priority, u8)],
+) -> Vec<u8> {
     let order = Rc::new(RefCell::new(vec![]));
     let mut waiting = vec![];
     for &(priority, id) in requests {

@@ -82,7 +82,7 @@ mod tx_queue;
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::Command;
-use crate::event_loop::transport::{MessageRx, MessageTx, Opened, Selected, Transport};
+use crate::event_loop::transport::{FramesOf, MessageRx, MessageTx, Opened, Selected, Transport};
 use tx_queue::{TxMessage, TxQueue, send_frames};
 use ww_tap::Tap;
 
@@ -1313,6 +1313,13 @@ impl TxFramer {
     }
 }
 
+/// The frames `request` takes on a bus of `format`.
+fn frames_of(format: CanFormat, request: &[u8]) -> usize {
+    let frames = TxFramer::new(format).frames(ww_link::Kind::Data0 as u8, request);
+    // one that can't be framed fails when it is sent
+    frames.map_or(0, |frames| frames.len())
+}
+
 impl MessageTx for CanTx {
     async fn write_message(
         &mut self,
@@ -1330,6 +1337,17 @@ impl MessageTx for CanTx {
                 None,
             )
             .await
+    }
+
+    fn frames_of(&self) -> Option<FramesOf> {
+        let count: FramesOf = match self.framer {
+            TxFramer::Classic(_) => |request| frames_of(CanFormat::Classic, request),
+            TxFramer::Fd { .. } => |request| {
+                let format = CanFormat::Fd { rate_switch: false };
+                frames_of(format, request)
+            },
+        };
+        Some(count)
     }
 
     /// Every message is handed to the bus whole when it is written.

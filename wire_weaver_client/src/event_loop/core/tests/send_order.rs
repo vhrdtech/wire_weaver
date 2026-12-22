@@ -4,10 +4,10 @@ use super::*;
 use crate::event_loop::command::TestProgress;
 use crate::event_loop::core::send_queue::OVERTAKES_MAX;
 
-type Done = oneshot::Receiver<Result<Vec<u8>, crate::Error>>;
+pub(super) type Done = oneshot::Receiver<Result<Vec<u8>, crate::Error>>;
 
 /// A request of `priority` whose last byte is `n`.
-fn send(p: &mut Pair, now: Instant, priority: Priority, n: u8) -> Done {
+pub(super) fn send(p: &mut Pair, now: Instant, priority: Priority, n: u8) -> Done {
     let (done_tx, done_rx) = oneshot::channel();
     p.cmd(
         now,

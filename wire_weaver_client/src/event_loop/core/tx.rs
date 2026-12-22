@@ -11,6 +11,7 @@ use wire_weaver::grow::GrowBuffer;
 use ww_link::{DisconnectReason, LinkSetup, Message};
 use ww_version::{FullVersionOwned, VersionOwned};
 
+use super::frame_window::FrameWindow;
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
 use super::send_queue::{SendQueue, waiting_priority};
 use super::{FullRetry, ToRx, ToTx, host_hello, is_due};
@@ -22,7 +23,7 @@ use crate::event_loop::command::{
     StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
-use crate::event_loop::transport::LinkSetupPacing;
+use crate::event_loop::transport::{FramesOf, LinkSetupPacing};
 use crate::global_paths::{AbsoluteRetry, GlobalPaths};
 use crate::tap::{ClientTap, LinkEvents};
 use crate::tracing::TraceEvent;
@@ -218,6 +219,8 @@ pub(crate) struct TxCore {
     next_seq: SeqTy,
     pub(crate) max_seq: SeqTy,
     in_flight: HashSet<SeqTy>,
+    /// The room the requests in flight take at the device
+    window: FrameWindow,
     /// `ww_global` id, major and minor version of traits the device answered `TraitNotFound` to with a compact
     /// path: their requests go out with a `GlobalFull` path on this connection (API-20)
     full_only: HashSet<(u32, u32, u32)>,
@@ -235,8 +238,8 @@ pub(crate) struct TxCore {
     /// The device reads request contexts (SRV-47, `DeviceInfo::request_context`): calls carry their deadline and
     /// trace.
     request_context: bool,
-    /// Requests that wait for a seq number to be freed, sent by priority as seqs come back (CLT-52). While one waits
-    /// and the link can send, no seq is free.
+    /// Requests that wait for a seq number to be freed or for room at the device (TR-37), sent by priority as these
+    /// come back (CLT-52). While one waits and the link can send, there is none for the next one.
     waiting: SendQueue<HeldMessage>,
     /// The receivers of [Command::SendDetached] requests not answered yet: kept here, so that rx doesn't take their
     /// caller for gone and cancel them. Dropped once answered (or timed out).
@@ -380,6 +383,7 @@ impl TxCore {
             next_seq: 1,
             max_seq: crate::DEFAULT_MAX_SEQ,
             in_flight: HashSet::new(),
+            window: FrameWindow::default(),
             full_only: HashSet::new(),
             global_paths: None,
             detail_renderers: None,
@@ -505,8 +509,10 @@ impl TxCore {
             Duration::from_micros(u64::from(device_info.packet_accumulation_time_us));
         self.device_max_message_len = device_info.dev_max_message_len as usize;
         self.request_context = device_info.request_context;
+        self.window.set_room(device_info.rx_frames);
         self.next_seq = link.next_seq.clamp(1, self.max_seq.max(1));
         self.in_flight = link.in_flight.iter().copied().collect();
+        self.window.clear();
         self.full_only = link
             .full_only
             .iter()
@@ -539,16 +545,40 @@ impl TxCore {
         self.release_held(now);
     }
 
-    /// The requests waiting for a free seq go out, by priority, as far as seqs are free.
+    /// How the medium that opened counts frames, see [MessageTx::frames_of](crate::event_loop::transport::MessageTx).
+    pub fn set_frames_of(&mut self, frames_of: Option<FramesOf>) {
+        self.window.set_frames_of(frames_of);
+    }
+
+    /// The waiting requests go out, by priority, as far as seqs are free and the device has room. One that doesn't
+    /// fit holds back the ones after it, or it would never go.
     fn send_waiting(&mut self, now: Instant) {
         while self.phase == Phase::Up && self.loopback.is_none() && !self.waiting.is_empty() {
             let Some(seq) = self.next_seq() else {
                 return;
             };
+            if !self.has_room_for_next(seq) {
+                self.in_flight.remove(&seq);
+                self.next_seq = seq;
+                return;
+            }
             if let Some(message) = self.waiting.pop() {
                 self.send_with_seq(now, seq, message);
             }
         }
+    }
+
+    /// Whether the device has room for the next waiting request, sent with `seq` (TR-37).
+    fn has_room_for_next(&self, seq: SeqTy) -> bool {
+        if !self.window.limits() {
+            return true;
+        }
+        let Some((bytes, waiter, _)) = self.waiting.peek() else {
+            return true;
+        };
+        let mut bytes = bytes.clone();
+        // one that can't be sent takes no room
+        self.seal(seq, &mut bytes, waiter).is_err() || self.window.fits(&bytes)
     }
 
     /// The paused link's state, for the link residual (CLT-44).
@@ -1002,16 +1032,55 @@ impl TxCore {
         if !done_tx.expects_reply() {
             return self.send_with_seq(now, 0, (bytes, done_tx, hook));
         }
-        // with others already waiting no seq is free, it takes its place among them
-        let none_waited = self.waiting.is_empty();
+        // with others already waiting no seq is free, it takes its place among them; where frames count, it may be
+        // a shorter one that goes first and fits
+        let may_go = self.waiting.is_empty() || self.window.limits();
         self.waiting
             .push(waiting_priority(&bytes), (bytes, done_tx, hook));
-        if none_waited {
+        if may_go {
             self.send_waiting(now);
         }
         if !self.waiting.is_empty() {
-            trace!("all seq numbers in flight, the request waits for one");
+            trace!("all seq numbers in flight or no room at the device, the request waits");
         }
+    }
+
+    /// Puts `seq` and the call's terms on a request, as it goes out, and gives what to send instead when the device
+    /// doesn't know its trait. Fails for one that can't be sent.
+    fn seal(
+        &self,
+        seq: SeqTy,
+        bytes: &mut Vec<u8>,
+        waiter: &Waiter,
+    ) -> Result<Option<Box<FullRetry>>, Error> {
+        // the call's terms go on the request only for a device that said it reads them: an older one, a firmware
+        // too, would take the context's flag for the reserved bit and misread the rest (SRV-47)
+        if self.request_context
+            && let Waiter::Response(_, timeout, trace) = waiter
+        {
+            with_context(bytes, *timeout, *trace);
+        }
+        let retry = match waiter {
+            Waiter::Forward(..) => None,
+            _ => self.global_retry(bytes),
+        };
+        // NOTE: this is the only use of Request in this crate, a bit unfortunate to mix it in here, but otherwise
+        // every CommandSender have to get a unique seq number somehow and previous implementation that was doing that
+        // was much uglier and had limitations (see the last use of it at git sha: 0113fa4)
+        // Requests are serialized with a 5-byte seq placeholder, drop the part of it not needed for this seq.
+        let trimmed_len = ww_client_server::Request::set_seq(bytes, seq)
+            .map(|trimmed| trimmed.len())
+            .map_err(|e| Error::Other(format!("malformed request: {e:?}")))?;
+        bytes.drain(..bytes.len() - trimmed_len);
+        let limit = self.message_limit();
+        if bytes.len() > limit.agreed() {
+            return Err(Error::MessageTooBig {
+                what: wire_weaver::call::MessageKind::Request,
+                len: Some(bytes.len()),
+                limit,
+            });
+        }
+        Ok(retry)
     }
 
     /// Sends a request with `seq` in its place (0: no answer expected), or fails it and frees `seq`.
@@ -1021,46 +1090,17 @@ impl TxCore {
         seq: SeqTy,
         (mut bytes, done_tx, hook): HeldMessage,
     ) {
-        // the call's terms go on the request only for a device that said it reads them: an older one, a firmware
-        // too, would take the context's flag for the reserved bit and misread the rest (SRV-47)
-        if self.request_context
-            && let Waiter::Response(_, timeout, trace) = &done_tx
-        {
-            with_context(&mut bytes, *timeout, *trace);
-        }
-        let retry = match done_tx {
-            Waiter::Forward(..) => None,
-            _ => self.global_retry(&mut bytes),
-        };
-        // NOTE: this is the only use of Request in this crate, a bit unfortunate to mix it in here, but otherwise
-        // every CommandSender have to get a unique seq number somehow and previous implementation that was doing that
-        // was much uglier and had limitations (see the last use of it at git sha: 0113fa4)
-        // Requests are serialized with a 5-byte seq placeholder, drop the part of it not needed for this seq.
-        let error = match ww_client_server::Request::set_seq(&mut bytes, seq).map(|t| t.len()) {
-            Ok(trimmed_len) => {
-                bytes.drain(..bytes.len() - trimmed_len);
-                let limit = self.message_limit();
-                if bytes.len() > limit.agreed() {
-                    let error = Error::MessageTooBig {
-                        what: wire_weaver::call::MessageKind::Request,
-                        len: Some(bytes.len()),
-                        limit,
-                    };
-                    warn!("{error}, dropping");
-                    Some(error)
-                } else {
-                    None
-                }
-            }
-            Err(e) => {
-                warn!("malformed request, dropping: {e:?}");
-                Some(Error::Other(format!("malformed request: {e:?}")))
+        let retry = match self.seal(seq, &mut bytes, &done_tx) {
+            Ok(retry) => retry,
+            Err(error) => {
+                warn!("{error}, dropping");
+                self.in_flight.remove(&seq);
+                done_tx.fail(error, &mut self.output);
+                return;
             }
         };
-        if let Some(error) = error {
-            self.in_flight.remove(&seq);
-            done_tx.fail(error, &mut self.output);
-            return;
+        if done_tx.expects_reply() {
+            self.window.sent(seq, &bytes);
         }
         // read once seq is in its place: in the placeholder's zeros it would be misread
         let priority = ww_client_server::Request::peek_priority(&bytes).unwrap_or_default();
@@ -1191,8 +1231,10 @@ impl TxCore {
             Duration::from_micros(a.device_info.packet_accumulation_time_us as u64);
         self.device_max_message_len = a.device_info.dev_max_message_len as usize;
         self.request_context = a.device_info.request_context;
+        self.window.set_room(a.device_info.rx_frames);
         self.next_seq = a.next_seq.clamp(1, self.max_seq.max(1));
         self.in_flight = a.in_flight.into_iter().collect();
+        self.window.clear();
         self.full_only = a.full_only.into_iter().collect();
         self.phase = Phase::Up;
         self.next_ping_at = Some(now + a.ping_in);
@@ -1221,6 +1263,7 @@ impl TxCore {
                     Duration::from_micros(info.packet_accumulation_time_us as u64);
                 self.device_max_message_len = info.dev_max_message_len as usize;
                 self.request_context = info.request_context;
+                self.window.set_room(info.rx_frames);
                 self.phase = Phase::LinkSetup;
                 self.next_link_setup_retry_at = None;
                 self.link_setup_started = None;
@@ -1290,10 +1333,15 @@ impl TxCore {
                 None => _ = retry.done_tx.send(Err(Error::RemoteError(retry.error))),
             },
             // a tunnel's seq freed before rx moved to the device's: the device's are in flight as the hub left them
-            ToTx::Freed(_) if self.rekeying => {}
+            ToTx::Freed(_) | ToTx::Received(_) if self.rekeying => {}
             ToTx::Freed(seq) => {
                 self.in_flight.remove(&seq);
+                self.window.received(seq);
                 self.forget_answered_detached();
+                self.send_waiting(now);
+            }
+            ToTx::Received(seq) => {
+                self.window.received(seq);
                 self.send_waiting(now);
             }
             ToTx::Rekeyed => {
@@ -1582,6 +1630,7 @@ impl TxCore {
         self.link_setup_deadline = None;
         self.link_setup_started = None;
         self.in_flight.clear();
+        self.window.clear();
         for queue in [&mut self.held_until_up, &mut self.waiting] {
             while let Some((_, done_tx, _)) = queue.pop() {
                 done_tx.fail(Error::Disconnected, &mut self.output);

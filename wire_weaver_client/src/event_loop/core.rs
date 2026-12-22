@@ -26,6 +26,7 @@
 //! wrapper joins both. Rx always tells the dispatcher `Disconnected` on the way out.
 
 mod command_queue;
+mod frame_window;
 pub(crate) mod loopback;
 pub(crate) mod rx;
 mod send_queue;
@@ -74,6 +75,8 @@ pub(crate) enum ToTx {
     LinkReady,
     /// Request with this seq completed, timed out or was cancelled.
     Freed(SeqTy),
+    /// The request with this seq takes no room at the device anymore, its seq stays in use (TR-37).
+    Received(SeqTy),
     /// [ToRx::TakenBack] is done: [ToTx::Freed] names device seqs again.
     Rekeyed,
     /// A request without a reply (seq 0), e.g., a stream's `Ack`: sent only while the link is up.
@@ -352,7 +355,9 @@ async fn tx_task<T: Transport>(
                     };
                     match opened {
                         Ok(o) => {
-                            msg_tx = Some(o.tx.into());
+                            let opened_tx: MediumTx = o.tx.into();
+                            core.set_frames_of(opened_tx.frames_of());
+                            msg_tx = Some(opened_tx);
                             let mut l = link.clone();
                             l.link_event(&ww_tap::LinkEvent::Connected);
                             tap = Some(link.clone());
@@ -732,6 +737,7 @@ fn on_ctl(
 mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
 
+    mod request_window;
     mod send_order;
 
     use super::*;
@@ -901,6 +907,7 @@ mod tests {
             image_facts: Default::default(),
             user_api_wire: Some(WireVersion::new(1, 0)),
             request_context,
+            rx_frames: 0,
         })
     }
 
@@ -2092,6 +2099,11 @@ mod tests {
 
     /// Rx unblocks the user before LinkReady reaches tx, so a request can arrive at tx during link setup.
     fn connect_until_link_setup(p: &mut Pair, now: Instant) {
+        connect_until_link_setup_with(p, now, 0);
+    }
+
+    /// [connect_until_link_setup] to a device that takes `rx_frames` frames of requests at a time.
+    fn connect_until_link_setup_with(p: &mut Pair, now: Instant, rx_frames: u8) {
         p.cmd(
             now,
             Command::Connect {
@@ -2110,7 +2122,10 @@ mod tests {
         p.tx.handle(now, TxInput::TransportUp);
         p.settle(now);
         p.feed_from_device(now, &device_hello(p.tx.token()));
-        p.feed_from_device(now, &device_info(p.tx.token()));
+        let Message::DeviceInfo(info) = device_info(p.tx.token()) else {
+            unreachable!("a DeviceInfo")
+        };
+        p.feed_from_device(now, &Message::DeviceInfo(DeviceInfo { rx_frames, ..info }));
         assert_eq!(
             kinds(&p.take_sent()),
             [Kind::Nop, Kind::Hello, Kind::LinkSetup]

@@ -1225,6 +1225,8 @@
       "type": "DeviceInfo",
       "value": {"user_api_version": "test 0.1.0", "dev_max_message_len": 2048, "packet_accumulation_time_us": 1000, "token": 7, "image_facts": {"no_observe_samples": false}, "user_api_wire": "w2.3"},
       "bytes": "88810508881050746573740100010200080000e80307000000000000000082301024",
+      "direction": "decode",
+      "wire_change": "EVO-110 / the bytes of a device from before the appended rx_frames, read as 0; encoding 0 now writes its byte",
       "gaps": {"dynamic": "ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "python": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "c": "ww_link's DeviceInfo is a link message, not a type of an API in the model"},
       "note": "ww_link DeviceInfo (EVO-25) with the appended wire version of the device's API root, w2.3"
     },
@@ -1233,8 +1235,18 @@
       "type": "DeviceInfo",
       "value": {"user_api_version": "test 0.1.0", "dev_max_message_len": 2048, "packet_accumulation_time_us": 1000, "token": 7, "image_facts": {"no_observe_samples": false}, "user_api_wire": "w2.3", "request_context": true},
       "bytes": "88810508881050746573740100010200080000e80307000000000000000082381024",
+      "direction": "decode",
+      "wire_change": "EVO-110 / the bytes of a device from before the appended rx_frames, read as 0; encoding 0 now writes its byte",
       "gaps": {"dynamic": "ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "python": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "c": "ww_link's DeviceInfo is a link message, not a type of an API in the model"},
       "note": "ww_link DeviceInfo (SRV-47) with the appended request_context flag: the device reads request contexts and Cancel"
+    },
+    {
+      "name": "device_info.rx_frames",
+      "type": "DeviceInfo",
+      "value": {"user_api_version": "test 0.1.0", "dev_max_message_len": 2048, "packet_accumulation_time_us": 1000, "token": 7, "image_facts": {"no_observe_samples": false}, "user_api_wire": "w2.3", "rx_frames": 3},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "python": "ww_link's DeviceInfo is a link message, not a type of an API in the model", "c": "ww_link's DeviceInfo is a link message, not a type of an API in the model"},
+      "note": "ww_link DeviceInfo (TR-37) with the appended rx_frames: a host has at most 3 frames of requests in flight"
     },
     {
       "name": "link_setup.without_meta",

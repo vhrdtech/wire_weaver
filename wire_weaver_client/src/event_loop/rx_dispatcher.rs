@@ -155,6 +155,9 @@ pub(crate) struct RxDispatcher {
     /// last [Self::take_freed].
     /// The tx side allocates seq numbers and needs to know when they can be reused.
     freed: Vec<SeqTy>,
+    /// Requests that take no room at the device anymore while their seq stays in use, since the last
+    /// [Self::take_received]: it keeps them until their time, or they timed out.
+    received: Vec<SeqTy>,
     /// Both sides' limits of the current link, from link setup: a reply the device refused for its length is
     /// answered with [Error::MessageTooBig] naming them
     pub(crate) message_limit: Option<crate::MessageLimit>,
@@ -270,6 +273,7 @@ impl RxDispatcher {
             return false;
         };
         if let Ok(EventKind::Queued { wait }) = &event.result {
+            self.received.push(seq);
             *prune_at += wait_of(*wait);
             *release_at += wait_of(*wait);
         }
@@ -363,11 +367,17 @@ impl RxDispatcher {
             .collect();
         // tunnel seqs: the device's seqs in flight are the tx side's now
         self.freed.clear();
+        self.received.clear();
     }
 
     /// Seq numbers that became reusable since the last call.
     pub fn take_freed(&mut self) -> Vec<SeqTy> {
         std::mem::take(&mut self.freed)
+    }
+
+    /// Requests that take no room at the device anymore, though their seq stays in use, since the last call (TR-37).
+    pub fn take_received(&mut self) -> Vec<SeqTy> {
+        std::mem::take(&mut self.received)
     }
 
     /// Requests to send again with a `GlobalFull` path, since the last call.
@@ -444,6 +454,8 @@ impl RxDispatcher {
                 if is_due(&release_at) {
                     self.freed.push(seq);
                 } else {
+                    // may still lie in its FIFO: better that than to wait for the late answer that never comes
+                    self.received.push(seq);
                     self.timed_out.insert(seq, release_at);
                 }
             }
@@ -460,6 +472,7 @@ impl RxDispatcher {
                 if is_due(&release_at) {
                     self.freed.push(seq);
                 } else {
+                    self.received.push(seq);
                     self.timed_out.insert(seq, release_at);
                 }
             }
@@ -868,6 +881,7 @@ impl RxDispatcher {
             if let Some(done_tx) = &mut done_tx.0 {
                 done_tx.queued();
             }
+            self.received.push(seq);
         } else if let Some(release_at) = self.timed_out.get_mut(&seq) {
             *release_at += wait;
         } else {

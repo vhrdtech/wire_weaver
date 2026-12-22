@@ -40,6 +40,7 @@
 
 - A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
 - Requests that wait for the transport or a free seq go out by priority, one priority in order (CLT-52).
+- Requests in flight to a CAN node stay within the frames it has room for, `DeviceInfo::rx_frames` (TR-37).
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).
 - `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).
 - `can::discovery::listen`, `DiscoveryConfig::listen_only`, `CanBus::open_named`, `product_by_hash`: a bus's nodes, heard or roll-called.

@@ -13,6 +13,9 @@ use wire_weaver::Priority;
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::medium::{MediumRx, MediumTx};
 
+/// The frames a request takes on a medium.
+pub(crate) type FramesOf = fn(&[u8]) -> usize;
+
 /// Message tx half.
 pub(crate) trait MessageTx: Send + 'static {
     /// Write a message of `priority` ([ww_link::CONTROL_PRIORITY] for the link's own). Implementations may hold it
@@ -27,6 +30,12 @@ pub(crate) trait MessageTx: Send + 'static {
 
     /// Send whatever is held back, even if the frame is not full. No-op if nothing is pending.
     fn flush(&mut self) -> impl Future<Output = Result<(), String>> + Send;
+
+    /// How a medium without flow control counts a request's frames: the requests in flight are kept to
+    /// [ww_link::DeviceInfo::rx_frames] of them (TR-37). `None`: the medium holds the sender back by itself.
+    fn frames_of(&self) -> Option<FramesOf> {
+        None
+    }
 
     /// Returns when another program asked to have the device handed to the ww hub and this holder allows it
     /// (CLT-43, the holder's [Claim](crate::holders::Claim)); the event loop then lets go of it. Never, for media

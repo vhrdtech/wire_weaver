@@ -338,7 +338,7 @@ doesn't say how often an item is written, synced, or published, so the command l
 
 ## Reading a capture
 
-[`ww bus-decode`](../reference/cli/bus_decode.md) shows a capture of the bus with the names of the bus API: each
+[`ww bus decode`](../reference/cli/bus.md#ww-bus-decode) shows a capture of the bus with the names of the bus API: each
 message with its nodes, role, item and values. The `ww_chorus_decode` crate does the same for a program of your own.
 
 ## What comes next

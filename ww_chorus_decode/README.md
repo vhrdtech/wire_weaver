@@ -10,4 +10,4 @@ A message reads as `node 48 -> leg[0]: write joint.torque = 150 mN·m, seq 1`. T
 
 Messages of several frames are put together. Lost, repeated, broken and foreign frames are events of their own and never stop the decoder. A capture is untrusted input: whatever it holds, the decoder's memory is bounded.
 
-`ww bus-decode` is the command for it, see [its page](../docs/reference/cli/bus_decode.md).
+`ww bus decode` is the command for it, see [its page](../docs/reference/cli/bus.md#ww-bus-decode).

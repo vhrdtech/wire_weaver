@@ -2,7 +2,6 @@
 
 pub mod api;
 pub(crate) mod bus;
-pub(crate) mod bus_decode;
 pub mod call;
 pub mod config;
 pub(crate) mod elf;

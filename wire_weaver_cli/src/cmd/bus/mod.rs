@@ -1,5 +1,5 @@
 //! `ww bus`: buses of nodes that serve a bus API (`#[chorus_bus]`): the nodes on one, requests to many of them at
-//! once, their node ids, and its load before any board exists.
+//! once, their node ids, its load before any board exists, and what a capture of it says.
 
 use std::time::Duration;
 
@@ -17,6 +17,7 @@ mod api;
 mod assign;
 mod budget;
 mod call;
+mod decode;
 mod ls;
 mod watch;
 
@@ -29,6 +30,7 @@ enum BusCommand {
     Call(call::CallArgs),
     Assign(assign::AssignArgs),
     Budget(budget::BudgetArgs),
+    Decode(decode::DecodeArgs),
 }
 
 /// `ww bus`.
@@ -37,8 +39,8 @@ fn command() -> clap::Command {
         .subcommand_required(true)
         .arg_required_else_help(true)
         .about(
-            "Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, and the load \
-             before any board exists",
+            "Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load \
+             before any board exists, and a capture by name",
         )
 }
 
@@ -50,16 +52,21 @@ fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
             BusCommand::Call(args) => call::call(args, run.selection()).await,
             BusCommand::Assign(args) => assign::assign(args, run.selection()).await,
             BusCommand::Budget(args) => budget::budget(args),
+            BusCommand::Decode(args) => decode::decode(args),
         }
     })
 }
 
 inventory::submit! {
     CommandDef::new("bus", 35, command, run)
-        .globals(&[("", GlobalFlags::Device), ("budget", GlobalFlags::Neither)])
+        .globals(&[
+            ("", GlobalFlags::Device),
+            ("budget", GlobalFlags::Neither),
+            ("decode", GlobalFlags::Neither),
+        ])
         .connection(|matches| {
             Ok(match matches.subcommand_name() {
-                Some("budget") => Connection::None,
+                Some("budget" | "decode") => Connection::None,
                 _ => Connection::SELECTION,
             })
         })

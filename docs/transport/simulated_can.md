@@ -69,7 +69,7 @@ ask for it first.
 
 `Bus::log` returns what happened, and `Bus::candump` writes it in the format of `candump -L`, with errors as
 SocketCAN error frames. Tools that read such logs can read it, and
-[`ww bus-decode`](../reference/cli/bus_decode.md) shows its Chorus messages by name. This is the log of the example with the double
+[`ww bus decode`](../reference/cli/bus.md#ww-bus-decode) shows its Chorus messages by name. This is the log of the example with the double
 reception, where the second line is the error in the end of the first frame:
 
 ```text

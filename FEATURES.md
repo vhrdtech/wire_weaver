@@ -1781,11 +1781,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
 - 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
   collected and parts resent to the nodes that missed them.
-- ✅ **CBUS-8 Chorus decoder** — `ww bus-decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
+- ✅ **CBUS-8 Chorus decoder** — `ww bus decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
   role, item, group and values, by the bus API's `ww_self`. Replies are named by their requests; lost, broken and foreign
   frames show in their place. `ww_chorus_decode` is the library, its `CaptureSource` takes other sources. Not there: the
   export of a logic analyzer, JSON output, the content of client-server messages. Tests `tests/chorus` (`decode`),
-  `ww_chorus_decode`. [Docs](docs/reference/cli/bus_decode.md).
+  `ww_chorus_decode`. [Docs](docs/reference/cli/bus.md).
 - ✅ **CBUS-9 Bus load budget** — The load per bit rate, computed from the bus API before any board exists: heartbeats,
   time syncs, syncs, writes to groups and published items, each and in total, worst case and typical, and which bit
   rates fit under a limit. The rates of the messages are parameters. `wire_weaver_client` `can::budget` and

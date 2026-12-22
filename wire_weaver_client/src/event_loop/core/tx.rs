@@ -587,9 +587,9 @@ impl TxCore {
 
     /// Drops the waiting requests whose timeout ended, which fail, and those whose caller went away.
     fn drop_waiting(&mut self, now: Instant) {
-        let gone = self.waiting.extract(|request| {
-            is_due(Some(request.deadline), now) || request.message.1.is_gone()
-        });
+        let gone = self
+            .waiting
+            .extract(|request| is_due(Some(request.deadline), now) || request.message.1.is_gone());
         for WaitingRequest { message, .. } in gone {
             debug!("a waiting request timed out or its caller went away, not sent");
             message.1.fail(Error::Timeout, &mut self.output);

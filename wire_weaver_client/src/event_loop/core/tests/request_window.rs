@@ -189,10 +189,7 @@ fn a_request_that_waited_has_the_rest_of_its_timeout() {
     p.timers(now + Duration::from_millis(990));
     assert!(second.try_recv().is_err());
     p.timers(now + Duration::from_secs(1));
-    assert!(matches!(
-        second.try_recv(),
-        Ok(Err(crate::Error::Timeout))
-    ));
+    assert!(matches!(second.try_recv(), Ok(Err(crate::Error::Timeout))));
 }
 
 /// A caller that gives up while its request waits: the device never sees it.

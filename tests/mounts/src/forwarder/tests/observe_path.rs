@@ -6,7 +6,7 @@ use super::*;
 use futures_lite::StreamExt;
 use mounts_api::{LocalTv, TvByPath};
 use wire_weaver::authorize::{Access, Authorized};
-use wire_weaver::by_path::{ByPath, PathOp};
+use wire_weaver::by_path::{ByPath, PathOp, observable};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
 use wire_weaver::observe::{ObserveEnd, ObserveMode as ByPathMode, ObserveProperty, Observed};
 use wire_weaver::slot::{MountBackend, MountCell};
@@ -70,6 +70,39 @@ async fn toggle(slot: &dyn ByPath) {
     slot.request(&cx, &[LAMP, TOGGLE], PathOp::Call(vec![]))
         .await
         .expect("toggled");
+}
+
+/// Two views of one slot observe the same level: each gets every change, also after the other stopped. The hub
+/// leaving ends the observation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn views_of_a_slot_share_a_level() {
+    let socket = socket_path("observe-views");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/observe-views");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let first = client.hub().unwrap().view().await.expect("a view");
+    let second = client.hub().unwrap().view().await.expect("another view");
+    let api = first.api().expect("the hub's model");
+    let found = observable(&api, &[LAMP]).expect("the lamp's level");
+    assert_eq!(found.iter().map(|p| p.index).collect::<Vec<_>>(), [ON]);
+
+    let mut one = observe(&first, &[LAMP]).await.expect("observed");
+    lamp_is(&mut one, false).await;
+    let mut two = observe(&second, &[LAMP]).await.expect("observed");
+    lamp_is(&mut two, false).await;
+    toggle(&first).await;
+    lamp_is(&mut one, true).await;
+    lamp_is(&mut two, true).await;
+    drop(two);
+    drop(second);
+    toggle(&first).await;
+    lamp_is(&mut one, false).await;
+
+    hub.stop().await;
+    ends(&mut one).await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
 }
 
 type Asked = Arc<Mutex<Vec<(Access, Vec<String>)>>>;

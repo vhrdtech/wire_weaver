@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::pin::pin;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing::{debug, warn};
@@ -486,6 +486,27 @@ impl Debug for ObserveRouteHook {
 
 /// Levels observed through a [Commander](crate::Commander) and its clones, by path.
 pub(crate) type ObserveRegistry = Arc<Mutex<HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>>>;
+
+/// Levels observed through the mount views of a connection, by the views' prefix (CLT-111): the views of one slot
+/// share a registry for as long as any of them lives, or each would replace the others' subscriptions.
+#[derive(Clone, Default)]
+pub(crate) struct MountedObserves(Arc<Mutex<HashMap<Vec<ResourceIndex>, WeakRegistry>>>);
+
+type WeakRegistry = Weak<Mutex<HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>>>;
+
+impl MountedObserves {
+    /// The registry of the views at `prefix`.
+    pub(crate) fn of(&self, prefix: &[ResourceIndex]) -> ObserveRegistry {
+        let mut mounted = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(registry) = mounted.get(prefix).and_then(Weak::upgrade) {
+            return registry;
+        }
+        mounted.retain(|_, registry| registry.strong_count() > 0);
+        let registry = ObserveRegistry::default();
+        mounted.insert(prefix.to_vec(), Arc::downgrade(&registry));
+        registry
+    }
+}
 
 /// An observed level, whatever types its observers decode its updates with: they share its one subscription.
 pub(crate) struct Level {

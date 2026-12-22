@@ -22,6 +22,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
 - Properties are observed by path: devices, local implementations, mounts, the hub (CLT-111). See `wire_weaver`, `wire_weaver_client`.
 - Breaking: an authorization hook is asked the read of each observed property (SRV-108). See `wire_weaver_server`.
+- Two views of one mount slot observe the same level side by side (CLT-111). See `wire_weaver_client`.
 
 ## [0.17.0] - 2026-12-22
 

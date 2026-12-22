@@ -1,7 +1,7 @@
 use crate::device::Selection;
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::untrusted::{Untrusted, escape};
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 use clap::{Args, FromArgMatches};
 use std::time::Duration;
 use tracing::level_filters::LevelFilter;
@@ -212,6 +212,14 @@ pub(crate) fn warn_heard(heard: &Heard) {
     }
 }
 
+/// Fails with the reason when the bus closed while it was listened to: call it once what was heard is printed.
+pub(crate) fn heard_to_the_end(heard: &Heard) -> Result<()> {
+    match &heard.closed {
+        Some(reason) => Err(anyhow!("{}", escape(reason))),
+        None => Ok(()),
+    }
+}
+
 /// The nodes of the CAN bus `bus` (only `node` when given), heard for `--listen-ms`; with `--roll-call` their node
 /// info too. Sends nothing without `--roll-call`.
 async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result<()> {
@@ -227,6 +235,7 @@ async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result
         .map(|n| can_row(n, |hash| product_by_hash(resolver, hash)))
         .collect();
     if rows.is_empty() {
+        heard_to_the_end(&heard)?;
         let what = node.map_or_else(
             || "No nodes".to_owned(),
             |node| format!("Node {} not", node.get()),
@@ -245,6 +254,7 @@ async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result
         let header = ["NODE", "STATE", "UPTIME", "PRODUCT", "SERIAL", "FIRMWARE"];
         crate::cmd::hub::print_table(&header, rows.into_iter().map(Vec::from).collect());
     }
+    heard_to_the_end(&heard)?;
     if !args.roll_call {
         eprintln!("Heard only; --roll-call reads each node's product, serial and firmware");
     }

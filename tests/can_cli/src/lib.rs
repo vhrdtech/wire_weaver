@@ -34,6 +34,8 @@ use ww_version::{Version, WireVersion};
 pub const PREFIX: &str = "loop";
 /// Names the file the interface writes `opened` and `closed` lines to; unset, it writes none.
 pub const MARKS_ENV: &str = "WW_LOOP_MARKS";
+/// Holds after how many received frames the interface is unplugged: it fails from then on; unset, it never does.
+pub const UNPLUG_ENV: &str = "WW_LOOP_UNPLUG_AFTER";
 /// The node id the board kept.
 pub const BOARD_NODE: u8 = 2;
 /// The board's unique id: an STM32's 12-byte id and 4 zero bytes, as the bench boards send it.
@@ -70,6 +72,7 @@ pub fn open(name: String) -> OpenFuture {
             to_host: to_host.clone(),
             board_lost,
             marks: std::env::var_os(MARKS_ENV).map(PathBuf::from),
+            frames_left: frames_left()?.map(AtomicU32::new),
         };
         std::thread::Builder::new()
             .name("loop board".into())
@@ -77,6 +80,17 @@ pub fn open(name: String) -> OpenFuture {
         host.mark("opened")?;
         CanBus::attach(name, host, CanBusConfig::new())
     })
+}
+
+/// What [UNPLUG_ENV] holds.
+fn frames_left() -> io::Result<Option<u32>> {
+    let Some(text) = std::env::var_os(UNPLUG_ENV) else {
+        return Ok(None);
+    };
+    match text.to_str().and_then(|text| text.parse().ok()) {
+        Some(frames) => Ok(Some(frames)),
+        None => Err(io::Error::other(format!("{UNPLUG_ENV} is no number"))),
+    }
 }
 
 /// The one adapter of this crate; leaves no mark, as listing opens nothing.
@@ -128,6 +142,8 @@ struct HostInterface {
     /// Frames the board's side had no room for, the board's to count
     board_lost: Arc<AtomicU32>,
     marks: Option<PathBuf>,
+    /// Frames to receive until it is unplugged, `None` when it never is
+    frames_left: Option<AtomicU32>,
 }
 
 impl HostInterface {
@@ -160,7 +176,15 @@ impl CanInterface for HostInterface {
     }
 
     async fn receive(&self) -> io::Result<CanFrame> {
+        if let Some(left) = &self.frames_left
+            && left.load(Ordering::Relaxed) == 0
+        {
+            return Err(io::Error::other("unplugged"));
+        }
         let frame = self.to_host.pop().await;
+        if let Some(left) = &self.frames_left {
+            left.fetch_sub(1, Ordering::Relaxed);
+        }
         CanFrame::new(frame.id, true, &frame.data)
             .ok_or_else(|| io::Error::other("a frame longer than 8 bytes"))
     }

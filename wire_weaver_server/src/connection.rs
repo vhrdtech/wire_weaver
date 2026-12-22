@@ -10,6 +10,7 @@ use std::time::Duration;
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable, Either, select};
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use wire_weaver::authorize::{Denied, Verdict};
+use wire_weaver::grow::GrowBuffer;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, Error as ShrinkWrapError};
 use wire_weaver::ww_version::WireVersion;
 use wire_weaver::{CallContext, ConnectionId, EventWriter, Peer, Principal, Priority, ServerTag};
@@ -67,11 +68,22 @@ impl<P> Connection<P> {
     }
 }
 
+/// Buffers a connection keeps for its next requests: a request takes two. More are used while more requests run and
+/// freed afterwards.
+const POOL_BUFFERS_MAX: usize = 4;
+
+/// Bytes a request gets longer by at most when its global path becomes an absolute one: the ids of the deepest path
+/// a server answers (16 of at most 6 bytes), their number and the longest `seq`.
+const REROUTE_ADDED_MAX: usize = 128;
+
+/// What a loopback reply has before its data.
+const LOOPBACK_HEAD_LEN: usize = 8;
+
 /// What became of a request.
 struct Done {
     request: Vec<u8>,
-    scratch: Vec<u8>,
-    events: Vec<u8>,
+    scratch: GrowBuffer,
+    events: GrowBuffer,
     /// Where the reply is in `scratch`; `None` when the dispatcher could not even write an error.
     reply: Option<(usize, usize)>,
 }
@@ -85,7 +97,7 @@ enum Finished {
     /// The backend has something to do on its own.
     Woke,
     /// The backend did it; the event buffer comes back.
-    Polled(Vec<u8>),
+    Polled(GrowBuffer),
 }
 
 /// A request dropped before its handler finished, with what its answer needs.
@@ -274,7 +286,7 @@ struct Conn<'a, Tx, Rx, C, S> {
     rx: Rx,
     clock: C,
     /// Link messages are built here.
-    link_scratch: Vec<u8>,
+    link_scratch: GrowBuffer,
     /// Requests read and not started yet, oldest first.
     pending: VecDeque<Queued>,
     /// The requests that run, by seq, to cancel them (SRV-47); those without a seq can't be named.
@@ -284,12 +296,12 @@ struct Conn<'a, Tx, Rx, C, S> {
     outbox: &'a Outbox,
     pumps: &'a S,
     /// Pump items are serialized here.
-    pump_buffer: Vec<u8>,
-    /// Replies and events are built in these; a request takes two, its answer gives them back, so there are as many
-    /// as requests ran at once.
-    buffers: Vec<Vec<u8>>,
-    /// The length of each of `buffers`: the medium's message limit.
-    buffer_len: usize,
+    pump_buffer: GrowBuffer,
+    /// Replies and events are built in these; a request takes two, its answer gives them back, at most
+    /// [POOL_BUFFERS_MAX] of them.
+    buffers: Vec<GrowBuffer>,
+    /// The longest each of `buffers` gets: the medium's message limit.
+    buffer_len_max: usize,
     limits: Limits,
     life: &'a Lifecycle,
     /// The server's stage as this connection last saw it.
@@ -299,7 +311,7 @@ struct Conn<'a, Tx, Rx, C, S> {
     /// The connection's peer is a mount forwarder this server trusts (SRV-79).
     forwarder: bool,
     /// A request rerouted into a mount slot is written here.
-    rerouted: Vec<u8>,
+    rerouted: GrowBuffer,
     /// Cancels of requests the connection doesn't hold (answered, or sent on by the backend), for the backend's
     /// next turn ([Backend::cancel]).
     cancels: Vec<u32>,
@@ -398,7 +410,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                     Finished::Woke => {}
                     Finished::Polled(events) => {
                         self.send_events().await;
-                        self.buffers.push(events);
+                        self.give_back(events);
                     }
                 }
                 // what the request or the backend's turn added starts after its answer
@@ -448,6 +460,8 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             }
         }
         self.rx.consume();
+        // pings come on a quiet link too, so what a long message left is given back there
+        self.idle_buffers();
         if let Some((repeat, seq, data)) = loopback {
             self.loopback(repeat, seq, &data).await;
         }
@@ -539,12 +553,13 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         let priority = Request::peek_priority(&done.request).unwrap_or_default();
         let sent = match done.reply {
             Some((start, len)) if len > 0 => {
-                self.send(priority, &done.scratch[start..start + len]).await
+                self.send(priority, &done.scratch.bytes()[start..start + len])
+                    .await
             }
             Some(_) => Ok(()),
             None => {
                 if let Some(error) =
-                    ww_device::generic_error_reply(&done.request, &mut done.scratch)
+                    ww_device::generic_error_reply(&done.request, done.scratch.room(0))
                 {
                     let _ = self.send(priority, error).await;
                 }
@@ -552,7 +567,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             }
         };
         if sent == Err(SendError::TooBig)
-            && let Some(error) = ww_device::over_limit_reply(&done.request, &mut done.scratch)
+            && let Some(error) = ww_device::over_limit_reply(&done.request, done.scratch.room(0))
         {
             let _ = self.send(priority, error).await;
         }
@@ -560,15 +575,33 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         if priority.is_urgent() {
             self.link.flush_now();
         }
-        self.buffers.push(done.scratch);
-        self.buffers.push(done.events);
+        // the next request takes them in the order it needs them, the reply's first
+        self.give_back(done.events);
+        self.give_back(done.scratch);
     }
 
     /// A buffer for a reply or events, back with the answer.
-    fn take_buffer(&mut self) -> Vec<u8> {
+    fn take_buffer(&mut self) -> GrowBuffer {
         self.buffers
             .pop()
-            .unwrap_or_else(|| vec![0; self.buffer_len])
+            .unwrap_or_else(|| GrowBuffer::new(self.buffer_len_max))
+    }
+
+    /// Keep `buffer` for the next [take_buffer](Self::take_buffer), or free it when there are enough.
+    fn give_back(&mut self, buffer: GrowBuffer) {
+        if self.buffers.len() < POOL_BUFFERS_MAX {
+            self.buffers.push(buffer);
+        }
+    }
+
+    /// Count a turn of every buffer nothing is in, so those that were needed for a long message shrink.
+    fn idle_buffers(&mut self) {
+        for buffer in &mut self.buffers {
+            buffer.idle();
+        }
+        self.link_scratch.idle();
+        self.pump_buffer.idle();
+        self.rerouted.idle();
     }
 
     /// Whether `queued` may run, as the server's hook says: `None` when it was denied, answered `Denied` here;
@@ -611,19 +644,19 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         }
         let mut scratch = self.take_buffer();
         let len_max = self.link.agreed_max_message_len();
-        if let Some(reply) = error_reply(&mut scratch, seq, why, self.client_model, len_max) {
-            let _ = self.send(priority, &scratch[reply]).await;
+        if let Some(reply) = error_reply(scratch.room(0), seq, why, self.client_model, len_max) {
+            let _ = self.send(priority, &scratch.bytes()[reply]).await;
             if priority.is_urgent() {
                 self.link.flush_now();
             }
         }
-        self.buffers.push(scratch);
+        self.give_back(scratch);
     }
 
     async fn loopback(&mut self, repeat: u32, seq: u32, data: &[u8]) {
         for seq in ww_device::loopback_seqs(repeat, seq) {
-            let Some((kind, bytes)) = ww_device::loopback_reply(seq, data, &mut self.link_scratch)
-            else {
+            let scratch = self.link_scratch.room(LOOPBACK_HEAD_LEN + data.len());
+            let Some((kind, bytes)) = ww_device::loopback_reply(seq, data, scratch) else {
                 return;
             };
             if self
@@ -643,7 +676,7 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     async fn drain_transmit(&mut self) {
         loop {
             let now = self.clock.now();
-            let Some(transmit) = self.link.poll_transmit(now, &mut self.link_scratch) else {
+            let Some(transmit) = self.link.poll_transmit(now, self.link_scratch.room(0)) else {
                 break;
             };
             let written = match transmit {
@@ -704,8 +737,8 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
 /// A request and the two buffers it runs with: its reply and its events are built there.
 struct Work {
     request: Vec<u8>,
-    scratch: Vec<u8>,
-    events: Vec<u8>,
+    scratch: GrowBuffer,
+    events: GrowBuffer,
     /// The handler's `CallContext`.
     call: CallContext,
 }
@@ -790,16 +823,12 @@ async fn exclusive<B: Backend>(
     outbox: &Outbox,
     mut work: Work,
 ) -> Finished {
-    let (base, size) = (work.scratch.as_ptr().addr(), work.scratch.len());
-    let mut out = EventWriter::new(OutboxSink(outbox), &mut work.events);
+    let room = B::reply_room(&work.request, work.scratch.len_max());
+    let scratch = work.scratch.room(room);
+    let (base, size) = (scratch.as_ptr().addr(), scratch.len());
+    let mut out = EventWriter::growing(OutboxSink(outbox), &mut work.events);
     let reply = backend
-        .process_exclusive_bytes(
-            &work.call,
-            &mut out,
-            medium,
-            &work.request,
-            &mut work.scratch,
-        )
+        .process_exclusive_bytes(&work.call, &mut out, medium, &work.request, scratch)
         .await;
     let reply = reply_range(base, size, reply);
     work.done(reply)
@@ -814,16 +843,12 @@ async fn shared<B: Backend>(
     mut work: Work,
     _running: Running<'_>,
 ) -> Finished {
-    let (base, size) = (work.scratch.as_ptr().addr(), work.scratch.len());
-    let mut out = EventWriter::new(OutboxSink(outbox), &mut work.events);
+    let room = B::reply_room(&work.request, work.scratch.len_max());
+    let scratch = work.scratch.room(room);
+    let (base, size) = (scratch.as_ptr().addr(), scratch.len());
+    let mut out = EventWriter::growing(OutboxSink(outbox), &mut work.events);
     let reply = backend
-        .process_shared_bytes(
-            &work.call,
-            &mut out,
-            medium,
-            &work.request,
-            &mut work.scratch,
-        )
+        .process_shared_bytes(&work.call, &mut out, medium, &work.request, scratch)
         .await;
     let reply = reply_range(base, size, reply);
     work.done(reply)
@@ -875,10 +900,16 @@ async fn next_finished<F: Future<Output = Finished>>(
 
 /// `request`, or the same request with the absolute path into the mount slot its global path reaches, written into
 /// `buf` (SRV-78).
-fn reroute<'a>(routes: Option<&MountRoutes>, request: &'a [u8], buf: &'a mut [u8]) -> &'a [u8] {
+fn reroute<'a>(
+    routes: Option<&MountRoutes>,
+    request: &'a [u8],
+    buf: &'a mut GrowBuffer,
+) -> &'a [u8] {
     match routes {
-        Some(routes) => routes.request_into_mount(request, buf).unwrap_or(request),
-        None => request,
+        Some(routes) if Request::peek_is_global(request).unwrap_or(false) => routes
+            .request_into_mount(request, buf.room(request.len() + REROUTE_ADDED_MAX))
+            .unwrap_or(request),
+        _ => request,
     }
 }
 
@@ -888,13 +919,13 @@ async fn poll<B: Backend>(
     medium: B::Medium,
     outbox: &Outbox,
     now: ww_device::Instant,
-    mut events: Vec<u8>,
+    mut events: GrowBuffer,
     cancels: Vec<u32>,
 ) -> Finished {
     for seq in cancels {
         backend.cancel(seq);
     }
-    let mut out = EventWriter::new(OutboxSink(outbox), &mut events);
+    let mut out = EventWriter::growing(OutboxSink(outbox), &mut events);
     backend.poll(&mut out, medium, now).await;
     Finished::Polled(events)
 }
@@ -922,30 +953,29 @@ pub(crate) async fn run<M: MakeBackend>(
     config.request_context = true;
     rx.wait_connected().await;
     let outbox = Outbox::new(limits.events_max);
-    // the medium's limit: replies and events are built in buffers of this size, longer replies of a server
-    // with an allocator in buffers of their own
-    let buffer_len = rx.max_message_len();
+    // the medium's limit: every buffer starts small and gets this long when a message needs it
+    let buffer_len_max = rx.max_message_len();
     let (pumps, handle) = <M::Pumps as crate::pump::Kind>::new_set();
     let mut conn = Conn {
         link: DeviceLink::new(config, rx.max_message_len()),
         tx,
         rx,
         clock,
-        link_scratch: vec![0; buffer_len],
+        link_scratch: GrowBuffer::new(buffer_len_max),
         pending: VecDeque::new(),
         running: Vec::new(),
         client_model: None,
         outbox: &outbox,
         pumps: &pumps,
-        pump_buffer: vec![0; buffer_len],
+        pump_buffer: GrowBuffer::new(buffer_len_max),
         buffers: vec![],
-        buffer_len,
+        buffer_len_max,
         limits,
         life,
         stage: Stage::Run,
         checks: checks.clone(),
         forwarder,
-        rerouted: vec![0; buffer_len],
+        rerouted: GrowBuffer::new(buffer_len_max),
         cancels: Vec::new(),
     };
     conn.rx.reset();

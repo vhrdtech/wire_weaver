@@ -13,6 +13,7 @@ mod framing;
 #[cfg(feature = "device")]
 pub mod medium;
 mod preamble;
+mod read_buffer;
 #[cfg(feature = "ws")]
 pub mod ws;
 

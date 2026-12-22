@@ -1,24 +1,22 @@
 use std::io;
 
-use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use futures_util::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+use wire_weaver::grow::HighWater;
+
+use crate::read_buffer::{ReadBuffer, WRITE_AHEAD, written_out};
 
 /// Reads `| len: u32 LE | kind: u8 | payload |` messages. Each read takes whatever the peer wrote (a batch of
 /// messages is one read, not two per message), and the messages are taken from the buffer one by one. Cancel-safe:
 /// what was read stays in `self`.
 pub struct MessageReader<R> {
     r: R,
-    buf: Vec<u8>,
-    /// Unread bytes are `buf[start..end]`, the current message starts at `start`
-    start: usize,
-    end: usize,
+    /// The current message starts at its first unread byte
+    buf: ReadBuffer,
     /// Longest `kind + payload` accepted
     max: usize,
-    /// A whole message is at `start`, until consumed
+    /// A whole message is there, until consumed
     done: bool,
 }
-
-/// Bytes a read can take at least, so a batch of small messages comes in with one read.
-const READ_AHEAD: usize = 16 * 1024;
 
 impl<R: AsyncRead + Unpin> MessageReader<R> {
     /// `max_message_len` is the longest payload accepted (the kind byte comes on top); a longer one is an error and
@@ -26,9 +24,7 @@ impl<R: AsyncRead + Unpin> MessageReader<R> {
     pub fn new(r: R, max_message_len: usize) -> Self {
         MessageReader {
             r,
-            buf: vec![0u8; (4 + 1 + max_message_len).max(READ_AHEAD)],
-            start: 0,
-            end: 0,
+            buf: ReadBuffer::new(4 + 1 + max_message_len, &[]),
             max: max_message_len + 1,
             done: false,
         }
@@ -49,7 +45,8 @@ impl<R: AsyncRead + Unpin> MessageReader<R> {
             return Ok(());
         }
         loop {
-            let have = self.end - self.start;
+            let have = self.buf.unread().len();
+            let mut need = 4;
             if have >= 4 {
                 let len = self.len();
                 if len == 0 || len > self.max {
@@ -58,52 +55,33 @@ impl<R: AsyncRead + Unpin> MessageReader<R> {
                         format!("message of {len} bytes, at most {} accepted", self.max),
                     ));
                 }
-                if have >= 4 + len {
+                need += len;
+                if have >= need {
                     self.done = true;
                     return Ok(());
                 }
             }
-            self.fill().await?;
+            self.buf.fill(&mut self.r, need).await?;
         }
     }
 
     /// The message [wait_message](Self::wait_message) received, until [consume](Self::consume).
     pub fn message(&self) -> Option<(u8, &[u8])> {
-        let s = self.start;
-        self.done
-            .then(|| (self.buf[s + 4], &self.buf[s + 5..s + 4 + self.len()]))
+        let unread = self.buf.unread();
+        self.done.then(|| (unread[4], &unread[5..4 + self.len()]))
     }
 
     /// Done with the current message, the next wait reads the next one.
     pub fn consume(&mut self) {
         if self.done {
-            self.start += 4 + self.len();
-            if self.start == self.end {
-                self.start = 0;
-                self.end = 0;
-            }
+            self.buf.advance(4 + self.len());
             self.done = false;
         }
     }
 
     fn len(&self) -> usize {
-        u32::from_le_bytes(self.buf[self.start..self.start + 4].try_into().unwrap()) as usize
-    }
-
-    async fn fill(&mut self) -> io::Result<()> {
-        // a message must fit from `start` on: move what is left of the last read to the front
-        if self.buf.len() - self.start < 4 + self.max {
-            self.buf.copy_within(self.start..self.end, 0);
-            self.end -= self.start;
-            self.start = 0;
-        }
-        // one read per await: dropping the future loses nothing, the bytes are in buf already
-        let n = self.r.read(&mut self.buf[self.end..]).await?;
-        if n == 0 {
-            return Err(io::ErrorKind::UnexpectedEof.into());
-        }
-        self.end += n;
-        Ok(())
+        let len = self.buf.unread().first_chunk().expect("a length was read");
+        u32::from_le_bytes(*len) as usize
     }
 
     pub fn into_inner(self) -> R {
@@ -118,14 +96,16 @@ pub struct MessageWriter<W> {
     buf: Vec<u8>,
     /// Bytes of `buf` already written
     sent: usize,
+    high: HighWater,
 }
 
 impl<W: AsyncWrite + Unpin> MessageWriter<W> {
     pub fn new(w: W) -> Self {
         MessageWriter {
             w,
-            buf: Vec::with_capacity(4096),
+            buf: Vec::with_capacity(WRITE_AHEAD),
             sent: 0,
+            high: HighWater::default(),
         }
     }
 
@@ -150,7 +130,7 @@ impl<W: AsyncWrite + Unpin> MessageWriter<W> {
             }
             self.sent += n;
         }
-        self.buf.clear();
+        written_out(&mut self.buf, &mut self.high);
         self.sent = 0;
         self.w.flush().await
     }

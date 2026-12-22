@@ -106,6 +106,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`connect_cli`](tests/connect_cli) | runtime | A command line that connects to one of three made-up devices through ww_connect_cli, and its tests at a terminal |
 | [`console`](examples/console) | runtime | The console example: a simulated device whose shell output goes out as a compressed counted stream, and its host side |
 | [`console_api`](examples/console_api) | runtime | API of the console example: a shell's text output sent as a counted stream, compressed by the device |
+| [`connection_memory`](tests/connection_memory) | runtime | Tests of the memory a connection holds at a high message limit (SRV-107), counted by an allocator |
+| [`connection_memory_api`](tests/connection_memory_api) | runtime | API of the connection memory tests (SRV-107): small calls, long messages both ways, a stream of long items |
 | [`consts`](tests/consts) | runtime | Tests const items (API-36): served from the server's consts impl, read by clients once per connection |
 | [`consts_api`](tests/consts_api) | runtime | Test API with const items (API-36), used by tests/consts |
 | [`counted_stream_api`](tests/counted_stream_api) | runtime | Framework-only fixture (R10): a 2-level indexed resource (group[] -> item[]) with one counted event stream at the leaf, for examples_mcu/mcu_qemu's qemu-counted-stream (dispatch cost of counted streams and credit sinks through a nested resource array, API-20's qemu-global-paths is the sibling bench for global trait paths) |

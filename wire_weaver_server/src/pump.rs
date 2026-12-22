@@ -18,6 +18,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::stream::{Stream, StreamExt};
 use wire_weaver::call::Error as CallError;
+use wire_weaver::grow::GrowBuffer;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
 use wire_weaver::stream::{Positioned, Session};
 use ww_client_server::StreamSideband;
@@ -124,7 +125,7 @@ pub trait PumpSetOps {
         &self,
         cx: &mut Context<'_>,
         outbox: &Outbox,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Pumped;
 }
@@ -200,7 +201,7 @@ impl Pumps {
         T: 'static,
         S: Stream<Item = T> + Send + 'static,
         F: FnMut(&T, &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
     {
         // the connection ended: nobody would send the items
         let Some(inner) = self.0.upgrade() else {
@@ -255,7 +256,7 @@ impl Pumps {
         T: 'static,
         S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + Send + 'static,
         F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -287,7 +288,7 @@ impl Pumps {
         W: Send + 'static,
         S: Stream<Item = W> + Send + 'static,
         F: FnMut(&[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -319,7 +320,7 @@ impl Pumps {
         W: Send + 'static,
         S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + Send + 'static,
         F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -438,7 +439,7 @@ impl LocalPumps {
         T: 'static,
         S: Stream<Item = T> + 'static,
         F: FnMut(&T, &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -486,7 +487,7 @@ impl LocalPumps {
         T: 'static,
         S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + 'static,
         F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -516,7 +517,7 @@ impl LocalPumps {
         W: 'static,
         S: Stream<Item = W> + 'static,
         F: FnMut(&[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -545,7 +546,7 @@ impl LocalPumps {
         W: 'static,
         S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + 'static,
         F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
-        E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
     {
         let Some(inner) = self.0.upgrade() else {
             return;
@@ -679,7 +680,7 @@ impl PumpSetOps for PumpSet {
         &self,
         cx: &mut Context<'_>,
         outbox: &Outbox,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Pumped {
         locked(&self.0).poll_into(cx, outbox, buf, now)
@@ -695,7 +696,7 @@ impl PumpSetOps for LocalPumpSet {
         &self,
         cx: &mut Context<'_>,
         outbox: &Outbox,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Pumped {
         self.0.borrow_mut().poll_into(cx, outbox, buf, now)
@@ -754,7 +755,7 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         &mut self,
         cx: &mut Context<'_>,
         outbox: &Outbox,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Pumped {
         self.connection = Some(cx.waker().clone());
@@ -765,7 +766,8 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
             while outbox.has_room() {
                 match pump.poll_event(cx, buf, now) {
                     Poll::Ready(Some(Polled::Event(Ok(len)))) => {
-                        queued |= outbox.try_push(&buf[..len], wire_weaver::Priority::NORMAL);
+                        queued |=
+                            outbox.try_push(&buf.bytes()[..len], wire_weaver::Priority::NORMAL);
                     }
                     // too long for the link: the item is skipped, the stream goes on
                     Poll::Ready(Some(Polled::Event(Err(_)))) => {}
@@ -892,7 +894,7 @@ pub(crate) trait Pump {
     fn poll_event(
         &mut self,
         cx: &mut Context<'_>,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Poll<Option<Polled>>;
 
@@ -917,24 +919,25 @@ impl<S, T, F, E> Pump for Items<Pin<Box<S>>, F, E>
 where
     S: Stream<Item = T> + ?Sized,
     F: FnMut(&T, &mut [u8]) -> Result<usize, ShrinkWrapError>,
-    E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
     fn poll_event(
         &mut self,
         cx: &mut Context<'_>,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         _now: Instant,
     ) -> Poll<Option<Polled>> {
         if let Some(items) = self.items.as_mut() {
             match items.as_mut().poll_next(cx) {
                 Poll::Ready(Some(item)) => {
-                    return Poll::Ready(Some(Polled::Event((self.ser)(&item, buf))));
+                    let sent = buf.write(|buf| (self.ser)(&item, buf));
+                    return Poll::Ready(Some(Polled::Event(sent)));
                 }
                 Poll::Ready(None) => self.items = None,
                 Poll::Pending => return Poll::Pending,
             }
         }
-        Poll::Ready(self.end.take().map(|end| Polled::Event(end(buf))))
+        Poll::Ready(self.end.take().map(|end| Polled::Event(buf.write(end))))
     }
 }
 
@@ -949,7 +952,7 @@ impl<S: Stream + ?Sized> Pump for Watch<Pin<Box<S>>> {
     fn poll_event(
         &mut self,
         cx: &mut Context<'_>,
-        _buf: &mut [u8],
+        _buf: &mut GrowBuffer,
         _now: Instant,
     ) -> Poll<Option<Polled>> {
         loop {

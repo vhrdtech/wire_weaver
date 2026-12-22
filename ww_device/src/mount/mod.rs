@@ -201,7 +201,7 @@ pub struct OutboxFull;
 impl BlockingEventOut for Outbox<'_> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.with_queue(|queue| queue.send_with_blocking(ser))
     }
@@ -212,7 +212,7 @@ impl BlockingEventOut for Outbox<'_> {
         ser: F,
     ) -> Result<(), wire_weaver::SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
     }

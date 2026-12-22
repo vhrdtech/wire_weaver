@@ -29,13 +29,21 @@ pub(crate) fn user_err_arm(
     let es = item_err_seq("property", "USER_ERROR");
     let user_err_ty = cx.value_ty(api_bundle, ty, TyPos::Annotation);
     let write_user_err = cx.write_value(quote! { user_err });
+    let ser_user_err = cx.ser_growable(
+        false,
+        quote! {{
+            ErrorBuilder::new(#es, wr).and_then(|builder| {
+                #write_user_err?;
+                builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr)
+            })
+        }},
+        &es,
+    );
     quote! {
         let user_err: wire_weaver::Error<'_, #user_err_ty #detail> = user_err;
         match user_err {
             wire_weaver::Error::Api(user_err) => {
-                let err_builder = __ww_try!(wr, d, ErrorBuilder::new(#es, wr), #es, ResponseSerFailed);
-                __ww_try!(wr, d, #write_user_err, #es, ResponseSerFailed);
-                __ww_try!(wr, d, err_builder.finish_with_kind(ErrorKindDiscriminants::UserBytes, wr), #es, ResponseSerFailed);
+                #ser_user_err
                 WrAction::WrittenErr
             }
             wire_weaver::Error::Common(c) => ww_client_server::dispatch::common_error(wr, d, #es_handler, &c),

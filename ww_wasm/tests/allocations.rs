@@ -55,9 +55,9 @@ static ALLOC: Counting = Counting;
 struct Discard;
 
 impl BlockingEventOut for Discard {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         let mut scratch = [0u8; MSG];
         ser(&mut scratch)?;

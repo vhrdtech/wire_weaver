@@ -509,6 +509,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (snapshot reads, a scan of `CARGO_HOME`) on a blocking thread, once per device, for claims and clock steering. Its
   other devices and clients go on meanwhile; a claimed device's requests wait for the decode in their order. Pointers:
   `ww_hub` (`device::State::api`), `tests/hub` (`stall::decode_never_stops_the_hub`), `ww_snapshots` (`gate`).
+- ✅ **SRV-107 A connection's buffers follow its messages** — On hosts, every buffer of a server connection starts at
+  4 KiB, grows up to the message limit when a message needs it, and is small again after a run of small messages. A
+  received length allocates nothing before its bytes arrive. An answer longer than the scratch buffer is written
+  again into one of its own; multi requests and commits, whose answers can't be made twice, take the limit while they
+  run. Firmware keeps its fixed buffers. Pointers: `wire_weaver` (`grow`), `ww_byte_stream` (`read_buffer`),
+  `wire_weaver_server` (`connection`), `tests/connection_memory`.
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC

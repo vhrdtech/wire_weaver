@@ -270,6 +270,7 @@ common_detail_api = { version = "0.1.0", path = "./tests/common_detail_api" }
 common_error = { version = "0.1.0", path = "./tests/common_error" }
 common_error_api = { version = "0.1.0", path = "./tests/common_error_api" }
 conformance_api = { version = "0.1.0", path = "./tests/conformance_api" }
+connection_memory_api = { version = "0.1.0", path = "./tests/connection_memory_api" }
 console_api = { version = "0.1.0", path = "./examples/console_api" }
 consts_api = { version = "0.1.0", path = "./tests/consts_api" }
 counted_stream_api = { version = "0.1.0", path = "./tests/counted_stream_api", default-features = false }

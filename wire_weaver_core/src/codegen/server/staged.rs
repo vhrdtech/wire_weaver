@@ -84,7 +84,10 @@ impl Staged {
             elements: elements.unwrap_or(DEFAULT_ELEMENTS).max(1),
         };
         let root = At {
-            cx: cx.clone(),
+            cx: ApiServerCGContext {
+                commit: true,
+                ..cx.clone()
+            },
             item_path: vec![],
             level_name_chain: "root".into(),
             path: vec![],

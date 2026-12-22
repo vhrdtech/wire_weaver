@@ -1895,6 +1895,11 @@ impl Observe {
         }
     }
 
+    /// Observable properties of the level that has most of them.
+    pub(crate) fn props_max(&self) -> usize {
+        self.levels.iter().map(|l| l.props.len()).max().unwrap_or(0)
+    }
+
     fn observe_request(&self) -> TokenStream {
         let (es_malformed, es_refused, es_ser, es_array, es_path) = (
             fixed_err_seq("OBSERVE_MALFORMED"),

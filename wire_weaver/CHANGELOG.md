@@ -2,6 +2,9 @@
 
 ### Breaking
 
+- `WireWeaverSharedApiBackend::reply_room` is required: forward it to the generated one, as `is_shared` (SRV-107).
+- `EventWriter.scratch` is a `Scratch`: build one with `EventWriter::new`, or `EventWriter::growing` (SRV-107).
+- `EventOut::send_with` and `BlockingEventOut::send_with_blocking` take an `FnMut`: a growing buffer writes an event again (SRV-107).
 - `im_promise` comes from its default branch: a crate naming it drops `branch = "next"` (CLT-101).
 - `process_bytes` of both backend traits takes the caller's `CallContext`; `send_reply_*` take a `Route` (TR-28).
 - `api_id::encoded_len` and `encode` take the short name; `ApiId` has a `short_name` field (API-81).
@@ -10,6 +13,7 @@
 
 ### Features
 
+- `grow` module: `GrowBuffer` starts at 4 KiB, grows to a limit as a message needs it, and shrinks when idle (SRV-107).
 - `by_path::decode_args`: arguments a server cannot read say so in words; `decode`'s text names the value (SRV-105).
 - `Route`, `ReplyTo::connection`, `NodeId` and `Peer::Node`: a reply carries its request's connection (TR-28).
 - Feature `promise`: `promise::Answer`, `Opens`, `Streamed` and `Transient` for call errors, under generated promise clients (CLT-102).

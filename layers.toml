@@ -91,6 +91,8 @@ conformance = { layer = "runtime" }
 conformance_api = { layer = "runtime" }
 conformance_py = { layer = "runtime" }
 connect_cli = { layer = "runtime" }
+connection_memory = { layer = "runtime", unsafe = true }
+connection_memory_api = { layer = "runtime" }
 consts = { layer = "runtime" }
 consts_api = { layer = "runtime", no_std = true }
 counted_stream_api = { layer = "runtime", no_std = true }

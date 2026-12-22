@@ -1,0 +1,26 @@
+[package]
+name = "connection_memory"
+version = "0.1.0"
+description = "Tests of the memory a connection holds at a high message limit (SRV-107), counted by an allocator"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+connection_memory_api.workspace = true
+futures-util.workspace = true
+tests_common.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["byte_stream", "clock_sync", "in_process", "usb"] }
+wire_weaver_server = { workspace = true, features = ["tokio"] }
+ww_client_server.workspace = true
+ww_device.workspace = true
+ww_si.workspace = true
+
+# A global allocator is unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere

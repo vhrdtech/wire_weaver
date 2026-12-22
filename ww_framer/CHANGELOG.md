@@ -8,6 +8,7 @@
 
 ### Fixes
 
+- `FramedRx` without a prefix: a whole message no longer evicts a split one when every slot is taken (TR-35).
 - `TxOwned` and `FramedRxOwned` start at 4 KiB at most, grow with the bytes they take, and shrink again (CLT-109).
 
 ### Features

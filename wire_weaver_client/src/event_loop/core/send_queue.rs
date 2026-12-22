@@ -69,6 +69,39 @@ impl<T> SendQueue<T> {
         self.levels[level].front().map(|(_, item)| item)
     }
 
+    /// [Self::peek], to change the item in its place.
+    pub(super) fn peek_mut(&mut self) -> Option<&mut T> {
+        let (level, _) = self.next_level()?;
+        self.levels[level].front_mut().map(|(_, item)| item)
+    }
+
+    /// All items, in no particular order.
+    pub(super) fn iter(&self) -> impl Iterator<Item = &T> {
+        self.levels.iter().flatten().map(|(_, item)| item)
+    }
+
+    /// Takes the items out that `gone` picks, the others keep their places.
+    pub(super) fn extract(&mut self, gone: impl Fn(&T) -> bool) -> Vec<T> {
+        let mut taken = vec![];
+        if !self.iter().any(&gone) {
+            return taken;
+        }
+        let oldest = self.oldest_number();
+        for level in &mut self.levels {
+            for (number, item) in std::mem::take(level) {
+                if gone(&item) {
+                    taken.push(item);
+                } else {
+                    level.push_back((number, item));
+                }
+            }
+        }
+        if self.oldest_number() != oldest {
+            self.overtakes = 0;
+        }
+        taken
+    }
+
     /// The level the next item comes from, and the overtakes once it is taken.
     fn next_level(&self) -> Option<(usize, u8)> {
         let oldest = self.oldest_number()?;
@@ -134,6 +167,42 @@ mod tests {
         assert_eq!(sent[max], 1000);
         assert_eq!(sent[2 * max + 1], 1001);
         assert_eq!(sent.iter().filter(|n| **n < 1000).count(), 38);
+    }
+
+    #[test]
+    fn extracted_items_leave_the_order_of_the_rest() {
+        let mut queue = SendQueue::default();
+        for (priority, item) in [
+            (Priority::NORMAL, 1),
+            (Priority::URGENT, 2),
+            (Priority::NORMAL, 3),
+            (Priority::URGENT, 4),
+            (Priority::NORMAL, 5),
+        ] {
+            queue.push(priority, item);
+        }
+        assert!(queue.extract(|_| false).is_empty());
+        let mut taken = queue.extract(|item| *item == 1 || *item == 4);
+        taken.sort_unstable();
+        assert_eq!(taken, [1, 4]);
+        let left: Vec<i32> = std::iter::from_fn(|| queue.pop()).collect();
+        assert_eq!(left, [2, 3, 5]);
+    }
+
+    /// The overtakes were of the oldest item: the next oldest starts its own count.
+    #[test]
+    fn an_extracted_oldest_item_takes_its_overtakes_along() {
+        let mut queue = SendQueue::default();
+        queue.push(Priority::LOWEST, 1000);
+        queue.push(Priority::LOWEST, 1001);
+        for n in 0..i32::from(OVERTAKES_MAX) {
+            queue.push(Priority::URGENT, n);
+            assert_eq!(queue.pop(), Some(n));
+        }
+        assert_eq!(queue.extract(|item| *item == 1000), [1000]);
+        queue.push(Priority::URGENT, 99);
+        assert_eq!(queue.pop(), Some(99));
+        assert_eq!(queue.pop(), Some(1001));
     }
 
     #[test]

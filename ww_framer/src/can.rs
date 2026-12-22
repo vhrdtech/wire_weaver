@@ -220,6 +220,40 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_message_passes_the_only_slot() {
+        let long: Vec<u8> = (1..=20).collect();
+        let split = send(&[(1, &long)]);
+        let urgent = send(&[(2, &[7]), (0, &[])]);
+        let mut buf = [0u8; 64];
+        let mut rx = FramedRx::<CanHead, C, NopTail, NopPrefix, u8>::new(&mut buf);
+        let mut got = Vec::new();
+        for (bits, frame) in &split {
+            // key 2's frames come before each frame of key 1's message, an empty one too
+            for (key, bits, frame) in urgent
+                .iter()
+                .map(|(bits, frame)| (2, bits, frame))
+                .chain([(1, bits, frame)])
+            {
+                rx.stage_with(key, *bits, frame).expect("room for a frame");
+                loop {
+                    rx.reassemble();
+                    let Some((key, _, message)) = rx.keyed_message() else {
+                        break;
+                    };
+                    got.push((key, message.to_vec()));
+                }
+            }
+        }
+        let mut expected: Vec<(u8, Vec<u8>)> = split
+            .iter()
+            .flat_map(|_| [(2, [7].to_vec()), (2, Vec::new())])
+            .collect();
+        expected.push((1, long));
+        assert_eq!(got, expected);
+        assert_eq!(rx.slot_stats().evicted, 0);
+    }
+
+    #[test]
     fn a_split_message_keeps_its_total_length_in_the_start() {
         let message: Vec<u8> = (1..=20).collect();
         let frames = send(&[(2, &message)]);

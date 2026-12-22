@@ -42,6 +42,8 @@
 
 - Requests that wait for the transport or a free seq go out by priority, one priority in order (CLT-52).
 - Requests in flight to a CAN node stay within the frames it has room for, `DeviceInfo::rx_frames` (TR-37).
+- A waiting request times out, goes with its caller, and is refused behind 1024 others: `Error::TooManyWaiting` (TR-37).
+- A dropped caller's request keeps its room at a CAN node until its answer or its timeout (TR-37).
 - `can::ChorusPort::send_tracked`: its `SendTicket` tells when the interface has the last frame, or the bus closed (CBUS-7).
 - `can::bulk::BulkTransfer`: a paced transfer to a group or all nodes, a verdict per node (CBUS-7).
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).

@@ -25,15 +25,17 @@ use crate::traits::{
 /// every frame (reassemble until [Self::message] is None) before staging the next one: unprocessed bytes of a
 /// frame are dropped when a frame of another key is staged.
 ///
-/// A frame whose key holds no slot takes one (eviction):
+/// A frame whose key holds no slot takes the least recently heard one without a split message being assembled. When
+/// every slot holds one:
 ///
-/// 1. the least recently heard slot without a split message being assembled;
-/// 2. when every slot holds one, the least recently heard slot: its message is dropped and counted in
-///    [SlotStats::evicted].
+/// - Without a frame prefix, the frame passes them: its whole messages are read in place, and only a
+///   [Start](MessageKind::Start) in it takes the least recently heard slot. One slot is enough for an urgent message
+///   of one frame that comes between the frames of a split one.
+/// - With a prefix it takes the least recently heard slot at once, for the state of its sender's frame counter.
 ///
-/// The taken slot's prefix state starts over, so the key's next frame is [FrameReport::Synced]; the prefix
-/// counters are kept. With `N = 1`, a frame of another key takes the only slot. [Self::abort] drops one key's
-/// split message, for a medium adapter that sees a lost frame the framer can't see.
+/// The split message of a slot taken this way is dropped and counted in [SlotStats::evicted]. The taken slot's prefix
+/// state starts over, so the key's next frame is [FrameReport::Synced]; the prefix counters are kept. [Self::abort]
+/// drops one key's split message, for a medium adapter that sees a lost frame the framer can't see.
 pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix, K = (), const N: usize = 1> {
     /// Holds the slots' split messages and the staged frame.
     ///
@@ -68,8 +70,11 @@ pub struct FramedRxState<U, R = (), K = (), const N: usize = 1, O = ()> {
     #[cfg(feature = "std")]
     grown: Grown,
     slots: [Slot<U, R, K>; N],
-    /// Slot indices, the most recently heard first: `order[0]` is the slot of the frame being processed.
+    /// Slot indices, the most recently heard first: `order[0]` is the slot of the frame being processed, unless that
+    /// one is `passing`.
     order: [u8; N],
+    /// The frame being processed has no slot, as each holds a split message.
+    passing: Option<Passing<U, K>>,
     /// The prefix of the frame being processed, for the checksums of its messages.
     prefix: [u8; MAX_PREFIX_LEN],
     /// Frames shorter than their prefix, not counted by any slot's prefix state.
@@ -90,11 +95,19 @@ struct Slot<U, R, K> {
     rx: R,
 }
 
+/// The sender of a frame without a slot, see [FramedRx#senders].
+#[derive(Copy, Clone)]
+struct Passing<U, K> {
+    key: K,
+    /// Never [State::Assembling]: that takes a slot.
+    message: State<U>,
+}
+
 /// Split messages [FramedRx] dropped for its slots, see [FramedRx#senders]. Wrap around at `u32::MAX`.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct SlotStats {
-    /// Split messages dropped because a frame of another key took their slot.
+    /// Split messages dropped because another key took their slot.
     pub evicted: u32,
     /// Split messages dropped by [FramedRx::abort].
     pub aborted: u32,
@@ -120,7 +133,7 @@ impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
 
     /// Same as [FramedRx::message_range], without re-creating [FramedRx].
     pub fn message_range(&self) -> Option<(U, Range<usize>)> {
-        self.slots[self.cur()].message.ready_range()
+        self.current().ready_range()
     }
 
     /// Index one past the last staged byte, `assembly_buf.len() - staged_end()` bytes are free.
@@ -134,10 +147,43 @@ impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
     where
         K: Copy,
     {
-        self.slots[self.cur()].key
+        match self.passing() {
+            Some(passing) => Some(passing.key),
+            None => self.slots[self.cur()].key,
+        }
     }
 
-    /// The slot of the frame being processed.
+    /// The sender of the frame being processed when it has no slot. Never one on a medium with one sender (`K` is
+    /// `()`), whose framer has no code for it then.
+    #[inline(always)]
+    fn passing(&self) -> Option<&Passing<U, K>> {
+        if size_of::<K>() == 0 {
+            None
+        } else {
+            self.passing.as_ref()
+        }
+    }
+
+    /// The message state of the frame being processed.
+    #[inline(always)]
+    fn current(&self) -> &State<U> {
+        match self.passing() {
+            Some(passing) => &passing.message,
+            None => &self.slots[self.cur()].message,
+        }
+    }
+
+    /// Same as [Self::current], to change it.
+    #[inline(always)]
+    fn current_mut(&mut self) -> &mut State<U> {
+        let cur = self.cur();
+        match &mut self.passing {
+            Some(passing) if size_of::<K>() > 0 => &mut passing.message,
+            _ => &mut self.slots[cur].message,
+        }
+    }
+
+    /// The most recently heard slot. That of the frame being processed, unless it is [Self::passing].
     #[inline(always)]
     fn cur(&self) -> usize {
         if N == 1 { 0 } else { self.order[0] as usize }
@@ -204,6 +250,7 @@ impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
     /// Whether the buffer holds nothing: no part of a message, no ready message and no staged byte.
     pub(crate) fn holds_nothing(&self) -> bool {
         self.staging_pos == self.staging_end
+            && matches!(self.current(), State::Gap)
             && self.slots.iter().all(|s| matches!(s.message, State::Gap))
     }
 
@@ -231,6 +278,14 @@ impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
                 to[i * stride..i * stride + held].copy_from_slice(&from[i * old..i * old + held]);
             }
         }
+        if let Some(Passing {
+            message: State::Ready { start, .. },
+            ..
+        }) = &mut self.passing
+        {
+            // always in place in the staged frame
+            *start = *start - old_tail + tail;
+        }
         let held = self.staging_end - old_tail;
         to[tail..tail + held].copy_from_slice(&from[old_tail..self.staging_end]);
         self.staging_pos = self.staging_pos - old_tail + tail;
@@ -256,7 +311,11 @@ impl<U: Copy, R, K, O> FramedRxState<U, R, K, 1, O> {
         };
         Carry {
             partial,
-            staged: &assembly_buf[self.staging_pos.max(from)..self.staging_end],
+            // a frame that passes the slot is another sender's
+            staged: match self.passing() {
+                Some(_) => &[],
+                None => &assembly_buf[self.staging_pos.max(from)..self.staging_end],
+            },
             next_frame: P::expected(&slot.rx),
         }
     }
@@ -392,6 +451,7 @@ where
                 rx: P::Rx::default(),
             }; N],
             order,
+            passing: None,
             prefix: [0; MAX_PREFIX_LEN],
             too_short: 0,
             stats: SlotStats::default(),
@@ -425,6 +485,7 @@ where
             slot.message = State::Gap;
             P::resync(&mut slot.rx);
         }
+        self.st.passing = None;
         self.st.staging_pos = self.st.staging_base();
         self.st.staging_end = self.st.staging_pos;
         self.st.out_of_band = None;
@@ -457,15 +518,15 @@ where
     /// next frame's prefix as the reference, whatever its counter and epoch. Other senders' messages and references
     /// are kept; on a medium of one sender it is [Self::reset]. Call between frames.
     pub fn restart(&mut self, key: K) {
-        let Some(pos) = self.position(key) else {
-            return;
-        };
-        let at = self.st.order[pos] as usize;
-        let slot = &mut self.st.slots[at];
-        slot.message = State::Gap;
-        P::resync(&mut slot.rx);
-        if at == self.st.cur() {
+        let is_current = self.st.current_key() == Some(key);
+        if let Some(pos) = self.position(key) {
+            let slot = &mut self.st.slots[self.st.order[pos] as usize];
+            slot.message = State::Gap;
+            P::resync(&mut slot.rx);
+        }
+        if is_current {
             // what is left staged of its frame before goes too
+            *self.st.current_mut() = State::Gap;
             self.compact();
         }
     }
@@ -486,43 +547,60 @@ where
         (0..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == Some(key))
     }
 
-    /// Make `key`'s slot the one of the frame being processed, taking one when it has none (see
-    /// [FramedRx#senders]). Returns whether that is another slot than before or the slot changed hands.
+    /// Whether a frame without a slot may pass the slots that hold split messages, see [FramedRx#senders].
+    const PASSES: bool = P::LEN == 0 && size_of::<K>() > 0;
+
+    /// Make `key` the sender of the frame being processed, with its slot, one taken for it, or none (see
+    /// [FramedRx#senders]). Returns whether the frame before was not this sender's.
     #[inline(always)]
     fn select(&mut self, key: K) -> bool {
-        let cur = self.st.cur();
-        if self.st.slots[cur].key == Some(key) {
+        if self.st.current_key() == Some(key) {
             return false;
         }
         // a message of the frame before that was not taken out is dropped with that frame
-        if let State::Ready { .. } = self.st.slots[cur].message {
-            self.st.slots[cur].message = State::Gap;
+        if let State::Ready { .. } = self.st.current() {
+            *self.st.current_mut() = State::Gap;
         }
-        let pos = match (1..N).find(|&p| self.st.slots[self.st.order[p] as usize].key == Some(key))
-        {
-            Some(pos) => pos,
-            None => {
-                let pos = (0..N)
-                    .rev()
-                    .find(|&p| {
-                        !matches!(
-                            self.st.slots[self.st.order[p] as usize].message,
-                            State::Assembling { .. }
-                        )
-                    })
-                    .unwrap_or(N - 1);
-                let slot = &mut self.st.slots[self.st.order[pos] as usize];
-                if matches!(slot.message, State::Assembling { .. }) {
-                    self.st.stats.evicted = self.st.stats.evicted.wrapping_add(1);
-                }
-                slot.key = Some(key);
-                slot.message = State::Gap;
-                P::resync(&mut slot.rx);
-                pos
+        self.st.passing = None;
+        if let Some(pos) = self.position(key) {
+            self.st.order[..=pos].rotate_right(1);
+            return true;
+        }
+        match self.idle_position() {
+            None if Self::PASSES => {
+                self.st.passing = Some(Passing {
+                    key,
+                    message: State::Gap,
+                });
             }
-        };
-        self.st.order[..=pos].rotate_right(1);
+            pos => self.take_slot(key, pos.unwrap_or(N - 1)),
+        }
         true
+    }
+
+    /// Position in `order` of the least recently heard slot without a split message.
+    #[inline(always)]
+    fn idle_position(&self) -> Option<usize> {
+        (0..N).rev().find(|&p| {
+            !matches!(
+                self.st.slots[self.st.order[p] as usize].message,
+                State::Assembling { .. }
+            )
+        })
+    }
+
+    /// Give `key` the slot at `pos` in `order` and make it the one of the frame being processed. A split message in
+    /// it is dropped.
+    #[inline(always)]
+    fn take_slot(&mut self, key: K, pos: usize) {
+        let slot = &mut self.st.slots[self.st.order[pos] as usize];
+        if matches!(slot.message, State::Assembling { .. }) {
+            self.st.stats.evicted = self.st.stats.evicted.wrapping_add(1);
+        }
+        slot.key = Some(key);
+        slot.message = State::Gap;
+        P::resync(&mut slot.rx);
+        self.st.order[..=pos].rotate_right(1);
     }
 
     /// Check the prefix of a frame about to be staged (`prefix` is exactly [FramePrefix::LEN] long) against the
@@ -691,9 +769,8 @@ where
     /// On any error, remaining bytes of the current frame are skipped at once.
     pub fn reassemble(&mut self) {
         // consume previously returned message
-        let cur = self.st.cur();
-        if let State::Ready { .. } = self.st.slots[cur].message {
-            self.st.slots[cur].message = State::Gap;
+        if let State::Ready { .. } = self.st.current() {
+            *self.st.current_mut() = State::Gap;
         }
         loop {
             let done = if packs::<H>() {
@@ -809,7 +886,7 @@ where
         // where the slot's split message is held
         let slot_start = cur * self.st.stride();
 
-        match (&self.st.slots[cur].message, kind) {
+        match (self.st.current(), kind) {
             (State::Gap, MessageKind::Full) => {
                 let rest = Extent::of::<C, T>(MessageKind::Full, len).rest();
                 if rest > frame_left {
@@ -840,7 +917,7 @@ where
                     Err(_) => return Step::SkipFrame,
                 }
                 self.st.staging_pos = payload_start + rest;
-                self.st.slots[cur].message = State::Ready {
+                *self.st.current_mut() = State::Ready {
                     user_kind,
                     start: payload_start,
                     len,
@@ -851,6 +928,13 @@ where
                 // Start extends till the end of the frame
                 if len > self.st.slot_len || frame_left == 0 || frame_left >= len {
                     return Step::SkipFrame;
+                }
+                if Self::PASSES
+                    && let Some(Passing { key, .. }) = self.st.passing.take()
+                {
+                    // it needs a slot now, `cur` is another one after that
+                    self.take_slot(key, self.idle_position().unwrap_or(N - 1));
+                    return Step::Again;
                 }
                 self.assembly_buf
                     .copy_within(payload_start..payload_start + frame_left, slot_start);

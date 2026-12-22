@@ -8,12 +8,23 @@ pub(super) type Done = oneshot::Receiver<Result<Vec<u8>, crate::Error>>;
 
 /// A request of `priority` whose last byte is `n`.
 pub(super) fn send(p: &mut Pair, now: Instant, priority: Priority, n: u8) -> Done {
+    send_within(p, now, Duration::from_secs(1), priority, n)
+}
+
+/// [send] with a timeout.
+pub(super) fn send_within(
+    p: &mut Pair,
+    now: Instant,
+    timeout: Duration,
+    priority: Priority,
+    n: u8,
+) -> Done {
     let (done_tx, done_rx) = oneshot::channel();
     p.cmd(
         now,
         Command::SendMessage {
             bytes: request_at(priority, &[1, n]),
-            done_tx: Some((done_tx.into(), Duration::from_secs(1))),
+            done_tx: Some((done_tx.into(), timeout)),
             trace: None,
         },
     );

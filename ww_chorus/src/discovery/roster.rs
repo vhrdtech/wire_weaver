@@ -16,6 +16,8 @@
 //! Requests number from [Roster::next_seq]: whoever shares the host's node id on the bus takes other numbers, and
 //! two hosts with one node id start at random ([Roster::first_seq]).
 
+use core::ops::Range;
+
 use wire_weaver::prelude::*;
 use ww_chorus_api::args::{IdConflictArgs, allocator};
 use ww_chorus_api::{Heartbeat, NodeId, NodeInfo, UniqueId};
@@ -118,6 +120,7 @@ pub struct Roster<const N: usize> {
     period: Millis<u16>,
     slots: [Option<Slot>; N],
     reports: [Option<Report>; SILENT_MAX],
+    seqs: Range<u32>,
     next_seq: u32,
     roll_call: Option<UNib32>,
     roll_call_due: bool,
@@ -138,6 +141,7 @@ impl<const N: usize> Roster<N> {
             period,
             slots: [None; N],
             reports: [None; SILENT_MAX],
+            seqs: 1..SEQ_MAX + 1,
             next_seq: 1,
             roll_call: None,
             roll_call_due: false,
@@ -204,8 +208,46 @@ impl<const N: usize> Roster<N> {
     /// a bit-rate switch.
     pub fn next_seq(&mut self) -> UNib32 {
         let seq = self.next_seq;
-        self.next_seq = if seq >= SEQ_MAX { 1 } else { seq + 1 };
+        self.next_seq = seq + 1;
+        if self.next_seq >= self.seqs.end {
+            self.next_seq = self.seqs.start;
+        }
         UNib32(seq)
+    }
+
+    /// Takes the request ids ([Roster::next_seq]) of `seqs` from now on, which has at least one, from a place given by
+    /// `first`, any number: for a host that shares its node id with other programs, each with ids of its own.
+    pub const fn set_seqs(&mut self, seqs: Range<u32>, first: u32) {
+        assert!(seqs.start < seqs.end, "a roster needs request ids");
+        self.next_seq = seqs.start + first % (seqs.end - seqs.start);
+        self.seqs = seqs;
+    }
+
+    /// Whether the roster reads the node info of each node that joins ([Roster::listen_only]). Turned on, it also
+    /// reads those of the nodes online that told none yet.
+    pub fn set_reads_info(&mut self, reads_info: bool) {
+        if reads_info && !self.reads_info {
+            for slot in self.slots.iter_mut().flatten() {
+                slot.info_due |= slot.member.online && slot.member.unique_id.is_none();
+            }
+        }
+        self.reads_info = reads_info;
+    }
+
+    /// The board that has the node id `node` told another program on this host its unique id. Taken when its hash is
+    /// the one in the node's heartbeats: `false` otherwise, or when the node isn't online.
+    pub fn told(&mut self, node: NodeId, unique_id: UniqueId) -> bool {
+        let slot = self.slots.get_mut(node.0.0 as usize);
+        let Some(slot) = slot.and_then(Option::as_mut) else {
+            return false;
+        };
+        let member = &mut slot.member;
+        if !member.online || member.heartbeat.uid_hash != unique_id.hash() {
+            return false;
+        }
+        member.unique_id = Some(unique_id);
+        slot.info_due = false;
+        true
     }
 
     /// Asks every node for its node info in one request, with the next [Roster::poll_transmit].

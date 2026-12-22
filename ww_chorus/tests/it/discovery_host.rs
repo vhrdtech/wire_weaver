@@ -925,3 +925,32 @@ fn a_silent_board_is_told_again_after_it_was_gone_and_a_full_table_loses_none() 
     }
     assert_eq!(roster.silent(ms(9_000)).count(), 8);
 }
+
+#[test]
+fn a_roster_told_to_reads_the_infos_it_lacks() {
+    let mut roster = roster().listen_only();
+    let (known, unknown) = (unique_id(1), unique_id(2));
+    for (at, board) in [(5, known), (6, unknown)] {
+        let heard = heartbeat(1, board.hash(), 0xabcd);
+        roster.handle(ms(0), Source::Node(node(at)), &heard);
+    }
+    assert!(reads(&mut roster, ms(1)).is_empty());
+    assert!(!roster.told(node(5), unknown), "node 5 is another board");
+    assert!(!roster.told(node(7), known), "never heard");
+    assert!(roster.told(node(5), known));
+    assert_eq!(roster.get(node(5)).unwrap().unique_id, Some(known));
+    roster.set_reads_info(true);
+    let asked: Vec<_> = reads(&mut roster, ms(2))
+        .iter()
+        .map(|read| read.0)
+        .collect();
+    assert_eq!(asked, [Destination::Node(node(6))]);
+}
+
+#[test]
+fn a_roster_takes_the_request_ids_it_is_given() {
+    let mut roster = roster();
+    roster.set_seqs(0x4000..0x4003, 7);
+    let seqs: Vec<_> = (0..4).map(|_| roster.next_seq().0).collect();
+    assert_eq!(seqs, [0x4001, 0x4002, 0x4000, 0x4001]);
+}

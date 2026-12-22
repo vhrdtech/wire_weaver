@@ -11,7 +11,9 @@ level: advanced
 ```
 
 Four commands work on a bus with real nodes, so they need a CAN bus: `--can can0`, or another name that
-[`ww list --can`](devices.md#ww-list) prints. The other two need no bus:
+[`ww list --can`](devices.md#ww-list) prints. When the user's [[hub]] runs, they
+[share the bus](../../transport/can.md#several-programs-on-one-bus) with other programs, else they open the interface
+themselves. The other two need no bus:
 `ww bus budget` reads a bus API, and `ww bus decode` reads a capture.
 
 ## `ww bus ls` { #ww-bus-ls }

@@ -83,7 +83,8 @@ impl BusTime {
     ///
     /// # Errors
     ///
-    /// The bus's interface doesn't tell when a frame started on the wire.
+    /// The bus's interface doesn't tell when a frame started on the wire, or the bus goes through the ww hub, which
+    /// gives it the time itself while a program is its host.
     ///
     /// # Panics
     ///
@@ -102,6 +103,12 @@ impl BusTime {
     ///
     /// Outside of a tokio runtime.
     pub fn start_with(bus: &CanBus, config: BusTimeConfig) -> Result<BusTime, String> {
+        if !bus.shared.has_interface() {
+            return Err(format!(
+                "CAN bus {} is shared through the ww hub, which gives it its time",
+                bus.name()
+            ));
+        }
         if !bus.shared.control.stamps_tx() {
             return Err(format!(
                 "the interface of CAN bus {} doesn't tell when a frame started, so the host can't give the bus its time",

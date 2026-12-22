@@ -211,6 +211,32 @@ fn drain(events: &mut broadcast::Receiver<DiscoveryEvent>) -> Vec<DiscoveryEvent
     std::iter::from_fn(|| events.try_recv().ok()).collect()
 }
 
+/// Nobody waits forever for a bus that is gone, as after an unplugged adapter.
+#[tokio::test(start_paused = true)]
+async fn ports_and_discovery_events_end_when_the_bus_closes() {
+    use broadcast::error::RecvError;
+
+    let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+    let (host, discovery) = host_discovery("discovery closed bus", &bus);
+    let mut port = host.chorus();
+    let mut events = discovery.events();
+    assert_eq!(host.closed(), None);
+    host.close().await.unwrap();
+
+    let second = Duration::from_secs(1);
+    let ended = tokio::time::timeout(second, port.recv()).await;
+    let Ok(Err(ChorusRecvError::Closed(reason))) = ended else {
+        panic!("the port is still open: {ended:?}");
+    };
+    assert!(reason.contains("closed by the host"), "{reason}");
+    let ended = tokio::time::timeout(second, events.recv()).await;
+    assert_eq!(ended.expect("the events end"), Err(RecvError::Closed));
+    // one asked for later is closed too
+    assert_eq!(discovery.events().recv().await, Err(RecvError::Closed));
+    assert!(host.chorus().recv().await.is_err());
+    assert_eq!(host.closed().as_deref(), Some("closed by the host"));
+}
+
 #[tokio::test(start_paused = true)]
 async fn boards_get_ids_from_the_host_and_are_followed_while_plugged_in_and_out() {
     tokio::task::LocalSet::new()

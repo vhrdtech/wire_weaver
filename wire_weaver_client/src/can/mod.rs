@@ -356,7 +356,8 @@ struct Shared {
     own: CanNodeId,
     format: CanFormat,
     routes: Arc<Routes>,
-    chorus: broadcast::Sender<BusMessage>,
+    /// The receiving task has the sender: every [ChorusPort] ends with it
+    chorus: broadcast::WeakSender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
@@ -551,7 +552,8 @@ impl CanBus {
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::default());
-        let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
+        let (to_ports, _) = broadcast::channel(CHORUS_QUEUE_MAX);
+        let chorus = to_ports.downgrade();
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
         let (send, receive) = match config.format {
@@ -566,7 +568,7 @@ impl CanBus {
                     interface,
                     config,
                     routes.clone(),
-                    chorus.clone(),
+                    to_ports,
                 )),
             ),
             CanFormat::Fd { .. } => (
@@ -580,7 +582,7 @@ impl CanBus {
                     interface,
                     config,
                     routes.clone(),
-                    chorus.clone(),
+                    to_ports,
                 )),
             ),
         };
@@ -693,6 +695,12 @@ impl CanBus {
         self.shared.control.close().await
     }
 
+    /// Why the bus is closed, `None` while it works: its interface failed, or [Self::close] ran.
+    pub fn closed(&self) -> Option<String> {
+        let reason = self.shared.routes.closed.lock().expect("not poisoned");
+        reason.clone()
+    }
+
     /// What the bus dropped so far, frames the controller lost included.
     pub fn stats(&self) -> CanStats {
         *self.shared.routes.stats.lock().expect("not poisoned")
@@ -701,9 +709,14 @@ impl CanBus {
     /// A port for Chorus messages on this bus: it receives every Data1 message from now on and sends from the host's
     /// node id.
     pub fn chorus(&self) -> ChorusPort {
+        let messages = match self.shared.chorus.upgrade() {
+            Some(messages) => messages.subscribe(),
+            // without a sender the port is closed from the start
+            None => broadcast::channel(1).1,
+        };
         ChorusPort {
             bus: self.clone(),
-            messages: self.shared.chorus.subscribe(),
+            messages,
             framer: TxFramer::new(self.shared.format),
         }
     }

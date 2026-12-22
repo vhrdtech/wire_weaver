@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use clap::Args;
 use console::style;
 use tokio::sync::broadcast::error::RecvError;
@@ -67,7 +67,10 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
                             .yellow()
                             .to_string(),
                     ],
-                    Err(RecvError::Closed) => return,
+                    Err(RecvError::Closed) => {
+                        let reason = bus.closed();
+                        return reason.unwrap_or_else(|| "it stopped".to_owned());
+                    }
                 },
                 _ = poll.tick() => states.changes(&discovery.roster()),
             };
@@ -77,8 +80,10 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
             }
         }
     };
-    _ = stop.guard(run).await;
-    Ok(Ran::DONE)
+    match stop.guard(run).await {
+        Some(reason) => Err(anyhow!("the CAN bus is closed: {reason}")),
+        None => Ok(Ran::DONE),
+    }
 }
 
 /// The mode and health each online node told last, one entry per node id.

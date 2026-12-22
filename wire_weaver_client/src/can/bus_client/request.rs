@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 use tracing::debug;
@@ -413,7 +414,7 @@ where
             tokio::select! {
                 biased;
                 () = tokio::time::sleep_until(deadline) => break,
-                message = port.recv() => {
+                message = port.recv(), if sent => {
                     if let Some(message) = received(message)? {
                         answers.take(&message);
                     }
@@ -429,7 +430,7 @@ where
                     }
                 }
                 // a node's info may settle whether it is asked
-                _ = events.recv() => {}
+                Ok(_) | Err(RecvError::Lagged(_)) = events.recv() => {}
             }
         }
         let (results, replies) = answers.finish(&sessions);

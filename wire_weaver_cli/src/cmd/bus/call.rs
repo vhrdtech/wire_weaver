@@ -10,6 +10,7 @@ use clap_complete::{ArgValueCandidates, CompletionCandidate};
 use console::style;
 use shrink_wrap::UNib32;
 use shrink_wrap::tail_bytes::TailBytesOwned;
+use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver_client::can::LAST_NODE;
 use wire_weaver_client::can::bus_client::{
@@ -486,7 +487,7 @@ impl Target {
         while !self.is_known(discovery) {
             tokio::select! {
                 // whatever it was, the nodes are looked at again
-                _ = events.recv() => {}
+                Ok(_) | Err(RecvError::Lagged(_)) = events.recv() => {}
                 () = tokio::time::sleep_until(deadline) => return,
             }
         }

@@ -255,7 +255,8 @@ struct State {
 
 struct Shared {
     state: Mutex<State>,
-    events: broadcast::Sender<DiscoveryEvent>,
+    /// [run] has the sender: the receivers end with it
+    events: broadcast::WeakSender<DiscoveryEvent>,
     /// The task has requests to send, or the state changed for a waiting switch
     wake: Notify,
     switch_answered: Notify,
@@ -296,13 +297,13 @@ impl BusDiscovery {
                 switch: None,
                 infos: BTreeMap::new(),
             }),
-            events,
+            events: events.downgrade(),
             wake: Notify::new(),
             switch_answered: Notify::new(),
             start: Instant::now(),
             clock: config.clock,
         });
-        let task = tokio::spawn(run(bus.chorus(), shared.clone())).abort_handle();
+        let task = tokio::spawn(run(bus.chorus(), shared.clone(), events)).abort_handle();
         BusDiscovery {
             bus: bus.clone(),
             shared,
@@ -341,9 +342,12 @@ impl BusDiscovery {
         state.roster.silent(now).collect()
     }
 
-    /// What discovery notices from now on.
+    /// What discovery notices from now on. It ends when the bus is closed, [CanBus::closed] tells why.
     pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
-        self.shared.events.subscribe()
+        match self.shared.events.upgrade() {
+            Some(events) => events.subscribe(),
+            None => broadcast::channel(1).1,
+        }
     }
 
     /// Asks `node` alone for its node info: the answer comes as [DiscoveryEvent::Info]. `false` when `node` isn't
@@ -605,13 +609,19 @@ impl Shared {
 
     fn emit(&self, event: DiscoveryEvent) {
         debug!("CAN discovery: {event:?}");
-        // no receiver: nobody listens
-        let _ = self.events.send(event);
+        if let Some(events) = self.events.upgrade() {
+            // no receiver: nobody listens
+            let _ = events.send(event);
+        }
     }
 }
 
-/// The task: messages in, roster timeouts and reads out.
-async fn run(mut port: ChorusPort, shared: Arc<Shared>) {
+/// The task: messages in, roster timeouts and reads out. The receivers of `_events` end when it ends.
+async fn run(
+    mut port: ChorusPort,
+    shared: Arc<Shared>,
+    _events: broadcast::Sender<DiscoveryEvent>,
+) {
     let mut buf = [0u8; MESSAGE_MAX];
     loop {
         let now = shared.now();

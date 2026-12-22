@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
 use ww_chorus::SyncSeq;
@@ -191,7 +192,7 @@ impl BusClient {
             }
             tokio::select! {
                 // whatever it was, the count is taken again
-                _ = events.recv() => {}
+                Ok(_) | Err(RecvError::Lagged(_)) = events.recv() => {}
                 () = tokio::time::sleep_until(deadline) => return false,
             }
         }

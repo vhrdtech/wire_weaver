@@ -38,6 +38,7 @@
 ### Added
 
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).
+- `CanBus::closed` tells why a bus is closed; its `ChorusPort`s and discovery events end then (CBUS-2).
 - `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).
 - `can::discovery::listen`, `DiscoveryConfig::listen_only`, `CanBus::open_named`, `product_by_hash`: a bus's nodes, heard or roll-called.
 - `can::discovery::node_info`, `BusDiscovery::read_info`: one node's info, asked of it alone.

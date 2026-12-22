@@ -24,6 +24,7 @@ wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_client = { workspace = true, features = ["can", "clock_sync", "hub", "in_process", "usb"] }
 wire_weaver_server = { workspace = true, features = ["local_socket"] }
 ww_byte_stream.workspace = true
+ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device.workspace = true
 ww_error = { workspace = true, features = ["std"] }

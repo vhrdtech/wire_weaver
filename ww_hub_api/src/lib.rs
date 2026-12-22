@@ -996,7 +996,7 @@ pub trait Buses {
 
     /// Attaches this connection to the bus `name`, as `--can` takes it: opened when the hub doesn't hold it yet, and
     /// closed again a while after its last program left. What the bus carries from then on waits for
-    /// [Buses::feed]. A connection attaches once.
+    /// [Buses::feed]. A connection has one bus at a time; closing its feed leaves the bus.
     #[effect(edit)]
     fn attach(name: MaxLen<&'i str, MAX_BUS_NAME_LEN>) -> Result<BusAttached, BusError<'i>>;
 
@@ -1096,7 +1096,10 @@ pub enum BusFormat {
     /// Classic CAN frames
     Classic,
     /// Packed CAN FD frames
-    Fd,
+    Fd {
+        /// Their data is sent at the data phase bit rate
+        rate_switch: bool,
+    },
 }
 
 /// What a program wants the hub to do on a bus, see [Buses::take_part]. A program that said nothing only listens.
@@ -1159,7 +1162,7 @@ pub enum BusItem<'i> {
 pub enum BusError<'i> {
     /// The bus can't be opened: no such bus, or another program has its interface
     Open { why: &'i str },
-    /// This connection attached to a bus before
+    /// This connection is attached to a bus already
     Attached,
     /// This connection isn't attached to a bus
     NotAttached,

@@ -17,13 +17,15 @@ use wire_weaver_client::local_socket::device::{DeviceRx, DeviceTx};
 use wire_weaver_server::opened::{OpenedListener, OpenedSender};
 use wire_weaver_server::{Connection, Limits, PumpId, Pumps};
 use ww_hub_api::{
-    AdoptErrorOwned, CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned,
+    AdoptErrorOwned, BusAddress, BusAttached, BusEntryOwned, BusErrorOwned, BusPart, BusPriority,
+    CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned,
     ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, GiveErrorOwned,
     GivenBackOwned, HandoverError, HubInfoOwned, HubStatusOwned, MAX_WATCHES, Message, Pressure,
     RamMax, ReleaseError, SaveInfoOwned, SyncEntryOwned, TakeErrorOwned, WatchId,
 };
 
 use crate::Hub;
+use crate::bus::access::Asker;
 use crate::captures::{Act, HostWatch, WatchCount};
 
 /// Longest message on a hub API connection, both ways: device and client lists of a busy bench fit, and a watch's
@@ -94,6 +96,9 @@ const EVENTS: PumpId = PumpId::new(0);
 /// The pump of `ClockSync::stats`.
 const SYNC_STATS: PumpId = PumpId::new(1);
 
+/// The pump of `Buses::feed`, past every watch's.
+const BUS_FEED: PumpId = PumpId::new(1000);
+
 /// The pump of watch `w`'s records.
 fn watch_pump(w: u32) -> PumpId {
     PumpId::new(2 + u64::from(w))
@@ -117,6 +122,8 @@ mod server {
         adopting: Option<crate::adopt::Prepared>,
         /// `Captures::watch`es of this connection, by index in `watches[]` (SRV-64); dropped with the connection
         watches: Vec<Option<WatchSlot>>,
+        /// The bus it is attached to (CBUS-22); dropped with the connection
+        bus: Option<crate::bus::Attachment>,
     }
 
     /// One watch: its cursor, counted on its capture, until the stream opens; then its pump has them.
@@ -153,6 +160,7 @@ mod server {
                 pumps: connection.pumps.clone(),
                 adopting: None,
                 watches: (0..MAX_WATCHES).map(|_| None).collect(),
+                bus: None,
             }
         }
     }
@@ -236,7 +244,8 @@ mod server {
             key: String,
         ) -> RpcResult<Result<(), wire_weaver::Error<'_, TakeErrorOwned>>> {
             let taken = to_end({
-                let (hub, key) = (self.hub.clone(), key.clone());
+                let hub = self.hub.clone();
+                let key = crate::bus::device_key(&hub, key.clone());
                 async move { hub.take(&key).await }
             })
             .await;
@@ -272,6 +281,7 @@ mod server {
         ) -> RpcResult<Result<u32, wire_weaver::Error<'_, ClaimErrorOwned>>> {
             let path = path.iter().map(|n| n.0).collect();
             let (hub, id) = (self.hub.clone(), self.id);
+            let key = crate::bus::device_key(&hub, key);
             RpcResult::Ready(
                 to_end(async move { hub.claim(id, key, path, purpose, ttl_s).await })
                     .await
@@ -295,6 +305,7 @@ mod server {
             ttl_s: Option<u32>,
         ) -> RpcResult<Result<u32, wire_weaver::Error<'_, ClaimErrorOwned>>> {
             let (hub, id) = (self.hub.clone(), self.id);
+            let key = crate::bus::device_key(&hub, key);
             RpcResult::Ready(
                 to_end(async move { hub.lend(id, key, purpose, ttl_s).await })
                     .await
@@ -308,6 +319,7 @@ mod server {
             key: String,
         ) -> RpcResult<Result<u32, wire_weaver::Error<'_, GiveErrorOwned>>> {
             let (hub, id) = (self.hub.clone(), self.id);
+            let key = crate::bus::device_key(&hub, key);
             RpcResult::Ready(
                 to_end(async move { hub.give(id, key).await })
                     .await
@@ -322,6 +334,7 @@ mod server {
             written: ww_si::Fixed<Message, ww_si::prefix::One, u64>,
         ) -> RpcResult<Result<GivenBackOwned, wire_weaver::Error<'_, GiveErrorOwned>>> {
             let (hub, id) = (self.hub.clone(), self.id);
+            let key = crate::bus::device_key(&hub, key);
             RpcResult::Ready(
                 to_end(async move { hub.give_live(id, key, written.get()).await })
                     .await
@@ -334,6 +347,7 @@ mod server {
             _cx: &mut Context<'_, impl EventOut>,
             key: String,
         ) -> RpcResult<Vec<ClaimEntryOwned>> {
+            let key = crate::bus::device_key(&self.hub, key);
             RpcResult::Ready(self.hub.claims_on(&key))
         }
 
@@ -363,6 +377,89 @@ mod server {
         }
 
         async fn sideband_registry_events(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            _sideband: ww_client_server::StreamSideband,
+        ) -> Option<ww_client_server::StreamSideband> {
+            None
+        }
+    }
+
+    /// `Buses` (CBUS-22).
+    impl Server {
+        async fn buses_list(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+        ) -> RpcResult<Vec<BusEntryOwned>> {
+            RpcResult::Ready(crate::bus::list(&self.hub, Asker(self.id)))
+        }
+
+        async fn buses_attach(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            name: MaxLen<String, { ww_hub_api::MAX_BUS_NAME_LEN }>,
+        ) -> RpcResult<Result<BusAttached, wire_weaver::Error<'_, BusErrorOwned>>> {
+            if self.bus.is_some() {
+                return RpcResult::Ready(Err(BusErrorOwned::Attached.into()));
+            }
+            let (hub, asker) = (self.hub.clone(), Asker(self.id));
+            let attached =
+                to_end(async move { crate::bus::attach(&hub, asker, &name).await }).await;
+            RpcResult::Ready(match attached {
+                Ok((attachment, attached)) => {
+                    self.bus = Some(attachment);
+                    Ok(attached)
+                }
+                Err(e) => Err(e.into()),
+            })
+        }
+
+        async fn buses_take_part(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            part: BusPart,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, BusErrorOwned>>> {
+            RpcResult::Ready(match &self.bus {
+                Some(bus) => bus.take_part(part).map_err(Into::into),
+                None => Err(BusErrorOwned::NotAttached.into()),
+            })
+        }
+
+        async fn buses_send(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            destination: BusAddress,
+            priority: BusPriority,
+            message: MaxLen<Vec<u8>, { ww_hub_api::MAX_BUS_MESSAGE_LEN }>,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, BusErrorOwned>>> {
+            RpcResult::Ready(match &mut self.bus {
+                Some(bus) => {
+                    let sent = bus.send(destination, priority, &message).await;
+                    sent.map_err(Into::into)
+                }
+                None => Err(BusErrorOwned::NotAttached.into()),
+            })
+        }
+
+        async fn buses_feed(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
+            // not attached, or opened before: a feed without items
+            if let Some(items) = self.bus.as_mut().and_then(crate::bus::Attachment::feed) {
+                self.pumps.add(BUS_FEED, items, |item, buf| {
+                    api_impl::stream_data_ser()
+                        .buses()
+                        .feed(item, buf)
+                        .map(<[u8]>::len)
+                });
+            }
+            RpcResult::Ready(())
+        }
+
+        async fn close_buses_feed(&mut self, _cx: &mut Context<'_, impl EventOut>) {
+            self.pumps.remove(BUS_FEED);
+            self.bus = None;
+        }
+
+        async fn sideband_buses_feed(
             &mut self,
             _cx: &mut Context<'_, impl EventOut>,
             _sideband: ww_client_server::StreamSideband,

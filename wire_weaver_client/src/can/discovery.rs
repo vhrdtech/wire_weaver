@@ -57,6 +57,17 @@ pub struct DiscoveryConfig {
     clock: SharedClock,
 }
 
+/// What the host does on the bus for discovery, [BusDiscovery::set_role].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// Follows the nodes and sends nothing by itself, as with [DiscoveryConfig::listen_only].
+    Listener,
+    /// Reads the info of each node that joins.
+    Host,
+    /// The host that also serves the allocator role.
+    Allocator,
+}
+
 /// Where the host reads the bus's shared time, which a bit-rate switch of the whole bus is staged at.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SharedClock {
@@ -126,6 +137,14 @@ impl DiscoveryConfig {
     pub const fn listen_only(mut self, listen_only: bool) -> Self {
         self.listen_only = listen_only;
         self
+    }
+
+    fn role(self) -> Role {
+        match (self.listen_only, self.allocator) {
+            (true, _) => Role::Listener,
+            (false, true) => Role::Allocator,
+            (false, false) => Role::Host,
+        }
     }
 }
 
@@ -261,10 +280,35 @@ pub async fn node_info(bus: &CanBus, node: NodeId, wait: Duration) -> Option<Nod
 
 struct State {
     roster: Roster<NODES>,
+    role: Role,
+    /// Since the host first had the role: its table stays while the host has another
     allocator: Option<IdAllocator<NODES>>,
     switch: Option<BitRateSwitch<NODES>>,
     /// The last info of each board, by its node id: one per node id at most
     infos: BTreeMap<NodeId, NodeInfoOwned>,
+}
+
+impl State {
+    fn set_role(&mut self, role: Role) {
+        self.role = role;
+        self.roster.set_reads_info(role != Role::Listener);
+        if role == Role::Allocator && self.allocator.is_none() {
+            self.allocator = Some(IdAllocator::new(self.roster.own()));
+        }
+    }
+
+    /// The allocator while the host has its role.
+    fn serving(&self) -> Option<&IdAllocator<NODES>> {
+        self.allocator
+            .as_ref()
+            .filter(|_| self.role == Role::Allocator)
+    }
+
+    fn serving_mut(&mut self) -> Option<&mut IdAllocator<NODES>> {
+        self.allocator
+            .as_mut()
+            .filter(|_| self.role == Role::Allocator)
+    }
 }
 
 struct Shared {
@@ -301,17 +345,16 @@ impl BusDiscovery {
         let own = node_id(bus.own().get());
         let roster = Roster::new(own, config.heartbeat_period).first_seq(random_below(u32::MAX));
         let (events, _) = broadcast::channel(EVENTS_MAX);
+        let mut state = State {
+            roster,
+            role: Role::Listener,
+            allocator: None,
+            switch: None,
+            infos: BTreeMap::new(),
+        };
+        state.set_role(config.role());
         let shared = Arc::new(Shared {
-            state: Mutex::new(State {
-                roster: if config.listen_only {
-                    roster.listen_only()
-                } else {
-                    roster
-                },
-                allocator: (config.allocator && !config.listen_only).then(|| IdAllocator::new(own)),
-                switch: None,
-                infos: BTreeMap::new(),
-            }),
+            state: Mutex::new(state),
             events: events.downgrade(),
             wake: Notify::new(),
             switch_answered: Notify::new(),
@@ -324,6 +367,17 @@ impl BusDiscovery {
             shared,
             task,
         }
+    }
+
+    /// Changes what the host does on the bus: from [Role::Listener] on it reads the infos of the nodes online that
+    /// told none yet. The allocator's table stays while the host has another role.
+    pub fn set_role(&self, role: Role) {
+        self.shared
+            .state
+            .lock()
+            .expect("not poisoned")
+            .set_role(role);
+        self.shared.wake.notify_one();
     }
 
     /// Every node heard since the start, online or not, by node id.
@@ -407,8 +461,7 @@ impl BusDiscovery {
     pub fn allocations(&self) -> Vec<(NodeId, UniqueId)> {
         let state = self.shared.state.lock().expect("not poisoned");
         state
-            .allocator
-            .as_ref()
+            .serving()
             .map(|allocator| allocator.entries().collect())
             .unwrap_or_default()
     }
@@ -418,8 +471,7 @@ impl BusDiscovery {
     pub fn insert_allocation(&self, unique_id: UniqueId, node: NodeId) -> bool {
         let mut state = self.shared.state.lock().expect("not poisoned");
         state
-            .allocator
-            .as_mut()
+            .serving_mut()
             .is_some_and(|allocator| allocator.insert(unique_id, node))
     }
 
@@ -435,7 +487,7 @@ impl BusDiscovery {
         let mut buf = [0u8; MESSAGE_MAX];
         let bytes = {
             let mut state = self.shared.state.lock().expect("not poisoned");
-            if let Some(allocator) = state.allocator.as_mut() {
+            if let Some(allocator) = state.serving_mut() {
                 allocator.insert(unique_id, node);
             }
             let seq = state.roster.next_seq();
@@ -710,10 +762,14 @@ fn take(
     let mut state = shared.state.lock().expect("not poisoned");
     let State {
         roster,
+        role,
         allocator,
         switch,
         infos,
     } = &mut *state;
+    let mut allocator = allocator
+        .as_mut()
+        .filter(|_| *role == Role::Allocator);
     if let Some(switch) = switch
         && switch.handle(source, chorus)
     {
@@ -722,7 +778,7 @@ fn take(
     match roster.handle(now, source, chorus) {
         Some(RosterEvent::Conflict { node, unique_ids }) => {
             emit(events, DiscoveryEvent::Conflict { node, unique_ids });
-            if let Some(allocator) = allocator
+            if let Some(allocator) = allocator.as_mut()
                 && let Some(transmit) = allocator.resolve(node, unique_ids, roster, &mut buf)
             {
                 answers.push(allocated(events, transmit));

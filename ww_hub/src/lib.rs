@@ -15,6 +15,7 @@
 
 mod adopt;
 mod api;
+mod bus;
 mod can_nodes;
 mod captures;
 mod claims;
@@ -409,6 +410,7 @@ impl Bound {
         let hub = Arc::new(Hub {
             state: Mutex::new(State::new(Instant::now())),
             devices: Mutex::new(BTreeMap::new()),
+            buses: bus::Buses::default(),
             linger: config.linger,
             steering: Mutex::new(sync::Steering::new(config.sync, config.sync_linger)),
             sync_stats: Fanout::new(QUEUE_MAX),
@@ -600,6 +602,8 @@ pub(crate) struct Hub {
     handing_over: std::sync::atomic::AtomicBool,
     /// One slot per device key ever asked for, see [device::Slot]
     devices: Mutex<BTreeMap<String, device::Slot>>,
+    /// CAN buses programs share (CBUS-22)
+    buses: bus::Buses,
     linger: Duration,
     /// Clock sync of the open devices (SRV-31)
     pub(crate) steering: Mutex<sync::Steering>,
@@ -866,6 +870,7 @@ impl Hub {
                 drop(left);
             }
             Target::Device(key) => {
+                let key = bus::device_key(&self, key);
                 let id = self.client_joined(peer.pid);
                 let _left = ClientLeft(&self, id);
                 let queue = tunnel::TunnelQueue::new();

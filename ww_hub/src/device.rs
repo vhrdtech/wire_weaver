@@ -146,7 +146,7 @@ impl WwClient for Raw {
 
 /// Whether the hub knows how to reach a device by `key`'s scheme.
 pub(crate) fn has_transport(key: &str) -> bool {
-    config_for(key).is_some()
+    config_for(key).is_some() || crate::bus::is_board(key)
 }
 
 /// How the hub reaches the device behind a key: `usb:<vid>:<pid>:<serial>[:<iface>]`,
@@ -155,7 +155,8 @@ pub(crate) fn has_transport(key: &str) -> bool {
 /// tests, simulators hosted with the hub), or `ipc:<socket path>`, a device another process serves on a local socket
 /// (`wire_weaver_client::local_socket::device`: a simulator, host-emulated firmware), which outlives the hub, or
 /// `can:<bus>:<node>`, a node of a CAN bus attached in the hub's process (`wire_weaver_client::can`), the node id in
-/// decimal.
+/// decimal. A board of a bus by its unique id (`can:<bus>:<32 hex digits>`) becomes such a key when it opens
+/// (`bus::opened_as`).
 fn config_for(key: &str) -> Option<ClientConfig> {
     let (scheme, rest) = key.split_once(':')?;
     let config = match scheme {
@@ -246,7 +247,11 @@ pub(crate) async fn join(
 
 /// Opens the device and starts its task, which ends after [crate::HubConfig::linger] without tunnels.
 pub(crate) async fn open(hub: &Arc<Hub>, key: &str, slot: Slot) -> Result<DeviceHandle, Status> {
-    let Some(config) = config_for(key).map(|c| c.resolver(hub.resolver)) else {
+    let Some(at) = crate::bus::opened_as(hub, key).await else {
+        debug!("ww hub: no board of {key} answers");
+        return Err(Status::UnknownDevice);
+    };
+    let Some(config) = config_for(&at).map(|c| c.resolver(hub.resolver)) else {
         debug!("ww hub: no transport for device key {key:?}");
         return Err(Status::UnknownDevice);
     };

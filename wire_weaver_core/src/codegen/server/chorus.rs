@@ -20,6 +20,8 @@ struct Served<'a> {
     gid: u32,
     /// Where the trait is in the server's API.
     path: Vec<u32>,
+    /// The names of the items on `path`.
+    names: Vec<String>,
     level: &'a ApiLevelOwned,
     /// `#[cfg(..)]`s of `omit_if`s on the way to it.
     cfg_attrs: TokenStream,
@@ -47,7 +49,7 @@ pub(crate) fn chorus_items(
         .map(|s| role(api_bundle, s))
         .collect::<Result<Vec<_>, _>>()?;
     let (groups, group_consts) = groups(bus, bus_api)?;
-    let sync_points = sync_points(api_bundle, bus_api, &served)?;
+    let sync_points = sync_points(api_bundle, bus_api, omissions, &served)?;
     let doc = format!(
         "What this server serves of the bus `{bus_name}` (CBUS-3), for `ww_chorus::Node::new`."
     );
@@ -82,7 +84,7 @@ fn served_roles<'a>(
         };
         let at = (vec![], vec![], quote! {});
         let found = find(api_bundle, omissions, &api_bundle.root, gid, at)?;
-        let Some((path, found, cfg_attrs)) = found else {
+        let Some(((path, names, cfg_attrs), found)) = found else {
             continue;
         };
         let version = |idx, crates: &ApiBundleOwned| {
@@ -106,6 +108,7 @@ fn served_roles<'a>(
             role: item.id.0,
             gid,
             path,
+            names,
             level: found,
             cfg_attrs,
         });
@@ -116,7 +119,7 @@ fn served_roles<'a>(
 /// Path of the level, item names to it, and the `#[cfg(..)]`s on the way.
 type At = (Vec<u32>, Vec<String>, TokenStream);
 
-type Found<'a> = Option<(Vec<u32>, &'a ApiLevelOwned, TokenStream)>;
+type Found<'a> = Option<(At, &'a ApiLevelOwned)>;
 
 /// The trait with the `ww_global` id `gid` at or under `level`.
 fn find<'a>(
@@ -127,7 +130,7 @@ fn find<'a>(
     (path, names, cfg_attrs): At,
 ) -> Result<Found<'a>, String> {
     if level.compact_id.is_some_and(|id| id.0 == gid) {
-        return Ok(Some((path, level, cfg_attrs)));
+        return Ok(Some(((path, names, cfg_attrs), level)));
     }
     let omitted = omissions.level(&names);
     for item in &level.items {
@@ -268,10 +271,11 @@ fn groups(
     Ok((entries, consts))
 }
 
-/// The absolute paths each sync point commits.
+/// The absolute paths each sync point commits, without those of items the server leaves out.
 fn sync_points(
     api_bundle: &CodegenBundle,
     bus_api: &BusApiOwned,
+    omissions: &Omissions,
     served: &[Served<'_>],
 ) -> Result<Vec<TokenStream>, String> {
     let point = |point: &ww_self::BusSyncPointOwned| {
@@ -287,13 +291,40 @@ fn sync_points(
                     point.ident, role.level.trait_name
                 ));
             }
+            let Some(cfg_attrs) = cfg_attrs_of(api_bundle, omissions, role, &inside)? else {
+                continue;
+            };
             let path = path_ref(&[role.path.as_slice(), &inside].concat());
-            let cfg_attrs = &role.cfg_attrs;
             commits.push(quote! { #cfg_attrs #path });
         }
         Ok(quote! { &[#(#commits),*] })
     };
     bus_api.sync_points.iter().map(point).collect()
+}
+
+/// The `#[cfg(..)]`s of the item at `path` in `role`, `None` when the server always leaves it out.
+fn cfg_attrs_of(
+    api_bundle: &CodegenBundle,
+    omissions: &Omissions,
+    role: &Served<'_>,
+    path: &[u32],
+) -> Result<Option<TokenStream>, String> {
+    let (mut names, mut cfg_attrs) = (role.names.clone(), role.cfg_attrs.clone());
+    let mut level = Some(role.level);
+    for id in path {
+        match omissions.level(&names).get(id) {
+            Some(Omission::Always) => return Ok(None),
+            Some(Omission::When(cfg)) => cfg_attrs.extend(quote! { #[cfg(not(#cfg))] }),
+            None => {}
+        }
+        let item = level.and_then(|level| level.items.iter().find(|item| item.id.0 == *id));
+        let Some(item) = item else {
+            break;
+        };
+        names.push(item.ident.clone());
+        level = flat_level(api_bundle, item)?;
+    }
+    Ok(Some(cfg_attrs))
 }
 
 /// `path` leads to a `#[staged]` property of `level`.
@@ -321,9 +352,11 @@ fn is_staged(
 mod tests {
     use super::chorus_items;
     use crate::codegen::CodegenBundle;
-    use crate::codegen::omit::Omissions;
+    use crate::codegen::omit::{Omissions, Omit};
     use crate::transform::CratePaths;
-    use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, TypeOwned};
+    use ww_self::{
+        ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, OptionalOwned, TypeOwned,
+    };
 
     fn load(api_crate: &str, root: &str) -> ApiBundleOwned {
         let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
@@ -361,6 +394,37 @@ mod tests {
         }
         let refused = items(&joint_board, &bus).expect_err("another version");
         assert!(refused.contains("take both from one version"), "{refused}");
+    }
+
+    #[test]
+    fn a_sync_point_commits_nothing_the_server_leaves_out() {
+        let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
+        let bus = load("chorus_bus_api", "Robot");
+        for location in &mut joint_board.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            for item in &mut level.items {
+                item.optional = Some(OptionalOwned { group: None });
+            }
+        }
+        let commits = |omit: &[Omit]| {
+            let omissions = Omissions::resolve(&joint_board, omit).expect("optional items");
+            let crate_paths = CratePaths::default();
+            let api = CodegenBundle::new(&joint_board, &crate_paths);
+            let items = chorus_items(&api, &bus, &omissions).expect("a node");
+            let items = items.to_string().replace([' ', '\n'], "");
+            let (_, points) = items.split_once("sync_points:").expect("sync points");
+            let conditions = points.matches("cfg(not(feature=\"slim\"))").count();
+            (points.matches("&[ResourceIndex").count(), conditions)
+        };
+        assert_eq!(commits(&[]), (2, 0));
+        // the property itself, then the trait it is in
+        for left_out in ["joint.limits.max", "joint.limits"] {
+            assert_eq!(commits(&[Omit::always(left_out)]), (1, 0), "{left_out}");
+            let when = Omit::when("feature = \"slim\"", left_out);
+            assert_eq!(commits(&[when]), (2, 1), "{left_out}");
+        }
     }
 
     #[test]

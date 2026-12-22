@@ -37,6 +37,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Properties are observed by path: devices, local implementations, mounts, the hub (CLT-111). See `wire_weaver`, `wire_weaver_client`.
 - Breaking: an authorization hook is asked the read of each observed property (SRV-108). See `wire_weaver_server`.
 - Two views of one mount slot observe the same level side by side (CLT-111). See `wire_weaver_client`.
+- Breaking: a refused write by path answers its typed error, not an `Err` (CLT-114). See `wire_weaver`, `wire_weaver_client`.
 
 ## [0.17.0] - 2026-12-22
 

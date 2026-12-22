@@ -173,8 +173,20 @@ and encodes the answer as the wire carries it:
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
 `with_api` gives the wrapper the API's model, which `ByPath::api` answers. A sink's item that doesn't decode ends the
 sink with an `ErrorKind::Internal` error, after the items before it. Batched streams and items that the
-local trait leaves out answer `ErrorKind::Unimplemented`, and so does a path that names no item. A client
-of a device answers a property's write error as an `ErrorKind::Internal` error, without the error's bytes.
+local trait leaves out answer `ErrorKind::Unimplemented`, and so does a path that names no item.
+
+A write that the API refuses with the property's own error is an answer, not an `Err`. A caller that checks only for
+`Err` takes it for done. `PathAnswer::into_written` tells the two apart, and `Written::error` decodes the refusal with
+the API's model:
+
+```rust
+--8<-- "tests/serve_trait/src/by_path_tests.rs:refused_write"
+```
+
+`by_path::write_error(api, path)` gives the error type of a property's writes, `None` for a property without one.
+Transport errors and common errors stay an `Err`. The answer is the same from a local implementation, a `Commander`
+and a mount slot's view, also through the hub. A `Commander` needs the API's model for it. Without the model, a
+refusal is an `ErrorKind::Internal` error.
 
 ## Observing by path
 

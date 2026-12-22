@@ -23,7 +23,7 @@ use crate::authorize::{
     Access, Authorize, Denied, Mounted, Payload, PayloadKind, Place, Resource, Step, Verdict,
     check_items, walk,
 };
-use crate::by_path::{ByPath, PathAnswer, PathOp, sink_payload_kind};
+use crate::by_path::{ByPath, PathAnswer, PathOp, Written, sink_payload_kind};
 use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
 use crate::observe::{Observation, ObserveProperty};
 use crate::stream::{Cursor, Positioned};
@@ -332,16 +332,20 @@ impl<'a> SlotView<'a> {
         self.request(cx, path, PathOp::Read).await?.into_bytes()
     }
 
-    /// Writes the bytes of a value to the property at `path`.
+    /// Writes the bytes of a value to the property at `path`: done, or refused with the property's own error.
     ///
     /// # Errors
     ///
     /// As [Self::request].
-    pub async fn write(&self, cx: &CallContext, path: &[u32], value: Vec<u8>) -> Result<(), Error> {
+    pub async fn write(
+        &self,
+        cx: &CallContext,
+        path: &[u32],
+        value: Vec<u8>,
+    ) -> Result<Written, Error> {
         self.request(cx, path, PathOp::Write(value))
             .await?
-            .into_bytes()?;
-        Ok(())
+            .into_written()
     }
 
     /// Opens the stream at `path` with the bytes of its arguments: the bytes of its stream function's result with its

@@ -112,6 +112,10 @@ mod tests {
                 index_chain: [ww_client_server::ResourceIndex; 1],
                 value: u32,
             ) -> SetResult<wire_weaver::Error<'_, hub_api::BusError>> {
+                // a bus without a bit rate is off
+                if value == 0 {
+                    return SetResult::SetError(hub_api::BusError::BusOff.into());
+                }
                 self.seen.lock().unwrap().speed[index_chain[0].get().0 as usize] = value;
                 SetResult::Set
             }
@@ -760,6 +764,42 @@ mod tests {
         );
         a.hub.claims().release(id).call().await.unwrap();
         assert_eq!(b.dev.bus(0).send(7).call().await.unwrap(), 7);
+        bench.stop().await;
+    }
+
+    /// By path through the hub a write is done, refused with the bus's own error, or the hub's refusal under another
+    /// program's claim as an `Err` (CLT-114).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_refused_write_keeps_its_error_through_the_hub() {
+        use wire_weaver::by_path::{ByPath, PathOp, Written};
+
+        let bench = start("refused-write", Duration::from_secs(30));
+        let a = bench.program("alice").await;
+        let b = bench.program("bob").await;
+        // `bus[0].speed`: item 2 of the bus
+        let speed = [3, 0, 2];
+        let write = async |program: &Program, value: u32| {
+            let op = PathOp::Write(value.to_ww_bytes_owned().unwrap());
+            let cx = wire_weaver::CallContext::default();
+            program.dev.cmd.request(&cx, &speed, op).await
+        };
+
+        let done = write(&a, 500_000).await.unwrap().into_written().unwrap();
+        assert_eq!(done, Written::Done);
+        let refused = write(&a, 0).await.unwrap().into_written().unwrap();
+        let api = a.dev.cmd.api().expect("the device's model");
+        assert!(refused.error(&api, &speed).unwrap().is_some());
+        let Written::Refused(bytes) = refused else {
+            unreachable!("an error was read")
+        };
+        assert_eq!(
+            Result::<(), BusError>::from_ww_bytes_owned(&bytes).unwrap(),
+            Err(BusError::BusOff)
+        );
+
+        bench.claim(&a, bus0(), None).await;
+        let claimed = write(&b, 0).await;
+        assert!(claimed.is_err(), "{claimed:?}");
         bench.stop().await;
     }
 

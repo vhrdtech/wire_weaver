@@ -48,6 +48,8 @@ pub trait UnitApi {
     ww_impl!(channel[ChannelIdx]: ChannelApi);
     /// Channels by their level
     keyed!(channel by Level);
+    /// The highest level the unit takes, `PlantError::OverLimit` above what it stands (CLT-114)
+    property!(rw limit: Level, PlantError);
 }
 
 #[ww_trait(local = "Channel")]
@@ -98,6 +100,10 @@ impl TryFrom<u32> for ChannelIdx {
 #[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Debug, PartialEq, Eq), ww_repr = u4)]
 pub enum PlantError {
     Refused,
+    /// Above `max`, the most the unit stands
+    OverLimit {
+        max: Level,
+    },
 }
 
 ww_api::api_error!(PlantError);
@@ -106,6 +112,7 @@ impl core::fmt::Display for PlantError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PlantError::Refused => write!(f, "refused"),
+            PlantError::OverLimit { max } => write!(f, "over the limit of {}", max.0),
             PlantError::Unknown(n) => write!(f, "unknown error {n}"),
         }
     }

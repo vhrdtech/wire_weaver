@@ -1,20 +1,20 @@
 //! The plant by path with bytes (CLT-90): `PlantByPath` of an `Authorized` [LocalPlant] answers every request with
 //! the bytes a client gets by path from a served plant, and the values its typed calls give.
 
-use crate::levels::{LocalPlant, channel_key, unit_tag};
+use crate::levels::{LIMIT_MAX, LocalPlant, channel_key, unit_tag};
 use crate::levels_tests::{Recorder, api_model, served_plant};
 use futures_lite::StreamExt;
 use serve_trait_gauge_api::Reading;
 use serve_trait_levels_api::{Desk, Level, Plant, PlantByPath, PlantError, Tag, Unit};
 use std::sync::Arc;
 use wire_weaver::authorize::{Access, Authorized, PayloadKind};
-use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp, Written, write_error};
 use wire_weaver::call::{ErrorKind, item_source};
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use wire_weaver::stream::Cursor;
 use wire_weaver::{CallContext, ValidIndicesOwned};
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, ValueOwned};
 
 /// The arguments of a function of one argument, as a caller builds them.
 #[derive_shrink_wrap(owned)]
@@ -285,4 +285,72 @@ async fn by_path_answers_what_the_wire_answers() {
     let failed = local.request(cx, &intake, bad.op()).await.unwrap_err();
     assert_eq!(failed.kind(), ErrorKind::Internal);
     assert_eq!(plant.read_slot(cx, 1).await.unwrap(), Level(6));
+}
+
+/// The limits written: one a unit takes, and one above what it stands.
+const TAKEN: Level = Level(30);
+const TOO_HIGH: Level = Level(51);
+
+/// A write of a unit's limit through `plant` is done, refused with the bytes of the typed error, or an `Err` for
+/// everything else (CLT-114).
+async fn writes_a_limit(plant: &dyn ByPath) {
+    let api = &api_model();
+    let cx = &CallContext::local();
+    let limit = &path(api, &["unit", "#1", "limit"]);
+    let write = |level| PathOp::Write(bytes(level));
+
+    let done = plant.request(cx, limit, write(TAKEN)).await.unwrap();
+    let done = done.into_bytes().unwrap();
+    assert_eq!(value::<Result<(), PlantError>>(&done), Ok(()));
+    // --8<-- [start:refused_write]
+    let answer = plant.request(cx, limit, write(TOO_HIGH)).await.unwrap();
+    let written = answer.into_written().unwrap();
+    let error = written.error(api, limit).unwrap().expect("refused");
+    // --8<-- [end:refused_write]
+    let Written::Refused(refused) = &written else {
+        panic!("{written:?}")
+    };
+    let over = PlantError::OverLimit { max: LIMIT_MAX };
+    assert_eq!(value::<Result<(), PlantError>>(refused), Err(over));
+    let ty = write_error(api, limit).expect("the limit has an error type");
+    let known =
+        ValueOwned::des_shrink_wrap_dyn(&bytes(PlantError::OverLimit { max: LIMIT_MAX }), ty, api);
+    assert_eq!(error, known.unwrap());
+    let kept = plant.request(cx, limit, PathOp::Read).await.unwrap();
+    assert_eq!(value::<Level>(&kept.into_bytes().unwrap()), TAKEN);
+
+    // no unit 7: a common error is an `Err`
+    let nowhere = &path(api, &["unit", "#7", "limit"]);
+    let failed = plant.request(cx, nowhere, write(TAKEN)).await;
+    assert!(failed.is_err(), "{failed:?}");
+
+    // a property without an error type answers nothing
+    let level = &path(api, &["unit", "#1", "level"]);
+    assert!(write_error(api, level).is_none());
+    let done = plant.request(cx, level, write(TAKEN)).await.unwrap();
+    assert_eq!(done.into_bytes().unwrap(), Vec::<u8>::new());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_local_plant_answers_a_refused_write() {
+    let hook = Arc::new(Recorder::default());
+    writes_a_limit(&PlantByPath::new(Authorized::new(
+        LocalPlant::default(),
+        hook,
+    )))
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_answers_a_refused_write() {
+    let (client, _plant, stop) = served_plant("serve_trait/refused", |server| server).await;
+    writes_a_limit(&client.cmd).await;
+
+    // the device is gone: a transport error, never done or refused
+    let limit = path(&api_model(), &["unit", "#1", "limit"]);
+    client.cmd.disconnect().asynch().await.unwrap();
+    drop(stop);
+    let op = PathOp::Write(bytes(TOO_HIGH));
+    let gone = client.cmd.request(&CallContext::local(), &limit, op).await;
+    assert!(gone.is_err(), "{gone:?}");
 }

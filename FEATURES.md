@@ -1155,6 +1155,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the wire carries. A caller with
   argument bytes (Scopewright's MCP face, `ww_json`) needs no in-memory server. Pointers:
   [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`).
+- ✅ **CLT-109 A client's buffers follow its messages** — `TxOwned` and `FramedRxOwned` of `ww_framer` and the link
+  messages' scratch start at 4 KiB at most, grow up to the message limit with the bytes they take, and are small again
+  after a run of small messages. A length in a head allocates nothing, and slots of a `CanBus` grow together. What is
+  too long is decided by the limits alone, as before; borrowed framers (firmware) are unchanged. The server side is
+  SRV-107. Pointers: `ww_framer` (`owned`), `wire_weaver_client` (`event_loop/core/tx`), `tests/connection_memory`.
 - 📋 **CLT-105 `connect_keep_trying()` without a wait on its caller's thread** — It makes the client at once, so it
   waits for the client's own API (a learned record or snapshots) on the caller's thread: a tokio worker when called
   from a task. Done means the client starts with the API pending and learns it on the blocking pool, as `connect()`

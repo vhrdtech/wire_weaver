@@ -64,6 +64,9 @@ pub struct FramedRxState<U, R = (), K = (), const N: usize = 1, O = ()> {
     staging_end: usize,
     /// Longest split message a slot holds, and the size of every slot but the last.
     slot_len: usize,
+    /// What the buffer of an owned framer is now and may become, see [Grown].
+    #[cfg(feature = "std")]
+    grown: Grown,
     slots: [Slot<U, R, K>; N],
     /// Slot indices, the most recently heard first: `order[0]` is the slot of the frame being processed.
     order: [u8; N],
@@ -144,7 +147,95 @@ impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
     /// assembled bytes.
     #[inline(always)]
     fn staging_base(&self) -> usize {
-        (N - 1) * self.slot_len + self.slots[N - 1].message.assembled()
+        (N - 1) * self.stride() + self.slots[N - 1].message.assembled()
+    }
+
+    /// Bytes from one slot to the next in the buffer as it is now.
+    #[inline(always)]
+    fn stride(&self) -> usize {
+        #[cfg(feature = "std")]
+        return self.grown.stride;
+        #[cfg(not(feature = "std"))]
+        self.slot_len
+    }
+}
+
+/// The buffer of a framer that owns it can be shorter than its limit, and its slots closer together: it follows
+/// what is received. The limits (`slot_len`, `tail_max`) alone decide what is too long. A borrowed framer's buffer
+/// has its full length from the start.
+#[cfg(feature = "std")]
+#[derive(Copy, Clone)]
+struct Grown {
+    /// Bytes from one slot to the next, at most `slot_len`.
+    stride: usize,
+    /// The longest the last slot and the staged frame get together.
+    tail_max: usize,
+}
+
+/// For a framer that owns its buffer and lets it follow what is received.
+#[cfg(feature = "std")]
+impl<U: Copy, R, K, const N: usize, O> FramedRxState<U, R, K, N, O> {
+    /// Move the slots `stride` bytes apart, at most `slot_len`, before the buffer gets its first bytes.
+    pub(crate) fn start_at_stride(&mut self, stride: usize) {
+        self.grown.stride = stride.min(self.slot_len);
+        self.staging_pos = self.staging_base();
+        self.staging_end = self.staging_pos;
+    }
+
+    /// Bytes from one slot to the next now, and the most they can be.
+    pub(crate) fn strides(&self) -> (usize, usize) {
+        (self.grown.stride, self.slot_len)
+    }
+
+    /// Bytes the last slot and the staged frame take now, and the most they can.
+    pub(crate) fn tail(&self) -> (usize, usize) {
+        (
+            self.staging_end - (N - 1) * self.grown.stride,
+            self.grown.tail_max,
+        )
+    }
+
+    /// The longest split message in a slot once `more` staged bytes and those not processed yet are added to it.
+    pub(crate) fn slot_need(&self, more: usize) -> usize {
+        let assembled = self.slots.iter().map(|s| s.message.assembled()).max();
+        assembled.unwrap_or(0) + (self.staging_end - self.staging_pos) + more
+    }
+
+    /// Whether the buffer holds nothing: no part of a message, no ready message and no staged byte.
+    pub(crate) fn holds_nothing(&self) -> bool {
+        self.staging_pos == self.staging_end
+            && self.slots.iter().all(|s| matches!(s.message, State::Gap))
+    }
+
+    /// Copy what the framer holds from `from` to `to`, a buffer with its slots `stride` bytes apart, and go on
+    /// there. `to` holds the tail and `stride` every message of a slot.
+    pub(crate) fn relocate(&mut self, from: &[u8], to: &mut [u8], stride: usize) {
+        let old = self.grown.stride;
+        let (old_tail, tail) = ((N - 1) * old, (N - 1) * stride);
+        for (i, slot) in self.slots.iter_mut().enumerate() {
+            let held = match &mut slot.message {
+                State::Gap => 0,
+                State::Assembling { assembled, .. } => *assembled,
+                // in place in the staged frame, or at the start of its slot
+                State::Ready { start, len, .. } => {
+                    if *start >= old_tail {
+                        *start = *start - old_tail + tail;
+                        0
+                    } else {
+                        *start = i * stride;
+                        *len
+                    }
+                }
+            };
+            if i < N - 1 {
+                to[i * stride..i * stride + held].copy_from_slice(&from[i * old..i * old + held]);
+            }
+        }
+        let held = self.staging_end - old_tail;
+        to[tail..tail + held].copy_from_slice(&from[old_tail..self.staging_end]);
+        self.staging_pos = self.staging_pos - old_tail + tail;
+        self.staging_end = tail + held;
+        self.grown.stride = stride;
     }
 }
 
@@ -257,6 +348,27 @@ where
     }
 
     fn build(assembly_buf: &'i mut [u8], slot_len: usize) -> Self {
+        #[cfg(feature = "std")]
+        let tail_max = assembly_buf.len() - (N - 1) * slot_len;
+        FramedRx {
+            assembly_buf,
+            st: Self::state(
+                slot_len,
+                #[cfg(feature = "std")]
+                tail_max,
+            ),
+            _phantom_c: PhantomData,
+            _phantom_t: PhantomData,
+        }
+    }
+
+    /// The state of a framer that holds nothing: `tail_max` is the length of the buffer after the slots but the
+    /// last.
+    #[inline(always)]
+    pub(crate) fn state(
+        slot_len: usize,
+        #[cfg(feature = "std")] tail_max: usize,
+    ) -> FramedRxState<H::UserKind, P::Rx, K, N, H::OutOfBand> {
         const { assert!(P::LEN <= MAX_PREFIX_LEN) };
         const { assert!(H::MAX_HEAD_SIZE <= MAX_COVERED_HEAD) };
         const { assert!(N >= 1 && N <= 256, "FramedRx has 1 to 256 slots") };
@@ -265,25 +377,25 @@ where
             *o = i as u8;
         }
         let base = (N - 1) * slot_len;
-        FramedRx {
-            assembly_buf,
-            st: FramedRxState {
-                staging_pos: base,
-                staging_end: base,
-                slot_len,
-                slots: [Slot {
-                    key: None,
-                    message: State::Gap,
-                    rx: P::Rx::default(),
-                }; N],
-                order,
-                prefix: [0; MAX_PREFIX_LEN],
-                too_short: 0,
-                stats: SlotStats::default(),
-                out_of_band: None,
+        FramedRxState {
+            staging_pos: base,
+            staging_end: base,
+            slot_len,
+            #[cfg(feature = "std")]
+            grown: Grown {
+                stride: slot_len,
+                tail_max,
             },
-            _phantom_c: PhantomData,
-            _phantom_t: PhantomData,
+            slots: [Slot {
+                key: None,
+                message: State::Gap,
+                rx: P::Rx::default(),
+            }; N],
+            order,
+            prefix: [0; MAX_PREFIX_LEN],
+            too_short: 0,
+            stats: SlotStats::default(),
+            out_of_band: None,
         }
     }
 
@@ -665,7 +777,11 @@ where
     /// Whether a Full message can fit into the buffer at all, once everything is compacted:
     /// `[slots][head][payload + checksum + tail]`
     fn can_ever_fit(&self, head_len: usize, rest: usize) -> bool {
-        self.st.staging_base() + head_len + rest <= self.assembly_buf.len()
+        #[cfg(feature = "std")]
+        let end = (N - 1) * self.st.stride() + self.st.grown.tail_max;
+        #[cfg(not(feature = "std"))]
+        let end = self.assembly_buf.len();
+        self.st.staging_base() + head_len + rest <= end
     }
 
     fn process_next(&mut self) -> Step {
@@ -691,7 +807,7 @@ where
         let payload_start = staging_pos + head_len;
         let cur = self.st.cur();
         // where the slot's split message is held
-        let slot_start = cur * self.st.slot_len;
+        let slot_start = cur * self.st.stride();
 
         match (&self.st.slots[cur].message, kind) {
             (State::Gap, MessageKind::Full) => {

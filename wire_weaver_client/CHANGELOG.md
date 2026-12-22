@@ -58,6 +58,7 @@
 
 ### Fixes
 
+- A connection held twice its message limit, 33 MB at 16 MiB; its buffers now follow the messages (CLT-109).
 - A device API cached with docs is cached without them too, so `product_by_hash` names such CAN nodes.
 - A `CanBus` dropped unclosed closes its interface; `can::close_all` awaits those closes (TEST-48).
 - A `hub_device` tunnel asks a direct holder to hand over, as `connect()` does; a hub's busy answer names the holder.

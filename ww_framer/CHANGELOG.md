@@ -6,6 +6,10 @@
 
 - A README, crate-level docs, and a comment on every cargo feature.
 
+### Fixes
+
+- `TxOwned` and `FramedRxOwned` start at 4 KiB at most, grow with the bytes they take, and shrink again (CLT-109).
+
 ### Features
 
 - `can::CanFdHead`: in-band heads on CAN FD, several messages per frame, zero padding to the DLC length (TR-34).

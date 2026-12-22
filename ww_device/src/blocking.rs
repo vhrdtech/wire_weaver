@@ -237,9 +237,7 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
     where
         Q: TimedRequests,
     {
-        self.change(|medium, timed, bus| {
-            (medium, crate::waiting::Waiting::new(queue, timed), bus)
-        })
+        self.change(|medium, timed, bus| (medium, crate::waiting::Waiting::new(queue, timed), bus))
     }
 
     /// The same server with another medium, queue or node.
@@ -266,9 +264,7 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
 }
 
 #[cfg(feature = "timed")]
-impl<'a, P: PacketSink, M: Copy, H, S: Senders, const N: usize>
-    Server<'a, P, M, NoTimed, H, S, N>
-{
+impl<'a, P: PacketSink, M: Copy, H, S: Senders, const N: usize> Server<'a, P, M, NoTimed, H, S, N> {
     /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
     /// `shared` says its time came. Each link has its own queue. Without one such requests are refused.
     ///

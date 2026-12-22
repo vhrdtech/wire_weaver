@@ -46,7 +46,10 @@ async fn a_ticket_waits_for_the_messages_ahead() {
     bus.wait_idle().await;
     let after = received();
     assert!(before > 60, "the long message went first: {before}");
-    assert!((1..=MAILBOXES).contains(&after), "in the controller: {after}");
+    assert!(
+        (1..=MAILBOXES).contains(&after),
+        "in the controller: {after}"
+    );
 }
 
 #[tokio::test(start_paused = true)]

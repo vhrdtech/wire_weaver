@@ -6,11 +6,13 @@
 //! definition first, everything it refers to in-line, the bytes its signature hashes), as the definition cache stores
 //! one ([ww_self::definition_cache]), in `api_snapshots/superseded/`. A host finds them there by signature
 //! ([ww_snapshots::Resolver::superseded]), and the checker compares the two definitions by the evolution rules.
+//! What the canonical bytes leave out although the comparison needs it, an enum's catch-all first of all, is kept
+//! beside them ([ww_self::left_out], EVO-111).
 
 use std::path::{Path, PathBuf};
 
 use ww_self::definition_cache::{self, Kind};
-use ww_self::signature::{self, no_resolve};
+use ww_self::signature::{self, Definition, no_resolve};
 use ww_self::{ApiBundleOwned, ApiLevelLocationOwned, TypeLocationOwned, TypeOwned};
 
 use crate::compat;
@@ -30,8 +32,33 @@ pub struct Superseded {
     /// The old signature with docs, which the bytes hash to (EVO-69: both signatures are computed from the bytes when
     /// it is looked up).
     pub signature: Vec<u8>,
-    /// The canonical bundle's bytes.
-    pub bytes: Vec<u8>,
+    /// The canonical bundle's bytes and what they leave out, kept beside them (EVO-111).
+    pub definition: Definition,
+    /// Whether `path` was there before: only the record beside it is new.
+    pub already_kept: bool,
+}
+
+impl Superseded {
+    /// Whether [Self::write] would write anything.
+    pub(crate) fn is_new(&self) -> Result<bool, String> {
+        Ok(!self.already_kept
+            || definition_cache::left_out_to_write(&self.path, &self.definition.left_out)
+                .map_err(|e| format!("{}: {e:#}", self.path.display()))?
+                .is_some())
+    }
+
+    /// Writes the definition, unless it is kept already, and the record of what its bytes leave out.
+    pub(crate) fn write(&self) -> Result<(), String> {
+        if !self.already_kept {
+            let dir = self.path.parent().unwrap_or(Path::new("."));
+            std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
+            std::fs::write(&self.path, &self.definition.bytes)
+                .map_err(|e| format!("writing {}: {e}", self.path.display()))?;
+        }
+        definition_cache::keep_left_out(&self.path, &self.definition.left_out)
+            .map_err(|e| format!("writing the record beside {}: {e:#}", self.path.display()))?;
+        Ok(())
+    }
 }
 
 /// The own definitions of `old`, the snapshot about to be refreshed, whose signature differs from the one in
@@ -58,11 +85,11 @@ pub(crate) fn superseded(
             continue;
         };
         let canonical = match kind {
-            Kind::Trait => signature::canonical_trait_bytes(&inlined, idx, &no_resolve),
-            Kind::Type => signature::canonical_type_bytes(&inlined, idx, &no_resolve),
+            Kind::Trait => signature::canonical_trait(&inlined, idx, &no_resolve),
+            Kind::Type => signature::canonical_type(&inlined, idx, &no_resolve),
         };
-        let bytes = match canonical {
-            Ok(bytes) => bytes,
+        let definition = match canonical {
+            Ok(definition) => definition,
             Err(e) => {
                 warnings.push(format!(
                     "{} {}::{name}: the definition the refresh replaces can't be kept, {e:#}: a snapshot or device \
@@ -73,7 +100,7 @@ pub(crate) fn superseded(
                 continue;
             }
         };
-        let old_signature = match signature::signatures_of(&bytes) {
+        let old_signature = match signature::signatures_of(&definition.bytes) {
             Ok(signatures) => signatures.with_docs,
             Err(e) => {
                 warnings.push(format!("{} {}::{name}: {e:#}", kind.name(), own.crate_id));
@@ -92,11 +119,12 @@ pub(crate) fn superseded(
             &old_signature,
         ));
         kept.push(Superseded {
+            already_kept: path.exists(),
             path,
             kind,
             name,
             signature: old_signature,
-            bytes,
+            definition,
         });
     }
     (kept, warnings)
@@ -104,7 +132,8 @@ pub(crate) fn superseded(
 
 /// Keeps the definitions of `old`, an earlier snapshot of the crate version `current` is a snapshot of (one a refresh
 /// in place replaced before EVO-68 kept anything, e.g. taken from git history), that `current` no longer has: as a
-/// refresh in place does, in `dir` (`api_snapshots/superseded/`). Writes the ones not kept yet and returns them, with
+/// refresh in place does, in `dir` (`api_snapshots/superseded/`). Writes the ones not kept yet, or kept without the
+/// record of what their bytes leave out (EVO-111), and returns them, with
 /// what couldn't be kept and why, and writes the index of the directory `dir` is in when it has one. `ww api
 /// keep-superseded` calls it.
 pub fn keep_superseded(
@@ -131,12 +160,10 @@ pub fn keep_superseded(
     let (kept, warnings) = superseded(resolver, dir, old, &definitions);
     let mut written = vec![];
     for kept in kept {
-        if kept.path.exists() {
+        if !kept.is_new()? {
             continue;
         }
-        std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-        std::fs::write(&kept.path, &kept.bytes)
-            .map_err(|e| format!("writing {}: {e}", kept.path.display()))?;
+        kept.write()?;
         written.push(kept);
     }
     // the index of the `api_snapshots/` that `dir` is in, when it keeps one (EVO-98)

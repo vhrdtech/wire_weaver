@@ -372,10 +372,7 @@ impl Check {
                     .map_err(|e| format!("writing {}: {e}", one.path.display()))?;
             }
             for kept in &one.superseded {
-                let dir = kept.path.parent().unwrap_or(Path::new("."));
-                fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-                fs::write(&kept.path, &kept.bytes)
-                    .map_err(|e| format!("writing {}: {e}", kept.path.display()))?;
+                kept.write()?;
             }
             saved.push(one);
         }
@@ -450,10 +447,11 @@ impl Check {
             _ => (vec![], vec![]),
         };
         let (mut saved, contents) = planned(path, status, previous, bundle, None, contents);
-        saved.superseded = superseded
-            .into_iter()
-            .filter(|kept| !kept.path.exists())
-            .collect();
+        for kept in superseded {
+            if kept.is_new()? {
+                saved.superseded.push(kept);
+            }
+        }
         saved.warnings.extend(design_warnings);
         saved.warnings.extend(warnings);
         Ok((saved, contents))

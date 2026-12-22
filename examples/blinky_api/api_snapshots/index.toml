@@ -5,7 +5,9 @@ index_format = 1
 
 [files]
 "blinky_api_0_1_0.ron" = "e5383478d779fe3d7ff6164f8a158522b53263ec6fa9ba0d580132ef5ce7b85b"
+"superseded/blinky_api_0_1_0-trait-BlinkyApi-3c5e7a77f0c94943.leftout" = "79ee37e0ebb30b6a861a26eee259c2cddaea9a35742417a5a43a577570a09026"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-3c5e7a77f0c94943.ww" = "3c5e7a77f0c9494381982ce4872dd81450845b141e0c91cebb654e2f543ec756"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b0d960c197f8140b.ww" = "b0d960c197f8140b67d5b4bd96556dea058c74aae2c5ddce3cdbacbd632b9753"
+"superseded/blinky_api_0_1_0-trait-BlinkyApi-b889e55e82385b57.leftout" = "66419d25df483000944bdc585baf66a4b85a85dc86374f2e46d7ba903b70006e"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b889e55e82385b57.ww" = "b889e55e82385b57dedede2e20db5afb1c2c63a6400a0d9203fcfd3bed2c3927"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-f42595044305d905.ww" = "f42595044305d905b462a2388e21fd47a3b707a21c29e291055106052efb4533"

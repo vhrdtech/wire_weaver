@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A dependency's enum with a catch-all may gain a variant without a new wire line (EVO-111). See `wire_weaver_evolution`, `ww_self`.
 - Urgent CAN messages pass a long one that is being sent, in both directions (TR-35). See `ww_device`, `wire_weaver_client`, `ww_link`.
 - A device can serve waiting requests by priority (SRV-44). See `ww_device`.
 - A host sends waiting requests by priority (CLT-52). See `wire_weaver_client`.

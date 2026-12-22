@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::compat::tests::{add_known, add_superseded};
-use crate::superseded::{Superseded, superseded};
+use crate::superseded::{Superseded, keep_superseded, superseded};
 use std::path::Path;
 use ww_snapshots::Resolver;
 
@@ -99,7 +99,7 @@ fn refreshed_in_place(
         }
         if keep {
             for one in &found {
-                add_superseded(one.kind, &one.name, &one.bytes);
+                add_superseded(one.kind, &one.name, &one.definition);
             }
         }
         kept.extend(found);
@@ -139,9 +139,13 @@ fn refresh_in_place_keeps_what_it_replaces() {
     );
     for one in &kept {
         // the definition cache's entry: the canonical bytes, under the signature they hash to
-        let bundle =
-            ww_self::definition_cache::decode(one.kind, &one.name, &one.signature, &one.bytes)
-                .unwrap();
+        let bundle = ww_self::definition_cache::decode(
+            one.kind,
+            &one.name,
+            &one.signature,
+            &one.definition.bytes,
+        )
+        .unwrap();
         let name = ww_self::definition_cache::file_name(
             one.kind,
             bundle.crate_version(0).unwrap(),
@@ -234,7 +238,7 @@ fn generic_type_changed_in_place_after_a_refresh_is_compatible() {
     assert!(warnings.is_empty(), "{warnings:#?}");
     assert!(found.iter().any(|f| f.name == "Wrapped"), "{found:#?}");
     for one in &found {
-        add_superseded(one.kind, &one.name, &one.bytes);
+        add_superseded(one.kind, &one.name, &one.definition);
     }
     add_known(new_dep);
     let old = load_with("0.1.0", GENERIC_API, &old_line);
@@ -291,7 +295,7 @@ fn type_over_a_refreshed_dependency_keeps_its_signature() {
     );
     assert!(warnings.is_empty(), "{warnings:#?}");
     for one in &found {
-        add_superseded(one.kind, &one.name, &one.bytes);
+        add_superseded(one.kind, &one.name, &one.definition);
     }
     // the middle snapshot, saved against the old dependency and never saved again
     let (old_mid_line, old_mid, _) = dep_crate_with("mid_dep", MID_DEP, &old_wrap_line);
@@ -312,4 +316,125 @@ fn type_over_a_refreshed_dependency_keeps_its_signature() {
             report.compatible
         );
     }
+}
+
+/// `sync_dep` 0.1.0: a trait of its own that returns an enum with the catch-all `directive` gives it, before (`""`) and
+/// after `variant` was added. The shape of `ww_timebase::Clock` when `SyncSource` got `Bus` (CBUS-5).
+fn sync_dep(directive: &str, variant: &str) -> String {
+    format!(
+        r#"
+        use ww_api::prelude::*;
+
+        #[derive_shrink_wrap(ww_repr = unib32{directive})]
+        pub enum SyncSource {{
+            None,
+            Host,
+            {variant}
+        }}
+
+        #[ww_trait]
+        #[effect(edit)]
+        pub trait Clock {{
+            fn source() -> SyncSource;
+        }}
+    "#
+    )
+}
+
+/// An API line embedding the dependency's trait.
+const SYNC_API: &str = r#"
+    #[ww_api_root(wire = "w1.0")]
+    #[effect(edit)]
+    pub trait Api {
+        ww_impl!(clock: sync_dep::Clock);
+    }
+"#;
+
+/// The API line before and after the dependency's enum got `Bus` in place, compared by the definitions the refresh
+/// kept, each after `edit`.
+fn variant_added_in_place(directive: &str, edit: impl Fn(&mut Superseded)) -> Report {
+    let (old_line, old_dep, _) = dep_crate_with("sync_dep", &sync_dep(directive, ""), "");
+    let (new_line, new_dep, new_notes) =
+        dep_crate_with("sync_dep", &sync_dep(directive, "Bus,"), "");
+    let dir = Path::new("api_snapshots/superseded");
+    let (found, warnings) = superseded(&Resolver::new(), dir, &old_dep, &new_notes.definitions);
+    assert!(warnings.is_empty(), "{warnings:#?}");
+    assert!(found.iter().any(|f| f.name == "Clock"), "{found:#?}");
+    for mut one in found {
+        edit(&mut one);
+        add_superseded(one.kind, &one.name, &one.definition);
+    }
+    add_known(new_dep);
+    let old = load_with("0.1.0", SYNC_API, &old_line);
+    let (new, notes) = load_with_notes("0.1.0", SYNC_API, &new_line);
+    compare_defined(&old, &new, &[&notes.definitions]).unwrap()
+}
+
+/// EVO-111: the kept definition's bytes leave the enum's catch-all out, the record beside them has it: a variant added
+/// to an enum with one is compatible, with no new wire line.
+#[test]
+fn variant_added_to_a_kept_enum_with_a_catch_all_is_compatible() {
+    let report = variant_added_in_place("", |_| {});
+    assert_eq!(report.change, Change::Compatible, "{report:#?}");
+    assert!(report.breaking.is_empty(), "{report:#?}");
+}
+
+#[test]
+fn variant_added_to_a_kept_enum_without_a_catch_all_breaks() {
+    let report = variant_added_in_place(", no_future_version", |_| {});
+    assert_eq!(report.change, Change::Breaking, "{report:#?}");
+    let expected = "variant Bus is unknown to the old version, which has no catch-all for it";
+    assert!(
+        report
+            .breaking
+            .iter()
+            .any(|f| f.to_string().contains(expected)),
+        "{report:#?}"
+    );
+}
+
+/// A definition kept before EVO-111 has no record: the checker says so and doesn't guess.
+#[test]
+fn variant_added_to_a_kept_enum_without_a_record_is_not_guessed() {
+    let report = variant_added_in_place("", |kept| kept.definition.left_out.items.clear());
+    assert_eq!(report.change, Change::Breaking, "{report:#?}");
+    assert!(
+        report
+            .breaking
+            .iter()
+            .any(|f| f.to_string().contains("is not recorded")),
+        "{report:#?}"
+    );
+}
+
+/// `ww api keep-superseded` with the snapshot from history adds the record a definition kept before EVO-111 lacks: the
+/// definition's file stays as it is, the index follows, and a second run writes nothing.
+#[test]
+fn a_kept_definition_gets_its_missing_record() {
+    let (_, old, _) = dep_crate_with("sync_dep", &sync_dep("", ""), "");
+    let (_, new, _) = dep_crate_with("sync_dep", &sync_dep("", "Bus,"), "");
+    let root = std::env::temp_dir().join(format!("ww_missing_record_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("api_snapshots/superseded");
+    let keep = || {
+        let (written, warnings) = keep_superseded(&Resolver::new(), &dir, &old, &new).unwrap();
+        assert!(warnings.is_empty(), "{warnings:#?}");
+        written
+    };
+    let first = keep();
+    assert_eq!(first.len(), 2, "{first:#?}");
+    assert!(first.iter().all(|kept| !kept.already_kept));
+    assert!(keep().is_empty());
+    for kept in &first {
+        let record = ww_self::definition_cache::left_out_path(&kept.path);
+        std::fs::remove_file(record).unwrap();
+    }
+    let again = keep();
+    assert_eq!(again.len(), 2, "{again:#?}");
+    assert!(again.iter().all(|kept| kept.already_kept));
+    for kept in &again {
+        assert!(ww_self::definition_cache::left_out_path(&kept.path).exists());
+        assert_eq!(std::fs::read(&kept.path).unwrap(), kept.definition.bytes);
+    }
+    std::fs::remove_dir_all(&root).unwrap();
 }

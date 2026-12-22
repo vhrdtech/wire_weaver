@@ -1,5 +1,5 @@
 use ww_self::definition_cache::{self, Kind};
-use ww_self::signature::{canonical_trait_bytes, canonical_type_bytes, signatures_of};
+use ww_self::signature::{canonical_trait, canonical_type, signatures_of};
 use ww_self::{ApiBundleOwned, ApiLevelLocationOwned, TypeLocationOwned, TypeOwned};
 use ww_snapshots::Resolver;
 
@@ -92,9 +92,12 @@ pub(crate) fn cache_definitions_in(
         }) else {
             continue;
         };
-        let bytes = canonical_type_bytes(full, idx as u32, &resolve)?;
-        if signatures_of(&bytes)?.matches(signature).is_same_shape() {
-            definition_cache::store(dir, Kind::Type, version, type_name, &bytes)?;
+        let definition = canonical_type(full, idx as u32, &resolve)?;
+        if signatures_of(&definition.bytes)?
+            .matches(signature)
+            .is_same_shape()
+        {
+            definition_cache::store(dir, Kind::Type, version, type_name, &definition)?;
         }
     }
     for location in &sent.traits {
@@ -116,9 +119,12 @@ pub(crate) fn cache_definitions_in(
         }) else {
             continue;
         };
-        let bytes = canonical_trait_bytes(full, idx as u32, &resolve)?;
-        if signatures_of(&bytes)?.matches(signature).is_same_shape() {
-            definition_cache::store(dir, Kind::Trait, version, trait_name, &bytes)?;
+        let definition = canonical_trait(full, idx as u32, &resolve)?;
+        if signatures_of(&definition.bytes)?
+            .matches(signature)
+            .is_same_shape()
+        {
+            definition_cache::store(dir, Kind::Trait, version, trait_name, &definition)?;
         }
     }
     Ok(())

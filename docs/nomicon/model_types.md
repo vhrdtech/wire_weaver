@@ -66,7 +66,8 @@ The two `#[flag]` lines are how the model itself uses the technique it describes
 and `default` sit next to each other, as `ww_version::Version` does.
 
 An `ItemEnum` also says what a reader does with a variant it doesn't know, in `future_version`: a catch-all variant,
-`Unknown` by default, or `Off` for `no_future_version`. The [[evolution checker]] lets you append a variant only to an
+`Unknown` by default, or `Off` for `no_future_version`. A signature leaves it out, so a kept definition has it in [a
+file of its own](checker_dependency_changes.md#what-the-bytes-leave-out-evo-111). The [[evolution checker]] lets you append a variant only to an
 enum with the catch-all. The dynamic decoder reads a newer variant as `<unknown N>` where there is a catch-all, and
 fails where there is not.
 

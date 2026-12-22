@@ -6,6 +6,7 @@
 
 ### Features
 
+- `left_out`: what a canonical bundle leaves out (catch-alls, markers), kept beside it in a `.leftout` file (EVO-111).
 - Model format 0.17.0: `BusApi::liveliness` with `BusLiveliness`, the periods roles publish within (CBUS-10).
 - `expr::to_expr_with` and `PrintHook`: a tool writes some values its own way (CLT-103).
 - Model format 0.16.0: `Meta::staged`, `ApiItemOwned::is_staged`: a property whose writes wait for a commit (API-66).
@@ -46,6 +47,7 @@
 
 ### Breaking
 
+- `canonical_type_bytes` and `canonical_trait_bytes` are `canonical_type` and `canonical_trait`, returning a `Definition`; `definition_cache::store` takes it (EVO-111).
 - `ApiBundle::bus` (`BusApi`, `BusGroup`, `BusSyncPoint`, `BusStagedItem`): a Chorus bus API; initializers set it `None`; model format 0.15.0 (CBUS-1).
 - Model format 0.14.0: `ApiBundle` gains `short_name`, the device's short product name (API-81).
 - Model 0.13.0: `Type::EnumSet` and `Value::EnumSet`, a set's mask; `enum_set` names its variants (INT-27).

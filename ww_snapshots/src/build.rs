@@ -9,15 +9,17 @@
 //! compile and is named.
 
 use crate::bundles;
-use crate::cache;
+use crate::cache::SupersededFile;
 use crate::cargo::CargoSources;
 use crate::dir::Dir;
 use crate::file;
 use crate::limits::SIBLING_DIRS_MAX;
+use crate::set::left_out_name;
 use anyhow::{Context, Result, bail};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use ww_self::definition_cache;
 use ww_version::FullVersionOwned;
 
 /// What a [Set](crate::Set) embeds from the `api_snapshots/` of some crates, read and checked: [set_files].
@@ -25,7 +27,8 @@ use ww_version::FullVersionOwned;
 pub struct SetFiles {
     /// Every snapshot, in order.
     pub snapshots: Vec<SetFile>,
-    /// Every superseded definition, in order; its name is the one computed from what was checked.
+    /// Every superseded definition, in order, and before it the record of what it leaves out (EVO-111) when it has
+    /// one; names are computed from what was checked.
     pub superseded: Vec<SetFile>,
     /// Every device bundle (`bundles/*.swb`), checked against its name, each hash once.
     pub bundles: Vec<SetFile>,
@@ -113,16 +116,22 @@ pub fn set_files(crate_dirs: &[PathBuf]) -> Result<SetFiles> {
             versions.push(version);
         }
         for path in dir.superseded_files()? {
-            let bytes = fs::read(&path).with_context(|| path.display().to_string())?;
-            let given = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .context("file name")?;
-            let name = cache::check_superseded(given, &bytes)
-                .with_context(|| path.display().to_string())?;
-            if seen_superseded.insert(name.clone()) {
-                files.superseded.push(SetFile { name, bytes, path });
+            let kept = SupersededFile::read(&path)?;
+            if !seen_superseded.insert(kept.name.clone()) {
+                continue;
             }
+            if let Some((bytes, _)) = kept.left_out {
+                files.superseded.push(SetFile {
+                    name: left_out_name(&kept.name),
+                    bytes,
+                    path: definition_cache::left_out_path(&path),
+                });
+            }
+            files.superseded.push(SetFile {
+                name: kept.name,
+                bytes: kept.bytes,
+                path,
+            });
         }
         for path in bundles::files(&dir.bundles_dir())? {
             let Some(bytes) = bundles::read(&path)? else {
@@ -152,10 +161,8 @@ mod tests {
         let files = set_files(&[root.join("ww_global"), root.join("ww_global")]).unwrap();
         let dir = Dir::of_crate(&root.join("ww_global"));
         assert_eq!(files.snapshots.len(), dir.versions().unwrap().len());
-        assert_eq!(
-            files.superseded.len(),
-            dir.superseded_files().unwrap().len()
-        );
+        let definitions = files.superseded.iter().filter(|f| f.name.ends_with(".ww"));
+        assert_eq!(definitions.count(), dir.superseded_files().unwrap().len());
         for snapshot in &files.snapshots {
             let read = file::read(&snapshot.path).unwrap();
             assert_eq!(snapshot.name, file::file_name(read.version()));

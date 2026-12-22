@@ -4,7 +4,7 @@
 //! A device leaves out of its introspection data the traits and types known from crate snapshots, sending only crate,
 //! version, name and [signatures](crate::signature). A crate that is not published yet changes under the same version,
 //! so a device built from another revision of it can send a signature the host's snapshot doesn't have. Codegen
-//! stores the [canonical bundle](crate::signature::canonical_type_bytes) of every definition it leaves out here, keyed
+//! stores the [canonical bundle](crate::signature::canonical_type) of every definition it leaves out here, keyed
 //! by its shape signature, so a host on the same machine finds the device's definition and compares it with its own by
 //! the evolution rules.
 //!
@@ -12,8 +12,12 @@
 //! before EVO-69 by its signature with docs). Both signatures are computed from the bytes when loading and the
 //! reference is checked against them ([Signatures::matches]), so a reader with a newer `ww_self` still reads an entry
 //! written by an older one.
+//!
+//! What the canonical bytes leave out although comparing definitions needs it is kept in a file beside the entry
+//! ([crate::left_out], EVO-111) and put back when the entry is loaded; an entry without one loads as it always did.
 
-use crate::signature::{self, Match, Signatures};
+use crate::left_out::{self, LeftOutOwned};
+use crate::signature::{self, Definition, Match, Signatures};
 use crate::{ApiBundleOwned, ApiLevelLocationOwned, TypeLocationOwned, TypeOwned};
 use anyhow::{Result, anyhow};
 use shrink_wrap::DeserializeShrinkWrapOwned;
@@ -79,28 +83,65 @@ fn file_path(
     dir.join(file_name(kind, version, name, signature))
 }
 
-/// Store the canonical bytes of a definition, under its shape signature. An entry of the same shape with other docs
-/// is replaced: the newest docs win.
+/// The path of the record of what the definition kept at `path` (`<name>.ww`) leaves out, [crate::left_out].
+pub fn left_out_path(path: &Path) -> PathBuf {
+    path.with_extension(left_out::EXTENSION)
+}
+
+/// Store a definition under its shape signature. An entry of the same shape with other docs is replaced: the newest
+/// docs win. What its bytes leave out goes beside it ([keep_left_out]).
 pub fn store(
     dir: &Path,
     kind: Kind,
     version: &FullVersionOwned,
     name: &str,
-    canonical_bytes: &[u8],
+    definition: &Definition,
 ) -> Result<()> {
     if !is_plain_definition_name(name) {
         return Err(anyhow!("`{name}` is not a definition name, refused"));
     }
-    let signatures = signature::signatures_of(canonical_bytes)?;
+    let signatures = signature::signatures_of(&definition.bytes)?;
     let path = file_path(dir, kind, version, name, &signatures.shape);
-    if fs::read(&path).is_ok_and(|bytes| bytes == canonical_bytes) {
-        return Ok(());
+    if !fs::read(&path).is_ok_and(|bytes| bytes == definition.bytes) {
+        write_whole(&path, &definition.bytes)?;
     }
-    fs::create_dir_all(dir)?;
-    // written whole under a temporary name, so a reader never sees a partial entry
-    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-    fs::write(&tmp, canonical_bytes)?;
-    fs::rename(&tmp, &path)?;
+    keep_left_out(&path, &definition.left_out)?;
+    Ok(())
+}
+
+/// Keeps `left_out` beside the definition at `path` (`<name>.ww`), merged with the record already there
+/// ([LeftOutOwned::merge]). `Ok(false)` when there was nothing to write. A record there that can't be read is replaced.
+pub fn keep_left_out(path: &Path, left_out: &LeftOutOwned) -> Result<bool> {
+    let Some(bytes) = left_out_to_write(path, left_out)? else {
+        return Ok(false);
+    };
+    write_whole(&left_out_path(path), &bytes)?;
+    Ok(true)
+}
+
+/// The bytes [keep_left_out] would write, `None` when nothing changes.
+pub fn left_out_to_write(path: &Path, left_out: &LeftOutOwned) -> Result<Option<Vec<u8>>> {
+    if left_out.is_empty() {
+        return Ok(None);
+    }
+    let there = read_entry(&left_out_path(path)).ok().flatten();
+    let merged = match there.as_deref().map(LeftOutOwned::from_bytes) {
+        Some(Ok(there)) => left_out.clone().merge(&there),
+        Some(Err(_)) | None => left_out.clone(),
+    };
+    let bytes = merged.to_bytes()?;
+    Ok((there.as_ref() != Some(&bytes)).then_some(bytes))
+}
+
+/// Writes a file whole under a temporary name and renames it into place, so a reader never sees a partial one.
+fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".tmp{}", std::process::id()));
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, path)?;
     Ok(())
 }
 
@@ -120,9 +161,13 @@ pub fn load(
     let path = file_path(dir, kind, version, name, signature::shape_part(signature));
     match read_entry(&path) {
         Ok(Some(bytes)) => {
-            return decode(kind, name, signature, &bytes)
-                .map(Some)
-                .map_err(|e| anyhow!("{}: {e}", path.display()));
+            let (mut bundle, signatures) = decode_with_signatures(kind, name, &bytes)
+                .map_err(|e| anyhow!("{}: {e}", path.display()))?;
+            if signatures.matches(signature) == Match::No {
+                return Err(anyhow!("{}: {NOT_ITS_SIGNATURE}", path.display()));
+            }
+            restore_left_out(&path, &mut bundle, &signatures)?;
+            return Ok(Some(bundle));
         }
         Ok(None) => {}
         Err(e) => return Err(e),
@@ -145,13 +190,31 @@ pub fn load(
         let Ok(Some(bytes)) = read_entry(&entry.path()) else {
             continue;
         };
-        if let Ok((bundle, signatures)) = decode_with_signatures(kind, name, &bytes)
+        if let Ok((mut bundle, signatures)) = decode_with_signatures(kind, name, &bytes)
             && signatures.matches(signature) != Match::No
         {
+            restore_left_out(&entry.path(), &mut bundle, &signatures)?;
             return Ok(Some(bundle));
         }
     }
     Ok(None)
+}
+
+const NOT_ITS_SIGNATURE: &str = "doesn't match its signature, delete it";
+
+/// Puts back into `bundle`, the definition kept at `path`, what its bytes leave out, when there is a record of it.
+fn restore_left_out(
+    path: &Path,
+    bundle: &mut ApiBundleOwned,
+    signatures: &Signatures,
+) -> Result<()> {
+    let path = left_out_path(path);
+    let Some(bytes) = read_entry(&path)? else {
+        return Ok(());
+    };
+    LeftOutOwned::from_bytes(&bytes)
+        .and_then(|left_out| left_out.restore(bundle, &signatures.shape))
+        .map_err(|e| anyhow!("{}: {e}, delete it", path.display()))
 }
 
 /// The bytes of the entry at `path`, `Ok(None)` when there is none; an entry over [ENTRY_BYTES_MAX] is refused.
@@ -174,17 +237,18 @@ fn read_entry(path: &Path) -> Result<Option<Vec<u8>>> {
 }
 
 /// The canonical bundle of an entry's bytes, checked to be of the definition `reference` names (docs aside) and to
-/// hold the `kind` named `name` as its first trait or type.
+/// hold the `kind` named `name` as its first trait or type. What the bytes leave out is not in it, see
+/// [LeftOutOwned::restore].
 pub fn decode(kind: Kind, name: &str, reference: &[u8], bytes: &[u8]) -> Result<ApiBundleOwned> {
     let (bundle, signatures) = decode_with_signatures(kind, name, bytes)?;
     if signatures.matches(reference) == Match::No {
-        return Err(anyhow!("doesn't match its signature, delete it"));
+        return Err(anyhow!(NOT_ITS_SIGNATURE));
     }
     Ok(bundle)
 }
 
 /// The canonical bundle of an entry's bytes and the [Signatures] computed from them, checked to hold the `kind`
-/// named `name` as its first trait or type.
+/// named `name` as its first trait or type. What the bytes leave out is not in it, see [LeftOutOwned::restore].
 pub fn decode_with_signatures(
     kind: Kind,
     name: &str,
@@ -216,6 +280,7 @@ pub fn decode_with_signatures(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{FutureVersionOwned, TypeLocationOwned, TypeOwned};
 
     #[test]
     fn a_name_that_is_not_a_definition_never_reaches_a_path() {
@@ -229,7 +294,14 @@ mod tests {
         let version = FullVersionOwned::new("dep".into(), ww_version::VersionOwned::new(0, 1, 0));
         let e = load(&dir, Kind::Type, &version, "../x", &[0; 8]).unwrap_err();
         assert!(e.to_string().contains("not a definition name"), "{e}");
-        let e = store(&dir, Kind::Type, &version, "../x", &[]).unwrap_err();
+        let definition = Definition {
+            bytes: vec![],
+            left_out: LeftOutOwned {
+                shape: vec![],
+                items: vec![],
+            },
+        };
+        let e = store(&dir, Kind::Type, &version, "../x", &definition).unwrap_err();
         assert!(e.to_string().contains("not a definition name"), "{e}");
     }
 
@@ -248,5 +320,76 @@ mod tests {
             e.to_string().contains("more than a definition can be"),
             "{e}"
         );
+    }
+
+    /// `struct S { e: E }` with `future_version` recorded for `E`, as canonical bytes and what they leave out.
+    fn definition(future_version: Option<FutureVersionOwned>) -> Definition {
+        let mut bundle = signature::tests::bundle("doc");
+        let TypeLocationOwned::InLine {
+            ty: TypeOwned::Enum(e),
+            ..
+        } = &mut bundle.types[1]
+        else {
+            panic!("not the enum");
+        };
+        e.future_version = future_version;
+        signature::canonical_type(&bundle, 0, &signature::no_resolve).unwrap()
+    }
+
+    fn future_version_of(bundle: &ApiBundleOwned) -> Option<FutureVersionOwned> {
+        bundle.types.iter().find_map(|location| match location {
+            TypeLocationOwned::InLine {
+                ty: TypeOwned::Enum(e),
+                ..
+            } => e.future_version.clone(),
+            _ => None,
+        })
+    }
+
+    /// A stored definition loads with the catch-all its bytes leave out (EVO-111). One stored without the record loads
+    /// as not recorded until the definition is stored again with it; a record of something else is refused by name.
+    #[test]
+    fn a_catch_all_left_out_is_kept_beside_the_entry() {
+        let dir = std::env::temp_dir().join(format!("ww_definition_left_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let catch_all = FutureVersionOwned::Variant {
+            ident: "Unknown".into(),
+            bits: None,
+        };
+        let (without, with) = (definition(None), definition(Some(catch_all.clone())));
+        assert_eq!(without.bytes, with.bytes, "the signature leaves it out");
+        let version = FullVersionOwned::new("c".into(), ww_version::VersionOwned::new(0, 1, 0));
+        let shape = signature::signatures_of(&with.bytes).unwrap().shape;
+        let load = || load(&dir, Kind::Type, &version, "S", &shape);
+        let store = |d: &Definition| store(&dir, Kind::Type, &version, "S", d).unwrap();
+
+        store(&without);
+        let record = left_out_path(&file_path(&dir, Kind::Type, &version, "S", &shape));
+        assert!(!record.exists(), "nothing recorded, no file");
+        assert_eq!(future_version_of(&load().unwrap().unwrap()), None);
+        store(&with);
+        assert_eq!(
+            future_version_of(&load().unwrap().unwrap()),
+            Some(catch_all)
+        );
+        store(&without);
+        assert!(record.exists(), "a source without it takes nothing away");
+        // the same bytes from a source without a catch-all: what holds for both
+        store(&definition(Some(FutureVersionOwned::Off)));
+        assert_eq!(
+            future_version_of(&load().unwrap().unwrap()),
+            Some(FutureVersionOwned::Off)
+        );
+
+        let mut foreign = with.left_out.clone();
+        foreign.shape = vec![0; 8];
+        for bytes in [vec![], foreign.to_bytes().unwrap()] {
+            fs::write(&record, bytes).unwrap();
+            let e = load().unwrap_err().to_string();
+            assert!(e.contains("leftout"), "{e}");
+        }
+        store(&with);
+        assert!(load().is_ok(), "an unreadable record is replaced");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

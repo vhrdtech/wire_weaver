@@ -3037,11 +3037,14 @@ pub(crate) mod tests {
             const { RefCell::new(vec![]) };
     }
 
-    /// Makes the canonical `bytes` of a definition known to the checker on this thread as a superseded one of an
+    /// Makes a kept `definition` known to the checker on this thread as a superseded one of an
     /// embedded snapshot (EVO-68).
-    pub(crate) fn add_superseded(kind: Kind, name: &str, bytes: &[u8]) {
-        let (bundle, signatures) =
-            ww_self::definition_cache::decode_with_signatures(kind, name, bytes).unwrap();
+    pub(crate) fn add_superseded(kind: Kind, name: &str, definition: &signature::Definition) {
+        let (mut bundle, signatures) =
+            ww_self::definition_cache::decode_with_signatures(kind, name, &definition.bytes)
+                .unwrap();
+        let left_out = &definition.left_out;
+        left_out.restore(&mut bundle, &signatures.shape).unwrap();
         let key = (
             kind,
             bundle.crate_version(0).unwrap().clone(),

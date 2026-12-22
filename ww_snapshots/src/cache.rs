@@ -6,6 +6,7 @@
 //!   snapshots/<crate>_<x>_<y>_<z>.sws        whole-crate snapshots in binary form ([file::render_binary]); a `.ron`
 //!                                            an older build wrote is read and rewritten as one
 //!   snapshots/superseded/<...>.ww            kept definitions, named as in a crate's api_snapshots/superseded/
+//!   (both)/<...>.leftout                     beside a `.ww`: what its bytes leave out (ww_self::left_out, EVO-111)
 //!   snapshots/bundles/<crate>_<x>_<y>_<z>.<hash>.swb   device bundles by API hash ([crate::bundles]): codegen,
 //!                                            downloads from devices, and what a source after the cache had
 //!   snapshots/missing/<crate>_<x>_<y>_<z>    a fetch found nothing; its time says when to try again
@@ -28,6 +29,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
+use ww_self::definition_cache::{self, Kind, left_out_path};
+use ww_self::left_out::LeftOutOwned;
 use ww_version::FullVersionOwned;
 
 /// `snapshots/` under the cache root.
@@ -109,7 +112,7 @@ pub(crate) fn add_snapshot(cache: &Dir, snapshot: &Snapshot) -> Result<bool> {
 pub struct Stored {
     /// Snapshots written (not those already there).
     pub snapshots: Vec<FullVersionOwned>,
-    /// Superseded definitions written.
+    /// Superseded definitions written, or whose record of what they leave out was.
     pub superseded: usize,
     /// Device bundles written.
     pub bundles: usize,
@@ -157,18 +160,14 @@ fn copy_crate(
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        if same_bytes(&path, &superseded_into.join(name)) {
+        let there = superseded_into.join(name);
+        let (record, record_there) = (left_out_path(&path), left_out_path(&there));
+        if same_bytes(&path, &there) && (!record.exists() || same_bytes(&record, &record_there)) {
             continue;
         }
-        let (name, bytes) = match checked_superseded(&path) {
-            Ok(checked) => checked,
-            Err(e) => {
-                stored.refused.push((path, format!("{e:#}")));
-                continue;
-            }
-        };
-        if store_file(&superseded_into, &name, &bytes)? {
-            stored.superseded += 1;
+        match SupersededFile::read(&path) {
+            Ok(file) => stored.superseded += usize::from(file.store(&superseded_into)?),
+            Err(e) => stored.refused.push((path, format!("{e:#}"))),
         }
     }
     let bundles_into = into.bundles_dir();
@@ -203,52 +202,97 @@ fn same_bytes(a: &Path, b: &Path) -> bool {
         && fs::read(a).ok() == fs::read(b).ok()
 }
 
-/// A superseded definition file, checked ([check_superseded]): the file name to store it under and its bytes.
-fn checked_superseded(path: &Path) -> Result<(String, Vec<u8>)> {
+/// A superseded definition (EVO-68), checked.
+#[derive(Debug)]
+pub(crate) struct SupersededFile {
+    /// The file name computed from what was checked, so a name from outside never forms a path.
+    pub name: String,
+    /// The canonical bytes.
+    pub bytes: Vec<u8>,
+    /// The bytes of the record beside it and what they say (EVO-111), `None` when there is none.
+    pub left_out: Option<(Vec<u8>, LeftOutOwned)>,
+}
+
+impl SupersededFile {
+    /// The definition at `path` with the record beside it, checked ([Self::check]).
+    pub(crate) fn read(path: &Path) -> Result<Self> {
+        let record = left_out_path(path);
+        let left_out = match record.exists() {
+            true => Some(read_bounded(&record)?),
+            false => None,
+        };
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .context("file name")?;
+        Self::check(name, read_bounded(path)?, left_out).with_context(|| path.display().to_string())
+    }
+
+    /// Checks a definition by its file name and bytes: the bytes decode to the kind, crate version and definition the
+    /// name says, and the name carries one of the signatures computed from the bytes (shape, or with docs; never
+    /// trusted from the name alone). `left_out`, the bytes of the record beside it, must be of this definition.
+    pub(crate) fn check(name: &str, bytes: Vec<u8>, left_out: Option<Vec<u8>>) -> Result<Self> {
+        if bytes.len() as u64 > crate::limits::SUPERSEDED_FILE_BYTES_MAX {
+            bail!("{name}: {} bytes, refused", bytes.len());
+        }
+        let kind = if name.contains("-trait-") {
+            Kind::Trait
+        } else {
+            Kind::Type
+        };
+        let stem = name.strip_suffix(".ww").context("not a .ww file")?;
+        let (rest, signature) = stem.rsplit_once('-').context("no signature in the name")?;
+        let (version, def_name) = rest
+            .split_once(&format!("-{}-", kind.name()))
+            .context("no kind in the name")?;
+        let version = file::parse_file_name(&format!("{version}.ron"))
+            .context("no crate and version in the name")?;
+        let def_name = def_name.replace('.', "::");
+        let (mut bundle, signatures) =
+            definition_cache::decode_with_signatures(kind, &def_name, &bytes)?;
+        let hex = |s: &[u8]| s.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let kept = [&signatures.shape, &signatures.with_docs]
+            .into_iter()
+            .find(|s| hex(s) == signature)
+            .context("the bytes have neither signature the name says")?;
+        let name = definition_cache::file_name(kind, &version, &def_name, kept);
+        let left_out = match left_out {
+            Some(bytes) => {
+                let left_out = LeftOutOwned::from_bytes(&bytes)?;
+                left_out.restore(&mut bundle, &signatures.shape)?;
+                Some((bytes, left_out))
+            }
+            None => None,
+        };
+        Ok(SupersededFile {
+            name,
+            bytes,
+            left_out,
+        })
+    }
+
+    /// Stores it in `dir`, its record merged with the one there. `Ok(false)` when nothing was written.
+    pub(crate) fn store(&self, dir: &Path) -> Result<bool> {
+        let written = store_file(dir, &self.name, &self.bytes)?;
+        let recorded = match &self.left_out {
+            Some((_, left_out)) => {
+                definition_cache::keep_left_out(&dir.join(&self.name), left_out)?
+            }
+            None => false,
+        };
+        Ok(written || recorded)
+    }
+}
+
+/// The bytes of the file at `path`, refused past the limit of a superseded definition.
+fn read_bounded(path: &Path) -> Result<Vec<u8>> {
     let len = fs::metadata(path)
         .with_context(|| path.display().to_string())?
         .len();
     if len > crate::limits::SUPERSEDED_FILE_BYTES_MAX {
         bail!("{}: {len} bytes, refused", path.display());
     }
-    let bytes = fs::read(path).with_context(|| path.display().to_string())?;
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .context("file name")?;
-    let name = check_superseded(name, &bytes).with_context(|| path.display().to_string())?;
-    Ok((name, bytes))
-}
-
-/// Checks a superseded definition (EVO-68) by its file name and bytes: the bytes decode to the kind, crate version
-/// and definition the name says, and the name carries one of the signatures computed from the bytes (shape, or with
-/// docs; never trusted from the name alone). Returns the file name computed from what was checked, so a name from
-/// outside never forms a path.
-pub(crate) fn check_superseded(name: &str, bytes: &[u8]) -> Result<String> {
-    use ww_self::definition_cache::{self, Kind};
-    if bytes.len() as u64 > crate::limits::SUPERSEDED_FILE_BYTES_MAX {
-        bail!("{name}: {} bytes, refused", bytes.len());
-    }
-    let kind = if name.contains("-trait-") {
-        Kind::Trait
-    } else {
-        Kind::Type
-    };
-    let stem = name.strip_suffix(".ww").context("not a .ww file")?;
-    let (rest, signature) = stem.rsplit_once('-').context("no signature in the name")?;
-    let (version, def_name) = rest
-        .split_once(&format!("-{}-", kind.name()))
-        .context("no kind in the name")?;
-    let version = file::parse_file_name(&format!("{version}.ron"))
-        .context("no crate and version in the name")?;
-    let def_name = def_name.replace('.', "::");
-    let (_, signatures) = definition_cache::decode_with_signatures(kind, &def_name, bytes)?;
-    let hex = |s: &[u8]| s.iter().map(|b| format!("{b:02x}")).collect::<String>();
-    let kept = [&signatures.shape, &signatures.with_docs]
-        .into_iter()
-        .find(|s| hex(s) == signature)
-        .context("the bytes have neither signature the name says")?;
-    Ok(definition_cache::file_name(kind, &version, &def_name, kept))
+    fs::read(path).with_context(|| path.display().to_string())
 }
 
 /// Remembers that a fetch of `version` found nothing, so it isn't tried again before [crate::limits::FETCH_RETRY_AFTER].
@@ -373,6 +417,47 @@ mod tests {
         let again = store_crate(&into, &from).unwrap();
         assert!(again.snapshots.is_empty(), "{again:?}");
         fs::remove_dir_all(into.path()).unwrap();
+    }
+
+    /// A definition `ww_timebase` keeps, with the record of what its bytes leave out (EVO-111).
+    fn kept_definition() -> PathBuf {
+        Dir::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../ww_timebase/api_snapshots"))
+            .superseded_files()
+            .unwrap()
+            .into_iter()
+            .find(|path| left_out_path(path).exists())
+            .expect("a definition with a record")
+    }
+
+    /// The record beside a superseded definition is copied with it, also to a cache that has the definition from
+    /// before records (EVO-111). A record of another definition is refused with the definition.
+    #[test]
+    fn a_superseded_definition_is_copied_with_its_record() {
+        let root = std::env::temp_dir().join(format!("ww_cache_left_out_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (from, into) = (Dir::new(root.join("from")), Dir::new(root.join("into")));
+        let kept = kept_definition();
+        let name = kept.file_name().unwrap();
+        let source = from.superseded_dir().join(name);
+        let copied = into.superseded_dir().join(name);
+        fs::create_dir_all(from.superseded_dir()).unwrap();
+        fs::copy(&kept, &source).unwrap();
+        assert_eq!(store_crate(&into, &from).unwrap().superseded, 1);
+        assert!(copied.exists() && !left_out_path(&copied).exists());
+
+        fs::copy(left_out_path(&kept), left_out_path(&source)).unwrap();
+        assert_eq!(store_crate(&into, &from).unwrap().superseded, 1);
+        assert!(same_bytes(&left_out_path(&kept), &left_out_path(&copied)));
+        assert_eq!(store_crate(&into, &from).unwrap().superseded, 0);
+
+        let mut foreign =
+            LeftOutOwned::from_bytes(&fs::read(left_out_path(&kept)).unwrap()).unwrap();
+        foreign.shape = vec![0; 8];
+        fs::write(left_out_path(&source), foreign.to_bytes().unwrap()).unwrap();
+        let stored = store_crate(&into, &from).unwrap();
+        assert_eq!((stored.superseded, stored.refused.len()), (0, 1));
+        assert!(same_bytes(&left_out_path(&kept), &left_out_path(&copied)));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

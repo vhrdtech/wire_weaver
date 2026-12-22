@@ -2019,6 +2019,17 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 🧪 **EVO-110 `DeviceInfo::rx_frames`** — A field appended to `ww_link::DeviceInfo` for TR-37, wire line `w1.3`: a
   `u8`, 0 where a device doesn't send it, so older hosts and devices keep working. Conformance case
   `device_info.rx_frames`. Open: the first check, and the case's golden bytes.
+- ✅ **EVO-111 Catch-all of a kept definition** · `v0.5.x` — A kept definition (EVO-68, EVO-67) is the bytes its
+  signature hashes, which leave out an enum's `future_version` and a marker's definition (INT-13). They are kept beside
+  it in `<name>.leftout` (`ww_self::left_out`) and put back on load, so a variant added to a dependency's enum with a
+  catch-all is compatible. A companion file, not `index.toml`: the definition cache, fetched archives and embedded sets
+  have no index. Without a record it still reads as not recorded. `ww api save`, `ww api keep-superseded` and codegen
+  write it. The kept definitions of this repository have theirs from git history, but for two of `ww_timebase::Clock`
+  whose old snapshots can't be read whole any more. Tests `wire_weaver_evolution`
+  `variant_added_to_a_kept_enum_with_a_catch_all_is_compatible`, `.._without_a_catch_all_breaks`,
+  `.._without_a_record_is_not_guessed`, `a_kept_definition_gets_its_missing_record`; `ww_self`
+  `a_catch_all_left_out_is_kept_beside_the_entry`; `ww_snapshots` `a_superseded_definition_is_copied_with_its_record`,
+  `a_fetched_definition_has_its_record`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

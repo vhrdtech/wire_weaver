@@ -203,7 +203,8 @@ pub enum ApiCommand {
     ///
     /// A refresh in place keeps them by itself (EVO-68); this is for one that happened before, with the old snapshot
     /// taken from git history: frozen snapshots and devices that name those definitions by signature are understood
-    /// again, and the checker compares the two definitions (EVO-69).
+    /// again, and the checker compares the two definitions (EVO-69). A definition kept already gets the record of its
+    /// catch-alls and markers when it has none (EVO-111).
     KeepSuperseded {
         /// The earlier snapshot (`git show REV:path/to/crate_0_1_0.ron > old.ron`)
         #[arg(value_hint = ValueHint::FilePath)]

@@ -898,7 +898,7 @@ impl Resolver {
             if origin.as_ref() == Some(&candidate) {
                 continue;
             }
-            if let Some((found, bytes)) =
+            if let Some((found, definition)) =
                 self.definition_in(&bundle, kind, version, name, reference)
             {
                 debug!(
@@ -907,7 +907,7 @@ impl Resolver {
                 );
                 if let Some(definitions) = &self.definitions
                     && let Err(e) =
-                        definition_cache::store(definitions, kind, version, name, &bytes)
+                        definition_cache::store(definitions, kind, version, name, &definition)
                 {
                     warn!("{}: {e:#}", definitions.display());
                 }
@@ -1001,7 +1001,7 @@ impl Resolver {
         None
     }
 
-    /// The canonical bundle of the `kind` named `name` in `bundle` and its bytes, when its signature matches
+    /// The canonical bundle of the `kind` named `name` in `bundle` and the definition to keep, when its signature matches
     /// `reference`.
     fn definition_in(
         &self,
@@ -1010,20 +1010,23 @@ impl Resolver {
         version: &FullVersionOwned,
         name: &str,
         reference: &[u8],
-    ) -> Option<(ApiBundleOwned, Vec<u8>)> {
+    ) -> Option<(ApiBundleOwned, signature::Definition)> {
         let resolve = &|v: &FullVersionOwned| self.snapshot(v);
-        let bytes = match kind {
+        let definition = match kind {
             Kind::Type => {
                 let idx = inline::find_type(bundle, version, name)?;
-                signature::canonical_type_bytes(bundle, idx, resolve)
+                signature::canonical_type(bundle, idx, resolve)
             }
             Kind::Trait => {
                 let idx = inline::find_trait(bundle, version, name)?;
-                signature::canonical_trait_bytes(bundle, idx, resolve)
+                signature::canonical_trait(bundle, idx, resolve)
             }
         };
-        match bytes.and_then(|bytes| {
-            definition_cache::decode(kind, name, reference, &bytes).map(|found| (found, bytes))
+        match definition.and_then(|definition| {
+            let mut found = definition_cache::decode(kind, name, reference, &definition.bytes)?;
+            let left_out = &definition.left_out;
+            left_out.restore(&mut found, &left_out.shape)?;
+            Ok((found, definition))
         }) {
             Ok(found) => Some(found),
             Err(e) => {
@@ -1682,10 +1685,15 @@ mod tests {
                 .is_some()
         };
         assert!(!found());
-        let bytes =
-            signature::canonical_type_bytes(&superseded, 0, &signature::no_resolve).unwrap();
-        definition_cache::store(&dir.superseded_dir(), Kind::Type, &version, "Dep", &bytes)
-            .unwrap();
+        let definition = signature::canonical_type(&superseded, 0, &signature::no_resolve).unwrap();
+        definition_cache::store(
+            &dir.superseded_dir(),
+            Kind::Type,
+            &version,
+            "Dep",
+            &definition,
+        )
+        .unwrap();
         assert!(found(), "found once the superseded definition is saved");
         fs::remove_dir_all(&root).unwrap();
     }

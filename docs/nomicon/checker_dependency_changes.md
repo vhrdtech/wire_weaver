@@ -30,6 +30,23 @@ ww_indication/api_snapshots/superseded/ww_indication_0_1_0-trait-Indication-e1b1
 - Files stay in the crate's `api_snapshots/superseded/`, next to its snapshots, and travel with them: `ww` embeds them, the cache keeps them, a fetch takes them.
 - Commit the files with the refreshed snapshots.
 
+### What the bytes leave out (EVO-111)
+
+The bytes of a kept definition are the bytes its signature hashes, and a signature leaves out what doesn't change the encoding. One such field is the enum's catch-all, the variant an old reader uses for a variant it doesn't know. Another is what a unit or scale marker stands for. The checker needs both: a variant added to an enum is compatible only when the old version has a catch-all.
+
+So `ww api save` writes a second file beside the definition, with the same name and the extension `.leftout`:
+
+```text
+ww_timebase_0_1_0-type-SyncStatus-508b2aab6a957d1e.ww
+ww_timebase_0_1_0-type-SyncStatus-508b2aab6a957d1e.leftout
+```
+
+Every reader of the definition puts these fields back when it loads the `.ww` file. The signature and the name of the `.ww` file stay as they are. The record names the shape signature of its definition, so a record of another definition is refused.
+
+- A definition without the file, or an enum the file doesn't name, reads as "not recorded". The checker then reports a new variant as a break and says that the catch-all isn't recorded. It never assumes one.
+- Two sources can share a signature and differ only in the catch-all, because the signature leaves it out. The record then keeps the weaker one, which holds for both: none, or the one that takes fewer bits.
+- The [definition cache](model_cache.md), the snapshot cache, a fetched crate, and the snapshots embedded in `ww` keep the file with its definition.
+
 ### Who reads them
 
 The checker finds a definition by its signature there (`ww_snapshots::Resolver::superseded`) when the [[snapshot]] of its crate version has another one. The checker then compares a trait changed in place [[resource]] by resource, and a type field by field, as above. A [[client]] putting a device's definitions back finds them the same way.
@@ -47,5 +64,7 @@ $ git show <earlier-commit>:ww_indication/api_snapshots/ww_indication_0_1_0.ron 
 $ ww api keep-superseded old.ron --current ww_indication/api_snapshots/ww_indication_0_1_0.ron \
     --into ww_indication/api_snapshots/superseded
 ```
+
+The same command adds a missing `.leftout` file to a definition that is kept already.
 
 The earlier snapshot must parse with today's model, and the tool needs the definitions of other crates it refers to, as `ww api save` does.

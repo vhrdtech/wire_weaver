@@ -20,6 +20,7 @@
 //! on where the definition was in the original bundle, or on what else was in it.
 
 use crate::definition_cache::Kind;
+use crate::left_out::{LeftOutItemOwned, LeftOutOwned};
 use crate::visit_mut::{self, VisitMut};
 use crate::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
@@ -57,7 +58,8 @@ struct CanonicalBundle<'i> {
 }
 
 /// Fields of the model a [Canonical] bundle clears, so they don't count in signatures: host-derived ones, the
-/// registry id, and what a marker means (INT-13). `(owner, field)` with the owner's serde name (`ItemEnumOwned`).
+/// registry id, an enum's catch-all and what a marker means (INT-13); [crate::left_out] keeps the last two beside a
+/// kept definition. `(owner, field)` with the owner's serde name (`ItemEnumOwned`).
 const LEFT_OUT: &[(&str, &str)] = &[
     ("ApiLevelOwned", "compact_id"),
     ("ItemStructOwned", "instance_of"),
@@ -181,7 +183,7 @@ pub fn no_resolve<'a>(_: &FullVersionOwned) -> Option<&'a ApiBundleOwned> {
 
 /// Finds the canonical bundle of the trait or type a reference names, by its signature: a definition that an in-place
 /// refresh of its crate's snapshot replaced (EVO-68). The definition is `traits[0]` or `types[0]`, everything it refers
-/// to in-line, as [canonical_type_bytes] gives it. Arguments: the kind, the crate version, the name and the reference.
+/// to in-line, as [canonical_type] gives it. Arguments: the kind, the crate version, the name and the reference.
 pub type ByReference<'a, 'r> =
     &'r dyn Fn(Kind, &FullVersionOwned, &str, &[u8]) -> Option<&'a ApiBundleOwned>;
 
@@ -239,33 +241,42 @@ pub fn type_signatures_by_reference<'a>(
     canonical.signatures()
 }
 
-/// Serialized canonical bundle of `bundle.traits[trait_idx]`, with docs, the bytes its signature with docs is the
-/// hash of: the trait is `traits[0]`, everything it refers to is in-line. See [crate::definition_cache].
-pub fn canonical_trait_bytes<'a>(
+/// A definition to keep by its signature: its canonical bytes, and what they leave out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Definition {
+    /// The serialized canonical bundle with docs, the bytes the signature with docs is the hash of.
+    pub bytes: Vec<u8>,
+    /// The fields the bytes leave out although comparing definitions needs them (EVO-111), kept beside the bytes.
+    pub left_out: LeftOutOwned,
+}
+
+/// `bundle.traits[trait_idx]` as a stand-alone definition: the trait is `traits[0]` of the canonical bundle, everything
+/// it refers to is in-line. See [crate::definition_cache].
+pub fn canonical_trait<'a>(
     bundle: &'a ApiBundleOwned,
     trait_idx: u32,
     resolve: Resolve<'a, '_>,
-) -> Result<Vec<u8>> {
+) -> Result<Definition> {
     let mut canonical = Canonical::new(bundle, resolve);
     canonical.trait_idx(trait_idx)?;
-    canonical.bytes()
+    canonical.definition()
 }
 
-/// Serialized canonical bundle of `bundle.types[type_idx]`, with docs, the bytes its signature with docs is the
-/// hash of: the type is `types[0]`, everything it refers to is in-line. See [crate::definition_cache].
-pub fn canonical_type_bytes<'a>(
+/// `bundle.types[type_idx]` as a stand-alone definition: the type is `types[0]` of the canonical bundle, everything it
+/// refers to is in-line. See [crate::definition_cache].
+pub fn canonical_type<'a>(
     bundle: &'a ApiBundleOwned,
     type_idx: u32,
     resolve: Resolve<'a, '_>,
-) -> Result<Vec<u8>> {
+) -> Result<Definition> {
     let mut canonical = Canonical::new(bundle, resolve);
     canonical.type_idx(type_idx)?;
-    canonical.bytes()
+    canonical.definition()
 }
 
-/// Signatures of a definition from its [canonical bytes](canonical_type_bytes): the signature with docs hashes the
-/// bytes as they are (also those an older `ww_self` wrote), the shape signature the same bundle read back with its
-/// docs left out.
+/// Signatures of a definition from its [canonical bytes](canonical_type): the signature with docs hashes the bytes
+/// as they are (also those an older `ww_self` wrote), the shape signature the same bundle read back with its docs left
+/// out.
 pub fn signatures_of(canonical_bytes: &[u8]) -> Result<Signatures> {
     let mut bundle = CanonicalBundleOwned::from_ww_bytes_owned(canonical_bytes)
         .map_err(|e| anyhow!("reading a canonical bundle: {e:?}"))?;
@@ -326,6 +337,8 @@ struct Canonical<'a, 'r> {
     out_traits: Vec<Option<ApiLevelLocationOwned>>,
     out_crates: Vec<FullVersionOwned>,
     pending: VecDeque<Pending<'a>>,
+    /// What the definitions had of the fields left out, by their new index.
+    left_out: Vec<LeftOutItemOwned>,
     error: Option<anyhow::Error>,
 }
 
@@ -352,6 +365,7 @@ impl<'a, 'r> Canonical<'a, 'r> {
             out_traits: vec![],
             out_crates: vec![],
             pending: VecDeque::new(),
+            left_out: vec![],
             error: None,
         }
     }
@@ -508,14 +522,23 @@ impl<'a, 'r> Canonical<'a, 'r> {
         Ok((other, found.ok_or_else(not_found)? as u32))
     }
 
-    /// Remaps pending definitions (which can add more) and serializes the resulting bundle.
-    fn bytes(self) -> Result<Vec<u8>> {
-        serialize(&self.bundle()?)
+    /// Remaps pending definitions (which can add more), serializes the resulting bundle and collects what it leaves out.
+    fn definition(mut self) -> Result<Definition> {
+        let mut bundle = self.bundle()?;
+        let bytes = serialize(&bundle)?;
+        bundle.drop_docs();
+        let shape = hash(&serialize(&bundle)?);
+        // in the order of the indices: pending definitions are first in, first out
+        let items = self.left_out;
+        Ok(Definition {
+            bytes,
+            left_out: LeftOutOwned { shape, items },
+        })
     }
 
-    /// [signatures_of] the [Self::bytes], without reading them back: the bundle is serialized again with its docs
+    /// [signatures_of] the canonical bytes, without reading them back: the bundle is serialized again with its docs
     /// left out.
-    fn signatures(self) -> Result<Signatures> {
+    fn signatures(mut self) -> Result<Signatures> {
         let mut bundle = self.bundle()?;
         let with_docs = hash(&serialize(&bundle)?);
         bundle.drop_docs();
@@ -526,11 +549,14 @@ impl<'a, 'r> Canonical<'a, 'r> {
     }
 
     /// Remaps pending definitions (which can add more) into the canonical bundle.
-    fn bundle(mut self) -> Result<CanonicalBundleOwned> {
+    fn bundle(&mut self) -> Result<CanonicalBundleOwned> {
         while let Some(pending) = self.pending.pop_front() {
             match pending {
                 Pending::Type(new, src, mut location) => {
                     self.src = src;
+                    if let TypeLocationOwned::InLine { ty, .. } = &location {
+                        self.left_out.extend(LeftOutItemOwned::of(new, ty));
+                    }
                     self.visit_type_location(&mut location);
                     self.out_types[new as usize] = Some(location);
                 }
@@ -557,9 +583,15 @@ impl<'a, 'r> Canonical<'a, 'r> {
                 meta: None,
                 items: vec![],
             },
-            types: self.out_types.into_iter().map(Option::unwrap).collect(),
-            traits: self.out_traits.into_iter().map(Option::unwrap).collect(),
-            ext_crates: self.out_crates,
+            types: std::mem::take(&mut self.out_types)
+                .into_iter()
+                .map(Option::unwrap)
+                .collect(),
+            traits: std::mem::take(&mut self.out_traits)
+                .into_iter()
+                .map(Option::unwrap)
+                .collect(),
+            ext_crates: std::mem::take(&mut self.out_crates),
             root_omitted: None,
             wire: None,
         };
@@ -651,14 +683,14 @@ impl VisitMut for Canonical<'_, '_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{FieldOwned, FieldsOwned, Repr, VariantOwned};
     use shrink_wrap::ElementSize;
     use ww_version::VersionOwned;
 
     /// `struct S { e: E }` and `enum E { V }` of a crate `c`, with `docs` on every definition and member.
-    fn bundle(docs: &str) -> ApiBundleOwned {
+    pub(crate) fn bundle(docs: &str) -> ApiBundleOwned {
         let docs = || vec![docs.to_string()];
         let s = TypeOwned::Struct(ItemStructOwned {
             instance_of: None,
@@ -777,7 +809,7 @@ mod tests {
     #[test]
     fn with_docs_is_the_hash_of_the_canonical_bytes() {
         let b = bundle("docs");
-        let bytes = canonical_type_bytes(&b, 0, &no_resolve).unwrap();
+        let bytes = canonical_type(&b, 0, &no_resolve).unwrap().bytes;
         assert_eq!(signatures(&b).with_docs, hash(&bytes));
         assert_eq!(signatures_of(&bytes).unwrap(), signatures(&b));
     }

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A host sends the same bytes, such as a firmware image, to many CAN nodes at once (CBUS-7). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
 - A host asks a role or a group of a CAN bus at once and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.
 - `ww bus ls`, `watch`, `call` and `assign` work on the nodes of a CAN bus (CBUS-4). See `wire_weaver_cli`.

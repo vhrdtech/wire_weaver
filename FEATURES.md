@@ -1779,8 +1779,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
   recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
-- 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
-  collected and parts resent to the nodes that missed them.
+- 🧪 **CBUS-7 Multicast bulk transfer** — A host sends the same bytes, such as a firmware image, once to a group or to
+  all nodes, within a share of the bus. The nodes report what they miss, only that goes again, and each node ends with a
+  verdict. A late or slow node has its turn after the others; a transfer can be aborted, or goes on where it stopped.
+  `ww_chorus::bulk` has the messages and `BulkReceiver` (a bitmap of 16 bytes, no I/O), `ww_device` `with_bulk` on both
+  servers, `wire_weaver_client` `can::bulk::BulkTransfer`. Docs `docs/api/bulk.md`, tests `tests/chorus` (`bulk`),
+  conformance cases `chorus.bulk.*`. Left out: a node as the sender, a late node that takes chunks from the middle, fewer
+  reports from large groups. Missing: a first run of the checks, a test on boards, the flash cost.
 - ✅ **CBUS-8 Chorus decoder** — `ww bus decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
   role, item, group and values, by the bus API's `ww_self`. Replies are named by their requests; lost, broken and foreign
   frames show in their place. `ww_chorus_decode` is the library, its `CaptureSource` takes other sources. Not there: the

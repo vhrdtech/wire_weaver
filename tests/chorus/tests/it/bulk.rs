@@ -13,7 +13,8 @@ use tokio::task::{JoinHandle, LocalSet};
 use tokio::time::timeout;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::can::bulk::{
-    BulkConfig, BulkData, BulkProgress, BulkTransfer, CHUNK_CLASSIC, CHUNK_FD, NodeStatus,
+    BulkConfig, BulkData, BulkProgress, BulkSendError, BulkTransfer, CHUNK_CLASSIC, CHUNK_FD,
+    NodeStatus,
 };
 use wire_weaver_client::can::bus_client::BusTarget;
 use wire_weaver_client::can::{
@@ -61,6 +62,25 @@ fn data(bytes: Arc<[u8]>) -> BulkData {
         data: bytes,
     }
 }
+
+// --8<-- [start:host]
+/// Gives the image to every node with the trait, and returns the ones that don't have it now.
+async fn update(
+    bus: &CanBus,
+    image: Arc<[u8]>,
+    config: BulkConfig,
+) -> Result<BTreeMap<NodeId, NodeStatus>, BulkSendError> {
+    let data = BulkData {
+        trait_gid: IMAGE,
+        about: b"v2".to_vec(),
+        data: image,
+    };
+    let mut transfer = BulkTransfer::new(bus, BusTarget::All, data, config)?;
+    let mut nodes = transfer.run().await?.nodes;
+    nodes.retain(|_, status| *status != NodeStatus::Done);
+    Ok(nodes)
+}
+// --8<-- [end:host]
 
 /// The flash of a board, for the test to look at.
 struct Flash {
@@ -645,10 +665,10 @@ async fn a_board_of_another_kind_refuses() {
         let mut other = Flash::new(&fleet.bus);
         other.takes = JOINT;
         fleet.plug(2, other);
-        let mut transfer = fleet.transfer(BusTarget::All, fleet.config());
-        let progress = transfer.run().await.unwrap();
+        let config = fleet.config();
+        let left = update(&fleet.can, image(), config).await.unwrap();
         let refused = NodeStatus::Failed(BulkError::NotForThisNode);
-        assert_verdicts(&progress, &[(1, NodeStatus::Done), (2, refused)]);
+        assert_eq!(left, BTreeMap::from([(node(2), refused)]));
         fleet.assert_has_image(1);
         assert_eq!(fleet.flash(2).chunks, 0);
     })

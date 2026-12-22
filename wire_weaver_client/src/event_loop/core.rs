@@ -865,10 +865,11 @@ mod tests {
         }
     }
 
-    /// Request bytes as serialized by the client: seq placeholder followed by `rest`.
-    /// Request bytes with a seq placeholder, `rest` from the priority bits on (`[1]`: priority 0).
+    /// Request bytes as serialized by the client: the padded seq placeholder, then `rest` from the priority bits on
+    /// (`[1]`: priority 0).
     fn request(rest: &[u8]) -> Vec<u8> {
         let mut bytes = vec![0; wire_weaver::shrink_wrap::UVlq32Backfill::LEN];
+        ww_client_server::Request::set_seq(&mut bytes, 0).unwrap();
         bytes.extend_from_slice(rest);
         bytes
     }

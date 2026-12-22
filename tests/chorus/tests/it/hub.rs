@@ -167,7 +167,7 @@ impl Lab {
     /// The bus as the hub lists it, `None` when the hub doesn't have it.
     async fn listed(&self) -> Option<BusEntryOwned> {
         let path = self.path();
-        let hub = HubClient::config(|c| c.in_process_path(path.clone()));
+        let hub = HubClient::config(|_| ClientConfig::new().in_process_path(path.clone()));
         let hub = hub.connect().await.unwrap();
         let buses = hub.buses().list().call().await.unwrap();
         buses.into_iter().find(|bus| bus.name == self.can.name())

@@ -105,8 +105,8 @@ fn kinds_tell_requests_replies_and_publications_apart() {
 
 #[test]
 fn a_newer_kind_reads_as_unknown() {
-    let message = ChorusMessage::from_ww_bytes(&[0xc5, 0x00]).unwrap();
-    assert!(matches!(message, ChorusMessage::Unknown(12)), "{message:?}");
+    let message = ChorusMessage::from_ww_bytes(&[0xd5, 0x00]).unwrap();
+    assert!(matches!(message, ChorusMessage::Unknown(13)), "{message:?}");
     assert_eq!(message.seq(), None);
 }
 

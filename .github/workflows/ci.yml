@@ -7,7 +7,7 @@ name: CI
 
 on:
   push:
-    branches: [master, next, s/22dec2026-ci-wire]
+    branches: [master, next]
   pull_request:
   merge_group:
   workflow_dispatch:

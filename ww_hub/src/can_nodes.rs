@@ -1,5 +1,5 @@
 //! What the hub tells about the CAN nodes it opens (`can:<bus>:<node>`): product and API from the link, serial from
-//! the node's info, read from that node alone once it is open, or the unique id of a key that has it.
+//! the node's info, read from that node alone once it is open. Until then a key's unique id stands for the serial.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,7 +23,7 @@ const INFO_WAIT: Duration = Duration::from_secs(5);
 pub(crate) struct CanNode {
     /// The API's short name (API-81), else its crate's name.
     pub(crate) product: String,
-    /// The node's unique id in hex, once it answered.
+    /// The node's serial, or its unique id in hex when it has none, once it answered.
     pub(crate) serial: String,
     /// `crate@version`.
     pub(crate) api: String,
@@ -48,7 +48,7 @@ impl CanNode {
     }
 }
 
-/// Records what the link of the node `key` told, and reads its unique id from it in the background: no-op for a key
+/// Records what the link of the node `key` told, and reads its serial from it in the background: no-op for a key
 /// that isn't a CAN node's.
 pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
     let Some(CanKey { bus, board }) = CanKey::parse(key) else {
@@ -76,18 +76,25 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
         short_name,
     };
     hub.state.locked().can_nodes.insert(key.to_string(), facts);
-    let Board::Node(node) = board else {
-        return;
-    };
     let Some(bus) = CanBus::find(&bus) else {
         return;
     };
     let (hub, key) = (hub.clone(), key.to_string());
     tokio::spawn(async move {
+        let at = crate::bus::opened_as(&hub, &key).await;
+        let Some(Board::Node(node)) = at.and_then(|at| CanKey::parse(&at)).map(|at| at.board)
+        else {
+            debug!("ww hub: {key} is on no node id now");
+            return;
+        };
         let Some(info) = node_info(&bus, NodeId(UNib32(u32::from(node))), INFO_WAIT).await else {
             debug!("ww hub: {key} told no node info");
             return;
         };
+        // another board may have the node id by now
+        if matches!(board, Board::Unique(id) if id != info.unique_id) {
+            return;
+        }
         if let Some(facts) = hub.state.locked().can_nodes.get_mut(&key) {
             facts.serial = info.serial_text();
         }

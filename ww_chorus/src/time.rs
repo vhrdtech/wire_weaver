@@ -5,18 +5,25 @@
 //! started on the wire, as the master's controller measured it. A node measures the same moment with its own
 //! controller, so software delays are in neither time.
 //!
-//! - **Who is master:** the best clock, by (quality, node id), the lower the better. A master that hears a better one
-//!   stops at once. A standby starts when it heard none for [SILENCE] and 20 ms per node id more, or when its own
-//!   quality is better than the one it hears: an equal one never takes over. A clock that never had the time never
-//!   sends.
+//! - **Who is master (STD-51):** the clock with the best quality, and of equal ones that with the lowest hash of its
+//!   unique id, which its heartbeat tells. A board without a heartbeat comes after those with one, by node id. When two
+//!   masters hear each other, as after a split bus is joined again, the worse one stops at once.
+//! - **When a standby starts:** after a silence of [SILENCE] and up to 0.32 s more, the best quality first
+//!   ([TAKEOVER]), or once its own quality was better than the master's for [HOLD]. An equal one never takes over from a
+//!   master. A clock that never had the time never sends.
+//! - **A clock that comes and goes:** a node that took over from a master and wasn't one for a minute waits twice as
+//!   long the next time, up to [HOLD_MAX].
+//! - **A master by configuration:** [Mastership].
 //! - **When the master goes:** a node that followed it carries its line on ([Steer] from the last fit), one quality
 //!   worse, and gives the bus back once a better clock returns.
+//! - **No jumps:** a node gets the line of another master as a [Steer], and its clock slews to it. [SlewClock] is such
+//!   a clock.
 //! - **What a node drops:** a pair of times whose sync was lost between them, and one far off the line. Three far off
 //!   in a row mean that the master's time stepped: the node starts over, with the rate it knows.
 
 use core::time::Duration;
 
-use ww_chorus_api::{NodeId, TimeQuality, TimeSync, TimeSyncSeq};
+use ww_chorus_api::{NodeId, TimeQuality, TimeSync, TimeSyncSeq, UidHash};
 use ww_clock_fit::{Estimator, EstimatorConfig, Fit, Sample};
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Millis, Nanos, Ppb};
@@ -26,14 +33,40 @@ use wire_weaver::shrink_wrap::un::{U4, U52};
 use crate::discovery::Source;
 use crate::wire;
 
-/// How long the bus is without a time master before a standby takes over, 20 ms per node id added.
+pub use slew::{SLEW, STEP_FROM, SlewClock};
+
+mod slew;
+
+/// How long the bus is without a time master before a standby may take over.
 pub const SILENCE: Micros<u32> = Micros::new(3_000_000);
+
+/// The longest time from a master's last sync to the first one of the standby that takes over: [SILENCE], 20 ms for each
+/// step of the standby's quality, and up to 19 ms by its unique id.
+pub const TAKEOVER: Micros<u32> = Micros::new(3_319_000);
+
+/// How long a standby's clock has to be better than the master's before it takes over.
+pub const HOLD: Micros<u32> = Micros::new(5_000_000);
+
+/// The longest [HOLD], that of a standby whose better clock keeps coming and going.
+pub const HOLD_MAX: Micros<u32> = Micros::new(80_000_000);
 
 /// The time between two syncs by default: 0.05 % of a 1 Mbit/s bus, 0.5 % at 125 kbit/s.
 pub const PERIOD: Millis<u16> = Millis::new(250);
 
-/// The wait for each node id before a standby takes over, in µs: the lowest id starts alone.
-const SILENCE_PER_ID: u64 = 20_000;
+/// The wait of a standby after [SILENCE] for each step of its quality, in µs: the best clock starts alone.
+const WAIT_PER_QUALITY: u64 = 20_000;
+
+/// The wait of a standby for each step of its place among those of its quality, in µs: a sync is out by then.
+const WAIT_PER_PLACE: u64 = 1_000;
+
+/// The places among standbys of one quality. Two on one place start together, and the worse one stops.
+const PLACES: u32 = 20;
+
+/// How long a node that took over from a master stays one for its next [HOLD] to be the shortest again, in µs.
+const STEADY: u64 = 60_000_000;
+
+/// The node ids whose unique ids are kept, those of CAN. A node with a higher one counts as without a heartbeat.
+const NODES: usize = 64;
 
 /// A master asks for the time of its sync this long after it handed it to the medium, in µs: a clock that is steered
 /// meanwhile still knows it well.
@@ -99,9 +132,77 @@ pub trait BusClock {
     /// The shared time it showed at `local`, some ms ago. `None` without the time.
     fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>>;
 
-    /// A point of the bus's time, once or more a second: the source [TimeSource::Bus]. The clock ranks its sources
-    /// itself, a sync line before the bus and the bus before a host.
+    /// A point of the bus's time at about now, once or more a second: the source [TimeSource::Bus]. The clock ranks its
+    /// sources itself, a sync line before the bus and the bus before a host. It slews to the point: after a change of the
+    /// master, the point can be far from the time it shows.
     fn steer(&mut self, steer: Steer);
+}
+
+/// Whether a clock may be the bus's time master, set by its owner.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Mastership {
+    /// The best clock is.
+    #[default]
+    Auto,
+    /// This one is while it has a time of its own, from a sync line or a host: it sends [TimeQuality::EXPLICIT], which
+    /// comes before every other. Without one it is as with [Mastership::Auto].
+    Explicit,
+    /// Never: it only follows.
+    Never,
+}
+
+impl Mastership {
+    /// The quality to send for a clock of `quality` with a time of its own, `None` for one that never sends.
+    pub const fn quality(self, quality: TimeQuality) -> Option<TimeQuality> {
+        match self {
+            Mastership::Auto => Some(quality),
+            Mastership::Explicit => Some(TimeQuality::EXPLICIT),
+            Mastership::Never => None,
+        }
+    }
+}
+
+/// Who a clock is on the bus, to be its time master.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Candidate {
+    /// The id its syncs go out from.
+    pub node: NodeId,
+    /// The hash of its unique id, `None` for one that sends no heartbeat: the others can't know it then.
+    pub uid_hash: Option<UidHash>,
+}
+
+impl Candidate {
+    /// Its unique id as the others know it.
+    fn uid(&self) -> Option<UidHash> {
+        let known = (self.node.0.0 as usize) < NODES;
+        self.uid_hash.filter(|uid| known && uid.0 != 0)
+    }
+
+    fn rank(&self, quality: TimeQuality) -> Rank {
+        rank(quality, self.uid(), self.node)
+    }
+
+    /// How long it waits for a master before it takes over, in µs.
+    fn wait(&self, quality: TimeQuality) -> u64 {
+        let place = match self.uid() {
+            Some(uid) => (u32::from(uid.0) * PLACES) >> 16,
+            None => self.node.0.0.min(PLACES - 1),
+        };
+        u64::from(SILENCE.get())
+            + WAIT_PER_QUALITY * u64::from(quality.get())
+            + WAIT_PER_PLACE * u64::from(place)
+    }
+}
+
+/// The order of the masters, the best first.
+///
+/// Two masters that know different things of each other never both stop: one whose unique id isn't known yet comes last,
+/// so the one with a unique id goes on until it hears the other's heartbeat.
+type Rank = (TimeQuality, u32, u32);
+
+fn rank(quality: TimeQuality, uid: Option<UidHash>, node: NodeId) -> Rank {
+    let uid = uid.map_or(u32::MAX, |uid| u32::from(uid.0));
+    (quality, uid, node.0.0)
 }
 
 /// Another master.
@@ -128,6 +229,16 @@ pub struct TimeMaster {
     heard: Option<Heard>,
     /// Raw µs since when no master was heard, `None` before the first poll
     silent_from: Option<u64>,
+    /// Raw µs since when its clock is better than that of the master it hears
+    better_since: Option<u64>,
+    /// How long it has to be, in µs
+    hold: u64,
+    /// Raw µs when it took over from a master that still sent, while it is master since then
+    displaced_at: Option<u64>,
+    /// Raw µs when a standby takes over if nothing changes, as of the last poll
+    start_at: Option<u64>,
+    /// The hashes of the unique ids of the nodes, by node id, 0 while not known
+    uids: [u16; NODES],
 }
 
 impl TimeMaster {
@@ -147,6 +258,11 @@ impl TimeMaster {
             started: 0,
             heard: None,
             silent_from: None,
+            better_since: None,
+            hold: HOLD.get() as u64,
+            displaced_at: None,
+            start_at: None,
+            uids: [0; NODES],
         }
     }
 
@@ -160,31 +276,43 @@ impl TimeMaster {
         self.heard.map(|heard| (heard.from, heard.quality))
     }
 
+    /// Takes the unique id's hash of `node`'s heartbeat: it breaks a tie between two masters.
+    pub fn heartbeat(&mut self, node: NodeId, uid_hash: UidHash) {
+        if let Some(uid) = self.uids.get_mut(node.0.0 as usize) {
+            *uid = uid_hash.0;
+        }
+    }
+
+    fn rank_of(&self, quality: TimeQuality, node: NodeId) -> Rank {
+        let uid = self.uids.get(node.0.0 as usize).copied();
+        let uid = uid.filter(|uid| *uid != 0);
+        rank(quality, uid.map(UidHash), node)
+    }
+
     /// Takes the sync of another master; `own` and `quality` as in [TimeMaster::poll]. Whether it is the one to follow.
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
-        own: Option<NodeId>,
+        own: Option<Candidate>,
         quality: Option<TimeQuality>,
         from: NodeId,
         sync: &TimeSync,
     ) -> bool {
-        if own == Some(from) {
+        if own.is_some_and(|own| own.node == from) {
             return false;
         }
-        let rank = |quality: TimeQuality, node: NodeId| (quality, node.0.0);
-        let theirs = rank(sync.quality, from);
+        let theirs = self.rank_of(sync.quality, from);
         if self.is_master() {
             if let (Some(own), Some(quality)) = (own, quality)
-                && rank(quality, own) < theirs
+                && own.rank(quality) < theirs
             {
                 return false;
             }
-            self.stop();
+            self.stop(now.raw());
         } else if let Some(heard) = self.heard
             && heard.from != from
             && now.raw().saturating_sub(heard.at) < u64::from(SILENCE.get())
-            && rank(heard.quality, heard.from) < theirs
+            && self.rank_of(heard.quality, heard.from) < theirs
         {
             return false;
         }
@@ -196,45 +324,64 @@ impl TimeMaster {
         true
     }
 
-    fn stop(&mut self) {
+    fn stop(&mut self, now: u64) {
+        if let Some(displaced_at) = self.displaced_at.take() {
+            self.hold = match now.saturating_sub(displaced_at) < STEADY {
+                true => (self.hold * 2).min(u64::from(HOLD_MAX.get())),
+                false => u64::from(HOLD.get()),
+            };
+        }
         self.next_at = None;
         self.stamp_at = None;
         self.started = 0;
     }
 
-    /// The next sync to send, to every node at the most urgent priority. `own` is the sender's node id, `None` for one
+    /// The next sync to send, to every node at the most urgent priority. `own` is who the sender is, `None` for one
     /// that can't be master: without an id, or on a medium that doesn't tell when a frame started. `quality` is that of
     /// its clock now, `None` without the time.
     pub fn poll(
         &mut self,
         now: DeviceMicros<u64>,
-        own: Option<NodeId>,
+        own: Option<Candidate>,
         quality: Option<TimeQuality>,
     ) -> Option<TimeSync> {
         let now = now.raw();
-        let silent_from = *self.silent_from.get_or_insert(now);
         if let Some(heard) = self.heard
             && now.saturating_sub(heard.at) >= u64::from(SILENCE.get())
         {
             self.silent_from = Some(heard.at);
             self.heard = None;
         }
+        let silent_from = *self.silent_from.get_or_insert(now);
+        self.start_at = None;
         let (Some(own), Some(quality)) = (own, quality) else {
             if self.is_master() {
-                self.stop();
+                self.stop(now);
                 self.silent_from = Some(now);
             }
+            self.better_since = None;
             return None;
         };
-        let next_at = match (self.next_at, self.heard) {
-            (Some(next_at), _) => next_at,
-            (None, Some(heard)) if quality < heard.quality => now,
-            (None, None)
-                if now.saturating_sub(self.silent_from.unwrap_or(silent_from)) >= silence(own) =>
-            {
+        let next_at = match self.next_at {
+            Some(next_at) => next_at,
+            None => {
+                let silent_from = self.heard.map_or(silent_from, |heard| heard.at);
+                let mut start_at = silent_from + own.wait(quality);
+                match self.heard {
+                    Some(heard) if quality < heard.quality => {
+                        let better_since = *self.better_since.get_or_insert(now);
+                        start_at = start_at.min(better_since + self.hold);
+                    }
+                    _ => self.better_since = None,
+                }
+                if now < start_at {
+                    self.start_at = Some(start_at);
+                    return None;
+                }
+                self.better_since = None;
+                self.displaced_at = self.heard.map(|_| now);
                 now
             }
-            (None, _) => return None,
         };
         if now < next_at {
             return None;
@@ -264,32 +411,21 @@ impl TimeMaster {
 
     /// When to ask for the time of the last sync, call [TimeMaster::started] with it and [TimeMaster::poll] next, at the
     /// latest.
-    pub fn poll_at(&self, now: DeviceMicros<u64>, own: Option<NodeId>) -> DeviceMicros<u64> {
+    pub fn poll_at(&self, now: DeviceMicros<u64>) -> DeviceMicros<u64> {
         let now = now.raw();
-        let at = match (self.next_at, own) {
-            (Some(next_at), _) => match self.stamp_at {
+        let at = match self.next_at {
+            Some(next_at) => match self.stamp_at {
                 Some(stamp_at) if stamp_at > now => stamp_at.min(next_at),
                 _ => next_at,
             },
-            (None, None) => now + STANDBY_POLL,
-            (None, Some(own)) => {
-                let last = self.heard.map(|heard| heard.at).or(self.silent_from);
-                let start = last.map_or(now, |last| last + silence(own));
-                // one past already waits for the clock to get the time
-                if start > now {
-                    start.min(now + STANDBY_POLL)
-                } else {
-                    now + STANDBY_POLL
-                }
+            None => {
+                let start_at = self.start_at.filter(|at| *at > now);
+                let look_at = now + STANDBY_POLL;
+                start_at.map_or(look_at, |at| at.min(look_at))
             }
         };
         DeviceMicros::from_raw(at)
     }
-}
-
-/// How long `own` waits for a master before it takes over, in µs.
-fn silence(own: NodeId) -> u64 {
-    u64::from(SILENCE.get()) + SILENCE_PER_ID * u64::from(own.0.0)
 }
 
 /// The sync a node waits for the time of.
@@ -336,7 +472,13 @@ impl Follower {
         self.fitted = false;
     }
 
-    fn receive(&mut self, sync: &TimeSync, stamp: DeviceMicros<u64>) -> Option<Steer> {
+    /// The point of the line at `now`, once there is one: the clock slews from the time it shows now.
+    fn receive(
+        &mut self,
+        now: DeviceMicros<u64>,
+        sync: &TimeSync,
+        stamp: DeviceMicros<u64>,
+    ) -> Option<Steer> {
         let seq = sync.seq.get().value();
         let stamp = stamp.raw();
         let before = self.last.replace(Last { seq, stamp })?;
@@ -347,11 +489,12 @@ impl Follower {
         {
             return None;
         }
-        self.pair(prev * 1000, before.stamp * 1000)
+        let fit = self.pair(prev * 1000, before.stamp * 1000)?;
+        Some(steer(&fit, now.raw()))
     }
 
     /// Both times in ns.
-    fn pair(&mut self, shared: u64, stamp: u64) -> Option<Steer> {
+    fn pair(&mut self, shared: u64, stamp: u64) -> Option<Fit> {
         let local = stamp.saturating_sub(u64::from(self.delay.get()));
         if let Some(fit) = self.fit
             && self.fitted
@@ -378,7 +521,7 @@ impl Follower {
         }
         self.fit = Some(fit);
         self.fitted = true;
-        Some(steer(&fit, fit.local / 1000))
+        Some(fit)
     }
 }
 
@@ -409,8 +552,9 @@ pub struct NodeTime {
     follower: Follower,
     /// Of the master followed last
     followed: TimeQuality,
-    /// The node's id at the last poll, `None` when it can't be master
-    own: Option<NodeId>,
+    /// Who the node is at the last poll, `None` when it can't be master
+    own: Option<Candidate>,
+    mastership: Mastership,
 }
 
 impl NodeTime {
@@ -421,7 +565,13 @@ impl NodeTime {
             follower: Follower::new(),
             followed: TimeQuality::WORST,
             own: None,
+            mastership: Mastership::Auto,
         }
+    }
+
+    /// Whether the node may be the time master: [Mastership::Auto] by default.
+    pub fn set_mastership(&mut self, mastership: Mastership) {
+        self.mastership = mastership;
     }
 
     /// How long a frame takes from the master to this node: 5 ns per metre of cable and what the transceivers add. 0 by
@@ -441,15 +591,19 @@ impl NodeTime {
     }
 
     fn quality(&self, clock: &impl BusClock) -> Option<TimeQuality> {
-        Some(match clock.source()? {
-            TimeSource::Line => TimeQuality::LINE,
-            TimeSource::Host => TimeQuality::HOST,
-            TimeSource::Bus => self.followed.follower(),
-        })
+        match (clock.source()?, self.mastership) {
+            (TimeSource::Bus, Mastership::Never) => None,
+            (TimeSource::Bus, _) => Some(self.followed.follower()),
+            (TimeSource::Line, mastership) => mastership.quality(TimeQuality::LINE),
+            (TimeSource::Host, mastership) => mastership.quality(TimeQuality::HOST),
+        }
     }
 
     /// Takes a Chorus message, and steers `clock` by it. `stamp` is when its frame started on the wire, by the node's
-    /// controller; without one the node knows the master and can't follow it. False for a message that is no sync.
+    /// controller; without one the node knows the master and can't follow it. False for a message that is no sync, a
+    /// heartbeat among them, whose unique id it notes.
+    ///
+    /// A clock that is better than the master's isn't steered: the node waits to take over with it.
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -459,6 +613,11 @@ impl NodeTime {
         clock: &mut impl BusClock,
     ) -> bool {
         let Some(sync) = wire::read_time_sync(message) else {
+            if let Source::Node(from) = from
+                && let Some(claim) = wire::heartbeat_claim(message)
+            {
+                self.master.heartbeat(from, claim.uid_hash);
+            }
             return false;
         };
         let Source::Node(from) = from else {
@@ -473,8 +632,13 @@ impl NodeTime {
             self.follower.restart();
         }
         self.followed = sync.quality;
+        let waits = self.own.is_some()
+            && self
+                .quality(clock)
+                .is_some_and(|quality| quality < sync.quality);
         if let Some(stamp) = stamp
-            && let Some(steer) = self.follower.receive(&sync, stamp)
+            && let Some(steer) = self.follower.receive(now, &sync, stamp)
+            && !waits
         {
             clock.steer(steer);
         }
@@ -486,7 +650,7 @@ impl NodeTime {
     pub fn poll_transmit<'b>(
         &mut self,
         now: DeviceMicros<u64>,
-        own: Option<NodeId>,
+        own: Option<Candidate>,
         clock: &mut impl BusClock,
         buf: &'b mut [u8],
     ) -> Option<SyncOut<'b>> {
@@ -516,6 +680,6 @@ impl NodeTime {
 
     /// When to call [NodeTime::started] and [NodeTime::poll_transmit] next, at the latest.
     pub fn poll_at(&self, now: DeviceMicros<u64>) -> DeviceMicros<u64> {
-        self.master.poll_at(now, self.own)
+        self.master.poll_at(now)
     }
 }

@@ -397,7 +397,8 @@ The figures below come from the same program as those of Chorus, with discovery 
 ```
 
 It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
-shares its node id with another board, and when a board is silent because its fixed id is in use. It serves the
+shares its node id with another board, and when a board is silent because its fixed id is in use. It also tells when a
+node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. It serves the
 allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
 id, and `switch_bit_rate` changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
@@ -431,7 +432,7 @@ the same as any sender can call a node's methods. A security review of discovery
 - `BusNode::switch_bit_rate` and `BusNode::switch_step` from any sender, which take the nodes that commit to it off
   the bus: for 4 seconds, or for good with a `Keep`.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
-- A forged `TimeSync` with a better quality, which moves the clock of every node that follows the bus, and so the
+- A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus, and so the
   moment at which a request at a shared time or a bit rate switch happens.
 
 ## The time of the bus
@@ -469,14 +470,38 @@ Any node whose controller stamps what it sends can be the master, and so can the
 
 | Quality | Clock |
 |---|---|
+| 0 | Of the node or host that is set to be the master, see below |
 | 2 | On a sync line, such as IRIG-B or PPS |
 | 6 | Given by a PC: the host itself, or a node that a host steers |
 | One more than its master's | A node that followed the bus |
 
-A master that hears a better one stops at once. Between two masters of the same quality, the lower node id stays. A
-node with a better clock than the master's takes over without waiting. All others stand by, and one takes over after
-3 seconds of silence and 20 ms for each step of its node id. The bus then goes on with the time of that node, which
-keeps the rate it learned. A node that never had the time sends nothing.
+The boards agree on it without a host, and no message is needed for it but the syncs and the heartbeats (STD-51). Among
+clocks of the same quality, the board with the lowest hash of its unique id is the best; its
+heartbeat tells the hash. A board that sends no heartbeat comes after those that do, by its node id, and so does
+the host.
+
+- **The master leaves.** The nodes notice after 3 seconds of silence. The best one sends its first sync at most
+  3.32 seconds after the last one of the old master (`time::TAKEOVER`). It goes on with the time of the bus and with
+  the rate it learned, so the time doesn't jump. A node that never had the time sends nothing.
+- **Two masters hear each other**, for example when the two halves of a split bus are joined again. The worse one stops
+  as soon as it knows that it is the worse one. For two clocks of the same quality that is after the next heartbeat of
+  the other, within a second.
+- **A better clock appears.** Its node takes over after its clock was better than the master's for 5 seconds
+  (`time::HOLD`). A clock of the same quality never takes over from a master.
+- **A clock comes and goes**, such as a sync line with a loose contact. If a node took over and lost its clock again
+  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the master, it is 5 seconds
+  again.
+
+An installation can also choose the master itself:
+
+| `Mastership` | What the node or host does |
+|---|---|
+| `Auto` | It takes part as above. This is the default |
+| `Explicit` | It is the master while it has a time from a sync line or from a PC, before all others |
+| `Never` | It only follows |
+
+A node sets it with `NodeTime::set_mastership`, and the host with `BusTimeConfig::mastership`. If the explicit master
+leaves, the others go on without it. Two explicit masters on a bus are settled like any two clocks of one quality.
 
 A firmware's clock should therefore keep its time for more than 5 seconds without a sync, in holdover, before it
 reports that it runs free.
@@ -492,7 +517,11 @@ static, like the node's:
 
 The second argument is the shared clock of the firmware, the one it serves as `ww_timebase::Clock` and gives to
 `with_chorus`. It implements `BusClock`: where its time comes from, what the shared time is at a time since boot, and how
-to take a new point of the line. A real clock slews to the point. This one, from a test, takes it at once:
+to take a new point of the line. The clock has to slew to the point, because the line of a new master may be far from
+the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its rate, so 1 ms takes
+0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than 128 ms is set at once.
+
+A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it in an `Rc`:
 
 ```rust
 --8<-- "tests/chorus/tests/it/time.rs:clock"
@@ -540,7 +569,7 @@ It needs an interface with timestamps: `CanInterface::stamps_tx`, `send_marked`,
 UTC. SocketCAN and gs_usb interfaces don't give it, and `BusTime::start` returns an error there. A host with such an
 interface steers one node over its session, and that node gives the time to the bus.
 
-The host leaves the bus to a node on a sync line. It doesn't take its own time from the bus.
+The host leaves the bus to a node on a sync line, unless `BusTime::start_with` makes it the explicit master. It doesn't take its own time from the bus.
 
 ## CAN FD
 

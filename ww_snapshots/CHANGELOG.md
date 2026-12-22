@@ -4,6 +4,7 @@
 
 ### Features
 
+- Reads snapshots of model format 0.16.0, which have no `BusApi::liveliness` (CBUS-10).
 - `Resolver::with_path_crates` and `cargo::path_crates`: lookups of path crates never scan `CARGO_HOME` (EVO-109).
 - `Resolver::by_signature` remembers found definitions and keeps them in the definition cache; misses last one `inline_skipped` run (EVO-108).
 - A lookup through every source parses each distinct snapshot file once (EVO-108).

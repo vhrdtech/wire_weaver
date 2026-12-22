@@ -6,20 +6,24 @@ use std::collections::HashMap;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, sleep_until};
 use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::{
     Destination, Event, IdPolicy, KeptId, NodeConfig, NodeDiscovery, PseudoId, Source, Taken,
 };
-use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, UniqueId};
+use ww_chorus::ww_chorus_api::{
+    BitRate, BusBitRates, GroupId, Membership, NodeId, Rank, UniqueId,
+};
+use ww_client_server::ResourceIndex;
 use ww_client_server::held::SharedTime;
-use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
-use ww_version::{Version, WireVersion};
+use ww_si::{Micros, Millis};
+use ww_version::{GlobalTypeId, Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, SharedClock, SilentBoard,
-    SwitchOutcome, listen, node_info,
+    BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, PublishMiss, RoleLiveliness,
+    SharedClock, SilentBoard, SwitchOutcome, listen, node_info,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -62,11 +66,24 @@ struct Seen {
     node: Option<NodeId>,
     conflict: Option<NodeId>,
     events: Vec<Event>,
+    /// Its application hangs: it publishes nothing, and its heartbeats go on
+    is_hung: bool,
 }
 
 impl Board {
     /// Plugs a board with `unique_id` into `bus`, with the node id it kept, if any.
     fn plug(bus: &ww_can_sim::Bus, unique_id: UniqueId, kept: Option<KeptId>, seed: u32) -> Board {
+        Board::plug_publishing(bus, config(unique_id), kept, seed, None)
+    }
+
+    /// [Self::plug] of a board that publishes an item of [ROLE] every `publishes`.
+    fn plug_publishing(
+        bus: &ww_can_sim::Bus,
+        config: NodeConfig<'static>,
+        kept: Option<KeptId>,
+        seed: u32,
+        publishes: Option<Duration>,
+    ) -> Board {
         let sim = bus.attach(ww_can_sim::NodeConfig {
             rx_fifo_len: 32,
             ..ww_can_sim::NodeConfig::default()
@@ -75,10 +92,15 @@ impl Board {
             node: None,
             conflict: None,
             events: Vec::new(),
+            is_hung: false,
         }));
-        let discovery = NodeDiscovery::new(config(unique_id), kept, None, seed);
-        let task = tokio::task::spawn_local(run_board(sim, discovery, seen.clone()));
+        let discovery = NodeDiscovery::new(config, kept, None, seed);
+        let task = tokio::task::spawn_local(run_board(sim, discovery, seen.clone(), publishes));
         Board { task, seen }
+    }
+
+    fn hang(&self, is_hung: bool) {
+        self.seen.lock().unwrap().is_hung = is_hung;
     }
 
     fn node(&self) -> Option<NodeId> {
@@ -119,8 +141,10 @@ async fn run_board(
     sim: ww_can_sim::Node,
     mut discovery: NodeDiscovery<'static>,
     seen: Arc<Mutex<Seen>>,
+    publishes: Option<Duration>,
 ) {
     let start = Instant::now();
+    let mut publish_at = publishes.map(|period| start + period);
     let now = || DeviceMicros::from_raw(u64::try_from(start.elapsed().as_micros()).unwrap());
     let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, CanFraming>::unaddressed();
     receiver.set_own(discovery.node().map(can_id));
@@ -136,6 +160,15 @@ async fn run_board(
         let mut outgoing = Vec::new();
         while let Some(t) = discovery.poll_transmit(now(), &mut buf) {
             outgoing.push((t.source, t.destination, t.bytes.to_vec()));
+        }
+        if let (Some(period), Some(at)) = (publishes, &mut publish_at)
+            && Instant::now() >= *at
+        {
+            *at += period;
+            let is_hung = seen.lock().unwrap().is_hung;
+            if let Some(node) = discovery.node().filter(|_| !is_hung) {
+                outgoing.push((Source::Node(node), Destination::All, publication()));
+            }
         }
         for (source, destination, bytes) in outgoing {
             transmitter.set_source(source_id(source));
@@ -159,6 +192,7 @@ async fn run_board(
             .map(|sleep| now().raw() + sleep.get());
         let wake = start
             + Duration::from_micros(discovery.poll_at().raw().min(switch.unwrap_or(u64::MAX)));
+        let wake = publish_at.map_or(wake, |at| at.min(wake));
         let frame = tokio::select! {
             received = sim.recv() => received.frame,
             () = tokio::time::sleep_until(wake) => continue,
@@ -316,6 +350,182 @@ async fn boards_get_ids_from_the_host_and_are_followed_while_plugged_in_and_out(
                 (0, 0, 1),
                 "one gap: the board plugged back in counts from its start again"
             );
+        })
+        .await
+}
+
+/// The role the publishing boards have.
+const ROLE: GlobalTypeId = GlobalTypeId::new(517);
+
+/// The period the bus API declares for [ROLE].
+const WITHIN: Duration = Duration::from_millis(100);
+
+/// How often the publishing boards publish it.
+const PUBLISHES: Duration = Duration::from_millis(20);
+
+/// A publication may be on the wire, and the host looks on tokio's 1 ms timer.
+const SLACK: Duration = Duration::from_millis(5);
+
+static MEMBER: [Membership; 1] = [Membership {
+    group: GroupId(2),
+    rank: Rank::new(0),
+}];
+
+fn publication() -> Vec<u8> {
+    let message = ChorusMessage::Publish {
+        trait_gid: ROLE,
+        item: ResourceIndex::new(UNib32(1)),
+        data: TailBytes(&[1, 2]),
+    };
+    let mut buf = [0u8; 16];
+    message.to_ww_bytes(&mut buf).unwrap().to_vec()
+}
+
+/// [ROLE] as a bus API declares it, for the members of the group 2.
+fn liveliness() -> [RoleLiveliness; 1] {
+    let within = Micros::new(u32::try_from(WITHIN.as_micros()).unwrap());
+    [RoleLiveliness::new(ROLE, within).groups(&[GroupId(2)])]
+}
+
+/// The events about publications among those that came.
+fn publish_events(events: &mut broadcast::Receiver<DiscoveryEvent>) -> Vec<DiscoveryEvent> {
+    let is_about_publications = |event: &DiscoveryEvent| {
+        matches!(
+            event,
+            DiscoveryEvent::PublishMissed(_) | DiscoveryEvent::PublishResumed { .. }
+        )
+    };
+    let mut events = drain(events);
+    events.retain(is_about_publications);
+    events
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_board_that_hangs_is_missed_while_its_heartbeats_go_on() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery liveliness", &bus);
+            discovery.watch_liveliness(liveliness());
+            let mut events = discovery.events();
+            let kept = |n| Some(KeptId::set(id(n)));
+            let board =
+                Board::plug_publishing(&bus, config(uid(1)), kept(4), 1, Some(PUBLISHES));
+            // it has another role: nothing is expected of it
+            let _other = Board::plug(&bus, uid(2), kept(5), 2);
+            sleep(Duration::from_secs(5)).await;
+            assert_eq!(online(&discovery), [id(4), id(5)]);
+            assert_eq!(publish_events(&mut events), []);
+
+            let hung_at = Instant::now();
+            board.hang(true);
+            sleep(WITHIN - PUBLISHES - SLACK).await;
+            assert_eq!(publish_events(&mut events), [], "within its period");
+            sleep(Duration::from_secs(5)).await;
+            let missed = publish_events(&mut events);
+            let [DiscoveryEvent::PublishMissed(miss)] = missed[..] else {
+                panic!("told once: {missed:?}");
+            };
+            assert_eq!((miss.node, miss.role), (id(4), ROLE));
+            assert_eq!(miss.within.get(), 100_000);
+            assert!(miss.since <= hung_at + SLACK, "its last publication");
+            assert!(miss.since + PUBLISHES + SLACK >= hung_at);
+            assert_eq!(discovery.missed_publications(), [miss]);
+            assert_eq!(online(&discovery), [id(4), id(5)], "it is not offline");
+
+            board.hang(false);
+            sleep(PUBLISHES + SLACK).await;
+            let resumed = publish_events(&mut events);
+            let [DiscoveryEvent::PublishResumed { node, role, quiet_for }] = resumed[..] else {
+                panic!("told once: {resumed:?}");
+            };
+            assert_eq!((node, role), (id(4), ROLE));
+            assert!(quiet_for > Duration::from_secs(5), "{quiet_for:?}");
+            assert!(quiet_for < Duration::from_millis(5_200), "{quiet_for:?}");
+            assert_eq!(discovery.missed_publications(), []);
+        })
+        .await
+}
+
+/// Off and on again in a row: each time is told, and one shorter than the period is not.
+#[tokio::test(start_paused = true)]
+async fn a_flapping_board_is_told_each_time_it_misses_the_period() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery flapping", &bus);
+            discovery.watch_liveliness(liveliness());
+            let mut events = discovery.events();
+            let kept = Some(KeptId::set(id(4)));
+            let board = Board::plug_publishing(&bus, config(uid(1)), kept, 1, Some(PUBLISHES));
+            sleep(Duration::from_secs(5)).await;
+            assert_eq!(publish_events(&mut events), []);
+            for quiet in [40, 300, 50, 300, 300, 40] {
+                board.hang(true);
+                sleep(Duration::from_millis(quiet)).await;
+                board.hang(false);
+                sleep(Duration::from_millis(200)).await;
+                let told = publish_events(&mut events);
+                if quiet < 100 {
+                    assert_eq!(told, [], "{quiet} ms");
+                } else {
+                    use DiscoveryEvent::{PublishMissed, PublishResumed};
+                    assert!(
+                        matches!(told[..], [PublishMissed(_), PublishResumed { .. }]),
+                        "{quiet} ms: {told:?}"
+                    );
+                }
+            }
+        })
+        .await
+}
+
+/// A member of the role's group that never publishes is missed from the time it told its groups, no more once it is
+/// offline, and again when it is back.
+#[tokio::test(start_paused = true)]
+async fn a_member_that_never_published_is_missed_while_it_is_online() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery silent member", &bus);
+            let mut events = discovery.events();
+            let plug = || {
+                let member = NodeConfig {
+                    groups: &MEMBER,
+                    ..config(uid(1))
+                };
+                let kept = Some(KeptId::set(id(4)));
+                Board::plug_publishing(&bus, member, kept, 1, None)
+            };
+            let missed_by = |miss: PublishMiss| (miss.node, miss.role);
+            let board = plug();
+            sleep(Duration::from_secs(5)).await;
+            assert_eq!(publish_events(&mut events), [], "nothing is watched yet");
+
+            // the group is known from the node info read before
+            let asked_at = Instant::now();
+            discovery.watch_liveliness(liveliness());
+            sleep(Duration::from_secs(1)).await;
+            let missed = publish_events(&mut events);
+            let [DiscoveryEvent::PublishMissed(miss)] = missed[..] else {
+                panic!("told once: {missed:?}");
+            };
+            assert_eq!(missed_by(miss), (id(4), ROLE));
+            assert_eq!(miss.since, asked_at);
+
+            board.unplug();
+            sleep(Duration::from_secs(5)).await;
+            assert_eq!(drain(&mut events), [DiscoveryEvent::Offline(id(4))]);
+            assert_eq!(discovery.missed_publications(), []);
+
+            let _board = plug();
+            sleep(Duration::from_secs(5)).await;
+            let missed = publish_events(&mut events);
+            let [DiscoveryEvent::PublishMissed(miss)] = missed[..] else {
+                panic!("told once: {missed:?}");
+            };
+            assert_eq!(missed_by(miss), (id(4), ROLE));
+            assert_eq!(discovery.missed_publications(), [miss]);
         })
         .await
 }

@@ -216,6 +216,8 @@ pub struct Heartbeat {
 pub struct TimeQuality(pub U4);
 
 impl TimeQuality {
+    /// Of the master that somebody chose by configuration, whatever its clock: before all others.
+    pub const EXPLICIT: TimeQuality = TimeQuality::new(0);
     /// From a sync line (IRIG-B, PPS): µs to UTC.
     pub const LINE: TimeQuality = TimeQuality::new(2);
     /// From a PC's clock: the host itself, or a node that a host steers.
@@ -236,10 +238,14 @@ impl TimeQuality {
         self.0.value()
     }
 
-    /// The quality of a clock that follows a master of this one: one worse.
+    /// The quality of a clock that follows a master of this one: one worse. After an [explicit](Self::EXPLICIT) one,
+    /// which doesn't tell how good its clock is, one worse than [TimeQuality::HOST].
     #[must_use]
     pub const fn follower(self) -> Self {
-        Self::new(self.get().saturating_add(1))
+        match self.get() {
+            0 => Self::HOST.follower(),
+            quality => Self::new(quality.saturating_add(1)),
+        }
     }
 }
 

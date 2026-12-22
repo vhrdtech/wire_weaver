@@ -43,6 +43,10 @@ heard until then. Then it fails with the reason and exit code 1.
 `ww bus watch` prints a line for each thing that happens on the bus, until you stop it: a node joins, starts again, goes
 offline, or changes its mode or its health. It also tells when two boards use one node id.
 
+With `--api`, it also watches the roles that have a `liveliness!` in the bus API. A node that does not publish such a
+role within its period gets a line with the time since when, and another line when it publishes again. See
+[nodes that stop publishing](../../api/chorus.md#nodes-that-stop-publishing).
+
 Use it to find a board that restarts at random. Such a board looks healthy in `ww bus ls`, but `ww bus watch` prints
 "started again" each time.
 

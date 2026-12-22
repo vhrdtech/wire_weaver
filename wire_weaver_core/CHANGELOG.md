@@ -19,6 +19,7 @@
 
 ### Features
 
+- `liveliness!(role, within = 20 ms)` in a `#[chorus_bus]` root; the generated bus client watches it (CBUS-10).
 - `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).
 - Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).
 - `chorus` works with `no_alloc = false` too (CBUS-14).

@@ -169,8 +169,8 @@ that follows something better; it only correlates.
 You choose the master explicitly, with `configure_sync`. IRIG-B and PPS are one-way: a slave can't tell its master
 anything, so boards can't hold an election over the line. A device detects and reports two masters on one line
 (`SyncState::Conflict`) but doesn't resolve them. An automatic choice like PTP's best master clock algorithm
-needs a two-way link between the boards: CAN, Ethernet or USB through one host. In it the best
-source wins and the lowest serial breaks a tie; it is not built (STD-51).
+needs a two-way link between the boards: CAN, Ethernet or USB through one host. The boards
+of a [CAN bus](../transport/can.md#who-the-master-is) do this; Ethernet and USB don't have it yet (STD-51).
 
 ### Steering from the host
 

@@ -1,6 +1,6 @@
-//! A bus API (`#[chorus_bus]`, CBUS-1): the walker reads its groups and sync points and refuses what a bus can't
-//! address; the checker lets new ones be appended and breaks on any other change, since the wire names them by
-//! position.
+//! A bus API (`#[chorus_bus]`, CBUS-1): the walker reads its groups, sync points and liveliness and refuses what a
+//! bus can't address; the checker lets new groups and sync points be appended and breaks on any other change of them,
+//! since the wire names them by position. Liveliness is not on the wire: its changes are compatible.
 
 use super::*;
 
@@ -179,6 +179,15 @@ fn walker_refuses_what_a_bus_cant_address() {
             "trait `Limits` has no `ww_global` id",
         ),
         ("ww_impl!(other: Joint);", "are the same trait `Joint`"),
+        ("liveliness!(arm, within = 20 ms);", "`arm` is not a role"),
+        ("liveliness!(joint, within = 0 ms);", "longer than 0"),
+        ("liveliness!(joint, within = 20 min);", "`min` is no unit"),
+        ("liveliness!(joint, within = 5000 s);", "4294 s at most"),
+        ("liveliness!(joint, every = 20 ms);", "expected `within ="),
+        (
+            "liveliness!(joint, within = 20 ms); liveliness!(joint, within = 30 ms);",
+            "the liveliness of `joint` is declared twice",
+        ),
     ] {
         let e = refused(items);
         assert!(e.contains(expected), "{items}: {e}");
@@ -196,6 +205,50 @@ fn walker_refuses_what_a_bus_cant_address() {
         Err(e) => e,
     };
     assert!(e.contains("sync! is an item of a bus API"), "{e}");
+}
+
+#[test]
+fn liveliness_is_read_by_role() {
+    let bus = |items: &str| load_bus(items).bus.expect("a bus API");
+    let periods = |items: &str| -> Vec<(u32, u32, String)> {
+        let bus = bus(items);
+        let entries = bus.liveliness().iter();
+        entries
+            .map(|e| (e.role.0, e.within.get(), e.docs.clone()))
+            .collect()
+    };
+    let read = periods(
+        "/// Every control step.
+        liveliness!(joint, within = 20 ms);
+        liveliness!(imu, within = 1500us);",
+    );
+    let expected = [(0, 20_000, "Every control step."), (1, 1_500, "")];
+    assert_eq!(read, expected.map(|(r, w, docs)| (r, w, docs.to_owned())));
+    assert_eq!(
+        periods("liveliness!(imu, within = 2 s);"),
+        [(1, 2_000_000, String::new())]
+    );
+    assert_eq!(bus(BASE).liveliness, None);
+}
+
+#[test]
+fn changed_liveliness_is_compatible_and_named() {
+    let old = load_bus("liveliness!(joint, within = 20 ms);");
+    for (items, message) in [
+        (
+            "liveliness!(joint, within = 50 ms);",
+            "liveliness of role (item id) 0: within 20000 µs -> 50000 µs",
+        ),
+        ("", "liveliness of role (item id) 0 removed"),
+        (
+            "liveliness!(imu, within = 5 ms); liveliness!(joint, within = 20 ms);",
+            "liveliness of role (item id) 1 declared: within 5000 µs",
+        ),
+    ] {
+        let report = compare(&old, &load_bus(items)).unwrap();
+        assert_eq!(report.change, Change::Compatible, "{items}: {report:#?}");
+        assert_eq!(report.compatible, [message], "{items}");
+    }
 }
 
 #[test]

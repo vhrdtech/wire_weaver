@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
+- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).
 - `clock_sync` fits with `ww_clock_fit`: `rate_ppb` is an `i32` field and `slope` is gone (CBUS-5).
@@ -111,6 +113,7 @@
 - SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).
 - `CanBus::check_bit_rates` and `CanInterface::check_bit_rates` tell whether a switch can work, changing nothing (TR-39).
 - A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
+- `BusDiscovery::watch_liveliness`, `missed_publications`: online nodes that don't publish a role within its period (CBUS-10).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

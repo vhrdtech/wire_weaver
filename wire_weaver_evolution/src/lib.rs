@@ -44,8 +44,8 @@ use ww_self::errors::fmt_error_list;
 use ww_self::visit_mut::VisitMut;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
-    ClaimMode, ErrorVariantOwned, FieldsOwned, FutureVersionOwned, MetaOwned, TrackLayout,
-    TrackOwned, TypeLocationOwned, TypeOwned,
+    BusApiOwned, ClaimMode, ErrorVariantOwned, FieldsOwned, FutureVersionOwned, MetaOwned,
+    TrackLayout, TrackOwned, TypeLocationOwned, TypeOwned,
 };
 use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 
@@ -1794,6 +1794,33 @@ impl<'a> Checker<'a> {
         for added in new.sync_points.iter().skip(old.sync_points.len()) {
             self.compatible
                 .push(format!("sync point `{}` added", added.ident));
+        }
+        self.compare_liveliness(old, new);
+    }
+
+    /// The periods the roles of a bus publish within (CBUS-10), by role. No message changes with them, but a node keeps
+    /// what its own version declares: a host flags a node of the old version when the period is new or shorter.
+    fn compare_liveliness(&mut self, old: &BusApiOwned, new: &BusApiOwned) {
+        for new_entry in new.liveliness() {
+            let role = new_entry.role.0;
+            let old_entry = old.liveliness().iter().find(|e| e.role.0 == role);
+            let path = format!("liveliness of role (item id) {role}");
+            match old_entry {
+                None => self
+                    .compatible
+                    .push(format!("{path} declared: within {}", new_entry.within)),
+                Some(old_entry) if old_entry.within != new_entry.within => self.compatible.push(
+                    format!("{path}: within {} -> {}", old_entry.within, new_entry.within),
+                ),
+                Some(_) => {}
+            }
+        }
+        for old_entry in old.liveliness() {
+            let role = old_entry.role.0;
+            if !new.liveliness().iter().any(|e| e.role.0 == role) {
+                self.compatible
+                    .push(format!("liveliness of role (item id) {role} removed"));
+            }
         }
     }
 

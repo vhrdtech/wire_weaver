@@ -398,7 +398,10 @@ fn method(resource: &DynResource, exprs: &[syn::Expr]) -> Result<(Op, Option<Typ
 }
 
 /// The id and version of the trait of a role, which name it on the bus.
-fn role_version(role: &ApiItemOwned, bundle: &ApiBundleOwned) -> Result<CompactVersion> {
+pub(super) fn role_version(
+    role: &ApiItemOwned,
+    bundle: &ApiBundleOwned,
+) -> Result<CompactVersion> {
     let level = role.get_as_level(bundle)?;
     let id = level.compact_id.ok_or_else(|| {
         anyhow!(

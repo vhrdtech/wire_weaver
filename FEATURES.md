@@ -1805,8 +1805,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `can::frame_time`, `ww bus budget`; tests in `wire_weaver_client` (`can::tests::budget`, against `ww_can_sim`
   traffic). Requests at a shared time count with their time. Left out: requests with replies, link sessions, items in
   resource arrays, and several messages in one CAN FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
-- 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
-  node that misses one, not only after missed heartbeats.
+- 🧪 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period
+  (`liveliness!(imu, within = 100 ms)` in the bus API), and the host flags a node that misses it, apart from missed
+  heartbeats, with the time since when, and clears it. `BusApi::liveliness`, `BusDiscovery::watch_liveliness`, the
+  generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
+  first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
+  not known to have the role, and nodes have no publishing API of their own yet. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
@@ -2757,10 +2761,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
   sector (`docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
-- 💡 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
+- 🧪 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
   choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
   with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
+  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
+  takeover within `TAKEOVER`, and `SlewClock`, which doesn't jump. The tie-break is the 16-bit hash of the unique id,
+  which is all a heartbeat carries. Missing: the check of the workspace, a run on boards (CBUS-6), Ethernet and USB.
+  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,
   `Decibel`, `Loss<L>`, `Absorbance`, `DampingRatio`, `Metres100`, ...) reach `ww_si` and every API through its

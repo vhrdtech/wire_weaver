@@ -98,6 +98,10 @@ impl wire_weaver::WireWeaverSharedApiBackend for Counter {
         Counter::is_shared(data)
     }
 
+    fn reply_room(data: &[u8], limit: usize) -> usize {
+        Counter::reply_room(data, limit)
+    }
+
     async fn process_shared_bytes<'a>(
         &self,
         origin: &wire_weaver::CallContext,

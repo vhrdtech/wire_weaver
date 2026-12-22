@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use futures_util::stream::{Stream, StreamExt};
 use wire_weaver::call::Error as CallError;
+use wire_weaver::grow::GrowBuffer;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
 use wire_weaver::stream::{Positioned, TimePoint, Timed};
 use ww_client_server::stream::StreamHead;
@@ -215,10 +216,10 @@ where
 {
     /// Serialize the sealed batch into `buf`: whole, or the longest start of it that fits, the rest sent next. An
     /// item too long alone is skipped (its error returned), as a plain pump skips it.
-    fn send(&mut self, buf: &mut [u8]) -> Result<usize, ShrinkWrapError> {
+    fn send(&mut self, buf: &mut GrowBuffer) -> Result<usize, ShrinkWrapError> {
         let n = self.batch.len();
         let head = self.head_of(n);
-        let err = match (self.ser)(head.as_ref(), &self.batch, buf) {
+        let err = match buf.write(|buf| (self.ser)(head.as_ref(), &self.batch, buf)) {
             Ok(len) => {
                 self.sent(n);
                 return Ok(len);
@@ -230,7 +231,11 @@ where
         while too_long - fits > 1 {
             let mid = fits + (too_long - fits) / 2;
             let head = self.head_of(mid);
-            if (self.ser)(head.as_ref(), &self.batch[..mid], buf).is_ok() {
+            let items = &self.batch[..mid];
+            if buf
+                .write(|buf| (self.ser)(head.as_ref(), items, buf))
+                .is_ok()
+            {
                 fits = mid;
             } else {
                 too_long = mid;
@@ -241,7 +246,8 @@ where
             return Err(err);
         }
         let head = self.head_of(fits);
-        let len = (self.ser)(head.as_ref(), &self.batch[..fits], buf)?;
+        let items = &self.batch[..fits];
+        let len = buf.write(|buf| (self.ser)(head.as_ref(), items, buf))?;
         self.sent(fits);
         Ok(len)
     }
@@ -251,12 +257,12 @@ impl<S, W, F, E> Pump for Batches<Pin<Box<S>>, W, F, E>
 where
     S: Stream<Item = (Option<StreamHead>, W)> + ?Sized,
     F: FnMut(Option<&StreamHead>, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError>,
-    E: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    E: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
     fn poll_event(
         &mut self,
         cx: &mut Context<'_>,
-        buf: &mut [u8],
+        buf: &mut GrowBuffer,
         now: Instant,
     ) -> Poll<Option<Polled>> {
         loop {
@@ -269,7 +275,7 @@ where
             }
             let Some(items) = self.items.as_mut() else {
                 if self.batch.is_empty() {
-                    return Poll::Ready(self.end.take().map(|end| Polled::Event(end(buf))));
+                    return Poll::Ready(self.end.take().map(|end| Polled::Event(buf.write(end))));
                 }
                 self.sealed = true;
                 continue;
@@ -351,11 +357,13 @@ mod tests {
         S: Stream<Item = (Option<StreamHead>, u8)> + ?Sized,
     {
         let mut cx = Context::from_waker(Waker::noop());
-        let mut buf = vec![0u8; buf_len];
+        let mut buf = GrowBuffer::new(buf_len);
         let mut events = vec![];
         loop {
             match pump.poll_event(&mut cx, &mut buf, now) {
-                Poll::Ready(Some(Polled::Event(Ok(len)))) => events.push(buf[..len].to_vec()),
+                Poll::Ready(Some(Polled::Event(Ok(len)))) => {
+                    events.push(buf.bytes()[..len].to_vec())
+                }
                 Poll::Ready(Some(Polled::Event(Err(_)))) => events.push(vec![]),
                 Poll::Ready(Some(Polled::Changed)) => unreachable!("a batch pump has no watch"),
                 Poll::Ready(None) | Poll::Pending => return events,

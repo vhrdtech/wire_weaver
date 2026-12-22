@@ -146,10 +146,11 @@ impl From<ShrinkWrapError> for SendError {
 /// of handlers.
 pub trait EventOut {
     /// Serialize an event with `ser` into a scratch buffer and send it. `ser` returns the length of the
-    /// serialized event, which must start at the beginning of the buffer it is given.
+    /// serialized event, which must start at the beginning of the buffer it is given. When it runs out of room it
+    /// may be run again with a longer buffer.
     fn send_with<F>(&mut self, ser: F) -> impl Future<Output = Result<(), SendError>>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>;
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>;
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
     fn send_event<T: SerializeShrinkWrap>(
@@ -168,7 +169,7 @@ pub trait EventOut {
         ser: F,
     ) -> impl Future<Output = Result<(), SendError>>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         _ = route;
         self.send_with(ser)
@@ -191,10 +192,11 @@ pub trait EventOut {
 /// Generated `stream_data_ser()` methods are `<name>_send_blocking`.
 pub trait BlockingEventOut {
     /// Serialize an event with `ser` into a scratch buffer and send it. `ser` returns the length of the
-    /// serialized event, which must start at the beginning of the buffer it is given.
+    /// serialized event, which must start at the beginning of the buffer it is given. When it runs out of room it
+    /// may be run again with a longer buffer.
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>;
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>;
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
     fn send_event_blocking<T: SerializeShrinkWrap>(&mut self, event: &T) -> Result<(), SendError> {
@@ -206,7 +208,7 @@ pub trait BlockingEventOut {
     /// [send_with_blocking](Self::send_with_blocking) by default.
     fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         _ = route;
         self.send_with_blocking(ser)
@@ -238,34 +240,76 @@ fn ser_into<T: SerializeShrinkWrap>(
 /// A [MessageSink] with a scratch buffer to serialize events into.
 pub struct EventWriter<'s, S> {
     pub sink: S,
-    pub scratch: &'s mut [u8],
+    scratch: Scratch<'s>,
+}
+
+/// Where an [EventWriter] serializes events.
+enum Scratch<'s> {
+    Fixed(&'s mut [u8]),
+    /// As long as the events need it to be.
+    #[cfg(feature = "std")]
+    Grow(&'s mut crate::grow::GrowBuffer),
+}
+
+impl Scratch<'_> {
+    /// The event `ser` writes.
+    #[inline(always)]
+    fn write(
+        &mut self,
+        mut ser: impl FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    ) -> Result<&[u8], ShrinkWrapError> {
+        match self {
+            Scratch::Fixed(scratch) => {
+                let len = ser(scratch)?;
+                Ok(&scratch[..len])
+            }
+            #[cfg(feature = "std")]
+            Scratch::Grow(scratch) => {
+                let len = scratch.write(ser)?;
+                Ok(&scratch.bytes()[..len])
+            }
+        }
+    }
 }
 
 impl<'s, S> EventWriter<'s, S> {
+    /// Events up to the length of `scratch`.
     pub fn new(sink: S, scratch: &'s mut [u8]) -> Self {
-        EventWriter { sink, scratch }
+        EventWriter {
+            sink,
+            scratch: Scratch::Fixed(scratch),
+        }
+    }
+
+    /// Events up to the limit of `scratch`, which grows to the longest one.
+    #[cfg(feature = "std")]
+    pub fn growing(sink: S, scratch: &'s mut crate::grow::GrowBuffer) -> Self {
+        EventWriter {
+            sink,
+            scratch: Scratch::Grow(scratch),
+        }
     }
 }
 
 impl<S: MessageSink> EventOut for EventWriter<'_, S> {
     async fn send_with<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let len = ser(self.scratch)?;
+        let event = self.scratch.write(ser)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], Route::EVENT))
+            .send(SerializedEvent::new(event, Route::EVENT))
             .await
             .map_err(|_| SendError::Sink)
     }
 
     async fn send_reply_with<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let len = ser(self.scratch)?;
+        let event = self.scratch.write(ser)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], route))
+            .send(SerializedEvent::new(event, route))
             .await
             .map_err(|_| SendError::Sink)
     }
@@ -281,21 +325,21 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
 impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let len = ser(self.scratch)?;
+        let event = self.scratch.write(ser)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], Route::EVENT))
+            .send(SerializedEvent::new(event, Route::EVENT))
             .map_err(|_| SendError::Sink)
     }
 
     fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        let len = ser(self.scratch)?;
+        let event = self.scratch.write(ser)?;
         self.sink
-            .send(SerializedEvent::new(&self.scratch[..len], route))
+            .send(SerializedEvent::new(event, route))
             .map_err(|_| SendError::Sink)
     }
 
@@ -664,9 +708,9 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
 
     /// Serialize a message with `ser` outside the lock: `priority` is a reply's, [Priority::NORMAL] for an event.
     /// Only the call of `ser` is generic, so that a dispatcher's many serializers share the rest.
-    fn push<F>(&self, route: Route, ser: F) -> Result<(), SendError>
+    fn push<F>(&self, route: Route, mut ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         match self.reserve()? {
             Reserved::Buf { buf, start } => {
@@ -882,9 +926,9 @@ fn header_of(len: usize, route: Route) -> Result<[u8; QUEUE_HEADER_LEN], SendErr
 
 /// `ser` into `buf`; a length past the room it had is a broken writer: refused, never read past.
 #[cfg(feature = "std")]
-fn ser_checked<F>(buf: &mut [u8], ser: F) -> Result<usize, SendError>
+fn ser_checked<F>(buf: &mut [u8], mut ser: F) -> Result<usize, SendError>
 where
-    F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
     let room = buf.len();
     let len = ser(buf)?;
@@ -904,7 +948,7 @@ fn push_owned<F>(
     ser: F,
 ) -> Result<(), SendError>
 where
-    F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
 {
     let start = overflow.len();
     overflow.resize(start + QUEUE_HEADER_LEN + room, 0);
@@ -980,7 +1024,7 @@ impl<'q, M, S: ?Sized> EventQueue<'q, M, S> {
 impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M, S> {
     async fn send_with<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
         self.buffer.push(Route::EVENT, ser)
@@ -988,7 +1032,7 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
 
     async fn send_reply_with<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.room_for(None).await;
         self.buffer.push(route, ser)
@@ -1003,14 +1047,14 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
 impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, M, S> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.push(Route::EVENT, ser)
     }
 
     fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.buffer.push(route, ser)
     }
@@ -1090,7 +1134,7 @@ impl<'c, O, M: Copy> Context<'c, O, M> {
 impl<O: EventOut, M> EventOut for Context<'_, O, M> {
     fn send_with<F>(&mut self, ser: F) -> impl Future<Output = Result<(), SendError>>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.out.send_with(ser)
     }
@@ -1101,7 +1145,7 @@ impl<O: EventOut, M> EventOut for Context<'_, O, M> {
         ser: F,
     ) -> impl Future<Output = Result<(), SendError>>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.out.send_reply_with(route, ser)
     }
@@ -1118,14 +1162,14 @@ impl<O: EventOut, M> EventOut for Context<'_, O, M> {
 impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.out.send_with_blocking(ser)
     }
 
     fn send_reply_with_blocking<F>(&mut self, route: Route, ser: F) -> Result<(), SendError>
     where
-        F: FnOnce(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
         self.out.send_reply_with_blocking(route, ser)
     }

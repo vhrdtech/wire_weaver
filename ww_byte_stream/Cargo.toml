@@ -21,6 +21,7 @@ edge-http = { workspace = true, optional = true }
 edge-ws = { workspace = true, optional = true }
 futures-util = { workspace = true, features = ["io", "std"] }
 httparse = { workspace = true, optional = true }
+wire_weaver = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, optional = true }
 
 [dev-dependencies]

@@ -220,7 +220,35 @@ fn resume_restarts_and_takes_the_new_raw_bit() {
     assert_eq!(Decoder::new().decode(&data).unwrap(), line(3));
 }
 
-/// An item that fails to serialize: nothing sent, the next event restarts (the codec may hold part of it).
+/// An item that doesn't fit is written again into a longer buffer: the host decodes it, and nothing restarts.
+#[test]
+fn a_longer_buffer_goes_on_with_the_history() {
+    let mut s = Compressed::new(Enc::new(1024)).restart_every(0);
+    s.open_session(1, false);
+    let mut decoder = Decoder::new();
+    let (_, data) = send(&mut s, &line(0)).unwrap();
+    assert_eq!(decoder.decode(&data).unwrap(), line(0));
+    let head = s.head(5, None).unwrap();
+    assert!(!restarts(&head));
+    let item = line(1);
+    let mut write = |buf: &mut [u8]| {
+        s.write_item(buf, |b: &mut [u8]| {
+            b.get_mut(..item.len())
+                .ok_or(Error::OutOfBoundsWriteRawSlice)?
+                .copy_from_slice(&item);
+            Ok(item.len())
+        })
+    };
+    assert_eq!(write(&mut [0; 8]), Err(Error::OutOfBoundsWriteRawSlice));
+    let mut buf = [0; 256];
+    let len = write(&mut buf).unwrap();
+    assert_eq!(decoder.decode(&buf[..len]).unwrap(), item);
+    let (head, data) = send(&mut s, &line(2)).unwrap();
+    assert!(!restarts(&head));
+    assert_eq!(decoder.decode(&data).unwrap(), line(2));
+}
+
+/// An item that fails to serialize: nothing sent, the next event restarts.
 #[test]
 fn item_error_restarts() {
     let mut s = Compressed::new(Enc::new(1024)).restart_every(0);

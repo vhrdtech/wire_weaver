@@ -320,9 +320,9 @@ mod tests {
     struct Collect(Vec<Vec<u8>>);
 
     impl wire_weaver::BlockingEventOut for Collect {
-        fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+        fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
         where
-            F: FnOnce(&mut [u8]) -> Result<usize, wire_weaver::shrink_wrap::Error>,
+            F: FnMut(&mut [u8]) -> Result<usize, wire_weaver::shrink_wrap::Error>,
         {
             let mut buf = vec![0u8; 512];
             let len = ser(&mut buf).map_err(wire_weaver::SendError::Serialize)?;

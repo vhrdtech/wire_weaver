@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `ItemCodec::compress` leaves its history as it was on an error; a retry with a longer buffer restarts nothing (SRV-107).
+
 ### Miscellaneous Tasks
 
 - `Run` and `rx::Cause` live in `wire_weaver::stream`; re-exported here, paths unchanged (CLT-77).

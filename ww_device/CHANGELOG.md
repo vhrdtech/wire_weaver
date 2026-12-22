@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Mount event closures are `FnMut`, as `EventOut::send_with` takes them (SRV-107).
+
 ### Features
 
 - `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).

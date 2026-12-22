@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A server's connections hold a few KiB each at any message limit, was six times the limit (SRV-107). See `wire_weaver_server`.
 - `im_promise` follows its default branch; programs naming it drop `branch = "next"`.
 - A node id set by a person is fixed: a second board on it stays silent (CBUS-17). See `ww_chorus`.
 - A bit-rate switch that a CAN node refuses strands no node (CBUS-16). See `ww_chorus`, `wire_weaver_client`.

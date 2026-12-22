@@ -1,0 +1,26 @@
+[package]
+name = "connection_memory_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "API of the connection memory tests (SRV-107): small calls, long messages both ways, a stream of long items"
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# switches the derived types from borrowed to owned (Vec/String); this crate itself always builds with std
+std = []
+
+[dependencies]
+ww_api = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["counting", "information"] }
+
+[lints]
+workspace = true

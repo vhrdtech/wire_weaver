@@ -6,7 +6,7 @@ use ww_chorus_api::TimeQuality;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
-use super::{BusClock, Steer, TimeSource};
+use super::{BusClock, HOLDOVER, Steer, TimeSource};
 
 /// How fast a [SlewClock] goes to a new line: 0.5 % faster or slower than the line itself.
 pub const SLEW: Ppb<i32> = Ppb::new(5_000_000);
@@ -81,12 +81,19 @@ impl SlewClock {
             TimeSource::Bus if quality <= TimeQuality::HOST => 2,
             TimeSource::Host => 3,
             TimeSource::Bus => 4,
+            TimeSource::Free => 5,
         }
     }
 
-    /// Where its time is from, `None` before the first point.
-    pub fn source(&self) -> Option<TimeSource> {
-        self.line.map(|(source, _)| source)
+    /// Where its time is from at `now`: [TimeSource::Free] once the last point is [HOLDOVER] old. `None` before the first
+    /// point.
+    pub fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        let (source, line) = self.line?;
+        let coasts = now.raw().saturating_sub(line.local.raw());
+        Some(match coasts < u64::from(HOLDOVER.get()) {
+            true => source,
+            false => TimeSource::Free,
+        })
     }
 
     /// The shared time it shows at `local`, `None` before the first point.
@@ -119,8 +126,8 @@ impl Default for SlewClock {
 }
 
 impl BusClock for &Cell<SlewClock> {
-    fn source(&self) -> Option<TimeSource> {
-        self.get().source()
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        self.get().source(now)
     }
 
     fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
@@ -195,7 +202,8 @@ mod tests {
         assert!(clock.steer_from(TimeSource::Host, point(0, 0)));
         assert!(clock.steer_from(TimeSource::Bus, point(1, 0)));
         assert!(!clock.steer_from(TimeSource::Host, point(5_000_000, 0)));
-        assert_eq!(clock.source(), Some(TimeSource::Bus));
+        let at = DeviceMicros::from_raw;
+        assert_eq!(clock.source(at(5_000_000)), Some(TimeSource::Bus));
         assert!(clock.steer_from(TimeSource::Host, point(5_000_001, 0)));
 
         let mut clock = SlewClock::new().host_first();
@@ -217,7 +225,21 @@ mod tests {
         assert!(clock.steer_from(TimeSource::Bus, carried(1)));
         assert!(clock.steer_from(TimeSource::Host, point(2, 0)));
         assert!(!clock.steer_from(TimeSource::Bus, carried(3)));
-        assert_eq!(clock.source(), Some(TimeSource::Host));
+        let source = clock.source(DeviceMicros::from_raw(3));
+        assert_eq!(source, Some(TimeSource::Host));
+    }
+
+    #[test]
+    fn a_source_counts_until_the_holdover_is_over() {
+        let at = DeviceMicros::from_raw;
+        let mut clock = SlewClock::new();
+        assert_eq!(clock.source(at(0)), None);
+        assert!(clock.steer_from(TimeSource::Line, point(0, 0)));
+        assert_eq!(clock.source(at(9_999_999)), Some(TimeSource::Line));
+        assert_eq!(clock.source(at(10_000_000)), Some(TimeSource::Free));
+        assert_eq!(off(&clock, 20_000_000), 0);
+        assert!(clock.steer_from(TimeSource::Host, point(20_000_000, 0)));
+        assert_eq!(clock.source(at(20_000_000)), Some(TimeSource::Host));
     }
 
     #[test]

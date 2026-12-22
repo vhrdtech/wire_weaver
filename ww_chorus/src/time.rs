@@ -13,6 +13,8 @@
 //!   master. A clock that never had the time never sends.
 //! - **A clock that comes and goes:** a node that took over from a master and wasn't one for a minute waits twice as
 //!   long the next time, up to [HOLD_MAX].
+//! - **A source that goes:** a sync line, a host or a master that gave no point for [HOLDOVER] counts no more. The clock
+//!   runs on with the worst quality, so any clock with a source takes the bus from it.
 //! - **A master by configuration:** [Mastership].
 //! - **When the master goes:** a node that followed it carries its line on ([Steer] from the last fit), one quality
 //!   worse, and gives the bus back once a better clock returns.
@@ -50,6 +52,9 @@ pub const HOLD: Micros<u32> = Micros::new(5_000_000);
 
 /// The longest [HOLD], that of a standby whose better clock keeps coming and going.
 pub const HOLD_MAX: Micros<u32> = Micros::new(80_000_000);
+
+/// How long a clock whose source went counts as good as before. Then it runs free: it has the worst quality.
+pub const HOLDOVER: Micros<u32> = Micros::new(10_000_000);
 
 /// The time between two syncs by default: 0.05 % of a 1 Mbit/s bus, 0.5 % at 125 kbit/s.
 pub const PERIOD: Millis<u16> = Millis::new(250);
@@ -111,6 +116,8 @@ pub enum TimeSource {
     Bus,
     /// A host that steers the node over its own link.
     Host,
+    /// None any more: it runs on by its crystal since the last one went, longer ago than [HOLDOVER].
+    Free,
 }
 
 /// A point of the line a node's shared clock follows, as `ww_timebase`'s `SteerPoint`.
@@ -131,8 +138,9 @@ pub struct Steer {
 
 /// A node's shared clock, which the firmware gives: the one it serves as `ww_timebase::Clock`.
 pub trait BusClock {
-    /// Where its time is from, or was from last while it coasts. `None` for a clock without the time.
-    fn source(&self) -> Option<TimeSource>;
+    /// Where its time is from at `now`, or was from last while it coasts, for [HOLDOVER]: then it is
+    /// [TimeSource::Free]. `None` for a clock without the time.
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource>;
 
     /// The shared time of its line at `local`, some ms ago: what it slews to, not what it shows until it is there. A time
     /// master sends it, so that the nodes learn its rate and not that of its slew. `None` without the time.
@@ -569,6 +577,8 @@ pub struct NodeTime {
     follower: Follower,
     /// Of the master followed last
     followed: TimeQuality,
+    /// Raw µs of its last sync
+    synced_at: u64,
     /// Who the node is at the last poll, `None` when it can't be master
     own: Option<Candidate>,
     mastership: Mastership,
@@ -581,6 +591,7 @@ impl NodeTime {
             master: TimeMaster::new(period),
             follower: Follower::new(),
             followed: TimeQuality::WORST,
+            synced_at: 0,
             own: None,
             mastership: Mastership::Auto,
         }
@@ -607,10 +618,18 @@ impl NodeTime {
         self.master.heard().map(|(node, _)| node)
     }
 
-    fn quality(&self, clock: &impl BusClock) -> Option<TimeQuality> {
-        match (clock.source()?, self.mastership) {
-            (TimeSource::Bus, Mastership::Never) => None,
-            (TimeSource::Bus, _) => Some(self.followed.follower()),
+    fn quality(&self, now: DeviceMicros<u64>, clock: &impl BusClock) -> Option<TimeQuality> {
+        match (clock.source(now)?, self.mastership) {
+            (TimeSource::Bus | TimeSource::Free, Mastership::Never) => None,
+            (TimeSource::Free, _) => Some(TimeQuality::WORST),
+            (TimeSource::Bus, _) => {
+                // as the master it steers its clock itself, along the line it learned
+                let coasts = now.raw().saturating_sub(self.synced_at);
+                Some(match coasts < u64::from(HOLDOVER.get()) {
+                    true => self.followed.follower(),
+                    false => TimeQuality::WORST,
+                })
+            }
             (TimeSource::Line, mastership) => mastership.quality(TimeQuality::LINE),
             (TimeSource::Host, mastership) => mastership.quality(TimeQuality::HOST),
         }
@@ -641,7 +660,7 @@ impl NodeTime {
             return true;
         };
         let before = self.follows();
-        let quality = self.quality(clock);
+        let quality = self.quality(now, clock);
         if !self.master.receive(now, self.own, quality, from, &sync) {
             return true;
         }
@@ -649,9 +668,10 @@ impl NodeTime {
             self.follower.restart();
         }
         self.followed = sync.quality;
+        self.synced_at = now.raw();
         let waits = self.own.is_some()
             && self
-                .quality(clock)
+                .quality(now, clock)
                 .is_some_and(|quality| quality < sync.quality);
         if let Some(stamp) = stamp
             && let Some(steer) = self.follower.receive(now, &sync, stamp)
@@ -672,9 +692,9 @@ impl NodeTime {
         buf: &'b mut [u8],
     ) -> Option<SyncOut<'b>> {
         self.own = own;
-        let quality = self.quality(clock);
+        let quality = self.quality(now, clock);
         let sync = self.master.poll(now, own, quality)?;
-        if clock.source() == Some(TimeSource::Bus)
+        if clock.source(now) == Some(TimeSource::Bus)
             && let Some(fit) = &self.follower.fit
         {
             // it carries on the line of the master that went: its clock coasts no more

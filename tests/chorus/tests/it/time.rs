@@ -60,8 +60,8 @@ impl Shared {
 
 // --8<-- [start:clock]
 impl BusClock for Shared {
-    fn source(&self) -> Option<TimeSource> {
-        self.slewed.get().source()
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        self.slewed.get().source(now)
     }
 
     fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {

@@ -16,6 +16,7 @@
 
 ### Fixes
 
+- A master whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).
 - A PC that comes back steers the bus again through a node that followed it: `Steer::quality` (STD-51).
 - A node learns its rate again when the one it knows fits no pair of syncs (STD-51).
 - The slot size of a fixed type with padding inside is exact, by the new shrink_wrap (P2401#22dec-2059).

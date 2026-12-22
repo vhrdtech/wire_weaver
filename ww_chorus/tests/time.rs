@@ -31,8 +31,8 @@ const FRAME: u64 = 130_000;
 struct Shared(SlewClock);
 
 impl BusClock for Shared {
-    fn source(&self) -> Option<TimeSource> {
-        self.0.source()
+    fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
+        self.0.source(now)
     }
 
     fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
@@ -111,7 +111,7 @@ impl Board {
         let Some((source, off)) = self.own else {
             return;
         };
-        if !t.is_multiple_of(SECOND) && self.clock.0.source().is_some() {
+        if !t.is_multiple_of(SECOND) && self.shown_off(t).is_some() {
             return;
         }
         // at a full second its clock shows a full µs
@@ -421,7 +421,8 @@ fn a_host_that_comes_back_steers_a_board_that_followed() {
         bus.no_jumps = true;
         bus.boards[steered].own = Some((TimeSource::Host, 200));
         bus.run(2.0);
-        let source = bus.boards[steered].clock.source();
+        let board = &bus.boards[steered];
+        let source = board.clock.source(board.local(bus.t));
         assert_eq!(source, Some(TimeSource::Host));
         bus.run(8.0);
         assert_eq!(bus.masters(), [bus.boards[steered].id]);
@@ -666,7 +667,7 @@ fn two_masters_of_a_joined_bus_become_one_without_a_jump() {
 
     // split again: the part without a master gets one, and gives way to the better one
     bus.split = Some(vec![1, 3]);
-    bus.run(10.0);
+    bus.run(6.0);
     assert_eq!(bus.masters(), [2, 3]);
     bus.split = None;
     bus.run(1.0);
@@ -687,25 +688,60 @@ fn a_clock_that_comes_and_goes_does_not_move_the_master() {
     bus.no_jumps = true;
     let mut takeovers = 0;
     for _ in 0..12 {
-        // its sync line locks for 6 s, a little longer than it has to
-        bus.boards[2].set_time(TimeSource::Line, 0);
-        for _ in 0..60 {
+        // its sync line locks for 6 s, and counts for the holdover after that
+        bus.boards[2].own = Some((TimeSource::Line, 0));
+        for step in 0..300 {
+            if step == 60 {
+                bus.boards[2].own = None;
+            }
             let was = bus.boards[2].time.is_master();
             bus.run(0.1);
             takeovers += u32::from(!was && bus.boards[2].time.is_master());
         }
-        bus.boards[2].clock = Shared(SlewClock::new());
-        bus.run(4.0);
-        assert!(!bus.boards[2].time.is_master());
+        assert_eq!(bus.masters(), [1]);
     }
-    assert_eq!(takeovers, 1);
-    // it stays: the next time it has to hold twice as long
-    bus.boards[2].set_time(TimeSource::Line, 0);
+    assert_eq!(takeovers, 2);
+    // it stays: the next time it has to hold four times as long, from its first point a second later on
+    bus.boards[2].own = Some((TimeSource::Line, 0));
     let hold = f64::from(HOLD.get()) / 1e6;
-    bus.run(2.0 * hold - 0.5);
-    assert_ne!(bus.masters(), [7]);
+    bus.run(4.0 * hold + 0.5);
+    assert_eq!(bus.masters(), [1]);
     bus.run(1.0);
     assert_eq!(bus.masters(), [7]);
+}
+
+#[test]
+fn a_master_whose_sync_line_goes_leaves_the_bus_to_a_host() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 5).with_time(TimeSource::Line, 0),
+        Board::new(2, 20),
+        Board::new(3, -5).with_time(TimeSource::Host, 0),
+    ]);
+    bus.run(10.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.no_jumps = true;
+    bus.boards[0].own = None;
+    // the holdover, and the hold of the host's board
+    bus.run(15.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.run(2.5);
+    assert_eq!(bus.masters(), [3]);
+}
+
+#[test]
+fn a_board_that_carries_the_time_of_a_sync_line_leaves_the_bus_to_a_host() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Line, 0),
+        Board::new(2, 5),
+        Board::new(3, -5).with_time(TimeSource::Host, 0),
+    ]);
+    bus.run(10.0);
+    bus.no_jumps = true;
+    bus.boards[0].on = false;
+    bus.run(9.0);
+    assert_eq!(bus.masters(), [2]);
+    bus.run(8.5);
+    assert_eq!(bus.masters(), [3]);
 }
 
 #[test]

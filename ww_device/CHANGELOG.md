@@ -8,6 +8,8 @@
 
 ### Features
 
+- `can::UrgentQueue` with `CanSink::with_urgent` (feature `urgent`): one-frame events pass a long reply (TR-35).
+- `waiting::RequestQueue` with `with_waiting` (feature `waiting`): both servers serve waiting requests by priority (SRV-44).
 - `CanSink::anonymous`/`set_source` and `CanSource::unaddressed`/`set_own`: CAN nodes without a node id (CBUS-2).
 
 ### Documentation

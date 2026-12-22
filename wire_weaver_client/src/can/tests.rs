@@ -16,6 +16,7 @@ use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod budget;
+mod device_order;
 mod discovery;
 mod frame_time;
 mod openers;

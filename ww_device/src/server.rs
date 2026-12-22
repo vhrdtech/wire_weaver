@@ -1,12 +1,12 @@
 //! Async glue: [LinkTable] + [MessageTx] / [MessageRx] + a user backend. The event loop itself stays in
 //! user code, see [Server] for the intended use.
 
-use core::future::{Future, pending};
+use core::future::{Future, pending, ready};
 use core::mem::MaybeUninit;
 use core::ops::Range;
 use core::ptr::addr_of_mut;
 
-use embassy_futures::select::{Either, select};
+use embassy_futures::select::{Either, Either4, select, select4};
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
     SerializedEvent, WireWeaverAsyncApiBackend,
@@ -70,6 +70,10 @@ enum ReadyKind {
     Timeout,
     /// A request's shared time came
     Timed,
+    /// Nothing else arrived: a request that waits has its turn (SRV-44)
+    Turn,
+    /// An event waits that goes out ahead (TR-35)
+    Urgent,
     Due,
 }
 
@@ -457,6 +461,29 @@ impl<
     H: BusRequests<Rx::Key>,
 > Server<'a, Tx, Rx, C, M, N, Q, H>
 {
+    /// Serves requests by priority (SRV-44) from `queue`, a `static` of the firmware: what already arrived is taken
+    /// into it first, so the medium's receive buffer is free while a handler runs. The sessions share the queue.
+    ///
+    /// One that doesn't fit stays with the medium, which then takes in nothing more, until those before it had their
+    /// turn. Requests of the bus (`with_chorus`) don't wait. [with_timed](Server::with_timed) comes first.
+    #[cfg(feature = "waiting")]
+    pub fn with_waiting<const SLOTS: usize, const BYTES: usize>(
+        self,
+        queue: &'a mut crate::waiting::RequestQueue<SLOTS, BYTES>,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::waiting::Waiting<'a, Q, SLOTS, BYTES>, H> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: crate::waiting::Waiting::new(queue, self.timed),
+            bus: self.bus,
+        }
+    }
+
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q, H> {
         Server {
@@ -548,10 +575,22 @@ impl<
                 None => pending().await,
             }
         };
-        match select(self.rx.wait_message(), timer).await {
-            Either::First(Ok(())) => Ready(ReadyKind::Message),
-            Either::First(Err(_)) => Ready(ReadyKind::TransportDown),
-            Either::Second(()) => Ready(kind),
+        let turns = Q::TURNS && self.timed.waits();
+        // asked after the medium: what already arrived is taken in before the next request is chosen
+        let turn = async {
+            if turns {
+                ready(()).await
+            } else {
+                pending().await
+            }
+        };
+        let urgent = self.out.tx.wait_urgent();
+        match select4(self.rx.wait_message(), timer, turn, urgent).await {
+            Either4::First(Ok(())) => Ready(ReadyKind::Message),
+            Either4::First(Err(_)) => Ready(ReadyKind::TransportDown),
+            Either4::Second(()) => Ready(kind),
+            Either4::Third(()) => Ready(ReadyKind::Turn),
+            Either4::Fourth(()) => Ready(ReadyKind::Urgent),
         }
     }
 
@@ -594,6 +633,8 @@ impl<
         // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
         let mut bus_reply = None;
         let mut received = false;
+        // one request that waits has its turn in this round
+        let mut turn = false;
         match ready.0 {
             ReadyKind::TransportUp => {
                 self.rx.reset();
@@ -608,11 +649,24 @@ impl<
                 self.bus.clear();
             }
             ReadyKind::Timeout => self.link.handle_timeout(now),
-            ReadyKind::Timed => {}
+            ReadyKind::Timed | ReadyKind::Urgent => {}
+            ReadyKind::Turn => turn = true,
             ReadyKind::Due => return None,
+            // the message stays with the receive side until those before it had their turn
+            ReadyKind::Message
+                if Q::TURNS
+                    && self
+                        .rx
+                        .message()
+                        .is_some_and(|(_, kind, message)| self.timed.turn_before(kind, message)) =>
+            {
+                turn = true;
+            }
             ReadyKind::Message => {
                 received = true;
                 if let Some((key, kind, message)) = self.rx.message() {
+                    // so that messages which don't wait can't hold back those that do
+                    turn = kind != LinkTable::<Rx::Key, N>::data_kind();
                     let addressed = self.rx.addressed();
                     if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
                         // no session: the caller needn't have one (CBUS-3)
@@ -655,6 +709,7 @@ impl<
             let step = if let Some((slot, key, request)) = request.take() {
                 let connection = self.link.connection(slot);
                 match self.timed.arrived(request, connection, self.scratch) {
+                    None if Q::TURNS && self.timed.keep(request, connection) => continue,
                     None => Step::session(slot, key.peer(), connection, request),
                     // a request's answer from the queue goes out as its reply would (CLT-50)
                     Some(answer) => Step::Answer(slot, crate::request_priority(request), answer),
@@ -667,6 +722,16 @@ impl<
                         continue;
                     }
                 }
+            } else if Q::TURNS && core::mem::take(&mut turn) {
+                let Some((connection, request)) = self.timed.next_turn() else {
+                    continue;
+                };
+                // its session went down since, and its reply with it
+                let Some(slot) = self.link.slot_of(connection) else {
+                    continue;
+                };
+                let peer = self.link.key(slot).map_or(Peer::Unknown, |key| key.peer());
+                Step::session(slot, peer, connection, request)
             } else {
                 if !self.link.any_up() {
                     break;
@@ -735,7 +800,6 @@ impl<
                 let reply = self.bus.answered(reply, self.event_scratch);
                 bus_reply = reply.map(InScratch::new);
             }
-            // TODO(SRV-44): serve waiting requests by priority, the highest first
         }
         if received {
             self.rx.consume();
@@ -751,7 +815,16 @@ impl<
                 PollOutOfLine(sent).await;
             }
         }
+        if Tx::URGENT {
+            // before the link's own frames, which urgent events would go ahead of
+            for slot in (0..N).filter(|slot| !self.link.is_up(*slot)) {
+                self.out.tx.set_session(slot, None);
+            }
+        }
         self.drain_transmit().await;
+        if Tx::URGENT {
+            self.send_urgent().await;
+        }
         let event = self.link.poll_event();
         // what waits for its time came on a session that went down: it goes with it
         if let Some(SessionEvent {
@@ -803,6 +876,22 @@ impl<
     pub async fn disconnect(&mut self, reason: ww_link::DisconnectReason) {
         self.link.disconnect(reason);
         self.drain_transmit().await;
+    }
+
+    /// Tell the transmit side whose sessions are up, and send one event that goes out ahead (TR-35): what waits next
+    /// ends the next [wait](Self::wait).
+    async fn send_urgent(&mut self) {
+        for slot in 0..N {
+            let host = self.link.key(slot).filter(|_| self.link.is_up(slot));
+            let connection = self.link.connection(slot);
+            self.out
+                .tx
+                .set_session(slot, host.map(|host| (connection, host)));
+        }
+        if self.link.is_transport_up() && self.out.tx.write_urgent().await.is_err() {
+            warn!("write failed, transport down");
+            self.link.on_transport_down();
+        }
     }
 
     /// Write out everything the link core wants to send.

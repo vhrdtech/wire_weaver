@@ -16,7 +16,11 @@ const SLOT: usize = 600;
 /// A node with 3 priority classes, the fewest a receiver keeps, gets the urgent message first and both whole.
 async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, format: CanFormat) {
     let bus = Bus::new(sim);
-    let node = bus.attach(NodeConfig::default());
+    // read only once both are sent
+    let node = bus.attach(NodeConfig {
+        rx_fifo_len: 256,
+        ..NodeConfig::default()
+    });
     let watch = bus.attach(NodeConfig::default());
     let interface = SimInterface::new(
         bus.attach(NodeConfig::default()),

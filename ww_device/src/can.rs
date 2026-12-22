@@ -22,7 +22,7 @@ use ww_link::can::{
 };
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
-use wire_weaver::{NodeId, Peer, WireWeaverApiBackend};
+use wire_weaver::{ConnectionId, NodeId, Peer, WireWeaverApiBackend};
 pub use ww_link::can::CanFilter;
 
 use crate::Priority;
@@ -38,6 +38,13 @@ use crate::timed::TimedRequests;
 use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
+
+#[cfg(feature = "urgent")]
+mod urgent;
+#[cfg(feature = "urgent")]
+pub use embassy_sync::blocking_mutex::raw as mutex;
+#[cfg(feature = "urgent")]
+pub use urgent::{Urgent, UrgentError, UrgentQueue};
 
 /// The transmit half of a CAN driver.
 pub trait CanTx {
@@ -154,13 +161,75 @@ impl SessionKey for SourceId {
 
 /// [PacketSink] on CAN: each frame gets the identifier of its head bits, priority, the host it goes to and the
 /// next count of its priority. `F` is the bus's form, classic CAN or CAN FD.
-pub struct CanSink<D, F = CanFraming> {
+///
+/// `U` holds events that go out before what the server sends (`with_urgent`, feature `urgent`), none by default.
+pub struct CanSink<D, F = CanFraming, U = NoUrgent> {
     driver: D,
     transmitter: CanTransmitter<F>,
     /// The host frames go to, every node before the first session.
     to: u8,
     /// Of the next frame, see [MessageTx::mark](crate::MessageTx::mark)
     mark: Option<u8>,
+    urgent: U,
+}
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for super::NoUrgent {}
+}
+use sealed::Sealed;
+
+/// The events of a [CanSink] that go out before what the server sends. Implemented by [NoUrgent] and `Urgent`,
+/// sealed.
+pub trait UrgentEvents: Sealed {
+    /// The sessions it keeps the hosts of, 0 when it has no events at all: the code for them is then left out.
+    const HOSTS: usize;
+
+    /// Waits until an event waits. Cancel-safe.
+    fn wait(&self) -> impl Future<Output = ()>;
+
+    /// Makes the next event the [current](Self::current) one. `passing` is the priority of the frame it would go
+    /// before, `None` between two messages; false when there is no event, or it may not pass that one.
+    fn take(&mut self, passing: Option<Priority>) -> bool;
+
+    /// The host in `slot`, when the current event is for it.
+    fn destination(&self, slot: usize) -> Option<u8>;
+
+    /// The current event's frame: its head, priority and bytes.
+    fn current(&self) -> (CanHeadBits, Priority, &[u8]);
+
+    /// The session in `slot` is up on this connection with this host, or down.
+    fn set_session(&mut self, slot: usize, host: Option<(ConnectionId, SourceId)>);
+}
+
+/// No events that go out before others: a [CanSink]'s default.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct NoUrgent;
+
+impl UrgentEvents for NoUrgent {
+    const HOSTS: usize = 0;
+
+    fn wait(&self) -> impl Future<Output = ()> {
+        core::future::pending()
+    }
+
+    #[inline(always)]
+    fn take(&mut self, _passing: Option<Priority>) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    fn destination(&self, _slot: usize) -> Option<u8> {
+        None
+    }
+
+    #[inline(always)]
+    fn current(&self) -> (CanHeadBits, Priority, &[u8]) {
+        (CanHeadBits::default(), Priority::URGENT, &[])
+    }
+
+    #[inline(always)]
+    fn set_session(&mut self, _slot: usize, _host: Option<(ConnectionId, SourceId)>) {}
 }
 
 impl<D, F: CanForm> CanSink<D, F> {
@@ -171,6 +240,7 @@ impl<D, F: CanForm> CanSink<D, F> {
             transmitter: CanTransmitter::new(own),
             to: ALL,
             mark: None,
+            urgent: NoUrgent,
         }
     }
 
@@ -181,9 +251,12 @@ impl<D, F: CanForm> CanSink<D, F> {
             transmitter: CanTransmitter::anonymous(pseudo),
             to: ALL,
             mark: None,
+            urgent: NoUrgent,
         }
     }
+}
 
+impl<D, F: CanForm, U: UrgentEvents> CanSink<D, F, U> {
     /// The address frames go out from.
     pub fn source(&self) -> SourceId {
         self.transmitter.source()
@@ -220,11 +293,35 @@ impl<D, F: CanForm> CanSink<D, F> {
     }
 }
 
-impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
+impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
     type Error = D::Error;
     type Framing = F;
     type Key = SourceId;
     const USES_PRIORITY: bool = true;
+    const URGENT: bool = U::HOSTS > 0;
+
+    fn wait_urgent(&mut self) -> impl Future<Output = ()> {
+        self.urgent.wait()
+    }
+
+    async fn write_urgent(&mut self, passing: Option<Priority>) -> Result<(), D::Error> {
+        if !self.urgent.take(passing) {
+            return Ok(());
+        }
+        for slot in 0..U::HOSTS {
+            let Some(to) = self.urgent.destination(slot) else {
+                continue;
+            };
+            let (head, priority, bytes) = self.urgent.current();
+            let id = self.transmitter.next_id(to, head, priority);
+            self.driver.send(id.to_raw(), bytes, None).await?;
+        }
+        Ok(())
+    }
+
+    fn set_session(&mut self, slot: usize, host: Option<(ConnectionId, SourceId)>) {
+        self.urgent.set_session(slot, host);
+    }
 
     fn switch_to(&mut self, to: SourceId) {
         self.to = to.get();
@@ -248,10 +345,26 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
     }
 }
 
-impl<D: BlockingCanTx, F: CanForm> blocking::PacketSink for CanSink<D, F> {
+impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for CanSink<D, F, U> {
     type Error = D::Error;
     type Framing = F;
     const USES_PRIORITY: bool = true;
+    const URGENT: bool = U::HOSTS > 0;
+
+    fn write_urgent(&mut self, passing: Option<Priority>) -> Result<bool, D::Error> {
+        if !self.urgent.take(passing) {
+            return Ok(false);
+        }
+        for slot in 0..U::HOSTS {
+            let Some(to) = self.urgent.destination(slot) else {
+                continue;
+            };
+            let (head, priority, bytes) = self.urgent.current();
+            let id = self.transmitter.next_id(to, head, priority);
+            self.driver.send(id.to_raw(), bytes, None)?;
+        }
+        Ok(true)
+    }
 
     fn mark(&mut self, mark: u8) {
         self.mark = Some(mark);
@@ -267,9 +380,15 @@ impl<D: BlockingCanTx, F: CanForm> blocking::PacketSink for CanSink<D, F> {
     }
 }
 
-impl<D: BlockingCanTx, F: CanForm> blocking::SwitchTo<SourceId> for CanSink<D, F> {
+impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::SwitchTo<SourceId>
+    for CanSink<D, F, U>
+{
     fn switch_to(&mut self, to: SourceId) {
         self.to = to.get();
+    }
+
+    fn set_session(&mut self, host: Option<(ConnectionId, SourceId)>) {
+        self.urgent.set_session(0, host);
     }
 }
 
@@ -447,7 +566,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
 /// Discovery (CBUS-2) sends heartbeats to every node and a node without an id to the allocator's address, from the
 /// node id it gave the node or a pseudo-id.
 #[cfg(feature = "chorus")]
-impl<D, F: CanForm> DiscoveryTx<SourceId> for CanSink<D, F> {
+impl<D, F: CanForm, U: UrgentEvents> DiscoveryTx<SourceId> for CanSink<D, F, U> {
     fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
         use ww_chorus::discovery::Destination;
         match to {
@@ -482,12 +601,13 @@ impl<D, F: CanForm> DiscoveryTx<SourceId> for CanSink<D, F> {
 impl<
     D: CanTx,
     F: CanForm,
+    U: UrgentEvents,
     T: ww_tap::Tap,
     W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
-> DiscoveryTx<SourceId> for crate::FramedTx<'_, CanSink<D, F>, T, W>
+> DiscoveryTx<SourceId> for crate::FramedTx<'_, CanSink<D, F, U>, T, W>
 {
     fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
-        <CanSink<D, F> as DiscoveryTx<SourceId>>::key_of(to)
+        <CanSink<D, F, U> as DiscoveryTx<SourceId>>::key_of(to)
     }
 
     fn set_source(&mut self, source: ww_chorus::discovery::Source) {
@@ -507,7 +627,7 @@ fn time_source(source: SourceId, stamps: bool) -> Option<NodeId> {
 
 /// The bus's time (CBUS-5) goes to every node.
 #[cfg(feature = "chorus")]
-impl<D: BlockingCanTx, F: CanForm> TimeTx<SourceId> for CanSink<D, F> {
+impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> TimeTx<SourceId> for CanSink<D, F, U> {
     fn every_node() -> Option<SourceId> {
         SourceId::new(ALL)
     }
@@ -526,9 +646,10 @@ impl<D: BlockingCanTx, F: CanForm> TimeTx<SourceId> for CanSink<D, F> {
 impl<
     D: CanTx,
     F: CanForm,
+    U: UrgentEvents,
     T: ww_tap::Tap,
     W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
-> TimeTx<SourceId> for crate::FramedTx<'_, CanSink<D, F>, T, W>
+> TimeTx<SourceId> for crate::FramedTx<'_, CanSink<D, F, U>, T, W>
 {
     fn every_node() -> Option<SourceId> {
         SourceId::new(ALL)

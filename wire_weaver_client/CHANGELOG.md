@@ -38,6 +38,7 @@
 
 ### Added
 
+- A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
 - `can::budget`: the load of a CAN bus from its bus API and message rates; `can::parse_bit_rates` (CBUS-9).
 - `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).
 - `can::discovery::listen`, `DiscoveryConfig::listen_only`, `CanBus::open_named`, `product_by_hash`: a bus's nodes, heard or roll-called.
@@ -104,7 +105,6 @@
 
 ### Features
 
-- A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

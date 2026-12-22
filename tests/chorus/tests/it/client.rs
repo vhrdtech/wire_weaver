@@ -420,7 +420,7 @@ async fn a_node_without_chorus_answers_over_its_session() {
         board.angle = Angle::new(20);
         let seen = Rc::default();
         tokio::task::spawn_local(serve::<2, _>(leg.bus.clone(), SESSION, |_| {}, board, seen));
-        let session = Client::config(|c| {
+        let device = Client::config(|c| {
             c.can(bus_name("client session", served), node_id(SESSION))
                 .resolver(tests_common::resolver())
         })
@@ -429,7 +429,7 @@ async fn a_node_without_chorus_answers_over_its_session() {
         .expect("connect");
         let last = node(SESSION.into());
         let session =
-            SessionNode::new(last, session.cmd.clone()).ranked_role(JOINT.gid, Rank::new(3));
+            SessionNode::new(last, device.cmd.clone()).ranked_role(JOINT.gid, Rank::new(3));
         let config = RobotBus::config().session(session);
         let discovery = Arc::new(BusDiscovery::start(&leg.can, DiscoveryConfig::new()));
         let leg = Leg {
@@ -445,6 +445,15 @@ async fn a_node_without_chorus_answers_over_its_session() {
             values(&angles),
             expected.map(|(n, raw)| (n, Angle::new(raw)))
         );
+        // without an answer, but before whatever the program sends the node next
+        assert!(!device.read_brake().read().await.unwrap());
+        leg.freeze(all).send().await.unwrap();
+        assert!(device.read_brake().read().await.unwrap());
+        let write = leg.torque(all).write(JointTorque::new(9));
+        write.send().await.unwrap();
+        leg.step().send().await.unwrap();
+        let torque = device.joint().read_torque().read().await.unwrap();
+        assert_eq!(torque, JointTorque::new(9));
         assert!(leg.freeze(all).collect().await.unwrap().is_all_ok());
 
         // as a program without the generated client does

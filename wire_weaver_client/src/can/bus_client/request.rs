@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use tokio::task::JoinSet;
 use tokio::time::Instant;
+use tracing::debug;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
@@ -18,7 +19,7 @@ use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 use super::budget::{ReplyLen, message_time};
 use super::collected::{Follow, Replies, Reply, received};
 use super::members::{Probe, Roll, Standing};
-use super::session::{SessionCall, SessionFuture, SessionTerms, trait_item};
+use super::session::{SessionCall, SessionRequest, SessionTerms, trait_item};
 use super::{
     BusBudget, BusClient, BusProperty, BusTarget, Collected, Inner, NodeResult, SessionNode,
     next_seq, resource_path,
@@ -112,7 +113,7 @@ impl BusScope {
                 if let Some(t) = terms.at {
                     call = call.at(t);
                 }
-                Ok(Box::pin(call.call()))
+                Ok(Box::new(call))
             })
         };
         let payload = args.map(|data| Payload::Item {
@@ -292,6 +293,9 @@ where
     /// Sends the request without asking for an answer: one message, whatever the number of nodes. It is sent also when
     /// every node known is incompatible, so that a stop reaches whoever is there.
     ///
+    /// A request sent after this returned reaches every node after this one. As a node that isn't on the bus, one whose
+    /// own connection is down misses it: only [Self::collect] tells.
+    ///
     /// # Errors
     ///
     /// The request could not be serialized, or the bus is closed.
@@ -321,10 +325,17 @@ where
             }
         }
         let terms = self.terms.for_session(SESSION_GRACE);
+        let mut running = JoinSet::new();
         for node in sessions {
             // a node without a place among the values has nothing to do, as on the bus
             if let Ok(request) = (self.how.session)(node, &terms, payload.data()) {
-                tokio::spawn(request);
+                let node = node.node();
+                running.spawn(async move { (node, request.tell().await) });
+            }
+        }
+        while let Some(done) = running.join_next().await {
+            if let Ok((node, Err(e))) = done {
+                debug!("{} not sent to node {}: {e}", self.how.resource, node.0.0);
             }
         }
         Ok(())
@@ -391,7 +402,7 @@ where
             let node = session.node();
             match (self.how.session)(session, &terms, payload.data()) {
                 Ok(request) => {
-                    running.spawn(async move { (node, request.await) });
+                    running.spawn(async move { (node, request.ask().await) });
                 }
                 Err(why) => {
                     answers.results.insert(node, NodeResult::Refused(why));
@@ -451,12 +462,12 @@ impl BusRequest<(), Error> {
     }
 }
 
-/// Commits the items of `staged` that `node` has, all at once: the first error is the result.
+/// Commits of the items of `staged` that `node` has.
 fn commit(
     node: &SessionNode,
     terms: &SessionTerms,
     staged: &'static [(CompactVersion, &'static [u32])],
-) -> SessionFuture<(), Error> {
+) -> Box<dyn SessionRequest<(), Error>> {
     let mut commits = Vec::new();
     for (role, path) in staged {
         if !node.serves(role.gid) {
@@ -473,18 +484,7 @@ fn commit(
         }
         commits.push(commit);
     }
-    Box::pin(async move {
-        let mut running = JoinSet::new();
-        for commit in commits {
-            running.spawn(commit.commit());
-        }
-        let mut result = Ok(());
-        while let Some(done) = running.join_next().await {
-            let done = done.unwrap_or_else(|e| Err(Error::Other(e.to_string())));
-            result = result.and(done);
-        }
-        result
-    })
+    Box::new(commits)
 }
 
 /// Whether a request to `target` goes to a node with its own connection, and not over the bus.

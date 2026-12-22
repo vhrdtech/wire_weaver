@@ -86,7 +86,7 @@ where
             if let Some(t) = terms.at {
                 read = read.at(t);
             }
-            Ok(Box::pin(read.read()))
+            Ok(Box::new(read))
         });
         let how = How {
             decode: |bytes, _| Ok(T::from_ww_bytes_owned(bytes)?),
@@ -156,7 +156,7 @@ where
             if let Some(t) = terms.at {
                 write = write.at(t);
             }
-            Ok(Box::pin(write.write()))
+            Ok(Box::new(write))
         });
         How {
             decode: |_, _| Ok(()),

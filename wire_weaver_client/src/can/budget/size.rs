@@ -160,7 +160,7 @@ fn length(max: usize) -> MaxSize {
 
 /// The bytes of a finished value, its lengths behind it.
 fn finished_len(size: MaxSize) -> usize {
-    (size.bits.div_ceil(4) + size.len_nibbles).div_ceil(2)
+    (size.end(0).div_ceil(4) + size.len_nibbles).div_ceil(2)
 }
 
 /// `size`, unless no message can carry it.
@@ -176,7 +176,7 @@ fn repeat(item: Option<MaxSize>, count: u32) -> Result<Option<MaxSize>> {
         return Ok((count == 0).then_some(MaxSize::ZERO));
     };
     let count = usize::try_from(count)?;
-    let one = size.bits + size.len_nibbles * 4;
+    let one = size.end(0) + size.len_nibbles * 4;
     // before the product, which could overflow
     if one > 0 && count > VALUE_BITS_MAX / one {
         bail!("a value takes more than {} bytes", VALUE_BITS_MAX / 8);
@@ -347,7 +347,10 @@ impl Walk<'_> {
             bail!("a sparse struct with {slots} slots");
         }
         let count = UNib32(slots).len_nibbles();
-        let mut size = Some(MaxSize::bits(4 + 4 * count + bits));
+        let mut size = MaxSize::seq(
+            Some(MaxSize::nibbles(1 + count)),
+            Some(MaxSize::bits(bits)),
+        );
         for field in fields {
             let TypeOwned::Option { some_ty } = &field.ty else {
                 bail!("a field of a sparse struct is not an Option");
@@ -451,10 +454,9 @@ mod tests {
         assert_eq!(size("sized"), Some(5));
         // a u8 discriminant, and a u16 in every variant
         assert_eq!(size("command"), Some(3));
-        // 13 bytes on the wire, but `MAX_SIZE` counts the worst padding after the bool and the nibble and says 14, so
-        // `ww_chorus::each_size` is 0 and a node refuses them
-        assert_eq!(size("plain_sized"), None);
-        assert_eq!(size("wrapped_sized"), None);
+        // a bool and a nibble in the first byte, then a u64 and an f32
+        assert_eq!(size("plain_sized"), Some(13));
+        assert_eq!(size("wrapped_sized"), Some(13));
         // arrays inside: a u8, a u32, [u8; 4], [i16; 2]
         assert_eq!(size("fixed_nested"), Some(13));
         assert_eq!(size("range"), Some(4));

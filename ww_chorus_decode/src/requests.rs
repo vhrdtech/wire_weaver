@@ -29,7 +29,7 @@ pub(crate) struct Pending {
 #[derive(Clone, Debug)]
 pub(crate) enum Expected {
     /// A value of this type, in the bundle with this index.
-    Value(usize, TypeOwned),
+    Value(usize, Box<TypeOwned>),
     /// Nothing: the request ran.
     Done,
     /// Nothing: the request waits for its time.

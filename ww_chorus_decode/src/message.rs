@@ -356,10 +356,14 @@ fn outcome(
     };
     match (action, kind) {
         (Action::Call, ApiItemKindOwned::Method { return_ty, .. }) => {
-            let expected = return_ty.map_or(Expected::Done, |ty| Expected::Value(api, ty));
+            let expected = return_ty.map_or(Expected::Done, |ty| {
+                Expected::Value(api, Box::new(ty))
+            });
             (expected, None)
         }
-        (Action::Read, ApiItemKindOwned::Property { ty, .. }) => (Expected::Value(api, ty), None),
+        (Action::Read, ApiItemKindOwned::Property { ty, .. }) => {
+            (Expected::Value(api, Box::new(ty)), None)
+        }
         (Action::Write | Action::WriteEach, ApiItemKindOwned::Property { write_err_ty, .. }) => {
             (Expected::Done, write_err_ty.map(|ty| (api, ty)))
         }

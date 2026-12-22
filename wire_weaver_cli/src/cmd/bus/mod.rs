@@ -23,6 +23,10 @@ mod watch;
 
 pub(crate) use budget::bit_rates_text;
 
+/// The clap id of `--api DIR`, the folder of the bus API. The device selection has an `api` of its own, a name, and
+/// reads it from every command.
+const API_ID: &str = "bus_api";
+
 #[derive(Subcommand)]
 enum BusCommand {
     Ls(ls::LsArgs),
@@ -108,4 +112,52 @@ fn product(info: &NodeInfoOwned) -> String {
     product_text(info, |hash| {
         wire_weaver_client::product_by_hash(resolver, hash)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::*;
+
+    /// `--api DIR` of a command is the folder of the bus API, and the device selection next to it reads its own `api`,
+    /// given before the command, and `--can`.
+    #[test]
+    fn the_folder_of_the_bus_api_is_no_device_setting() {
+        let commands: [(&[&str], bool); 6] = [
+            (&["ls", "--api", "DIR", "--name", "Robot"], true),
+            (&["call", "all", "joint.angle", "--api", "DIR"], true),
+            (&["decode", "bus.log", "--api", "DIR", "--name", "Robot"], true),
+            (&["watch"], false),
+            (&["assign", "1e0038", "5"], false),
+            (&["budget", "DIR"], false),
+        ];
+        let devices: [&[&str]; 2] = [&[], &["--api", "blinky_api"]];
+        assert_eq!(commands.len(), command().get_subcommands().count());
+        for (words, has_folder) in commands {
+            for device in devices {
+                let line = [&["ww", "--no-config"][..], device, &["bus"], words].concat();
+                let line = [&line[..], &["--can", "loop@1M"]].concat();
+                let matches = crate::cli::root_command()
+                    .try_get_matches_from(&line)
+                    .unwrap_or_else(|e| panic!("{line:?}: {e}"));
+
+                let selection = Selection::resolve(&matches, false).expect("a selection");
+                let bus = selection.can_bus();
+                assert!(matches!(bus, Some(("loop@1M", None))), "{line:?}");
+                assert_ne!(selection.get("api"), Some("DIR"), "{line:?}");
+                if let Some(name) = device.last() {
+                    assert_eq!(selection.get("api"), Some(*name), "{line:?}");
+                }
+
+                let (_, matches) = matches.subcommand().expect("ww bus");
+                assert!(BusCommand::from_arg_matches(matches).is_ok(), "{line:?}");
+                if has_folder {
+                    let (_, matches) = matches.subcommand().expect("a command of ww bus");
+                    let folder = matches.get_one::<PathBuf>(API_ID);
+                    assert_eq!(folder.map(PathBuf::as_path), Some(Path::new("DIR")));
+                }
+            }
+        }
+    }
 }

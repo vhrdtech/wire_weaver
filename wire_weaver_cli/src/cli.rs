@@ -52,7 +52,9 @@ pub fn root_command() -> Command {
 /// Adds the fitted copies of the global flags to a subcommand at `path` (`rp` under
 /// `dfu`) and its own subcommands: hidden where it doesn't use them (by the command's table, else as its parent),
 /// out of the long help where it does, a summary standing in for them there. A subcommand's own flag of the same
-/// name (`ww dfu flash --product`) wins, as in clap's own propagation.
+/// id (`ww dfu flash --product`) wins, as in clap's own propagation. One of the same name with an id of its own
+/// (`ww bus ls --api DIR`) takes the name: the global flag is then `--device-api` there, hidden, and still counts
+/// when it is given before the subcommand or in its variable.
 fn fit_globals(
     cmd: Command,
     def: &CommandDef,
@@ -65,7 +67,16 @@ fn fit_globals(
     let added: Vec<_> = globals
         .iter()
         .filter(|a| !cmd.get_arguments().any(|own| own.get_id() == a.get_id()))
-        .map(|a| (a.clone(), flags == GlobalFlags::Device))
+        .map(|a| {
+            let is_taken = |long: &&str| {
+                let mut own = cmd.get_arguments();
+                own.any(|own| own.get_long() == Some(*long))
+            };
+            match a.get_long().filter(is_taken) {
+                Some(long) => (a.clone().long(format!("device-{long}")), false),
+                None => (a.clone(), flags == GlobalFlags::Device),
+            }
+        })
         .collect();
     let summary = global_summary(&added, header);
     let cmd = added.into_iter().fold(cmd, |cmd, (a, shown)| {

@@ -8,7 +8,7 @@ use wire_weaver_client::can::bus_client::Membership;
 use wire_weaver_client::can::discovery::{self, HeardNode};
 
 use super::api::BusApi;
-use super::{listen_time, open_selected, product};
+use super::{API_ID, listen_time, open_selected, product};
 use crate::cmd::hub::print_table;
 use crate::cmd::list::{
     LISTEN_MS_MAX, LISTEN_MS_MIN, firmware_text, heard_to_the_end, member_state_text, uptime_text,
@@ -31,11 +31,11 @@ use crate::registry::Ran;
 #[command(verbatim_doc_comment)]
 pub(super) struct LsArgs {
     /// Folder of the crate that defines the bus API, to show groups by name (leg[1]) instead of by number
-    #[arg(long, value_name = "DIR", value_hint = ValueHint::DirPath)]
+    #[arg(id = API_ID, long = "api", value_name = "DIR", value_hint = ValueHint::DirPath)]
     api: Option<PathBuf>,
 
     /// Trait name, when the crate has more than one
-    #[arg(long, value_name = "TRAIT", requires = "api")]
+    #[arg(long, value_name = "TRAIT", requires = API_ID)]
     name: Option<String>,
 
     /// How long to listen for heartbeats: each node sends one a second

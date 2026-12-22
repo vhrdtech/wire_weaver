@@ -29,7 +29,7 @@ use wire_weaver_client::ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 use wire_weaver_client::{DynResource, DynResourceKind, Error};
 
 use super::api::BusApi;
-use super::{listen_time, open_selected};
+use super::{API_ID, listen_time, open_selected};
 use crate::cmd::hub::print_table;
 use crate::cmd::list::{LISTEN_MS_MAX, LISTEN_MS_MIN};
 use crate::device::Selection;
@@ -68,7 +68,7 @@ pub(super) struct CallArgs {
     what: String,
 
     /// Folder of the crate that defines the bus API
-    #[arg(long, value_name = "DIR", default_value = ".", value_hint = ValueHint::DirPath)]
+    #[arg(id = API_ID, long = "api", value_name = "DIR", default_value = ".", value_hint = ValueHint::DirPath)]
     api: PathBuf,
 
     /// Trait name, when the crate has more than one

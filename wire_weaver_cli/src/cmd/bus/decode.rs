@@ -11,6 +11,7 @@ use wire_weaver_client::snapshots::Resolver;
 use wire_weaver_client::ww_self::ApiBundleOwned;
 use ww_chorus_decode::{Candump, CaptureError, CaptureSource, Decoder, Names, discovery_version};
 
+use super::API_ID;
 use crate::registry::Ran;
 use crate::untrusted::escape;
 
@@ -31,11 +32,11 @@ pub(super) struct DecodeArgs {
     file: PathBuf,
 
     /// Folder of the crate that defines the bus API
-    #[arg(long, value_name = "DIR", value_hint = ValueHint::DirPath, conflicts_with = "bundle")]
+    #[arg(id = API_ID, long = "api", value_name = "DIR", value_hint = ValueHint::DirPath, conflicts_with = "bundle")]
     api: Option<PathBuf>,
 
     /// Trait name, when the crate has more than one
-    #[arg(long, value_name = "TRAIT", requires = "api")]
+    #[arg(long, value_name = "TRAIT", requires = API_ID)]
     name: Option<String>,
 
     /// The bus API in a saved bundle (`.ron`, see `ww api save`)

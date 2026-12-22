@@ -31,13 +31,16 @@ impl Readable for ReadWrite {}
 impl Writable for ReadWrite {}
 impl Writable for WriteOnly {}
 
+/// The types of a [BusProperty], which holds no value of them.
+type Types<T, A, E> = fn() -> (T, A, E);
+
 /// A property of type `T` of a role, on the nodes of a target. `A` is its access ([ReadOnly], [ReadWrite],
 /// [WriteOnly]), `E` the error of a write: [Error], or [CallError](crate::CallError) for one with an error type.
 pub struct BusProperty<T, A = ReadWrite, E = Error> {
     scope: BusScope,
     path: Arc<[u32]>,
     resource: &'static str,
-    _types: PhantomData<fn() -> (T, A, E)>,
+    _types: PhantomData<Types<T, A, E>>,
 }
 
 impl<T, A, E> BusProperty<T, A, E> {

@@ -66,6 +66,9 @@ pub struct Collected<T, E = Error> {
     follow: Option<Follow<T, E>>,
 }
 
+/// The result of each node.
+pub(super) type Results<T, E> = BTreeMap<NodeId, NodeResult<T, E>>;
+
 /// Where the late answers come in.
 pub(super) struct Follow<T, E> {
     /// The message that ended the wait for answers: read from the port after the deadline.
@@ -76,7 +79,7 @@ pub(super) struct Follow<T, E> {
 
 impl<T, E> Collected<T, E> {
     pub(super) fn new(
-        answers: BTreeMap<NodeId, NodeResult<T, E>>,
+        answers: Results<T, E>,
         budget: BusBudget,
         follow: Option<Follow<T, E>>,
     ) -> Self {

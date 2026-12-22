@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 use wire_weaver::Priority;
@@ -16,7 +17,7 @@ use ww_si::origins::UnixMicros;
 use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 
 use super::budget::{ReplyLen, message_time};
-use super::collected::{Follow, Replies, Reply, received};
+use super::collected::{Follow, Replies, Reply, Results, received};
 use super::members::{Probe, Roll, Standing};
 use super::session::{SessionCall, SessionFuture, SessionTerms, trait_item};
 use super::{
@@ -423,8 +424,12 @@ where
                         answers.results.insert(node, result);
                     }
                 }
-                // a node's info may settle whether it is asked
-                _ = events.recv() => {}
+                event = events.recv() => {
+                    // a node's info may settle whether it is asked: nothing more to do for it
+                    if let Err(RecvError::Closed) = event {
+                        return Err(Error::Transport(inner.discovery.stop_reason()));
+                    }
+                }
             }
         }
         let (results, replies) = answers.finish(&sessions);
@@ -682,7 +687,7 @@ struct Answers<'a, T, E> {
     replies: Replies<T, E>,
     /// By request id.
     probes: BTreeMap<u32, Probe>,
-    results: BTreeMap<NodeId, NodeResult<T, E>>,
+    results: Results<T, E>,
     has_sessions: bool,
 }
 
@@ -730,10 +735,7 @@ impl<T, E: OutcomeError> Answers<'_, T, E> {
     }
 
     /// The result of every node, the missing and the incompatible ones added.
-    fn finish(
-        self,
-        sessions: &[&SessionNode],
-    ) -> (BTreeMap<NodeId, NodeResult<T, E>>, Replies<T, E>) {
+    fn finish(self, sessions: &[&SessionNode]) -> (Results<T, E>, Replies<T, E>) {
         let mut results = self.results;
         for (node, standing) in self.roll.standings() {
             let result = match standing {

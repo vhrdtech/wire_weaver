@@ -356,7 +356,6 @@ struct Shared {
     own: CanNodeId,
     format: CanFormat,
     routes: Arc<Routes>,
-    chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
@@ -432,11 +431,12 @@ async fn await_closing(name: impl Fn(&str) -> bool) -> std::io::Result<()> {
     }
 }
 
-/// Where the receive task puts what it reads, shared with the event loops.
-#[derive(Default)]
+/// Where the receive task puts what it reads, shared with the event loops and the [ChorusPort]s.
 struct Routes {
     /// The event loop of each node connected to
     nodes: Mutex<HashMap<u8, Route>>,
+    /// To every [ChorusPort]; `None` once the bus closed, which ends them
+    chorus: Mutex<Option<broadcast::Sender<BusMessage>>>,
     stats: Mutex<CanStats>,
     /// Why the bus closed
     closed: Mutex<Option<String>>,
@@ -451,6 +451,33 @@ struct Route {
 }
 
 impl Routes {
+    fn new() -> Self {
+        let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
+        Routes {
+            nodes: Mutex::default(),
+            chorus: Mutex::new(Some(chorus)),
+            stats: Mutex::default(),
+            closed: Mutex::default(),
+        }
+    }
+
+    /// Hands a Data1 message to every port.
+    fn publish(&self, message: BusMessage) {
+        if let Some(chorus) = &*self.chorus.lock().expect("not poisoned") {
+            // no port: nobody listens
+            let _ = chorus.send(message);
+        }
+    }
+
+    /// The Data1 messages from now on; it is closed when the bus is.
+    fn subscribe(&self) -> broadcast::Receiver<BusMessage> {
+        let chorus = self.chorus.lock().expect("not poisoned");
+        match &*chorus {
+            Some(chorus) => chorus.subscribe(),
+            None => broadcast::channel(1).1,
+        }
+    }
+
     /// The longest message of `source` the bus reassembles: its connection's, or [UNCONNECTED_MESSAGE_MAX].
     fn max_message_len(&self, source: u8) -> usize {
         let nodes = self.nodes.lock().expect("not poisoned");
@@ -481,6 +508,8 @@ impl Routes {
             .expect("not poisoned")
             .get_or_insert(reason);
         self.nodes.lock().expect("not poisoned").clear();
+        // after the reason: a port that ends tells it
+        *self.chorus.lock().expect("not poisoned") = None;
     }
 
     fn closed(&self) -> String {
@@ -550,8 +579,7 @@ impl CanBus {
         let rates = Mutex::new(interface.bit_rates());
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
-        let routes = Arc::new(Routes::default());
-        let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
+        let routes = Arc::new(Routes::new());
         let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
         let (send, receive) = match config.format {
@@ -566,7 +594,6 @@ impl CanBus {
                     interface,
                     config,
                     routes.clone(),
-                    chorus.clone(),
                 )),
             ),
             CanFormat::Fd { .. } => (
@@ -580,7 +607,6 @@ impl CanBus {
                     interface,
                     config,
                     routes.clone(),
-                    chorus.clone(),
                 )),
             ),
         };
@@ -589,7 +615,6 @@ impl CanBus {
             own: config.own,
             format: config.format,
             routes,
-            chorus,
             to_bus,
             control,
             rates,
@@ -703,7 +728,7 @@ impl CanBus {
     pub fn chorus(&self) -> ChorusPort {
         ChorusPort {
             bus: self.clone(),
-            messages: self.shared.chorus.subscribe(),
+            messages: self.shared.routes.subscribe(),
             framer: TxFramer::new(self.shared.format),
         }
     }
@@ -818,7 +843,6 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
     interface: Arc<I>,
     config: CanBusConfig,
     routes: Arc<Routes>,
-    chorus: broadcast::Sender<BusMessage>,
 ) {
     let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, F>::new(config.own).with_allocator();
     let mut assemblies = HashMap::new();
@@ -845,8 +869,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
             assembly.take(delivery, &frame, |kind, message| {
                 if kind == Kind::Data1 as u8 {
                     let id = CanId::from_raw(frame.id).expect("the receiver took it");
-                    // no port: nobody listens
-                    let _ = chorus.send(BusMessage {
+                    routes.publish(BusMessage {
                         source,
                         destination: id.destination,
                         priority: id.priority,

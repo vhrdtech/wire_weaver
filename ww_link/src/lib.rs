@@ -400,6 +400,11 @@ pub struct DeviceInfo<'i> {
     /// reserved bit and reads on from the wrong place. `false` from a device built before it existed.
     #[default = false]
     pub request_context: bool,
+    /// Frames of requests a host may have in flight to this device, for a medium without flow control (TR-37, CAN):
+    /// what its receive FIFO holds, less what other hosts and the link's pings take. A longer request goes alone. A
+    /// host doesn't limit itself at 0, as from a device built before it existed.
+    #[default = 0]
+    pub rx_frames: u8,
 }
 
 #[cfg(feature = "std")]
@@ -416,6 +421,7 @@ impl DeviceInfo<'_> {
             image_facts: self.image_facts,
             user_api_wire: self.user_api_wire,
             request_context: self.request_context,
+            rx_frames: self.rx_frames,
         }
     }
 }
@@ -709,6 +715,7 @@ mod tests {
         let read = DeviceInfo::des_shrink_wrap(&mut rd).unwrap();
         assert_eq!(read.token, 7);
         assert_eq!(read.image_facts, ImageFacts::default());
+        assert_eq!(read.rx_frames, 0);
 
         let mut scratch = [0u8; 256];
         let new = DeviceInfo {
@@ -724,6 +731,7 @@ mod tests {
             },
             user_api_wire: Some(WireVersion::new(2, 3)),
             request_context: false,
+            rx_frames: 3,
         };
         let mut wr = BufWriter::new(&mut scratch);
         new.ser_shrink_wrap(&mut wr).unwrap();
@@ -765,6 +773,7 @@ mod tests {
             },
             user_api_wire: Some(WireVersion::new(2, 3)),
             request_context: false,
+            rx_frames: 3,
         }));
         round_trip(Message::LinkSetup(LinkSetup {
             host_user_version: FullVersion::new("test", ww_version::Version::new(0, 1, 0)),
@@ -922,6 +931,7 @@ mod tests {
             image_facts: ImageFacts::default(),
             user_api_wire: None,
             request_context: false,
+            rx_frames: 3,
         };
         let mut buf = [0u8; 128];
         let bytes = info.to_ww_bytes(&mut buf).unwrap().to_vec();
@@ -941,6 +951,7 @@ mod tests {
             panic!("DeviceInfo must decode");
         };
         assert_eq!(read.user_api_wire, Some(WireVersion::new(3, 0)));
+        assert_eq!(read.rx_frames, 3);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::{Notify, Semaphore};
+use tokio::time::Instant;
 use tracing::trace;
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
@@ -23,6 +24,16 @@ const WAITING_MAX: usize = 64;
 
 /// Messages sent ahead of the oldest one before it goes.
 const OVERTAKES_MAX: u8 = 16;
+
+impl Watch {
+    /// The interface has the message's last frame.
+    fn sent(self) {
+        if let Some(sent) = self.sent {
+            // whoever asked may have gone
+            _ = sent.send(Instant::now());
+        }
+    }
+}
 
 /// A message's frames.
 pub(super) struct TxMessage {
@@ -139,7 +150,8 @@ pub(super) struct Stopped;
 
 /// The queue in front of the bus's send task.
 pub(super) struct TxQueue {
-    waiting: Mutex<Waiting>,
+    /// `None` once the send task is gone
+    waiting: Mutex<Option<Waiting>>,
     /// A message was added
     added: Notify,
     batched_room: Semaphore,
@@ -150,7 +162,7 @@ impl TxQueue {
     /// The queue and its reading end, for one [send_frames].
     pub(super) fn new() -> (Arc<TxQueue>, TxQueueReader) {
         let queue = Arc::new(TxQueue {
-            waiting: Mutex::default(),
+            waiting: Mutex::new(Some(Waiting::default())),
             added: Notify::new(),
             batched_room: Semaphore::new(WAITING_MAX),
             urgent_room: Semaphore::new(WAITING_MAX),
@@ -171,21 +183,28 @@ impl TxQueue {
         let Ok(room) = self.room(message.priority).acquire().await else {
             return Err(Stopped);
         };
+        match self.waiting.lock().expect("not poisoned").as_mut() {
+            Some(waiting) => waiting.push(message),
+            // it went after the permit was given
+            None => return Err(Stopped),
+        }
         // given back when the message leaves the queue
         room.forget();
-        self.waiting.lock().expect("not poisoned").push(message);
         self.added.notify_one();
         Ok(())
     }
 
     fn take(&self, take: impl FnOnce(&mut Waiting) -> Option<TxMessage>) -> Option<TxMessage> {
-        let message = take(&mut self.waiting.lock().expect("not poisoned"))?;
+        let mut waiting = self.waiting.lock().expect("not poisoned");
+        let message = take(waiting.as_mut()?)?;
+        drop(waiting);
         self.room(message.priority).add_permits(1);
         Some(message)
     }
 }
 
-/// The reading end of a [TxQueue]. Dropped with the send task: from then on [TxQueue::send] fails.
+/// The reading end of a [TxQueue]. Dropped with the send task: from then on [TxQueue::send] fails, and the messages
+/// that wait are gone, which their [SendTicket](super::SendTicket)s tell.
 pub(super) struct TxQueueReader(Arc<TxQueue>);
 
 impl TxQueueReader {
@@ -208,10 +227,13 @@ impl Drop for TxQueueReader {
     fn drop(&mut self) {
         self.0.batched_room.close();
         self.0.urgent_room.close();
+        // no panic on a poisoned lock: this may run while the send task unwinds
+        let left = self.0.waiting.lock().ok().and_then(|mut w| w.take());
+        drop(left);
     }
 }
 
-/// Sends the messages of the queue until the interface fails.
+/// Sends the messages of the queue until the interface fails, which closes the bus.
 pub(super) async fn send_frames<I: CanInterface, F: CanForm>(
     interface: Arc<I>,
     messages: TxQueueReader,
@@ -221,26 +243,27 @@ pub(super) async fn send_frames<I: CanInterface, F: CanForm>(
     let mut out = Out {
         interface,
         transmitter,
+        routes,
     };
-    let e = loop {
+    loop {
         let message = messages.next().await;
-        if let Err(e) = out.send(message, &messages).await {
-            break e;
+        if let Err(Stopped) = out.send(message, &messages).await {
+            return;
         }
-    };
-    routes.close(format!("send: {e}"));
+    }
 }
 
 /// The bus's interface and the counts of the host's frames.
 struct Out<I, F> {
     interface: Arc<I>,
     transmitter: CanTransmitter<F>,
+    routes: Arc<Routes>,
 }
 
 impl<I: CanInterface, F: CanForm> Out<I, F> {
     /// Sends the frames of `message`. Between two of them, at most one urgent message passes: the split one goes on
     /// at half the rate at worst.
-    async fn send(&mut self, message: TxMessage, queue: &TxQueueReader) -> std::io::Result<()> {
+    async fn send(&mut self, message: TxMessage, queue: &TxQueueReader) -> Result<(), Stopped> {
         let place = message.place();
         let TxMessage {
             destination,
@@ -262,18 +285,22 @@ impl<I: CanInterface, F: CanForm> Out<I, F> {
                     self.send_frame(urgent.destination, urgent.priority, frame, &mut watch)
                         .await?;
                 }
+                watch.sent();
             }
         }
+        watch.sent();
         Ok(())
     }
 
+    /// Hands a frame to the interface. One that fails closes the bus, before the message is dropped: its ticket tells
+    /// why.
     async fn send_frame(
         &mut self,
         destination: u8,
         priority: Priority,
         (head, mut frame): (CanHeadBits, CanFrame),
         watch: &mut Watch,
-    ) -> std::io::Result<()> {
+    ) -> Result<(), Stopped> {
         // the count is taken as the frame leaves, so counts follow the order on the bus
         let id = self.transmitter.next_id(destination, head, priority);
         frame.id = id.to_raw();
@@ -281,10 +308,14 @@ impl<I: CanInterface, F: CanForm> Out<I, F> {
         if let Some(tap) = &mut watch.tap {
             record_frame(tap, Dir::Tx, &frame);
         }
-        match watch.mark.take() {
+        let sent = match watch.mark.take() {
             Some(mark) => self.interface.send_marked(&frame, mark).await,
             None => self.interface.send(&frame).await,
-        }
+        };
+        sent.map_err(|e| {
+            self.routes.close(format!("send: {e}"));
+            Stopped
+        })
     }
 }
 

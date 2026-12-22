@@ -22,9 +22,11 @@
 - `OutOfBand<F>` names a framing's out-of-band head bits; `CONTROL_PRIORITY` and a `Priority` re-export (TR-27).
 - Wire revision `w1.1`: the type `CanFraming` is added (TR-27).
 - Wire revision `w1.2`: the type `CanFdFraming` is added (TR-34).
+- Wire revision `w1.3`: the field `DeviceInfo::rx_frames` is added (TR-37).
 
 ### Breaking
 
+- `DeviceInfo::rx_frames` is appended (EVO-110), wire-compatible: struct literals add it.
 - `CanSender::source` is a `SourceId`; `CanReceiver::own` returns an `Option`; `CanTransmitter::own` is `source` (CBUS-2).
 - Appended (SRV-47, EVO-84), wire-compatible: `DeviceInfo::request_context` (`#[default = false]`: the device reads request contexts and `Cancel`) and `LinkSetup::host_model_wire` (`#[default = None]`: the host's `ww_client_server` wire version, which error kinds it reads). Older bytes read as the defaults; encoding a `LinkSetup` without the field now writes its flag. Struct literals add the fields.
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.

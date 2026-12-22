@@ -16,15 +16,18 @@ use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod budget;
+mod device_order;
 mod discovery;
 mod frame_time;
 mod openers;
 mod priority;
+mod request_window;
+mod send_ticket;
 mod tap;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
-use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, serve};
+use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, connect, link_config, serve_with};
 
 /// Bit-rate switches of a [SimInterface], with the time of each: the simulated bus keeps its bit rate.
 type Switches = Arc<Mutex<Vec<(tokio::time::Instant, BusBitRates)>>>;
@@ -153,6 +156,18 @@ fn start_device_in<F: CanForm + 'static>(
     mpsc::UnboundedReceiver<LinkEvent>,
     tokio::task::JoinHandle<()>,
 ) {
+    start_device_with::<F>(node, own, link_config())
+}
+
+/// [start_device_in] with a link config.
+fn start_device_with<F: CanForm + 'static>(
+    node: Node,
+    own: CanNodeId,
+    config: ww_device::LinkConfig<'static>,
+) -> (
+    mpsc::UnboundedReceiver<LinkEvent>,
+    tokio::task::JoinHandle<()>,
+) {
     const SLOT: usize = DEV_MAX_MESSAGE;
     let (events_tx, events_rx) = mpsc::unbounded_channel();
     let fd = F::FRAME_LEN > CLASSIC_FRAME_LEN;
@@ -173,7 +188,8 @@ fn start_device_in<F: CanForm + 'static>(
             _,
             ww_device::transport::RxFramer<'_, F, ww_link::can::CanSender, 3>,
         >::with_slots(source, &mut assembly, SLOT);
-        serve(ww_device::FramedTx::new(sink, &mut tx_frame), rx, events_tx).await
+        let tx = ww_device::FramedTx::new(sink, &mut tx_frame);
+        serve_with(config, tx, rx, events_tx).await
     });
     (events_rx, dev)
 }
@@ -256,7 +272,7 @@ fn kind(attempt: &Attempt<'_>) -> Option<MessageKind> {
 }
 
 /// Requests in flight at a time in [host_and_device_talk_over_can]: their frames fit the device's RX FIFO while it
-/// sends a reply. The bus has no flow control (TR-37).
+/// sends a reply. The bus has no flow control, and this device names no limit (`LinkConfig::rx_frames`).
 const WINDOW: usize = 8;
 
 #[tokio::test(start_paused = true)]

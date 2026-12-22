@@ -73,6 +73,7 @@
 
 ### Fixes
 
+- In-process link setup waits 5 s for the device instead of 250 ms: a loaded PC no longer fails it.
 - A SocketCAN interface that refuses its new and its old bit rates closes the bus instead of leaving it deaf (TR-39).
 - `CanBus::bit_rates` is right after a `set_bit_rates` whose future was dropped (TR-39).
 - A connection to a CAN node that is refused records no session on the link tap (TR-36).

@@ -455,7 +455,9 @@ pub(crate) mod link_setup_timeout {
     /// A request split into many frames at 125 kbit/s
     pub const CAN: Duration = Duration::from_secs(1);
     pub const WEB_SOCKET: Duration = Duration::from_secs(1);
-    pub const IN_PROCESS: Duration = Duration::from_millis(250);
+    /// The link loses nothing, so this only ends the wait for a device that never answers: longer than a loaded PC
+    /// keeps the device's thread waiting (250 ms was not).
+    pub const IN_PROCESS: Duration = Duration::from_secs(5);
     /// Another process on the same PC, possibly the hub opening the device first
     pub const LOCAL_SOCKET: Duration = Duration::from_secs(1);
     /// TCP, possibly across networks, or a command that starts first (ssh)

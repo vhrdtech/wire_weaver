@@ -65,7 +65,7 @@ When you check a root's file by itself, or give it to `--against`, the checker c
 ## The index of a snapshots directory
 
 `ww api save` also writes `api_snapshots/index.toml`. It lists every file of the directory, subdirectories included,
-with its SHA-256. No reader takes it for a snapshot: snapshots end in `.ron`, `.removed`, `.ww` or `.swb`, and the
+with its SHA-256. No reader takes it for a snapshot: snapshots end in `.ron`, `.removed`, `.ww`, `.leftout`, or `.swb`, and the
 index is the only `.toml` file there. Its first field, `index_format`, says which layout it has. A tool that reads
 another format refuses it and asks for `ww api save` again.
 

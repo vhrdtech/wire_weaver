@@ -22,7 +22,7 @@ The checks live in `wire_weaver_evolution`. They are the same for `ww api check`
 | `compat::TypeCheck` | Types and markers, including [units by meaning](units_by_meaning.md#in-code). |
 | `Rule` | The rule each finding names. |
 | `layout` | Fields added into padding bits. |
-| `superseded` | The kept definitions. |
+| `superseded` | The kept definitions, with what their bytes leave out (EVO-111). |
 | `pins` | `refresh-pins`. |
 
 Its tests are grouped by topic: `tests::in_place` (EVO-67), `tests::superseded` (EVO-68), `tests::by_meaning` (EVO-17), `tests::moved_from`, `tests::moved_type` (EVO-97) and `tests::root_cause` (EVO-21).

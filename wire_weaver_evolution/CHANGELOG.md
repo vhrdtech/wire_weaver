@@ -7,6 +7,7 @@
 
 ### Breaking
 
+- `Superseded::bytes` is `Superseded::definition`; `already_kept` tells that only the record beside it is new (EVO-111).
 - `#[staged]` added to a property or removed breaks: clients of the other version would not commit (API-66).
 - New `Rule::Detail` (API-80): removing a root's common-error detail type breaks; declaring one is compatible, a change is type-checked.
 - `ww api check` and `ww api save` refuse a crate on w0 with settings groups instead of warning; declare w1.0 (EVO-87).
@@ -49,6 +50,7 @@
 
 ### Fixes
 
+- A variant added to a dependency's enum with a catch-all is compatible, also when only its kept definition is left (EVO-111).
 - The checker never scans `CARGO_HOME` for crates it walked from a path (EVO-109).
 - Unit tests resolve through the workspace lock, not a host-wide `CARGO_HOME` scan: several seconds faster each (TEST-44).
 - A generic dependency type named by a superseded signature is compared by its kept definition, not refused as unknown (EVO-68).

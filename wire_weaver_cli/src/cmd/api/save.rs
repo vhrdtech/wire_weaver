@@ -71,15 +71,28 @@ pub(crate) fn save(
         }
         // what other snapshots and devices still name by its old signature (EVO-68)
         for kept in &saved.superseded {
-            println!(
-                "{root}kept the {} {} it replaced in {}",
-                kept.kind.name(),
-                kept.name,
-                kept.path.display()
-            );
+            match kept.already_kept {
+                false => println!(
+                    "{root}kept the {} {} it replaced in {}",
+                    kept.kind.name(),
+                    kept.name,
+                    kept.path.display()
+                ),
+                true => println!("{root}{}", recorded(kept)),
+            }
         }
     }
     Ok(())
+}
+
+/// What is said of a definition kept before, whose record of what its bytes leave out is new (EVO-111).
+fn recorded(kept: &wire_weaver_evolution::superseded::Superseded) -> String {
+    format!(
+        "recorded the catch-alls and markers of the {} {} beside {}",
+        kept.kind.name(),
+        kept.name,
+        kept.path.display()
+    )
 }
 
 /// `ww api keep-superseded`: see [wire_weaver_evolution::superseded::keep_superseded].
@@ -100,12 +113,15 @@ pub(crate) fn keep_superseded(old: PathBuf, current: PathBuf, into: PathBuf) -> 
         println!("{} {warning}", style("warning:").yellow());
     }
     for kept in &kept {
-        println!(
-            "kept {} {} in {}",
-            kept.kind.name(),
-            kept.name,
-            kept.path.display()
-        );
+        match kept.already_kept {
+            false => println!(
+                "kept {} {} in {}",
+                kept.kind.name(),
+                kept.name,
+                kept.path.display()
+            ),
+            true => println!("{}", recorded(kept)),
+        }
     }
     if kept.is_empty() {
         println!(

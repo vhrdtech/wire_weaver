@@ -587,8 +587,9 @@ pub(crate) mod tests {
     mod other_revision {
         use super::*;
         use crate::config::IntrospectBundle;
+        use ww_self::MarkerDefOwned;
         use ww_self::definition_cache::{self, Kind};
-        use ww_self::signature::{SIGNATURE_LEN, canonical_type_bytes, signatures_of};
+        use ww_self::signature::{SIGNATURE_LEN, canonical_type, signatures_of};
         use ww_snapshots::{CargoScan, Resolver};
         use ww_version::{ApiHashOwned, ApiHashPairOwned};
 
@@ -652,16 +653,17 @@ pub(crate) mod tests {
             };
             older(marker);
             let marker_crate_idx = marker.crate_idx.0;
-            let bytes =
-                canonical_type_bytes(&older_full, idx as u32, &|v| resolver.snapshot(v)).unwrap();
-            let older_signatures = signatures_of(&bytes).unwrap();
+            let definition =
+                canonical_type(&older_full, idx as u32, &|v| resolver.snapshot(v)).unwrap();
+            let older_signatures = signatures_of(&definition.bytes).unwrap();
             let older_signature = match legacy {
                 true => older_signatures.with_docs.clone(),
                 false => older_signatures.reference(true),
             };
             let version = older_full.crate_version(marker_crate_idx).unwrap().clone();
             if let Some(dir) = cache {
-                definition_cache::store(dir, Kind::Type, &version, "units::Volt", &bytes).unwrap();
+                definition_cache::store(dir, Kind::Type, &version, "units::Volt", &definition)
+                    .unwrap();
             }
 
             let mut device = sent.clone();
@@ -791,8 +793,12 @@ pub(crate) mod tests {
         fn incompatible_definition_from_the_cache() {
             let dir = cache_dir("incompatible");
             let (host, mut device, _, _) = host_and_device(
-                // a final structure can't be read as an evolvable one
-                |marker| marker.size = ElementSize::UnsizedFinalStructure,
+                // a final structure can't be read as an evolvable one; what the unit means isn't recorded, as in an
+                // entry stored before EVO-111
+                |marker| {
+                    marker.size = ElementSize::UnsizedFinalStructure;
+                    marker.extra = None;
+                },
                 Some(&dir),
                 false,
             );
@@ -802,6 +808,60 @@ pub(crate) mod tests {
             let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
             assert_incompatible(&compat, &[SUPPLY], "struct Volt");
             std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        /// What a unit means is recorded beside the cached definition (EVO-111), so the unit is compared by it
+        /// (EVO-17), as between two bundles that have both definitions in-line: `Quantity<Volt>` has no byte of `Volt`,
+        /// another layout of the empty marker changes nothing, another scale of the unit does.
+        #[test]
+        fn a_unit_from_the_cache_is_compared_by_its_meaning() {
+            let other_layout =
+                |marker: &mut ItemStructOwned| marker.size = ElementSize::UnsizedFinalStructure;
+            let redefined = |marker: &mut ItemStructOwned| {
+                other_layout(marker);
+                let extra = marker.extra.as_mut().expect("Volt is a marker");
+                let Some(MarkerDefOwned::Unit(unit) | MarkerDefOwned::Base(unit)) =
+                    &mut extra.marker
+                else {
+                    panic!("Volt is a unit");
+                };
+                unit.scale = exact_units::Magnitude::pow10(3);
+            };
+            let from_cache = |name: &str, older: &dyn Fn(&mut ItemStructOwned)| {
+                let dir = cache_dir(name);
+                let (host, mut device, _, _) = host_and_device(older, Some(&dir), false);
+                resolver()
+                    .with_definitions(dir.clone())
+                    .inline_skipped(&mut device);
+                std::fs::remove_dir_all(&dir).unwrap();
+                ApiCompat::new_with_resolver(&host, &device, &resolver())
+            };
+            let in_line = |older: &dyn Fn(&mut ItemStructOwned)| {
+                let host = full();
+                let mut device = host.clone();
+                let idx = marker_idx(&device);
+                let TypeLocationOwned::InLine {
+                    ty: TypeOwned::Struct(marker),
+                    ..
+                } = &mut device.types[idx]
+                else {
+                    unreachable!()
+                };
+                older(marker);
+                ApiCompat::new_with_resolver(&host, &device, &resolver())
+            };
+            for compat in [
+                in_line(&other_layout),
+                from_cache("unit_layout", &other_layout),
+            ] {
+                assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
+            }
+            for compat in [
+                in_line(&redefined),
+                from_cache("unit_redefined", &redefined),
+            ] {
+                assert_incompatible(&compat, &[SUPPLY], "Volt");
+            }
         }
 
         #[test]

@@ -6,8 +6,8 @@
 //! hand. A directory without an index (another repository's checkout, saved before the index existed) is no error;
 //! only the files codegen read from it are tracked.
 //!
-//! No reader of snapshots or bundles looks at the file: they take `*.ron`, `*.removed`, `superseded/*.ww` and
-//! `bundles/*.swb` only.
+//! No reader of snapshots or bundles looks at the file: they take `*.ron`, `*.removed`, `superseded/*.ww`,
+//! `superseded/*.leftout` and `bundles/*.swb` only.
 
 use crate::limits::{
     INDEX_DEPTH_MAX, INDEX_FILE_BYTES_MAX, INDEX_FILES_MAX, SNAPSHOT_FILE_BYTES_MAX,

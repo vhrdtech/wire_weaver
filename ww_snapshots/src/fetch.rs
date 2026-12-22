@@ -4,7 +4,7 @@
 //! crate `sources.toml` names a repository for ([Sources]), `https://github.com/<owner>/<repo>/archive/<ref>.tar.gz`
 //! (only GitHub is fetched from): old versions' snapshots never leave a crate's `api_snapshots/`, so the default
 //! branch has every version's. Both are tar.gz archives read the same way, in memory, within [crate::limits]: only
-//! regular entries named `**/api_snapshots/<plain>.ron`, `**/api_snapshots/superseded/<plain>.ww` and
+//! regular entries named `**/api_snapshots/<plain>.ron`, `**/api_snapshots/superseded/<plain>.ww` (or `.leftout`) and
 //! `**/api_snapshots/bundles/<plain>.swb` under a directory whose `Cargo.toml` names the crate are kept, each checked
 //! ([crate::file], the cache's superseded check, [crate::bundles::check]).
 //! Nothing from the archive forms a path on disk: what is kept goes into the cache under file names computed from
@@ -12,7 +12,7 @@
 //! names each URL tried; a fetch that found nothing is remembered in the cache ([cache::mark_missing]) and not tried
 //! again for [FETCH_RETRY_AFTER]. `WW_OFFLINE=1`, or `offline = true` in `sources.toml`, turns the fetch off.
 
-use crate::cache::{self, Sources};
+use crate::cache::{self, Sources, SupersededFile};
 use crate::dir::Dir;
 use crate::file::{self, Snapshot};
 use crate::limits::{
@@ -21,14 +21,16 @@ use crate::limits::{
     FETCH_TIMEOUT, MANIFEST_BYTES_MAX, SNAPSHOT_FILE_BYTES_MAX, SUPERSEDED_FILE_BYTES_MAX,
 };
 use crate::locked::Locked;
+use crate::set;
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::Component;
+use std::path::{Component, Path};
 use std::sync::{Arc, Mutex};
 use tracing::{debug, info, warn};
 use ww_self::ApiBundleOwned;
 use ww_self::definition_cache::{self, Kind};
+use ww_self::left_out;
 use ww_self::signature::Match;
 use ww_version::FullVersionOwned;
 
@@ -47,8 +49,7 @@ pub struct Fetcher {
 #[derive(Debug, Default)]
 pub(crate) struct Fetched {
     pub snapshots: Vec<Snapshot>,
-    /// (file name computed from the content, bytes)
-    pub superseded: Vec<(String, Vec<u8>)>,
+    pub superseded: Vec<SupersededFile>,
     /// Device bundles, checked against their names.
     pub bundles: Vec<crate::bundles::Found>,
 }
@@ -56,8 +57,15 @@ pub(crate) struct Fetched {
 /// An entry of an archive worth keeping, before the manifests are known.
 enum Kept {
     Snapshot(String),
-    Superseded { name: String, bytes: Vec<u8> },
-    Bundle { name: String, bytes: Vec<u8> },
+    /// A superseded definition, or the record beside one (`.leftout`).
+    Superseded {
+        name: String,
+        bytes: Vec<u8>,
+    },
+    Bundle {
+        name: String,
+        bytes: Vec<u8>,
+    },
 }
 
 /// `ring`, named here so that ureq doesn't pick a provider by itself: its own choice is aws-lc, C built with cmake.
@@ -144,16 +152,7 @@ impl Fetcher {
     ) -> Option<ApiBundleOwned> {
         let tried = self.tried.locked();
         let fetched = tried.get(version)?.as_ref()?;
-        superseded_among(
-            fetched
-                .superseded
-                .iter()
-                .map(|(n, b)| (n.as_str(), b.as_slice())),
-            kind,
-            version,
-            name,
-            reference,
-        )
+        superseded_among(&fetched.superseded, kind, version, name, reference)
     }
 
     /// The device bundle of `hash` the archive of crate version `version` has in its `api_snapshots/bundles/`,
@@ -252,8 +251,8 @@ impl Fetched {
             }
         }
         let superseded_dir = cache.superseded_dir();
-        for (name, bytes) in &self.superseded {
-            if let Err(e) = cache::store_file(&superseded_dir, name, bytes) {
+        for kept in &self.superseded {
+            if let Err(e) = kept.store(&superseded_dir) {
                 warn!("storing a fetched superseded definition: {e:#}");
             }
         }
@@ -342,7 +341,7 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
             [dir @ .., snapshots, superseded]
                 if snapshots == crate::dir::SNAPSHOTS_DIR
                     && superseded == crate::dir::SUPERSEDED_DIR
-                    && last.ends_with(".ww") =>
+                    && is_superseded_file(last) =>
             {
                 (dir, SUPERSEDED_FILE_BYTES_MAX)
             }
@@ -379,7 +378,7 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
         if kept.len() >= ARCHIVE_FILES_KEPT_MAX {
             bail!("more than {ARCHIVE_FILES_KEPT_MAX} snapshot files, refused");
         }
-        let item = if last.ends_with(".ww") {
+        let item = if is_superseded_file(last) {
             Kept::Superseded {
                 name: last.clone(),
                 bytes,
@@ -393,6 +392,15 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
             Kept::Snapshot(String::from_utf8(bytes).with_context(|| path.display().to_string())?)
         };
         kept.push((dir, item));
+    }
+    // the records of what superseded definitions leave out (EVO-111), by directory and name
+    let mut left_out: HashMap<(String, String), Vec<u8>> = HashMap::new();
+    for (dir, item) in &mut kept {
+        if let Kept::Superseded { name, bytes } = item
+            && !name.ends_with(".ww")
+        {
+            left_out.insert((dir.clone(), name.clone()), std::mem::take(bytes));
+        }
     }
     let mut fetched = Fetched::default();
     for (dir, item) in kept {
@@ -411,10 +419,14 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
                 ),
                 Err(e) => warn!("{dir}: a snapshot file refused: {e:#}"),
             },
-            Kept::Superseded { name, bytes } => match cache::check_superseded(&name, &bytes) {
-                Ok(name) => fetched.superseded.push((name, bytes)),
-                Err(e) => warn!("{dir}: a superseded definition refused: {e:#}"),
-            },
+            Kept::Superseded { name, .. } if !name.ends_with(".ww") => {}
+            Kept::Superseded { name, bytes } => {
+                let record = left_out.remove(&(dir.clone(), set::left_out_name(&name)));
+                match SupersededFile::check(&name, bytes, record) {
+                    Ok(kept) => fetched.superseded.push(kept),
+                    Err(e) => warn!("{dir}: a superseded definition refused: {e:#}"),
+                }
+            }
             Kept::Bundle { name, bytes } => match crate::bundles::check(&name, &bytes) {
                 Ok(_) => fetched.bundles.push((name, bytes)),
                 Err(e) => warn!("{dir}: a bundle refused: {e:#}"),
@@ -422,6 +434,12 @@ pub(crate) fn read_archive(gz: &[u8], crate_name: &str) -> Result<Fetched> {
         }
     }
     Ok(fetched)
+}
+
+/// Whether `name` is a superseded definition's file or the record beside one.
+fn is_superseded_file(name: &str) -> bool {
+    let extension = Path::new(name).extension().and_then(|e| e.to_str());
+    matches!(extension, Some("ww" | left_out::EXTENSION))
 }
 
 /// `[package] name` of a manifest, `None` for anything else (a workspace root, a damaged file).
@@ -432,10 +450,9 @@ fn package_name(manifest: &[u8]) -> Option<String> {
     file::is_plain_crate_name(name).then(|| name.to_owned())
 }
 
-/// The superseded definition (EVO-68) of `version` that `reference` names among `entries` (file name, bytes), the
-/// way an embedded set and a directory answer: one with the same docs is preferred to one with the same shape only.
-pub(crate) fn superseded_among<'a>(
-    entries: impl Iterator<Item = (&'a str, &'a [u8])>,
+/// The superseded definition (EVO-68) of `version` that `reference` names among `entries`, the way an embedded set and a directory answer: one with the same docs is preferred to one with the same shape only.
+fn superseded_among(
+    entries: &[SupersededFile],
     kind: Kind,
     version: &FullVersionOwned,
     name: &str,
@@ -444,15 +461,13 @@ pub(crate) fn superseded_among<'a>(
     let prefix = definition_cache::file_name(kind, version, name, &[]);
     let prefix = prefix.strip_suffix(".ww").unwrap_or(&prefix);
     let mut same_shape = None;
-    for (file_name, bytes) in entries {
-        if !file_name
-            .strip_prefix(prefix)
-            .is_some_and(|rest| !rest.contains('-'))
-        {
+    for entry in entries {
+        let file_name = &entry.name;
+        if !set::is_definition_file(file_name, prefix) {
             continue;
         }
-        let (bundle, signatures) = match definition_cache::decode_with_signatures(kind, name, bytes)
-        {
+        let record = entry.left_out.as_ref().map(|(bytes, _)| bytes.as_slice());
+        let (bundle, signatures) = match set::decode_kept(kind, name, &entry.bytes, record) {
             Ok(decoded) => decoded,
             Err(e) => {
                 warn!("superseded definition {file_name}: {e:#}");
@@ -633,6 +648,62 @@ mod tests {
         ]);
         let fetched = read_archive(&gz, "dep").unwrap();
         assert_eq!(fetched.bundles, vec![(name, bytes.to_vec())]);
+    }
+
+    /// A superseded definition of a fetched crate comes with the record beside it, wherever the archive has it
+    /// (EVO-111), and is found by its signature with the catch-all put back.
+    #[test]
+    fn a_fetched_definition_has_its_record() {
+        let dir =
+            Dir::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../ww_timebase/api_snapshots"));
+        let path = dir
+            .superseded_files()
+            .unwrap()
+            .into_iter()
+            .find(|path| path.to_string_lossy().contains("-type-SyncStatus-"))
+            .unwrap();
+        let record_path = definition_cache::left_out_path(&path);
+        let (bytes, record) = (
+            std::fs::read(&path).unwrap(),
+            std::fs::read(&record_path).unwrap(),
+        );
+        let at = |path: &Path| {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            format!("dep/api_snapshots/superseded/{name}")
+        };
+        let (at_bytes, at_record) = (at(&path), at(&record_path));
+        let manifest = b"[package]\nname = \"ww_timebase\"\n".as_slice();
+        let recorded = |entries: &[(&str, &[u8])]| {
+            let fetched = read_archive(&archive(entries), "ww_timebase").unwrap();
+            assert_eq!(fetched.superseded.len(), 1);
+            let signatures = ww_self::signature::signatures_of(&bytes).unwrap();
+            let version = FullVersionOwned::new("ww_timebase".into(), VersionOwned::new(0, 1, 0));
+            let found = superseded_among(
+                &fetched.superseded,
+                Kind::Type,
+                &version,
+                "SyncStatus",
+                &signatures.shape,
+            )
+            .unwrap();
+            found.types.iter().any(|location| {
+                matches!(location, ww_self::TypeLocationOwned::InLine {
+                    ty: ww_self::TypeOwned::Enum(e), ..
+                } if e.ident == "SyncSource" && e.future_version.is_some())
+            })
+        };
+        let manifest = ("dep/Cargo.toml", manifest);
+        assert!(recorded(&[
+            manifest,
+            (&at_record, &record),
+            (&at_bytes, &bytes)
+        ]));
+        assert!(recorded(&[
+            manifest,
+            (&at_bytes, &bytes),
+            (&at_record, &record)
+        ]));
+        assert!(!recorded(&[manifest, (&at_bytes, &bytes)]));
     }
 
     #[test]

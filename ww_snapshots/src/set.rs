@@ -7,10 +7,12 @@
 //! `bundles/` (INT-22, [crate::bundles]); each is decoded on its first use, so a client talking to a device that uses two of fifty crates doesn't decode fifty.
 
 use crate::file;
+use std::path::Path;
 use std::sync::OnceLock;
 use tracing::error;
 use ww_self::ApiBundleOwned;
 use ww_self::definition_cache::{self, Kind};
+use ww_self::left_out::LeftOutOwned;
 use ww_self::signature::{Match, Signatures};
 use ww_self::snapshot;
 use ww_version::FullVersionOwned;
@@ -22,7 +24,8 @@ type Superseded = (ApiBundleOwned, Signatures);
 pub struct Set {
     /// (file name as `ww api save` wrote it, its shrink_wrap bytes)
     snapshots: &'static [(&'static str, &'static [u8])],
-    /// (file name as [definition_cache::file_name] names it, canonical bytes)
+    /// (file name as [definition_cache::file_name] names it, canonical bytes), and the record of what a definition
+    /// leaves out under its own name (`..leftout`, [ww_self::left_out])
     superseded: &'static [(&'static str, &'static [u8])],
     /// (file name as [crate::bundles::file_name] names it, the bundle's bytes)
     bundles: &'static [(&'static str, &'static [u8])],
@@ -73,7 +76,7 @@ impl Set {
         self.snapshots.iter().map(|(name, _)| *name)
     }
 
-    /// File names of the embedded superseded definitions.
+    /// File names of the embedded superseded definitions and of the records beside them.
     pub fn superseded_file_names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.superseded.iter().map(|(name, _)| *name)
     }
@@ -136,10 +139,7 @@ impl Set {
         let prefix = prefix.strip_suffix(".ww").unwrap_or(&prefix);
         let mut same_shape = None;
         for (index, (file_name, _)) in self.superseded.iter().enumerate() {
-            if !file_name
-                .strip_prefix(prefix)
-                .is_some_and(|rest| !rest.contains('-'))
-            {
+            if !is_definition_file(file_name, prefix) {
                 continue;
             }
             let Some((bundle, signatures)) = self.superseded_decoded(index, kind, name) else {
@@ -163,7 +163,9 @@ impl Set {
         slots[index]
             .get_or_init(|| {
                 let (file_name, bytes) = self.superseded[index];
-                match definition_cache::decode_with_signatures(kind, name, bytes) {
+                let record = left_out_name(file_name);
+                let record = self.superseded.iter().find(|(n, _)| *n == record);
+                match decode_kept(kind, name, bytes, record.map(|(_, bytes)| *bytes)) {
                     Ok(decoded) => Some(decoded),
                     Err(e) => {
                         error!("embedded superseded definition {file_name}: {e:#}");
@@ -173,6 +175,34 @@ impl Set {
             })
             .as_ref()
     }
+}
+
+/// The name of the record beside the superseded definition `file_name` ([ww_self::left_out]).
+pub(crate) fn left_out_name(file_name: &str) -> String {
+    let name = definition_cache::left_out_path(Path::new(file_name));
+    name.to_string_lossy().into_owned()
+}
+
+/// Whether `file_name` is a definition's (`.ww`) that starts with `prefix`, with only the signature after it.
+pub(crate) fn is_definition_file(file_name: &str, prefix: &str) -> bool {
+    file_name
+        .strip_prefix(prefix)
+        .and_then(|rest| rest.strip_suffix(".ww"))
+        .is_some_and(|signature| !signature.contains('-'))
+}
+
+/// [definition_cache::decode_with_signatures] with what the bytes leave out put back from the record's bytes.
+pub(crate) fn decode_kept(
+    kind: Kind,
+    name: &str,
+    bytes: &[u8],
+    left_out: Option<&[u8]>,
+) -> anyhow::Result<(ApiBundleOwned, Signatures)> {
+    let (mut bundle, signatures) = definition_cache::decode_with_signatures(kind, name, bytes)?;
+    if let Some(left_out) = left_out {
+        LeftOutOwned::from_bytes(left_out)?.restore(&mut bundle, &signatures.shape)?;
+    }
+    Ok((bundle, signatures))
 }
 
 impl std::fmt::Debug for Set {

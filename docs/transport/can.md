@@ -51,6 +51,9 @@ and STM32H7, on the `canzone` driver. On the STM32H7, its `set_filters` makes th
 nodes. A device that also serves the requests of a bus API is described in
 [Serving the bus](../api/chorus.md#serving-the-bus).
 
+To choose the bit rate of such a bus before you build it, compute its load with
+[`ww bus budget`](../reference/cli/bus.md#ww-bus-budget).
+
 The `can_blinky` firmware in `examples_mcu/nucleo_g0b1re` serves the blinky example as node 16 of a 1 Mbit/s bus, on an
 STM32G0B1. These are its sizes:
 

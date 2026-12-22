@@ -371,6 +371,19 @@ pub fn packet_sizes() -> Vec<CompletionCandidate> {
     .collect()
 }
 
+/// `ww bus budget --bit-rate`: the common bit rates of CAN, then of CAN FD.
+pub fn can_bit_rates() -> Vec<CompletionCandidate> {
+    let rates = wire_weaver_client::can::budget::COMMON_BIT_RATES;
+    let candidates = rates.into_iter().map(|rates| {
+        let help = match rates.data {
+            Some(_) => "CAN FD",
+            None => "classic CAN",
+        };
+        CompletionCandidate::new(crate::cmd::bus::bit_rates_text(rates)).help(Some(help.into()))
+    });
+    candidates.collect()
+}
+
 /// `ww settings dump --word-size`: the flash word sizes `ww_settings::Store` supports, with a chip example each.
 pub fn settings_word_sizes() -> Vec<CompletionCandidate> {
     [

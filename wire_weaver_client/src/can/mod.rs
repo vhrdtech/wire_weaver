@@ -53,7 +53,7 @@ pub use adapters::{
     list_adapters, list_adapters_blocking,
 };
 pub use in_flight::InFlight;
-pub use name::{AdapterName, ParseNameError};
+pub use name::{AdapterName, ParseNameError, parse_bit_rates};
 pub use rx_queue::RxQueue;
 pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
 use ww_si::origins::UnixMicros;
@@ -63,8 +63,10 @@ pub use ww_link::can::{
 };
 
 mod adapters;
+pub mod budget;
 pub mod bus_client;
 pub mod discovery;
+pub mod frame_time;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
 mod in_flight;

@@ -24,7 +24,16 @@ fn open_sim(name: String) -> OpenFuture {
     })
 }
 
-inventory::submit! { CanOpener::new("sim_can", open_sim) }
+/// The adapters `sim_can` names open: one.
+fn list_sim() -> ListFuture {
+    Box::pin(async {
+        let state = AdapterState::Opens("free".to_owned());
+        let adapter = CanAdapter::new("sim_can", AdapterRate::InName, state);
+        Ok(vec![adapter.product("Simulated adapter")])
+    })
+}
+
+inventory::submit! { CanOpener::new("sim_can", open_sim, list_sim) }
 // --8<-- [end:register]
 
 /// Attaches the bus under another name than it was asked for.
@@ -32,13 +41,29 @@ fn open_misnamed(name: String) -> OpenFuture {
     open_sim(format!("{name} elsewhere"))
 }
 
-inventory::submit! { CanOpener::new("sim_misnamed", open_misnamed) }
-inventory::submit! { CanOpener::new("sim_twice", open_sim) }
-inventory::submit! { CanOpener::new("sim_twice", open_sim) }
+/// An adapter each for the prefixes whose opening fails, and a kind that can't be listed.
+fn list_misnamed() -> ListFuture {
+    Box::pin(async {
+        let state = AdapterState::Opens("free".to_owned());
+        Ok(vec![CanAdapter::new(
+            "sim_misnamed",
+            AdapterRate::InName,
+            state,
+        )])
+    })
+}
+
+fn list_fails() -> ListFuture {
+    Box::pin(async { bail!("no access") })
+}
+
+inventory::submit! { CanOpener::new("sim_misnamed", open_misnamed, list_misnamed) }
+inventory::submit! { CanOpener::new("sim_twice", open_sim, list_fails) }
+inventory::submit! { CanOpener::new("sim_twice", open_sim, list_fails) }
 
 #[test]
 fn an_opener_takes_its_prefix_and_what_follows_a_separator() {
-    let opener = CanOpener::new("ww_can", open_sim);
+    let opener = CanOpener::new("ww_can", open_sim, list_sim);
     for name in [
         "ww_can",
         "ww_can@500k",
@@ -116,4 +141,47 @@ async fn a_blocking_connect_opens_a_registered_interface_on_a_multi_thread_runti
         .err()
         .unwrap();
     assert!(error.to_string().contains("multi-thread"), "{error}");
+}
+
+/// The registered kinds list themselves; one that fails is named and hides no other.
+#[test]
+fn registered_adapters_are_listed() {
+    let list = list_adapters_blocking();
+    let sim = list.adapters.iter().find(|a| a.name == "sim_can").unwrap();
+    assert_eq!(sim.example(), "sim_can@1M");
+    assert_eq!(sim.product, "Simulated adapter");
+    assert!(
+        list.failed.contains(&"sim_twice: no access".to_owned()),
+        "{:?}",
+        list.failed
+    );
+}
+
+#[tokio::test]
+async fn a_name_that_opens_nothing_lists_the_adapters() {
+    let error = CanBus::open_named("sim_cna@500k").await.err().unwrap();
+    let unknown = error.downcast_ref::<UnknownBus>().expect("an unknown bus");
+    assert_eq!(unknown.closest(), Some("sim_can@500k"));
+    let text = error.to_string();
+    assert!(text.contains("try 'sim_can@500k'"), "{text}");
+    assert!(
+        text.contains("\n  sim_can@RATE  Simulated adapter, free"),
+        "{text}"
+    );
+    for internal in ["CanBus::attach", "feature"] {
+        assert!(!text.contains(internal), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn a_blocking_connect_lists_the_adapters_too() {
+    let config = ClientConfig::new()
+        .can("sim_cna@1M", node_id(1))
+        .validate()
+        .unwrap();
+    let (_, cmd_rx) = mpsc::channel(1);
+    let error = try_connect_blocking(&config, &mut Some(cmd_rx))
+        .err()
+        .unwrap();
+    assert!(error.is::<UnknownBus>(), "{error}");
 }

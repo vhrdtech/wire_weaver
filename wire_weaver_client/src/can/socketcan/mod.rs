@@ -8,6 +8,7 @@
 //! counted as lost.
 
 mod frame;
+mod links;
 
 use std::ffi::CString;
 use std::io;
@@ -23,6 +24,7 @@ use tracing::trace;
 use super::in_flight::{InFlight, TxWindow};
 use super::{CanFrame, CanInterface};
 use frame::{CANFD_MTU, Received};
+pub(super) use links::list;
 
 /// How long a send waits before it tries again when the interface's transmit queue is full (`ENOBUFS`), which poll
 /// does not report.

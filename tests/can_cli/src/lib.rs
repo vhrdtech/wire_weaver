@@ -13,7 +13,10 @@ use chorus::joint_board::JointBoard;
 use chorus_node_api::joint_board as board_api;
 use tokio::sync::{Notify, mpsc};
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface, OpenFuture};
+use wire_weaver_client::can::{
+    AdapterName, AdapterRate, AdapterState, CanAdapter, CanBus, CanBusConfig, CanFrame,
+    CanInterface, ListFuture, OpenFuture,
+};
 use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
 use ww_chorus::ww_chorus_api::{NodeId, UniqueId};
 use ww_chorus::{Node, Table};
@@ -27,7 +30,7 @@ use ww_si::Millis;
 use ww_si::origins::UnixMicros;
 use ww_version::{Version, WireVersion};
 
-/// The bus names this crate opens: `loop`, `loop@1M`.
+/// The bus names this crate opens: `loop@1M`.
 pub const PREFIX: &str = "loop";
 /// Names the file the interface writes `opened` and `closed` lines to; unset, it writes none.
 pub const MARKS_ENV: &str = "WW_LOOP_MARKS";
@@ -54,6 +57,7 @@ struct WireFrame {
 /// Opens a bus of this crate: a wire with a board serving on it, its own thread, and the host's interface.
 pub fn open(name: String) -> OpenFuture {
     Box::pin(async move {
+        AdapterName::parse(PREFIX, &name)?;
         let (to_board, board_rx) = mpsc::channel(WIRE_FRAMES_MAX);
         let to_host = Arc::new(ToHost::default());
         let board_lost = Arc::new(AtomicU32::new(0));
@@ -72,6 +76,15 @@ pub fn open(name: String) -> OpenFuture {
             .spawn(move || board_thread(to_host, board_rx))?;
         host.mark("opened")?;
         CanBus::attach(name, host, CanBusConfig::new())
+    })
+}
+
+/// The one adapter of this crate; leaves no mark, as listing opens nothing.
+pub fn list() -> ListFuture {
+    Box::pin(async {
+        let state = AdapterState::Opens("free".to_owned());
+        let adapter = CanAdapter::new(PREFIX, AdapterRate::InName, state);
+        Ok(vec![adapter.product("Loop board")])
     })
 }
 

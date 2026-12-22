@@ -123,26 +123,49 @@ pub fn rtt_chips(current: &std::ffi::OsStr) -> Vec<CompletionCandidate> {
         .collect()
 }
 
+/// Bit rates offered after the `@` of a bus name.
+const CAN_BIT_RATES: [&str; 4] = ["1M", "500k", "250k", "125k"];
+
 /// `--can BUS:NODE`: the nodes the ww hub knows (`can:<bus>:<node>` keys) with their product and serial as help, then
-/// the ways to name a bus ([wire_weaver_client::can::bus_names]); those starting with what is typed so far.
+/// the buses of this PC as `ww list --can` names them; those starting with what is typed so far.
 pub fn can_nodes(current: &std::ffi::OsStr) -> Vec<CompletionCandidate> {
     let Some(current) = current.to_str() else {
         return vec![];
     };
+    let buses = can_buses(&wire_weaver_client::can::list_adapters_blocking(), current);
+    hub_can_nodes()
+        .into_iter()
+        .chain(buses)
+        .filter(|(value, _)| value.starts_with(current))
+        .map(|(value, help)| CompletionCandidate::new(value).help(Some(help.into())))
+        .collect()
+}
+
+/// The names of the buses of `list` that can be opened, each with its help: up to the `@` of a bit rate first, then
+/// with common ones once that is typed.
+fn can_buses(list: &wire_weaver_client::can::AdapterList, current: &str) -> Vec<(String, String)> {
+    use wire_weaver_client::can::{AdapterRate, AdapterState};
     let mut out = vec![];
-    for (node, help) in hub_can_nodes() {
-        if node.starts_with(current) {
-            out.push(CompletionCandidate::new(node).help(Some(help.into())));
+    for adapter in &list.adapters {
+        if matches!(adapter.state, AdapterState::Blocked(_)) {
+            continue;
         }
-    }
-    for kind in wire_weaver_client::can::bus_names() {
-        let (value, then) = match kind.takes_bit_rate {
-            true => (format!("{}@", kind.start), "add BITRATE:NODE, e.g. 1M:16"),
-            false => (format!("{}:", kind.start), "add the node id"),
-        };
-        if value.starts_with(current) {
-            let help = format!("{}: {then}", kind.what);
-            out.push(CompletionCandidate::new(value).help(Some(help.into())));
+        let what = [adapter.product.as_str(), adapter.label.as_str()]
+            .into_iter()
+            .chain([adapter.state.text()])
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ");
+        for name in adapter.short.iter().chain([&adapter.name]) {
+            let at = format!("{name}@");
+            match adapter.rate {
+                AdapterRate::OfInterface(_) => out.push((name.clone(), what.clone())),
+                AdapterRate::InName if current.starts_with(&at) => out.extend(
+                    CAN_BIT_RATES
+                        .map(|rate| (format!("{at}{rate}"), format!("{what}, {rate}bit/s"))),
+                ),
+                AdapterRate::InName => out.push((at, format!("{what}; add the bit rate, 1M"))),
+            }
         }
     }
     out
@@ -236,5 +259,26 @@ mod tests {
             all.iter().any(|c| c.get_value() == "E661640843522C2F"),
             "{all:?}"
         );
+    }
+
+    #[test]
+    fn can_buses_that_open_complete_with_their_bit_rate_last() {
+        use wire_weaver_client::can::{AdapterList, AdapterRate, AdapterState, CanAdapter};
+        let opens = || AdapterState::Opens("free".into());
+        let down = AdapterState::Blocked("down".into());
+        let list = AdapterList::from_iter([
+            CanAdapter::new("ww_can:0B135A01", AdapterRate::InName, opens())
+                .short(Some("ww_can".into())),
+            CanAdapter::new("can0", AdapterRate::OfInterface(None), opens()),
+            CanAdapter::new("can1", AdapterRate::OfInterface(None), down),
+        ]);
+        let names = |current: &str| -> Vec<String> {
+            let buses = can_buses(&list, current).into_iter();
+            buses.map(|(name, _)| name).collect()
+        };
+        assert_eq!(names(""), ["ww_can@", "ww_can:0B135A01@", "can0"]);
+        let rates = names("ww_can@");
+        assert_eq!(rates.first().map(String::as_str), Some("ww_can@1M"));
+        assert!(rates.contains(&"ww_can@500k".to_owned()), "{rates:?}");
     }
 }

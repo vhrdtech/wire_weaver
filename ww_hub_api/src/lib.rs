@@ -982,7 +982,7 @@ pub const MAX_BUS_NAME_LEN: usize = 256;
 /// Longest message to a bus, see [Buses::send].
 pub const MAX_BUS_MESSAGE_LEN: usize = 4096;
 
-/// CAN buses the hub holds for several programs at once (CBUS-22, `docs/transport/hub.md`). The hub alone owns the
+/// CAN buses the hub holds for several programs at once (CBUS-22, `docs/transport/can.md`). The hub alone owns the
 /// interface and is the bus's one host: it follows the nodes, hands out node ids and gives the bus its time.
 ///
 /// A connection attaches to one bus and then exchanges Chorus messages (`ww_chorus::ChorusMessage`) with its nodes. An

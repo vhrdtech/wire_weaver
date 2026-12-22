@@ -119,10 +119,12 @@ impl Lab {
 
     /// Another program on the bus, through the hub.
     async fn program(&self, discovery: DiscoveryConfig) -> Program {
+        // --8<-- [start:program]
         let hub = ClientConfig::new().in_process_path(self.path());
         let can = CanBus::over_hub(self.can.name(), hub).await.unwrap();
         let discovery = Arc::new(BusDiscovery::start(&can, discovery));
         let robot = RobotBus::new(discovery, RobotBus::config());
+        // --8<-- [end:program]
         Program { can, robot }
     }
 

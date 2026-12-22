@@ -1769,8 +1769,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Left out: streams, sinks and mounts; a warning for an error outside `#[errors(..)]`; write-each, sync and `At` in
   `ww bus call`. `wire_weaver_client` `can::bus_client`; tests `tests/chorus` (`client`), `tests/can_cli`.
   [Docs](docs/api/chorus.md#asking-many-nodes-from-a-host).
-- 📋 **CBUS-22 A bus as one hub device** — The hub shows a bus with its nodes under it, and several programs share its
-  roster and send bus requests through it. Today a program with a `BusClient` opens the CAN interface itself.
+- 🧪 **CBUS-22 A bus as one hub device** — The hub opens a CAN bus once and shares it: each program gets its own answers
+  by its block of request ids, and all get the events. The hub serves the allocator and gives the time. A node's key
+  is `can:<bus>:<unique id>`. `CanBus::open_shared` uses the hub when one runs, as do `ww bus` and `ww list --can`;
+  `ww_hub::bus::access` is the one place for the rights of CBUS-12. Tests: `tests/chorus` (`hub`). Missing: the first
+  check, and a run with two programs on a real bus. Left out: a bit-rate switch through the hub, a load limit per
+  program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
+  [Docs](docs/transport/can.md#several-programs-on-one-bus).
 - ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
   priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in

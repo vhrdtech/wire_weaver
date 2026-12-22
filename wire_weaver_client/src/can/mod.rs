@@ -402,10 +402,13 @@ impl Shared {
     /// The interface is this process's: it is put back before the process ends.
     fn has_interface(&self) -> bool {
         #[cfg(feature = "hub")]
-        let has_interface = self.hub.is_none();
+        {
+            self.hub.is_none()
+        }
         #[cfg(not(feature = "hub"))]
-        let has_interface = true;
-        has_interface
+        {
+            true
+        }
     }
 }
 
@@ -769,10 +772,13 @@ impl CanBus {
     /// The next request id of a bus client on this bus, `None` when the ids are the program's own to choose.
     fn next_request_id(&self) -> Option<UNib32> {
         #[cfg(feature = "hub")]
-        let id = self.shared.hub.as_ref().map(|hub| hub.next_request_id());
+        {
+            self.shared.hub.as_ref().map(|hub| hub.next_request_id())
+        }
         #[cfg(not(feature = "hub"))]
-        let id = None;
-        id
+        {
+            None
+        }
     }
 
     /// The name it was attached as.

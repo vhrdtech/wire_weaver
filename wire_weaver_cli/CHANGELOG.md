@@ -9,6 +9,7 @@
 
 ### Features
 
+- `ww bus` and `ww list --can` share a CAN bus with other programs through the hub when one runs (CBUS-22).
 - `ww list` shows a board on USB and CAN once, with its CAN node in an `ALSO` column.
 - `ww list --can --roll-call` shows a node's USB serial number, its unique id only without one.
 - `ww bus ls`, `watch`, `call` and `assign` show the nodes of a CAN bus, ask many at once and give node ids (CBUS-4).

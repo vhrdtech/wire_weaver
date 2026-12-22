@@ -260,6 +260,9 @@ each `group!`, and a method for each sync point. `client = "bus_client"` generat
 that has just started calls `client().wait_nodes(count, wait)` first, because the client cannot miss a node that it has
 never heard.
 
+Several programs can ask the nodes of one bus at the same time when they
+[share the bus through the hub](../transport/can.md#several-programs-on-one-bus).
+
 You choose who is asked, then what: `all()` is every node with the role, `node(id)` is one node, and `group(..)` is the
 members of one group. This function gives a torque to each joint of one leg, in one message, and applies them together:
 

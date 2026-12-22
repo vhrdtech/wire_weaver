@@ -255,6 +255,8 @@ pub enum Medium {
     /// A byte stream other than a local socket (TR-19): TCP, a command's stdio, a stream the program opened;
     /// messages as they are.
     ByteStream,
+    /// A node of a CAN bus, see [Framer::Can] for its frames (TR-36).
+    Can,
 }
 
 impl Medium {
@@ -272,6 +274,7 @@ impl Medium {
             Medium::InProcessUdp => "in_process_udp",
             Medium::InProcessWebSocket => "in_process_web_socket",
             Medium::ByteStream => "byte_stream",
+            Medium::Can => "can",
             Medium::Unknown(_) => "unknown",
         }
     }
@@ -297,6 +300,23 @@ pub enum Framer {
         #[default = FramerPrefix::None]
         prefix: FramerPrefix,
     },
+    /// The bus link's frames on CAN (`ww_link::can`). A frame is recorded as its identifier, then its data field,
+    /// see [split_can_frame].
+    Can {
+        /// CAN FD (`ww_link::CanFdFraming`): the heads are in the data field. Classic CAN (`ww_link::CanFraming`)
+        /// has the head of its one piece in the identifier.
+        fd: bool,
+    },
+}
+
+/// Bytes of the identifier in front of a recorded CAN frame's data field ([Framer::Can]).
+pub const CAN_ID_LEN: usize = 4;
+
+/// The 29-bit identifier (4 bytes, little endian) and the data field of a CAN frame as it is recorded; `None` when
+/// `bytes` is too short for an identifier.
+pub fn split_can_frame(bytes: &[u8]) -> Option<(u32, &[u8])> {
+    let (id, data) = bytes.split_first_chunk::<CAN_ID_LEN>()?;
+    Some((u32::from_le_bytes(*id), data))
 }
 
 #[derive_shrink_wrap(
@@ -434,6 +454,14 @@ mod tests {
     fn wire_is_the_declared_stable_line() {
         assert_eq!(WIRE, WireVersion::new(1, 0));
         assert!(!WIRE.is_design_line());
+    }
+
+    #[test]
+    fn a_can_frame_starts_with_its_identifier() {
+        let frame = [0x41, 0x20, 0x80, 0x10, 7, 8];
+        assert_eq!(split_can_frame(&frame), Some((0x1080_2041, &[7, 8][..])));
+        assert_eq!(split_can_frame(&frame[..4]), Some((0x1080_2041, &[][..])));
+        assert_eq!(split_can_frame(&frame[..3]), None);
     }
 
     #[test]

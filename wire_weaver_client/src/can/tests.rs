@@ -20,6 +20,7 @@ mod discovery;
 mod frame_time;
 mod openers;
 mod priority;
+mod tap;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
@@ -36,6 +37,8 @@ struct SimInterface {
     lost: AtomicU64,
     /// None: it can't switch its bit rates
     switches: Option<Switches>,
+    /// Why this program may not switch them, as SocketCAN without `CAP_NET_ADMIN`
+    denied: Option<&'static str>,
     /// How many times [CanInterface::close] ran
     closes: Arc<AtomicU32>,
 }
@@ -48,11 +51,12 @@ impl SimInterface {
             fd,
             lost: AtomicU64::new(0),
             switches: Some(Switches::default()),
+            denied: None,
             closes: Arc::default(),
         }
     }
 
-    /// One that can't switch its bit rates, as SocketCAN.
+    /// One that can't switch its bit rates, as a virtual SocketCAN interface.
     fn fixed_rates(node: Node, fd: bool) -> Self {
         SimInterface {
             switches: None,
@@ -109,6 +113,15 @@ impl CanInterface for SimInterface {
         let now = tokio::time::Instant::now();
         switches.lock().expect("not poisoned").push((now, rates));
         Ok(())
+    }
+
+    async fn check_bit_rates(&self, _rates: BusBitRates) -> std::io::Result<()> {
+        self.denied.map_or(Ok(()), |why| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                why,
+            ))
+        })
     }
 
     async fn close(&self) -> std::io::Result<()> {
@@ -179,7 +192,7 @@ impl Transport for To {
     async fn connect(
         &mut self,
         _: DeviceHandle,
-        tap: crate::tap::ClientTap,
+        tap: ClientTap,
         max_message_len: usize,
     ) -> Result<Opened<CanTx, CanRx>, String> {
         let handle = Box::new(NodeHandle {
@@ -325,8 +338,9 @@ async fn nodes_on_one_bus_have_an_event_loop_each() {
             assert_eq!(two.unwrap()[..20], [2; 20]);
 
             // a node has one connection at a time; the hub shares it
-            assert!(host.open(node_id(1), 64).is_err());
-            assert!(host.open(host.own(), 64).is_err());
+            let tap = ClientTap::default();
+            assert!(host.open(node_id(1), 64, tap.clone()).is_err());
+            assert!(host.open(host.own(), 64, tap).is_err());
             assert_eq!(key(host.name(), node_id(2)), "can:two:2");
         })
         .await

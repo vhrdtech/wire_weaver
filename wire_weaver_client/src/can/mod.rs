@@ -83,8 +83,9 @@ use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::{MessageRx, MessageTx, Opened, Selected, Transport};
+use crate::tap::ClientTap;
 use tx_queue::{TxMessage, TxQueue, send_frames};
-use ww_tap::Tap;
+use ww_tap::{Dir, Tap};
 
 /// The host's node id unless [CanBusConfig::own] says otherwise: the last node id, so that nodes number from 1.
 pub const DEFAULT_HOST_NODE: CanNodeId =
@@ -248,6 +249,16 @@ pub trait CanInterface: Send + Sync + 'static {
         )))
     }
 
+    /// Whether [CanInterface::set_bit_rates] to `rates` can work now, changing nothing: a permission it needs, a limit
+    /// it knows. A switch of the whole bus asks this before it tells any node.
+    fn check_bit_rates(
+        &self,
+        rates: BusBitRates,
+    ) -> impl Future<Output = std::io::Result<()>> + Send {
+        _ = rates;
+        std::future::ready(Ok(()))
+    }
+
     /// Puts the controller back as the interface found it. Called once, by [CanBus::close], which a program awaits
     /// before it ends. An interface that changed nothing does nothing. A restore in `Drop` alone can't finish when
     /// the program ends right after.
@@ -276,6 +287,11 @@ trait Control: Send + Sync {
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
 
+    fn check(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
+
     fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>>;
 }
 
@@ -293,6 +309,13 @@ impl<I: CanInterface> Control for I {
         rates: BusBitRates,
     ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
         Box::pin(self.set_bit_rates(rates))
+    }
+
+    fn check(
+        &self,
+        rates: BusBitRates,
+    ) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
+        Box::pin(self.check_bit_rates(rates))
     }
 
     fn close(&self) -> Pin<Box<dyn Future<Output = std::io::Result<()>> + Send + '_>> {
@@ -445,6 +468,8 @@ struct Routes {
 
 struct Route {
     messages: mpsc::Sender<NodeMessage>,
+    /// The connection's tap: the node's frames go to it
+    tap: ClientTap,
     /// The connection's longest message
     max_message_len: usize,
     /// Messages were dropped on a full queue
@@ -487,6 +512,18 @@ impl Routes {
             .map_or(UNCONNECTED_MESSAGE_MAX, |route| route.max_message_len)
     }
 
+    /// Records a frame of `source` in the tap of its connection, if there is one.
+    fn record(&self, source: u8, frame: &CanFrame) {
+        // the tap is the program's code: it runs without the lock
+        let tap = {
+            let nodes = self.nodes.lock().expect("not poisoned");
+            nodes.get(&source).map(|route| route.tap.clone())
+        };
+        if let Some(mut tap) = tap {
+            record_frame(&mut tap, Dir::Rx, frame);
+        }
+    }
+
     fn deliver(&self, source: u8, kind: u8, message: &[u8]) {
         let nodes = self.nodes.lock().expect("not poisoned");
         let Some(route) = nodes.get(&source) else {
@@ -517,6 +554,27 @@ impl Routes {
         let reason = self.closed.lock().expect("not poisoned");
         format!("CAN bus closed: {}", reason.as_deref().unwrap_or("dropped"))
     }
+}
+
+/// Records `frame` as [ww_tap::Framer::Can] says: its identifier, then its data field.
+fn record_frame(tap: &mut ClientTap, dir: Dir, frame: &CanFrame) {
+    if !tap.wants_frames() {
+        return;
+    }
+    let mut bytes = [0u8; ww_tap::CAN_ID_LEN + FD_FRAME_LEN];
+    let len = ww_tap::CAN_ID_LEN + frame.data().len();
+    bytes[..ww_tap::CAN_ID_LEN].copy_from_slice(&frame.id.to_le_bytes());
+    bytes[ww_tap::CAN_ID_LEN..len].copy_from_slice(frame.data());
+    tap.frame(dir, &bytes[..len]);
+}
+
+/// Who is told when the frames of a message are sent.
+#[derive(Default)]
+struct Watch {
+    /// Of its first frame, see [CanInterface::send_marked]
+    mark: Option<u8>,
+    /// Every frame is recorded in it
+    tap: Option<ClientTap>,
 }
 
 /// A message for one node's event loop.
@@ -663,6 +721,26 @@ impl CanBus {
     /// The interface can't switch ([CanBus::bit_rates]), `rates` has a data bit rate on classic CAN or none on
     /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
     pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        self.keeps_format(rates)?;
+        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
+        self.shared.control.set(rates).await?;
+        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
+        Ok(())
+    }
+
+    /// Whether [CanBus::set_bit_rates] to `rates` can work now, without changing anything.
+    ///
+    /// # Errors
+    ///
+    /// Those of [CanBus::set_bit_rates] that are known before: the interface can't switch, `rates` doesn't keep the
+    /// bus's format, or the program may not switch it (a SocketCAN interface needs `CAP_NET_ADMIN`).
+    pub async fn check_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
+        self.keeps_format(rates)?;
+        self.shared.control.check(rates).await
+    }
+
+    /// The interface can switch, and `rates` keep the bus's format.
+    fn keeps_format(&self, rates: BusBitRates) -> std::io::Result<()> {
         check_rates(self.shared.format, rates)?;
         if self.bit_rates().is_none() {
             return Err(std::io::Error::new(
@@ -673,9 +751,6 @@ impl CanBus {
                 ),
             ));
         }
-        debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
-        self.shared.control.set(rates).await?;
-        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
         Ok(())
     }
 
@@ -738,14 +813,14 @@ impl CanBus {
         kind: u8,
         priority: Priority,
         message: &[u8],
-        mark: Option<u8>,
+        watch: Watch,
     ) -> Result<(), String> {
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
             destination,
             priority,
             keeps_order: opens_or_closes(kind),
-            mark,
+            watch,
             frames,
         };
         let shared = &self.shared;
@@ -756,8 +831,13 @@ impl CanBus {
             .map_err(|_| shared.routes.closed())
     }
 
-    /// The halves of an event loop that talks to `node`.
-    fn open(&self, node: CanNodeId, max_message_len: usize) -> Result<(CanTx, CanRx), String> {
+    /// The halves of an event loop that talks to `node`; the frames of both go to `tap`.
+    fn open(
+        &self,
+        node: CanNodeId,
+        max_message_len: usize,
+        tap: ClientTap,
+    ) -> Result<(CanTx, CanRx), String> {
         if node == self.shared.own {
             return Err(format!("node {} is the host itself", node.get()));
         }
@@ -786,6 +866,7 @@ impl CanBus {
                 node.get(),
                 Route {
                     messages: messages_tx,
+                    tap: tap.clone(),
                     max_message_len,
                     overrun: overrun.clone(),
                 },
@@ -795,6 +876,7 @@ impl CanBus {
             bus: self.clone(),
             node,
             framer: TxFramer::new(self.shared.format),
+            tap,
         };
         let rx = CanRx {
             bus: self.clone(),
@@ -846,6 +928,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
         if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data().len()) {
             let source = delivery.sender.source;
+            routes.record(source.get(), &frame);
             let max_message_len = routes.max_message_len(source.get());
             let assembly = assemblies
                 .entry(source.get())
@@ -1208,26 +1291,26 @@ impl Transport for CanTransport {
     async fn connect(
         &mut self,
         handle: DeviceHandle,
-        tap: crate::tap::ClientTap,
+        tap: ClientTap,
         max_message_len: usize,
     ) -> Result<Opened<CanTx, CanRx>, String> {
         let to = handle
             .downcast::<NodeHandle>()
             .map_err(|_| "expected a CAN node".to_string())?;
-        let (tx, rx) = to.bus.open(to.node, max_message_len)?;
         let peer = key(to.bus.name(), to.node);
         let mut tap = tap;
-        // TODO(TR-36): frames are not recorded, the tap has no CAN medium and framer
-        let frame_len = match to.bus.format() {
-            CanFormat::Classic => CanFraming::FRAME_LEN,
-            CanFormat::Fd { .. } => CanFdFraming::FRAME_LEN,
+        let (fd, frame_len) = match to.bus.format() {
+            CanFormat::Classic => (false, CanFraming::FRAME_LEN),
+            CanFormat::Fd { .. } => (true, CanFdFraming::FRAME_LEN),
         };
+        // before the node's first frame can come in
         tap.session(&crate::tap::host_session(
-            ww_tap::Medium::Other,
-            ww_tap::Framer::None,
-            frame_len,
+            ww_tap::Medium::Can,
+            ww_tap::Framer::Can { fd },
+            ww_tap::CAN_ID_LEN + frame_len,
             &peer,
         ));
+        let (tx, rx) = to.bus.open(to.node, max_message_len, tap)?;
         Ok(Opened { tx, rx })
     }
 }
@@ -1237,6 +1320,7 @@ pub(crate) struct CanTx {
     bus: CanBus,
     node: CanNodeId,
     framer: TxFramer,
+    tap: ClientTap,
 }
 
 /// The framer of one form of the bus link's frames.
@@ -1320,6 +1404,10 @@ impl MessageTx for CanTx {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), String> {
+        let watch = Watch {
+            tap: Some(self.tap.clone()),
+            ..Watch::default()
+        };
         self.bus
             .send(
                 &mut self.framer,
@@ -1327,7 +1415,7 @@ impl MessageTx for CanTx {
                 kind,
                 priority,
                 message,
-                None,
+                watch,
             )
             .await
     }
@@ -1488,8 +1576,16 @@ impl ChorusPort {
         message: &[u8],
     ) -> Result<(), String> {
         let kind = Kind::Data1 as u8;
+        let watch = Watch::default();
         self.bus
-            .send(&mut self.framer, destination, kind, priority, message, None)
+            .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
             .await
     }
 
@@ -1502,9 +1598,20 @@ impl ChorusPort {
         message: &[u8],
         mark: u8,
     ) -> Result<(), String> {
-        let (kind, mark) = (Kind::Data1 as u8, Some(mark));
+        let kind = Kind::Data1 as u8;
+        let watch = Watch {
+            mark: Some(mark),
+            ..Watch::default()
+        };
         self.bus
-            .send(&mut self.framer, destination, kind, priority, message, mark)
+            .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
             .await
     }
 

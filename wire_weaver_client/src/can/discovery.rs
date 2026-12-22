@@ -547,7 +547,8 @@ impl BusDiscovery {
                 self.bus.name()
             ));
         };
-        super::check_rates(self.bus.format(), rates).map_err(|e| e.to_string())?;
+        let allowed = self.bus.check_bit_rates(rates).await;
+        allowed.map_err(|e| e.to_string())?;
         let now = self.shared.now();
         let ahead = self.shared.clock.until(t);
         let ahead = u64::try_from(ahead.as_micros()).expect("a difference of u64 µs");

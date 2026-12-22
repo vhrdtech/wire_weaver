@@ -141,6 +141,9 @@ pub(crate) fn add_to_registry(hub: &Hub, entries: &mut BTreeMap<String, DeviceEn
             let Ok(node) = u8::try_from(member.node.0.0) else {
                 continue;
             };
+            // as `ww list` names a board, which may have a USB port too
+            let serial = bus.discovery.info(member.node);
+            let serial = serial.map(|info| info.serial_text());
             let location = format!("CAN bus {}, node {node}", bus.name);
             let key = bus.key_of(&member);
             let by_node = format!("{}:{node}", bus.key());
@@ -153,6 +156,9 @@ pub(crate) fn add_to_registry(hub: &Hub, entries: &mut BTreeMap<String, DeviceEn
                     && let Some(entry) = entries.get_mut(open)
                 {
                     entry.location = Some(location);
+                    if let Some(serial) = serial {
+                        entry.serial = serial;
+                    }
                 }
                 continue;
             }
@@ -161,10 +167,7 @@ pub(crate) fn add_to_registry(hub: &Hub, entries: &mut BTreeMap<String, DeviceEn
             }
             let mut entry = blank(key.clone(), DeviceStateOwned::Present);
             entry.location = Some(location);
-            entry.serial = member
-                .unique_id
-                .map(|id| hex::encode(id.0))
-                .unwrap_or_default();
+            entry.serial = serial.unwrap_or_default();
             entries.insert(key, entry);
         }
     }

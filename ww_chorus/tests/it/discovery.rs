@@ -28,6 +28,9 @@ const GROUPS: [Membership; 1] = [Membership {
 }];
 pub(crate) const HOST: NodeId = NodeId(UNib32(0x3f));
 
+/// The serial number of the tests' boards.
+const SERIAL: &str = "1E0038000A50315448313520";
+
 pub(crate) fn unique_id(byte: u8) -> UniqueId {
     UniqueId([byte; 16])
 }
@@ -39,6 +42,7 @@ pub(crate) fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(0, 3, 1),
         groups: &GROUPS,
+        serial: Some(SERIAL),
         max_node_id: NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),
@@ -550,6 +554,7 @@ fn a_roll_call_gets_the_node_info() {
     assert_eq!(info.unique_id, uid);
     assert_eq!(info.api_hash.hash, API_HASH);
     assert_eq!(info.groups, GROUPS);
+    assert_eq!(info.serial.as_deref(), Some(SERIAL));
 
     // a node without an id doesn't answer
     let mut anonymous = NodeDiscovery::new(config(unique_id(10)), None, None, 7);

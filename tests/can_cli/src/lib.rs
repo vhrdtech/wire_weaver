@@ -42,6 +42,8 @@ pub const BOARD_NODE: u8 = 2;
 pub const BOARD_UID: UniqueId = UniqueId([
     0x1e, 0x00, 0x38, 0x00, 0x0a, 0x50, 0x31, 0x54, 0x48, 0x31, 0x35, 0x20, 0, 0, 0, 0,
 ]);
+/// The board's serial number, as its USB descriptor would have it.
+pub const BOARD_SERIAL: &str = "1E0038000A50315448313520";
 /// How often the board sends its heartbeat: often, so a short listen hears it.
 const HEARTBEAT: Millis<u16> = Millis::new(100);
 /// Frames each direction of the wire holds for a slow reader before it loses them.
@@ -299,6 +301,7 @@ async fn serve(to_host: Arc<ToHost>, rx: BoardRx) {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(1, 2, 3),
         groups: &[],
+        serial: Some(BOARD_SERIAL),
         max_node_id: NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: HEARTBEAT,

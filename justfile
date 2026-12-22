@@ -344,7 +344,11 @@ hw-wasm-slot:
 # SocketCAN check on a vcan interface (WW_VCAN, default vcan0), which root adds first:
 # ip link add dev vcan0 type vcan && ip link set vcan0 mtu 72 up
 hw-vcan:
-    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/can::socketcan::/)'
+    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/can::socketcan::/) - test(/a_real_controller/)'
+
+# SocketCAN's bit-rate switch on the interface WW_CAN names, up on a bus with another node; needs CAP_NET_ADMIN
+hw-socketcan:
+    cargo nextest run -p wire_weaver_client --features socketcan --run-ignored only -E 'test(/a_real_controller/)'
 
 [working-directory('examples_mcu/usb_stm32h725ig')]
 check-examples-mcu-stm32h725ig:

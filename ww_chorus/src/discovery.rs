@@ -191,6 +191,8 @@ pub struct NodeConfig<'a> {
     pub firmware: Version<'a>,
     /// The groups the node is a member of.
     pub groups: &'a [Membership],
+    /// The board's serial number, the same text as in its USB descriptor. `None` when it has none.
+    pub serial: Option<&'a str>,
     /// The highest node id of the medium (63 on CAN): `set_node_id` with a higher one is refused.
     pub max_node_id: NodeId,
     /// Whether the node's id is fixed, by who gave it if no setting says otherwise.
@@ -745,8 +747,8 @@ impl<'a> NodeDiscovery<'a> {
     }
 
     /// The next message to send, written into `buf`, or `None` until [NodeDiscovery::poll_at]. A reply to a roll
-    /// call takes the most room: 128 bytes hold one with a 32-byte API hash, a short firmware version and a few
-    /// groups. A message that doesn't fit is dropped.
+    /// call takes the most room: 128 bytes hold one with a 32-byte API hash, a short firmware version, a few groups
+    /// and a 24-character serial number. A message that doesn't fit is dropped.
     pub fn poll_transmit<'b>(
         &mut self,
         now: DeviceMicros<u64>,
@@ -868,7 +870,8 @@ impl<'a> NodeDiscovery<'a> {
             ReplyKind::SwitchRuns => failed(buf, err_seq::USER_ERROR, SWITCH_RUNS),
             ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
-                let (head, tail) = buf.split_at_mut(buf.len() / 2);
+                // the message's head ends on a byte: the info goes right behind it
+                let head = wire::value(buf, seq, &[]).ok()?;
                 let info = NodeInfo {
                     unique_id: self.config.unique_id,
                     api_hash: ApiHash {
@@ -879,10 +882,11 @@ impl<'a> NodeDiscovery<'a> {
                     groups: RefVec::Slice {
                         slice: self.config.groups,
                     },
+                    serial: self.config.serial,
                 }
-                .to_ww_bytes(tail)
+                .to_ww_bytes(buf.get_mut(head..)?)
                 .ok()?;
-                wire::value(head, seq, info)
+                Ok(head + info.len())
             }
         };
         Some((Destination::Node(reply.to), len.ok()?))

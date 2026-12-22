@@ -1522,6 +1522,22 @@
       "note": "BusNode::switch_step: keep the bit rates of the switch at 1 s (CBUS-16)"
     },
     {
+      "name": "chorus.node_info",
+      "type": "NodeInfo",
+      "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "api_hash": {"hash": [18, 52]}, "bus_wire": {"line": 1, "revision": 0}, "firmware": {"major": 1, "minor": 2, "patch": 3, "pre": null, "build": null}, "groups": [{"group": 1, "rank": 2}], "serial": null},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "explain": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "python": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "c": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model"},
+      "note": "BusNode::info of a node without a serial number"
+    },
+    {
+      "name": "chorus.node_info.serial",
+      "type": "NodeInfo",
+      "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "api_hash": {"hash": [18, 52]}, "bus_wire": {"line": 1, "revision": 0}, "firmware": {"major": 1, "minor": 2, "patch": 3, "pre": null, "build": null}, "groups": [{"group": 1, "rank": 2}], "serial": "1E0038000A50315448313520"},
+      "bytes": "?",
+      "gaps": {"dynamic": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "explain": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "python": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model", "c": "ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model"},
+      "note": "BusNode::info with the board's serial number, the text of its USB descriptor (CLT-112)"
+    },
+    {
       "name": "client_server.error.clock_not_locked",
       "type": "Error",
       "value": {"err_seq": 71, "kind": "ClockNotLocked"},

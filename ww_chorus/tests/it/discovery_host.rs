@@ -68,6 +68,7 @@ fn info_bytes(unique_id: UniqueId) -> Vec<u8> {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(0, 3, 1),
         groups: RefVec::Slice { slice: &[] },
+        serial: None,
     }
     .to_ww_bytes(&mut buf)
     .unwrap()
@@ -930,7 +931,7 @@ fn a_roster_told_to_reads_the_infos_it_lacks() {
     let mut roster = roster().listen_only();
     let (known, unknown) = (unique_id(1), unique_id(2));
     for (at, board) in [(5, known), (6, unknown)] {
-        let heard = heartbeat(1, board.hash(), API_HASH);
+        let heard = heartbeat(1, board.hash(), 0xabcd);
         roster.handle(ms(0), Source::Node(node(at)), &heard);
     }
     assert!(reads(&mut roster, ms(1)).is_empty());

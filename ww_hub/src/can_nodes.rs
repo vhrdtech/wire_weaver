@@ -1,5 +1,5 @@
 //! What the hub tells about the CAN nodes it opens (`can:<bus>:<node>`): product and API from the link, serial from
-//! the node's info, read from that node alone once it is open, or from a key that has the unique id.
+//! the node's info, read from that node alone once it is open, or the unique id of a key that has it.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -89,7 +89,7 @@ pub(crate) fn opened(hub: &Arc<Hub>, key: &str, info: &DeviceApiInfo) {
             return;
         };
         if let Some(facts) = hub.state.locked().can_nodes.get_mut(&key) {
-            facts.serial = hex::encode(info.unique_id.0);
+            facts.serial = info.serial_text();
         }
     });
 }

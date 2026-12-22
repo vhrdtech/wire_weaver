@@ -359,7 +359,12 @@ fn outcome(
             let expected = return_ty.map_or(Expected::Done, |ty| Expected::Value(api, ty));
             (expected, None)
         }
-        (Action::Read, ApiItemKindOwned::Property { ty, .. }) => (Expected::Value(api, ty), None),
+        (
+            Action::Read,
+            ApiItemKindOwned::Property {
+                ty, write_err_ty, ..
+            },
+        ) => (Expected::Value(api, ty), write_err_ty.map(|ty| (api, ty))),
         (Action::Write | Action::WriteEach, ApiItemKindOwned::Property { write_err_ty, .. }) => {
             (Expected::Done, write_err_ty.map(|ty| (api, ty)))
         }
@@ -416,4 +421,26 @@ fn time_sync_text(sync: &TimeSync) -> String {
     }
     let (secs, micros) = (prev.as_secs(), prev.subsec_micros());
     format!("number {number}, quality {quality}, the one before it was at {secs}.{micros:06}")
+}
+
+#[cfg(test)]
+mod tests {
+    use ww_self::{PropertyAccess, TypeOwned};
+
+    use super::*;
+
+    #[test]
+    fn reads_and_writes_know_the_error_of_the_property() {
+        for action in [Action::Read, Action::Write, Action::WriteEach] {
+            let kind = ApiItemKindOwned::Property {
+                ty: TypeOwned::Bool,
+                access: PropertyAccess::ReadWrite { observe: false },
+                write_err_ty: Some(TypeOwned::String),
+                errors: None,
+                batched: None,
+            };
+            let (_, error) = outcome(action, Some(Typed { api: 0, kind }));
+            assert_eq!(error, Some((0, TypeOwned::String)), "{action:?}");
+        }
+    }
 }

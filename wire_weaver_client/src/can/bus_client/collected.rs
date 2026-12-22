@@ -136,7 +136,10 @@ impl<T, E> Collected<T, E> {
 
 impl<T, E: OutcomeError> Collected<T, E> {
     /// Reads the answers of missing nodes that came since the deadline into [Self::late], and waits up to `wait` for
-    /// more, until none is missing. Zero takes what is there. Nodes with their own connection are not followed.
+    /// more, until none is missing. Zero takes what is there.
+    ///
+    /// It waits the whole time while a node that can't answer is missing: one that is offline, or one with its own
+    /// connection, whose late answer is not followed.
     ///
     /// # Errors
     ///

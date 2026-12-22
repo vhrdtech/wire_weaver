@@ -12,7 +12,8 @@ use crate::can::{CanFormat, TxFramer, frame_time};
 /// The length a reply is taken for when its type has no fixed size.
 const ASSUMED_REPLY_LEN: usize = 64;
 
-/// The longest reply a deadline has time for.
+/// The longest value a deadline has time for. The error of a call or a property may be longer: the margin covers it, or
+/// the caller's own deadline does.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum ReplyLen {
     /// The type has a fixed size: no value is longer.

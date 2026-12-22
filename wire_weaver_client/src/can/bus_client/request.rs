@@ -337,6 +337,9 @@ where
 
     /// Sends the request and collects a result per node: until every online node asked has answered, or the deadline.
     ///
+    /// An answer is in time when it is read before the deadline. One the bus received in time is late when the program
+    /// stalled past the deadline before it read it: [Collected::wait_late] with zero gives it.
+    ///
     /// # Errors
     ///
     /// The request could not be serialized, or the bus is closed. What a node does is in its [NodeResult].

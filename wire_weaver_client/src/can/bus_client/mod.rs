@@ -14,6 +14,7 @@
 //!   deadline is collected.
 //! - **The deadline** is computed from the medium: the frames of the request and of a reply per node, each at its
 //!   longest, and time for the nodes to handle it. [BusRequest::budget] prints it, [BusRequest::deadline] replaces it.
+//!   Time is counted for values, not for longer errors, which the margin covers.
 //! - **Versions.** A node built for another line of the bus API, or for a revision from before the item, is
 //!   [NodeResult::Incompatible], decided from its node info. A request to several nodes still reaches it, since the
 //!   others get the same frame; what it answers is dropped.

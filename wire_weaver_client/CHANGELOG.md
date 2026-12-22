@@ -37,6 +37,7 @@
 
 ### Added
 
+- `can::frame_time`: `worst_case` and `typical` time of a CAN or CAN FD frame at a bus's bit rates (CBUS-9).
 - `can::discovery::listen`, `DiscoveryConfig::listen_only`, `CanBus::open_named`, `product_by_hash`: a bus's nodes, heard or roll-called.
 - `can::discovery::node_info`, `BusDiscovery::read_info`: one node's info, asked of it alone.
 - `can::bus_names` lists the bus names this program opens; `can::FIRST_NODE` and `LAST_NODE` re-exported (TR-6).

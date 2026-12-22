@@ -64,6 +64,7 @@ pub use ww_link::can::{
 
 mod adapters;
 pub mod discovery;
+pub mod frame_time;
 #[cfg(feature = "gs_usb")]
 pub mod gs_usb;
 mod in_flight;

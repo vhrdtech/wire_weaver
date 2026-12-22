@@ -15,6 +15,7 @@ use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
 mod discovery;
+mod frame_time;
 mod openers;
 
 use super::*;

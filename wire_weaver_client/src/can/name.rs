@@ -121,7 +121,8 @@ pub fn parse_bit_rates(text: &str) -> Result<BusBitRates, ParseBitRatesError> {
         Some((nominal, data)) => (nominal, Some(data)),
         None => (text, None),
     };
-    let nominal = bit_rate(nominal).ok_or(ParseBitRatesError("a bit rate is 500k, 1M or 125000"))?;
+    let nominal =
+        bit_rate(nominal).ok_or(ParseBitRatesError("a bit rate is 500k, 1M or 125000"))?;
     let Some(data) = data else {
         return Ok(BusBitRates {
             nominal,

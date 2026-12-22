@@ -72,6 +72,8 @@ pub(super) struct Liveliness {
     roles: Vec<RoleLiveliness>,
     /// Every node heard, one entry per node id at most
     nodes: BTreeMap<NodeId, WatchedNode>,
+    /// The host hears nothing of the bus, see [Self::set_deaf]
+    is_deaf: bool,
 }
 
 #[derive(Debug)]
@@ -220,8 +222,21 @@ impl Liveliness {
         }
     }
 
+    /// The host hears nothing of the bus from now on (its hub went away), so no node's time runs out; or it hears it
+    /// again, and every node gets a whole period from `now`. What was missed before stays so.
+    #[cfg(feature = "hub")]
+    pub(super) fn set_deaf(&mut self, now: Instant, is_deaf: bool) {
+        self.is_deaf = is_deaf;
+        if !is_deaf {
+            self.host_missed_messages(now);
+        }
+    }
+
     /// The nodes whose time ran out at `now`, each once. Call it only when every message that came was taken.
     pub(super) fn poll(&mut self, now: Instant) -> Vec<DiscoveryEvent> {
+        if self.is_deaf {
+            return vec![];
+        }
         let is_late = |at: Instant| now.saturating_duration_since(at) >= HOST_STALL;
         if self.poll_at().is_some_and(is_late) {
             self.host_missed_messages(now);
@@ -244,6 +259,9 @@ impl Liveliness {
 
     /// When the next node's time runs out, `None` when none is waited for.
     pub(super) fn poll_at(&self) -> Option<Instant> {
+        if self.is_deaf {
+            return None;
+        }
         self.watches()
             .filter(|(_, _, watch)| !watch.is_missed)
             .map(|(_, role, watch)| watch.from + role.within())
@@ -411,6 +429,22 @@ mod tests {
         let missed = start + millis(30);
         liveliness.host_missed_messages(missed);
         assert_eq!(liveliness.poll_at(), Some(missed + PERIOD));
+    }
+
+    #[cfg(feature = "hub")]
+    #[test]
+    fn a_deaf_host_blames_no_node_and_keeps_what_was_missed_before() {
+        let (mut liveliness, start) = joined();
+        liveliness.published(start, NODE, ROLE);
+        liveliness.set_deaf(start + millis(10), true);
+        assert_eq!(liveliness.poll_at(), None);
+        assert_eq!(liveliness.poll(start + PERIOD), []);
+        let hears = start + millis(5_000);
+        liveliness.set_deaf(hears, false);
+        assert_eq!(liveliness.poll_at(), Some(hears + PERIOD));
+        assert_eq!(liveliness.poll(hears + PERIOD), [missed_since(start)]);
+        liveliness.set_deaf(hears + millis(60), true);
+        assert_eq!(liveliness.missed().len(), 1);
     }
 
     #[test]

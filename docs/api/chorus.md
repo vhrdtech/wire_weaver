@@ -319,7 +319,7 @@ long it did not. `BusDiscovery::missed_publications` lists the nodes that are fl
 * A node that goes offline is no longer flagged. `DiscoveryEvent::Offline` tells about it instead. After a node joins or
   restarts, it has a whole period to publish.
 * When the host itself falls behind or misses messages, every node gets a new period, so the host does not blame the
-  nodes for its own delay.
+  nodes for its own delay. The same holds while a hub that shares the bus is away.
 
 A program without the generated client gives the roles to `BusDiscovery::watch_liveliness` itself.
 

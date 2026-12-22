@@ -356,6 +356,12 @@ impl<const N: usize> Roster<N> {
             }),
             _ => {
                 slot.member.unique_id = Some(info.unique_id);
+                // it answers under a node id, so it is silent no more
+                for report in &mut self.reports {
+                    if report.is_some_and(|report| report.unique_id == info.unique_id) {
+                        *report = None;
+                    }
+                }
                 Some(RosterEvent::Info { node, info })
             }
         }

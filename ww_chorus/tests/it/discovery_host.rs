@@ -726,7 +726,8 @@ fn a_board_plugged_in_on_a_fixed_id_in_use_is_silent_until_a_person_moves_it() {
         assert_eq!(bus.roster.get(node(5)).unwrap().unique_id, Some(there));
 
         bus.set_node_id(new, node(6));
-        bus.run(7_000);
+        // sooner than its last report runs out
+        bus.run(3_000);
         assert_eq!(bus.id_of(holder), Some(node(5)));
         assert_eq!(bus.id_of(newcomer), Some(node(6)));
         assert_eq!(bus.conflict_of(newcomer), None);

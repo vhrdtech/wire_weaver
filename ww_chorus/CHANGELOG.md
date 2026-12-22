@@ -10,6 +10,10 @@
 - `Event::TryBitRate` and `ReturnBitRate` replace `SwitchBitRate`: firmware stores only `SetBitRate`'s bit rates (CBUS-16).
 - `ChorusMessage::At` has its time `t` as a `UnixMicros<u64>`, was a `ww_si::Second`: other bytes (EVO-106).
 
+### Fixes
+
+- `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).
+
 ### Features
 
 - A fixed node id never moves: `Event::IdConflict`, `NodeDiscovery::conflict`, `RosterEvent::Silent` and `Roster::silent` show two boards on one (CBUS-17).

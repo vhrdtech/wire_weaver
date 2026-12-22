@@ -134,6 +134,11 @@ This generates `JointBoard::CHORUS`, a table kept in flash:
 Each `group!` also becomes a const: `JointBoard::CHORUS_LEG.at(1)` is the second leg. The roles have to come from the
 same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.
 
+A server with `no_alloc = false` can be a node as well. The table is the same, because it holds paths and sizes and no
+values. The size of a property is what lets a node take its own value out of a `WriteEach`. A type with a lifetime, such
+as a string, has no fixed size, so a node refuses a `WriteEach` of it with
+`KindNotSupported`.
+
 ## Serving the bus
 
 A `ww_chorus::Node` holds the state of one node: the table, the groups it is in with its rank in each, and the last
@@ -163,6 +168,29 @@ The server of `ww_device` takes the node with `with_chorus` (feature `chorus`):
 The server then runs each bus request through the same generated dispatcher and the same handlers as a point-to-point
 request. A handler sees the node that asked in `cx.call().peer`. A deferred method works too: its later answer goes to the
 node that asked.
+
+### Without an async runtime
+
+A firmware with a plain loop uses `ww_device::blocking::Server`. `Server::on_bus` makes one for a CAN bus, and
+`with_chorus` gives it the node:
+
+```rust
+--8<-- "tests/chorus/tests/it/blocking.rs:server"
+```
+
+The source has no driver, `()`, because the loop hands each received frame to the server. After every wake-up, the loop
+does this:
+
+```rust
+--8<-- "tests/chorus/tests/it/blocking.rs:loop"
+```
+
+`count_rx_lost` tells the server how many frames the controller dropped. `poll` moves the time of the link session on.
+`poll_timed` runs the requests whose shared time came, and sends what the node has to say by itself. The loop then
+sleeps until the next frame, or until the earlier one of `poll_timeout` and `timed_timeout`.
+
+`with_discovery` and `with_time` work as on the async server. The blocking server holds a link session with one host at
+a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` until the controller takes a frame.
 
 ### What a node does with a request
 

@@ -279,6 +279,26 @@ mod api {
         assert_eq!(hub.await.unwrap(), Exit::Shutdown);
     }
 
+    /// A program that knows nothing of the hub's API reads it from the hub itself, not from snapshots on this PC.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_hub_sends_its_own_api() {
+        let dir = runtime_dir("introspect");
+        let (hub, shutdown) = start(&dir, 60_000).await;
+        let config = wire_weaver_client::ClientConfig::new()
+            .hub_api_at(dir.join(HUB_SOCKET).display().to_string())
+            .resolver(test_resolver());
+        let client = wire_weaver_client::DynClient::from_config(config)
+            .connect()
+            .await
+            .expect("connect to the hub API");
+        let api = client.cmd().introspect().download().await.unwrap();
+        let api = api.expect("the hub sends introspection data");
+        assert_eq!(api.root.trait_name, "Hub");
+        client.disconnect().asynch().await.unwrap();
+        shutdown.shutdown();
+        hub.await.unwrap();
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn events_name_joining_clients() {
         let dir = runtime_dir("events");

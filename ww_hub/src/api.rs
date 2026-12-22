@@ -874,6 +874,7 @@ mod server {
             server = true, no_alloc = false, use_async = true,
             method_model = "_=immediate",
             property_model = "_=get_set",
+            introspect = "with_docs",
         );
     }
     // --8<-- [end:codegen]

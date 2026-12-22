@@ -520,7 +520,7 @@ pub(crate) mod tests {
             };
             assert_eq!(
                 started.elapsed(),
-                Duration::from_millis(250),
+                Duration::from_secs(5),
                 "the open timeout, once"
             );
             assert!(error.contains(A) && error.contains(B), "{error}");

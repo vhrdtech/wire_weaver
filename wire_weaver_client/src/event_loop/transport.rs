@@ -510,7 +510,9 @@ mod tests {
     #[test]
     fn defaults_per_transport() {
         use link_setup_timeout::*;
-        assert!(IN_PROCESS <= USB && USB <= UDP && UDP <= WEB_SOCKET && WEB_SOCKET < RTT);
+        assert!(USB <= UDP && UDP <= WEB_SOCKET && WEB_SOCKET < RTT);
+        // no shorter than a loaded PC keeps the device's thread waiting
+        assert!(IN_PROCESS >= USB);
         assert_eq!(RTT, Duration::from_secs(10));
         // USB keeps its original 50 ms first retry
         assert_eq!(

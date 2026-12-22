@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A device the hub is closing opens again without "held by another program", and stays listed (SRV-29).
 - The hub answers introspection with its own API, so `ww.hub()` in Python works on any PC (SRV-109).
 - The hub decodes a device's API on a blocking thread: its other devices go on while snapshots load (SRV-106).
 - The hub closes its CAN buses before it exits, so a `ww_can` channel gets its configuration back (TR-40).

@@ -59,6 +59,9 @@ const INFO: u8 = 5;
 /// Longest packet a simulated endpoint takes (a high-speed bulk endpoint).
 const MAX_PACKET: usize = 512;
 
+/// How long a closing host waits for the device to answer its release.
+const CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 // Device side
 
 /// What goes to one host, in order: kind and payload.
@@ -823,8 +826,9 @@ impl MessageTx for UsbSimTx {
         handover_requested(&self.claim).await
     }
 
+    /// Releases the interface; [UsbSimRx] waits for the device's answer.
     async fn close(mut self) {
-        let _ = self.writer.flush().await;
+        self.writer.push(RELEASE, &[]);
         let _ = self.writer.close().await;
     }
 }
@@ -867,6 +871,17 @@ impl MessageRx for UsbSimRx {
             crate::framing::log_report(report);
         }
         Ok(self.framer.message().expect("checked above"))
+    }
+
+    /// Waits until the device answered the release of [UsbSimTx::close]: a real device's interface is free as soon as
+    /// the host closed it. An error is the device gone, nothing to wait for.
+    async fn close(mut self) {
+        let released = async {
+            while !matches!(self.reader.read_message().await, Ok((RELEASED, _)) | Err(_)) {}
+        };
+        if tokio::time::timeout(CLOSE_TIMEOUT, released).await.is_err() {
+            debug!("usb sim: no answer to the release within {CLOSE_TIMEOUT:?}");
+        }
     }
 }
 

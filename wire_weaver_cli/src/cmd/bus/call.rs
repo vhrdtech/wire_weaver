@@ -256,8 +256,10 @@ struct Request {
     path: Vec<u32>,
     /// The revision of the bus API the item came with.
     since: Option<WireVersion>,
-    /// The type of the value a node answers with, for a write the type of its error. `None`: nothing.
+    /// The type of the value a node answers with. `None`: nothing.
     reply_ty: Option<TypeOwned>,
+    /// The type of the property's own error, which reads and writes fail with.
+    error_ty: Option<TypeOwned>,
     /// The sync point a write of the item waits for.
     sync_point: Option<String>,
 }
@@ -294,11 +296,7 @@ impl Request {
                 }
                 let value = expr::value_from_expr(&value, ty, bundle)?;
                 let value = value.ser_shrink_wrap_dyn(ty, bundle)?;
-                let error_ty = match resource.item().map(|item| &item.kind) {
-                    Some(ApiItemKindOwned::Property { write_err_ty, .. }) => write_err_ty.clone(),
-                    _ => None,
-                };
-                (resource, Op::Write { value }, error_ty)
+                (resource, Op::Write { value }, None)
             }
             Call::Path { path } => {
                 let resource = walk(&path)?;
@@ -312,6 +310,10 @@ impl Request {
                 };
                 (resource, op, reply_ty)
             }
+        };
+        let error_ty = match resource.item().map(|item| &item.kind) {
+            Some(ApiItemKindOwned::Property { write_err_ty, .. }) => write_err_ty.clone(),
+            _ => None,
         };
         let chain: Vec<u32> = resource.index_chain().iter().map(|id| id.get().0).collect();
         let Some((&role_id, path)) = chain.split_first() else {
@@ -331,6 +333,7 @@ impl Request {
             path: path.to_vec(),
             since: since(&root, &chain, bundle)?,
             reply_ty,
+            error_ty,
             sync_point: api.sync_point_of(role_id, path).map(str::to_owned),
         })
     }
@@ -355,10 +358,9 @@ impl Request {
         }
     }
 
-    /// An error of the request on a node, a write's own error with its value.
+    /// An error of the request on a node, a property's own error with its value.
     fn error_text(&self, error: &Error, bundle: &ApiBundleOwned) -> String {
-        if let (Op::Write { .. }, Some(ty), Error::RemoteError(remote)) =
-            (&self.op, &self.reply_ty, error)
+        if let (Some(ty), Error::RemoteError(remote)) = (&self.error_ty, error)
             && let ErrorKindOwned::UserBytes(bytes) = &remote.kind
             && let Ok(value) = ValueOwned::des_shrink_wrap_dyn(bytes, ty, bundle)
         {
@@ -598,6 +600,9 @@ fn first_line(docs: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use wire_weaver_client::ww_client_server::ErrorOwned;
+    use wire_weaver_client::ww_self::ApiLevelLocationOwned;
+
     use super::super::api::tests::robot;
     use super::*;
 
@@ -641,6 +646,38 @@ mod tests {
         );
         let cut = read.value(&[0xfa], &api.bundle);
         assert!(!cut.ok, "{cut:?}");
+    }
+
+    #[test]
+    fn reads_and_writes_show_the_error_of_the_property() {
+        let mut api = robot();
+        let mut bundle = (*api.bundle).clone();
+        for location in &mut bundle.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            for item in &mut level.items {
+                if let ApiItemKindOwned::Property {
+                    ty, write_err_ty, ..
+                } = &mut item.kind
+                {
+                    *ty = TypeOwned::Bool;
+                    *write_err_ty = Some(TypeOwned::String);
+                }
+            }
+        }
+        let stuck = ValueOwned::String("stuck".to_owned());
+        let stuck = stuck.ser_shrink_wrap_dyn(&TypeOwned::String, &bundle);
+        let error = Error::RemoteError(ErrorOwned {
+            err_seq: UNib32(3),
+            kind: ErrorKindOwned::UserBytes(stuck.expect("a string")),
+        });
+        api.bundle = Arc::new(bundle);
+        for what in ["joint.torque", "joint.torque = true"] {
+            let request = Request::parse(what, &api).expect("a request");
+            let text = request.error_text(&error, &api.bundle);
+            assert!(text.contains("stuck"), "{what}: {text}");
+        }
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- `BusDiscovery::switch_bit_rate` has no `wait`, and returns a `SwitchOutcome` (CBUS-16).
+- `CanInterface::bit_rates` and `CanBus::bit_rates` replace `sets_bit_rates`: `None` when the interface can't switch (CBUS-16).
 - `can::gs_usb::ParseNameError` is `can::ParseNameError`, the error of `can::AdapterName` (TR-38).
 - `BusDiscovery::switch_bit_rate` switches the host's interface at `t`, and refuses one that can't (SocketCAN) before sending (CBUS-15).
 - `done_tx` of `Command::SendMessage` and `OpenStream` takes `sender.into()` (API-66).

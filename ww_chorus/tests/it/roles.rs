@@ -6,16 +6,19 @@ use std::sync::{Arc, Mutex};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_chorus::ww_chorus_api::args::{
-    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator, bus_node,
+    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, SwitchStepArgs, allocator,
+    bus_node,
 };
-use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, NodeInfo, UniqueId};
+use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, NodeInfo, SwitchStep, UniqueId};
 use ww_client_server::{Event, PathKind, Request, RequestKind};
+use ww_si::origins::UnixMicros;
 
 #[derive(Debug, PartialEq)]
 enum Called {
     SetNodeId(UniqueId, NodeId),
     SetBitRate(UniqueId, BusBitRates),
     SwitchBitRate(BusBitRates),
+    SwitchStep(u64, SwitchStep),
     Allocate(UniqueId, Option<NodeId>),
 }
 
@@ -67,6 +70,19 @@ impl Node {
             .lock()
             .unwrap()
             .push(Called::SwitchBitRate(rates));
+        RpcResult::Ready(())
+    }
+
+    fn switch_step(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        t: UnixMicros<u64>,
+        step: SwitchStep,
+    ) -> RpcResult<()> {
+        self.called
+            .lock()
+            .unwrap()
+            .push(Called::SwitchStep(t.raw(), step));
         RpcResult::Ready(())
     }
 }
@@ -200,12 +216,27 @@ fn bus_node_args_reach_the_generated_handlers() {
         &request,
     );
 
+    let args = SwitchStepArgs {
+        t: UnixMicros::from_raw(1_700_000_000_000_000),
+        step: SwitchStep::Keep,
+    };
+    let request = call(
+        bus_node::SWITCH_STEP,
+        args.to_ww_bytes(&mut args_buf).unwrap(),
+        &mut request_buf,
+    );
+    run(
+        |r, s, o| node.process_request_bytes(r, s, o, ()).unwrap().to_vec(),
+        &request,
+    );
+
     assert_eq!(
         *called.lock().unwrap(),
         vec![
             Called::SetNodeId(unique_id(7), NodeId(UNib32(42))),
             Called::SetBitRate(unique_id(8), rates()),
             Called::SwitchBitRate(rates()),
+            Called::SwitchStep(1_700_000_000_000_000, SwitchStep::Keep),
         ]
     );
 }

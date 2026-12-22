@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 458 of 458 | 0 |
-| borrowed | 454 of 458 | 4 |
-| dynamic | 370 of 458 | 88 |
-| explain | 370 of 458 | 88 |
-| python | 368 of 458 | 90 |
-| c | 49 of 458 | 409 |
+| derive | 459 of 459 | 0 |
+| borrowed | 455 of 459 | 4 |
+| dynamic | 370 of 459 | 89 |
+| explain | 370 of 459 | 89 |
+| python | 368 of 459 | 91 |
+| c | 49 of 459 | 410 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -226,6 +226,7 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `chorus.refused.trait_not_here` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `chorus.refused.request` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `chorus.heartbeat` | `ChorusMessage` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `chorus.args.switch_step` | `SwitchStepArgs` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.error.clock_not_locked` | `Error` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.error.at_queue_full` | `Error` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `disconnect_reason.hub_handover` | `DisconnectReason` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
@@ -595,6 +596,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | c | reader only: the generated C has no writer yet (API-26) | `fixed.numbers`, `fixed.bits`, `fixed.nested`, `fixed.option.none`, `fixed.option.some`, `fixed.enum.unit`, `fixed.enum.fields`, `head_tail.struct` |
 | c | the C runtime has no 128-bit numbers (SW-66) | `int.u128.max`, `int.i128.min` |
 | c | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request`, `chorus.heartbeat` |
+| c | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.switch_step` |
 | c | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | c | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | c | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
@@ -615,6 +617,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | dynamic | the API model has no #[default] values to elide by or read back (INT-10) | `evolution.elide_defaults.elided` |
 | dynamic | the API model has no #[default] values, an old field reads as its type's default (INT-10) | `evolution.new_reads_old`, `cfg_attr.new_reads_old` |
 | dynamic | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request`, `chorus.heartbeat` |
+| dynamic | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.switch_step` |
 | dynamic | ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | dynamic | ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | dynamic | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.multi_index.list` |
@@ -635,6 +638,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | explain | the API model has no #[default] values to elide by or read back (INT-10) | `evolution.elide_defaults.elided` |
 | explain | the API model has no #[default] values, an old field reads as its type's default (INT-10) | `evolution.new_reads_old`, `cfg_attr.new_reads_old` |
 | explain | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request`, `chorus.heartbeat` |
+| explain | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.switch_step` |
 | explain | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | explain | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | explain | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
@@ -655,6 +659,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | python | null is None and Some(None) alike in the Python value form (TOOL-13) | `option.option.some_none` |
 | python | the API model has no #[default] values (INT-10) | `evolution.new_reads_old`, `evolution.elide_defaults.elided`, `cfg_attr.new_reads_old` |
 | python | ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model | `chorus.call.item`, `chorus.call.path`, `chorus.read.group`, `chorus.write.group_path`, `chorus.write_each`, `chorus.sync`, `chorus.at`, `chorus.publish`, `chorus.publish_path`, `chorus.value`, `chorus.refused.trait_not_here`, `chorus.refused.request`, `chorus.heartbeat` |
+| python | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.switch_step` |
 | python | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | python | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
 | python | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |

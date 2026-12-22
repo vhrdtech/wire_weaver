@@ -1,8 +1,8 @@
 //! A node's side of discovery (CBUS-2), sans-IO: its heartbeat, its node id by plug-and-play, its configuration by
 //! unique id, its answer to a roll call, and its half of conflict detection.
 //!
-//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::receive]), told when a staged
-//! bit-rate switch is due ([NodeDiscovery::due]), and polled for what to send ([NodeDiscovery::poll_transmit]) and
+//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::receive]), asked for the steps of a
+//! bit-rate switch that are due ([NodeDiscovery::due]), and polled for what to send ([NodeDiscovery::poll_transmit]) and
 //! when to poll again ([NodeDiscovery::poll_at]). It reads messages with the node's own reader, so it never decodes
 //! a whole [ChorusMessage](crate::ChorusMessage). It knows no medium:
 //! the caller maps [Source] and [Destination] onto addresses (on CAN: the node id, an anonymous pseudo-id from the
@@ -19,7 +19,10 @@
 //! - **Roll call:** a node with a node id answers [BusNode::info](ww_chorus_api::BusNode) after a random wait of up to
 //!   65 ms, so that two boards on one node id don't answer at once.
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
-//!   or without a node id; `switch_bit_rate` by every node (the caller passes it on only from a timed request).
+//!   or without a node id.
+//! - **Bit-rate switch of the whole bus:** `switch_bit_rate` in a timed request stages it and changes nothing. A node
+//!   that got a commit too (`switch_step`) switches at that time, on trial: it returns to its old bit rates after
+//!   [SWITCH_TRIAL] unless it is told to keep the new ones, so a node that switched alone comes back by itself.
 //!
 //! The host's side, also sans-IO: [roster::Roster] follows the nodes, [allocator::IdAllocator] serves the allocator
 //! role, [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
@@ -31,12 +34,12 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::un::U24;
 use wire_weaver::shrink_wrap::{BufReader, Error as WireError};
 use ww_chorus_api::args::{
-    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator as allocator_items,
-    bus_node,
+    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, SwitchStepArgs,
+    allocator as allocator_items, bus_node,
 };
 use ww_chorus_api::{
-    ApiHashBits, BusBitRates, Health, Heartbeat, Membership, Mode, NodeId, NodeInfo, UidHash,
-    UniqueId, Uptime,
+    ApiHashBits, BusBitRates, Health, Heartbeat, Membership, Mode, NodeId, NodeInfo, SWITCH_TRIAL,
+    SwitchStep, UidHash, UniqueId, Uptime,
 };
 use ww_client_server::held::SharedTime;
 use ww_client_server::util::ErrorBytes;
@@ -117,11 +120,13 @@ pub enum Event {
     /// The node's id changed: set it as the link's own id and keep it over reboots. `None`: the node lost its id in
     /// a conflict and sends anonymously until the allocator gives it another.
     NodeId(Option<NodeId>),
-    /// Take these bit rates and keep them over reboots ([ww_chorus_api::BusNode::set_bit_rate]).
+    /// Take these bit rates, unless the node is at them already, and keep them over reboots: told alone
+    /// ([ww_chorus_api::BusNode::set_bit_rate]), or at the end of a switch of the whole bus.
     SetBitRate(BusBitRates),
-    /// Take these bit rates and keep them over reboots, with the whole bus
-    /// ([ww_chorus_api::BusNode::switch_bit_rate]).
-    SwitchBitRate(BusBitRates),
+    /// Take these bit rates with the whole bus, on trial: don't keep them over reboots.
+    TryBitRate(BusBitRates),
+    /// The trial failed: take back the bit rates kept over reboots.
+    ReturnBitRate,
 }
 
 /// What a node tells about itself, fixed for a firmware image.
@@ -150,6 +155,10 @@ pub struct NodeConfig<'a> {
 const NODE_ID_OUT_OF_RANGE: &[u8] = b"\x0dnode id out of range\x4a";
 /// As [NODE_ID_OUT_OF_RANGE].
 const BIT_RATE_NOT_SUPPORTED: &[u8] = b"\x0dbit rate not supported\x6a";
+/// As [NODE_ID_OUT_OF_RANGE].
+const NO_SUCH_SWITCH: &[u8] = b"\x0dno such bit-rate switch\x7a";
+/// As [NODE_ID_OUT_OF_RANGE].
+const SWITCH_RUNS: &[u8] = b"\x0danother bit-rate switch runs\x4b";
 
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
@@ -157,6 +166,8 @@ enum ReplyKind {
     Done,
     NodeIdOutOfRange,
     BitRateNotSupported,
+    NoSuchSwitch,
+    SwitchRuns,
     ArgsDesFailed,
     Refused(Refusal),
 }
@@ -168,6 +179,28 @@ struct Reply {
     to: NodeId,
     seq: u32,
     kind: ReplyKind,
+}
+
+/// Where a node stands in a bit-rate switch of the whole bus, which its shared time `t` names.
+#[derive(Copy, Clone, Debug)]
+enum Switch {
+    Idle,
+    /// Forgotten at `t` unless committed
+    Staged {
+        t: UnixMicros<u64>,
+        rates: BusBitRates,
+        committed: bool,
+    },
+    /// At the new bit rates until `until`, raw µs since boot
+    Trial {
+        t: UnixMicros<u64>,
+        rates: BusBitRates,
+        until: u64,
+    },
+    /// Kept: a repeated keep, whose first answer was lost, gets the same answer
+    Kept {
+        t: UnixMicros<u64>,
+    },
 }
 
 /// What [NodeDiscovery::receive] made of a message.
@@ -195,8 +228,7 @@ pub struct NodeDiscovery<'a> {
     uptime: u32,
     second_at: u64,
     replies: [Option<Reply>; REPLIES_MAX],
-    /// The bus-wide switch of bit rates staged for a shared time.
-    switch: Option<(UnixMicros<u64>, BusBitRates)>,
+    switch: Switch,
 }
 
 impl<'a> NodeDiscovery<'a> {
@@ -231,7 +263,7 @@ impl<'a> NodeDiscovery<'a> {
             uptime: 0,
             second_at: 0,
             replies: [None; REPLIES_MAX],
-            switch: None,
+            switch: Switch::Idle,
         };
         discovery.pseudo = PseudoId(discovery.random());
         discovery
@@ -284,8 +316,8 @@ impl<'a> NodeDiscovery<'a> {
     /// Takes a Chorus message the node received from `source`, read by hand as [Node](crate::Node) reads its own: a
     /// node has no code for the whole [ChorusMessage](crate::ChorusMessage). [Taken::NotMine] for a message
     /// discovery doesn't serve, also one it can't read. A request with a `seq` leaves a reply for
-    /// [NodeDiscovery::poll_transmit]. `shared` is only asked for a timed `switch_bit_rate`, which is held until
-    /// [NodeDiscovery::due].
+    /// [NodeDiscovery::poll_transmit]. `shared` is only asked for a timed `switch_bit_rate`, whose time comes
+    /// with [NodeDiscovery::due].
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -343,8 +375,8 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    /// Holds a bus-wide switch of bit rates until the shared time `t`: a node whose shared clock is not locked
-    /// refuses it, as it refuses any timed request. A later one takes its place.
+    /// Stages a switch of the whole bus for the shared time `t`: a node whose shared clock is not locked refuses it,
+    /// as it refuses any timed request. A later one takes its place until it is committed.
     fn stage(
         &mut self,
         now: DeviceMicros<u64>,
@@ -358,44 +390,107 @@ impl<'a> NodeDiscovery<'a> {
             self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
             return;
         };
-        if !matches!(shared(), SharedTime::Locked(_)) {
-            let refusal = ReplyKind::Refused(Refusal::ClockNotLocked);
-            self.reply(now, source, seq, refusal);
-            return;
-        }
-        if !(self.config.can_run_at)(args.rates) {
-            self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
-            return;
-        }
-        self.switch = Some((t, args.rates));
-        self.reply(now, source, seq, ReplyKind::Done);
+        let answer = if matches!(
+            self.switch,
+            Switch::Trial { .. }
+                | Switch::Staged {
+                    committed: true,
+                    ..
+                }
+        ) {
+            ReplyKind::SwitchRuns
+        } else if !matches!(shared(), SharedTime::Locked(_)) {
+            ReplyKind::Refused(Refusal::ClockNotLocked)
+        } else if !(self.config.can_run_at)(args.rates) {
+            ReplyKind::BitRateNotSupported
+        } else {
+            self.switch = Switch::Staged {
+                t,
+                rates: args.rates,
+                committed: false,
+            };
+            ReplyKind::Done
+        };
+        self.reply(now, source, seq, answer);
     }
 
-    /// The staged switch of bit rates, once the shared time reached its time. One staged while the shared clock
-    /// is lost is dropped: the node stays on the old bit rates, and a host reaches it with `set_bit_rate`.
-    pub fn due(&mut self, shared: SharedTime) -> Option<Event> {
-        let (t, rates) = self.switch?;
-        match shared.now() {
-            None => {
-                self.switch = None;
-                None
+    /// Takes a step of the switch at `at`: what to answer, and what the node is told to do.
+    fn step(&mut self, at: UnixMicros<u64>, step: SwitchStep) -> (ReplyKind, Option<Event>) {
+        let same = |t: UnixMicros<u64>| t.raw() == at.raw();
+        match (step, &mut self.switch) {
+            (SwitchStep::Commit, Switch::Staged { t, committed, .. }) if same(*t) => {
+                *committed = true;
+                (ReplyKind::Done, None)
             }
-            Some(now) if now.raw() >= t.raw() => {
-                self.switch = None;
-                Some(Event::SwitchBitRate(rates))
+            (SwitchStep::Commit, Switch::Trial { t, .. }) if same(*t) => (ReplyKind::Done, None),
+            (SwitchStep::Keep, Switch::Trial { t, rates, .. }) if same(*t) => {
+                let rates = *rates;
+                self.switch = Switch::Kept { t: at };
+                (ReplyKind::Done, Some(Event::SetBitRate(rates)))
             }
-            Some(_) => None,
+            (SwitchStep::Keep, Switch::Kept { t }) if same(*t) => (ReplyKind::Done, None),
+            (SwitchStep::Commit | SwitchStep::Keep, _) => (ReplyKind::NoSuchSwitch, None),
+            (SwitchStep::CallOff, Switch::Trial { t, .. }) if same(*t) => {
+                self.switch = Switch::Idle;
+                (ReplyKind::Done, Some(Event::ReturnBitRate))
+            }
+            (SwitchStep::CallOff, Switch::Staged { t, .. }) if same(*t) => {
+                self.switch = Switch::Idle;
+                (ReplyKind::Done, None)
+            }
+            // too late: the node was told to keep it
+            (SwitchStep::CallOff, Switch::Kept { t }) if same(*t) => {
+                (ReplyKind::NoSuchSwitch, None)
+            }
+            (SwitchStep::CallOff, _) => (ReplyKind::Done, None),
+        }
+    }
+
+    /// What a bit-rate switch of the whole bus tells the node to do now: to try the new bit rates once the shared
+    /// time reached that of a committed switch, and to return from them after [SWITCH_TRIAL] without a keep. A
+    /// switch that is not committed by its time, or whose time comes with the shared clock lost, is forgotten.
+    pub fn due(&mut self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Event> {
+        match self.switch {
+            Switch::Staged {
+                t,
+                rates,
+                committed,
+            } => {
+                let reached = shared.now().map(|now| now.raw() >= t.raw());
+                match reached {
+                    Some(false) => None,
+                    Some(true) if committed => {
+                        let until = now.raw() + u64::from(SWITCH_TRIAL.get()) * 1000;
+                        self.switch = Switch::Trial { t, rates, until };
+                        Some(Event::TryBitRate(rates))
+                    }
+                    Some(true) | None => {
+                        self.switch = Switch::Idle;
+                        None
+                    }
+                }
+            }
+            Switch::Trial { until, .. } if now.raw() >= until => {
+                self.switch = Switch::Idle;
+                Some(Event::ReturnBitRate)
+            }
+            Switch::Trial { .. } | Switch::Idle | Switch::Kept { .. } => None,
         }
     }
 
     /// How long the owner may sleep before it asks [NodeDiscovery::due] again, as `ww_client_server`'s `Held`
-    /// says it: `None` while no switch is staged, zero when it is due or the shared time is gone.
-    pub fn sleep(&self, shared: SharedTime) -> Option<Micros<u64>> {
-        let (t, _) = self.switch?;
-        let left = shared
-            .now()
-            .map_or(0, |now| t.raw().saturating_sub(now.raw()));
-        Some(Micros::new(left - left / 512))
+    /// says it: `None` while no switch waits, zero when a step is due or the shared time is gone.
+    pub fn sleep(&self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Micros<u64>> {
+        match self.switch {
+            Switch::Staged { t, .. } => {
+                let left = shared
+                    .now()
+                    .map_or(0, |now| t.raw().saturating_sub(now.raw()));
+                Some(Micros::new(left - left / 512))
+            }
+            Switch::Trial { until, .. } => Some(Micros::new(until.saturating_sub(now.raw()))),
+            Switch::Idle | Switch::Kept { .. } => None,
+        }
     }
 
     fn heard(
@@ -466,6 +561,7 @@ impl<'a> NodeDiscovery<'a> {
                     self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
                     return None;
                 }
+                self.switch = Switch::Idle;
                 self.reply(now, source, seq, ReplyKind::Done);
                 Some(Event::SetBitRate(args.rates))
             }
@@ -474,6 +570,15 @@ impl<'a> NodeDiscovery<'a> {
                 let refusal = ReplyKind::Refused(Refusal::NotTimed);
                 self.reply(now, source, seq, refusal);
                 None
+            }
+            bus_node::SWITCH_STEP => {
+                let Ok(args) = SwitchStepArgs::from_ww_bytes(args) else {
+                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
+                    return None;
+                };
+                let (answer, event) = self.step(args.t, args.step);
+                self.reply(now, source, seq, answer);
+                event
             }
             _ => None,
         }
@@ -597,6 +702,8 @@ impl<'a> NodeDiscovery<'a> {
             ReplyKind::BitRateNotSupported => {
                 failed(buf, err_seq::USER_ERROR, BIT_RATE_NOT_SUPPORTED)
             }
+            ReplyKind::NoSuchSwitch => failed(buf, err_seq::USER_ERROR, NO_SUCH_SWITCH),
+            ReplyKind::SwitchRuns => failed(buf, err_seq::USER_ERROR, SWITCH_RUNS),
             ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
                 let (head, tail) = buf.split_at_mut(buf.len() / 2);

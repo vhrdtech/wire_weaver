@@ -11,11 +11,11 @@ use ww_chorus::ww_chorus_api::args::{
 };
 use ww_chorus::ww_chorus_api::{
     BitRate, BusBitRates, GroupId, Heartbeat, Membership, Mode, NodeId, NodeInfoOwned, Rank,
-    UidHash, UniqueId,
+    SwitchStep, UidHash, UniqueId,
 };
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
 use ww_client_server::held::SharedTime;
-use ww_client_server::{ErrorKind, ResourceIndex};
+use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{Version, WireVersion};
@@ -358,11 +358,33 @@ fn refuses_bit_rates_its_controller_cannot_run_at() {
     let at = request::switch_bit_rate_at(UNib32(4), t, too_fast(), &mut buf).unwrap();
     d.receive(ms(0), host, at, || locked);
     assert_eq!(refused(&mut d), (UNib32(4), why));
-    assert_eq!(d.due(SharedTime::Locked(t)), None, "nothing is staged");
+    assert_eq!(
+        d.due(ms(0), SharedTime::Locked(t)),
+        None,
+        "nothing is staged"
+    );
+}
+
+/// The node's answer to a step of the switch at `t`, and what it tells the firmware.
+fn switch_step(
+    d: &mut NodeDiscovery<'_>,
+    now: DeviceMicros<u64>,
+    t: UnixMicros<u64>,
+    step: SwitchStep,
+) -> (Result<Vec<u8>, String>, Option<Event>) {
+    let mut buf = [0u8; 96];
+    let step = request::switch_step(UNib32(9), t, step, &mut buf)
+        .unwrap()
+        .to_vec();
+    let event = handle(d, now, Source::Node(HOST), &step);
+    let (_, _, bytes) = sent(d, now).unwrap();
+    let (seq, answer) = reply_of(&bytes);
+    assert_eq!(seq, UNib32(9));
+    (answer, event)
 }
 
 #[test]
-fn a_bus_wide_switch_waits_for_its_shared_time() {
+fn a_bus_wide_switch_waits_for_its_commit_its_shared_time_and_its_keep() {
     let mut d = NodeDiscovery::new(config(unique_id(15)), Some(node(5)), None, 7);
     all_sent(&mut d, ms(0));
     let t = UnixMicros::from_raw(10_000_000);
@@ -372,30 +394,90 @@ fn a_bus_wide_switch_waits_for_its_shared_time() {
         .to_vec();
     let host = Source::Node(HOST);
     let before = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+    let after = SharedTime::Holdover(t);
+    let done = || Ok(vec![]);
+    let refusal = |why| {
+        let error = Error::new(err_seq::USER_ERROR, ErrorKind::UserStr(why));
+        Err(format!("{:?}", ChorusError::Request(error)))
+    };
+    let no_such = refusal("no such bit-rate switch");
+    let runs = refusal("another bit-rate switch runs");
 
     // refused without a locked shared clock
     let taken = d.receive(ms(1), host, &at, || SharedTime::Free);
     assert_eq!(taken, Taken::Mine(None));
     let (_, _, bytes) = sent(&mut d, ms(1)).unwrap();
     assert_eq!(reply_of(&bytes), (UNib32(4), Err("ClockNotLocked".into())));
-    assert_eq!(d.sleep(before), None);
+    assert_eq!(d.sleep(ms(1), before), None);
+    let refused = switch_step(&mut d, ms(1), t, SwitchStep::Commit);
+    assert_eq!(refused, (no_such.clone(), None));
 
-    // queued, answered at once, taken at `t`
-    assert_eq!(d.receive(ms(2), host, &at, || before), Taken::Mine(None));
-    let (_, _, bytes) = sent(&mut d, ms(2)).unwrap();
-    assert_eq!(reply_of(&bytes), (UNib32(4), Ok(vec![])));
-    let left = d.sleep(before).unwrap().get();
+    let commit = |d: &mut NodeDiscovery<'_>| {
+        let committed = switch_step(d, ms(3), t, SwitchStep::Commit);
+        assert_eq!(committed, (done(), None));
+    };
+    let stage = |d: &mut NodeDiscovery<'_>, answer: Result<Vec<u8>, String>| {
+        assert_eq!(d.receive(ms(2), host, &at, || before), Taken::Mine(None));
+        let (_, _, bytes) = sent(d, ms(2)).unwrap();
+        assert_eq!(reply_of(&bytes), (UNib32(4), answer));
+    };
+
+    // staged and not committed: forgotten at `t`
+    stage(&mut d, done());
+    let left = d.sleep(ms(2), before).unwrap().get();
     assert!((998_000..=1_000_000).contains(&left), "{left} µs");
-    assert_eq!(d.due(before), None);
-    let after = SharedTime::Holdover(t);
-    assert_eq!(d.due(after), Some(Event::SwitchBitRate(rates())));
-    assert_eq!(d.due(after), None);
-    assert_eq!(d.sleep(after), None);
+    assert_eq!(d.due(ms(2), before), None);
+    assert_eq!(d.due(ms(3), after), None);
+    assert_eq!(d.sleep(ms(3), after), None);
+
+    // committed: on trial at `t`, kept once told
+    stage(&mut d, done());
+    let other = UnixMicros::from_raw(11_000_000);
+    let refused = switch_step(&mut d, ms(3), other, SwitchStep::Commit);
+    assert_eq!(refused, (no_such.clone(), None), "another switch");
+    commit(&mut d);
+    stage(&mut d, runs.clone());
+    let early = switch_step(&mut d, ms(3), t, SwitchStep::Keep);
+    assert_eq!(early, (no_such.clone(), None));
+    assert_eq!(d.due(ms(4), before), None);
+    assert_eq!(d.due(ms(5), after), Some(Event::TryBitRate(rates())));
+    assert_eq!(d.due(ms(5), after), None);
+    assert_eq!(d.sleep(ms(5), after).unwrap().get(), 4_000_000);
+    stage(&mut d, runs);
+    let there = switch_step(&mut d, ms(6), t, SwitchStep::Commit);
+    assert_eq!(there, (done(), None));
+    let kept = switch_step(&mut d, ms(7), t, SwitchStep::Keep);
+    assert_eq!(kept, (done(), Some(Event::SetBitRate(rates()))));
+    let again = switch_step(&mut d, ms(8), t, SwitchStep::Keep);
+    assert_eq!(again, (done(), None), "its answer was lost");
+    let late = switch_step(&mut d, ms(8), t, SwitchStep::CallOff);
+    assert_eq!(late, (no_such, None));
+    assert_eq!(d.due(ms(9_000), after), None);
+
+    // no keep: back after the trial, on the node's own clock
+    stage(&mut d, done());
+    commit(&mut d);
+    assert_eq!(d.due(ms(5), after), Some(Event::TryBitRate(rates())));
+    assert_eq!(d.due(ms(4_004), SharedTime::Free), None);
+    let back = d.due(ms(4_005), SharedTime::Free);
+    assert_eq!(back, Some(Event::ReturnBitRate));
+    assert_eq!(d.sleep(ms(4_005), after), None);
+
+    // called off, before the switch and after it
+    for (now, event) in [(before, None), (after, Some(Event::ReturnBitRate))] {
+        stage(&mut d, done());
+        commit(&mut d);
+        d.due(ms(5), now);
+        let off = switch_step(&mut d, ms(6), t, SwitchStep::CallOff);
+        assert_eq!(off, (done(), event));
+        assert_eq!(d.due(ms(9_000), after), None);
+    }
 
     // the shared clock lost before `t`: dropped
-    d.receive(ms(3), host, &at, || before);
-    assert_eq!(d.due(SharedTime::Free), None);
-    assert_eq!(d.due(after), None);
+    stage(&mut d, done());
+    commit(&mut d);
+    assert_eq!(d.due(ms(4), SharedTime::Free), None);
+    assert_eq!(d.due(ms(5), after), None);
 }
 
 #[test]
@@ -428,7 +510,7 @@ fn messages_of_the_node_s_own_roles_are_not_discovery_s() {
         Taken::NotMine,
         "cut short"
     );
-    assert_eq!(d.sleep(locked()), None);
+    assert_eq!(d.sleep(ms(0), locked()), None);
 }
 
 #[test]

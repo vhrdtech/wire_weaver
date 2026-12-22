@@ -4,4 +4,5 @@
 index_format = 1
 
 [files]
-"ww_chorus_api_0_1_0.ron" = "79db22f7cbf7515584bcd27ed0a0c26070b0583867667d0882805f61f79cf012"
+"superseded/ww_chorus_api_0_1_0-trait-BusNode-dbc16b566550d315.ww" = "dbc16b566550d315b5ffd4266f4b49601fbdb2e5cc6906f3ece95508501e75cb"
+"ww_chorus_api_0_1_0.ron" = "fc16204fd5527aad1cfb93fea1b44b78897ceb41d94d32c9d40ca708084eb88d"

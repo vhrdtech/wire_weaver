@@ -1722,10 +1722,16 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   flash to a node on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/transport/can.md#discovery`; who may
   re-address a node is CBUS-12.
 - ✅ **CBUS-15 The host follows a bit-rate switch of the whole bus** — `BusDiscovery::switch_bit_rate` waits for the
-  shared time of a switch every node staged and switches the host's interface with `CanBus::set_bit_rates`
+  shared time of a switch every node committed to and switches the host's interface with `CanBus::set_bit_rates`
   (`CanInterface::set_bit_rates`, on gs_usb and `ww_can_bus` boards), and refuses an interface that can't before
   it sends anything. The shared time is UTC or a tokio instant (`SharedClock`). See
   [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), `can::tests::discovery`.
+- ✅ **CBUS-16 A refused bit-rate switch leaves no node behind** — Staging changes nothing: the host commits once every
+  node staged the switch, finds each one again at the new bit rates, then tells them to keep those
+  (`BusNode::switch_step`). A refusal or a missing answer calls it off, and a node without the keep returns after 4 s.
+  `BitRateSwitch` is the host's side without I/O, `SwitchOutcome` names a node that may be behind. The losses covered
+  are in [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), tests
+  `ww_chorus/tests/it/bit_rate.rs`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without

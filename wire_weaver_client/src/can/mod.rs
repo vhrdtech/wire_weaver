@@ -192,13 +192,14 @@ pub trait CanInterface: Send + Sync + 'static {
     /// Whether the interface sends and receives CAN FD frames.
     fn is_fd(&self) -> bool;
 
-    /// Whether [CanInterface::set_bit_rates] switches the interface; `false` unless it is implemented.
-    fn sets_bit_rates(&self) -> bool {
-        false
+    /// The bit rates the interface was opened with, when [CanInterface::set_bit_rates] can switch it to others and
+    /// back; `None` unless it is implemented.
+    fn bit_rates(&self) -> Option<BusBitRates> {
+        None
     }
 
     /// Switches the interface to `rates`, now: frames it holds may be lost. Called by [CanBus::set_bit_rates] only when
-    /// [CanInterface::sets_bit_rates] says it can, with a data bit rate on a CAN FD interface only.
+    /// [CanInterface::bit_rates] says it can, with a data bit rate on a CAN FD interface only.
     fn set_bit_rates(
         &self,
         rates: BusBitRates,
@@ -220,8 +221,6 @@ pub trait CanInterface: Send + Sync + 'static {
 
 /// What a [CanBus] calls on its interface besides sending and receiving, whatever the interface's type.
 trait Control: Send + Sync {
-    fn sets(&self) -> bool;
-
     fn set(
         &self,
         rates: BusBitRates,
@@ -231,10 +230,6 @@ trait Control: Send + Sync {
 }
 
 impl<I: CanInterface> Control for I {
-    fn sets(&self) -> bool {
-        self.sets_bit_rates()
-    }
-
     fn set(
         &self,
         rates: BusBitRates,
@@ -307,6 +302,8 @@ struct Shared {
     chorus: broadcast::Sender<BusMessage>,
     to_bus: mpsc::Sender<TxMessage>,
     control: Arc<dyn Control>,
+    /// The interface's bit rates now, `None` when it can't switch them
+    rates: Mutex<Option<BusBitRates>>,
     tasks: [AbortHandle; 2],
     /// [CanBus::close] ran
     closed: AtomicBool,
@@ -491,6 +488,7 @@ impl CanBus {
         if buses.contains_key(&name) {
             bail!("a CAN bus is attached as {name} already");
         }
+        let rates = Mutex::new(interface.bit_rates());
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::default());
@@ -535,6 +533,7 @@ impl CanBus {
             chorus,
             to_bus,
             control,
+            rates,
             tasks: [send.abort_handle(), receive.abort_handle()],
             closed: AtomicBool::new(false),
         });
@@ -575,9 +574,9 @@ impl CanBus {
         self.shared.format
     }
 
-    /// Whether [CanBus::set_bit_rates] can switch the interface.
-    pub fn sets_bit_rates(&self) -> bool {
-        self.shared.control.sets()
+    /// The bit rates of the host's interface now; `None` when [CanBus::set_bit_rates] can't switch it.
+    pub fn bit_rates(&self) -> Option<BusBitRates> {
+        *self.shared.rates.lock().expect("not poisoned")
     }
 
     /// Switches the host's interface to `rates` now, frames it holds may be lost: after the nodes were told to, alone
@@ -586,11 +585,11 @@ impl CanBus {
     ///
     /// # Errors
     ///
-    /// The interface can't switch ([CanBus::sets_bit_rates]), `rates` has a data bit rate on classic CAN or none on
+    /// The interface can't switch ([CanBus::bit_rates]), `rates` has a data bit rate on classic CAN or none on
     /// CAN FD (the bus keeps the format it was attached with), or the interface refused or is gone.
     pub async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
         check_rates(self.shared.format, rates)?;
-        if !self.shared.control.sets() {
+        if self.bit_rates().is_none() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 format!(
@@ -600,7 +599,9 @@ impl CanBus {
             ));
         }
         debug!("CAN bus {}: switching to {rates:?}", self.shared.name);
-        self.shared.control.set(rates).await
+        self.shared.control.set(rates).await?;
+        *self.shared.rates.lock().expect("not poisoned") = Some(rates);
+        Ok(())
     }
 
     /// Closes the bus for every holder of it, then awaits the interface's [CanInterface::close], which puts the

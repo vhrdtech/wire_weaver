@@ -13,7 +13,7 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::{NodeId, Peer, WireWeaverAsyncApiBackend};
 use wire_weaver_client::can::discovery::{
-    BusDiscovery, DiscoveryConfig, SharedClock, SwitchStatus,
+    BusDiscovery, DiscoveryConfig, SharedClock, SwitchOutcome,
 };
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
 use wire_weaver_client::{ClientConfig, Commander, WwClient};
@@ -542,8 +542,11 @@ impl CanInterface for HostInterface {
         false
     }
 
-    fn sets_bit_rates(&self) -> bool {
-        true
+    fn bit_rates(&self) -> Option<BusBitRates> {
+        Some(BusBitRates {
+            nominal: ww_si::Fixed::new(500_000),
+            data: None,
+        })
     }
 
     async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {
@@ -666,7 +669,7 @@ async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec
         let ready = server.wait().await;
         server.handle(ready, &mut board).await;
         while let Some(event) = server.bus_mut().take_event() {
-            // a firmware keeps a new id over reboots, and sets a new bit rate in its controller
+            // a firmware keeps a new id and a set bit rate over reboots, and sets each bit rate in its controller
             events.borrow_mut().push(event);
         }
     }
@@ -741,20 +744,14 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                 data: None,
             };
             let t = UnixMicros::from_raw(EPOCH + micros(bus.now()) + 1_000_000);
-            let status = discovery
-                .switch_bit_rate(rates, t, Duration::from_millis(100))
-                .await
-                .unwrap();
-            assert_eq!(status, SwitchStatus::Queued);
-            // the host switched at the shared time, before the switch returned
+            let outcome = discovery.switch_bit_rate(rates, t).await.unwrap();
+            assert_eq!(outcome, SwitchOutcome::Switched);
             assert_eq!(*switches.lock().unwrap(), [rates]);
-            assert!(
-                events.iter().all(|events| events.borrow().len() == 1),
-                "not yet"
-            );
-            bus.sleep(Duration::from_secs(1)).await;
             for events in &events {
-                assert_eq!(events.borrow().last(), Some(&Event::SwitchBitRate(rates)));
+                assert_eq!(
+                    events.borrow()[1..],
+                    [Event::TryBitRate(rates), Event::SetBitRate(rates)]
+                );
             }
         })
         .await;

@@ -4,21 +4,20 @@
 use wire_weaver::shrink_wrap::un::U24;
 use wire_weaver::shrink_wrap::{UNib32, prelude::*};
 use ww_chorus::discovery::allocator::IdAllocator;
-use ww_chorus::discovery::bit_rate::{BitRateSwitch, SwitchStatus};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, NodeDiscovery, Source, Taken};
 use ww_chorus::ww_chorus_api::args::{AllocateArgs, SetNodeIdArgs, allocator, bus_node};
 use ww_chorus::ww_chorus_api::{
     ApiHashBits, Health, Heartbeat, Mode, NodeId, NodeInfo, UidHash, UniqueId, Uptime,
 };
-use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
+use ww_chorus::{ChorusMessage, ChorusTarget};
+use ww_client_server::ResourceIndex;
 use ww_client_server::held::SharedTime;
-use ww_client_server::{Error, ErrorKind, ResourceIndex, err_seq};
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::{ApiHash, Version, WireVersion};
 
-use super::discovery::{API_HASH, HOST, config, ms, node, rates, unique_id};
+use super::discovery::{API_HASH, HOST, config, ms, node, unique_id};
 
 const N: usize = 64;
 
@@ -434,60 +433,6 @@ fn a_conflict_moves_the_board_the_table_doesnt_have_on_that_id() {
     );
     assert_eq!(moved, Some(node(62)));
     assert_eq!(table.node_of(low), Some(node(7)));
-}
-
-#[test]
-fn a_bit_rate_switch_waits_for_every_online_node() {
-    let mut roster = roster();
-    for id in [3, 4] {
-        roster.handle(
-            ms(0),
-            Source::Node(node(id)),
-            &heartbeat(1, UidHash(id as u16), 0),
-        );
-    }
-    let t = ww_si::origins::UnixMicros::from_raw(5_000_000);
-    let mut switch = BitRateSwitch::<N>::new(rates(), t);
-    let mut buf = [0u8; 96];
-    let transmit = switch.request(&mut roster, &mut buf).unwrap();
-    assert_eq!(transmit.destination, Destination::All);
-    let ChorusMessage::At { seq, inner, .. } =
-        ChorusMessage::from_ww_bytes(transmit.bytes).unwrap()
-    else {
-        panic!("not timed");
-    };
-    let ChorusMessage::Call {
-        seq: inner_seq,
-        target: ChorusTarget::Item { item, .. },
-        ..
-    } = inner.read().unwrap()
-    else {
-        panic!("not a call");
-    };
-    assert_eq!(inner_seq, UNib32(0), "no answer when it runs");
-    assert_eq!(item.get().0, bus_node::SWITCH_BIT_RATE);
-
-    let queued = ChorusMessage::Value {
-        seq,
-        data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
-    };
-    assert_eq!(switch.status(&roster), SwitchStatus::Waiting(node(3)));
-    assert!(switch.handle(Source::Node(node(3)), &queued));
-    assert_eq!(switch.status(&roster), SwitchStatus::Waiting(node(4)));
-    let other = ChorusMessage::Value {
-        seq: UNib32(seq.0 + 1),
-        data: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
-    };
-    assert!(!switch.handle(Source::Node(node(4)), &other));
-    assert!(switch.handle(Source::Node(node(4)), &queued));
-    assert_eq!(switch.status(&roster), SwitchStatus::Queued);
-
-    let refused = ChorusMessage::Refused {
-        seq,
-        error: ChorusError::Request(Error::new(err_seq::USER_ERROR, ErrorKind::UserStr("no"))),
-    };
-    assert!(switch.handle(Source::Node(node(4)), &refused));
-    assert_eq!(switch.status(&roster), SwitchStatus::Refused(node(4)));
 }
 
 /// A bus in memory: the host (roster and allocator) and nodes running [NodeDiscovery], every message delivered to

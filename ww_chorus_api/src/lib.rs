@@ -12,9 +12,10 @@
 
 use ww_api::prelude::*;
 use ww_api::shrink_wrap::un::U24;
+use ww_si::origins::UnixMicros;
 use ww_si::prefix::One;
 use ww_si::units::{BitPerSecond, Second};
-use ww_si::{Fixed, Index};
+use ww_si::{Fixed, Index, Millis};
 use ww_version::{ApiHash, Version, WireVersion};
 #[cfg(feature = "std")]
 use ww_version::{ApiHashOwned, VersionOwned};
@@ -226,6 +227,30 @@ pub struct BusBitRates {
     pub data: Option<BitRate>,
 }
 
+/// How long a node stays at the bit rates of a switch without [SwitchStep::Keep], on its own clock from the moment
+/// it switched. Then it returns to the bit rates it keeps over reboots.
+pub const SWITCH_TRIAL: Millis<u16> = Millis::new(4000);
+
+/// A step of a bit-rate switch of the whole bus, after every node staged it with [BusNode::switch_bit_rate].
+// --8<-- [start:switch_step]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    ww_repr = u4,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub enum SwitchStep {
+    /// Switch at the time staged. A node already at the new bit rates answers this too: it is there.
+    Commit = 0,
+    /// Every node is at the new bit rates: keep them over reboots.
+    Keep = 1,
+    /// The bus doesn't switch: forget the staged switch, or return from it.
+    CallOff = 2,
+}
+// --8<-- [end:switch_step]
+
 // --8<-- [start:roles]
 /// The role every node of a Chorus bus serves: its node info, and its configuration by unique id.
 ///
@@ -248,11 +273,17 @@ pub trait BusNode {
     #[effect(edit, persist, reset)]
     fn set_bit_rate(unique_id: UniqueId, rates: BusBitRates);
 
-    /// Every node that runs it takes the bit rates `rates` and keeps them over reboots. It is sent to All inside a
-    /// timed request, so that the whole bus switches at one shared time: each node answers when it queued it, and
-    /// a host switches only once every node of its roster did.
-    #[effect(edit, persist, reset)]
+    /// Stages a switch of the whole bus to the bit rates `rates`. It is sent to All inside a timed request, whose
+    /// time names the switch in [BusNode::switch_step]. It changes nothing by itself: a node that gets no
+    /// [SwitchStep::Commit] before that time forgets it.
+    #[effect(edit)]
     fn switch_bit_rate(rates: BusBitRates);
+
+    /// The next step of the switch staged for the shared time `t`, sent to All. A committed node switches at `t` on
+    /// trial: without [SwitchStep::Keep] it returns to its old bit rates after [SWITCH_TRIAL]. A node that doesn't
+    /// have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].
+    #[effect(edit, persist, reset)]
+    fn switch_step(t: UnixMicros<u64>, step: SwitchStep);
 }
 
 /// The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.
@@ -284,6 +315,8 @@ pub mod args {
         pub const SET_BIT_RATE: u32 = 2;
         /// [BusNode::switch_bit_rate](super::super::BusNode::switch_bit_rate).
         pub const SWITCH_BIT_RATE: u32 = 3;
+        /// [BusNode::switch_step](super::super::BusNode::switch_step).
+        pub const SWITCH_STEP: u32 = 4;
     }
 
     /// The items of [Allocator] by resource index (a raw protocol field).
@@ -325,6 +358,18 @@ pub mod args {
     )]
     pub struct SwitchBitRateArgs {
         pub rates: BusBitRates,
+    }
+
+    /// [BusNode::switch_step]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct SwitchStepArgs {
+        pub t: UnixMicros<u64>,
+        pub step: SwitchStep,
     }
 
     /// [Allocator::allocate]'s arguments.

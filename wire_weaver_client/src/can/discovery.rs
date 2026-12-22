@@ -19,8 +19,8 @@ use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::allocator::IdAllocator;
-use ww_chorus::discovery::bit_rate::BitRateSwitch;
-pub use ww_chorus::discovery::bit_rate::SwitchStatus;
+use ww_chorus::discovery::bit_rate::{BitRateSwitch, HostStep, LEAD_MIN};
+pub use ww_chorus::discovery::bit_rate::{CallOff, SwitchOutcome};
 pub use ww_chorus::discovery::roster::{LongUptime, Member};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
@@ -399,74 +399,137 @@ impl BusDiscovery {
         self.bus.chorus().send(ALL, PRIORITY, &bytes).await
     }
 
-    /// Stages a switch of every node to `rates` at the bus's shared time `t` ([DiscoveryConfig::clock]), and waits until
-    /// every online node of the roster queued it, one refused, or `wait` passed. On [SwitchStatus::Queued] it waits
-    /// for `t` (on tokio's 1 ms timer) and switches the host's interface too ([CanBus::set_bit_rates]), then returns. Otherwise the nodes that
-    /// queued it switch anyway (a queued switch can't be called back) and the host stays: those that didn't are
-    /// reached later with [BusDiscovery::set_bit_rate].
+    /// Switches the whole bus to `rates` at its shared time `t` ([DiscoveryConfig::clock]), a second ahead or more:
+    /// every node of the roster and the host's interface, or none of them. The steps, and what happens when a message
+    /// or a node is lost, are in [ww_chorus::discovery::bit_rate]. Returns once the bus is on one bit rate: soon after
+    /// `t`, or up to 5 s after it when the switch was called off and a node may have missed that.
+    ///
+    /// The switch goes on when this future is dropped.
     ///
     /// # Errors
     ///
-    /// The host's interface can't switch or `rates` don't keep the bus's format (nothing is sent then), the bus is
-    /// closed, or the interface failed to switch at `t`.
+    /// The host's interface can't switch, `rates` don't keep the bus's format, `t` is too near or another switch runs
+    /// (nothing is sent then); the bus is closed, or the interface failed to switch at `t` or to switch back.
+    ///
+    /// # Panics
+    ///
+    /// Outside of a tokio runtime.
     pub async fn switch_bit_rate(
         &self,
         rates: BusBitRates,
         t: UnixMicros<u64>,
-        wait: Duration,
-    ) -> Result<SwitchStatus, String> {
-        if !self.bus.sets_bit_rates() {
+    ) -> Result<SwitchOutcome, String> {
+        let Some(old) = self.bus.bit_rates() else {
             return Err(format!(
                 "the interface of CAN bus {} can't switch its bit rates",
                 self.bus.name()
             ));
-        }
+        };
         super::check_rates(self.bus.format(), rates).map_err(|e| e.to_string())?;
-        let status = self.stage_switch(rates, t, wait).await?;
-        if status == SwitchStatus::Queued {
-            tokio::time::sleep(self.shared.clock.until(t)).await;
-            self.bus
-                .set_bit_rates(rates)
-                .await
-                .map_err(|e| format!("the nodes switched, the host's interface did not: {e}"))?;
+        let now = self.shared.now();
+        let ahead = self.shared.clock.until(t);
+        let ahead = u64::try_from(ahead.as_micros()).expect("a difference of u64 µs");
+        let at = DeviceMicros::from_raw(now.raw().saturating_add(ahead));
+        let switch = BitRateSwitch::new(rates, t, now, at).ok_or_else(|| {
+            let lead = LEAD_MIN.get() / 1000;
+            format!("the time of a bit-rate switch is at least {lead} ms ahead")
+        })?;
+        let running = Running::start(self.shared.clone(), switch)?;
+        let bus = self.bus.clone();
+        // a task of its own: a dropped future would leave the host at the bit rates on trial
+        tokio::spawn(async move { running.run(&bus, old).await })
+            .await
+            .map_err(|e| format!("the bit-rate switch stopped: {e}"))?
+    }
+}
+
+/// The bit-rate switch in [State::switch], removed from there when dropped.
+struct Running {
+    shared: Arc<Shared>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.shared.state.lock().expect("not poisoned").switch = None;
+    }
+}
+
+impl Running {
+    fn start(shared: Arc<Shared>, switch: BitRateSwitch<NODES>) -> Result<Running, String> {
+        {
+            let mut state = shared.state.lock().expect("not poisoned");
+            if state.switch.is_some() {
+                return Err("another bit-rate switch of this bus runs".into());
+            }
+            state.switch = Some(switch);
         }
-        Ok(status)
+        Ok(Running { shared })
     }
 
-    /// Sends the switch and waits for the roster's answers, see [BusDiscovery::switch_bit_rate].
-    async fn stage_switch(
-        &self,
-        rates: BusBitRates,
-        t: UnixMicros<u64>,
-        wait: Duration,
-    ) -> Result<SwitchStatus, String> {
+    /// What the switch does now: the host's step, a message to send, and when to ask again.
+    fn poll(&self) -> (Option<HostStep>, Option<Vec<u8>>, Instant) {
+        let now = self.shared.now();
         let mut buf = [0u8; MESSAGE_MAX];
-        let bytes = {
-            let mut state = self.shared.state.lock().expect("not poisoned");
-            let State { roster, switch, .. } = &mut *state;
-            let switch = switch.insert(BitRateSwitch::new(rates, t));
-            let transmit = switch
-                .request(roster, &mut buf)
-                .expect("room for the switch");
-            transmit.bytes.to_vec()
+        let mut state = self.shared.state.lock().expect("not poisoned");
+        let State { roster, switch, .. } = &mut *state;
+        let switch = switch.as_mut().expect("set until this is dropped");
+        let step = switch.poll(now, roster);
+        // the step first: what follows it goes out at the bit rates it takes
+        let message = match step {
+            Some(_) => None,
+            None => switch
+                .poll_transmit(now, roster, &mut buf)
+                .map(|transmit| transmit.bytes.to_vec()),
         };
-        self.bus.chorus().send(ALL, PRIORITY, &bytes).await?;
-        let deadline = Instant::now() + wait;
+        (step, message, self.shared.instant(switch.poll_at()))
+    }
+
+    /// Runs the switch to its end; `old` are the interface's bit rates before it.
+    async fn run(&self, bus: &CanBus, old: BusBitRates) -> Result<SwitchOutcome, String> {
+        let mut port = bus.chorus();
+        let mut failed = None;
         loop {
             let answered = self.shared.switch_answered.notified();
-            let status = {
-                let state = self.shared.state.lock().expect("not poisoned");
-                let switch = state.switch.as_ref().expect("set above");
-                switch.status(&state.roster)
-            };
-            if !matches!(status, SwitchStatus::Waiting(_)) {
-                return Ok(status);
-            }
-            if tokio::time::timeout_at(deadline, answered).await.is_err() {
-                return Ok(status);
+            let (step, message, wake_at) = self.poll();
+            match step {
+                Some(HostStep::Take(rates)) => {
+                    if let Err(e) = bus.set_bit_rates(rates).await {
+                        failed = Some(e);
+                        self.host_failed();
+                        // it may be half switched
+                        back(bus, old).await?;
+                    }
+                }
+                Some(HostStep::Return) => back(bus, old).await?,
+                Some(HostStep::Done(outcome)) => {
+                    return match failed {
+                        Some(e) => Err(format!(
+                            "the host's interface did not switch, the nodes are back at the old bit rates: {e}"
+                        )),
+                        None => Ok(outcome),
+                    };
+                }
+                None => {
+                    if let Some(message) = message {
+                        port.send(ALL, PRIORITY, &message).await?;
+                    }
+                    // an answer or the time: both are a reason to look again
+                    let _ = tokio::time::timeout_at(wake_at, answered).await;
+                }
             }
         }
     }
+
+    fn host_failed(&self) {
+        let mut state = self.shared.state.lock().expect("not poisoned");
+        let switch = state.switch.as_mut();
+        switch.expect("set until this is dropped").host_failed();
+    }
+}
+
+async fn back(bus: &CanBus, old: BusBitRates) -> Result<(), String> {
+    let switched = bus.set_bit_rates(old).await;
+    switched.map_err(|e| format!("the host's interface did not switch back to {old:?}: {e}"))
 }
 
 fn node_id(id: u8) -> NodeId {

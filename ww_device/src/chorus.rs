@@ -330,8 +330,8 @@ mod node {
         }
 
         /// What discovery told the node to do since the last call, a new node id first: the server already moved
-        /// the node to it on the medium, the firmware keeps it over reboots. A new bit rate is the firmware's to
-        /// set, in the CAN controller and in its settings. Asked after each `handle`.
+        /// the node to it on the medium, the firmware keeps it over reboots. A bit rate is the firmware's to set in
+        /// the CAN controller, and in its settings only for [Event::SetBitRate]. Asked after each `handle`.
         pub fn take_event(&mut self) -> Option<Event> {
             let discovery = &mut self.discovery;
             discovery
@@ -400,7 +400,10 @@ mod node {
                     self.moved = true;
                     self.node = Some(node);
                 }
-                Event::SetBitRate(_) | Event::SwitchBitRate(_) => self.bit_rate = Some(event),
+                // the last one stands: a kept bit rate is taken too, and a return undoes a trial
+                Event::SetBitRate(_) | Event::TryBitRate(_) | Event::ReturnBitRate => {
+                    self.bit_rate = Some(event);
+                }
             }
         }
     }
@@ -428,7 +431,7 @@ mod node {
 
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant> {
             let send = Instant::from_micros(self.discovery.poll_at().raw());
-            let switch = self.discovery.sleep(shared);
+            let switch = self.discovery.sleep(micros(now), shared);
             let switch = switch.map(|sleep| now + Duration::from_micros(sleep.get()));
             Some(switch.map_or(send, |switch| switch.min(send)))
         }
@@ -593,7 +596,7 @@ mod node {
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, Tx::Key>> {
             let discovering = &mut self.discovery;
-            if let Some(event) = discovering.discovery.due((self.shared)()) {
+            if let Some(event) = discovering.discovery.due(micros(now), (self.shared)()) {
                 discovering.keep(event);
             }
             if discovering.moved {

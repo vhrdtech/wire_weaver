@@ -1474,6 +1474,14 @@
       "note": "a node's heartbeat (CBUS-2): up 1 h, minor problem, running; 64 bits, one classic CAN frame"
     },
     {
+      "name": "chorus.args.switch_step",
+      "type": "SwitchStepArgs",
+      "value": {"t": 1000000, "step": "Keep"},
+      "bytes": "40420f000000000010",
+      "gaps": {"dynamic": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "explain": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "python": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "c": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model"},
+      "note": "BusNode::switch_step: keep the bit rates of the switch at 1 s (CBUS-16)"
+    },
+    {
       "name": "client_server.error.clock_not_locked",
       "type": "Error",
       "value": {"err_seq": 71, "kind": "ClockNotLocked"},

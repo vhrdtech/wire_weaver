@@ -975,6 +975,10 @@ pub fn table() -> Vec<Typed> {
                 api_hash: ApiHashBits(0x1234),
             })
         }),
+        case_debug("chorus.args.switch_step", || chorus::ww_chorus_api::args::SwitchStepArgs {
+            t: ww_si::origins::UnixMicros::from_raw(1_000_000),
+            step: chorus::ww_chorus_api::SwitchStep::Keep,
+        }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(
             "disconnect_reason.hub_handover",

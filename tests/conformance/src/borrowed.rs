@@ -220,6 +220,7 @@ borrowed_types! {
         StreamOpened => ww_client_server::stream::StreamOpened<'_>,
         Error => ww_client_server::Error<'_>,
         ChorusMessage => ww_chorus::ChorusMessage<'_>,
+        SwitchStepArgs => ww_chorus::ww_chorus_api::args::SwitchStepArgs,
         args_one => ArgsOneArgs,
         args_plain => ArgsPlainArgs,
         args_flatten => ArgsPair,

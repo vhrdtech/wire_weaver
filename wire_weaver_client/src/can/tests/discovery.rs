@@ -17,7 +17,8 @@ use ww_version::{Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchStatus, listen, node_info,
+    BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, SharedClock, SwitchOutcome, listen,
+    node_info,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -120,7 +121,7 @@ async fn run_board(
     let shared = || SharedTime::Locked(UnixMicros::from_raw(now().raw()));
     let mut buf = [0u8; 128];
     loop {
-        if let Some(event) = discovery.due(shared()) {
+        if let Some(event) = discovery.due(now(), shared()) {
             seen.lock().unwrap().events.push(event);
         }
         let mut outgoing = Vec::new();
@@ -139,7 +140,7 @@ async fn run_board(
             }
         }
         let switch = discovery
-            .sleep(shared())
+            .sleep(now(), shared())
             .map(|sleep| now().raw() + sleep.get());
         let wake = start
             + Duration::from_micros(discovery.poll_at().raw().min(switch.unwrap_or(u64::MAX)));
@@ -351,12 +352,9 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
                 assert!(boards.iter().all(|board| board.events().is_empty()));
                 assert!(switches.lock().unwrap().is_empty());
             };
-            let (status, ()) = tokio::join!(
-                discovery.switch_bit_rate(rates, t, Duration::from_secs(1)),
-                before_t
-            );
-            assert_eq!(status.unwrap(), SwitchStatus::Queued);
-            // it returns once the host's interface switched, at t on tokio's 1 ms timer
+            let (status, ()) = tokio::join!(discovery.switch_bit_rate(rates, t), before_t);
+            assert_eq!(status.unwrap(), SwitchOutcome::Switched);
+            // the host's interface switched at t, on tokio's 1 ms timer
             let at_t = start + Duration::from_secs(10);
             let [(at, switched)] = switches.lock().unwrap()[..] else {
                 panic!("one switch");
@@ -364,15 +362,19 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             assert_eq!(switched, rates);
             assert!(at >= at_t, "{:?} early", at_t - at);
             assert!(at < at_t + Duration::from_millis(1), "{:?} late", at - at_t);
-            sleep_until(at_t + Duration::from_millis(10)).await;
+            assert!(Instant::now() < at_t + Duration::from_millis(500));
             for board in &boards {
-                assert_eq!(board.events(), [Event::SwitchBitRate(rates)]);
+                assert_eq!(
+                    board.events(),
+                    [Event::TryBitRate(rates), Event::SetBitRate(rates)]
+                );
             }
+            assert_eq!(host.bit_rates(), Some(rates));
 
             discovery.set_bit_rate(uid(2), rates).await.unwrap();
             sleep(Duration::from_millis(10)).await;
-            assert_eq!(boards[0].events().len(), 1);
-            assert_eq!(boards[1].events().last(), Some(&Event::SetBitRate(rates)));
+            assert_eq!(boards[0].events().len(), 2);
+            assert_eq!(boards[1].events()[2..], [Event::SetBitRate(rates)]);
 
             // re-addressed by its unique id: heard on its new id, offline on the old one
             discovery.set_node_id(uid(1), id(40)).await.unwrap();
@@ -401,7 +403,7 @@ async fn a_bit_rate_switch_is_refused_before_it_is_sent_when_the_host_can_not_fo
                 data: None,
             };
             let t = UnixMicros::from_raw(10_000_000);
-            let refused = discovery.switch_bit_rate(classic, t, Duration::from_secs(1));
+            let refused = discovery.switch_bit_rate(classic, t);
             assert!(
                 refused
                     .await
@@ -427,10 +429,72 @@ async fn a_bit_rate_switch_keeps_the_format_of_the_bus() {
                 data: Some(BitRate::new(2_000_000)),
             };
             let t = UnixMicros::from_raw(10_000_000);
-            let refused = discovery.switch_bit_rate(fd, t, Duration::from_secs(1));
+            let refused = discovery.switch_bit_rate(fd, t);
             assert!(refused.await.unwrap_err().contains("classic CAN bus"));
             let error = host.set_bit_rates(fd).await.unwrap_err();
             assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        })
+        .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_switch_without_every_board_brings_the_bus_back() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let start = Instant::now();
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let interface = SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false);
+            let switches = interface.switches.clone().unwrap();
+            let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+            let host = CanBus::attach("discovery called off", interface, config).unwrap();
+            let old = host.bit_rates().unwrap();
+            let config = DiscoveryConfig::new().clock(SharedClock::Since {
+                start,
+                at: UnixMicros::from_raw(0),
+            });
+            let discovery = BusDiscovery::start(&host, config);
+            let stays = Board::plug(&bus, uid(1), Some(id(1)), 1);
+            let leaves = Board::plug(&bus, uid(2), Some(id(2)), 2);
+            sleep(Duration::from_secs(2)).await;
+            let rates = BusBitRates {
+                nominal: BitRate::new(250_000),
+                data: None,
+            };
+            let near = UnixMicros::from_raw(2_500_000);
+            let refused = discovery.switch_bit_rate(rates, near).await;
+            assert!(refused.unwrap_err().contains("1000 ms ahead"));
+
+            // committed, and unplugged before the switch: the others go there, and return
+            let t = UnixMicros::from_raw(6_000_000);
+            let (outcome, second, ()) = tokio::join!(
+                discovery.switch_bit_rate(rates, t),
+                discovery.switch_bit_rate(rates, t),
+                async {
+                    sleep_until(start + Duration::from_secs(5)).await;
+                    leaves.unplug();
+                }
+            );
+            assert!(second.unwrap_err().contains("another bit-rate switch"));
+            let why = CallOff::NotThere(id(2));
+            assert_eq!(outcome.unwrap(), SwitchOutcome::CalledOff(why));
+            assert_eq!(
+                stays.events(),
+                [Event::TryBitRate(rates), Event::ReturnBitRate]
+            );
+            let taken: Vec<_> = switches.lock().unwrap().iter().map(|s| s.1).collect();
+            assert_eq!(taken, [rates, old]);
+            assert_eq!(host.bit_rates(), Some(old));
+
+            // the next one runs; a dropped future doesn't stop it
+            let t = UnixMicros::from_raw(15_000_000);
+            let dropped = tokio::time::timeout(
+                Duration::from_millis(10),
+                discovery.switch_bit_rate(rates, t),
+            );
+            assert!(dropped.await.is_err());
+            sleep_until(start + Duration::from_secs(16)).await;
+            assert_eq!(stays.events().last(), Some(&Event::SetBitRate(rates)));
+            assert_eq!(host.bit_rates(), Some(rates));
         })
         .await
 }

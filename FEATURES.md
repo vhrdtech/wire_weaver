@@ -515,6 +515,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   again into one of its own; multi requests and commits, whose answers can't be made twice, take the limit while they
   run. Firmware keeps its fixed buffers. Pointers: `wire_weaver` (`grow`), `ww_byte_stream` (`read_buffer`),
   `wire_weaver_server` (`connection`), `tests/connection_memory`.
+- ✅ **SRV-109 The hub sends its own API** — The ww hub answers introspection requests with its API and docs, so a
+  program that doesn't know it (`ww.hub()` in Python) works on a PC without the hub's sources or snapshots. Pointers:
+  `ww_hub` (`api`, `tests::api::the_hub_sends_its_own_api`).
 
 - 🧪 **SRV-19 ECC-safe STM32 flash for stores** — `mcu/ww_ecc_flash`'s `EccSafeFlash` wraps any `NorFlash`
   (embassy-stm32's `Flash`), blocking and async, and reads it one ECC word at a time. A word with an uncorrectable ECC

@@ -348,10 +348,14 @@ mod tests {
                 };
                 let line_locked = matches!(m.sync_config, SyncConfig::Slave { .. })
                     && m.sync_status.state == SyncState::Locked;
-                // best first: the list's order, or the fixed ranking (a line before the host)
+                // best first: the list's order, or the fixed ranking (a line before the bus before the host)
                 let rank = |s: SyncSource| match &self.sources {
                     Some(list) => list.iter().position(|l| *l == s),
-                    None => Some(if s == SyncSource::Host { 1 } else { 0 }),
+                    None => Some(match s {
+                        SyncSource::Host => 2,
+                        SyncSource::Bus => 1,
+                        _ => 0,
+                    }),
                 };
                 let host = rank(SyncSource::Host);
                 if host.is_none() || (line_locked && rank(line) < host) {

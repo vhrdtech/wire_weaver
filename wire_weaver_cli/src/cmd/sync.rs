@@ -548,6 +548,7 @@ fn row(name: &str, s: &View, note: Option<&str>) -> Row {
     let source = match s.source {
         Some(SyncSource::Host) => "host".into(),
         Some(SyncSource::Line { format }) => format!("line {format:?}"),
+        Some(SyncSource::Bus) => "bus".into(),
         Some(SyncSource::Unknown(n)) => format!("<unknown {n}>"),
         // its source list leaves the host out
         None if s.answered => "none".into(),

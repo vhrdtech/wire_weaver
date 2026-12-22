@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 6acb2904569545b56e59763683cacb7598a5f485410326ee9fb8b3574b6c9456
+// shrink_wrap sha256: 20290eab9234045f0b2e2cbb79c1c908b1e02dbc6fc8cc1c28255eb67d433661
 (magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -390,6 +390,12 @@
         ], ident: "Heartbeat", fields: Unnamed([
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 17), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 10, since: None),
+        (docs: [
+            "The bus\'s shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame",
+            "with its kind.",
+        ], ident: "TimeSync", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 11, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "The item a request is about: a trait and the item\'s resource path inside it, as in the trait\'s own",
@@ -528,6 +534,24 @@
         152,
         134,
         67,
+    ]),
+    SkippedFullVersion(crate_idx: 5, type_name: "TimeSync", signature: [
+        176,
+        9,
+        123,
+        173,
+        78,
+        49,
+        124,
+        6,
+        223,
+        140,
+        66,
+        63,
+        107,
+        193,
+        36,
+        12,
     ]),
 ], traits: [], ext_crates: [
     (crate_id: "ww_chorus", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),

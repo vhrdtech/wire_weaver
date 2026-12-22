@@ -13,6 +13,7 @@
 - `dispatch::write_whole` and `reply_event`: a reply longer than the scratch buffer, written whole into its own (SRV-107).
 - `ErrorKindOwned::meaning`, and `ErrorOwned`'s text ends with it: what the error means to the person who sent the request (SRV-105).
 - `held::Held`: the store of messages that wait for a shared time, now shared by `timed::AtQueue` and Chorus (CBUS-3).
+- `held::Held::forget_if` forgets the messages of the connections a closure names (CBUS-2).
 - `builder::write_request`, `util::read_reply`: write a plain request and read its reply without the full codecs (CBUS-3).
 - `util::ErrorBytes`: an `Error` with its kind as bytes, relayed without the codec of every `ErrorKind` (CBUS-3).
 - `err_seq::BUS_TOO_LONG`: a bus request longer than its node's buffer (CBUS-3).

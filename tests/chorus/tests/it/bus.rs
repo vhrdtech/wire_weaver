@@ -12,6 +12,7 @@ use chorus_bus_api::{Angle, JointTorque};
 use tokio::task::{JoinHandle, LocalSet};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver::{NodeId, Peer, WireWeaverAsyncApiBackend};
 use wire_weaver_client::can::discovery::{
     BusDiscovery, DiscoveryConfig, SharedClock, SwitchOutcome,
@@ -24,7 +25,10 @@ use ww_can_sim::{
 use ww_chorus::discovery::{
     Event, IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery, request,
 };
-use ww_chorus::ww_chorus_api::{BusBitRates, IdOrigin, Membership, UniqueId};
+use ww_chorus::ww_chorus_api::{
+    ApiHashBits, BusBitRates, Health, Heartbeat, IdOrigin, Membership, Mode, UidHash, UniqueId,
+    Uptime,
+};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanFilter, CanSink, CanSource, CanTx};
@@ -34,7 +38,7 @@ use ww_device::{
     Server,
 };
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, AnonymousId, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP};
+use ww_link::can::{ALL, AnonymousId, CanId, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP};
 use ww_link::{CanFraming, Kind};
 use ww_si::Millis;
 use ww_si::origins::UnixMicros;
@@ -992,6 +996,136 @@ async fn a_new_node_id_drops_the_requests_that_wait() {
         let soon = EPOCH + micros(bus.now()) + 10_000;
         let answers = host.ask_replies(6, at(0, soon, &call)).await;
         assert_eq!(values(answers, 7), [(6, vec![])]);
+    })
+    .await;
+}
+
+/// A board with the fixed id 5, alone in leg 0, that another board with that id makes silent.
+struct Contested {
+    bus: Bus,
+    events: Rc<RefCell<Vec<Event>>>,
+    host: Host,
+    /// Takes every frame on the bus.
+    tap: SimNode,
+}
+
+impl Contested {
+    /// The board, once it uses its id.
+    async fn new(served: Served) -> Self {
+        let bus = Bus::new(BusConfig::classic(BitRate::M1));
+        let kept = KeptId::set(ww_chorus::ww_chorus_api::NodeId(UNib32(5)));
+        let events: Rc<RefCell<Vec<Event>>> = Rc::default();
+        let join = |node: &mut Node<8, 4, 64, 2>| {
+            node.join(JointBoard::CHORUS_LEG.at(0), 0).unwrap();
+        };
+        let (identity, board) = (Identity::new(1, Some(kept)), JointBoard::new());
+        plug_discovering(served, &bus, identity, join, board, Rc::clone(&events));
+        let host = Host::new(&bus, HOST);
+        let tap = bus.attach(NodeConfig {
+            rx_fifo_len: 128,
+            ..NodeConfig::default()
+        });
+        bus.sleep(Duration::from_secs(3)).await;
+        Contested {
+            bus,
+            events,
+            host,
+            tap,
+        }
+    }
+
+    /// The other board says that the id is its own, with the hash that wins.
+    async fn lose_id(&self) {
+        let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
+            fixed: true,
+            uptime: Uptime::new(U23::new(9).unwrap()),
+            health: Health::Nominal,
+            mode: Mode::Operational,
+            uid_hash: UidHash(0),
+            api_hash: ApiHashBits(0),
+        });
+        let mut other = Host::new(&self.bus, 5);
+        other.send(ALL, heartbeat).await;
+        self.bus.sleep(Duration::from_millis(5)).await;
+        let lost = Event::IdConflict(ww_chorus::ww_chorus_api::NodeId(UNib32(5)));
+        assert_eq!(self.events.borrow()[..], [lost]);
+    }
+
+    /// Frames to the host on the bus since the last call, from node ids and anonymous addresses alike.
+    fn frames_to_host(&self) -> usize {
+        std::iter::from_fn(|| self.tap.try_recv())
+            .filter_map(|received| CanId::from_raw(received.frame.id().raw()))
+            .filter(|id| id.destination == HOST)
+            .count()
+    }
+
+    /// The torque the board applies, asked under the new id a person gives it.
+    async fn torque(mut self) -> Vec<u8> {
+        let node = ww_chorus::ww_chorus_api::NodeId(UNib32(6));
+        let (seq, uid, mut buf) = (UNib32(0), discovery_uid(1), [0; 96]);
+        let set = request::set_node_id(seq, uid, node, IdOrigin::Set, &mut buf).unwrap();
+        self.host
+            .send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
+            .await;
+        self.bus.sleep(Duration::from_secs(3)).await;
+        let answers = self.host.ask_replies(6, read(30, item(JOINT, 0))).await;
+        assert_ne!(self.frames_to_host(), 0, "it answers again");
+        match &values(answers, 30)[..] {
+            [(6, torque)] => torque.clone(),
+            other => panic!("not one torque: {other:?}"),
+        }
+    }
+}
+
+/// A stop to everybody must reach a board that lost its id: it runs what is sent to all and to its groups, and answers
+/// nothing, not even from an anonymous address.
+#[tokio::test(start_paused = true)]
+async fn a_silent_board_runs_requests_to_all_and_answers_none() {
+    on_each(async |served| {
+        let mut board = Contested::new(served).await;
+        let answers = board.host.ask_replies(ALL, read(9, item(JOINT, 1))).await;
+        assert_eq!(values(answers, 9), [(5, angle_bytes(0))]);
+        assert_ne!(board.frames_to_host(), 0);
+        board.lose_id().await;
+
+        let (ours, others) = (torques(&[5]), torques(&[9]));
+        let messages = [
+            (ALL, read(10, item(JOINT, 1))),
+            (FIRST_GROUP, write(11, group_item(0), &ours)),
+            // for the board that has the id now
+            (5, write(12, item(JOINT, 0), &others)),
+            // refused by a board with an id
+            (ALL, write(13, item(JOINT, 1), &ours)),
+            (ALL, step(14, 1)),
+        ];
+        for (to, message) in messages {
+            assert_silent(&board.host.ask_replies(to, message).await);
+        }
+        assert_eq!(board.frames_to_host(), 0);
+        assert_eq!(board.torque().await, ours);
+    })
+    .await;
+}
+
+/// A request that waits for its time goes with the id it was sent to; one to all runs, without an answer.
+#[tokio::test(start_paused = true)]
+async fn a_lost_node_id_drops_the_requests_to_it_that_wait() {
+    on_each(async |served| {
+        let mut board = Contested::new(served).await;
+        let (ours, others) = (torques(&[5]), torques(&[9]));
+        let when = EPOCH + micros(board.bus.now()) + 200_000;
+        let to_node = write(20, item(JOINT, 0), &others);
+        let to_all = step(21, 1);
+        board.host.send(5, at(0, when, &to_node)).await;
+        board.host.send(ALL, at(0, when + 1000, &to_all)).await;
+        board.host.send(5, write(0, item(JOINT, 0), &ours)).await;
+        board.bus.sleep(Duration::from_millis(5)).await;
+        assert_eq!(board.frames_to_host(), 0, "both wait");
+        board.lose_id().await;
+
+        board.bus.sleep(Duration::from_millis(300)).await;
+        assert_eq!(board.frames_to_host(), 0);
+        assert_eq!(board.torque().await, ours);
     })
     .await;
 }

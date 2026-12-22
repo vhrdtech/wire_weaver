@@ -273,6 +273,20 @@ async fn a_request_waits_for_its_time() {
     assert_eq!(knee.node.sleep(knee.shared), None);
 }
 
+/// The node lost its id: what waits for the id goes, what waits for all still runs, for the same requester.
+#[tokio::test]
+async fn a_lost_id_drops_the_requests_to_the_node_alone() {
+    let mut knee = knee();
+    let call = freeze(4);
+    knee.get(Destination::Node, at(0, 2000, &call)).await;
+    let step = step(5, 1);
+    knee.get(Destination::All, at(0, 2000, &step)).await;
+    knee.node.forget_own();
+    knee.shared = locked(2000);
+    assert_eq!(value(knee.due().await, 5), [0u8; 0]);
+    assert_eq!(knee.server.freezes, 0);
+}
+
 #[tokio::test]
 async fn a_request_that_cannot_wait_is_refused_at_once() {
     let mut knee = knee();

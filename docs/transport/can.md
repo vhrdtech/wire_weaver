@@ -244,6 +244,9 @@ A node with a movable id drops it and asks the allocator for a new one. A node w
 it sends nothing under that id, answers no request, and reports the conflict. The report is `Allocator::id_conflict`
 with its unique id and the node id, sent from an anonymous address every 1 to 2.05 s.
 
+A silent board still runs the requests to All and to its groups, because a stop to everybody must reach it and these
+requests do not depend on its id. It answers none of them. A request to the lost id reaches only the other board.
+
 Two boards with one fixed id that start together both listen. The one with the lower hash listens for a shorter time,
 so it gets the id and the other becomes silent. When their starts differ by more than their listening times do, the
 board that is ready first gets the id.
@@ -341,8 +344,9 @@ A node without a node id starts with `CanSource::unaddressed` and `CanSink::anon
 allocation requests and the heartbeats by itself, and answers the info reads and the `BusNode` calls before the
 generated dispatcher sees them. When the node id changes, or the node has listened long enough to use a fixed one, the
 server sets it as the source of the sink and as the own address of the receiver. A node that loses its id or gets
-another one drops the requests that [wait for a shared time](../api/chorus.md#requests-at-a-shared-time), without an
-answer. The values of staged writes stay, and `StagedState::clear()` forgets them.
+another one drops the requests to its old id that
+[wait for a shared time](../api/chorus.md#requests-at-a-shared-time), without an answer. Those to All and to its groups
+still run. The values of staged writes stay, and `StagedState::clear()` forgets them.
 
 `take_event` returns what the firmware has to keep or apply. The firmware stores a new node id with its origin over
 reboots. On `IdConflict`, another board uses the node's fixed id: the firmware turns on its fault lamp and leaves the

@@ -112,8 +112,13 @@ pub trait BusRequests<K>: sealed::Sealed {
     /// Turns what handlers answer later into replies.
     type Later<'s>: LaterReplies<K>;
 
-    /// The part of `scratch` the server's replies go in, and the part for [Self::Later].
-    fn split(scratch: &mut [u8]) -> (&mut [u8], Self::Later<'_>);
+    /// The part of `scratch` the server's replies go in, and the part for [Self::Later], which replies only when the
+    /// node [answers](Self::answers).
+    fn split(scratch: &mut [u8], answers: bool) -> (&mut [u8], Self::Later<'_>);
+
+    /// Whether the node answers requests: not without a node id. It changes only when a message arrives and when the
+    /// node [sends](BusMedium::poll_transmit), never while requests run.
+    fn answers(&self) -> bool;
 
     /// Takes a message, and returns a reply that needs no handler. What it makes the node run comes from
     /// [next](Self::next). `now` is the server's own clock.
@@ -221,8 +226,13 @@ impl<K> BusRequests<K> for NoChorus {
     type Later<'s> = NoChorus;
 
     #[inline(always)]
-    fn split(scratch: &mut [u8]) -> (&mut [u8], NoChorus) {
+    fn split(scratch: &mut [u8], _answers: bool) -> (&mut [u8], NoChorus) {
         (scratch, NoChorus)
+    }
+
+    #[inline(always)]
+    fn answers(&self) -> bool {
+        true
     }
 
     #[inline(always)]
@@ -281,7 +291,9 @@ pub use node::{
 
 #[cfg(feature = "chorus")]
 mod node {
-    use super::{BusMedium, BusNext, BusReply, BusRequests, LaterReplies, NodeKey, sealed};
+    use super::{
+        BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NodeKey, sealed,
+    };
     use crate::can::TxStamp;
     use crate::time::Instant;
     use crate::transport::{Addressed, Destination};
@@ -407,6 +419,38 @@ mod node {
         /// The node, to join a group or read what it counted.
         pub fn node(&mut self) -> &mut Node<GROUPS, SYNCS, BYTES, AT> {
             self.node
+        }
+    }
+
+    impl<
+        F,
+        const GROUPS: usize,
+        const SYNCS: usize,
+        const BYTES: usize,
+        const AT: usize,
+        D: Discovery,
+        T,
+    > Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, T>
+    {
+        /// Whether the node has an id to answer from.
+        ///
+        /// A board without one, silent after an id conflict too, still runs the requests to all and to its groups: a
+        /// stop to everybody must reach it, and those don't depend on its id. It answers none of them.
+        fn has_id(&self) -> bool {
+            !D::SERVES || self.discovery.node().is_some()
+        }
+
+        /// `answer` as the message to send, `None` when the node has no id to answer from.
+        fn reply<'b, K: NodeKey>(&self, answer: Answer<'b>) -> Option<BusReply<'b, K>> {
+            if !self.has_id() {
+                return None;
+            }
+            Some(BusReply {
+                to: K::from_node(answer.to)?,
+                priority: answer.priority,
+                message: answer.message,
+                mark: None,
+            })
         }
     }
 
@@ -781,10 +825,14 @@ mod node {
         const SERVES: bool = true;
         type Later<'s> = Later<'s>;
 
-        fn split(scratch: &mut [u8]) -> (&mut [u8], Later<'_>) {
+        fn split(scratch: &mut [u8], answers: bool) -> (&mut [u8], Later<'_>) {
             let later = (BYTES + REPLY_HEAD).min(scratch.len() / 2);
             let (reply, later) = scratch.split_at_mut(scratch.len() - later);
-            (reply, Later(later))
+            (reply, Later(answers.then_some(later)))
+        }
+
+        fn answers(&self) -> bool {
+            self.has_id()
         }
 
         fn receive<'b>(
@@ -808,11 +856,11 @@ mod node {
                 let had = self.discovery.node();
                 let taken = self.discovery.receive(now, source, message, shared);
                 if had.is_some() && self.discovery.node() != had {
-                    // Requests that wait were for the old id: they would run and answer from another one, or from none.
-                    // Only a message takes an id away, so this comes before the next `due`. A staged value stays, it
-                    // is the board's and not the id's. A deferred answer goes out from the new id, where its requester
-                    // no longer expects it.
-                    self.node.clear();
+                    // Requests to the old id that wait would run on a board that no longer has it. Those to all and
+                    // to its groups stay, see `has_id`. Only a message takes an id away, so this comes before the next
+                    // `due`. A staged value stays, it is the board's and not the id's. A deferred answer goes out from
+                    // the new id, where its requester no longer expects it, or not at all without one.
+                    self.node.forget_own();
                 }
                 if taken {
                     return None;
@@ -828,15 +876,26 @@ mod node {
                 priority: addressed.priority,
                 message,
             };
-            reply(self.node.receive(&received, &self.shared, out)?)
+            let answer = self.node.receive(&received, &self.shared, out)?;
+            self.reply(answer)
         }
 
         fn next<'q, 'b>(&'q mut self, out: &'b mut [u8]) -> Option<BusNext<'q, 'b, K>> {
             if AT != 0 && !self.node.has_work() {
-                match self.node.due((self.shared)(), out) {
-                    Due::Nothing => return None,
-                    Due::Refused(answer) => return reply(answer).map(BusNext::Reply),
-                    Due::Run => {}
+                let refused = loop {
+                    match self.node.due((self.shared)(), &mut *out) {
+                        Due::Nothing => return None,
+                        // without a reply to send, the next one that is due has its turn
+                        Due::Refused(answer) => {
+                            if let Some(reply) = self.reply(answer) {
+                                break Some(InScratch::new(reply));
+                            }
+                        }
+                        Due::Run => break None,
+                    }
+                };
+                if let Some(refused) = refused {
+                    return Some(BusNext::Reply(refused.of(out)));
                 }
             }
             let (origin, request) = self.node.next_request()?;
@@ -844,7 +903,8 @@ mod node {
         }
 
         fn answered<'b>(&mut self, event: &[u8], out: &'b mut [u8]) -> Option<BusReply<'b, K>> {
-            reply(self.node.answered(event, out)?)
+            let answer = self.node.answered(event, out)?;
+            self.reply(answer)
         }
 
         fn rearm(&mut self, now: Instant) {
@@ -925,18 +985,9 @@ mod node {
         }
     }
 
-    fn reply<K: NodeKey>(answer: Answer<'_>) -> Option<BusReply<'_, K>> {
-        Some(BusReply {
-            to: K::from_node(answer.to)?,
-            priority: answer.priority,
-            message: answer.message,
-            mark: None,
-        })
-    }
-
-    /// The buffer for the replies of handlers that answer later.
+    /// The buffer for the replies of handlers that answer later, `None` while the node answers nothing.
     #[derive(Default)]
-    pub struct Later<'s>(&'s mut [u8]);
+    pub struct Later<'s>(Option<&'s mut [u8]>);
 
     impl<K: NodeKey> LaterReplies<K> for Later<'_> {
         const SERVES: bool = true;
@@ -950,7 +1001,7 @@ mod node {
             Some(BusReply {
                 to: K::from_node(requester(connection)?)?,
                 priority,
-                message: translate(event, self.0)?,
+                message: translate(event, self.0.as_deref_mut()?)?,
                 mark: None,
             })
         }

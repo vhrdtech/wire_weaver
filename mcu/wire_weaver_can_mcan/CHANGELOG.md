@@ -4,7 +4,7 @@
 
 ### Breaking
 
-- The driver crate is `canzone` 0.3, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
+- The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
 - `McanCan::new` takes no `FdCanInstance`: drop the argument, the driver knows its instance (CBUS-3).
 
 ### Features

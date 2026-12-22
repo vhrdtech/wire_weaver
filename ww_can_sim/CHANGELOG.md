@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A quiet bus no longer steps the clock through every millisecond: long waits in tests pass at once (TR-29).
+
 ### Features
 
 - `Driver` is a `BlockingCanTx` too, over `Node::try_send_marked`, for a blocking server (CBUS-13).

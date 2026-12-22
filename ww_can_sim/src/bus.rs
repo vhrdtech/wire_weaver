@@ -25,6 +25,12 @@ const SETTLE_YIELDS: usize = 8;
 /// Tokio's timers fire on whole milliseconds, so the clock stops at each one for them
 const TIMER_TICK: Duration = Duration::from_millis(1);
 
+/// From this many ticks without anything due on the bus on, the driver leaves the clock to tokio.
+const QUIET_TICKS_MIN: u32 = 4;
+
+/// The ticks before something is due that the driver steps through itself: tokio's timers end up to one tick late.
+const QUIET_END_TICKS: u32 = 2;
+
 /// What a bus is like.
 #[derive(Clone, Debug)]
 pub struct BusConfig {
@@ -123,6 +129,9 @@ impl Shared {
                 medium.process(due);
                 Next::Settle
             }
+            Some(due) if due - now > QUIET_TICKS_MIN * TIMER_TICK => {
+                Next::Quiet(self.made_at + due - QUIET_END_TICKS * TIMER_TICK)
+            }
             Some(due) => {
                 let into_tick = now.as_nanos() % TIMER_TICK.as_nanos();
                 let tick = TIMER_TICK - Duration::from_nanos(into_tick as u64);
@@ -142,6 +151,8 @@ enum Next {
     Settle,
     /// This much time
     Pass(Duration),
+    /// Nothing happens on the bus until then: tokio moves the clock, from one timer of the test to the next
+    Quiet(Instant),
     /// A node does something
     Change,
 }
@@ -192,6 +203,10 @@ async fn drive(shared: Weak<Shared>, wake: Arc<Notify>) {
         match next {
             Next::Settle => {}
             Next::Pass(time) => tokio::time::advance(time).await,
+            Next::Quiet(until) => tokio::select! {
+                () = tokio::time::sleep_until(until) => {}
+                () = wake.notified() => {}
+            },
             Next::Change => wake.notified().await,
         }
     }

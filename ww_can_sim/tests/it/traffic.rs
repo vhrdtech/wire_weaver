@@ -233,3 +233,22 @@ async fn a_bus_can_follow_another() {
 async fn a_running_clock_is_refused() {
     classic_bus();
 }
+
+/// The driver doesn't step through a quiet hour, and tokio's timers in it still end on time.
+#[tokio::test(start_paused = true)]
+async fn a_quiet_hour_passes_at_once_and_skips_no_timer() {
+    let bus = classic_bus();
+    let start = tokio::time::Instant::now();
+    let timers = async {
+        let mut ended = Vec::new();
+        for millis in [7, 1_000, 3_599_999] {
+            tokio::time::sleep_until(start + Duration::from_millis(millis)).await;
+            ended.push(start.elapsed().as_millis());
+        }
+        ended
+    };
+    let hour = Duration::from_secs(3600) + Duration::from_nanos(1);
+    let ((), ended) = tokio::join!(bus.sleep(hour), timers);
+    assert_eq!(bus.now(), hour);
+    assert_eq!(ended, [7, 1_000, 3_599_999]);
+}

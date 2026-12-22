@@ -5,9 +5,8 @@
 //! `wire_weaver::NoopRawMutex`: no exclusive load or store, no critical section, nothing masks interrupts but the
 //! panic handler. `just queue-guard`, part of `just test`.
 
-use crate::{Res, cargo};
+use crate::{Res, cargo, disassemble};
 use std::path::Path;
-use std::process::Command;
 
 const BIN: &str = "qemu-media-one";
 /// A core without compare-and-swap, where a lock takes a critical section, and one with it.
@@ -133,14 +132,8 @@ fn build_and_disassemble(qemu_dir: &Path, target: &str, profile: &str) -> Res<Ve
         return Err(format!("cargo build of {BIN} failed").into());
     }
     let elf = qemu_dir.join("target").join(target).join(profile).join(BIN);
-    let out = Command::new("llvm-objdump")
-        .args(["-d", "-C", "--no-show-raw-insn"])
-        .arg(&elf)
-        .output()?;
-    if !out.status.success() {
-        return Err("llvm-objdump failed".into());
-    }
-    Ok(functions(&String::from_utf8_lossy(&out.stdout)))
+    let text = disassemble(&elf, true)?;
+    Ok(functions(&text))
 }
 
 /// The functions of `llvm-objdump -d -C --no-show-raw-insn` output: a `<name>:` line, then `address: mnemonic

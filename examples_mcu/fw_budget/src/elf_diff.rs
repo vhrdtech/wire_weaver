@@ -9,11 +9,10 @@
 //! A literal that points into the image (a panic location in read-only data, another function) is compared as "a
 //! pointer", not by its value. A function the linker folded into its twin has no symbol of its own and is identical.
 
-use crate::{Res, flash_of_symbol};
+use crate::{Res, disassemble, flash_of_symbol};
 use object::{Object, ObjectSection};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
 
 /// One normalized instruction: the text, and the callee when it is a call.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,14 +61,7 @@ impl Disassembly {
             })
             .map(|s| (s.address(), s.address() + s.size()))
             .collect();
-        let text = Command::new("llvm-objdump")
-            .args(["-d", "-C", "--no-show-raw-insn"])
-            .arg(elf)
-            .output()?;
-        if !text.status.success() {
-            return Err("llvm-objdump failed".into());
-        }
-        let text = String::from_utf8_lossy(&text.stdout);
+        let text = disassemble(elf, true)?;
         let pool = |addr: u64| -> Option<u32> {
             let section = file
                 .sections()

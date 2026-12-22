@@ -722,6 +722,7 @@ expires = "2027-01-31"
 [[exceptions]]
 lint = "tier-clippy-set"
 crates = [
+    "connection_memory",
     "observe_batched",
     "shrink_wrap_c",
     "wire_weaver_client",

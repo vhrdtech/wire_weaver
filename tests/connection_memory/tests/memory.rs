@@ -1,13 +1,11 @@
 //! What connections hold in memory at a 16 MiB message limit (SRV-107): the server's side is one thread, the clients'
-//! another, and the allocator below counts what each of them holds.
+//! another, and the crate's allocator counts what each of them holds.
 
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 use std::future::Future;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::time::Duration;
 
+use connection_memory::{CLIENT, Counting, SERVER, Side, serve_here};
 use connection_memory_api::{STORE_FULL_GID, STORE_WIRE_VERSION, StoreErrorOwned};
 use tokio::sync::oneshot;
 use wire_weaver::DisconnectReason;
@@ -34,97 +32,6 @@ const SERVER_BYTES_MAX: usize = 96 * 1024;
 const CLIENT_BYTES_MAX: usize = 256 * 1024;
 /// How long a test waits before calling it a hang.
 const SOON: Duration = Duration::from_secs(20);
-
-/// Bytes one side holds now, and the most it held since the last [Side::watch].
-struct Side {
-    held: AtomicIsize,
-    peak: AtomicIsize,
-    /// Allocations of at least [LONG_LEN].
-    long: AtomicUsize,
-}
-
-/// An allocation of this many bytes was made for a long message, not for bookkeeping.
-const LONG_LEN: usize = 256 * 1024;
-
-static SERVER: Side = Side::new();
-static CLIENT: Side = Side::new();
-
-thread_local! {
-    /// This thread is the server's.
-    static IS_SERVER: Cell<bool> = const { Cell::new(false) };
-}
-
-impl Side {
-    const fn new() -> Self {
-        Side {
-            held: AtomicIsize::new(0),
-            peak: AtomicIsize::new(0),
-            long: AtomicUsize::new(0),
-        }
-    }
-
-    fn of_thread() -> &'static Side {
-        if IS_SERVER.try_with(Cell::get).unwrap_or(false) {
-            &SERVER
-        } else {
-            &CLIENT
-        }
-    }
-
-    fn add(&self, len: usize) {
-        let len_signed = len.cast_signed();
-        let held = self.held.fetch_add(len_signed, Ordering::Relaxed) + len_signed;
-        self.peak.fetch_max(held, Ordering::Relaxed);
-        if len >= LONG_LEN {
-            self.long.fetch_add(1, Ordering::Relaxed);
-        }
-    }
-
-    fn remove(&self, len: usize) {
-        self.held.fetch_sub(len.cast_signed(), Ordering::Relaxed);
-    }
-
-    fn held(&self) -> isize {
-        self.held.load(Ordering::Relaxed)
-    }
-
-    /// Forget the peak and the long allocations so far.
-    fn watch(&self) {
-        self.peak.store(self.held(), Ordering::Relaxed);
-        self.long.store(0, Ordering::Relaxed);
-    }
-}
-
-struct Counting;
-
-// SAFETY: every call goes to System as it came; the counts are bookkeeping only
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        Side::of_thread().add(layout.size());
-        // SAFETY: the caller's contract, passed on
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        Side::of_thread().add(layout.size());
-        // SAFETY: the caller's contract, passed on
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        Side::of_thread().remove(layout.size());
-        // SAFETY: the caller's contract, passed on
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        let side = Side::of_thread();
-        side.remove(layout.size());
-        side.add(new_size);
-        // SAFETY: the caller's contract, passed on
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-}
 
 #[global_allocator]
 static ALLOC: Counting = Counting;
@@ -381,7 +288,7 @@ impl Bench {
         let (shutdown, asked) = oneshot::channel::<()>();
         let (bound, addr) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
-            IS_SERVER.set(true);
+            serve_here();
             runtime().block_on(async move {
                 let incoming = TcpIncoming::bind("127.0.0.1:0").await.unwrap();
                 bound.send(incoming.local_addr().unwrap()).unwrap();
@@ -644,7 +551,7 @@ fn long_messages_reuse_their_buffers() {
         for _ in 0..ROUNDS {
             client.put(data.clone()).call().await.unwrap();
         }
-        let long = SERVER.long.load(Ordering::Relaxed);
+        let long = SERVER.long();
         println!(
             "{ROUNDS} requests of 1 MiB: {long} long allocations, {:?}",
             start.elapsed()

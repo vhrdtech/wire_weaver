@@ -343,10 +343,10 @@ changes. A node whose clock is not locked refuses to stage a switch, and a node 
 that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static
-memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,300 instructions.
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.2 KB of flash and 272 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,400 instructions.
 
-Discovery reads every message before the node does, so each step of the board costs about 800 instructions more.
+Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:
 
 ```console

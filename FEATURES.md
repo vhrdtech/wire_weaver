@@ -1718,7 +1718,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_chorus::discovery` without I/O (`NodeDiscovery` on CBUS-3's message reader, `Roster`, `IdAllocator`,
   `BitRateSwitch`), anonymous sources and the allocator address in `ww_link`, `ww_device`'s
   `Server::with_discovery`, and `wire_weaver_client::can::discovery::BusDiscovery`. Tested on `ww_can_sim` with
-  boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 4.4 KB of
+  boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 6.2 KB of
   flash to a node on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/transport/can.md#discovery`; who may
   re-address a node is CBUS-12.
 - ✅ **CBUS-15 The host follows a bit-rate switch of the whole bus** — `BusDiscovery::switch_bit_rate` waits for the

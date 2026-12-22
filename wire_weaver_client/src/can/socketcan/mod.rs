@@ -461,8 +461,9 @@ fn ioctl_ifreq(
     // SAFETY: `raw` is a socket this function just opened and nothing else owns.
     let socket = unsafe { OwnedFd::from_raw_fd(raw) };
     let mut ifreq = *ifreq;
+    // the request is an int on musl, an unsigned long on glibc
     // SAFETY: both requests read the name and write one member of the union of the `ifreq` passed.
-    let r = unsafe { libc::ioctl(socket.as_raw_fd(), request, &raw mut ifreq) };
+    let r = unsafe { libc::ioctl(socket.as_raw_fd(), request as libc::Ioctl, &raw mut ifreq) };
     if r < 0 {
         let e = io::Error::last_os_error();
         return Err(io::Error::new(

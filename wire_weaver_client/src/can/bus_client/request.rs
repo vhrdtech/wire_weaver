@@ -398,12 +398,18 @@ where
                 }
             }
         }
-        while (sent && answers.are_due()) || !running.is_empty() {
+        let mut first_late = None;
+        // the timer of tokio fires up to a millisecond after the deadline, so the time is checked as well
+        while ((sent && answers.are_due()) || !running.is_empty()) && Instant::now() < deadline {
             tokio::select! {
                 biased;
                 () = tokio::time::sleep_until(deadline) => break,
                 message = port.recv() => {
                     if let Some(message) = received(message)? {
+                        if Instant::now() >= deadline {
+                            first_late = Some(message);
+                            break;
+                        }
                         answers.take(&message);
                     }
                 }
@@ -422,7 +428,11 @@ where
             }
         }
         let (results, replies) = answers.finish(&sessions);
-        let follow = sent.then_some(Follow { port, replies });
+        let follow = sent.then_some(Follow {
+            first_late,
+            port,
+            replies,
+        });
         Ok(Collected::new(results, budget, follow))
     }
 }

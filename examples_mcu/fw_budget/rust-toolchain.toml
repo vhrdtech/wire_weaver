@@ -1,2 +1,4 @@
 [toolchain]
 channel = "1.100.0"
+# llvm-objdump for the guards and the ELF proof
+components = ["llvm-tools"]

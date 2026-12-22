@@ -14,10 +14,9 @@
 //! unseen here. A forbidden symbol fails the run (`just no-float-guard`, part of `just test` since STD-102 moved
 //! `ww_si` onto exact_units' integer kernel); `--guard-report` only reports.
 
-use crate::{Res, cargo, matching_symbols};
+use crate::{Res, cargo, disassemble, matching_symbols};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
 
 const BIN: &str = "qemu-no-f64-guard";
 /// The cores this guard checks: a Cortex-M0(+) with no FPU and a Cortex-M4F with a single-precision one (f64 stays
@@ -235,14 +234,7 @@ fn build_and_scan(qemu_dir: &Path, target: &str, profile: &str, config: &Config)
 /// Instructions in the disassembly of `elf` that do VFP arithmetic or conversion, those with a `.f32` or `.f64`
 /// in the mnemonic (`vadd.f32`, `vcvt.f32.s32`, `vsqrt.f64`); plain `vldr`, `vstr` and `vmov` only move words.
 fn vfp_instructions(elf: &Path) -> Res<usize> {
-    let out = Command::new("llvm-objdump")
-        .args(["-d", "--no-show-raw-insn"])
-        .arg(elf)
-        .output()?;
-    if !out.status.success() {
-        return Err("llvm-objdump failed".into());
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
+    let text = disassemble(elf, false)?;
     Ok(text
         .lines()
         .filter_map(|l| l.split_once(':').map(|(_, rest)| rest.trim_start()))

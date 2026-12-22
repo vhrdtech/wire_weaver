@@ -1,0 +1,68 @@
+The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
+
+Counts heartbeats, time syncs, syncs, writes without replies and published properties, each with the longest value
+its type can take. The bus API doesn't say how often they are sent, so give the rates: a sync or a staged property
+without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
+counted, nor listed: published properties without a rate, requests with replies, link sessions and repeated frames.
+An item is named by a role or a group and its path in the role's trait. Exits with 1 when no bit rate fits.
+
+Examples:
+
+  ww bus budget tests/chorus_bus_api
+  ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50
+  ww bus budget tests/chorus_bus_api --publish imu.tilt=100 --nodes imu=2 --bit-rate 500k,1M/5M --limit 50
+
+Usage: ww bus budget [OPTIONS] <PATH>
+
+Arguments:
+  <PATH>
+          Folder of the crate that defines the bus API
+
+Options:
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
+      --sync <POINT=HZ>
+          Syncs of a sync point a second: step=500
+
+      --write <ITEM=HZ>
+          Writes of a property a second: to one group (leg.torque=500) or to all groups of a role (joint.torque=500)
+
+      --timed <NAME>
+          A sync or a write, by its name in --sync or --write, that runs at a shared time: step. Its messages are longer
+
+      --publish <ITEM=HZ>
+          Times a second each node publishes a property: joint.angle=50
+
+      --nodes <ROLE=COUNT>
+          Nodes that serve a role: imu=2. By default the members of the role's groups
+
+      --nodes-total <COUNT>
+          Nodes on the bus, when some serve several roles. By default the nodes of all roles added up
+
+      --size <ITEM=BYTES>
+          The most bytes a value takes, for a type whose values differ in size: imu.log=32
+
+      --heartbeat <HZ>
+          Heartbeats of each node a second
+
+          [default: 1]
+
+      --time-sync <HZ>
+          Time syncs a second, 0 for a bus without a time master
+
+          [default: 4]
+
+      --bit-rate <RATE[/DATA_RATE]>
+          Bit rates to compare, a data bit rate after a slash for CAN FD: 500k,1M/5M. By default the common ones
+
+      --limit <PERCENT>
+          The worst-case load that still fits, in percent: the rest is for requests, replies and repeated frames
+
+          [default: 70]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

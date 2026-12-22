@@ -1,0 +1,37 @@
+Give a board a node id, by its unique id
+
+The board keeps the id, also after a restart, until it is given another one. An id that another board on the bus has
+is refused. A board without a node id yet, or one that is silent because another board has its id, takes one too.
+
+UNIQUE_ID is what `ww bus ls` shows. Its first digits are enough when only one board heard has them.
+
+Examples:
+
+  ww bus assign --can can0 1e0038 5
+  ww bus assign --can can0 1e0038000a5031544831352000000000 5
+
+Usage: ww bus assign [OPTIONS] <UNIQUE_ID> <NODE>
+
+Arguments:
+  <UNIQUE_ID>
+          The board's unique id: 32 hex digits, or the first 4 or more
+
+  <NODE>
+          Its new node id
+
+Options:
+      --listen-ms <MS>
+          How long to listen for the boards first: a silent board is heard every 2 seconds
+
+          [default: 2500]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

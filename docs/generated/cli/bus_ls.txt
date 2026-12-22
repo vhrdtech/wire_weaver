@@ -1,0 +1,41 @@
+The nodes on a CAN bus: state, uptime, groups, product, unique id, firmware and bus API version
+
+Listens for the nodes' heartbeats, then asks all of them for their node info in one request. Boards that are silent
+because another one has their node id are warned of; listen for 2.1 s or longer to hear all of them.
+
+Examples:
+
+  ww bus ls --can can0
+  ww bus ls --can ww_can@1M/5M --api tests/chorus_bus_api
+  ww bus ls --can can0 --listen-only
+
+Usage: ww bus ls [OPTIONS]
+
+Options:
+      --api <DIR>
+          Folder of the crate that defines the bus API, to show groups by name (leg[1]) instead of by number
+
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
+      --listen-ms <MS>
+          How long to listen for heartbeats: each node sends one a second
+
+          [default: 1500]
+
+      --listen-only
+          Send nothing: only what the heartbeats tell
+
+      --plain
+          One node per line, without table formatting
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --vid-pid,
+--usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

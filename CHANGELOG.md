@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
 - `im_promise` follows its default branch; programs naming it drop `branch = "next"`.
 - A node id set by a person is fixed: a second board on it stays silent (CBUS-17). See `ww_chorus`.
 - A bit-rate switch that a CAN node refuses strands no node (CBUS-16). See `ww_chorus`, `wire_weaver_client`.

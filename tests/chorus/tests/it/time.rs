@@ -61,6 +61,7 @@ impl Shared {
     }
 }
 
+// --8<-- [start:clock]
 impl BusClock for Shared {
     fn source(&self) -> Option<TimeSource> {
         self.line.get().map(|(source, _)| source)
@@ -78,6 +79,7 @@ impl BusClock for Shared {
         self.line.set(Some((TimeSource::Bus, steer)));
     }
 }
+// --8<-- [end:clock]
 
 /// What a test sees of a board.
 #[derive(Clone)]
@@ -239,7 +241,9 @@ async fn boards_without_a_session_act_and_switch_bit_rates_at_one_time() {
                 plug(&bus, 5, 13_000, Duration::from_nanos(250), true),
                 plug(&bus, 9, -2_000, Duration::from_nanos(500), true),
             ];
+            // --8<-- [start:host]
             let time = BusTime::start(&can).expect("it has timestamps");
+            // --8<-- [end:host]
             bus.sleep(Duration::from_secs(6)).await;
             assert!(time.is_master());
             for _ in 0..40 {

@@ -164,6 +164,7 @@ fn bus_link_id(id: u32, extended: bool, data: &[u8]) -> Result<CanId, Foreign> {
 mod tests {
     use shrink_wrap::prelude::*;
     use shrink_wrap::tail_bytes::TailBytes;
+    use ww_chorus::bulk::{BulkMessage, ChunkCount, ChunkIndex, Progress, RoundSeq, TransferSeq};
     use ww_chorus::discovery::BUS_NODE_GID;
     use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
     use ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
@@ -320,6 +321,23 @@ mod tests {
         let text = format!("{start}, the one before it was at 3.000004");
         assert_eq!(sync(3_000_004), [text]);
         assert_eq!(sync(0), [format!("{start}, no time yet")]);
+    }
+
+    #[test]
+    fn a_bulk_transfer_shows_how_far_a_node_is() {
+        let report = BulkMessage::Report {
+            transfer: TransferSeq::new(2),
+            round: RoundSeq::new(9),
+            progress: Progress::Receiving {
+                dropped: ChunkCount::new(UNib32(1)),
+                next: ChunkIndex::new(UNib32(40)),
+                window: ChunkCount::new(UNib32(128)),
+                have: TailBytes(&[0b110]),
+            },
+        };
+        let text = "node 48 -> node 5: bulk transfer 2, question 9: misses chunk 40, has 2 after it, \
+                    had no room for 1";
+        assert_eq!(Bench::new().send(&ChorusMessage::Bulk(report)), [text]);
     }
 
     #[test]

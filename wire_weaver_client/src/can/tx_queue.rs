@@ -13,8 +13,9 @@ use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
 use ww_link::CanForm;
 use ww_link::can::{CanTransmitter, PRIORITY_LEVELS, may_overtake};
+use ww_tap::Dir;
 
-use super::{CanFrame, CanInterface, Routes};
+use super::{CanFrame, CanInterface, Routes, Watch, record_frame};
 
 /// Messages waiting at once, of the urgent priorities and of the others each: a full queue of batched ones doesn't
 /// hold an urgent one back. More senders wait.
@@ -30,8 +31,7 @@ pub(super) struct TxMessage {
     pub(super) priority: Priority,
     /// Nothing to its destination passes it, and it passes nothing: it opens or closes a connection
     pub(super) keeps_order: bool,
-    /// Of its first frame, see [CanInterface::send_marked]
-    pub(super) mark: Option<u8>,
+    pub(super) watch: Watch,
     pub(super) frames: Vec<(CanHeadBits, CanFrame)>,
 }
 
@@ -200,8 +200,7 @@ impl TxQueueReader {
     }
 
     fn next_passing(&self, priority: Priority, place: Place) -> Option<TxMessage> {
-        self.0
-            .take(|waiting| waiting.take_passing(priority, place))
+        self.0.take(|waiting| waiting.take_passing(priority, place))
     }
 }
 
@@ -246,21 +245,21 @@ impl<I: CanInterface, F: CanForm> Out<I, F> {
         let TxMessage {
             destination,
             priority,
-            mut mark,
+            mut watch,
             frames,
             ..
         } = message;
         let mut frames = frames.into_iter();
         while let Some(frame) = frames.next() {
-            self.send_frame(destination, priority, frame, mark.take())
+            self.send_frame(destination, priority, frame, &mut watch)
                 .await?;
             if frames.as_slice().is_empty() {
                 break;
             }
             if let Some(urgent) = queue.next_passing(priority, place) {
-                let mut mark = urgent.mark;
+                let mut watch = urgent.watch;
                 for frame in urgent.frames {
-                    self.send_frame(urgent.destination, urgent.priority, frame, mark.take())
+                    self.send_frame(urgent.destination, urgent.priority, frame, &mut watch)
                         .await?;
                 }
             }
@@ -273,13 +272,16 @@ impl<I: CanInterface, F: CanForm> Out<I, F> {
         destination: u8,
         priority: Priority,
         (head, mut frame): (CanHeadBits, CanFrame),
-        mark: Option<u8>,
+        watch: &mut Watch,
     ) -> std::io::Result<()> {
         // the count is taken as the frame leaves, so counts follow the order on the bus
         let id = self.transmitter.next_id(destination, head, priority);
         frame.id = id.to_raw();
         trace!("tx CAN {:08X}#{:02x?}", frame.id, frame.data());
-        match mark {
+        if let Some(tap) = &mut watch.tap {
+            record_frame(tap, Dir::Tx, &frame);
+        }
+        match watch.mark.take() {
             Some(mark) => self.interface.send_marked(&frame, mark).await,
             None => self.interface.send(&frame).await,
         }
@@ -296,7 +298,7 @@ mod tests {
             destination,
             priority: Priority::saturating(level),
             keeps_order: false,
-            mark: None,
+            watch: Watch::default(),
             frames: vec![(CanHeadBits::default(), frame); frames],
         }
     }

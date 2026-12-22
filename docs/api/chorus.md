@@ -40,6 +40,10 @@ A bus API crate declares what the nodes of one bus share. Its root is a `#[choru
 * The sync points come from `sync!`. `sync!(step: joint.torque, joint.limits.max)` names the role properties that the
   sync point's `Sync` message applies together on every node. Each one is a [`#[staged]`](../advanced/staged.md) property: its
   writes wait on the node, and a `Sync` is a commit of them.
+* A role that has to publish all the time says so with `liveliness!`. `liveliness!(imu, within = 100 ms)` means that
+  every node with the `imu` role publishes one of its items every 100 ms or more often. The period is a whole number of
+  `us`, `ms`, or `s`. The host [flags a node that does not](#nodes-that-stop-publishing). Leave room for a late or lost
+  message: declare two to three times the period at which the nodes really publish.
 
 The roles are ordinary traits:
 
@@ -47,8 +51,9 @@ The roles are ordinary traits:
 --8<-- "tests/chorus_bus_api/src/lib.rs:roles"
 ```
 
-The root's wire version lives in its crate's `Cargo.toml`, as for any API root. The groups and sync points go into
-the API model (`ApiBundle::bus`). The evolution checker keeps them [append-only](../evolution/rules_api.md#a-bus-api).
+The root's wire version lives in its crate's `Cargo.toml`, as for any API root. The groups, sync points,
+and periods go into the API model (`ApiBundle::bus`). The evolution checker keeps the groups and sync points
+[append-only](../evolution/rules_api.md#a-bus-api).
 
 ## Messages
 
@@ -67,6 +72,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Value`       | node      | a reply: the request ran, with the value it returned                       |
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
+| `Bulk`        | anyone    | a part of a [bulk transfer](bulk.md), or a node's report about one         |
 | `TimeSync`    | the time master | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
@@ -296,6 +302,24 @@ You do not have to choose a deadline. The client computes one from the bit rate 
 and of the replies, the number of nodes, and the time that a handler may take. `budget()` returns it with its parts, so
 you can print it. `deadline(..)` on the request replaces it.
 
+### Nodes that stop publishing
+
+A node whose application hangs may still send its heartbeats, so it looks healthy in the roster. The generated client
+makes discovery watch the roles that have a `liveliness!` in the bus API. When an online node does not publish such a
+role within its period, discovery sends `DiscoveryEvent::PublishMissed` once, with the node, the role, and the time of
+its last publication (`since`). When the node publishes the role again, `DiscoveryEvent::PublishResumed` tells for how
+long it did not. `BusDiscovery::missed_publications` lists the nodes that are flagged now.
+
+* Discovery watches a node for a role as soon as the node says that it is in one of the role's groups. It watches a node
+  outside these groups from the first item that it publishes. A discovery that only listens does not read the groups,
+  so it starts with the first item for every node.
+* A node that goes offline is no longer flagged. `DiscoveryEvent::Offline` tells about it instead. After a node joins or
+  restarts, it has a whole period to publish.
+* When the host itself falls behind or misses messages, every node gets a new period, so the host does not blame the
+  nodes for its own delay.
+
+A program without the generated client gives the roles to `BusDiscovery::watch_liveliness` itself.
+
 ### Nodes without Chorus
 
 A node that has no Chorus code can take part when you give the client a connection to it, with
@@ -346,5 +370,6 @@ message with its nodes, role, item and values. The `ww_chorus_decode` crate does
 
 ## What comes next
 
+* [Bulk transfer](bulk.md) sends the same bytes, such as a firmware image, to many nodes at once.
 * [Traits](traits.md) shows the `ww_impl!` items that roles are.
 * [Rules for an API](../evolution/rules_api.md#a-bus-api) lists what a bus API may change.

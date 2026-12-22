@@ -44,6 +44,7 @@ fn node_info_reads_back() {
         bus_wire: ww_api::ww_version::WireVersion::new(1, 2),
         firmware: ww_api::ww_version::Version::new(1, 4, 0),
         groups: RefVec::Slice { slice: &groups },
+        serial: Some("1E0038000A50315448313520"),
     };
     let mut buf = [0u8; 128];
     let bytes = info.to_ww_bytes(&mut buf).unwrap().to_vec();
@@ -51,4 +52,25 @@ fn node_info_reads_back() {
     let owned = NodeInfoOwned::from_ww_bytes_owned(&bytes).unwrap();
     assert_eq!(owned.unique_id, info.unique_id);
     assert_eq!(owned.groups, groups.to_vec());
+    assert_eq!(owned.serial_text(), "1E0038000A50315448313520");
+}
+
+/// A node without a serial number, or with an empty one, shows its unique id.
+#[test]
+fn a_node_without_a_serial_shows_its_unique_id() {
+    for serial in [None, Some("")] {
+        let info = NodeInfo {
+            unique_id: UniqueId([0xa5; 16]),
+            api_hash: ww_api::ww_version::ApiHash::new(&[1, 2]),
+            bus_wire: ww_api::ww_version::WireVersion::new(1, 0),
+            firmware: ww_api::ww_version::Version::new(1, 4, 0),
+            groups: RefVec::Slice { slice: &[] },
+            serial,
+        };
+        let mut buf = [0u8; 64];
+        let bytes = info.to_ww_bytes(&mut buf).unwrap();
+        let owned = NodeInfoOwned::from_ww_bytes_owned(bytes).unwrap();
+        assert_eq!(owned.serial.as_deref(), serial);
+        assert_eq!(owned.serial_text(), "a5".repeat(16));
+    }
 }

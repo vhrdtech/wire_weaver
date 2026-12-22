@@ -187,6 +187,8 @@ bus often run different firmware, so the checker holds both lists to what every 
   take a `WriteEach` slice or a group request meant for another role.
 * A sync point's staged items never change. Nodes of the two versions would apply a write at different times.
 * Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.
+* The period of a role (`liveliness!`) may be added, changed, or removed. It is not on the wire: only hosts act on it.
+  The checker lists each change among the compatible ones, because a shorter period flags nodes with older firmware.
 
 The roles are the root's `ww_impl!` items, so the rules for resources and
 [ww_global ids](../nomicon/addressing_global_compact.md) apply to them as to any other item.

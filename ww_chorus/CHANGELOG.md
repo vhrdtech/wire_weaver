@@ -4,20 +4,28 @@
 
 ### Breaking
 
+- `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
+- `NodeTime` and `TimeMaster` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
+- A better clock takes over after `time::HOLD`, 5 s, was at once; a tie goes to the lowest unique-id hash (STD-51).
 - `NodeDiscovery::new` and `Event::NodeId` take a `KeptId`: a node stores who gave its id too (CBUS-17).
 - `NodeConfig` gains `id_policy`; `request::set_node_id` takes an `IdOrigin` (CBUS-17).
 - `BitRateSwitch` runs a whole switch, `SwitchOutcome` replaces `SwitchStatus`; `NodeDiscovery::due` and `sleep` take the node's clock (CBUS-16).
 - `Event::TryBitRate` and `ReturnBitRate` replace `SwitchBitRate`: firmware stores only `SetBitRate`'s bit rates (CBUS-16).
+- `ChorusMessage` gains `Bulk`: an exhaustive `match` needs an arm for it (CBUS-7).
 - `ChorusMessage::At` has its time `t` as a `UnixMicros<u64>`, was a `ww_si::Second`: other bytes (EVO-106).
 
 ### Fixes
 
+- The slot size of a fixed type with padding inside is exact, by the new shrink_wrap (P2401#22dec-2059).
 - `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
 - `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
 - `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).
 
 ### Features
 
+- `bulk`: the messages of a transfer to many nodes, and `BulkReceiver`, a node's part, sans-IO (CBUS-7).
+- The boards choose the bus's time master: `Mastership`, takeover within `TAKEOVER`, no flapping (STD-51).
+- `time::SlewClock`: a `BusClock` that slews to a new master's time without a jump (STD-51).
 - `time::NodeTime`: a node follows the bus's time master, or is it; `TimeMaster` alone for a host, `BusClock` for the firmware's clock (CBUS-5).
 - `ChorusMessage::TimeSync`, kind 11: the shared time from the bus's time master (CBUS-5).
 - A fixed node id never moves: `Event::IdConflict`, `NodeDiscovery::conflict`, `RosterEvent::Silent` and `Roster::silent` show two boards on one (CBUS-17).

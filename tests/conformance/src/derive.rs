@@ -199,6 +199,24 @@ fn resource(index: u32) -> ww_client_server::ResourceIndex {
     ww_client_server::ResourceIndex::new(UNib32(index))
 }
 
+fn chorus_node_info(serial: Option<&str>) -> chorus::ww_chorus_api::NodeInfoOwned {
+    use chorus::ww_chorus_api::{GroupId, Membership, NodeInfoOwned, Rank, UniqueId};
+    use wire_weaver::ww_version::{ApiHashOwned, VersionOwned, WireVersion};
+    NodeInfoOwned {
+        unique_id: UniqueId([0x5a; 16]),
+        api_hash: ApiHashOwned {
+            hash: vec![0x12, 0x34],
+        },
+        bus_wire: WireVersion::new(1, 0),
+        firmware: VersionOwned::new(1, 2, 3),
+        groups: vec![Membership {
+            group: GroupId(1),
+            rank: Rank::new(2),
+        }],
+        serial: serial.map(str::to_owned),
+    }
+}
+
 fn chorus_item(trait_gid: u32, item: u32) -> chorus::ChorusTargetOwned {
     chorus::ChorusTargetOwned::Item {
         trait_gid: wire_weaver::ww_version::GlobalTypeId::new(trait_gid),
@@ -1010,6 +1028,64 @@ pub fn table() -> Vec<Typed> {
                 prev: ww_si::origins::UnixMicros::from_raw(U52::new(0).unwrap()),
             })
         }),
+        case_debug("chorus.bulk.announce", || {
+            use chorus::bulk::{BulkMessageOwned, Crc32, OfferOwned, RoundSeq, TransferSeq};
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Announce {
+                transfer: TransferSeq::new(3),
+                round: RoundSeq::new(1),
+                offer: OfferOwned {
+                    chunk_size: ww_si::Fixed::new(128),
+                    size: ww_si::Fixed::new(100_000),
+                    crc: Crc32(0xcbf4_3926),
+                    trait_gid: wire_weaver::ww_version::GlobalTypeId::new(500),
+                    about: TailBytesOwned(vec![1, 2]),
+                },
+            })
+        }),
+        case_debug("chorus.bulk.chunk", || {
+            use chorus::bulk::{BulkMessageOwned, ChunkIndex, TransferSeq};
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Chunk {
+                transfer: TransferSeq::new(3),
+                index: ChunkIndex::new(UNib32(100)),
+                data: TailBytesOwned(vec![0xde, 0xad, 0xbe, 0xef]),
+            })
+        }),
+        case_debug("chorus.bulk.query", || {
+            use chorus::bulk::{BulkMessageOwned, RoundSeq, TransferSeq};
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Query {
+                transfer: TransferSeq::new(3),
+                round: RoundSeq::new(2),
+            })
+        }),
+        case_debug("chorus.bulk.report.receiving", || {
+            use chorus::bulk::{
+                BulkMessageOwned, ChunkCount, ChunkIndex, ProgressOwned, RoundSeq, TransferSeq,
+            };
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Report {
+                transfer: TransferSeq::new(3),
+                round: RoundSeq::new(2),
+                progress: ProgressOwned::Receiving {
+                    dropped: ChunkCount::new(UNib32(1)),
+                    next: ChunkIndex::new(UNib32(100)),
+                    window: ChunkCount::new(UNib32(128)),
+                    have: TailBytesOwned(vec![0x06]),
+                },
+            })
+        }),
+        case_debug("chorus.bulk.report.failed", || {
+            use chorus::bulk::{BulkError, BulkMessageOwned, ProgressOwned, RoundSeq, TransferSeq};
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Report {
+                transfer: TransferSeq::new(3),
+                round: RoundSeq::new(2),
+                progress: ProgressOwned::Failed(BulkError::Checksum),
+            })
+        }),
+        case_debug("chorus.bulk.abort", || {
+            use chorus::bulk::{BulkMessageOwned, TransferSeq};
+            chorus::ChorusMessageOwned::Bulk(BulkMessageOwned::Abort {
+                transfer: TransferSeq::new(3),
+            })
+        }),
         case_debug("chorus.args.set_node_id", || chorus::ww_chorus_api::args::SetNodeIdArgs {
             unique_id: chorus::ww_chorus_api::UniqueId([0x5a; 16]),
             node: chorus::ww_chorus_api::NodeId(UNib32(12)),
@@ -1024,6 +1100,10 @@ pub fn table() -> Vec<Typed> {
         case_debug("chorus.args.switch_step", || chorus::ww_chorus_api::args::SwitchStepArgs {
             t: ww_si::origins::UnixMicros::from_raw(1_000_000),
             step: chorus::ww_chorus_api::SwitchStep::Keep,
+        }),
+        case_debug("chorus.node_info", || chorus_node_info(None)),
+        case_debug("chorus.node_info.serial", || {
+            chorus_node_info(Some("1E0038000A50315448313520"))
         }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(

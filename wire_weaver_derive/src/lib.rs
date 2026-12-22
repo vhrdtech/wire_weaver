@@ -170,8 +170,10 @@ pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///   a request to a group names no trait. `group!(spine: Joint, members = 2)` is a single group. 30 groups at most.
 /// * `sync!(step: joint.torque, joint.limits.max)`: a sync point and the properties of roles whose writes wait for
 ///   it; `sync!(tick)` stages nothing.
+/// * `liveliness!(joint, within = 20 ms)`: the nodes of the role `joint` publish one of its items at least that
+///   often (`us`, `ms` or `s`), and a host flags a node that doesn't (CBUS-10). Once per role.
 ///
-/// Groups and sync points take no resource ids. They are numbered by their order, so new ones are appended.
+/// None of them takes a resource id. Groups and sync points are numbered by their order, so new ones are appended.
 #[proc_macro_attribute]
 pub fn chorus_bus(attr: TokenStream, item: TokenStream) -> TokenStream {
     ww_trait::ww_api_root(attr.into(), item.into()).into()

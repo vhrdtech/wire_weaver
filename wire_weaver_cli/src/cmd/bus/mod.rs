@@ -131,7 +131,7 @@ mod tests {
                 &["decode", "bus.log", "--api", "DIR", "--name", "Robot"],
                 true,
             ),
-            (&["watch"], false),
+            (&["watch", "--api", "DIR", "--name", "Robot"], true),
             (&["assign", "1e0038", "5"], false),
             (&["budget", "DIR"], false),
         ];

@@ -1,9 +1,17 @@
 //! The bus's time without a medium: nodes with crystals of their own on a bus that loses, delays and repeats syncs.
 
+use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::Source;
-use ww_chorus::time::{BusClock, NodeTime, PERIOD, Steer, TimeMaster, TimeSource};
+use ww_chorus::time::{
+    BusClock, Candidate, HOLD, Mastership, NodeTime, PERIOD, SlewClock, Steer, TAKEOVER,
+    TimeMaster, TimeSource,
+};
 use ww_chorus::wire_weaver::prelude::*;
-use ww_chorus::ww_chorus_api::{NodeId, TimeQuality};
+use ww_chorus::wire_weaver::shrink_wrap::un::{U4, U23, U52};
+use ww_chorus::ww_chorus_api::{
+    ApiHashBits, Health, Heartbeat, Mode, NodeId, TimeQuality, TimeSync, TimeSyncSeq, UidHash,
+    Uptime,
+};
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Millis, Nanos, Ppb};
 
@@ -16,31 +24,20 @@ const STEP: u64 = 1_000_000;
 /// A frame of 8 bytes at 1 Mbit/s.
 const FRAME: u64 = 130_000;
 
-/// A shared clock that takes each point at once.
-struct Shared {
-    source: Option<TimeSource>,
-    line: Option<Steer>,
-}
+/// A board's shared clock.
+struct Shared(SlewClock);
 
 impl BusClock for Shared {
     fn source(&self) -> Option<TimeSource> {
-        self.source
+        self.0.source()
     }
 
     fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        let line = self.line?;
-        let passed = local.raw() as i64 - line.local.raw() as i64;
-        let ahead = passed as f64 * (1.0 + f64::from(line.rate.get()) * 1e-9);
-        Some(UnixMicros::from_raw(
-            (line.shared.raw() as i64 + ahead.round() as i64) as u64,
-        ))
+        self.0.shared_at(local)
     }
 
     fn steer(&mut self, steer: Steer) {
-        if self.source != Some(TimeSource::Line) {
-            self.source = Some(TimeSource::Bus);
-            self.line = Some(steer);
-        }
+        self.0.steer_from(TimeSource::Bus, steer);
     }
 }
 
@@ -56,6 +53,8 @@ struct Board {
     delay: u64,
     on: bool,
     steers: u32,
+    /// The hash of its unique id, which it tells in a heartbeat a second. `None` for a board without heartbeats
+    uid: Option<u16>,
 }
 
 impl Board {
@@ -63,30 +62,48 @@ impl Board {
         Board {
             id,
             time: NodeTime::new(PERIOD),
-            clock: Shared {
-                source: None,
-                line: None,
-            },
+            clock: Shared(SlewClock::new()),
             ppm,
             boot: u64::from(id) * 7_777_777,
             delay: 0,
             on: true,
             steers: 0,
+            uid: None,
+        }
+    }
+
+    fn with_uid(mut self, uid: u16) -> Self {
+        self.uid = Some(uid);
+        self
+    }
+
+    fn with_mastership(mut self, mastership: Mastership) -> Self {
+        self.time.set_mastership(mastership);
+        self
+    }
+
+    fn candidate(&self) -> Candidate {
+        Candidate {
+            node: node(self.id),
+            uid_hash: self.uid.map(UidHash),
         }
     }
 
     /// Its clock has UTC, `off` µs wrong, from `source`.
     fn with_time(mut self, source: TimeSource, off: i64) -> Self {
-        self.clock = Shared {
-            source: Some(source),
-            line: Some(Steer {
-                local: self.local(0),
-                shared: UnixMicros::from_raw(EPOCH.wrapping_add_signed(off)),
-                rate: Ppb::new((-self.ppm * 1000.0) as i32),
-                error: Micros::new(1),
-            }),
-        };
+        self.set_time(source, off);
         self
+    }
+
+    fn set_time(&mut self, source: TimeSource, off: i64) {
+        self.clock = Shared(SlewClock::new());
+        let steer = Steer {
+            local: self.local(0),
+            shared: UnixMicros::from_raw(EPOCH.wrapping_add_signed(off)),
+            rate: Ppb::new((-self.ppm * 1000.0) as i32),
+            error: Micros::new(1),
+        };
+        assert!(self.clock.0.steer_from(source, steer));
     }
 
     /// Its µs clock at `t` ns of the simulation.
@@ -97,8 +114,13 @@ impl Board {
 
     /// Shared time it shows at `t` minus UTC, in µs.
     fn off(&self, t: u64) -> i64 {
-        let shown = self.clock.shared_at(self.local(t)).expect("has the time");
-        shown.raw() as i64 - (EPOCH + t / 1000) as i64
+        self.shown_off(t).expect("has the time")
+    }
+
+    /// [Self::off], `None` without the time.
+    fn shown_off(&self, t: u64) -> Option<i64> {
+        let shown = self.clock.shared_at(self.local(t))?;
+        Some(shown.raw() as i64 - (EPOCH + t / 1000) as i64)
     }
 }
 
@@ -110,6 +132,10 @@ struct Bus {
     t: u64,
     syncs: u32,
     fault: Fault,
+    /// The boards on one part of a split bus, by id; the others are on the other part
+    split: Option<Vec<u8>>,
+    /// Checks at each step that no board's shared time jumped
+    no_jumps: bool,
 }
 
 impl Bus {
@@ -119,16 +145,66 @@ impl Bus {
             t: 0,
             syncs: 0,
             fault: |_| Some(0),
+            split: None,
+            no_jumps: false,
         }
+    }
+
+    /// Whether a frame of board `a` reaches board `b`.
+    fn joined(&self, a: u8, b: u8) -> bool {
+        let split = self.split.as_ref();
+        split.is_none_or(|part| part.contains(&a) == part.contains(&b))
     }
 
     fn run(&mut self, seconds: f64) {
         let end = self.t + (seconds * 1e9) as u64;
         while self.t < end {
+            let t = self.t;
+            let before: Vec<_> = self.boards.iter().map(|board| board.shown_off(t)).collect();
             self.t += STEP;
             for i in 0..self.boards.len() {
+                self.heartbeat(i);
                 self.poll(i);
             }
+            for (board, before) in self.boards.iter().zip(before) {
+                if self.no_jumps
+                    && let (Some(before), Some(now)) = (before, board.shown_off(self.t))
+                {
+                    // 5 µs of slew, and the steps of the clocks
+                    let moved = now - before;
+                    assert!(moved.abs() <= 8, "board {} by {moved} µs", board.id);
+                }
+            }
+        }
+    }
+
+    /// The heartbeat of board `i`, once a second for each at a time of its own.
+    fn heartbeat(&mut self, i: usize) {
+        let board = &self.boards[i];
+        let due = self.t / STEP % 1000 == u64::from(board.id) * 97 % 1000;
+        let Some(uid) = board.uid.filter(|_| due && board.on) else {
+            return;
+        };
+        let message = ChorusMessage::Heartbeat(Heartbeat {
+            fixed: false,
+            uptime: Uptime::new(U23::new(1).unwrap()),
+            health: Health::Nominal,
+            mode: Mode::Operational,
+            uid_hash: UidHash(uid),
+            api_hash: ApiHashBits(0),
+        });
+        let mut buf = [0; 8];
+        let bytes = message.to_ww_bytes(&mut buf).unwrap();
+        let id = board.id;
+        for j in 0..self.boards.len() {
+            if j == i || !self.boards[j].on || !self.joined(id, self.boards[j].id) {
+                continue;
+            }
+            let other = &mut self.boards[j];
+            let now = other.local(self.t);
+            let from = Source::Node(node(id));
+            let time = &mut other.time;
+            assert!(!time.receive(now, from, None, bytes, &mut other.clock));
         }
     }
 
@@ -138,7 +214,7 @@ impl Bus {
         if !board.on {
             return;
         }
-        let own = Some(node(board.id));
+        let own = Some(board.candidate());
         let mut buf = [0; 8];
         let Some(sync) = board
             .time
@@ -149,26 +225,28 @@ impl Bus {
         let (mark, bytes) = (sync.mark, sync.bytes.to_vec());
         // it waits for the bus, for another time each
         let start = self.t + 20_000 + u64::from(self.syncs * 37 % 11) * 13_370;
-        let from = Source::Node(node(board.id));
+        let id = board.id;
+        let from = Source::Node(node(id));
         let started = board.local(start);
         board.time.started(mark, started, &board.clock);
         self.syncs += 1;
         let Some(error) = (self.fault)(self.syncs) else {
             return;
         };
-        for (j, other) in self.boards.iter_mut().enumerate() {
-            if j == i || !other.on {
+        for j in 0..self.boards.len() {
+            if j == i || !self.boards[j].on || !self.joined(id, self.boards[j].id) {
                 continue;
             }
+            let other = &mut self.boards[j];
             let stamp = other.local((start + other.delay).wrapping_add_signed(error));
             let now = other.local(start + other.delay + FRAME);
-            let before = other.clock.line;
+            let before = other.clock.0;
             assert!(
                 other
                     .time
                     .receive(now, from, Some(stamp), &bytes, &mut other.clock)
             );
-            other.steers += u32::from(other.clock.line != before);
+            other.steers += u32::from(other.clock.0 != before);
         }
     }
 
@@ -190,6 +268,14 @@ fn node(id: u8) -> NodeId {
     NodeId(UNib32(u32::from(id)))
 }
 
+/// A board without heartbeats.
+fn candidate(id: u8) -> Candidate {
+    Candidate {
+        node: node(id),
+        uid_hash: None,
+    }
+}
+
 #[test]
 fn drifting_nodes_agree_within_two_microseconds() {
     let mut bus = Bus::new(vec![
@@ -197,7 +283,7 @@ fn drifting_nodes_agree_within_two_microseconds() {
         Board::new(2, -40.0),
         Board::new(9, 100.0),
     ]);
-    // the master starts after 3.02 s of silence, a node has a line 1 s later
+    // the master starts after 3.12 s of silence, a node has a line 1 s later
     bus.run(3.0);
     assert!(bus.masters().is_empty());
     bus.run(2.2);
@@ -279,9 +365,12 @@ fn a_follower_carries_the_time_on_and_gives_it_back() {
     assert!(bus.worst() <= 25, "{} µs", bus.worst());
     let apart = bus.boards[1].off(bus.t) - bus.boards[2].off(bus.t);
     assert!(apart.abs() <= 2, "{apart} µs");
-    // the host is back: its clock is better, it needs no silence
-    bus.boards[0].on = true;
-    bus.run(1.5);
+    // the host starts again: its clock is better, it needs no silence but takes over only after a while
+    bus.no_jumps = true;
+    bus.boards[0] = Board::new(1, 0.0).with_time(TimeSource::Host, 0);
+    bus.run(4.5);
+    assert_eq!(bus.masters(), [2]);
+    bus.run(1.0);
     assert_eq!(bus.masters(), [1]);
     bus.run(5.0);
     assert!(bus.worst() <= 3, "{} µs", bus.worst());
@@ -295,19 +384,15 @@ fn a_stepped_master_is_followed_after_three_syncs() {
     ]);
     bus.run(10.0);
     bus.boards[0] = Board::new(1, 0.0).with_time(TimeSource::Host, 0);
-    if let Some(line) = &mut bus.boards[0].clock.line {
-        line.shared = UnixMicros::from_raw(EPOCH + 1_000_000);
-    }
-    // the same master restarted: it listens first, and starts as the bus is silent
-    bus.run(5.5);
+    bus.boards[0].set_time(TimeSource::Host, 1_000_000);
+    // the same master restarted: it listens first, the other takes over, and gives the bus back
+    bus.run(11.0);
     assert_eq!(bus.masters(), [1]);
     let off = bus.boards[1].off(bus.t);
     assert!((999_997..=1_000_003).contains(&off), "{off} µs");
     // it steps while it sends
-    if let Some(line) = &mut bus.boards[0].clock.line {
-        line.shared = UnixMicros::from_raw(EPOCH);
-    }
-    bus.run(1.5);
+    bus.boards[0].set_time(TimeSource::Host, 0);
+    bus.run(2.0);
     assert_eq!(bus.masters(), [1]);
     assert!(bus.worst() <= 3, "{} µs", bus.worst());
 }
@@ -328,6 +413,8 @@ fn a_better_clock_takes_over_and_an_equal_one_waits() {
     assert_eq!(bus.masters(), [2]);
     // a sync line locks
     bus.boards[2] = Board::new(7, 5.0).with_time(TimeSource::Line, 0);
+    bus.run(4.5);
+    assert_eq!(bus.masters(), [2]);
     bus.run(1.5);
     assert_eq!(bus.masters(), [7]);
     assert_eq!(bus.boards[0].time.follows(), Some(node(7)));
@@ -344,16 +431,22 @@ fn without_the_time_or_an_id_nobody_sends() {
     let host = Some(TimeQuality::HOST);
     assert_eq!(master.poll(at(0), None, host), None);
     assert_eq!(master.poll(at(10), None, host), None);
-    assert_eq!(master.poll_at(at(10), None), at(11));
+    assert_eq!(master.poll_at(at(10)), at(11));
     // its id comes: the bus was silent for long
-    let first = master.poll(at(10), Some(node(5)), host).expect("master");
+    let first = master
+        .poll(at(10), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(first.prev.raw().value(), 0);
     // one sync late: its time isn't that of the sync before the next
     master.started(first.seq.get().value() + 1, UnixMicros::from_raw(EPOCH));
-    let next = master.poll(at(11), Some(node(5)), host).expect("master");
+    let next = master
+        .poll(at(11), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(next.prev.raw().value(), 0);
     master.started(next.seq.get().value(), UnixMicros::from_raw(EPOCH));
-    let next = master.poll(at(12), Some(node(5)), host).expect("master");
+    let next = master
+        .poll(at(12), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(next.prev.raw().value(), EPOCH);
     // its id goes, and it is silent
     assert_eq!(master.poll(at(13), None, host), None);
@@ -370,11 +463,220 @@ fn a_period_is_ten_to_one_a_second() {
         (9999, 1_000_000),
     ] {
         let mut master = TimeMaster::new(Millis::new(period));
-        let own = Some(node(1));
+        let own = Some(candidate(1));
         master.poll(DeviceMicros::from_raw(0), own, quality);
-        let start = DeviceMicros::from_raw(3_020_000);
+        let start = DeviceMicros::from_raw(3_121_000);
         let first = master.poll(start, own, quality).expect("master");
         master.started(first.seq.get().value(), UnixMicros::from_raw(EPOCH));
-        assert_eq!(master.poll_at(start, own).raw(), start.raw() + us);
+        assert_eq!(master.poll_at(start).raw(), start.raw() + us);
+    }
+}
+
+#[test]
+fn the_lowest_unique_id_takes_over_in_time_when_the_master_leaves() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0.0)
+            .with_time(TimeSource::Host, 0)
+            .with_uid(0x4000),
+        Board::new(2, 50.0).with_uid(0xffff),
+        Board::new(3, -50.0).with_uid(0x0001),
+        Board::new(4, 20.0).with_uid(0x8000),
+    ]);
+    bus.run(20.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.no_jumps = true;
+    bus.boards[0].on = false;
+    let left = bus.t;
+    while bus.masters().is_empty() {
+        bus.run(0.001);
+    }
+    let silent = (bus.t - left) / 1000;
+    assert!(silent <= u64::from(TAKEOVER.get()), "{silent} µs");
+    assert_eq!(bus.masters(), [3]);
+    bus.run(30.0);
+    assert_eq!(bus.masters(), [3]);
+    let offs: Vec<_> = bus.boards[1..].iter().map(|b| b.off(bus.t)).collect();
+    let apart = offs.iter().max().unwrap() - offs.iter().min().unwrap();
+    assert!(apart <= 3, "{offs:?} µs");
+}
+
+#[test]
+fn no_standby_waits_longer_than_stated() {
+    let wait = |uid_hash, id: u8| {
+        let mut master = TimeMaster::new(PERIOD);
+        let own = Some(Candidate {
+            node: node(id),
+            uid_hash,
+        });
+        let quality = Some(TimeQuality::WORST);
+        let mut now = DeviceMicros::from_raw(0);
+        while master.poll(now, own, quality).is_none() {
+            now = master.poll_at(now);
+        }
+        now.raw()
+    };
+    let longest = u64::from(TAKEOVER.get());
+    assert_eq!(wait(Some(UidHash(0xffff)), 1), longest);
+    assert_eq!(wait(None, 63), longest);
+    assert!(wait(Some(UidHash(1)), 63) < wait(None, 1));
+}
+
+#[test]
+fn two_masters_of_a_joined_bus_become_one_without_a_jump() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 10.0)
+            .with_time(TimeSource::Host, 0)
+            .with_uid(0x9000),
+        Board::new(2, -10.0)
+            .with_time(TimeSource::Host, 300)
+            .with_uid(0x1000),
+        Board::new(3, 40.0).with_uid(0x0001),
+        Board::new(4, -40.0),
+    ]);
+    bus.split = Some(vec![1, 3]);
+    bus.run(12.0);
+    assert_eq!(bus.masters(), [1, 2]);
+    assert_eq!(bus.boards[2].time.follows(), Some(node(1)));
+    assert_eq!(bus.boards[3].time.follows(), Some(node(2)));
+    assert!(bus.boards[2].off(bus.t).abs() <= 3);
+
+    bus.no_jumps = true;
+    bus.split = None;
+    // the heartbeats tell which unique id is the lower one
+    bus.run(1.5);
+    assert_eq!(bus.masters(), [2]);
+    for i in [0, 2, 3] {
+        assert_eq!(bus.boards[i].time.follows(), Some(node(2)));
+    }
+    bus.run(5.0);
+    assert_eq!(bus.masters(), [2]);
+    for board in &bus.boards {
+        let off = board.off(bus.t);
+        assert!((297..=303).contains(&off), "board {} {off} µs", board.id);
+    }
+
+    // split again: the part without a master gets one, and gives way to the better one
+    bus.split = Some(vec![1, 3]);
+    bus.run(10.0);
+    assert_eq!(bus.masters(), [2, 3]);
+    bus.split = None;
+    bus.run(1.0);
+    assert_eq!(bus.masters(), [2]);
+}
+
+#[test]
+fn a_clock_that_comes_and_goes_does_not_move_the_master() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 5.0)
+            .with_time(TimeSource::Host, 0)
+            .with_uid(0x2000),
+        Board::new(2, 20.0).with_uid(0x3000),
+        Board::new(7, -5.0).with_uid(0x1000),
+    ]);
+    bus.run(10.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.no_jumps = true;
+    let mut takeovers = 0;
+    for _ in 0..12 {
+        // its sync line locks for 6 s, a little longer than it has to
+        bus.boards[2].set_time(TimeSource::Line, 0);
+        for _ in 0..60 {
+            let was = bus.boards[2].time.is_master();
+            bus.run(0.1);
+            takeovers += u32::from(!was && bus.boards[2].time.is_master());
+        }
+        bus.boards[2].clock = Shared(SlewClock::new());
+        bus.run(4.0);
+        assert!(!bus.boards[2].time.is_master());
+    }
+    assert_eq!(takeovers, 1);
+    // it stays: the next time it has to hold twice as long
+    bus.boards[2].set_time(TimeSource::Line, 0);
+    let hold = f64::from(HOLD.get()) / 1e6;
+    bus.run(2.0 * hold - 0.5);
+    assert_ne!(bus.masters(), [7]);
+    bus.run(1.0);
+    assert_eq!(bus.masters(), [7]);
+}
+
+#[test]
+fn an_explicit_master_wins_and_one_set_to_never_stays_silent() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 5.0).with_time(TimeSource::Line, 0),
+        Board::new(5, -5.0)
+            .with_time(TimeSource::Host, 200)
+            .with_mastership(Mastership::Explicit),
+        Board::new(6, 0.0)
+            .with_time(TimeSource::Line, 0)
+            .with_mastership(Mastership::Never),
+    ]);
+    bus.boards[1].on = false;
+    bus.run(4.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.no_jumps = true;
+    bus.boards[1].on = true;
+    bus.run(4.5);
+    assert_eq!(bus.masters(), [1]);
+    bus.run(1.0);
+    assert_eq!(bus.masters(), [5]);
+    // it kept the time of its host
+    assert!((198..=202).contains(&bus.boards[1].off(bus.t)));
+
+    // it leaves: whoever is left goes on, but for the one that never may
+    bus.boards[1].on = false;
+    bus.run(4.0);
+    assert_eq!(bus.masters(), [1]);
+    bus.boards[0].on = false;
+    bus.run(10.0);
+    assert!(bus.masters().is_empty());
+}
+
+/// A master that knows the unique ids `known`.
+fn master_of(own: Candidate, known: &[(u8, u16)]) -> TimeMaster {
+    let mut master = TimeMaster::new(PERIOD);
+    for (id, uid) in known {
+        master.heartbeat(node(*id), UidHash(*uid));
+    }
+    let quality = Some(TimeQuality::HOST);
+    master.poll(DeviceMicros::from_raw(0), Some(own), quality);
+    let start = DeviceMicros::from_raw(5_000_000);
+    assert!(master.poll(start, Some(own), quality).is_some());
+    master
+}
+
+#[test]
+fn two_masters_never_both_stop() {
+    let quality = TimeQuality::HOST;
+    let now = DeviceMicros::from_raw(5_100_000);
+    let sync = TimeSync {
+        seq: TimeSyncSeq::new(U4::new(0).unwrap()),
+        quality,
+        prev: UnixMicros::from_raw(U52::new(0).unwrap()),
+    };
+    let uids = [None, Some(0x1000), Some(0x1000), Some(0x9000)];
+    for (uid_a, uid_b) in uids.iter().flat_map(|a| uids.iter().map(move |b| (*a, *b))) {
+        // what each heard of the other
+        for heard in 0..4 {
+            let (a, b) = (1, 2);
+            let of = |id, uid: Option<u16>| Candidate {
+                node: node(id),
+                uid_hash: uid.map(UidHash),
+            };
+            let known = |id, uid: Option<u16>, heard: bool| -> Vec<(u8, u16)> {
+                uid.filter(|_| heard)
+                    .map(|uid| (id, uid))
+                    .into_iter()
+                    .collect()
+            };
+            let mut one = master_of(of(a, uid_a), &known(b, uid_b, heard & 1 != 0));
+            let mut two = master_of(of(b, uid_b), &known(a, uid_a, heard & 2 != 0));
+            one.receive(now, Some(of(a, uid_a)), Some(quality), node(b), &sync);
+            two.receive(now, Some(of(b, uid_b)), Some(quality), node(a), &sync);
+            let masters = [one.is_master(), two.is_master()];
+            assert_ne!(masters, [false, false], "{uid_a:?} {uid_b:?} {heard}");
+            if heard == 3 {
+                assert_ne!(masters, [true, true], "{uid_a:?} {uid_b:?}");
+            }
+        }
     }
 }

@@ -68,6 +68,7 @@ fn info_bytes(unique_id: UniqueId) -> Vec<u8> {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(0, 3, 1),
         groups: RefVec::Slice { slice: &[] },
+        serial: None,
     }
     .to_ww_bytes(&mut buf)
     .unwrap()

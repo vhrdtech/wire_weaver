@@ -5,8 +5,13 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
 use wire_weaver_client::can::bus_client::GroupId;
-use wire_weaver_client::ww_self::{ApiBundleOwned, BusApiOwned, BusGroupOwned, generics};
-use wire_weaver_client::ww_version::WireVersion;
+use wire_weaver_client::can::discovery::RoleLiveliness;
+use wire_weaver_client::ww_self::{
+    ApiBundleOwned, ApiItemOwned, BusApiOwned, BusGroupOwned, BusLivelinessOwned, generics,
+};
+use wire_weaver_client::ww_version::{GlobalTypeId, WireVersion};
+
+use super::call::role_version;
 
 /// A bus API, ready to encode values of its types.
 pub(super) struct BusApi {
@@ -96,6 +101,30 @@ impl BusApi {
         Some(&point.ident)
     }
 
+    /// The roles whose nodes publish within a period, each with the groups its nodes are in.
+    pub(super) fn liveliness(&self) -> Result<Vec<RoleLiveliness>> {
+        let watched = |entry: &BusLivelinessOwned| -> Result<RoleLiveliness> {
+            let items = &self.bundle.root.items;
+            let role = items
+                .iter()
+                .find(|item| item.id == entry.role)
+                .context("a liveliness of no role")?;
+            let groups = self.groups().filter(|group| group.entry.role == entry.role);
+            let groups: Vec<GroupId> = groups.map(|group| group.id).collect();
+            let gid = role_version(role, &self.bundle)?.gid;
+            Ok(RoleLiveliness::new(gid, entry.within).groups(&groups))
+        };
+        self.bus.liveliness().iter().map(watched).collect()
+    }
+
+    /// The name of the role whose trait has the id `gid`, as the bus API calls it: `joint`.
+    pub(super) fn role_name(&self, gid: GlobalTypeId) -> Option<&str> {
+        let is_role = |item: &&ApiItemOwned| {
+            role_version(item, &self.bundle).is_ok_and(|version| version.gid == gid)
+        };
+        Some(&self.bundle.root.items.iter().find(is_role)?.ident)
+    }
+
     /// The name of the group `id`, its number when the bus API has none.
     pub(super) fn group_name(&self, id: GroupId) -> String {
         self.groups()
@@ -125,6 +154,17 @@ pub(super) mod tests {
             assert_eq!(api.group_name(GroupId(id)), name);
         }
         assert_eq!(api.group_name(GroupId(9)), "9");
+    }
+
+    #[test]
+    fn the_imu_publishes_within_its_period() {
+        let api = robot();
+        let imu = GlobalTypeId::new(518);
+        let within = wire_weaver_client::ww_si::Micros::new(100_000);
+        let watched = api.liveliness().expect("roles with ids");
+        assert_eq!(watched, [RoleLiveliness::new(imu, within)]);
+        assert_eq!(api.role_name(imu), Some("imu"));
+        assert_eq!(api.role_name(GlobalTypeId::new(9)), None);
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! bytes. Every message here fits one 8-byte frame.
 
 mod bit_rate;
+mod bulk;
 mod discovery;
 mod discovery_host;
 mod each_size;

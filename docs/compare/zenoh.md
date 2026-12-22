@@ -54,7 +54,7 @@ host client, discovery, and time sync are planned.
 | Payloads | Opaque bytes with an optional encoding tag | Typed values in [[ShrinkWrap]] |
 | One request, many answers | A `get` reaches every matching queryable, and the answers end with a final message or at the timeout | A request to a group, and a result per node: answered, failed, missing, incompatible or late |
 | Writing many values | A put on a key: every subscriber gets the same value | One frame with a value for each member of a group, applied together at a sync |
-| Who is there | Liveliness tokens: subscribers see a token appear, and see it vanish when its node leaves | A heartbeat from every node and a roster on the host |
+| Who is there | Liveliness tokens: subscribers see a token appear, and see it vanish when its node leaves | A heartbeat from every node and a roster on the host, which also flags a node that stops publishing a role |
 | Time | Timestamps from a hybrid logical clock; routers stamp the data that has none | Sync frames with hardware timestamps steer each node's clock, and requests can run at a shared time |
 | Schema and evolution | None in the protocol | Types that grow with defaults, [[wire version]] lines, the [[evolution checker]] |
 | Media | TCP, UDP, QUIC, TLS, WebSocket, serial, shared memory, Unix sockets; no CAN link | CAN and CAN FD first, then RS-485 and UDP multicast |

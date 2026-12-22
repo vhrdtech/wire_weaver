@@ -222,6 +222,7 @@ borrowed_types! {
         ChorusMessage => ww_chorus::ChorusMessage<'_>,
         SetNodeIdArgs => ww_chorus::ww_chorus_api::args::SetNodeIdArgs,
         IdConflictArgs => ww_chorus::ww_chorus_api::args::IdConflictArgs,
+        NodeInfo => ww_chorus::ww_chorus_api::NodeInfo<'_>,
         SwitchStepArgs => ww_chorus::ww_chorus_api::args::SwitchStepArgs,
         args_one => ArgsOneArgs,
         args_plain => ArgsPlainArgs,

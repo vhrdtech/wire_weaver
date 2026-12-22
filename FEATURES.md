@@ -1344,6 +1344,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   devices served in the process, holders' lock files). Each entry has its key, `Reach` (hub, direct, both) and
   `DeviceState`; `watch()` follows hotplug, hub, LAN and in-process changes. `ww list` uses it. See
   `docs/advanced/hub_sharing.md#every-device-in-one-list`; tested in `tests/hub_reconnect` (`device_list`).
+- 🧪 **CLT-112 One board on USB and CAN is one device** — A node tells its USB serial number in `NodeInfo::serial`;
+  `device_list::boards()` joins a list's entries by it, and `ww list` shows one row with an `ALSO` column. Open: the
+  first check, the hub's serial of a CAN node from `NodeInfoOwned::serial_text()`, and a bench board on both.
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
   call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
   `tests/methods` (`call_while_disconnected_fails_at_once`).
@@ -1642,14 +1645,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [CAN](docs/transport/can.md), `wire_weaver_client` `can::tests`, `ww_device` `tests::can`.
 - 💡 **TR-5 USB CDC-NCM extras** — Tests on Windows, macOS, iOS and Android; files from an SD card served over HTTP;
   mass storage with a README.
-- 📋 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` can't switch its bit rates (`CanInterface::set_bit_rates`),
-  so a bus on SocketCAN can't change its bit rate as a whole (CBUS-15). Done means the switch over rtnetlink (link
-  down, `IFLA_CAN_BITTIMING`, link up), which needs `CAP_NET_ADMIN`, with a clear error without it.
+- 🧪 **TR-39 Bit-rate switch on SocketCAN** — `SocketCan` switches a CAN controller's bit rates over rtnetlink (link
+  down, new timing, link up), so a bus on SocketCAN follows a switch of the whole bus (CBUS-15). It needs
+  `CAP_NET_ADMIN`: `CanBus::check_bit_rates` asks the kernel before any node hears of the switch. Refused bit rates
+  bring the old ones back, and the bit rates found return with their sample points. Open: the first check and
+  `just hw-socketcan` on a real controller. See
+  [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
 - 📋 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End, and per-priority framers come behind a feature. Done means a test on `ww_can_sim` where an
   urgent message overtakes a long one of the same sender, classic and FD.
-- 📋 **TR-36 CAN on the link tap** — `ww_tap` has no CAN medium and no CAN framer, so a CAN connection records its
-  session and messages but no frames. Done means `Medium::Can` and a framer form that keeps each frame's identifier.
+- 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
+  identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't
+  know `Framer::Can` yet and has to pair the host's messages with frames that priorities reorder (TR-35). See
+  [capturing traffic](docs/advanced/tap.md#frames-on-can).
 - 💡 **TR-37 Requests in flight per CAN node** — The bus has no flow control: a node drops frames once its RX FIFO is
   full, for example while it sends a long reply. The host could keep a window of requests in flight per node, sized
   from the node's device info.
@@ -1779,8 +1787,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
   recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
-- 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
-  collected and parts resent to the nodes that missed them.
+- 🧪 **CBUS-7 Multicast bulk transfer** — A host sends the same bytes, such as a firmware image, once to a group or to
+  all nodes, within a share of the bus. The nodes report what they miss, only that goes again, and each node ends with a
+  verdict. A late or slow node has its turn after the others; a transfer can be aborted, or goes on where it stopped.
+  `ww_chorus::bulk` has the messages and `BulkReceiver` (a bitmap of 16 bytes, no I/O), `ww_device` `with_bulk` on both
+  servers, `wire_weaver_client` `can::bulk::BulkTransfer`. Docs `docs/api/bulk.md`, tests `tests/chorus` (`bulk`),
+  conformance cases `chorus.bulk.*`. Left out: a node as the sender, a late node that takes chunks from the middle, fewer
+  reports from large groups. Missing: a first run of the checks, a test on boards, the flash cost.
 - ✅ **CBUS-8 Chorus decoder** — `ww bus decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
   role, item, group and values, by the bus API's `ww_self`. Replies are named by their requests; lost, broken and foreign
   frames show in their place. `ww_chorus_decode` is the library, its `CaptureSource` takes other sources. Not there: the
@@ -1792,8 +1805,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `can::frame_time`, `ww bus budget`; tests in `wire_weaver_client` (`can::tests::budget`, against `ww_can_sim`
   traffic). Requests at a shared time count with their time. Left out: requests with replies, link sessions, items in
   resource arrays, and several messages in one CAN FD frame, which count as one frame each. [Docs](docs/reference/cli/bus.md).
-- 💡 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period, and the host flags a
-  node that misses one, not only after missed heartbeats.
+- 🧪 **CBUS-10 Liveliness per role** — A role declares that its nodes publish within a period
+  (`liveliness!(imu, within = 100 ms)` in the bus API), and the host flags a node that misses it, apart from missed
+  heartbeats, with the time since when, and clears it. `BusApi::liveliness`, `BusDiscovery::watch_liveliness`, the
+  generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
+  first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
+  not known to have the role, and nodes have no publishing API of their own yet. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
@@ -2744,10 +2761,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
   sector (`docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
-- 💡 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
+- 🧪 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
   choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
   with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
+  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
+  takeover within `TAKEOVER`, and `SlewClock`, which doesn't jump. The tie-break is the 16-bit hash of the unique id,
+  which is all a heartbeat carries. Missing: the check of the workspace, a run on boards (CBUS-6), Ethernet and USB.
+  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,
   `Decibel`, `Loss<L>`, `Absorbance`, `DampingRatio`, `Metres100`, ...) reach `ww_si` and every API through its

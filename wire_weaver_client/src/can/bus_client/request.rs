@@ -292,8 +292,9 @@ where
     /// Sends the request without asking for an answer: one message, whatever the number of nodes. It is sent also when
     /// every node known is incompatible, so that a stop reaches whoever is there.
     ///
-    /// A request sent after this returned reaches every node after this one. As a node that isn't on the bus, one whose
-    /// own connection is down misses it: only [Self::collect] tells.
+    /// A request of the same or a lower priority sent after this returned reaches every node after this one; one of a
+    /// higher priority may overtake it. As a node that isn't on the bus, one whose own connection is down misses it:
+    /// only [Self::collect] tells.
     ///
     /// # Errors
     ///

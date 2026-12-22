@@ -186,7 +186,11 @@ devices and debug probes of the PC it runs on, and a device served in the test s
 --8<-- "tests/hub_reconnect/tests/device_list.rs:watch"
 ```
 
-[`ww list`](../reference/cli/devices.md#ww-list) prints the same list.
+A board on USB that the hub also has open as a [CAN node](../transport/can.md) has two entries, because each has its own
+key and state. `boards()` joins the entries that have the same serial number: a `ListedBoard` has the main entry in
+`device` and the others in `also`.
+
+[`ww list`](../reference/cli/devices.md#ww-list) prints the list with one row per board.
 
 ## Servers on a PC
 

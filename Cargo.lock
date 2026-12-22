@@ -6205,6 +6205,7 @@ dependencies = [
  "ww_chorus",
  "ww_client_server",
  "ww_clock_fit",
+ "ww_crc",
  "ww_date_time",
  "ww_device",
  "ww_dns_sd",

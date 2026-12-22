@@ -36,6 +36,7 @@ use ww_link::can::{FIRST_GROUP, LAST_GROUP};
 use ww_version::{CompactVersion, GlobalTypeId, WireVersion};
 
 pub use budget::BusBudget;
+pub(in crate::can) use budget::message_time;
 pub use collected::{Collected, NodeAnswer, NodeResult};
 pub use property::{BusProperty, ReadOnly, ReadWrite, Readable, Writable, WriteOnly};
 pub use request::{BusRequest, BusScope};
@@ -78,7 +79,7 @@ pub enum BusTarget {
 
 impl BusTarget {
     /// The destination address on CAN.
-    fn address(self) -> Result<u8, Error> {
+    pub(in crate::can) fn address(self) -> Result<u8, Error> {
         let address = match self {
             BusTarget::All => Some(ALL),
             BusTarget::Group(group) => FIRST_GROUP

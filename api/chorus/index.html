@@ -15596,9 +15596,10 @@ too. Torques to every joint need a <abbr title="Controller Area Network">CAN</ab
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">        </span><span class="n">chorus_node_api</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="n">joint_board</span><span class="w"> </span><span class="p">::</span><span class="w"> </span><span class="nc">JointBoard</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="nc">JointBoard</span><span class="p">,</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">no_alloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="n">use_async</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="n">method_model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;joint.freeze=deferred, _=immediate&quot;</span><span class="p">,</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="n">chorus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">chorus_bus_api</span><span class="p">::</span><span class="nc">Robot</span><span class="p">,</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="p">);</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="n">introspect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;no_docs&quot;</span><span class="p">,</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">        </span><span class="n">chorus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">chorus_bus_api</span><span class="p">::</span><span class="nc">Robot</span><span class="p">,</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">);</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>This generates <code>JointBoard::CHORUS</code>, a table kept in flash:</p>
 <ul>
@@ -15893,7 +15894,7 @@ host, two boards on one node id, the bit-rate change of a whole bus, and what a 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

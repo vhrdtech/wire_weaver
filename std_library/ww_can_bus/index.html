@@ -13154,6 +13154,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-can-interface-for-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A CAN interface for the host
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14998,6 +15009,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-can-interface-for-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A CAN interface for the host
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15408,6 +15430,26 @@ in use, wrong state, ...) and three of its own:</p>
 <p>Each method lists what it
 returns with <code>#[errors(..)]</code>. Errors on the bus are not errors of a call: they are counted in <code>Status</code> and reported
 one by one on <code>bus_errors</code>.</p>
+<h2 id="a-can-interface-for-the-host">A <abbr title="Controller Area Network">CAN</abbr> interface for the host<a class="headerlink" href="#a-can-interface-for-the-host" title="Permanent link">&para;</a></h2>
+<p><code>ww_can_bridge</code> makes a device that serves <code>ww_can_bus::Can</code> a <abbr title="Controller Area Network">CAN</abbr> interface of the host. A host program then reaches
+the nodes behind it by WireWeaver's <abbr title="Controller Area Network">CAN</abbr> link (<code>ClientConfig::can</code>), and <code>ww</code> does too, because <code>ww_std_cli</code> registers
+the bus name. The name has the form <code>ww_can[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]</code>: <code>ww_can@500k</code> opens the only
+WireWeaver USB device, and <code>ww_can:0035003A#1@1M/5M</code> opens channel 1 of the device with that serial for <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>.
+A channel is an index into the device's array of <code>Can</code>. A device with a single <code>Can</code> has channel 0 only.</p>
+<p>When the bus opens, the bridge does the following:</p>
+<ol>
+<li>It reads the channel's configuration, to restore it later.</li>
+<li>It configures the channel in normal mode at the bit rates of the name. The sample point is 87.5 % up to 500 kbit/s,
+   80 % up to 800 kbit/s and 75 % above. <code>BridgeConfig</code> sets other sample points.</li>
+<li>It sets filters that accept extended frames only, since WireWeaver's <abbr title="Controller Area Network">CAN</abbr> link uses 29-bit identifiers. A device
+   without <code>filters</code> passes every frame, and the link ignores the others.</li>
+<li>It opens <code>rx</code> and <code>tx</code>.</li>
+</ol>
+<p>Frames the device lost (the gaps of <code>rx</code>) count as receive overflows of the interface. A switch of the whole bus to
+new bit rates (<code>BusDiscovery::switch_bit_rate</code>) configures the channel again. <code>CanBus::close</code> returns once the bridge
+has restored the configuration it read and, if it set filters, filters that accept every frame. <code>ww</code> and the hub
+close their buses before they end. A bus dropped without a close starts the same restore in a task of the runtime,
+which a program that ends right after never finishes. When the device goes away, the bus closes with an error.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <p><code>tests/io_can</code> runs two mock nodes end to end through the real host event loop. A minimal node leaves every optional
 item out. A full node has every optional item, and the test covers:</p>
@@ -15421,6 +15463,9 @@ item out. A full node has every optional item, and the test covers:</p>
 </ul>
 <p><code>tests/io_can_group</code> runs a group of two controllers: clock selection, enable / disable and independent interfaces.
 It also covers time-triggered operation and <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr> frames.</p>
+<p><code>tests/can_bridge</code> runs <code>ww_can_bridge</code> against a simulated board with two channels, one on a simulated bus of
+<code>ww_can_sim</code>. A host reads a node's ids through it. The test also checks the configuration, the filters, lost frames,
+a bit-rate switch, the restore on close and an unplugged board.</p>
 <h2 id="more">More<a class="headerlink" href="#more" title="Permanent link">&para;</a></h2>
 <p>The <a href="../ww_can_bus_reference/">ww_can_bus reference</a> has every item of <code>Can</code> and which controllers have what.
 It also covers controller groups (<code>CanGroup</code>), <abbr title="Controller Area Network">CAN</abbr> <abbr title="extra long, as in CAN XL">XL</abbr>, the debugger items and what the device measures. Sleep and the
@@ -15518,7 +15563,7 @@ transceiver, filters and message memory, and time-triggered <abbr title="Control
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

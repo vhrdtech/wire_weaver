@@ -15234,21 +15234,24 @@ to its file under <code>/dev/bus/usb</code>, usually granted to your user with a
 </span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>                                     STM32G0B1RETx [env: WW_RTT]
 </span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>      --websocket &lt;URL&gt;              Connect over WebSocket instead of USB: the device&#39;s URL, e.g.
 </span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>                                     ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
-</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>      --probe &lt;SERIAL|VID:PID&gt;       Debug probe to use with --rtt, when there are several: its serial number or a part
-</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
-</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>      --elf &lt;ELF&gt;                    Firmware ELF file: with --rtt the RTT control block address is taken from it
-</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
-</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>                                     firmware doesn&#39;t match it); `counters` and `report` decode with it when given here
-</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>                                     on the command line [env: WW_ELF]
-</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>      --probe-speed-khz &lt;KHZ&gt;        SWD clock with --rtt in kHz (the probe&#39;s default if not given) [env:
-</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>                                     WW_PROBE_SPEED_KHZ]
-</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>      --timeout-ms &lt;MS&gt;              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
-</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>      --link-setup-timeout-ms &lt;MS&gt;   How long to wait for the device to answer when connecting, in milliseconds (default
-</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>                                     depends on the transport: 1000 for USB), raise it if connecting fails with
-</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>                                     &quot;LinkSetup was not received&quot; [env: WW_LINK_SETUP_TIMEOUT_MS]
-</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>      --config &lt;PATH&gt;                Project config file to use instead of ww.toml in the current directory or its
-</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>                                     closest parent [env: WW_CONFIG]
-</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]
+</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>      --can &lt;BUS:NODE&gt;               Connect to a node of a CAN bus instead of USB: BUS:NODE, the bus name (ww_can@1M,
+</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>                                     gs_usb@500k, can0) and the node id 1-63, e.g. ww_can@1M:16; &#39;ww list --can BUS&#39;
+</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>                                     shows the nodes of a bus [env: WW_CAN]
+</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>      --probe &lt;SERIAL|VID:PID&gt;       Debug probe to use with --rtt, when there are several: its serial number or a part
+</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
+</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>      --elf &lt;ELF&gt;                    Firmware ELF file: with --rtt the RTT control block address is taken from it
+</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
+</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>                                     firmware doesn&#39;t match it); `counters` and `report` decode with it when given here
+</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>                                     on the command line [env: WW_ELF]
+</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>      --probe-speed-khz &lt;KHZ&gt;        SWD clock with --rtt in kHz (the probe&#39;s default if not given) [env:
+</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>                                     WW_PROBE_SPEED_KHZ]
+</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>      --timeout-ms &lt;MS&gt;              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
+</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>      --link-setup-timeout-ms &lt;MS&gt;   How long to wait for the device to answer when connecting, in milliseconds (default
+</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>                                     depends on the transport: 1000 for USB), raise it if connecting fails with
+</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>                                     &quot;LinkSetup was not received&quot; [env: WW_LINK_SETUP_TIMEOUT_MS]
+</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>      --config &lt;PATH&gt;                Project config file to use instead of ww.toml in the current directory or its
+</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>                                     closest parent [env: WW_CONFIG]
+</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]
 </span></code></pre></div>
 <h2 id="the-standard-librarys-commands">The standard library's commands<a class="headerlink" href="#the-standard-librarys-commands" title="Permanent link">&para;</a></h2>
 <p>The commands for the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s APIs live in <a href="https://github.com/vhrdtech/ww_stdlib">ww_stdlib</a>. They need a
@@ -15396,7 +15399,7 @@ out of order. Printable text, ASCII or not, is shown as it is. The output of <co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -2,6 +2,16 @@ List connected devices implementing a WireWeaver API, without opening them
 
 Only devices matching the device selection (flags, env variables and ww.toml) are shown.
 
+With --can BUS, the nodes of a CAN bus: ww opens the bus and only listens to the heartbeat each node sends once a second
+(node id, state, uptime, a hash of its API and of its unique id), sending no frame (its controller acknowledges frames,
+as every controller on the bus does). --roll-call then sends one node info read to every node, which each answers with
+its API hash, unique id and firmware version: product and serial come from those. Examples:
+
+  ww list
+  ww list --can ww_can@1M
+  ww list --can can0 --roll-call
+  ww list --probes
+
 Usage: ww list [OPTIONS]
 
 Options:
@@ -17,6 +27,14 @@ Options:
       --probes
           List debug probes for --rtt (also when --rtt is given), with who holds each
 
+      --listen-ms <MS>
+          With --can BUS: how long to listen for the nodes' heartbeats, each sends one a second
+
+          [default: 1500]
+
+      --roll-call
+          With --can BUS: then send one roll call to every node (a node info read) to show product, serial and firmware
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -24,6 +42,6 @@ Options:
           Print version
 
 Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
---vid-pid, --usb-path, --rtt, --websocket, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
---config, --no-config
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
 Global flags: `-h` shows them with their help, `ww --help` in full.

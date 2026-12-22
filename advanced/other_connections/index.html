@@ -9430,6 +9430,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#on-a-can-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a CAN bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-happens-to-the-usb-filters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -14962,6 +14973,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#on-a-can-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a CAN bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-happens-to-the-usb-filters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15120,9 +15142,9 @@
 
 
 <h1 id="devices-that-are-not-on-usb">Devices that are not on USB<a class="headerlink" href="#devices-that-are-not-on-usb" title="Permanent link">&para;</a></h1>
-<p><code>ww</code> searches USB unless you tell it otherwise. Two settings make it connect another way: <code>--websocket</code> takes the
-address of a device, and <code>--rtt</code> reaches a board through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>. Both work with every command that
-connects, and both can be kept in <a href="../ww_toml/"><code>ww.toml</code></a>.</p>
+<p><code>ww</code> searches USB unless you tell it otherwise. Three settings make it connect another way: <code>--websocket</code> takes the
+address of a device, <code>--rtt</code> reaches a board through a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>, and <code>--can</code> reaches a node on a <abbr title="Controller Area Network">CAN</abbr> bus. All
+three work with every command that connects, and all three can be kept in <a href="../ww_toml/"><code>ww.toml</code></a>.</p>
 <h2 id="over-websocket">Over WebSocket<a class="headerlink" href="#over-websocket" title="Permanent link">&para;</a></h2>
 <p><code>--websocket</code> connects to one <code>ws://</code> address. The <a aria-describedby="vz-card-term-simulated-device-341056" class="vz-ref vz-term" data-vz-card="vz-card-term-simulated-device-341056" href="/glossary/#term-simulated-device">simulated devices</a> of this book listen on one:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ww<span class="w"> </span>--websocket<span class="w"> </span>ws://127.0.0.1:8080/ww<span class="w"> </span>info
@@ -15191,9 +15213,44 @@ connected probes.</p>
 <p>Only one program at a time can use a probe. If another WireWeaver program has it, the error names that program and its
 process ID. On Linux, the error also names other programs, such as <code>probe-rs run</code> or OpenOCD. The
 <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> lets several programs share one probe: see <a href="../../reference/cli/hub/"><code>ww hub take</code></a>.</p>
+<h2 id="on-a-can-bus">On a <abbr title="Controller Area Network">CAN</abbr> bus<a class="headerlink" href="#on-a-can-bus" title="Permanent link">&para;</a></h2>
+<p><code>--can BUS:NODE</code> reaches the node with id <code>NODE</code> on the bus <code>BUS</code>. The environment variable is <code>WW_CAN</code>, the <code>ww.toml</code>
+setting <code>can</code>. The bus name says which interface <code>ww</code> opens:</p>
+<table>
+<thead>
+<tr>
+<th>Bus name</th>
+<th>Interface</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ww_can@1M</code>, <code>ww_can:SERIAL@1M</code></td>
+<td>a USB board that serves the <code>ww_can_bus</code> API, at 1 Mbit/s</td>
+</tr>
+<tr>
+<td><code>gs_usb@500k</code>, <code>gs_usb:SERIAL#1@1M/5M</code></td>
+<td>a gs_usb adapter: its channel, bit rate and <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> data bit rate</td>
+</tr>
+<tr>
+<td><code>can0</code>, <code>vcan0</code>, any other</td>
+<td>the SocketCAN interface of that name on Linux, already set up and up</td>
+</tr>
+</tbody>
+</table>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ww<span class="w"> </span>--can<span class="w"> </span>ww_can@1M:16<span class="w"> </span>info<span class="w">               </span><span class="c1"># node 16, through the only USB board serving ww_can_bus</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ww<span class="w"> </span>--can<span class="w"> </span>ww_can@1M:16<span class="w"> </span>call<span class="w"> </span>identify
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>ww<span class="w"> </span>--can<span class="w"> </span>can0:3<span class="w"> </span>introspect
+</span></code></pre></div>
+<p>Without a serial number, <code>ww_can@RATE</code> takes the only USB device that serves <code>ww_can_bus</code>. With several, the error
+lists them, each with the name to type. <code>ww</code> opens the bus for the command and closes it when the command ends. The
+board then gets its configuration back. Ctrl-C closes the bus too, and <code>ww</code> exits with code 130. A second Ctrl-C exits
+at once and leaves the bus as it is.</p>
+<p><code>ww list --can BUS</code> lists the nodes of a bus, see <a href="../../reference/cli/devices/#ww-list"><code>ww list</code></a>.</p>
 <h2 id="what-happens-to-the-usb-filters">What happens to the USB filters<a class="headerlink" href="#what-happens-to-the-usb-filters" title="Permanent link">&para;</a></h2>
 <p>The filters <code>serial</code>, <code>label</code>, <code>product</code>, <code>manufacturer</code>, <code>vid_pid</code> and <code>usb_path</code> describe a USB device. A device
-behind a probe or at an address has none of these. What <code>ww</code> does with such a filter depends on where it comes from:</p>
+behind a probe, at an address or on a <abbr title="Controller Area Network">CAN</abbr> bus has none of these. What <code>ww</code> does with such a filter depends on where it
+comes from:</p>
 <table>
 <thead>
 <tr>
@@ -15204,7 +15261,7 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
 </thead>
 <tbody>
 <tr>
-<td>a weaker place than <code>--rtt</code> or <code>--websocket</code></td>
+<td>a weaker place than <code>--rtt</code>, <code>--websocket</code> or <code>--can</code></td>
 <td>a <code>label</code> filter in <code>ww.toml</code>, <code>--rtt</code> on the command line</td>
 <td>left out, and <code>ww</code> names it in its messages</td>
 </tr>
@@ -15216,10 +15273,10 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
 </tbody>
 </table>
 <p>A refused filter looks like this:</p>
-<div class="language-ww highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="na">--websocket</span> ws://127.0.0.1:8080/ww <span class="na">--serial</span> 2100 <span class="nt">info</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="gr">Error</span>: serial=<span class="m">2100</span> (--serial) selects a USB device, but websocket=ws://<span class="m">127.0.0</span>.1:<span class="m">8080</span>/ww (--websocket) connects to that address alone
+<div class="language-ww highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="na">--websocket</span> ws://127.0.0.1:8080/ww <span class="na">--serial</span> 2100 <span class="nt">info</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="gr">Error</span>: serial=<span class="m">2100</span> (--serial) selects a USB device, but websocket=ws://<span class="m">127.0.0</span>.1:<span class="m">8080</span>/ww (--websocket) connects to that address alone
 </span></code></pre></div>
-<p>For the same reason, <code>--rtt</code> and <code>--websocket</code> together are refused.</p>
+<p>For the same reason, any two of <code>--rtt</code>, <code>--websocket</code> and <code>--can</code> together are refused.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> shows how the firmware serves the API over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>.</li>
@@ -15319,7 +15376,7 @@ behind a probe or at an address has none of these. What <code>ww</code> does wit
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797875069">wire_weaver 0.15.0 · ccb9362 · built 2026-12-21 17:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

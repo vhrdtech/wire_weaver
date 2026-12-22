@@ -27,7 +27,7 @@ const OVERTAKES_MAX: u8 = 16;
 
 impl Watch {
     /// The interface has the message's last frame.
-    fn sent(self) {
+    pub(super) fn sent(self) {
         if let Some(sent) = self.sent {
             // whoever asked may have gone
             _ = sent.send(Instant::now());

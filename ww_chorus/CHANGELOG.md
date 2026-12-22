@@ -26,6 +26,7 @@
 - `bulk`: the messages of a transfer to many nodes, and `BulkReceiver`, a node's part, sans-IO (CBUS-7).
 - The boards choose the bus's time master: `Mastership`, takeover within `TAKEOVER`, no flapping (STD-51).
 - `time::SlewClock`: a `BusClock` that slews to a new master's time without a jump (STD-51).
+- `Roster` can stop reading node infos, takes those read elsewhere and gets other request ids at run time (CBUS-22).
 - `time::NodeTime`: a node follows the bus's time master, or is it; `TimeMaster` alone for a host, `BusClock` for the firmware's clock (CBUS-5).
 - `ChorusMessage::TimeSync`, kind 11: the shared time from the bus's time master (CBUS-5).
 - A fixed node id never moves: `Event::IdConflict`, `NodeDiscovery::conflict`, `RosterEvent::Silent` and `Roster::silent` show two boards on one (CBUS-17).

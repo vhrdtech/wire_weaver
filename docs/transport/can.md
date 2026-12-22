@@ -164,6 +164,44 @@ The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in de
 
 A node has one [[connection]] at a time. Several programs share it through the hub.
 
+### Several programs on one bus
+
+A bus has one host: one node id, one allocator, and one source of the time. Two programs that each open the interface
+would both take that part and mix up each other's answers. The [[hub]] solves this. It opens the interface once and
+shares the bus between the programs.
+
+`CanBus::open_shared(name)` gives a program its part of the bus. When the user's hub runs, the program goes through it.
+Without a hub, the call opens the interface as `CanBus::open_named` does. Discovery and the
+[client of a bus API](../api/chorus.md#asking-many-nodes-from-a-host) work the same way on both:
+
+```rust
+--8<-- "tests/chorus/tests/it/hub.rs:program"
+```
+
+The test connects to a hub in its own process with `CanBus::over_hub`, which takes the `ClientConfig` of the hub.
+
+The hub divides the work like this:
+
+- **Requests:** Each program gets a block of request ids. The hub reads the id of an answer and passes the answer only
+  to the program that asked. It refuses a request with an id of another program.
+- **Events:** Heartbeats and published values go to every program. A program that starts later first gets the nodes that
+  the hub knows.
+- **The host's part:** The hub reads the node info, serves the allocator, and gives the bus its time as long as one
+  program wants that. Without such a program, the hub only listens.
+- **Load:** The messages of all programs wait in one queue, by priority. The hub does not limit a program's share.
+- **The end of a program:** When a program ends or crashes, its connection closes, and the hub frees its request ids.
+  The hub closes the interface 30 s after the last program left (`WW_HUB_LINGER`).
+
+When the hub restarts, a program attaches again by itself. A request that is sent in between fails at once. The bus
+closes when no hub is there for 10 s.
+
+In the hub, a bus has the key `can:<bus>`, and a node of it has the key `can:<bus>:<unique id>`. A node keeps this key
+when it gets another node id. `HubClient` lists the buses with their nodes in `buses().list()`.
+
+Some operations need the interface itself, so they fail through the hub: `CanBus::set_bit_rates`,
+`BusDiscovery::switch_bit_rate`, and `BusTime`. A connection to one node goes through the hub by its key, not through
+the shared bus. The allocator's table starts empty when the hub starts.
+
 ### Requests in flight per node
 
 The bus has no flow control. A node drops frames once its receive FIFO is full, for example while it sends a long

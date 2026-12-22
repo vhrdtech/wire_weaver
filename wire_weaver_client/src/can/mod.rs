@@ -17,7 +17,9 @@
 //! ([may_overtake](ww_link::can::may_overtake)).
 //! On CAN FD ([CanBusConfig::format]) frames hold up to 64 bytes and carry the heads in band, packed.
 //!
-//! The hub reaches a node by the key `can:<bus>:<node>`, the node id in decimal.
+//! The hub reaches a node by the key `can:<bus>:<node>`, the node id in decimal. Programs share a bus through it:
+//! [CanBus::open_shared] gives a [CanBus] whose Chorus messages go through the hub when one runs, and the interface
+//! itself otherwise.
 //!
 //! A connection to a bus no [CanBus] is attached as opens the interface the bus name names, with the default
 //! [CanBusConfig] and [InFlight], CAN FD where the interface has it, and attaches it; the next connection to a node
@@ -44,6 +46,7 @@ use tokio::task::AbortHandle;
 use tokio::time::Instant;
 use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
+use wire_weaver::shrink_wrap::UNib32;
 use ww_framer::can::CanHeadBits;
 use ww_framer::prefix::FrameReport;
 use ww_link::can::{
@@ -75,6 +78,8 @@ pub mod frame_time;
 pub mod gs_usb;
 mod in_flight;
 mod name;
+#[cfg(feature = "hub")]
+mod over_hub;
 mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
@@ -386,9 +391,27 @@ struct Shared {
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
     rates: Mutex<Option<BusBitRates>>,
-    tasks: [AbortHandle; 2],
+    tasks: Vec<AbortHandle>,
     /// [CanBus::close] ran
     closed: AtomicBool,
+    /// The hub the bus goes through, not `to_bus`. Such a bus is in neither [BUSES] nor [UNCLOSED]: its interface is
+    /// the hub's to put back
+    #[cfg(feature = "hub")]
+    hub: Option<Arc<over_hub::HubLink>>,
+}
+
+impl Shared {
+    /// The interface is this process's: it is put back before the process ends.
+    fn has_interface(&self) -> bool {
+        #[cfg(feature = "hub")]
+        {
+            self.hub.is_none()
+        }
+        #[cfg(not(feature = "hub"))]
+        {
+            true
+        }
+    }
 }
 
 impl Drop for Shared {
@@ -401,6 +424,10 @@ impl Drop for Shared {
         }
         // the last handle went without a close: the interface is put back all the same, in a task [close_all] awaits
         self.routes.close("the bus was dropped".to_owned());
+        if !self.has_interface() {
+            // the connection to the hub goes with its last handle
+            return;
+        }
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             UNCLOSED.fetch_sub(1, Ordering::AcqRel);
             warn!(
@@ -671,8 +698,10 @@ impl CanBus {
             to_bus,
             control,
             rates,
-            tasks: [send.abort_handle(), receive.abort_handle()],
+            tasks: vec![send.abort_handle(), receive.abort_handle()],
             closed: AtomicBool::new(false),
+            #[cfg(feature = "hub")]
+            hub: None,
         });
         buses.insert(name, Arc::downgrade(&shared));
         UNCLOSED.fetch_add(1, Ordering::AcqRel);
@@ -696,6 +725,63 @@ impl CanBus {
         find_or_open(name).await
     }
 
+    /// The bus `name` shared with other programs: through the user's ww hub when one runs, which then owns the
+    /// interface (CBUS-22), else as [CanBus::open_named] opens it, for this program alone. A bus attached in this
+    /// process is taken as it is.
+    ///
+    /// `WW_HUB` ([HubMode](crate::hub::HubMode)) decides otherwise: `off` never asks the hub, `prefer` starts one, and
+    /// `required` fails without. The interface is opened directly too when the hub can't open it or is too old to
+    /// share a bus.
+    ///
+    /// Discovery, bus clients and ports work alike on both. Through the hub, [CanBus::set_bit_rates] and
+    /// [BusTime](time::BusTime) fail, because the hub keeps the bit rates and gives the bus its time, and connections to
+    /// nodes go by the hub's key, not through this bus. It stays open while the hub restarts.
+    ///
+    /// # Errors
+    ///
+    /// The hub refuses this program, or the interface can't be opened: [CanBus::open_named].
+    #[cfg(feature = "hub")]
+    pub async fn open_shared(name: &str) -> Result<CanBus, anyhow::Error> {
+        over_hub::open_shared(name).await
+    }
+
+    /// The bus `name`, opened by this program: sharing it needs the `hub` feature.
+    ///
+    /// # Errors
+    ///
+    /// Those of [CanBus::open_named].
+    #[cfg(not(feature = "hub"))]
+    pub async fn open_shared(name: &str) -> Result<CanBus, anyhow::Error> {
+        CanBus::open_named(name).await
+    }
+
+    /// The bus `name` of the hub that `hub` connects to, as [CanBus::open_shared] through the user's: a hub on another
+    /// socket, or one in this process.
+    ///
+    /// # Errors
+    ///
+    /// The hub can't be reached, is too old, or doesn't attach this program to the bus.
+    ///
+    /// # Panics
+    ///
+    /// Outside of a tokio runtime.
+    #[cfg(feature = "hub")]
+    pub async fn over_hub(name: &str, hub: crate::ClientConfig) -> Result<CanBus, anyhow::Error> {
+        over_hub::over_hub(name, hub).await
+    }
+
+    /// The next request id of a bus client on this bus, `None` when the ids are the program's own to choose.
+    fn next_request_id(&self) -> Option<UNib32> {
+        #[cfg(feature = "hub")]
+        {
+            self.shared.hub.as_ref().map(|hub| hub.next_request_id())
+        }
+        #[cfg(not(feature = "hub"))]
+        {
+            None
+        }
+    }
+
     /// The name it was attached as.
     pub fn name(&self) -> &str {
         &self.shared.name
@@ -711,7 +797,8 @@ impl CanBus {
         self.shared.format
     }
 
-    /// The bit rates of the host's interface now; `None` when [CanBus::set_bit_rates] can't switch it.
+    /// The bit rates of the host's interface now; `None` when [CanBus::set_bit_rates] can't switch it. Through the ww
+    /// hub, those of the hub's interface.
     pub fn bit_rates(&self) -> Option<BusBitRates> {
         *self.shared.rates.lock().expect("not poisoned")
     }
@@ -770,7 +857,9 @@ impl CanBus {
         if self.shared.closed.swap(true, Ordering::AcqRel) {
             return Ok(());
         }
-        UNCLOSED.fetch_sub(1, Ordering::AcqRel);
+        if self.shared.has_interface() {
+            UNCLOSED.fetch_sub(1, Ordering::AcqRel);
+        }
         self.shared.routes.close("closed by the host".to_owned());
         for task in &self.shared.tasks {
             task.abort();
@@ -819,6 +908,22 @@ impl CanBus {
         message: &[u8],
         watch: Watch,
     ) -> Result<(), String> {
+        #[cfg(feature = "hub")]
+        if let Some(hub) = &self.shared.hub {
+            if self.closed().is_some() {
+                return Err(self.shared.routes.closed());
+            }
+            if kind != Kind::Data1 as u8 {
+                return Err(format!(
+                    "CAN bus {} goes through the ww hub: connect to a node by the hub's key",
+                    self.shared.name
+                ));
+            }
+            hub.send(destination, priority, message).await?;
+            // that it waits in the hub's queue is all this program learns
+            watch.sent();
+            return Ok(());
+        }
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
             destination,
@@ -1575,6 +1680,9 @@ impl SendTicket {
     /// Waits until the message's last frame was handed to the bus's interface, and returns when that was. The frame
     /// may not be on the wire yet: the interface and its controller have queues of their own, on SocketCAN the
     /// kernel's.
+    ///
+    /// On a bus that goes through the ww hub ([CanBus::open_shared]) it is when the hub took the message into its own
+    /// queue, which the messages of all programs share.
     ///
     /// # Errors
     ///

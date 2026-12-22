@@ -112,6 +112,8 @@
 
 ### Features
 
+- `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).
+- `BusDiscovery::set_role` changes at run time whether the host listens, reads infos or allocates (CBUS-22).
 - `device_list::boards` joins the entries of one board on USB and CAN by serial number; new `Transport::Can`.
 - A connection to a CAN node records its frames on the link tap, each with its identifier (TR-36).
 - SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).

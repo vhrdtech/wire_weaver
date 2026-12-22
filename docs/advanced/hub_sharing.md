@@ -130,12 +130,13 @@ a hub a [[client]] may start. The sweep of the next section begins this way:
 
 The [[hub]] serves `ww_hub_api` as any device serves its API, so [[introspection]], `ww` and the [[dynamic client]] work
 on it. [`HubClient`] is its typed [[client]]. `hub_api()` connects it to the user's hub, and `hub_api_at(socket)` to a
-hub on another socket. The API has five groups:
+hub on another socket. The API has six groups:
 
 | Group | What it holds |
 |---|---|
 | `registry` | the devices plugged in, held or open, the programs connected, and the changes to both |
 | `claims` | resources one program has to itself for a while, see [Claims](hub_claims.md) |
+| `buses` | CAN buses that programs share, see [Several programs on one bus](../transport/can.md#several-programs-on-one-bus) |
 | `sync` | how the hub keeps its devices' clocks on UTC, see [Clock sync in the hub](hub_clock_sync.md) |
 | `captures` | recordings of a device's traffic, see [Captures and who holds a device](hub_captures.md) |
 | `info`, `handover` | which hub runs, and replacing it with a newer one, see [Handover](hub_handover.md#handover-to-a-newer-hub) |

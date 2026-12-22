@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `Authorized`'s `observe_<name>` also asks `Access::Read` of the property (SRV-108).
 - Generated replies carry the request's `Route`; a `serve_trait` backend forwards `process_bytes` to `process_request_from` (TR-28).
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).
 - A `serve_trait` server of an API with sinks implements `ServesSinks` and drops its hand-written sink handlers (CLT-76).
@@ -21,6 +22,7 @@
 
 - `liveliness!(role, within = 20 ms)` in a `#[chorus_bus]` root; the generated bus client watches it (CBUS-10).
 - `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).
+- Generated `<Root>ByPath` observes a level's properties (CLT-111).
 - Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).
 - `chorus` works with `no_alloc = false` too (CBUS-14).
 - `chorus = bus_api::Bus` generates the table of the bus roles a server has (CBUS-3).

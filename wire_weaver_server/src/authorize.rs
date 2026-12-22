@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use wire_weaver::CallContext;
-use wire_weaver::authorize::{Authorize, Denied, Mounted, Payload, Place, Resource, Verdict, walk};
+use wire_weaver::authorize::{
+    Access, Authorize, Denied, Mounted, Payload, PayloadKind, Place, Resource, Verdict, walk,
+};
 use ww_client_server::target::Target;
 use ww_self::{ApiBundleOwned, ApiLevelOwned};
 
@@ -27,7 +29,8 @@ impl Authorization {
     }
 
     /// Whether the request in `request` may run for `call`: a request that can't be placed is denied without
-    /// asking. `routes` has the APIs learned from the backends of the server's mount slots.
+    /// asking. `routes` has the APIs learned from the backends of the server's mount slots. An `Observe` is asked at
+    /// its level, then as the read of each property it observes (SRV-108): one denial denies it.
     pub(crate) fn admits(
         &self,
         call: &CallContext,
@@ -43,8 +46,36 @@ impl Authorization {
         else {
             return Verdict::Deny(Denied::new());
         };
+        let verdict = self.ask(call, access, &place, multi, payload, routes);
+        if access != Access::Observe {
+            return verdict;
+        }
+        let Ok(observed) = ww_client_server::target::observed(request) else {
+            return Verdict::Deny(Denied::new());
+        };
+        observed.into_iter().fold(verdict, |verdict, index| {
+            verdict.and_then(|| {
+                let mut place = place.clone();
+                match &mut place {
+                    Place::Absolute(path) | Place::Trait(_, path) => path.push(index),
+                }
+                self.ask(call, Access::Read, &place, false, None, routes)
+            })
+        })
+    }
+
+    /// The hook's verdict on `access` at `place`.
+    fn ask(
+        &self,
+        call: &CallContext,
+        access: Access,
+        place: &Place,
+        multi: bool,
+        payload: Option<(PayloadKind, &[u8])>,
+        routes: Option<&MountRoutes>,
+    ) -> Verdict {
         let api = self.api.as_deref();
-        let path = match (&place, api) {
+        let path = match (place, api) {
             (Place::Absolute(path), _) => Some(path.clone()),
             (Place::Trait(trait_ref, from_trait), Some(api)) => api
                 .trait_path(|level: &ApiLevelOwned, bundle| {
@@ -84,7 +115,7 @@ impl Authorization {
         let items = walked.as_ref().and_then(|walked| walked.items.as_deref());
         self.hook.check(
             call,
-            &Resource::new(access, &place, path.as_deref(), multi, items, api)
+            &Resource::new(access, place, path.as_deref(), multi, items, api)
                 .with_mount(mount)
                 .with_payload(payload.map(|(kind, bytes)| Payload::wire(kind, bytes))),
         )
@@ -99,7 +130,7 @@ mod tests {
     use ww_client_server::target::TraitRef;
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex};
 
-    use wire_weaver::authorize::{Access, Step, from_fn};
+    use wire_weaver::authorize::{Step, from_fn};
     use ww_self::{ApiItemKindOwned, Effects, mount};
 
     use super::*;
@@ -157,6 +188,54 @@ mod tests {
             None
         )));
         assert_eq!(*asked.lock().expect("not poisoned"), 1);
+    }
+
+    /// An `Observe` is asked at its level, then as the read of each property: one refused read denies all of it.
+    #[test]
+    fn a_refused_read_denies_observing_it() {
+        use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequestOwned};
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let record = asked.clone();
+        let auth = Authorization::new(
+            from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+                let path = resource.path.unwrap_or_default().to_vec();
+                let secret = path == [4, 7];
+                let mut asked = record.lock().expect("not poisoned");
+                asked.push((resource.access, path));
+                match secret {
+                    true => Err(Denied::new()),
+                    false => Ok(()),
+                }
+            }),
+            None,
+        );
+        let observe = |indices: &[u32]| {
+            let entries = indices.iter().map(|&index| ObserveEntry {
+                index: ResourceIndex::new(UNib32(index)),
+                mode: ObserveMode::OnChange {
+                    min: ww_client_server::ww_si::Micros::new(UNib32(0)),
+                },
+            });
+            let cfg = Box::new(ObserveRequestOwned {
+                entries: entries.collect(),
+                patch: false,
+                budget: None,
+            });
+            let request = request(absolute(&[4]), RequestKindOwned::Observe { cfg });
+            allows(auth.admits(&CallContext::local(), &request, None))
+        };
+        assert!(observe(&[1, 2]));
+        let asked = || std::mem::take(&mut *asked.lock().expect("not poisoned"));
+        assert_eq!(
+            asked(),
+            [
+                (Access::Observe, vec![4]),
+                (Access::Read, vec![4, 1]),
+                (Access::Read, vec![4, 2])
+            ]
+        );
+        assert!(!observe(&[1, 7]));
+        assert_eq!(asked().last(), Some(&(Access::Read, vec![4, 7])));
     }
 
     #[test]

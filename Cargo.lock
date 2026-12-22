@@ -3510,6 +3510,7 @@ dependencies = [
 name = "observe_arrays"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "observe_arrays_api",
  "tests_common",
  "tokio",
@@ -3517,6 +3518,8 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "ww_client_server",
+ "ww_hub",
+ "ww_local_socket",
  "ww_si",
  "ww_stream",
 ]
@@ -3532,6 +3535,7 @@ dependencies = [
 name = "observe_batched"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "observe_batched_api",
  "tests_common",
  "tokio",

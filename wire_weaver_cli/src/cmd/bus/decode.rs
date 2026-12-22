@@ -47,13 +47,12 @@ pub(super) struct DecodeArgs {
 /// `ww bus decode`.
 pub(super) fn decode(args: DecodeArgs) -> Result<Ran> {
     let decoder = Decoder::new(names(&args)?);
-    let out = io::stdout().lock();
     let decoded = if args.file.as_os_str() == "-" {
-        print_events(io::stdin().lock(), "stdin", decoder, out)
+        print_events(io::stdin().lock(), "stdin", decoder, io::stdout().lock())
     } else {
         let name = args.file.display().to_string();
         let file = File::open(&args.file).with_context(|| format!("opening {name}"))?;
-        print_events(BufReader::new(file), &name, decoder, out)
+        print_events(BufReader::new(file), &name, decoder, io::stdout().lock())
     };
     match decoded {
         // `ww bus decode bus.log | head`

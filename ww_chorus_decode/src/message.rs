@@ -10,6 +10,7 @@ use ww_chorus_api::{Heartbeat, TimeSync};
 use ww_client_server::{ErrorKind, ResourceIndex};
 use ww_link::Priority;
 use ww_self::ApiItemKindOwned;
+use ww_si::origins::UnixMicros;
 
 use crate::event::{Action, Address, Message, Timed};
 use crate::names::{Item, Names, Typed};
@@ -73,7 +74,7 @@ impl Reader {
     pub(crate) fn read(&mut self, envelope: &Envelope<'_>, bytes: &[u8]) -> Message {
         let (body, timed) = match ChorusMessage::from_ww_bytes(bytes) {
             Ok(ChorusMessage::At { seq, t, inner }) => match inner.read() {
-                Ok(inner) => self.timed(envelope, seq.0, t.raw(), &inner),
+                Ok(inner) => self.timed(envelope, seq.0, t, &inner),
                 Err(e) => (unreadable(&e, bytes), None),
             },
             Ok(message) => (self.body(envelope, &message), None),
@@ -92,16 +93,16 @@ impl Reader {
         }
     }
 
-    /// A request to run at `t` µs. Nodes answer `seq` when they queued it, then the seq of `inner` when it ran.
+    /// A request to run at `t`. Nodes answer `seq` when they queued it, then the seq of `inner` when it ran.
     fn timed(
         &mut self,
         envelope: &Envelope<'_>,
         seq: u32,
-        t: u64,
+        t: UnixMicros<u64>,
         inner: &ChorusMessage<'_>,
     ) -> (Body, Option<Timed>) {
         let timed = Timed {
-            at: Duration::from_micros(t),
+            at: Duration::from_micros(t.raw()),
             seq: (seq != 0).then_some(seq),
         };
         // never one in another: they could nest as deep as the message is long

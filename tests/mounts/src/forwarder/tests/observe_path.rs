@@ -1,0 +1,202 @@
+//! Observing the mounted hub's properties by path (CLT-111): through views of the TV's slot, and through a local TV
+//! whose slot is filled with such a view.
+
+use super::local_trait::{LocalTvImpl, client};
+use super::*;
+use futures_lite::StreamExt;
+use mounts_api::{LocalTv, TvByPath};
+use wire_weaver::authorize::{Access, Authorized};
+use wire_weaver::by_path::{ByPath, PathOp, observable};
+use wire_weaver::call::{self, ErrorKind, ItemStream};
+use wire_weaver::observe::{ObserveEnd, ObserveMode as ByPathMode, ObserveProperty, Observed};
+use wire_weaver::slot::{MountBackend, MountCell};
+use wire_weaver::ww_api::mount::MountPresenceOwned;
+
+fn lamp_on() -> Vec<ObserveProperty> {
+    vec![ObserveProperty {
+        index: ON,
+        mode: ByPathMode::OnChange {
+            min: Micros::new(0),
+        },
+    }]
+}
+
+async fn observe(slot: &dyn ByPath, path: &[u32]) -> Result<ItemStream<Observed>, call::Error> {
+    let cx = CallContext::default();
+    let answer = slot.request(&cx, path, PathOp::Observe(lamp_on())).await?;
+    let observation = answer.into_observation()?;
+    assert_eq!(observation.granted.len(), 1, "{observation:?}");
+    assert_eq!(observation.granted[0].index, ON);
+    Ok(observation.updates)
+}
+
+/// Waits until the lamp's `on` is `value`: a value may come again when another observer joins.
+async fn lamp_is(updates: &mut ItemStream<Observed>, value: bool) {
+    soon("the lamp's value", async {
+        loop {
+            match updates.next().await {
+                Some(Ok(Observed::Value {
+                    index: ON,
+                    value: got,
+                    ..
+                })) => {
+                    if bool::from_ww_bytes(&got).unwrap() == value {
+                        return;
+                    }
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    })
+    .await;
+}
+
+async fn ends(updates: &mut ItemStream<Observed>) {
+    soon("the end", async {
+        loop {
+            match updates.next().await {
+                Some(Ok(Observed::Value { .. })) => {}
+                Some(Ok(Observed::Ended(ObserveEnd::LevelGone))) => break,
+                other => panic!("{other:?}"),
+            }
+        }
+        assert!(updates.next().await.is_none(), "the end is the last item");
+    })
+    .await;
+}
+
+async fn toggle(slot: &dyn ByPath) {
+    let cx = CallContext::default();
+    slot.request(&cx, &[LAMP, TOGGLE], PathOp::Call(vec![]))
+        .await
+        .expect("toggled");
+}
+
+/// Two views of one slot observe the same level: each gets every change, also after the other stopped. The hub
+/// leaving ends the observation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn views_of_a_slot_share_a_level() {
+    let socket = socket_path("observe-views");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/observe-views");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let first = client.hub().unwrap().view().await.expect("a view");
+    let second = client.hub().unwrap().view().await.expect("another view");
+    let api = first.api().expect("the hub's model");
+    let found = observable(&api, &[LAMP]).expect("the lamp's level");
+    assert_eq!(found.iter().map(|p| p.index).collect::<Vec<_>>(), [ON]);
+
+    let mut one = observe(&first, &[LAMP]).await.expect("observed");
+    lamp_is(&mut one, false).await;
+    let mut two = observe(&second, &[LAMP]).await.expect("observed");
+    lamp_is(&mut two, false).await;
+    toggle(&first).await;
+    lamp_is(&mut one, true).await;
+    lamp_is(&mut two, true).await;
+    drop(two);
+    drop(second);
+    toggle(&first).await;
+    lamp_is(&mut one, false).await;
+
+    hub.stop().await;
+    ends(&mut one).await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+type Asked = Arc<Mutex<Vec<(Access, Vec<String>)>>>;
+
+/// A hook that notes what it is asked and, once `refuse` is set, denies every read.
+fn hook(asked: Asked, refuse: Arc<Mutex<bool>>) -> Hook {
+    from_fn(Box::new(move |_: &CallContext, resource: &Resource<'_>| {
+        let steps = resource.items.unwrap_or_default().iter();
+        let names = steps.map(|step: &Step<'_>| step.ident.to_owned()).collect();
+        asked.lock().unwrap().push((resource.access, names));
+        if resource.access == Access::Read && *refuse.lock().unwrap() {
+            Verdict::Deny(Denied::new())
+        } else {
+            Verdict::Allow
+        }
+    }))
+}
+
+fn asks_of_an_observe() -> Vec<(Access, Vec<String>)> {
+    let names = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    vec![
+        (Access::Observe, names(&["hub", "api", "lamp"])),
+        (Access::Read, names(&["hub", "api", "lamp", "on"])),
+    ]
+}
+
+/// A local TV forwards to the client's view: the lamp is observed at the slot's path in the TV, the hook is asked
+/// for the level and the property's read, and a refused read refuses the observation. Emptying the slot ends it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_forwarding_slot_observes_by_path() {
+    let socket = socket_path("observe-slot");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/observe-slot");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let mounted = client.hub().unwrap().view().await.expect("the view");
+    let mounted: Arc<dyn MountBackend> = Arc::new(mounted);
+    let cell = Arc::new(MountCell::new());
+    cell.mount(mounted.clone());
+    let asked = Asked::default();
+    let refuse = Arc::new(Mutex::new(false));
+    let local = Authorized::new(
+        LocalTvImpl { hub: cell.clone() },
+        hook(asked.clone(), refuse.clone()),
+    );
+    let by_path = TvByPath::new(&local);
+    let lamp = [HUB_API.as_slice(), &[LAMP]].concat();
+
+    let mut updates = observe(&by_path, &lamp).await.expect("observed");
+    assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
+    lamp_is(&mut updates, false).await;
+    toggle(&*mounted).await;
+    lamp_is(&mut updates, true).await;
+
+    *refuse.lock().unwrap() = true;
+    asked.lock().unwrap().clear();
+    let denied = observe(&by_path, &lamp).await.err().expect("refused");
+    assert_eq!(denied.kind(), ErrorKind::Denied);
+    assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
+    let cx = CallContext::default();
+    let view = LocalTv::hub(&local, &cx).await.expect("the slot's view");
+    let denied = view.observe(&cx, &[LAMP], lamp_on()).await.unwrap_err();
+    assert_eq!(denied.kind(), ErrorKind::Denied);
+
+    hub.stop().await;
+    ends(&mut updates).await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+/// The TV's own hook guards what a client observes in the mounted hub: a refused read refuses observing it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_servers_hook_refuses_observing_through_a_mount() {
+    let socket = socket_path("observe-hook");
+    let hub = HubProcess::start(&socket);
+    let asked = Asked::default();
+    let refuse = Arc::new(Mutex::new(false));
+    let guard = hook(asked.clone(), refuse.clone());
+    let tv = TvProcess::start_with("mounts/forwarder/observe-hook", Peer::Local, Some(guard));
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let view = client.hub().unwrap().view().await.expect("the view");
+    assert!(matches!(view.presence(), MountPresenceOwned::Up { .. }));
+
+    asked.lock().unwrap().clear();
+    *refuse.lock().unwrap() = true;
+    let denied = observe(&view, &[LAMP]).await.err().expect("refused");
+    assert_eq!(denied.kind(), ErrorKind::Denied);
+    assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
+
+    *refuse.lock().unwrap() = false;
+    let mut updates = observe(&view, &[LAMP]).await.expect("observed");
+    lamp_is(&mut updates, false).await;
+    hub.stop().await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}

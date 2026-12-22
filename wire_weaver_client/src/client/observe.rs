@@ -19,15 +19,16 @@ use crate::client::device_time::DeviceTime;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::pin::pin;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing::{debug, warn};
+use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
@@ -247,6 +248,17 @@ pub struct Granted<C> {
     pub refused: Vec<ObserveRefused>,
 }
 
+impl Granted<BTreeMap<u32, ObserveMode>> {
+    /// With the modes as a level's settings type has them.
+    fn typed<C: LevelConfig>(self) -> Granted<C> {
+        Granted {
+            modes: C::from_entries(&self.modes),
+            budget: self.budget,
+            refused: self.refused,
+        }
+    }
+}
+
 /// One update as an observer gets it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Observed<T> {
@@ -297,11 +309,11 @@ pub enum ObserveEvent<T> {
 
 /// A `PropertyUpdate` as received, decoded by each observer
 #[derive(Debug)]
-struct RawUpdate {
-    data: Vec<u8>,
-    t: Option<Second>,
+pub(crate) struct RawUpdate {
+    pub(crate) data: Vec<u8>,
+    pub(crate) t: Option<Second>,
     /// The samples' times, unwrapped
-    sample_times: Option<Vec<Second>>,
+    pub(crate) sample_times: Option<Vec<Second>>,
     missed: u32,
     received: Instant,
 }
@@ -447,7 +459,8 @@ pub(crate) trait LevelRoute: Send + Sync + 'static {
     fn on_ended(&self);
     /// Whether [Self::on_ended] came: a new subscription to the path starts a new level.
     fn is_ended(&self) -> bool;
-    fn as_any(self: Arc<Self>) -> Arc<dyn Any + Send + Sync>;
+    /// The level itself.
+    fn level(self: Arc<Self>) -> Arc<Level>;
     /// Commands that subscribe again on a new connection, None without observers.
     fn resume(self: Arc<Self>, timeout: Duration) -> Result<Option<Pending>, Error>;
     /// The answer to a request [Self::resume] built.
@@ -474,16 +487,68 @@ impl Debug for ObserveRouteHook {
 /// Levels observed through a [Commander](crate::Commander) and its clones, by path.
 pub(crate) type ObserveRegistry = Arc<Mutex<HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>>>;
 
-pub(crate) struct Level<U: LevelUpdate> {
-    path: Vec<ResourceIndex>,
-    state: Mutex<LevelState<U>>,
+/// Levels observed through the mount views of a connection, by the views' prefix (CLT-111): the views of one slot
+/// share a registry for as long as any of them lives, or each would replace the others' subscriptions.
+#[derive(Clone, Default)]
+pub(crate) struct MountedObserves(Arc<Mutex<HashMap<Vec<ResourceIndex>, WeakRegistry>>>);
+
+type WeakRegistry = Weak<Mutex<HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>>>;
+
+impl MountedObserves {
+    /// The registry of the views at `prefix`.
+    pub(crate) fn of(&self, prefix: &[ResourceIndex]) -> ObserveRegistry {
+        let mut mounted = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(registry) = mounted.get(prefix).and_then(Weak::upgrade) {
+            return registry;
+        }
+        mounted.retain(|_, registry| registry.strong_count() > 0);
+        let registry = ObserveRegistry::default();
+        mounted.insert(prefix.to_vec(), Arc::downgrade(&registry));
+        registry
+    }
 }
 
-struct LevelState<U: LevelUpdate> {
+/// An observed level, whatever types its observers decode its updates with: they share its one subscription.
+pub(crate) struct Level {
+    path: Vec<ResourceIndex>,
+    state: Mutex<LevelState>,
+}
+
+/// The latest value of each property as one update type keeps them, type-erased.
+trait LatestCache: Send {
+    fn update(&mut self, raw: &RawUpdate) -> Result<(), wire_weaver::shrink_wrap::Error>;
+    fn as_any(&self) -> &dyn Any;
+}
+
+struct Latest<U: LevelUpdate>(U::Latest);
+
+impl<U: LevelUpdate> LatestCache for Latest<U> {
+    fn update(&mut self, raw: &RawUpdate) -> Result<(), wire_weaver::shrink_wrap::Error> {
+        U::from_ww_bytes_owned(&raw.data)?.update_latest(
+            &mut self.0,
+            raw.received,
+            raw.t,
+            raw.sample_times.as_deref(),
+        );
+        Ok(())
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        &self.0
+    }
+}
+
+struct LevelState {
     observers: BTreeMap<u64, (ObserveConfig, Arc<Queue>)>,
     next_id: u64,
-    latest: U::Latest,
-    granted: Option<Granted<U::Config>>,
+    /// By update type of the observers so far
+    latest: HashMap<TypeId, Box<dyn LatestCache>>,
+    /// The last update that carried each property observed now, with its place in the order they came: what a new
+    /// observer starts from
+    last: BTreeMap<u32, (u64, Arc<RawUpdate>)>,
+    /// Updates received
+    received: u64,
+    granted: Option<Granted<BTreeMap<u32, ObserveMode>>>,
     /// Settings last sent to the device on this connection, None: nothing sent yet (or the last request failed)
     sent: Option<ObserveConfig>,
     /// Requests sent, and the newest one whose answer was applied
@@ -499,13 +564,51 @@ struct LevelState<U: LevelUpdate> {
     ended: bool,
 }
 
-impl<U: LevelUpdate> Level<U> {
-    fn lock(&self) -> MutexGuard<'_, LevelState<U>> {
+impl LevelState {
+    /// Keeps `raw` as the last update of the properties it carries that are observed.
+    fn keep_last(&mut self, raw: &Arc<RawUpdate>) -> Result<(), wire_weaver::shrink_wrap::Error> {
+        self.received += 1;
+        let Some(sent) = &self.sent else {
+            return Ok(());
+        };
+        for index in OptionAnyVec::new(&raw.data)?.present() {
+            // one turned off meanwhile gets no value that a later observer would take for its value now
+            if sent.entries.contains_key(&index) {
+                self.last.insert(index, (self.received, raw.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Starts keeping the latest values as `U` has them, from the updates kept.
+    fn add_latest<U: LevelUpdate>(&mut self) {
+        let last = &self.last;
+        self.latest.entry(TypeId::of::<U>()).or_insert_with(|| {
+            let mut latest = Latest::<U>(Default::default());
+            let updates: BTreeMap<u64, &Arc<RawUpdate>> =
+                last.values().map(|(at, raw)| (*at, raw)).collect();
+            for raw in updates.into_values() {
+                if let Err(e) = latest.update(raw) {
+                    warn!("property update not decoded: {e:?}");
+                }
+            }
+            Box::new(latest)
+        });
+    }
+
+    /// The device answered the newest request: [Self::granted] is what it applies now.
+    fn is_granted_current(&self) -> bool {
+        self.sent.is_some() && self.granted_gen == self.sent_gen
+    }
+}
+
+impl Level {
+    fn lock(&self) -> MutexGuard<'_, LevelState> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
-impl<U: LevelUpdate> LevelRoute for Level<U> {
+impl LevelRoute for Level {
     fn on_update(
         &self,
         received: Instant,
@@ -516,7 +619,6 @@ impl<U: LevelUpdate> LevelRoute for Level<U> {
     ) {
         let mut guard = self.lock();
         let state = &mut *guard;
-        let update = U::from_ww_bytes_owned(data);
         // samples first: they were taken before the values the head `t` is the time of
         let sample_times = sample_times.map(|times| {
             times
@@ -532,11 +634,13 @@ impl<U: LevelUpdate> LevelRoute for Level<U> {
             missed,
             received,
         });
-        match update {
-            Ok(update) => {
-                update.update_latest(&mut state.latest, received, t, raw.sample_times.as_deref())
+        if let Err(e) = state.keep_last(&raw) {
+            warn!("property update of {:?} not decoded: {e:?}", self.path);
+        }
+        for latest in state.latest.values_mut() {
+            if let Err(e) = latest.update(&raw) {
+                warn!("property update of {:?} not decoded: {e:?}", self.path);
             }
-            Err(e) => warn!("property update of {:?} not decoded: {e:?}", self.path),
         }
         for (_, queue) in state.observers.values() {
             queue.push(QueueItem::Update(raw.clone()));
@@ -547,6 +651,8 @@ impl<U: LevelUpdate> LevelRoute for Level<U> {
         let mut state = self.lock();
         state.routed = false;
         state.sent = None;
+        // every value comes again with the resume
+        state.last.clear();
         // the device may have restarted its clock
         state.time.restart();
         for (_, queue) in state.observers.values() {
@@ -581,7 +687,7 @@ impl<U: LevelUpdate> LevelRoute for Level<U> {
         self.lock().ended
     }
 
-    fn as_any(self: Arc<Self>) -> Arc<dyn Any + Send + Sync> {
+    fn level(self: Arc<Self>) -> Arc<Level> {
         self
     }
 
@@ -613,12 +719,12 @@ pub(crate) struct Pending {
     request: Option<(Command, ResponseReceiver, u64)>,
 }
 
-impl<U: LevelUpdate> Level<U> {
+impl Level {
     /// Commands that bring the device in line with the observers: the route if not registered on this connection,
     /// and the merged settings if they changed (or `force`).
     fn pending(
         self: &Arc<Self>,
-        state: &mut LevelState<U>,
+        state: &mut LevelState,
         timeout: Duration,
         force: bool,
     ) -> Result<Pending, Error> {
@@ -642,6 +748,9 @@ impl<U: LevelUpdate> Level<U> {
         }
         let bytes = request_bytes(&self.path, &merged)?;
         let (done_tx, done_rx) = oneshot::channel();
+        state
+            .last
+            .retain(|index, _| merged.entries.contains_key(index));
         state.sent = Some(merged);
         state.sent_gen += 1;
         Ok(Pending {
@@ -663,9 +772,9 @@ impl<U: LevelUpdate> Level<U> {
         &self,
         generation: u64,
         answer: Result<Vec<u8>, Error>,
-    ) -> Result<Granted<U::Config>, Error> {
+    ) -> Result<Granted<BTreeMap<u32, ObserveMode>>, Error> {
         let mut state = self.lock();
-        let granted = answer.and_then(|bytes| parse_granted::<U::Config>(&bytes));
+        let granted = answer.and_then(|bytes| parse_granted(&bytes));
         let granted = match granted {
             Ok(granted) => granted,
             Err(e) => {
@@ -716,7 +825,7 @@ fn request_bytes(path: &[ResourceIndex], cfg: &ObserveConfig) -> Result<Vec<u8>,
     Ok(req.to_ww_bytes_owned()?)
 }
 
-fn parse_granted<C: LevelConfig>(bytes: &[u8]) -> Result<Granted<C>, Error> {
+fn parse_granted(bytes: &[u8]) -> Result<Granted<BTreeMap<u32, ObserveMode>>, Error> {
     let granted = ObserveGrantedOwned::from_ww_bytes_owned(bytes)?;
     let entries = granted
         .entries
@@ -724,7 +833,7 @@ fn parse_granted<C: LevelConfig>(bytes: &[u8]) -> Result<Granted<C>, Error> {
         .map(|e| (e.index.get().0, e.mode))
         .collect();
     Ok(Granted {
-        modes: C::from_entries(&entries),
+        modes: entries,
         budget: granted.budget.get().0,
         refused: granted.refused,
     })
@@ -765,23 +874,21 @@ pub(crate) fn check_samples_taken(
 }
 
 /// The level at `path`, a new one if it isn't observed yet.
-fn level_of<U: LevelUpdate>(
+fn level_of(
     levels: &mut HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>,
     path: &[ResourceIndex],
-) -> Result<Arc<Level<U>>, Error> {
+) -> Arc<Level> {
     if let Some(level) = levels.get(path).filter(|l| !l.is_ended()) {
-        return level.clone().as_any().downcast::<Level<U>>().map_err(|_| {
-            Error::User(format!(
-                "level {path:?} is observed with another update type"
-            ))
-        });
+        return level.clone().level();
     }
-    let level = Arc::new(Level::<U> {
+    let level = Arc::new(Level {
         path: path.to_vec(),
         state: Mutex::new(LevelState {
             observers: BTreeMap::new(),
             next_id: 0,
-            latest: Default::default(),
+            latest: HashMap::new(),
+            last: BTreeMap::new(),
+            received: 0,
             granted: None,
             sent: None,
             sent_gen: 0,
@@ -793,18 +900,20 @@ fn level_of<U: LevelUpdate>(
         }),
     });
     levels.insert(path.to_vec(), level.clone());
-    Ok(level)
+    level
 }
 
 /// Observes a trait level's properties: every update of the level (`T` = `<Trait>Update`), or the values of one
 /// property (`T` its type, updates without it skipped). Dropping it stops observing what only it asked for.
 pub struct Observer<U: LevelUpdate, T = U> {
-    level: Arc<Level<U>>,
+    level: Arc<Level>,
     id: u64,
     queue: Arc<Queue>,
     transport: TransportCommander,
     image_facts: ImageFacts,
     extract: Extract<U, T>,
+    /// The updates its properties' values were last in when it came, see [PreparedObserve::with_last].
+    seed: Vec<(u32, Arc<RawUpdate>)>,
     /// Samples of an update not given out yet
     pending: VecDeque<ObserveEvent<T>>,
     /// `missed` of updates without this observer's property (one that carries only the count, API-39): given
@@ -840,6 +949,10 @@ pub struct PreparedObserve<U: LevelUpdate, T> {
     pub(crate) cfg: ObserveConfig,
     pub(crate) queue_bytes: usize,
     pub(crate) extract: Extract<U, T>,
+    /// See [Self::with_last].
+    pub(crate) with_last: bool,
+    /// How long the device may take to answer, `None`: the Commander's default.
+    pub(crate) timeout: Option<Duration>,
 }
 
 impl<U: LevelUpdate, T> PreparedObserve<U, T> {
@@ -857,6 +970,20 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         self
     }
 
+    /// How long the device may take to answer the request.
+    pub(crate) fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    /// The observer gets the last update of each property it asks for that others observe already
+    /// ([Observer::take_seed]), and knows what the device applies once subscribed ([Observer::granted]): when that
+    /// isn't known the settings are sent again.
+    pub(crate) fn with_last(mut self) -> Self {
+        self.with_last = true;
+        self
+    }
+
     /// Register the observer and build the commands, the permits reserved.
     fn start(
         &self,
@@ -868,7 +995,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             .observes
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let level = level_of::<U>(&mut levels, &self.path)?;
+        let level = level_of(&mut levels, &self.path);
         // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
         let mut state = level.lock();
         let id = state.next_id;
@@ -877,7 +1004,18 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         state
             .observers
             .insert(id, (self.cfg.clone(), queue.clone()));
-        let pending = level.pending(&mut state, self.transport.default_timeout(), false);
+        state.add_latest::<U>();
+        let seed = match self.with_last {
+            true => (self.cfg.entries.keys())
+                .filter_map(|index| Some((*index, state.last.get(index)?.1.clone())))
+                .collect(),
+            false => vec![],
+        };
+        let force = self.with_last && !state.is_granted_current();
+        let timeout = self
+            .timeout
+            .unwrap_or_else(|| self.transport.default_timeout());
+        let pending = level.pending(&mut state, timeout, force);
         drop(state);
         let observer = Observer {
             level: level.clone(),
@@ -886,6 +1024,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             transport: self.transport.clone(),
             image_facts: self.image_facts,
             extract: self.extract,
+            seed,
             pending: VecDeque::new(),
             missed: 0,
             _phantom: PhantomData,
@@ -921,6 +1060,12 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
 }
 
 impl<U: LevelUpdate, T> Observer<U, T> {
+    /// The update each of its properties' values was last in when it came, by resource index: older than everything
+    /// it receives. Empty unless prepared with [PreparedObserve::with_last].
+    pub(crate) fn take_seed(&mut self) -> Vec<(u32, Arc<RawUpdate>)> {
+        std::mem::take(&mut self.seed)
+    }
+
     /// The events of a queue item into `pending`.
     fn decode(&mut self, item: QueueItem) -> Result<(), StreamError> {
         let ev = match item {
@@ -1049,12 +1194,18 @@ impl<U: LevelUpdate, T> Observer<U, T> {
     /// answer the host waited for (a subscribe, `configure` or resume); the request sent when an observer is dropped
     /// isn't waited for.
     pub fn granted(&self) -> Option<Granted<U::Config>> {
-        self.level.lock().granted.clone()
+        self.level.lock().granted.clone().map(Granted::typed)
     }
 
     /// Look at the latest value of each of the level's properties, with when it arrived.
     pub fn with_latest<R>(&self, f: impl FnOnce(&U::Latest) -> R) -> R {
-        f(&self.level.lock().latest)
+        let state = self.level.lock();
+        let latest = state
+            .latest
+            .get(&TypeId::of::<U>())
+            .and_then(|latest| latest.as_any().downcast_ref())
+            .expect("added with the observer, never removed");
+        f(latest)
     }
 
     /// The latest value of each of the level's properties, with when it arrived.
@@ -1120,7 +1271,7 @@ impl<U: LevelUpdate, T> Observer<U, T> {
         match self.reconfigure(permits, &cfg, budget)? {
             Some((done_rx, generation)) => {
                 let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
-                self.level.answered(generation, answer)
+                self.level.answered(generation, answer).map(Granted::typed)
             }
             None => self.current(),
         }
@@ -1134,7 +1285,7 @@ impl<U: LevelUpdate, T> Observer<U, T> {
                 let answer = done_rx
                     .blocking_recv()
                     .unwrap_or(Err(Error::EventLoopNotRunning));
-                self.level.answered(generation, answer)
+                self.level.answered(generation, answer).map(Granted::typed)
             }
             None => self.current(),
         }

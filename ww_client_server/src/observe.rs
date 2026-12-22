@@ -153,6 +153,52 @@ pub enum ObserveRefusal {
     Duplicate,
 }
 
+/// The modes of observing by path (CLT-111) as the wire has them.
+#[cfg(feature = "std")]
+impl From<wire_weaver::observe::ObserveMode> for ObserveMode {
+    fn from(mode: wire_weaver::observe::ObserveMode) -> Self {
+        use wire_weaver::observe::ObserveMode as ByPath;
+        let us = |t: Micros<u32>| Micros::new(UNib32(t.get()));
+        match mode {
+            ByPath::OnChange { min } => ObserveMode::OnChange { min: us(min) },
+            ByPath::Periodic { every } => ObserveMode::Periodic { every: us(every) },
+            ByPath::OnChangeOrBeat { min, max } => ObserveMode::OnChangeOrBeat {
+                min: us(min),
+                max: us(max),
+            },
+            ByPath::Samples { every, max_age } => ObserveMode::Samples {
+                every: us(every),
+                max_age: us(max_age),
+            },
+            // a mode newer than this crate: refused by the device, as any it doesn't know
+            _ => ObserveMode::Off,
+        }
+    }
+}
+
+/// The error is the mode itself: `Off`, or one from a newer version.
+#[cfg(feature = "std")]
+impl TryFrom<ObserveMode> for wire_weaver::observe::ObserveMode {
+    type Error = ObserveMode;
+
+    fn try_from(mode: ObserveMode) -> Result<Self, ObserveMode> {
+        let us = |t: Micros<UNib32>| Micros::new(t.get().0);
+        Ok(match mode {
+            ObserveMode::OnChange { min } => Self::OnChange { min: us(min) },
+            ObserveMode::Periodic { every } => Self::Periodic { every: us(every) },
+            ObserveMode::OnChangeOrBeat { min, max } => Self::OnChangeOrBeat {
+                min: us(min),
+                max: us(max),
+            },
+            ObserveMode::Samples { every, max_age } => Self::Samples {
+                every: us(every),
+                max_age: us(max_age),
+            },
+            ObserveMode::Off | ObserveMode::Unknown(_) => return Err(mode),
+        })
+    }
+}
+
 /// The slot of a `+observe+batched` property in its level's update (API-39): one value, as for any property, or
 /// a batch of samples, their times in the update's `sample_times` slot (one per sample, the level's shared clock).
 ///
@@ -409,6 +455,26 @@ mod tests {
     use ww_si::{Count, Prefix};
 
     const MICROS: Second = Second::from_parts(Prefix::Micro, NumericValue::U32(0x1234_5678));
+
+    #[cfg(feature = "std")]
+    #[test]
+    fn by_path_modes_are_the_wire_modes() {
+        use wire_weaver::observe::ObserveMode as ByPath;
+        let (a, b) = (Micros::new(1_000), Micros::new(5));
+        let modes = [
+            ByPath::OnChange { min: a },
+            ByPath::Periodic { every: a },
+            ByPath::OnChangeOrBeat { min: a, max: b },
+            ByPath::Samples {
+                every: a,
+                max_age: b,
+            },
+        ];
+        for mode in modes {
+            assert_eq!(ByPath::try_from(ObserveMode::from(mode)), Ok(mode));
+        }
+        assert_eq!(ByPath::try_from(ObserveMode::Off), Err(ObserveMode::Off));
+    }
 
     #[test]
     fn request_round_trip() {

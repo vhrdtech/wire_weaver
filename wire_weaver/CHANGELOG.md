@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- A hook is asked `Access::Read` of each observed property after `Access::Observe`; refusing it refuses observing (SRV-108).
+- `PathOp::Observe` and `PathAnswer::Observed` are new variants: add arms to exhaustive matches (CLT-111).
 - `WireWeaverSharedApiBackend::reply_room` is required: forward it to the generated one, as `is_shared` (SRV-107).
 - `EventWriter.scratch` is a `Scratch`: build one with `EventWriter::new`, or `EventWriter::growing` (SRV-107).
 - `EventOut::send_with` and `BlockingEventOut::send_with_blocking` take an `FnMut`: a growing buffer writes an event again (SRV-107).
@@ -13,6 +15,8 @@
 
 ### Features
 
+- `observe` module, `by_path::observable`, `level_at`, `SlotView::observe`: observe properties of a level by path (CLT-111).
+- `Verdict::and_then`: the verdict of a request asked in two steps (SRV-108).
 - `grow` module: `GrowBuffer` starts at 4 KiB, grows to a limit as a message needs it, and shrinks when idle (SRV-107).
 - `by_path::decode_args`: arguments a server cannot read say so in words; `decode`'s text names the value (SRV-105).
 - `Route`, `ReplyTo::connection`, `NodeId` and `Peer::Node`: a reply carries its request's connection (TR-28).

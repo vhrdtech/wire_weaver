@@ -26,19 +26,17 @@ async fn a_ticket_waits_for_the_messages_ahead() {
         ..NodeConfig::default()
     });
     let mut port = host.chorus();
-    let mut track = async |priority, message: &[u8]| {
-        let ticket = port.send_tracked(1, priority, message).await.unwrap();
-        ticket.sent()
-    };
+    let mut track =
+        async |priority, message: &[u8]| port.send_tracked(1, priority, message).await.unwrap();
     let long = track(Priority::NORMAL, &[0; 600]).await;
     let last = track(Priority::LOWEST, &[1]).await;
     // the first frame is on the bus
     node.recv().await;
     let urgent = track(Priority::URGENT, &[2]).await;
 
-    let urgent_at = urgent.await.unwrap();
-    let long_at = long.await.unwrap();
-    last.await.unwrap();
+    let urgent_at = urgent.sent().await.unwrap();
+    let long_at = long.sent().await.unwrap();
+    last.sent().await.unwrap();
     assert!(urgent_at < long_at, "it passed the split one");
 
     let received = || std::iter::from_fn(|| node.try_recv()).count();

@@ -11,6 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A node id set by a person is fixed: a second board on it stays silent (CBUS-17). See `ww_chorus`.
+- A bit-rate switch that a CAN node refuses strands no node (CBUS-16). See `ww_chorus`, `wire_weaver_client`.
+
 ## [0.16.0] - 2026-12-22
 
 - `ww` closes a CAN bus also when dropped or stopped by Ctrl-C (TEST-48). See `wire_weaver_client`, `wire_weaver_cli`.

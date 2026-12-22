@@ -134,6 +134,8 @@ pub struct GsUsb {
     to_adapter: mpsc::Sender<Vec<u8>>,
     channel: u8,
     fd: bool,
+    /// The bit rates it was opened with
+    rates: BusBitRates,
     layout: TxLayout,
     /// The channel's bit timing limits, for [CanInterface::set_bit_rates]
     limits: BitTimingConst,
@@ -196,6 +198,10 @@ impl GsUsb {
             to_adapter,
             channel: config.channel,
             fd: config.data_bit_rate.is_some(),
+            rates: BusBitRates {
+                nominal: config.bit_rate,
+                data: config.data_bit_rate,
+            },
             layout: TxLayout::of(setup.features),
             limits: setup,
             echo_ids: AtomicU32::new(0),
@@ -263,8 +269,8 @@ impl CanInterface for GsUsb {
         self.fd
     }
 
-    fn sets_bit_rates(&self) -> bool {
-        true
+    fn bit_rates(&self) -> Option<BusBitRates> {
+        Some(self.rates)
     }
 
     /// Resets the channel, sets its bit timings and starts it again; frames in flight are lost.

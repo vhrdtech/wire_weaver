@@ -121,10 +121,11 @@ fn a_newer_target_reads_as_unknown() {
 
 #[test]
 fn a_heartbeat_fills_one_classic_frame() {
-    use wire_weaver::shrink_wrap::un::U24;
+    use wire_weaver::shrink_wrap::un::U23;
     use ww_chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, UidHash, Uptime};
     let heartbeat = Heartbeat {
-        uptime: Uptime::new(U24::new(0xff_ffff).unwrap()),
+        fixed: true,
+        uptime: Uptime::new(U23::new(0x7f_ffff).unwrap()),
         health: Health::Warning,
         mode: Mode::Update,
         uid_hash: UidHash(0xffff),

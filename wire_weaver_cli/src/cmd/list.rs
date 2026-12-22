@@ -106,6 +106,13 @@ async fn list_can(args: &ListArgs, bus: &str, node: Option<CanNodeId>) -> Result
             hex::encode(b.0)
         );
     }
+    for board in &heard.silent {
+        eprintln!(
+            "warning: board {} is silent, another board uses its fixed node id {}",
+            hex::encode(board.unique_id.0),
+            board.node.0.0
+        );
+    }
     let resolver = ww_snapshots::Resolver::global();
     let rows: Vec<[String; 6]> = heard
         .nodes

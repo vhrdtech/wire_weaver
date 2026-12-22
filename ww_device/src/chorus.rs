@@ -246,7 +246,7 @@ mod node {
     use core::time::Duration;
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
-    use ww_chorus::discovery::{self, Event, NodeDiscovery, PseudoId, Source, Taken};
+    use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
     use ww_chorus::ww_chorus_api::NodeId;
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
     use ww_client_server::held::SharedTime;
@@ -304,8 +304,9 @@ mod node {
                 wake: Some(Instant::from_micros(0)),
                 discovery: Discovering {
                     discovery,
-                    moved: true,
+                    source: None,
                     node: None,
+                    conflict: None,
                     bit_rate: None,
                 },
             }
@@ -329,15 +330,17 @@ mod node {
             self.discovery.discovery
         }
 
-        /// What discovery told the node to do since the last call, a new node id first: the server already moved
-        /// the node to it on the medium, the firmware keeps it over reboots. A new bit rate is the firmware's to
-        /// set, in the CAN controller and in its settings. Asked after each `handle`.
+        /// What discovery told the node to do since the last call. A new node id comes first: the firmware keeps it
+        /// over reboots, the server moves the node to it on the medium. An id conflict is for the fault lamp, which
+        /// follows [NodeDiscovery::conflict]. A bit rate is the firmware's to set in
+        /// the CAN controller, and in its settings only for [Event::SetBitRate]. Asked after each `handle`.
         pub fn take_event(&mut self) -> Option<Event> {
             let discovery = &mut self.discovery;
             discovery
                 .node
                 .take()
                 .map(Event::NodeId)
+                .or_else(|| discovery.conflict.take().map(Event::IdConflict))
                 .or_else(|| discovery.bit_rate.take())
         }
     }
@@ -387,9 +390,10 @@ mod node {
     /// A node's [NodeDiscovery] in its server, with what it told the node and the firmware hasn't taken yet.
     pub struct Discovering<'a, 'c> {
         discovery: &'a mut NodeDiscovery<'c>,
-        /// The node's address changed, and the medium doesn't have it yet
-        moved: bool,
-        node: Option<Option<NodeId>>,
+        /// Where the medium sends from, `None` before the first poll
+        source: Option<Source>,
+        node: Option<Option<KeptId>>,
+        conflict: Option<NodeId>,
         bit_rate: Option<Event>,
     }
 
@@ -397,10 +401,14 @@ mod node {
         fn keep(&mut self, event: Event) {
             match event {
                 Event::NodeId(node) => {
-                    self.moved = true;
                     self.node = Some(node);
+                    self.conflict = None;
                 }
-                Event::SetBitRate(_) | Event::SwitchBitRate(_) => self.bit_rate = Some(event),
+                Event::IdConflict(node) => self.conflict = Some(node),
+                // the last one stands: a kept bit rate is taken too, and a return undoes a trial
+                Event::SetBitRate(_) | Event::TryBitRate(_) | Event::ReturnBitRate => {
+                    self.bit_rate = Some(event);
+                }
             }
         }
     }
@@ -428,7 +436,7 @@ mod node {
 
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant> {
             let send = Instant::from_micros(self.discovery.poll_at().raw());
-            let switch = self.discovery.sleep(shared);
+            let switch = self.discovery.sleep(micros(now), shared);
             let switch = switch.map(|sleep| now + Duration::from_micros(sleep.get()));
             Some(switch.map_or(send, |switch| switch.min(send)))
         }
@@ -593,15 +601,18 @@ mod node {
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, Tx::Key>> {
             let discovering = &mut self.discovery;
-            if let Some(event) = discovering.discovery.due((self.shared)()) {
+            if let Some(event) = discovering.discovery.due(micros(now), (self.shared)()) {
                 discovering.keep(event);
             }
-            if discovering.moved {
-                discovering.moved = false;
-                tx.set_source(discovering.discovery.source());
+            let transmit = discovering.discovery.poll_transmit(micros(now), out);
+            // a poll ends the listening before a fixed id: the medium follows before the message goes out
+            let source = discovering.discovery.source();
+            if discovering.source != Some(source) {
+                discovering.source = Some(source);
+                tx.set_source(source);
                 rx.set_own(discovering.discovery.node());
             }
-            let transmit = discovering.discovery.poll_transmit(micros(now), out)?;
+            let transmit = transmit?;
             Some(BusReply {
                 to: Tx::key_of(transmit.destination)?,
                 priority: Priority::NORMAL,

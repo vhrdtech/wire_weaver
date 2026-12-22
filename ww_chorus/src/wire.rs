@@ -90,7 +90,7 @@ pub(crate) fn heartbeat(heartbeat: &Heartbeat) -> [u8; HEARTBEAT_LEN] {
     let [uid_lo, uid_hi] = heartbeat.uid_hash.0.to_le_bytes();
     let [api_lo, api_hi] = heartbeat.api_hash.0.to_le_bytes();
     [
-        kind::HEARTBEAT << 4 | (uptime >> 20) as u8 & 0xf,
+        kind::HEARTBEAT << 4 | (heartbeat.fixed as u8) << 3 | (uptime >> 20) as u8 & 7,
         (uptime >> 12) as u8,
         (uptime >> 4) as u8,
         (uptime as u8) << 4 | (heartbeat.health as u8) << 2 | heartbeat.mode as u8,
@@ -101,12 +101,20 @@ pub(crate) fn heartbeat(heartbeat: &Heartbeat) -> [u8; HEARTBEAT_LEN] {
     ]
 }
 
-/// The unique-id hash of a heartbeat, `None` for another message or a short one.
-pub(crate) fn heartbeat_uid_hash(message: &[u8]) -> Option<UidHash> {
+/// What tells the sender of a heartbeat from another board on its node id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Claim {
+    pub(crate) fixed: bool,
+    pub(crate) uid_hash: UidHash,
+}
+
+/// The claim of a heartbeat to its node id, `None` for another message or a short one.
+pub(crate) fn heartbeat_claim(message: &[u8]) -> Option<Claim> {
     match message {
-        [head, _, _, _, lo, hi, _, _, ..] if head >> 4 == kind::HEARTBEAT => {
-            Some(UidHash(u16::from_le_bytes([*lo, *hi])))
-        }
+        [head, _, _, _, lo, hi, _, _, ..] if head >> 4 == kind::HEARTBEAT => Some(Claim {
+            fixed: head & 8 != 0,
+            uid_hash: UidHash(u16::from_le_bytes([*lo, *hi])),
+        }),
         _ => None,
     }
 }
@@ -155,7 +163,7 @@ mod tests {
     use super::*;
     use crate::{ChorusError, ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
     use wire_weaver::shrink_wrap::{
-        RefBox, RefVec, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes, un::U24,
+        RefBox, RefVec, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes, un::U23,
     };
     use ww_chorus_api::{ApiHashBits, Health, Mode, UidHash, Uptime};
     use ww_client_server::{ErrorKind, ResourceIndex};
@@ -315,15 +323,17 @@ mod tests {
             Mode::Maintenance,
             Mode::Update,
         ];
-        for uptime in [0, 1, 0xf, 0x10, 3600, 0x12_3456, 0xff_ffff] {
+        for uptime in [0, 1, 0xf, 0x10, 3600, 0x12_3456, 0x7f_ffff] {
             for (health, mode) in healths
                 .into_iter()
                 .zip(modes)
                 .chain([(Health::Warning, Mode::Operational)])
             {
                 for (uid, api) in [(0, 0), (0xabcd, 0x1234), (0xffff, 0x00ff)] {
+                    let fixed = uid != 0;
                     let heartbeat = Heartbeat {
-                        uptime: Uptime::new(U24::new(uptime).unwrap()),
+                        fixed,
+                        uptime: Uptime::new(U23::new(uptime).unwrap()),
                         health,
                         mode,
                         uid_hash: UidHash(uid),
@@ -331,17 +341,18 @@ mod tests {
                     };
                     let bytes = bytes(&ChorusMessage::Heartbeat(heartbeat));
                     assert_eq!(super::heartbeat(&heartbeat)[..], bytes, "{heartbeat:?}");
-                    assert_eq!(heartbeat_uid_hash(&bytes), Some(UidHash(uid)));
+                    let uid_hash = UidHash(uid);
+                    assert_eq!(heartbeat_claim(&bytes), Some(Claim { fixed, uid_hash }));
                     assert_eq!(request_head(&mut BufReader::new(&bytes)), Ok(None));
                 }
             }
         }
-        assert_eq!(heartbeat_uid_hash(&[0xa0, 0, 0, 0, 1, 2, 3]), None);
+        assert_eq!(heartbeat_claim(&[0xa0, 0, 0, 0, 1, 2, 3]), None);
         let value = bytes(&ChorusMessage::Value {
             seq: UNib32(7),
             data: TailBytes(&[0; 8]),
         });
-        assert_eq!(heartbeat_uid_hash(&value), None);
+        assert_eq!(heartbeat_claim(&value), None);
     }
 
     #[test]

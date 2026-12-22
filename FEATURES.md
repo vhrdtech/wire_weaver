@@ -1718,14 +1718,26 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_chorus::discovery` without I/O (`NodeDiscovery` on CBUS-3's message reader, `Roster`, `IdAllocator`,
   `BitRateSwitch`), anonymous sources and the allocator address in `ww_link`, `ww_device`'s
   `Server::with_discovery`, and `wire_weaver_client::can::discovery::BusDiscovery`. Tested on `ww_can_sim` with
-  boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 4.4 KB of
+  boards plugged in and out, two boards on one id and a bit-rate change of the whole bus. Discovery adds 6.2 KB of
   flash to a node on a Cortex-M0+ at `fw-z` (`just chorus-budget`). Docs `docs/transport/can.md#discovery`; who may
   re-address a node is CBUS-12.
 - ✅ **CBUS-15 The host follows a bit-rate switch of the whole bus** — `BusDiscovery::switch_bit_rate` waits for the
-  shared time of a switch every node staged and switches the host's interface with `CanBus::set_bit_rates`
+  shared time of a switch every node committed to and switches the host's interface with `CanBus::set_bit_rates`
   (`CanInterface::set_bit_rates`, on gs_usb and `ww_can_bus` boards), and refuses an interface that can't before
   it sends anything. The shared time is UTC or a tokio instant (`SharedClock`). See
   [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), `can::tests::discovery`.
+- ✅ **CBUS-16 A refused bit-rate switch leaves no node behind** — Staging changes nothing: the host commits once every
+  node staged the switch, finds each one again at the new bit rates, then tells them to keep those
+  (`BusNode::switch_step`). A refusal or a missing answer calls it off, and a node without the keep returns after 4 s.
+  `BitRateSwitch` is the host's side without I/O, `SwitchOutcome` names a node that may be behind. The losses covered
+  are in [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), tests
+  `ww_chorus/tests/it/bit_rate.rs`.
+- ✅ **CBUS-17 Fixed node ids** — An id a person set (`set_node_id`, a stored or a built-in one) is fixed, one the
+  allocator gave may move (`IdOrigin`), and `IdPolicy` overrides either. A node listens before it uses a fixed id, and
+  when another board has it, it is silent but for `Allocator::id_conflict`; `NodeDiscovery::conflict` is for its fault
+  lamp. A movable id gives way to a fixed one. The host's `Roster` tells of a `SilentBoard`, and a person gives one of
+  the two another id by its unique id. [Two boards on one node id](docs/transport/can.md#two-boards-on-one-node-id),
+  tests `ww_chorus/tests/it/discovery_host.rs`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without

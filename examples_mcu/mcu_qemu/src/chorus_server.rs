@@ -186,7 +186,7 @@ pub fn board() -> &'static mut JointBoard {
 #[cfg(feature = "chorus-discovery")]
 pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> {
     use wire_weaver::ww_version::{Version, WireVersion};
-    use ww_chorus::discovery::{NodeConfig, NodeDiscovery};
+    use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig, NodeDiscovery};
     use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank, UniqueId};
     static DISCOVERY: ConstStaticCell<NodeDiscovery<'static>> =
         ConstStaticCell::new(NodeDiscovery::new(
@@ -200,10 +200,11 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
                     rank: Rank::new(1),
                 }],
                 max_node_id: NodeId(wire_weaver::shrink_wrap::UNib32(63)),
+                id_policy: IdPolicy::ByOrigin,
                 heartbeat_period: ww_si::Millis::new(1000),
                 can_run_at: |_| true,
             },
-            Some(NodeId(wire_weaver::shrink_wrap::UNib32(5))),
+            Some(KeptId::allocated(NodeId(wire_weaver::shrink_wrap::UNib32(5)))),
             None,
             1,
         ));

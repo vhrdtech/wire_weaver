@@ -11,10 +11,11 @@
 #![doc = include_str!("../README.md")]
 
 use ww_api::prelude::*;
-use ww_api::shrink_wrap::un::U24;
+use ww_api::shrink_wrap::un::U23;
+use ww_si::origins::UnixMicros;
 use ww_si::prefix::One;
 use ww_si::units::{BitPerSecond, Second};
-use ww_si::{Fixed, Index};
+use ww_si::{Fixed, Index, Millis};
 use ww_version::{ApiHash, Version, WireVersion};
 #[cfg(feature = "std")]
 use ww_version::{ApiHashOwned, VersionOwned};
@@ -52,8 +53,7 @@ impl UniqueId {
     }
 }
 
-/// A [UniqueId]'s hash ([UniqueId::hash]). Two nodes that claim one node id tell each other apart by it: the lower
-/// hash keeps the id.
+/// A [UniqueId]'s hash ([UniqueId::hash]). Two nodes that claim one node id tell each other apart by it.
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -93,6 +93,25 @@ impl ApiHashBits {
 )]
 pub struct NodeId(pub UNib32);
 
+/// Who gave a node its id. The id is fixed or may move by it, unless a setting of the node says otherwise: a node
+/// never leaves a fixed id by itself, also when another board has it.
+// --8<-- [start:id_origin]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    ww_repr = u4,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub enum IdOrigin {
+    /// A person set it: with a tool, in the node's settings or in its firmware. It is fixed.
+    Set = 0,
+    /// The allocator gave it. It may move when two boards have it.
+    Allocated = 1,
+}
+// --8<-- [end:id_origin]
+
 /// A group of the bus API, by its position in the bus API's list of groups. On CAN, group `g` is the destination
 /// address `0x60 + g`.
 #[derive_shrink_wrap(
@@ -107,9 +126,9 @@ pub struct GroupId(pub u8);
 /// A member's place in its group, from 0: `WriteEach` holds the value of rank `r` at `r × size`.
 pub type Rank = Index<units::Member, u8>;
 
-/// Time since a node started, in whole seconds, wrapping after 2^24 s (194 days). A host that hears a node every
+/// Time since a node started, in whole seconds, wrapping after 2^23 s (97 days). A host that hears a node every
 /// second unwraps it; a drop far from the wrap point is a reboot.
-pub type Uptime = Fixed<Second, One, U24>;
+pub type Uptime = Fixed<Second, One, U23>;
 
 /// How a node is doing, as Cyphal's heartbeat says it.
 #[derive_shrink_wrap(
@@ -165,6 +184,8 @@ pub enum Mode {
     cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
 )]
 pub struct Heartbeat {
+    /// Whether the node's id is fixed: a node whose id may move leaves it to one whose id is fixed.
+    pub fixed: bool,
     /// Time since the node started.
     pub uptime: Uptime,
     /// How the node is doing.
@@ -226,6 +247,30 @@ pub struct BusBitRates {
     pub data: Option<BitRate>,
 }
 
+/// How long a node stays at the bit rates of a switch without [SwitchStep::Keep], on its own clock from the moment
+/// it switched. Then it returns to the bit rates it keeps over reboots.
+pub const SWITCH_TRIAL: Millis<u16> = Millis::new(4000);
+
+/// A step of a bit-rate switch of the whole bus, after every node staged it with [BusNode::switch_bit_rate].
+// --8<-- [start:switch_step]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    ww_repr = u4,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub enum SwitchStep {
+    /// Switch at the time staged. A node already at the new bit rates answers this too: it is there.
+    Commit = 0,
+    /// Every node is at the new bit rates: keep them over reboots.
+    Keep = 1,
+    /// The bus doesn't switch: forget the staged switch, or return from it.
+    CallOff = 2,
+}
+// --8<-- [end:switch_step]
+
 // --8<-- [start:roles]
 /// The role every node of a Chorus bus serves: its node info, and its configuration by unique id.
 ///
@@ -238,21 +283,29 @@ pub trait BusNode {
     /// What the node tells about itself, read by a roll call to All.
     property!(ro info: NodeInfo<'i>);
 
-    /// The node with `unique_id` takes the node id `node` and keeps it over reboots. The allocator sends it in
-    /// answer to [Allocator::allocate]; a host sends it to re-address a node. Sessions to the node's old id end.
+    /// The node with `unique_id` takes the node id `node` and keeps it over reboots, with who gave it. The allocator
+    /// sends it in answer to [Allocator::allocate] with [IdOrigin::Allocated], which a node with a fixed id refuses; a
+    /// host sends it with [IdOrigin::Set] to re-address a node. Sessions to the node's old id end. A node that takes
+    /// a fixed id listens first whether another board has it, and answers once it uses the id.
     #[effect(edit, persist, reset)]
-    fn set_node_id(unique_id: UniqueId, node: NodeId);
+    fn set_node_id(unique_id: UniqueId, node: NodeId, origin: IdOrigin);
 
     /// The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this
     /// message on.
     #[effect(edit, persist, reset)]
     fn set_bit_rate(unique_id: UniqueId, rates: BusBitRates);
 
-    /// Every node that runs it takes the bit rates `rates` and keeps them over reboots. It is sent to All inside a
-    /// timed request, so that the whole bus switches at one shared time: each node answers when it queued it, and
-    /// a host switches only once every node of its roster did.
-    #[effect(edit, persist, reset)]
+    /// Stages a switch of the whole bus to the bit rates `rates`. It is sent to All inside a timed request, whose
+    /// time names the switch in [BusNode::switch_step]. It changes nothing by itself: a node that gets no
+    /// [SwitchStep::Commit] before that time forgets it.
+    #[effect(edit)]
     fn switch_bit_rate(rates: BusBitRates);
+
+    /// The next step of the switch staged for the shared time `t`, sent to All. A committed node switches at `t` on
+    /// trial: without [SwitchStep::Keep] it returns to its old bit rates after [SWITCH_TRIAL]. A node that doesn't
+    /// have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].
+    #[effect(edit, persist, reset)]
+    fn switch_step(t: UnixMicros<u64>, step: SwitchStep);
 }
 
 /// The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.
@@ -265,6 +318,11 @@ pub trait Allocator {
     /// reply. The allocator answers with [BusNode::set_node_id] to All. `preferred` is the id the node had last,
     /// if it knows one.
     fn allocate(unique_id: UniqueId, preferred: Option<NodeId>);
+
+    /// The board `unique_id` has the fixed id `node`, and another board uses it. The board sends nothing as `node` and
+    /// repeats this from an anonymous source address every 1 to 2.05 s, with no reply, until a person gives it another
+    /// id with [BusNode::set_node_id].
+    fn id_conflict(unique_id: UniqueId, node: NodeId);
 }
 // --8<-- [end:roles]
 
@@ -284,12 +342,16 @@ pub mod args {
         pub const SET_BIT_RATE: u32 = 2;
         /// [BusNode::switch_bit_rate](super::super::BusNode::switch_bit_rate).
         pub const SWITCH_BIT_RATE: u32 = 3;
+        /// [BusNode::switch_step](super::super::BusNode::switch_step).
+        pub const SWITCH_STEP: u32 = 4;
     }
 
     /// The items of [Allocator] by resource index (a raw protocol field).
     pub mod allocator {
         /// [Allocator::allocate](super::super::Allocator::allocate).
         pub const ALLOCATE: u32 = 0;
+        /// [Allocator::id_conflict](super::super::Allocator::id_conflict).
+        pub const ID_CONFLICT: u32 = 1;
     }
 
     /// [BusNode::set_node_id]'s arguments.
@@ -302,6 +364,7 @@ pub mod args {
     pub struct SetNodeIdArgs {
         pub unique_id: UniqueId,
         pub node: NodeId,
+        pub origin: IdOrigin,
     }
 
     /// [BusNode::set_bit_rate]'s arguments.
@@ -327,6 +390,18 @@ pub mod args {
         pub rates: BusBitRates,
     }
 
+    /// [BusNode::switch_step]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct SwitchStepArgs {
+        pub t: UnixMicros<u64>,
+        pub step: SwitchStep,
+    }
+
     /// [Allocator::allocate]'s arguments.
     #[derive_shrink_wrap(
         borrowed,
@@ -337,5 +412,17 @@ pub mod args {
     pub struct AllocateArgs {
         pub unique_id: UniqueId,
         pub preferred: Option<NodeId>,
+    }
+
+    /// [Allocator::id_conflict]'s arguments.
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Copy, Clone, Debug, PartialEq, Eq),
+        cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+    )]
+    pub struct IdConflictArgs {
+        pub unique_id: UniqueId,
+        pub node: NodeId,
     }
 }

@@ -1,8 +1,8 @@
 //! A node's side of discovery (CBUS-2), sans-IO: its heartbeat, its node id by plug-and-play, its configuration by
 //! unique id, its answer to a roll call, and its half of conflict detection.
 //!
-//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::receive]), told when a staged
-//! bit-rate switch is due ([NodeDiscovery::due]), and polled for what to send ([NodeDiscovery::poll_transmit]) and
+//! [NodeDiscovery] is fed the Chorus messages the node receives ([NodeDiscovery::receive]), asked for the steps of a
+//! bit-rate switch that are due ([NodeDiscovery::due]), and polled for what to send ([NodeDiscovery::poll_transmit]) and
 //! when to poll again ([NodeDiscovery::poll_at]). It reads messages with the node's own reader, so it never decodes
 //! a whole [ChorusMessage](crate::ChorusMessage). It knows no medium:
 //! the caller maps [Source] and [Destination] onto addresses (on CAN: the node id, an anonymous pseudo-id from the
@@ -13,13 +13,24 @@
 //! - **Allocation:** without a node id, [Allocator::allocate](ww_chorus_api::Allocator) from an anonymous source to
 //!   the allocator, again after a random 1 to 2.05 s until the allocator's [BusNode::set_node_id](ww_chorus_api::BusNode)
 //!   to All names this node's unique id.
-//! - **Conflict:** a heartbeat from this node's own id with another unique-id hash: the node with the lower hash
-//!   keeps the id and sends a heartbeat at once, the other drops it and asks the allocator for a new one. Equal
-//!   hashes look the same as the node's own frame; the host catches them in a roll call.
+//! - **Fixed or movable id:** an id a person set is fixed, one the allocator gave may move ([IdOrigin]), and
+//!   [IdPolicy] overrides either.
+//! - **Listening first:** a node takes a fixed id only after it heard nobody use it for a heartbeat period and a half,
+//!   and sends nothing until then. The lower its unique-id hash, the sooner it is done, so of two boards that start
+//!   together the lower hash gets the id. A node with a movable id uses it at once.
+//! - **Conflict:** a heartbeat from this node's own id, of another board. A fixed id beats a movable one. Of two alike,
+//!   the one that listens gives way to the one there; when both use the id, the lower unique-id hash keeps it and
+//!   sends a heartbeat at once. A node with a movable id drops it and asks the allocator for a new one. A node with a
+//!   fixed id falls silent: it sends only [Allocator::id_conflict](ww_chorus_api::Allocator) from an anonymous source
+//!   until a person gives it an id, and [NodeDiscovery::conflict] says so for a fault lamp. Two boards with one hash
+//!   that use the id already look to each other like their own frames; the host catches them in a roll call.
 //! - **Roll call:** a node with a node id answers [BusNode::info](ww_chorus_api::BusNode) after a random wait of up to
 //!   65 ms, so that two boards on one node id don't answer at once.
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
-//!   or without a node id; `switch_bit_rate` by every node (the caller passes it on only from a timed request).
+//!   or without a node id.
+//! - **Bit-rate switch of the whole bus:** `switch_bit_rate` in a timed request stages it and changes nothing. A node
+//!   that got a commit too (`switch_step`) switches at that time, on trial: it returns to its old bit rates after
+//!   [SWITCH_TRIAL] unless it is told to keep the new ones, so a node that switched alone comes back by itself.
 //!
 //! The host's side, also sans-IO: [roster::Roster] follows the nodes, [allocator::IdAllocator] serves the allocator
 //! role, [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
@@ -28,15 +39,15 @@
 //! `docs/transport/can.md`.
 
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::un::U24;
+use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver::shrink_wrap::{BufReader, Error as WireError};
 use ww_chorus_api::args::{
-    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator as allocator_items,
-    bus_node,
+    AllocateArgs, IdConflictArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, SwitchStepArgs,
+    allocator as allocator_items, bus_node,
 };
 use ww_chorus_api::{
-    ApiHashBits, BusBitRates, Health, Heartbeat, Membership, Mode, NodeId, NodeInfo, UidHash,
-    UniqueId, Uptime,
+    ApiHashBits, BusBitRates, Health, Heartbeat, IdOrigin, Membership, Mode, NodeId, NodeInfo,
+    SWITCH_TRIAL, SwitchStep, UidHash, UniqueId, Uptime,
 };
 use ww_client_server::held::SharedTime;
 use ww_client_server::util::ErrorBytes;
@@ -45,7 +56,7 @@ use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Millis};
 use ww_version::{ApiHash, GlobalTypeId, Version, WireVersion};
 
-use crate::wire::{self, Refusal, kind};
+use crate::wire::{self, Claim, Refusal, kind};
 
 pub mod allocator;
 pub mod bit_rate;
@@ -111,17 +122,60 @@ pub struct Transmit<'b> {
     pub bytes: &'b [u8],
 }
 
+/// A node id with who gave it, as a node keeps it over reboots.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct KeptId {
+    pub node: NodeId,
+    pub origin: IdOrigin,
+}
+
+impl KeptId {
+    /// An id a person set, or one built into the firmware.
+    pub const fn set(node: NodeId) -> Self {
+        KeptId {
+            node,
+            origin: IdOrigin::Set,
+        }
+    }
+
+    /// An id the allocator gave.
+    pub const fn allocated(node: NodeId) -> Self {
+        KeptId {
+            node,
+            origin: IdOrigin::Allocated,
+        }
+    }
+}
+
+/// Whether a node's id is fixed, a setting of the node.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum IdPolicy {
+    /// By who gave it: fixed when a person set it, movable when the allocator gave it.
+    #[default]
+    ByOrigin,
+    /// Fixed, also when the allocator gave it.
+    Fixed,
+    /// Movable, also when a person set it.
+    Movable,
+}
+
 /// What a node is told to do by discovery.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    /// The node's id changed: set it as the link's own id and keep it over reboots. `None`: the node lost its id in
-    /// a conflict and sends anonymously until the allocator gives it another.
-    NodeId(Option<NodeId>),
-    /// Take these bit rates and keep them over reboots ([ww_chorus_api::BusNode::set_bit_rate]).
+    /// The node's id changed: keep it over reboots. `None`: the node lost its movable id in a conflict and sends
+    /// anonymously until the allocator gives it another. The link's own id follows [NodeDiscovery::source] and
+    /// [NodeDiscovery::node]: a fixed id is used only after listening.
+    NodeId(Option<KeptId>),
+    /// Another board uses the node's fixed id: the node is silent until a person gives it one. Show it on the fault
+    /// lamp ([NodeDiscovery::conflict]), and leave the id kept over reboots.
+    IdConflict(NodeId),
+    /// Take these bit rates, unless the node is at them already, and keep them over reboots: told alone
+    /// ([ww_chorus_api::BusNode::set_bit_rate]), or at the end of a switch of the whole bus.
     SetBitRate(BusBitRates),
-    /// Take these bit rates and keep them over reboots, with the whole bus
-    /// ([ww_chorus_api::BusNode::switch_bit_rate]).
-    SwitchBitRate(BusBitRates),
+    /// Take these bit rates with the whole bus, on trial: don't keep them over reboots.
+    TryBitRate(BusBitRates),
+    /// The trial failed: take back the bit rates kept over reboots.
+    ReturnBitRate,
 }
 
 /// What a node tells about itself, fixed for a firmware image.
@@ -139,6 +193,8 @@ pub struct NodeConfig<'a> {
     pub groups: &'a [Membership],
     /// The highest node id of the medium (63 on CAN): `set_node_id` with a higher one is refused.
     pub max_node_id: NodeId,
+    /// Whether the node's id is fixed, by who gave it if no setting says otherwise.
+    pub id_policy: IdPolicy,
     /// Time between heartbeats, 1 s by default.
     pub heartbeat_period: Millis<u16>,
     /// Whether the node's controller can run at these bit rates: a request for others is refused, so the node stays
@@ -149,14 +205,23 @@ pub struct NodeConfig<'a> {
 /// The kind of [ww_client_server::ErrorKind::UserStr] with this text, as the derived codec writes it.
 const NODE_ID_OUT_OF_RANGE: &[u8] = b"\x0dnode id out of range\x4a";
 /// As [NODE_ID_OUT_OF_RANGE].
+const NODE_ID_FIXED: &[u8] = b"\x0dnode id is fixed\x0a";
+/// As [NODE_ID_OUT_OF_RANGE].
 const BIT_RATE_NOT_SUPPORTED: &[u8] = b"\x0dbit rate not supported\x6a";
+/// As [NODE_ID_OUT_OF_RANGE].
+const NO_SUCH_SWITCH: &[u8] = b"\x0dno such bit-rate switch\x7a";
+/// As [NODE_ID_OUT_OF_RANGE].
+const SWITCH_RUNS: &[u8] = b"\x0danother bit-rate switch runs\x4b";
 
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
     Info,
     Done,
     NodeIdOutOfRange,
+    NodeIdFixed,
     BitRateNotSupported,
+    NoSuchSwitch,
+    SwitchRuns,
     ArgsDesFailed,
     Refused(Refusal),
 }
@@ -168,6 +233,40 @@ struct Reply {
     to: NodeId,
     seq: u32,
     kind: ReplyKind,
+}
+
+/// Where a node stands with its id.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Id {
+    /// None: the allocator is asked
+    Wanted,
+    /// Fixed, and not used yet: the node listens whether another board has it
+    Listening(NodeId),
+    Used(NodeId),
+    /// Fixed, and another board uses it
+    Conflict(NodeId),
+}
+
+/// Where a node stands in a bit-rate switch of the whole bus, which its shared time `t` names.
+#[derive(Copy, Clone, Debug)]
+enum Switch {
+    Idle,
+    /// Forgotten at `t` unless committed
+    Staged {
+        t: UnixMicros<u64>,
+        rates: BusBitRates,
+        committed: bool,
+    },
+    /// At the new bit rates until `until`, raw µs since boot
+    Trial {
+        t: UnixMicros<u64>,
+        rates: BusBitRates,
+        until: u64,
+    },
+    /// Kept: a repeated keep, whose first answer was lost, gets the same answer
+    Kept {
+        t: UnixMicros<u64>,
+    },
 }
 
 /// What [NodeDiscovery::receive] made of a message.
@@ -183,32 +282,40 @@ pub enum Taken {
 pub struct NodeDiscovery<'a> {
     config: NodeConfig<'a>,
     uid_hash: UidHash,
-    node: Option<NodeId>,
+    id: Id,
+    origin: IdOrigin,
     preferred: Option<NodeId>,
     pseudo: PseudoId,
     rng: u32,
     health: Health,
     mode: Mode,
-    /// Raw µs since boot of the next heartbeat or allocation request; `None` until the first poll.
+    /// Raw µs since boot of the next heartbeat, allocation request or conflict report, or of the end of listening;
+    /// `None` until the first poll.
     next_at: Option<u64>,
     /// Whole seconds since boot, counted up to `second_at` µs: M0+ has no 64-bit division.
     uptime: u32,
     second_at: u64,
     replies: [Option<Reply>; REPLIES_MAX],
-    /// The bus-wide switch of bit rates staged for a shared time.
-    switch: Option<(UnixMicros<u64>, BusBitRates)>,
+    switch: Switch,
 }
 
 impl<'a> NodeDiscovery<'a> {
-    /// A node with the node id it kept (static or from an earlier allocation), or `None` to ask the allocator,
-    /// which gets `preferred` as a hint. `seed` adds randomness to the unique id's (a free-running timer, an ADC's
+    /// A node with the node id it kept (set by a person, built in or from an earlier allocation), or `None` to ask
+    /// the allocator, which gets `preferred` as a hint. `seed` adds randomness to the unique id's (a free-running timer, an ADC's
     /// noise), so two boards that power up together pick other pseudo-ids and retry times.
     pub const fn new(
         config: NodeConfig<'a>,
-        node: Option<NodeId>,
+        kept: Option<KeptId>,
         preferred: Option<NodeId>,
         seed: u32,
     ) -> Self {
+        let (id, origin) = match kept {
+            Some(KeptId { node, origin }) if is_fixed(config.id_policy, origin) => {
+                (Id::Listening(node), origin)
+            }
+            Some(KeptId { node, origin }) => (Id::Used(node), origin),
+            None => (Id::Wanted, IdOrigin::Allocated),
+        };
         let uid_hash = config.unique_id.hash();
         let mut rng = seed ^ ((uid_hash.0 as u32) << 16 | uid_hash.0 as u32);
         if rng == 0 {
@@ -217,12 +324,13 @@ impl<'a> NodeDiscovery<'a> {
         let mut discovery = NodeDiscovery {
             config,
             uid_hash,
-            node,
+            id,
+            origin,
             preferred,
             pseudo: PseudoId(0),
             rng,
             health: Health::Nominal,
-            mode: if node.is_some() {
+            mode: if kept.is_some() {
                 Mode::Operational
             } else {
                 Mode::Initialization
@@ -231,20 +339,37 @@ impl<'a> NodeDiscovery<'a> {
             uptime: 0,
             second_at: 0,
             replies: [None; REPLIES_MAX],
-            switch: None,
+            switch: Switch::Idle,
         };
         discovery.pseudo = PseudoId(discovery.random());
         discovery
     }
 
-    /// The node's id, `None` while it waits for the allocator.
+    /// The id the node uses: `None` while it waits for the allocator, listens before it takes a fixed id, or is
+    /// silent because another board uses that.
     pub const fn node(&self) -> Option<NodeId> {
-        self.node
+        match self.id {
+            Id::Used(node) => Some(node),
+            Id::Wanted | Id::Listening(_) | Id::Conflict(_) => None,
+        }
+    }
+
+    /// The node's fixed id, when another board uses it and the node is silent: for a fault lamp.
+    pub const fn conflict(&self) -> Option<NodeId> {
+        match self.id {
+            Id::Conflict(node) => Some(node),
+            Id::Wanted | Id::Listening(_) | Id::Used(_) => None,
+        }
+    }
+
+    /// Whether the node never leaves its id by itself.
+    const fn fixed(&self) -> bool {
+        is_fixed(self.config.id_policy, self.origin)
     }
 
     /// Where the node sends from: its node id, or its pseudo-id.
     pub const fn source(&self) -> Source {
-        match self.node {
+        match self.node() {
             Some(node) => Source::Node(node),
             None => Source::Anonymous(self.pseudo),
         }
@@ -284,8 +409,8 @@ impl<'a> NodeDiscovery<'a> {
     /// Takes a Chorus message the node received from `source`, read by hand as [Node](crate::Node) reads its own: a
     /// node has no code for the whole [ChorusMessage](crate::ChorusMessage). [Taken::NotMine] for a message
     /// discovery doesn't serve, also one it can't read. A request with a `seq` leaves a reply for
-    /// [NodeDiscovery::poll_transmit]. `shared` is only asked for a timed `switch_bit_rate`, which is held until
-    /// [NodeDiscovery::due].
+    /// [NodeDiscovery::poll_transmit]. `shared` is only asked for a timed `switch_bit_rate`, whose time comes
+    /// with [NodeDiscovery::due].
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -293,8 +418,8 @@ impl<'a> NodeDiscovery<'a> {
         message: &[u8],
         shared: impl FnOnce() -> SharedTime,
     ) -> Taken {
-        if let Some(uid_hash) = wire::heartbeat_uid_hash(message) {
-            return Taken::Mine(self.heard(now, source, uid_hash));
+        if let Some(claim) = wire::heartbeat_claim(message) {
+            return Taken::Mine(self.heard(now, source, claim));
         }
         self.take(now, source, &mut BufReader::new(message), shared)
             .unwrap_or(Taken::NotMine)
@@ -343,8 +468,8 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    /// Holds a bus-wide switch of bit rates until the shared time `t`: a node whose shared clock is not locked
-    /// refuses it, as it refuses any timed request. A later one takes its place.
+    /// Stages a switch of the whole bus for the shared time `t`: a node whose shared clock is not locked refuses it,
+    /// as it refuses any timed request. A later one takes its place until it is committed.
     fn stage(
         &mut self,
         now: DeviceMicros<u64>,
@@ -358,69 +483,184 @@ impl<'a> NodeDiscovery<'a> {
             self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
             return;
         };
-        if !matches!(shared(), SharedTime::Locked(_)) {
-            let refusal = ReplyKind::Refused(Refusal::ClockNotLocked);
-            self.reply(now, source, seq, refusal);
-            return;
-        }
-        if !(self.config.can_run_at)(args.rates) {
-            self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
-            return;
-        }
-        self.switch = Some((t, args.rates));
-        self.reply(now, source, seq, ReplyKind::Done);
+        let answer = if matches!(
+            self.switch,
+            Switch::Trial { .. }
+                | Switch::Staged {
+                    committed: true,
+                    ..
+                }
+        ) {
+            ReplyKind::SwitchRuns
+        } else if !matches!(shared(), SharedTime::Locked(_)) {
+            ReplyKind::Refused(Refusal::ClockNotLocked)
+        } else if !(self.config.can_run_at)(args.rates) {
+            ReplyKind::BitRateNotSupported
+        } else {
+            self.switch = Switch::Staged {
+                t,
+                rates: args.rates,
+                committed: false,
+            };
+            ReplyKind::Done
+        };
+        self.reply(now, source, seq, answer);
     }
 
-    /// The staged switch of bit rates, once the shared time reached its time. One staged while the shared clock
-    /// is lost is dropped: the node stays on the old bit rates, and a host reaches it with `set_bit_rate`.
-    pub fn due(&mut self, shared: SharedTime) -> Option<Event> {
-        let (t, rates) = self.switch?;
-        match shared.now() {
-            None => {
-                self.switch = None;
-                None
+    /// Takes a step of the switch at `at`: what to answer, and what the node is told to do.
+    fn step(&mut self, at: UnixMicros<u64>, step: SwitchStep) -> (ReplyKind, Option<Event>) {
+        let same = |t: UnixMicros<u64>| t.raw() == at.raw();
+        match (step, &mut self.switch) {
+            (SwitchStep::Commit, Switch::Staged { t, committed, .. }) if same(*t) => {
+                *committed = true;
+                (ReplyKind::Done, None)
             }
-            Some(now) if now.raw() >= t.raw() => {
-                self.switch = None;
-                Some(Event::SwitchBitRate(rates))
+            (SwitchStep::Commit, Switch::Trial { t, .. }) if same(*t) => (ReplyKind::Done, None),
+            (SwitchStep::Keep, Switch::Trial { t, rates, .. }) if same(*t) => {
+                let rates = *rates;
+                self.switch = Switch::Kept { t: at };
+                (ReplyKind::Done, Some(Event::SetBitRate(rates)))
             }
-            Some(_) => None,
+            (SwitchStep::Keep, Switch::Kept { t }) if same(*t) => (ReplyKind::Done, None),
+            (SwitchStep::Commit | SwitchStep::Keep, _) => (ReplyKind::NoSuchSwitch, None),
+            (SwitchStep::CallOff, Switch::Trial { t, .. }) if same(*t) => {
+                self.switch = Switch::Idle;
+                (ReplyKind::Done, Some(Event::ReturnBitRate))
+            }
+            (SwitchStep::CallOff, Switch::Staged { t, .. }) if same(*t) => {
+                self.switch = Switch::Idle;
+                (ReplyKind::Done, None)
+            }
+            // too late: the node was told to keep it
+            (SwitchStep::CallOff, Switch::Kept { t }) if same(*t) => {
+                (ReplyKind::NoSuchSwitch, None)
+            }
+            (SwitchStep::CallOff, _) => (ReplyKind::Done, None),
+        }
+    }
+
+    /// What a bit-rate switch of the whole bus tells the node to do now: to try the new bit rates once the shared
+    /// time reached that of a committed switch, and to return from them after [SWITCH_TRIAL] without a keep. A
+    /// switch that is not committed by its time, or whose time comes with the shared clock lost, is forgotten.
+    pub fn due(&mut self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Event> {
+        match self.switch {
+            Switch::Staged {
+                t,
+                rates,
+                committed,
+            } => {
+                let reached = shared.now().map(|now| now.raw() >= t.raw());
+                match reached {
+                    Some(false) => None,
+                    Some(true) if committed => {
+                        let until = now.raw() + u64::from(SWITCH_TRIAL.get()) * 1000;
+                        self.switch = Switch::Trial { t, rates, until };
+                        Some(Event::TryBitRate(rates))
+                    }
+                    Some(true) | None => {
+                        self.switch = Switch::Idle;
+                        None
+                    }
+                }
+            }
+            Switch::Trial { until, .. } if now.raw() >= until => {
+                self.switch = Switch::Idle;
+                Some(Event::ReturnBitRate)
+            }
+            Switch::Trial { .. } | Switch::Idle | Switch::Kept { .. } => None,
         }
     }
 
     /// How long the owner may sleep before it asks [NodeDiscovery::due] again, as `ww_client_server`'s `Held`
-    /// says it: `None` while no switch is staged, zero when it is due or the shared time is gone.
-    pub fn sleep(&self, shared: SharedTime) -> Option<Micros<u64>> {
-        let (t, _) = self.switch?;
-        let left = shared
-            .now()
-            .map_or(0, |now| t.raw().saturating_sub(now.raw()));
-        Some(Micros::new(left - left / 512))
+    /// says it: `None` while no switch waits, zero when a step is due or the shared time is gone.
+    pub fn sleep(&self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Micros<u64>> {
+        match self.switch {
+            Switch::Staged { t, .. } => {
+                let left = shared
+                    .now()
+                    .map_or(0, |now| t.raw().saturating_sub(now.raw()));
+                Some(Micros::new(left - left / 512))
+            }
+            Switch::Trial { until, .. } => Some(Micros::new(until.saturating_sub(now.raw()))),
+            Switch::Idle | Switch::Kept { .. } => None,
+        }
     }
 
-    fn heard(
-        &mut self,
-        now: DeviceMicros<u64>,
-        source: Source,
-        uid_hash: UidHash,
-    ) -> Option<Event> {
+    fn heard(&mut self, now: DeviceMicros<u64>, source: Source, other: Claim) -> Option<Event> {
         let Source::Node(from) = source else {
             return None;
         };
-        if Some(from) != self.node || uid_hash == self.uid_hash {
-            return None;
-        }
-        if self.uid_hash < uid_hash {
-            // keeps the id: the other node hears this one at once and backs off
+        let fixed = self.fixed();
+        let keeps = match self.id {
+            Id::Listening(node) if node == from => !other.fixed,
+            Id::Used(node) if node == from => match (fixed, other.fixed) {
+                (true, false) => true,
+                (false, true) => false,
+                // the same as its own frames
+                _ if self.uid_hash == other.uid_hash => return None,
+                _ => self.uid_hash < other.uid_hash,
+            },
+            _ => return None,
+        };
+        if keeps {
+            // the other board hears this one at once and gives way
             self.next_at = Some(now.raw());
             return None;
         }
-        self.node = None;
+        self.pseudo = PseudoId(self.random());
+        self.replies = [None; REPLIES_MAX];
+        if fixed {
+            self.id = Id::Conflict(from);
+            self.next_at = Some(now.raw() + u64::from(self.random() & INFO_JITTER_MASK));
+            return Some(Event::IdConflict(from));
+        }
+        self.id = Id::Wanted;
         self.preferred = None;
         self.mode = Mode::Initialization;
-        self.pseudo = PseudoId(self.random());
         self.next_at = Some(now.raw() + self.retry().get());
         Some(Event::NodeId(None))
+    }
+
+    /// Takes the node id of a `set_node_id` for this node: a movable one at once, a fixed one after listening.
+    fn set_node_id(
+        &mut self,
+        now: DeviceMicros<u64>,
+        source: Source,
+        seq: u32,
+        kept: KeptId,
+    ) -> Option<Event> {
+        let KeptId { node, origin } = kept;
+        if node.0.0 == 0 || node.0.0 > self.config.max_node_id.0.0 {
+            self.reply(now, source, seq, ReplyKind::NodeIdOutOfRange);
+            return None;
+        }
+        let had = match self.id {
+            Id::Wanted => None,
+            Id::Listening(node) | Id::Used(node) | Id::Conflict(node) => Some(node),
+        };
+        if had.is_some() && self.fixed() && origin == IdOrigin::Allocated {
+            // a late answer of the allocator, or one that would move what a person set
+            self.reply(now, source, seq, ReplyKind::NodeIdFixed);
+            return None;
+        }
+        let changed = had != Some(node) || self.origin != origin;
+        if had.is_none() {
+            self.mode = Mode::Operational;
+        }
+        self.origin = origin;
+        self.preferred = Some(node);
+        let mut from = now.raw();
+        if self.id != Id::Used(node) {
+            if self.fixed() {
+                self.id = Id::Listening(node);
+                from += self.listen().get();
+            } else {
+                self.id = Id::Used(node);
+            }
+        }
+        self.next_at = Some(from);
+        self.reply(DeviceMicros::from_raw(from), source, seq, ReplyKind::Done);
+        changed.then_some(Event::NodeId(Some(kept)))
     }
 
     fn call(
@@ -440,19 +680,11 @@ impl<'a> NodeDiscovery<'a> {
                 if args.unique_id != self.config.unique_id {
                     return None;
                 }
-                if args.node.0.0 == 0 || args.node.0.0 > self.config.max_node_id.0.0 {
-                    self.reply(now, source, seq, ReplyKind::NodeIdOutOfRange);
-                    return None;
-                }
-                let changed = self.node != Some(args.node);
-                if self.node.is_none() {
-                    self.mode = Mode::Operational;
-                }
-                self.node = Some(args.node);
-                self.preferred = Some(args.node);
-                self.next_at = Some(now.raw());
-                self.reply(now, source, seq, ReplyKind::Done);
-                changed.then_some(Event::NodeId(Some(args.node)))
+                let kept = KeptId {
+                    node: args.node,
+                    origin: args.origin,
+                };
+                self.set_node_id(now, source, seq, kept)
             }
             bus_node::SET_BIT_RATE => {
                 let Ok(args) = SetBitRateArgs::from_ww_bytes(args) else {
@@ -466,6 +698,7 @@ impl<'a> NodeDiscovery<'a> {
                     self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
                     return None;
                 }
+                self.switch = Switch::Idle;
                 self.reply(now, source, seq, ReplyKind::Done);
                 Some(Event::SetBitRate(args.rates))
             }
@@ -474,6 +707,15 @@ impl<'a> NodeDiscovery<'a> {
                 let refusal = ReplyKind::Refused(Refusal::NotTimed);
                 self.reply(now, source, seq, refusal);
                 None
+            }
+            bus_node::SWITCH_STEP => {
+                let Ok(args) = SwitchStepArgs::from_ww_bytes(args) else {
+                    self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
+                    return None;
+                };
+                let (answer, event) = self.step(args.t, args.step);
+                self.reply(now, source, seq, answer);
+                event
             }
             _ => None,
         }
@@ -510,6 +752,11 @@ impl<'a> NodeDiscovery<'a> {
         now: DeviceMicros<u64>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
+        if let Id::Listening(node) = self.id
+            && self.next_at.is_some_and(|until| until <= now.raw())
+        {
+            self.id = Id::Used(node);
+        }
         while let Some(reply) = self.take_reply(now.raw()) {
             if let Some((destination, len)) = self.write_reply(reply, buf) {
                 return Some(Transmit {
@@ -522,23 +769,25 @@ impl<'a> NodeDiscovery<'a> {
         let now_raw = now.raw();
         let Some(next_at) = self.next_at else {
             // the first poll: a heartbeat at once, a request to the allocator after a random wait
-            self.next_at = Some(match self.node {
-                Some(_) => now_raw,
-                None => now_raw + u64::from(self.random() % 256) * 1000,
+            self.next_at = Some(match self.id {
+                Id::Used(_) => now_raw,
+                Id::Listening(_) => now_raw + self.listen().get(),
+                Id::Wanted | Id::Conflict(_) => now_raw + u64::from(self.random() % 256) * 1000,
             });
             return self.poll_transmit(now, buf);
         };
         if now_raw < next_at {
             return None;
         }
-        match self.node {
-            Some(node) => {
+        match self.id {
+            Id::Used(node) => {
                 self.next_at = Some(
                     now_raw.max(next_at) + u64::from(self.config.heartbeat_period.get()) * 1000,
                 );
                 let heartbeat = Heartbeat {
+                    fixed: self.fixed(),
                     uptime: Uptime::new(
-                        U24::new(self.uptime(now_raw) & 0xff_ffff).expect("masked to 24 bits"),
+                        U23::new(self.uptime(now_raw) & 0x7f_ffff).expect("masked to 23 bits"),
                     ),
                     health: self.health,
                     mode: self.mode,
@@ -553,24 +802,41 @@ impl<'a> NodeDiscovery<'a> {
                     bytes,
                 })
             }
-            None => {
-                self.next_at = Some(now_raw + self.retry().get());
-                let mut args_buf = [0u8; 24];
+            Id::Wanted => {
                 let args = AllocateArgs {
                     unique_id: self.config.unique_id,
                     preferred: self.preferred,
-                }
-                .to_ww_bytes(&mut args_buf)
-                .ok()?;
-                let item = (ALLOCATOR_GID, allocator_items::ALLOCATE);
-                let len = wire::call_item(buf, 0, item, args).ok()?;
-                Some(Transmit {
-                    source: Source::Anonymous(self.pseudo),
-                    destination: Destination::Allocator,
-                    bytes: &buf[..len],
-                })
+                };
+                self.ask_allocator(now_raw, allocator_items::ALLOCATE, &args, buf)
             }
+            Id::Conflict(node) => {
+                let args = IdConflictArgs {
+                    unique_id: self.config.unique_id,
+                    node,
+                };
+                self.ask_allocator(now_raw, allocator_items::ID_CONFLICT, &args, buf)
+            }
+            Id::Listening(_) => None,
         }
+    }
+
+    /// Calls `item` of the allocator from the pseudo-id, and again after [Self::retry].
+    fn ask_allocator<'b>(
+        &mut self,
+        now: u64,
+        item: u32,
+        args: &impl SerializeShrinkWrap,
+        buf: &'b mut [u8],
+    ) -> Option<Transmit<'b>> {
+        self.next_at = Some(now + self.retry().get());
+        let mut args_buf = [0u8; 24];
+        let args = args.to_ww_bytes(&mut args_buf).ok()?;
+        let len = wire::call_item(buf, 0, (ALLOCATOR_GID, item), args).ok()?;
+        Some(Transmit {
+            source: Source::Anonymous(self.pseudo),
+            destination: Destination::Allocator,
+            bytes: &buf[..len],
+        })
     }
 
     fn take_reply(&mut self, now: u64) -> Option<Reply> {
@@ -582,7 +848,7 @@ impl<'a> NodeDiscovery<'a> {
 
     /// Writes `reply` at the start of `buf`: where it goes and its length.
     fn write_reply(&self, reply: Reply, buf: &mut [u8]) -> Option<(Destination, usize)> {
-        self.node?;
+        self.node()?;
         let seq = reply.seq;
         let failed = |buf: &mut [u8], err_seq, kind| {
             wire::request_failed(buf, seq, ErrorBytes { err_seq, kind })
@@ -594,9 +860,12 @@ impl<'a> NodeDiscovery<'a> {
                 failed(buf, err_seq::method::ARGS, kind)
             }
             ReplyKind::NodeIdOutOfRange => failed(buf, err_seq::USER_ERROR, NODE_ID_OUT_OF_RANGE),
+            ReplyKind::NodeIdFixed => failed(buf, err_seq::USER_ERROR, NODE_ID_FIXED),
             ReplyKind::BitRateNotSupported => {
                 failed(buf, err_seq::USER_ERROR, BIT_RATE_NOT_SUPPORTED)
             }
+            ReplyKind::NoSuchSwitch => failed(buf, err_seq::USER_ERROR, NO_SUCH_SWITCH),
+            ReplyKind::SwitchRuns => failed(buf, err_seq::USER_ERROR, SWITCH_RUNS),
             ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
                 let (head, tail) = buf.split_at_mut(buf.len() / 2);
@@ -634,6 +903,14 @@ impl<'a> NodeDiscovery<'a> {
         Micros::new(ALLOCATE_RETRY.get() + u64::from(self.random() & RETRY_JITTER_MASK))
     }
 
+    /// How long the node listens before it takes a fixed id: a heartbeat period and a half, and 4 µs per step of its
+    /// unique-id hash, up to 262 ms. Of two boards that start together the one with the lower hash is done first and
+    /// keeps the id.
+    fn listen(&self) -> Micros<u64> {
+        let period = u64::from(self.config.heartbeat_period.get());
+        Micros::new(period * 1500 + u64::from(self.uid_hash.0) * 4)
+    }
+
     /// xorshift32: random enough to spread pseudo-ids and retries.
     const fn random(&mut self) -> u32 {
         let mut x = self.rng;
@@ -642,5 +919,13 @@ impl<'a> NodeDiscovery<'a> {
         x ^= x << 5;
         self.rng = x;
         x
+    }
+}
+
+const fn is_fixed(policy: IdPolicy, origin: IdOrigin) -> bool {
+    match policy {
+        IdPolicy::ByOrigin => matches!(origin, IdOrigin::Set),
+        IdPolicy::Fixed => true,
+        IdPolicy::Movable => false,
     }
 }

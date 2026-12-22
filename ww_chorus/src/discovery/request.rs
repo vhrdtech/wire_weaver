@@ -3,8 +3,10 @@
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_chorus_api::args::{SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, bus_node};
-use ww_chorus_api::{BusBitRates, NodeId, UniqueId};
+use ww_chorus_api::args::{
+    SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, SwitchStepArgs, bus_node,
+};
+use ww_chorus_api::{BusBitRates, IdOrigin, NodeId, SwitchStep, UniqueId};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 
@@ -46,17 +48,23 @@ pub fn read_info(seq: UNib32, buf: &mut [u8]) -> Option<&[u8]> {
     .ok()
 }
 
-/// [ww_chorus_api::BusNode::set_node_id], sent to All: the node with `unique_id` takes `node`.
+/// [ww_chorus_api::BusNode::set_node_id], sent to All: the node with `unique_id` takes `node`, given by
+/// `origin`.
 pub fn set_node_id(
     seq: UNib32,
     unique_id: UniqueId,
     node: NodeId,
+    origin: IdOrigin,
     buf: &mut [u8],
 ) -> Option<&[u8]> {
     call(
         seq,
         bus_node::SET_NODE_ID,
-        &SetNodeIdArgs { unique_id, node },
+        &SetNodeIdArgs {
+            unique_id,
+            node,
+            origin,
+        },
         buf,
     )
 }
@@ -77,7 +85,7 @@ pub fn set_bit_rate(
 }
 
 /// [ww_chorus_api::BusNode::switch_bit_rate] at the shared time `t` ([ChorusMessage::At]), sent to All: each node
-/// answers `seq` when it queued the switch, and switches at `t` without another answer.
+/// answers `seq` when it staged the switch, which changes nothing until [switch_step] commits it.
 pub fn switch_bit_rate_at(
     seq: UNib32,
     t: UnixMicros<u64>,
@@ -98,4 +106,14 @@ pub fn switch_bit_rate_at(
     }
     .to_ww_bytes(head)
     .ok()
+}
+
+/// [ww_chorus_api::BusNode::switch_step], sent to All: the next step of the switch staged for the shared time `t`.
+pub fn switch_step(
+    seq: UNib32,
+    t: UnixMicros<u64>,
+    step: SwitchStep,
+    buf: &mut [u8],
+) -> Option<&[u8]> {
+    call(seq, bus_node::SWITCH_STEP, &SwitchStepArgs { t, step }, buf)
 }

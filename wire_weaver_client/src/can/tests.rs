@@ -89,8 +89,11 @@ impl CanInterface for SimInterface {
         self.fd
     }
 
-    fn sets_bit_rates(&self) -> bool {
-        self.switches.is_some()
+    fn bit_rates(&self) -> Option<BusBitRates> {
+        self.switches.is_some().then_some(BusBitRates {
+            nominal: ww_si::Fixed::new(500_000),
+            data: self.fd.then_some(ww_si::Fixed::new(2_000_000)),
+        })
     }
 
     async fn set_bit_rates(&self, rates: BusBitRates) -> std::io::Result<()> {

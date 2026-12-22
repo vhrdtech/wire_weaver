@@ -2,6 +2,9 @@
 
 ### Breaking
 
+- `BusDiscovery::set_node_id` fixes the id; `Heard` gains `silent`, `DiscoveryEvent` gains `Silent` (CBUS-17).
+- `BusDiscovery::switch_bit_rate` has no `wait`, and returns a `SwitchOutcome` (CBUS-16).
+- `CanInterface::bit_rates` and `CanBus::bit_rates` replace `sets_bit_rates`: `None` when the interface can't switch (CBUS-16).
 - `can::gs_usb::ParseNameError` is `can::ParseNameError`, the error of `can::AdapterName` (TR-38).
 - `BusDiscovery::switch_bit_rate` switches the host's interface at `t`, and refuses one that can't (SocketCAN) before sending (CBUS-15).
 - `done_tx` of `Command::SendMessage` and `OpenStream` takes `sender.into()` (API-66).
@@ -88,6 +91,7 @@
 
 ### Features
 
+- `BusDiscovery::silent` lists the boards that are silent because another one uses their fixed node id (CBUS-17).
 - `expr::to_expr`: a value as a Rust expression `parse_value` reads back, quantities as `q!(3300 mV)`; `expr` re-exports `ww_quantity::expr` (CLT-103).
 - `CanBus::close` and `can::close_all` await `CanInterface::close`, which puts the controller back as it was (TR-40).
 - `can` feature: `CanBus`, `CanInterface` and `ClientConfig::can` reach one node of a CAN bus by node id (TR-6).

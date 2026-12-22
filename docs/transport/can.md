@@ -173,8 +173,9 @@ A node with a node id sends a heartbeat to All once a period, which is usually a
 ```
 
 The host marks a node offline when it has heard no heartbeat from it for 3.5 periods, so after 3 missed heartbeats.
-The uptime counts seconds in 24 bits and wraps after 194 days: the host unwraps it, and a node whose uptime goes back
-by less than half the range has rebooted.
+The uptime counts seconds in 23 bits and wraps after 97 days: the host unwraps it, and a node whose uptime goes back
+by less than half the range has rebooted. The `fixed` bit says whether the node may leave its node id by itself, as
+[Two boards on one node id](#two-boards-on-one-node-id) explains.
 
 When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its firmware
 version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
@@ -196,27 +197,118 @@ order:
 
 It never gives a node id on which it hears another board, nor its own.
 
+### Fixed and movable node ids
+
+A node keeps its node id together with who gave it:
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:id_origin"
+```
+
+An id that a person set is fixed: the node never leaves it by itself, because a person or a program counts on finding
+that board there. This holds for an id set with a tool, stored in the node's settings, or built into its firmware. An
+id that the allocator gave may move, because the board asked for any free one. The setting `NodeConfig::id_policy`
+overrides this in both directions: `Fixed` keeps an allocated id too, and `Movable` lets go of a set one.
+
+A node with a fixed id listens before it uses the id. It sends nothing for one and a half heartbeat periods, and up to
+262 ms more that depend on its unique id. With a heartbeat each second, it is on the bus 1.5 to 1.8 s after it
+starts. A node with a movable id sends at once.
+
+A node with a fixed id refuses a `set_node_id` from the allocator. `BusDiscovery::set_node_id` of the host sends the
+id as a person's, so it moves any node, and the new id is fixed unless the node's setting says otherwise.
+
 ### Two boards on one node id
 
-Two boards can end up on one node id, for example when both have a fixed id. Each heartbeat carries a 16-bit hash of
-the sender's unique id. A node that hears a heartbeat from its own id with another hash compares the two: the lower
-hash keeps the id, the other node drops it and asks the allocator for a new one.
+Two boards can end up on one node id, for example when both have the same id built in. Each heartbeat carries a
+16-bit hash of the sender's unique id and the `fixed` bit, so a node that hears a heartbeat from its own id knows that
+another board has it. What happens then depends on the two ids:
 
-Two unique ids with the same hash look to each node like its own frames. The host catches them when it reads the
-node's info: the two boards answer with different unique ids, and the allocator moves one of them. The board that its
-table has on that id keeps it, else the one with the lower unique id. A node waits a random 0 to 65 ms before it
-answers an info read, because two answers at the same time would interleave from one source and the link would drop
-the second as a repeat. About one time in 64 the two answers still overlap, and the next roll call catches the
-conflict.
+| This node | The other board | Who keeps the id |
+|---|---|---|
+| Fixed | Movable | This node, and it sends a heartbeat at once |
+| Movable | Fixed | The other board |
+| Fixed, still listening | Fixed | The other board, whatever the hashes |
+| Both fixed or both movable, both in use | | The board with the lower hash |
+
+A node with a movable id drops it and asks the allocator for a new one. A node with a fixed id becomes silent instead:
+it sends nothing under that id, answers no request, and reports the conflict. The report is `Allocator::id_conflict`
+with its unique id and the node id, sent from an anonymous address every 1 to 2.05 s.
+
+Two boards with one fixed id that start together both listen. The one with the lower hash listens for a shorter time,
+so it gets the id and the other becomes silent. When their starts differ by more than their listening times do, the
+board that is ready first gets the id.
+
+#### Resolving the conflict
+
+A person resolves the conflict, because no program can know which board belongs on the id:
+
+1. The host sends `DiscoveryEvent::Silent` with the unique id of the silent board, and that of the board that uses the
+   id once it is known. `BusDiscovery::silent` lists these boards, and `ww list --can` warns about each.
+2. The person chooses the board that gets another id, and calls `BusDiscovery::set_node_id` with its unique id. A
+   silent board takes messages to All, so it hears this too.
+3. If the person moved the board that used the id, the silent board needs a `set_node_id` too, with the id it had. It
+   also takes the id after a restart, when it hears nobody there.
+
+#### Conflicts that show late
+
+Some conflicts take longer to show:
+
+- **Equal hashes.** Two unique ids with the same hash look to each node like its own frames once both use the id. This
+  needs a simultaneous start, or two movable ids, because a listening node takes any heartbeat on its id for another
+  board's. The host catches them when it reads the node's info: the two boards answer with different unique ids, and
+  the host sends `DiscoveryEvent::Conflict`. The allocator moves one of them if the ids are movable. The board that
+  its table has on that id keeps it, else the one with the lower unique id. For fixed ids, a person calls
+  `set_node_id`.
+- **Overlapping answers.** A node waits a random 0 to 65 ms before it answers an info read, because two answers at the
+  same time would interleave from one source and the link would drop the second as a repeat. About one time in 64 the
+  two answers still overlap, and the next roll call catches the conflict.
+- **A lost heartbeat.** A node that misses the other board's heartbeat while it listens starts to use the id. The next
+  heartbeat shows the conflict, and the hashes decide it.
 
 ### The bit rate of a whole bus
 
-A node set to another bit rate than the rest of the bus can't talk to it, so the whole bus changes together, in two
-phases. The host sends `BusNode::switch_bit_rate` inside an `At` request to All, with a shared time far enough ahead.
-Each node stages the change and answers. At that time every node that staged it switches, and the host switches with
-them once every online node of its roster did. A node that refused or did not answer keeps the old bit rate: the host
-reaches it later on a bench with `BusNode::set_bit_rate`, which names one node by its unique id. A staged change can't
-be called back.
+A node set to another bit rate than the rest of the bus can't talk to it, so the whole bus changes together, or
+nothing changes. The host takes the bus through these steps:
+
+1. **Stage.** The host sends `BusNode::switch_bit_rate` inside an `At` request to All. Its time, at least a second
+   ahead, names the switch. Each node answers whether it can run at the new bit rates. Staging changes nothing by
+   itself: a node forgets the switch when its time passes without a commit.
+2. **Commit.** Once every node staged the switch, the host sends `BusNode::switch_step` with `Commit`, and each node
+   answers.
+3. **Switch.** At the shared time, every committed node takes the new bit rates on trial, and so does the host. The
+   host sends the commit again there. An answer proves that the node arrived.
+4. **Keep.** Once every node answered at the new bit rates, the host sends `Keep`, and each node stores them.
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:switch_step"
+```
+
+The host repeats each step every 100 ms until every node answered. It counts on the nodes that its roster has online,
+and on every node that joins before the switch. A node that refuses or stays silent before `Keep` calls the switch
+off for all: the host sends `CallOff`, and `switch_bit_rate` reports the node.
+
+A node on trial that gets no `Keep` within 4 seconds of its own clock returns to the bit rates it stores. It does so
+even when it hears other nodes, because those may have switched by mistake too. That is why no single loss leaves a
+node behind:
+
+| What is lost | What happens |
+|---|---|
+| Some copies of any step, or of its answers | The next copy arrives, and the switch goes on |
+| Every commit to a node | The host calls the switch off before its time, and no node switches |
+| Every call-off to a node that committed | The node switches alone and returns after 4 seconds |
+| The host, between staging and commit | No node switches |
+| The host, after the commit and before `Keep` | Every node switches and returns after 4 seconds |
+| A node, between its commit and the switch | The host doesn't find it at the new bit rates, and every node returns |
+| Every `Keep` to one node | The node returns alone: the outcome `Unconfirmed` names it |
+
+The last row is the one loss that the steps don't cover. The node answered at the new bit rates, and then every copy
+of `Keep` failed to reach it within 3.5 seconds, for example because it lost power at that moment. The host and the
+other nodes are at the new bit rates by then. A host that dies while it sends `Keep` can leave the same split. To
+bring such a node back, set the host alone to the old bit rates and send it `BusNode::set_bit_rate`, which names one
+node by its unique id.
+
+A node that runs at another bit rate than the bus disturbs it with error frames, for up to 4 seconds in the third
+row. A node without a node id can't answer. It takes part when it hears the steps, but the host doesn't count on it.
 
 The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
 change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
@@ -227,8 +319,8 @@ and netlink (TR-39).
 
 A node takes part in discovery through `ww_device`'s server. `Server::with_discovery` adds a `NodeDiscovery` to a
 server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
-is a `const fn`. It takes the node's unique id, its API hash and versions, and the node id that the node kept from
-its last run, if any.
+is a `const fn`. It takes the node's unique id, its API hash and versions, and the `KeptId` that the node kept from
+its last run, if any. An id built into the firmware is `KeptId::set`.
 
 ```rust
 --8<-- "tests/chorus/tests/it/bus.rs:discovery"
@@ -236,20 +328,29 @@ its last run, if any.
 
 A node without a node id starts with `CanSource::unaddressed` and `CanSink::anonymous`. The server then sends the
 allocation requests and the heartbeats by itself, and answers the info reads and the `BusNode` calls before the
-generated dispatcher sees them. When the node id changes, the server sets the new one as the source of the sink and
-as the own address of the receiver.
+generated dispatcher sees them. When the node id changes, or the node has listened long enough to use a fixed one, the
+server sets it as the source of the sink and as the own address of the receiver.
 
-`take_event` returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a
-new bit rate, which it sets in its CAN controller. A bit-rate change of the whole bus comes as its event at the
-shared time of the `At` request. A node refuses bit rates its controller can't run at
-(`NodeConfig::can_run_at`), so a host knows before the bus changes. A node whose clock is not locked refuses
-such a change, and a node whose clock is no longer locked at that time drops it.
+`take_event` returns what the firmware has to keep or apply. The firmware stores a new node id with its origin over
+reboots. On `IdConflict`, another board uses the node's fixed id: the firmware turns on its fault lamp and leaves the
+stored id as it is. `NodeDiscovery::conflict` gives the same state at any time, until the node gets an id. The three
+events about bit rates tell the firmware what to do with its CAN controller and with its settings:
+
+| Event | CAN controller | Settings |
+|---|---|---|
+| `SetBitRate` | Set these bit rates | Store them |
+| `TryBitRate` | Set these bit rates | Leave them |
+| `ReturnBitRate` | Set the stored bit rates | Leave them |
+
+A node refuses bit rates its controller can't run at (`NodeConfig::can_run_at`), so a host knows before the bus
+changes. A node whose clock is not locked refuses to stage a switch, and a node whose clock is no longer locked at
+that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 4.4 KB of flash and 256 bytes of static
-memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,300 instructions.
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.2 KB of flash and 272 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,400 instructions.
 
-Discovery reads every message before the node does, so each step of the board costs about 800 instructions more.
+Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:
 
 ```console
@@ -264,20 +365,19 @@ The figures below come from the same program as those of Chorus, with discovery 
 --8<-- "wire_weaver_client/src/can/tests/discovery.rs:start"
 ```
 
-It keeps the roster (`roster`), sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
-shares its node id with another board, and serves the allocator role if the configuration says so (`allocations`,
-`insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
-id, and `switch_bit_rate` changes the bit rate of the whole bus and says whether every node staged it
-(`SwitchStatus`).
+It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
+shares its node id with another board, and when a board is silent because its fixed id is in use. It serves the
+allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
+id, and `switch_bit_rate` changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
-When every node staged the change, `switch_bit_rate` waits for the shared time and switches the host's interface
-with `CanBus::set_bit_rates`, then returns. Tokio's timer has a step of 1 ms, so the host switches up to 1 ms after
-the nodes. The shared time is the host's UTC by default, for nodes whose clocks are synced to it.
-`DiscoveryConfig::clock(SharedClock::Since { start, at })` counts on tokio's clock instead, from the shared time `at`
-at the instant `start`, for simulated nodes. Before
-it sends anything, `switch_bit_rate` refuses an interface that can't switch, and bit rates that don't keep the format
-the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches the host alone, for
-example after `set_bit_rate` moved the only board on a bench.
+At the shared time, `switch_bit_rate` switches the host's interface with `CanBus::set_bit_rates`. Tokio's timer has a
+step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
+after the shared time, or about 5 seconds after it when a node may have missed the call-off. The shared time is the
+host's UTC by default, for nodes whose clocks are synced to it. `DiscoveryConfig::clock(SharedClock::Since { start, at
+})` counts on tokio's clock instead, from the shared time `at` at the instant `start`, for simulated nodes. Before it
+sends anything, `switch_bit_rate` refuses an interface that can't switch, a time less than a second ahead, and bit rates
+that don't keep the format the bus was attached with: a data bit rate on CAN FD only. `CanBus::set_bit_rates` switches
+the host alone, for example after `set_bit_rate` moved the only board on a bench.
 
 ### Who may re-address a node
 
@@ -288,8 +388,11 @@ the same as any sender can call a node's methods. A security review of discovery
   included: who may send them, and whether a node takes them only in a mode the user chose (commissioning).
 - A node that answers in the allocator's place, from its own node id, with node ids it chooses.
 - A flood of `Allocator::allocate` from anonymous addresses that fills the allocator's table.
-- A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id.
-- `BusNode::switch_bit_rate` inside an `At` from any sender, which takes the nodes that stage it off the bus.
+- A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id, or become silent if
+  the id is fixed.
+- A flood of `Allocator::id_conflict` with forged unique ids, which hides a real silent board among them.
+- `BusNode::switch_bit_rate` and `BusNode::switch_step` from any sender, which take the nodes that commit to it off
+  the bus: for 4 seconds, or for good with a `Keep`.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
 
 ## CAN FD

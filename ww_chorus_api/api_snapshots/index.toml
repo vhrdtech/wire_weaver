@@ -4,4 +4,10 @@
 index_format = 1
 
 [files]
-"ww_chorus_api_0_1_0.ron" = "79db22f7cbf7515584bcd27ed0a0c26070b0583867667d0882805f61f79cf012"
+"superseded/ww_chorus_api_0_1_0-trait-Allocator-eea4ba31981a3665.ww" = "eea4ba31981a36659ca97b3216bd99a2333a474b20516225ee6312aefa1a256b"
+"superseded/ww_chorus_api_0_1_0-trait-BusNode-9f1802bab79d8499.ww" = "9f1802bab79d8499a8d89bfd0e9f677fedb6c16ef681e48b705e0ec2ed1af6d2"
+"superseded/ww_chorus_api_0_1_0-trait-BusNode-dbc16b566550d315.ww" = "dbc16b566550d315b5ffd4266f4b49601fbdb2e5cc6906f3ece95508501e75cb"
+"superseded/ww_chorus_api_0_1_0-type-Heartbeat-d9b05e470ff741b1.ww" = "d9b05e470ff741b10e252f54ff58ac6e291d9444827230d17038eafd3f603007"
+"superseded/ww_chorus_api_0_1_0-type-UidHash-5ed876d2dbe09eb3.ww" = "5ed876d2dbe09eb35a290c8486d9d88555f297471add833d3a1b569e32a08d7a"
+"superseded/ww_chorus_api_0_1_0-type-args.SetNodeIdArgs-766e00f7796bc004.ww" = "766e00f7796bc00467e115c52aeb7d0d24b9d1e1b36c8deaa8ebbfbc2056a1f2"
+"ww_chorus_api_0_1_0.ron" = "dc6c2031ee1fe8cfb74c627e180086aa0f9841314990e0cec043b8dea9d3f5e9"

@@ -968,12 +968,39 @@ pub fn table() -> Vec<Typed> {
         case_debug("chorus.heartbeat", || {
             use chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, UidHash, Uptime};
             chorus::ChorusMessageOwned::Heartbeat(Heartbeat {
-                uptime: Uptime::new(wire_weaver::shrink_wrap::un::U24::new(3600).unwrap()),
+                fixed: false,
+                uptime: Uptime::new(wire_weaver::shrink_wrap::un::U23::new(3600).unwrap()),
                 health: Health::Advisory,
                 mode: Mode::Operational,
                 uid_hash: UidHash(0xabcd),
                 api_hash: ApiHashBits(0x1234),
             })
+        }),
+        case_debug("chorus.heartbeat.fixed_id", || {
+            use chorus::ww_chorus_api::{ApiHashBits, Health, Heartbeat, Mode, UidHash, Uptime};
+            chorus::ChorusMessageOwned::Heartbeat(Heartbeat {
+                fixed: true,
+                uptime: Uptime::new(wire_weaver::shrink_wrap::un::U23::new(0x7f_fffe).unwrap()),
+                health: Health::Nominal,
+                mode: Mode::Operational,
+                uid_hash: UidHash(0xabcd),
+                api_hash: ApiHashBits(0x1234),
+            })
+        }),
+        case_debug("chorus.args.set_node_id", || chorus::ww_chorus_api::args::SetNodeIdArgs {
+            unique_id: chorus::ww_chorus_api::UniqueId([0x5a; 16]),
+            node: chorus::ww_chorus_api::NodeId(UNib32(12)),
+            origin: chorus::ww_chorus_api::IdOrigin::Allocated,
+        }),
+        case_debug("chorus.args.id_conflict", || {
+            chorus::ww_chorus_api::args::IdConflictArgs {
+                unique_id: chorus::ww_chorus_api::UniqueId([0x5a; 16]),
+                node: chorus::ww_chorus_api::NodeId(UNib32(12)),
+            }
+        }),
+        case_debug("chorus.args.switch_step", || chorus::ww_chorus_api::args::SwitchStepArgs {
+            t: ww_si::origins::UnixMicros::from_raw(1_000_000),
+            step: chorus::ww_chorus_api::SwitchStep::Keep,
         }),
         // ww_link's Disconnect payload, not in the API model
         case_borrowed_only(

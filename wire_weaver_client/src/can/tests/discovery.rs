@@ -31,6 +31,7 @@ fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         bus_wire: WireVersion::new(1, 0),
         firmware: Version::new(1, 2, 3),
         groups: &[],
+        serial: None,
         max_node_id: NodeId(UNib32(63)),
         id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),

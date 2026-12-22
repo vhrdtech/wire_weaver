@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use can_cli::{BOARD_NODE, BOARD_UID, MARKS_ENV, UNPLUG_ENV};
+use can_cli::{BOARD_NODE, BOARD_SERIAL, BOARD_UID, MARKS_ENV, UNPLUG_ENV};
 
 /// The board as `--can` names it.
 fn node() -> String {
@@ -84,7 +84,7 @@ fn introspect_shows_the_tree_and_closes_the_bus() {
     assert_eq!(marks, "opened\nclosed\n");
 }
 
-/// A roll call reads the node's serial (its unique id), firmware and API hash. The product shows as that hash until
+/// A roll call reads the node's serial (the board's USB serial), firmware and API hash. The product shows as that hash until
 /// the API is known, here from the board's own introspection data.
 #[test]
 fn list_names_the_node_by_roll_call() {
@@ -101,10 +101,7 @@ fn list_names_the_node_by_roll_call() {
     let (out, marks) = run(&scratch, &list);
     let unknown = format!("product=\"unknown API {hash}\"");
     assert!(out.contains(&unknown), "{out}");
-    assert!(
-        out.contains(&format!("serial={}", hex(&BOARD_UID.0))),
-        "{out}"
-    );
+    assert!(out.contains(&format!("serial={BOARD_SERIAL} ")), "{out}");
     assert!(out.contains("firmware=1.2.3"), "{out}");
     assert_eq!(marks, "opened\nclosed\n");
 

@@ -1344,6 +1344,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   devices served in the process, holders' lock files). Each entry has its key, `Reach` (hub, direct, both) and
   `DeviceState`; `watch()` follows hotplug, hub, LAN and in-process changes. `ww list` uses it. See
   `docs/advanced/hub_sharing.md#every-device-in-one-list`; tested in `tests/hub_reconnect` (`device_list`).
+- 🧪 **CLT-112 One board on USB and CAN is one device** — A node tells its USB serial number in `NodeInfo::serial`;
+  `device_list::boards()` joins a list's entries by it, and `ww list` shows one row with an `ALSO` column. Open: the
+  first check, the hub's serial of a CAN node from `NodeInfoOwned::serial_text()`, and a bench board on both.
 - ✅ **CLT-36 Immediate failure of a call on a link that went down** — After the device resets or the link goes, a
   call fails at once with `Error::Disconnected` until `Commander::reconnect` connects again. Tested in
   `tests/methods` (`call_while_disconnected_fails_at_once`).

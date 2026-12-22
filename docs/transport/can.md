@@ -187,8 +187,8 @@ The uptime counts seconds in 23 bits and wraps after 97 days: the host unwraps i
 by less than half the range has rebooted. The `fixed` bit says whether the node may leave its node id by itself, as
 [Two boards on one node id](#two-boards-on-one-node-id) explains.
 
-When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its firmware
-version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
+When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its serial
+number, its firmware version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
 
 ### Node ids by plug-and-play
 
@@ -345,8 +345,9 @@ the interface down and up again. This has effects outside of the program:
 A node takes part in discovery through `ww_device`'s server, the async or the
 [blocking one](../api/chorus.md#without-an-async-runtime). `Server::with_discovery` adds a `NodeDiscovery` to a
 server that serves the bus with `with_chorus`. The discovery state is static, like the node's: `NodeDiscovery::new`
-is a `const fn`. It takes the node's unique id, its API hash and versions, and the `KeptId` that the node kept from
-its last run, if any. An id built into the firmware is `KeptId::set`.
+is a `const fn`. It takes the node's unique id, its serial number, its API hash and versions, and the `KeptId` that the
+node kept from its last run, if any. An id built into the firmware is `KeptId::set`. Give a board with USB the serial
+number of its USB descriptor here: hosts then see that the USB device and the CAN node are one board.
 
 ```rust
 --8<-- "tests/chorus/tests/it/bus.rs:discovery"

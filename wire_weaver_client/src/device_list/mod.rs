@@ -16,6 +16,7 @@
 //! Listing opens no device: USB comes from the OS's enumeration, probes from probe-rs's, the hub answers from its
 //! own registry. A hub is never started for a list.
 
+mod boards;
 mod merge;
 mod sources;
 mod watch;
@@ -23,6 +24,7 @@ mod watch;
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub use boards::{ListedBoard, boards};
 pub use watch::{DeviceChange, DeviceWatch};
 
 use crate::DeviceInfo;
@@ -41,8 +43,8 @@ pub const HUB_TIMEOUT_DEFAULT: Duration = Duration::from_secs(3);
 pub struct ListedDevice {
     /// The key the hub and the holders' lock files know the device by: `usb:<vid>:<pid>:<serial>`,
     /// `usb:<vid>:<pid>@<bus>-<ports>` without a serial number (see [crate::hub::key_of]),
-    /// `rtt:<probe serial>[:<chip>]`, `usbsim:<socket>`, `ipc:<socket>`, `inproc:<path>`, `lan:<instance>`. Unique in
-    /// a list.
+    /// `rtt:<probe serial>[:<chip>]`, `usbsim:<socket>`, `ipc:<socket>`, `inproc:<path>`, `lan:<instance>`,
+    /// `can:<bus>:<node>`. Unique in a list.
     pub key: String,
     pub transport: Transport,
     pub reach: Reach,
@@ -126,6 +128,8 @@ pub enum Transport {
     InProcess,
     /// A WebSocket server found on the LAN.
     Lan,
+    /// A node on a CAN bus that the hub has open, `can:<bus>:<node>`.
+    Can,
     /// A key this client doesn't know.
     Other,
 }
@@ -140,6 +144,7 @@ impl Transport {
             Some("ipc") => Transport::LocalSocket,
             Some("inproc") => Transport::InProcess,
             Some("lan") => Transport::Lan,
+            Some("can") => Transport::Can,
             _ => Transport::Other,
         }
     }

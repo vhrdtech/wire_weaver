@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN node tells its USB serial number; `ww list` shows a board on USB and CAN once. See `ww_chorus_api`, `wire_weaver_cli`.
 - The link tap records the frames of a CAN connection with their identifiers (TR-36). See `ww_tap`, `wire_weaver_client`.
 - A SocketCAN interface follows a bit-rate switch of its CAN bus (TR-39). See `wire_weaver_client`.
 - The sizes of fixed Chorus types with padding inside are exact (P2401#22dec-2059). See `ww_chorus`.

@@ -15,14 +15,16 @@ use futures_lite::StreamExt;
 use std::sync::Arc;
 use tokio::sync::watch;
 use wire_weaver::CallContext;
-use wire_weaver::by_path::{ByPath, PathAnswer, PathOp, item_at};
+use wire_weaver::by_path::{
+    ByPath, PathAnswer, PathOp, encode, item_at, refused_write, write_error,
+};
 use wire_weaver::call::{self, BoxFuture, ItemSource, ItemStream, next_item};
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::slot::MountBackend;
 use wire_weaver::ww_api::mount::MountPresenceOwned;
-use ww_client_server::{PathKind, PathKindOwned, ResourceIndex};
+use ww_client_server::{ErrorKindOwned, PathKind, PathKindOwned, ResourceIndex};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, Delivery, TypeOwned};
 
 /// A connection as a slot's backend: its device's API, `Up` while connected. A connection made without keeping
@@ -173,11 +175,12 @@ async fn request(
             PathAnswer::Bytes(value.0)
         }
         PathOp::Write(value) => {
-            cmd.prepare_write::<Error>(at, Ok(value), "")
+            let result = cmd
+                .prepare_write::<Error>(at, Ok(value), "")
                 .with_call_context(cx)
                 .write()
-                .await?;
-            PathAnswer::Bytes(Vec::new())
+                .await;
+            PathAnswer::Bytes(written(cmd, path, result)?)
         }
         PathOp::Open(args) => {
             let mut stream = stream_at(cmd, path)?.unwrap_or(StreamAt {
@@ -238,6 +241,31 @@ async fn request(
             PathAnswer::Observed(observe_path::observe(cmd, cx, path, properties).await?)
         }
     })
+}
+
+/// The bytes a write answers with, as a local implementation's: the `Result<(), E>` of a property with an error type,
+/// empty for one without. A device sends the error alone, so without the API's model, or when the model
+/// can't read it, a refusal stays an error.
+fn written(
+    cmd: &Commander,
+    path: &[u32],
+    result: Result<(), Error>,
+) -> Result<Vec<u8>, call::Error> {
+    let api = cmd.api();
+    let typed = api
+        .as_deref()
+        .and_then(|api| Some((api, write_error(api, path)?)));
+    match (result, typed) {
+        (Ok(()), None) => Ok(Vec::new()),
+        (Ok(()), Some(_)) => encode(&Ok::<(), ()>(())),
+        (Err(Error::RemoteError(remote)), Some((api, ty)))
+            if let ErrorKindOwned::UserBytes(error) = &remote.kind
+                && let Ok(refused) = refused_write(api, ty, error) =>
+        {
+            Ok(refused)
+        }
+        (Err(e), _) => Err(e.into()),
+    }
 }
 
 /// Writes `items` to the device's sink at `path` as the generated client does: opens it, sends each item's bytes,

@@ -15,6 +15,7 @@ use shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Multiplicity, PropertyAccess,
+    TypeOwned, ValueOwned,
 };
 
 use crate::CallContext;
@@ -29,7 +30,9 @@ pub enum PathOp {
     Call(Vec<u8>),
     /// Reads the property at the path, or an array's valid indices at the array's path.
     Read,
-    /// Writes the bytes of a value to the property at the path.
+    /// Writes the bytes of a value to the property at the path. A property with an error type ([write_error])
+    /// answers its `Result<(), E>`, so `Ok` alone doesn't say that the value was written: read the answer with
+    /// [PathAnswer::into_written] (CLT-114).
     Write(Vec<u8>),
     /// Opens the stream at the path, with the bytes of its stream function's arguments (none for a bare `stream!`):
     /// a plain one answers [PathAnswer::Stream], a counted or reliable one [PathAnswer::Positioned].
@@ -91,7 +94,8 @@ impl PathOp {
 
 /// The answer to a [PathOp].
 pub enum PathAnswer {
-    /// A call's return value or a read's value; empty for a write and for a method that returns nothing. Also the
+    /// A call's return value or a read's value; empty for a method that returns nothing. For a write the
+    /// `Result<(), E>` of a property with an error type, empty for one without ([PathAnswer::into_written]). Also the
     /// result of a stream function that didn't open its stream (an `Err`).
     Bytes(Vec<u8>),
     /// An opened plain stream.
@@ -152,6 +156,20 @@ impl PathAnswer {
         }
     }
 
+    /// What a write did, from its answer.
+    ///
+    /// # Errors
+    ///
+    /// [ErrorKind::Internal] when the answer is a stream.
+    pub fn into_written(self) -> Result<Written, Error> {
+        let bytes = self.into_bytes()?;
+        // a `Result`'s first bit is set for `Ok`
+        Ok(match bytes.first() {
+            Some(first) if first & 0x80 == 0 => Written::Refused(bytes),
+            _ => Written::Done,
+        })
+    }
+
     /// The items of an opened plain stream; an error for a value or a stream with positions.
     ///
     /// # Errors
@@ -206,6 +224,45 @@ impl PathAnswer {
             PathAnswer::Stream { .. } | PathAnswer::Positioned { .. } => Err(Error::internal(
                 "a stream answered where an observation was expected",
             )),
+        }
+    }
+}
+
+/// What a [PathOp::Write] did (CLT-114). A transport error and a common error are the request's `Err`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use = "a refused write is an answer, not an `Err`"]
+pub enum Written {
+    /// The property has the value.
+    Done,
+    /// The API refused the value with the property's own error: the bytes of its `Result<(), E>`, as a method's
+    /// `Err` comes. [Written::error] decodes them.
+    Refused(Vec<u8>),
+}
+
+impl Written {
+    /// The error a refused write came with, decoded with the model `api` of the API that has the property at `path`;
+    /// `None` when the write was done.
+    ///
+    /// # Errors
+    ///
+    /// [ErrorKind::Internal] when `api` has no error type for the property, or the bytes aren't of it.
+    pub fn error(&self, api: &ApiBundleOwned, path: &[u32]) -> Result<Option<ValueOwned>, Error> {
+        let Written::Refused(bytes) = self else {
+            return Ok(None);
+        };
+        let ty = write_error(api, path).ok_or_else(|| {
+            Error::internal(format!(
+                "no error type is known for a write at the path {path:?}"
+            ))
+        })?;
+        match ValueOwned::des_shrink_wrap_dyn(bytes, &write_result(ty), api) {
+            Ok(ValueOwned::Result(Err(error))) => Ok(Some(*error)),
+            Ok(other) => Err(Error::internal(format!(
+                "the write's error can't be read: {other:?}"
+            ))),
+            Err(e) => Err(Error::internal(format!(
+                "the write's error can't be read: {e:#}"
+            ))),
         }
     }
 }
@@ -451,6 +508,36 @@ pub fn level_at<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a ApiLeve
         level = item.get_as_level(api).ok()?;
     }
     Some(level)
+}
+
+/// The error type `E` of the property at `path` of `api`, whose [PathOp::Write] answers `Result<(), E>`; `None` when
+/// its writes have no error of their own, no property is there, or it is past a mount slot, whose own model has it.
+pub fn write_error<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<&'a TypeOwned> {
+    match &item_at(api, path)?.kind {
+        ApiItemKindOwned::Property { write_err_ty, .. } => write_err_ty.as_ref(),
+        _ => None,
+    }
+}
+
+/// `Result<(), E>` of a write whose error type is `error`.
+fn write_result(error: &TypeOwned) -> TypeOwned {
+    TypeOwned::Result {
+        ok_ty: Box::new(TypeOwned::Tuple(Vec::new())),
+        err_ty: Box::new(error.clone()),
+    }
+}
+
+/// The bytes of a refused write's `Result<(), E>` from those of its `E` alone, as a device's reply has them, with
+/// `ty` the error type in `api` ([write_error]).
+///
+/// # Errors
+///
+/// [ErrorKind::Internal] when `error` isn't a `ty`.
+pub fn refused_write(api: &ApiBundleOwned, ty: &TypeOwned, error: &[u8]) -> Result<Vec<u8>, Error> {
+    let encoded = ValueOwned::des_shrink_wrap_dyn(error, ty, api).and_then(|error| {
+        ValueOwned::Result(Err(Box::new(error))).ser_shrink_wrap_dyn(&write_result(ty), api)
+    });
+    encoded.map_err(|e| Error::internal(format!("the write's error can't be read: {e:#}")))
 }
 
 /// The properties a [PathOp::Observe] can observe in the trait level at `level` of `api`; `None` when no level is

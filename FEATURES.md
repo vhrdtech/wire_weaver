@@ -1170,6 +1170,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   local implementation are refused. Pointers: [docs](docs/advanced/in_process_levels.md#observing-by-path),
   `tests/serve_trait` (`observe_path_tests`), `tests/observe_arrays`, `tests/observe_batched` (`by_path`), `tests/mounts`
   (`observe_path`).
+- ✅ **CLT-114 Typed errors of writes by path** — A write by path that a device refuses with the property's own error
+  answers `Result<(), E>` bytes, as a call does, from a `Commander`, `PlantByPath` and a mount slot's view, also
+  through the hub. `PathAnswer::into_written` tells done from refused, `by_path::write_error` gives the error type.
+  Transport and common errors stay an `Err`, and so does a refusal without the API's model. Pointers:
+  [docs](docs/advanced/in_process_levels.md#the-whole-api-by-path), `tests/serve_trait` (`by_path_tests`),
+  `tests/mounts` (`refused_write`), `tests/hub`.
 - ✅ **CLT-109 A client's buffers follow its messages** — `TxOwned` and `FramedRxOwned` of `ww_framer` and the link
   messages' scratch start at 4 KiB at most, grow up to the message limit with the bytes they take, and are small again
   after a run of small messages. A length in a head allocates nothing, and slots of a `CanBus` grow together. What is

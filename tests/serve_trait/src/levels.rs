@@ -22,6 +22,8 @@ use super::locked;
 pub const UNITS: u32 = 2;
 pub const SLOTS: u32 = 3;
 pub const CHANNELS: u8 = 2;
+/// The highest limit a unit takes.
+pub const LIMIT_MAX: Level = Level(50);
 
 /// The tag of unit `index`.
 pub fn unit_tag(index: u32) -> Tag {
@@ -52,6 +54,7 @@ impl Default for LocalPlant {
                 .map(|id| LocalUnit {
                     id,
                     level: watch::Sender::new(Level(0)),
+                    limit: Mutex::new(LIMIT_MAX),
                     channels: (0..CHANNELS).map(LocalChannel).collect(),
                     logged: Mutex::default(),
                 })
@@ -73,6 +76,7 @@ pub struct LocalDesk {
 pub struct LocalUnit {
     id: u32,
     level: watch::Sender<Level>,
+    limit: Mutex<Level>,
     channels: Vec<LocalChannel>,
     /// The bytes written to its `log` sink, each session ended with a `|`.
     logged: Mutex<Vec<u8>>,
@@ -305,6 +309,22 @@ impl Unit for LocalUnit {
 
     async fn write_level(&self, _cx: &CallContext, level: Level) -> Result<(), Error> {
         self.level.send_replace(level);
+        Ok(())
+    }
+
+    async fn read_limit(&self, _cx: &CallContext) -> Result<Level, Error> {
+        Ok(*locked(&self.limit))
+    }
+
+    async fn write_limit(
+        &self,
+        _cx: &CallContext,
+        limit: Level,
+    ) -> Result<(), CallError<PlantError>> {
+        if limit.0 > LIMIT_MAX.0 {
+            return Err(CallError::Api(PlantError::OverLimit { max: LIMIT_MAX }));
+        }
+        *locked(&self.limit) = limit;
         Ok(())
     }
 

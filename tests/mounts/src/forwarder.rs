@@ -356,6 +356,7 @@ mod tests {
 
     mod local_trait;
     mod observe_path;
+    mod refused_write;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 

@@ -3248,6 +3248,8 @@ dependencies = [
  "futures-lite",
  "mount_backend_api",
  "mounts_api",
+ "serve_trait",
+ "serve_trait_levels_api",
  "tests_common",
  "tokio",
  "tracing-subscriber",

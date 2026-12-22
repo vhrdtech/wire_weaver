@@ -327,6 +327,7 @@ reconnect_revision_api = { version = "0.1.0", path = "./tests/reconnect_revision
 reconnect_revision_changed_api = { version = "0.1.0", path = "./tests/reconnect_revision_changed_api" }
 recursive_api = { version = "0.1.0", path = "./tests/recursive_api" }
 series_api = { version = "0.1.0", path = "./tests/series_api" }
+serve_trait = { version = "0.1.0", path = "./tests/serve_trait" }
 serve_trait_api = { version = "0.1.0", path = "./tests/serve_trait_api" }
 serve_trait_feed_api = { version = "0.1.0", path = "./tests/serve_trait_feed_api" }
 serve_trait_gauge_api = { version = "0.1.0", path = "./tests/serve_trait_gauge_api" }

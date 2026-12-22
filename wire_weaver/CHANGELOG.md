@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).
 - A hook is asked `Access::Read` of each observed property after `Access::Observe`; refusing it refuses observing (SRV-108).
 - `PathOp::Observe` and `PathAnswer::Observed` are new variants: add arms to exhaustive matches (CLT-111).
 - `WireWeaverSharedApiBackend::reply_room` is required: forward it to the generated one, as `is_shared` (SRV-107).
@@ -15,6 +16,7 @@
 
 ### Features
 
+- `PathAnswer::into_written`, `Written::error`, `by_path::write_error`: tell a done write from a typed refusal (CLT-114).
 - `observe` module, `by_path::observable`, `level_at`, `SlotView::observe`: observe properties of a level by path (CLT-111).
 - `Verdict::and_then`: the verdict of a request asked in two steps (SRV-108).
 - `grow` module: `GrowBuffer` starts at 4 KiB, grows to a limit as a message needs it, and shrinks when idle (SRV-107).

@@ -17,6 +17,7 @@
 
 use crate::compat::ApiCompat;
 use crate::config::IntrospectBundle;
+use crate::local_registry;
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -193,7 +194,12 @@ pub(crate) fn load(resolver: &Resolver, api: &ApiHashPairOwned, whose: Whose<'_>
         return None;
     }
     match hit(record, api) {
-        Ok(hit) => Some(hit),
+        Ok(hit) => {
+            if let Whose::Device { .. } = whose {
+                local_registry::store_no_docs(resolver, &hit.bundle.sent_api_bundle, api);
+            }
+            Some(hit)
+        }
         Err(e) => {
             warn!("{}: {e:#}, learning the API again", path.display());
             None

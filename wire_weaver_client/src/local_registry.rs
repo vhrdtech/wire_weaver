@@ -6,9 +6,10 @@
 //! `api_snapshots/bundles/` of the crate the device names. The version a device reports names the file looked at
 //! first; it is for display only and may name another crate than the bundle's root, so a miss looks by hash.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use std::path::PathBuf;
 use tracing::{debug, warn};
-use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use ww_self::ApiBundleOwned;
 use ww_snapshots::Resolver;
 use ww_snapshots::bundles::Hash;
@@ -21,22 +22,50 @@ pub(crate) fn load(
     version: Option<&FullVersionOwned>,
     hash: &ApiHashPairOwned,
 ) -> Option<(ApiBundleOwned, usize)> {
-    for hash in [&hash.with_docs, &hash.no_docs] {
-        let Some(hash) = as_hash(hash) else {
-            continue;
-        };
-        let Some(found) = resolver.device_bundle(version, &hash) else {
-            continue;
-        };
-        match ApiBundleOwned::from_ww_bytes_owned(&found.bytes) {
-            Ok(bundle) => {
-                debug!("API bundle {} from {:?}", found.file_name, found.origin);
-                return Some((bundle, found.bytes.len()));
-            }
-            Err(e) => warn!("API bundle {} does not decode: {e:?}", found.file_name),
+    if let Some(found) = load_one(resolver, version, &hash.with_docs) {
+        store_no_docs(resolver, &found.0, hash);
+        return Some(found);
+    }
+    let plain = load_one(resolver, version, &hash.no_docs)?;
+    Some(stored_with_docs(resolver, &plain.0, hash).unwrap_or(plain))
+}
+
+/// The bundle of one hash, see [load].
+fn load_one(
+    resolver: &Resolver,
+    version: Option<&FullVersionOwned>,
+    hash: &ApiHashOwned,
+) -> Option<(ApiBundleOwned, usize)> {
+    let found = resolver.device_bundle(version, &as_hash(hash)?)?;
+    match ApiBundleOwned::from_ww_bytes_owned(&found.bytes) {
+        Ok(bundle) => {
+            debug!("API bundle {} from {:?}", found.file_name, found.origin);
+            Some((bundle, found.bytes.len()))
+        }
+        Err(e) => {
+            warn!("API bundle {} does not decode: {e:?}", found.file_name);
+            None
         }
     }
-    None
+}
+
+/// The form with docs of `plain` when the cache has it by now: another connect may have stored both forms, the one
+/// with docs first ([store_no_docs]), between the two lookups of [load].
+fn stored_with_docs(
+    resolver: &Resolver,
+    plain: &ApiBundleOwned,
+    hash: &ApiHashPairOwned,
+) -> Option<(ApiBundleOwned, usize)> {
+    let api_crate = plain.crate_version(plain.root.crate_idx.0).ok()?;
+    let file = bundle_file(resolver, api_crate, &as_hash(&hash.with_docs)?)?;
+    file.exists()
+        .then(|| load_one(resolver, Some(api_crate), &hash.with_docs))?
+}
+
+/// Where the cache of `resolver` keeps the bundle of `hash`, `None` without a cache.
+fn bundle_file(resolver: &Resolver, version: &FullVersionOwned, hash: &Hash) -> Option<PathBuf> {
+    let dir = ww_snapshots::cache::snapshots_dir(resolver.cache_root()?).bundles_dir();
+    Some(dir.join(ww_snapshots::bundles::file_name(version, hash)))
 }
 
 /// The bundle of hash pair `hash` that `resolver` finds by hash alone (its sets, cache and directories), preferring
@@ -108,15 +137,64 @@ pub(crate) fn store_checked(
         return Ok(false);
     };
     debug!("cached API bundle: {name}");
+    store_no_docs(resolver, api_bundle, hash);
     Ok(true)
+}
+
+/// Keeps `api_bundle`, sent with docs, in the cache of `resolver` in both forms, as codegen does: a CAN node's info
+/// carries only the hash without docs. The form with docs is written first, and a bundle sent without them writes
+/// nothing: [load] would take a form without docs that is there alone, and never ask the device for its docs. Nothing
+/// when the form without docs is there already or the resolver has no cache; a failure is logged.
+pub(crate) fn store_no_docs(
+    resolver: &Resolver,
+    api_bundle: &ApiBundleOwned,
+    hash: &ApiHashPairOwned,
+) {
+    let (Some(no_docs), Some(with_docs)) = (as_hash(&hash.no_docs), as_hash(&hash.with_docs))
+    else {
+        return;
+    };
+    let encoded = |bundle: &ApiBundleOwned| {
+        bundle
+            .to_ww_bytes_owned()
+            .map_err(|e| anyhow!("encoding it: {e:?}"))
+    };
+    let stored = || -> Result<()> {
+        let api_crate = api_bundle.crate_version(api_bundle.root.crate_idx.0)?;
+        if bundle_file(resolver, api_crate, &no_docs).is_none_or(|file| file.exists()) {
+            return Ok(());
+        }
+        let sent = encoded(api_bundle)?;
+        if ww_self::signature::api_hash(&sent) != with_docs {
+            return Ok(());
+        }
+        let mut bundle = api_bundle.clone();
+        ww_self::signature::drop_docs(&mut bundle);
+        let bytes = encoded(&bundle)?;
+        let digest = ww_self::signature::api_hash(&bytes);
+        if digest != no_docs {
+            bail!(
+                "it hashes to {}, the device reports {}",
+                hex::encode(digest),
+                hex::encode(no_docs)
+            );
+        }
+        resolver.store_device_bundle(api_crate, &sent)?;
+        resolver.store_device_bundle(api_crate, &bytes)?;
+        Ok(())
+    };
+    if let Err(e) = stored() {
+        warn!("Failed to cache the API bundle without docs: {e:#}");
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::client::introspect::ApiOf;
+    use crate::config::IntrospectBundle;
+    use crate::learned::{self, Whose};
     use std::fs;
-    use std::path::PathBuf;
-    use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
     use ww_snapshots::bundles;
     use ww_version::VersionOwned;
 
@@ -190,6 +268,73 @@ mod tests {
             assert_eq!(product_by_hash(&resolver, &hash), Some(expected));
         }
         assert_eq!(product_by_hash(&resolver, &[1; 8]), None);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A device that sends its API with docs is named by its hash without docs, all a CAN node's info carries: after
+    /// a download, after a connection that found only the bundle with docs, and after one that used a learned record.
+    #[test]
+    fn a_bundle_with_docs_is_found_by_its_hash_without_docs() {
+        let documented = crate::compat::tests::bundle(
+            "documented",
+            "0.1.0",
+            "/// A lamp\n#[ww_api_root(wire = \"w1.0\")] #[effect(edit)] pub trait Lamp { /// On\nfn on(); }",
+        );
+        let with_docs = documented.to_ww_bytes_owned().unwrap();
+        let mut plain = documented.clone();
+        ww_self::signature::drop_docs(&mut plain);
+        let no_docs = plain.to_ww_bytes_owned().unwrap();
+        assert_ne!(no_docs, with_docs, "the API has docs");
+        let reported = pair(
+            &ww_self::signature::api_hash(&no_docs),
+            &ww_self::signature::api_hash(&with_docs),
+        );
+        let product = |root: &PathBuf| {
+            let resolver = Resolver::new().with_cache(root);
+            product_by_hash(&resolver, &reported.no_docs.hash)
+        };
+
+        let root = scratch("docs_download");
+        let resolver = Resolver::new().with_cache(&root);
+        assert!(store_checked(&resolver, &documented, &with_docs, &reported).unwrap());
+        assert_eq!(product(&root).as_deref(), Some("test_api"));
+        fs::remove_dir_all(&root).unwrap();
+
+        let root = scratch("docs_cached");
+        let resolver = Resolver::new().with_cache(&root);
+        let api_crate = documented
+            .crate_version(documented.root.crate_idx.0)
+            .unwrap();
+        resolver.store_device_bundle(api_crate, &with_docs).unwrap();
+        assert_eq!(product(&root), None);
+        assert!(load(&resolver, None, &reported).is_some());
+        assert_eq!(product(&root).as_deref(), Some("test_api"));
+        fs::remove_dir_all(&root).unwrap();
+
+        // a connect that uses a learned record does not look for the bundle
+        let root = scratch("docs_learned");
+        let resolver = Resolver::new().with_cache(&root);
+        let device = Whose::Device { client: None };
+        let learn = |sent: &ApiBundleOwned, bytes: &[u8]| {
+            let api_of = ApiOf::Device { client: None };
+            let hash = reported.clone();
+            let (sent, size) = (sent.clone(), bytes.len());
+            let mut learned =
+                IntrospectBundle::from_sent_to_keep(sent, hash, size, &resolver, api_of).unwrap();
+            learned::store(&resolver, &mut learned, device, None);
+            assert!(learned::load(&resolver, &reported, device).is_some());
+        };
+        // sent without docs: that form alone would hide the docs from the next connect
+        learn(&plain, &no_docs);
+        assert_eq!(product(&root), None);
+        learn(&documented, &with_docs);
+        assert_eq!(product(&root).as_deref(), Some("test_api"));
+        let resolver = Resolver::new().with_cache(&root);
+        let (found, _) = load(&resolver, None, &reported).unwrap();
+        assert_eq!(found.to_ww_bytes_owned().unwrap(), with_docs);
+        // both forms stored after a lookup missed the one with docs, and before it looked for the other
+        let (found, _) = stored_with_docs(&resolver, &plain, &reported).unwrap();
+        assert_eq!(found.to_ww_bytes_owned().unwrap(), with_docs);
         fs::remove_dir_all(&root).unwrap();
     }
 

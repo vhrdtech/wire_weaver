@@ -2,6 +2,7 @@
 
 use core::cell::Cell;
 
+use ww_chorus_api::TimeQuality;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
@@ -24,7 +25,8 @@ const PPB: i64 = 1_000_000_000;
 /// A [BusClock] for a firmware that has none: in a `Cell`, which the clock closure of the server and the bus's time
 /// share by reference. A clock that is off by more than [STEP_FROM] is set at once.
 ///
-/// It ranks its sources as [TimeSource] is ordered. A worse source is taken once the better one gave no point for 5 s.
+/// A sync line comes before the bus, and the bus before a host, but a host before a bus whose master's clock is worse
+/// than [TimeQuality::HOST]. A worse source is taken once the better one gave no point for 5 s.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct SlewClock {
     line: Option<(TimeSource, Steer)>,
@@ -55,7 +57,8 @@ impl SlewClock {
     /// the clock goes to the new line.
     pub fn steer_from(&mut self, source: TimeSource, steer: Steer) -> bool {
         if let Some((current, line)) = &self.line
-            && self.rank(source) > self.rank(*current)
+            && source != *current
+            && self.rank(source, steer.quality) > self.rank(*current, line.quality)
             && steer.local.raw().saturating_sub(line.local.raw()) < FRESH
         {
             return false;
@@ -71,12 +74,13 @@ impl SlewClock {
         true
     }
 
-    const fn rank(&self, source: TimeSource) -> u8 {
+    fn rank(&self, source: TimeSource, quality: TimeQuality) -> u8 {
         match source {
             TimeSource::Line => 0,
             TimeSource::Host if self.host_first => 1,
-            TimeSource::Bus => 2,
+            TimeSource::Bus if quality <= TimeQuality::HOST => 2,
             TimeSource::Host => 3,
+            TimeSource::Bus => 4,
         }
     }
 
@@ -148,6 +152,7 @@ mod tests {
             shared: UnixMicros::from_raw((EPOCH + local).wrapping_add_signed(off)),
             rate: Ppb::new(0),
             error: Micros::new(1),
+            quality: TimeQuality::HOST,
         }
     }
 
@@ -199,6 +204,20 @@ mod tests {
         assert!(!clock.steer_from(TimeSource::Bus, point(2, 0)));
         assert!(clock.steer_from(TimeSource::Line, point(3, 0)));
         assert!(!clock.steer_from(TimeSource::Host, point(4, 0)));
+    }
+
+    #[test]
+    fn a_host_goes_before_a_bus_that_a_node_carries_on() {
+        let carried = |local| Steer {
+            quality: TimeQuality::HOST.follower(),
+            ..point(local, 0)
+        };
+        let mut clock = SlewClock::new();
+        assert!(clock.steer_from(TimeSource::Bus, point(0, 0)));
+        assert!(clock.steer_from(TimeSource::Bus, carried(1)));
+        assert!(clock.steer_from(TimeSource::Host, point(2, 0)));
+        assert!(!clock.steer_from(TimeSource::Bus, carried(3)));
+        assert_eq!(clock.source(), Some(TimeSource::Host));
     }
 
     #[test]

@@ -101,7 +101,8 @@ const FIT: EstimatorConfig = EstimatorConfig {
     prior_span: Duration::from_secs(2),
 };
 
-/// Where a node's shared clock has its time from, the best first.
+/// Where a node's shared clock has its time from. The bus goes before a host while its master's clock is as good as a
+/// host's.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum TimeSource {
     /// A sync line of the node itself.
@@ -123,6 +124,9 @@ pub struct Steer {
     pub rate: Ppb<i32>,
     /// How far `shared` may be off the master's time.
     pub error: Micros<u32>,
+    /// How good the clock is that gives the point: the time master's on the bus, else [TimeQuality::LINE] or
+    /// [TimeQuality::HOST].
+    pub quality: TimeQuality,
 }
 
 /// A node's shared clock, which the firmware gives: the one it serves as `ww_timebase::Clock`.
@@ -135,8 +139,10 @@ pub trait BusClock {
     fn line_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>>;
 
     /// A point of the bus's time at about now, once or more a second: the source [TimeSource::Bus]. The clock ranks its
-    /// sources itself, a sync line before the bus and the bus before a host. It slews to the point: after a change of the
-    /// master, the point can be far from the time it shows.
+    /// sources itself, a sync line before the bus and the bus before a host, but a host before a bus whose
+    /// [quality](Steer::quality) is worse than [TimeQuality::HOST]. Else a host could never give its time to a bus again
+    /// that a node carried on. It slews to the point: after a change of the master, the point can be far from the time
+    /// it shows.
     fn steer(&mut self, steer: Steer);
 }
 
@@ -500,7 +506,7 @@ impl Follower {
             return None;
         }
         let fit = self.pair(prev * 1000, before.stamp * 1000)?;
-        Some(steer(&fit, now.raw()))
+        Some(steer(&fit, now.raw(), sync.quality))
     }
 
     /// Both times in ns.
@@ -535,8 +541,8 @@ impl Follower {
     }
 }
 
-/// The point of `fit` at the node's time `local`, in µs.
-fn steer(fit: &Fit, local: u64) -> Steer {
+/// The point of `fit` at the node's time `local`, in µs, from a clock of `quality`.
+fn steer(fit: &Fit, local: u64, quality: TimeQuality) -> Steer {
     let shared = fit.shared_at(local * 1000).max(0) as u64;
     Steer {
         local: DeviceMicros::from_raw(local),
@@ -544,6 +550,7 @@ fn steer(fit: &Fit, local: u64) -> Steer {
         rate: Ppb::new(fit.rate_ppb),
         // the stamps' own step, at both ends
         error: Micros::new(fit.error().get().saturating_add(1)),
+        quality,
     }
 }
 
@@ -671,7 +678,7 @@ impl NodeTime {
             && let Some(fit) = &self.follower.fit
         {
             // it carries on the line of the master that went: its clock coasts no more
-            clock.steer(steer(fit, now.raw()));
+            clock.steer(steer(fit, now.raw(), sync.quality));
         }
         let bytes = buf.get_mut(..wire::TIME_SYNC_LEN)?;
         bytes.copy_from_slice(&wire::time_sync(&sync));

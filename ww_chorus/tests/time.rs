@@ -124,6 +124,10 @@ impl Board {
             shared: UnixMicros::from_raw(shared.wrapping_add_signed(off)),
             rate: Ppb::new(-self.ppm * 1000),
             error: Micros::new(1),
+            quality: match source {
+                TimeSource::Line => TimeQuality::LINE,
+                _ => TimeQuality::HOST,
+            },
         };
         self.clock.0.steer_from(source, steer);
     }
@@ -399,6 +403,33 @@ fn a_follower_carries_the_time_on_and_gives_it_back() {
     assert_eq!(bus.masters(), [1]);
     bus.run(5.0);
     assert!(bus.worst() <= 3, "{} µs", bus.worst());
+}
+
+#[test]
+fn a_host_that_comes_back_steers_a_board_that_followed() {
+    // the master itself, and a board that follows it
+    for steered in [1, 2] {
+        let mut bus = Bus::new(vec![
+            Board::new(1, 0).with_time(TimeSource::Host, 0),
+            Board::new(2, 50),
+            Board::new(3, -50),
+        ]);
+        bus.run(10.0);
+        bus.boards[0].on = false;
+        bus.run(5.0);
+        assert_eq!(bus.masters(), [2]);
+        bus.no_jumps = true;
+        bus.boards[steered].own = Some((TimeSource::Host, 200));
+        bus.run(2.0);
+        let source = bus.boards[steered].clock.source();
+        assert_eq!(source, Some(TimeSource::Host));
+        bus.run(8.0);
+        assert_eq!(bus.masters(), [bus.boards[steered].id]);
+        for board in &bus.boards[1..] {
+            let off = board.off(bus.t);
+            assert!((197..=203).contains(&off), "board {} {off} µs", board.id);
+        }
+    }
 }
 
 #[test]

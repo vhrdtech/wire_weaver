@@ -528,7 +528,8 @@ A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it i
 --8<-- "tests/chorus/tests/it/time.rs:clock"
 ```
 
-A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`, and one that a host steers reports
+A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`. A clock that has both the bus and a host
+takes the bus, unless the point's `quality` is worse than a host's. A clock that a host steers reports
 `TimeSource::Host`. The shared clock's `SyncSource` is `Bus` while it follows the master.
 
 The CAN driver has to give the timestamps:

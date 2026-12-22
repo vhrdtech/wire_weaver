@@ -65,6 +65,7 @@
 
 ### Fixes
 
+- A sync of a `BusClient` that isn't sent uses no number, so nodes count no missed sync for it (CBUS-4).
 - `BusDiscovery` starts its request ids at random: hosts with one node id take no answer of each other (CBUS-2).
 - CAN bus names with a data bit rate below the nominal one, such as `gs_usb@1M/500k`, are refused (TR-38).
 - A connection held twice its message limit, 33 MB at 16 MiB; its buffers now follow the messages (CLT-109).

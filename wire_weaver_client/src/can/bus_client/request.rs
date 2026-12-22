@@ -24,7 +24,7 @@ use super::{
     BusBudget, BusClient, BusProperty, BusTarget, Collected, Inner, NodeResult, SessionNode,
     next_seq, resource_path,
 };
-use crate::can::{BusMessage, LAST_NODE};
+use crate::can::{BusMessage, ChorusPort, LAST_NODE};
 use crate::{DecodeReply, Error, OutcomeError};
 
 /// What a message adds to its arguments and path at most: kinds, request ids, trait id, time and lengths.
@@ -273,7 +273,6 @@ impl<T, E> BusRequest<T, E> {
             role: self.roles.first().copied(),
             terms: &self.terms,
             payload,
-            n: SyncSeq::new(0),
         };
         outgoing
             .budget(&roll, &probes, self.sessions(), self.how.reply_len)
@@ -312,17 +311,12 @@ where
             target: self.target,
             role: self.roles.first().copied(),
             terms: &self.terms,
-            n: payload.sync_seq(inner),
             payload: &payload,
         };
         if !is_session_only(self.target, &sessions) {
-            let bytes = outgoing.encode(UNib32(0))?;
             let mut port = inner.discovery.bus().chorus();
-            for _ in 0..self.terms.repeat {
-                port.send(self.target.address()?, self.terms.priority, &bytes)
-                    .await
-                    .map_err(Error::Transport)?;
-            }
+            let times = self.terms.repeat;
+            outgoing.send(&mut port, UNib32(0), times).await?;
         }
         let terms = self.terms.for_session(SESSION_GRACE);
         let mut running = JoinSet::new();
@@ -357,7 +351,6 @@ where
             target: self.target,
             role: self.roles.first().copied(),
             terms: &self.terms,
-            n: payload.sync_seq(inner),
             payload: &payload,
         };
         let budget = outgoing.budget(&roll, &probes, sessions.len(), self.how.reply_len)?;
@@ -381,11 +374,8 @@ where
         let mut port = bus.chorus();
         let sent = !is_session_only(self.target, &sessions) && !answers.roll.all_incompatible();
         if sent {
-            let bytes = outgoing.encode(answers.replies.seq)?;
             let priority = self.terms.priority;
-            port.send(self.target.address()?, priority, &bytes)
-                .await
-                .map_err(Error::Transport)?;
+            outgoing.send(&mut port, answers.replies.seq, 1).await?;
             for probe in probes {
                 let seq = next_seq();
                 answers.probes.insert(seq.0, probe);
@@ -523,14 +513,6 @@ impl Payload {
             Payload::Sync { .. } => &[],
         }
     }
-
-    /// The number of the sync it is, a new one: 0 for an item, which has none.
-    fn sync_seq(&self, inner: &Inner) -> SyncSeq {
-        match self {
-            Payload::Sync { point } => inner.next_sync(*point),
-            Payload::Item { .. } => SyncSeq::new(0),
-        }
-    }
 }
 
 /// A request as it goes out over Chorus.
@@ -541,11 +523,36 @@ struct Outgoing<'a> {
     role: Option<GlobalTypeId>,
     terms: &'a Terms,
     payload: &'a Payload,
-    n: SyncSeq,
 }
 
 impl Outgoing<'_> {
-    fn encode(&self, seq: UNib32) -> Result<Vec<u8>, Error> {
+    /// Sends it `times` times as request `seq`. A sync takes the next number of its sync point: one that fails or is
+    /// given up before its first message is queued uses none, and syncs go out in the order of their numbers.
+    async fn send(&self, port: &mut ChorusPort, seq: UNib32, times: u8) -> Result<(), Error> {
+        let destination = self.target.address()?;
+        // held until it is queued, so that no later number goes out before it
+        let mut sync = match self.payload {
+            Payload::Sync { point } => Some((*point, self.inner.next_syncs.lock().await)),
+            Payload::Item { .. } => None,
+        };
+        let n = match &sync {
+            Some((point, next)) => next.get(point).copied().unwrap_or(0),
+            None => 0,
+        };
+        let bytes = self.encode(seq, SyncSeq::new(n))?;
+        for _ in 0..times {
+            port.send(destination, self.terms.priority, &bytes)
+                .await
+                .map_err(Error::Transport)?;
+            if let Some((point, next)) = &mut sync {
+                next.insert(*point, n.wrapping_add(1));
+            }
+        }
+        Ok(())
+    }
+
+    /// The message as request `seq`; `n` is the number of a sync, an item has none.
+    fn encode(&self, seq: UNib32, n: SyncSeq) -> Result<Vec<u8>, Error> {
         match self.payload {
             Payload::Item { op, path, data } => {
                 let ids = resource_path(path);
@@ -574,7 +581,7 @@ impl Outgoing<'_> {
                 let message = ChorusMessage::Sync {
                     seq,
                     point: SyncPointIndex::new(UNib32(*point)),
-                    n: self.n,
+                    n,
                 };
                 self.timed(&message, 0)
             }
@@ -625,7 +632,7 @@ impl Outgoing<'_> {
         let format = self.inner.discovery.bus().format();
         let rates = self.inner.bit_rates();
         let time = |bytes: &[u8]| message_time(format, rates, bytes).map_err(Error::Transport);
-        let mut requests = time(&self.encode(next_seq())?)?;
+        let mut requests = time(&self.encode(next_seq(), SyncSeq::new(0))?)?;
         // each node with its own connection gets a message of its own
         requests *= u32::try_from(1 + sessions).unwrap_or(u32::MAX);
         let mut probes_time = Duration::ZERO;

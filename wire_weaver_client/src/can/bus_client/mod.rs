@@ -28,7 +28,6 @@ use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
-use ww_chorus::SyncSeq;
 use ww_chorus::ww_chorus_api::BusBitRates;
 use ww_client_server::ResourceIndex;
 use ww_link::can::{FIRST_GROUP, LAST_GROUP};
@@ -149,8 +148,8 @@ struct Inner {
     discovery: Arc<BusDiscovery>,
     config: BusClientConfig,
     roles: Mutex<RoleFacts>,
-    /// The number of the next sync, by sync point: one entry per sync point of the bus API
-    syncs: Mutex<HashMap<u32, u8>>,
+    /// The number of the next sync, by sync point, from 0: one entry per sync point of the bus API
+    next_syncs: tokio::sync::Mutex<HashMap<u32, u8>>,
 }
 
 impl BusClient {
@@ -161,7 +160,7 @@ impl BusClient {
             discovery,
             config,
             roles: Mutex::default(),
-            syncs: Mutex::default(),
+            next_syncs: tokio::sync::Mutex::default(),
         };
         BusClient {
             inner: Arc::new(inner),
@@ -226,15 +225,6 @@ impl Inner {
                 nominal: ASSUMED_BIT_RATE,
                 data: None,
             })
-    }
-
-    /// The number of a new sync of `point`.
-    fn next_sync(&self, point: u32) -> SyncSeq {
-        let mut syncs = self.syncs.lock().expect("not poisoned");
-        let next = syncs.entry(point).or_default();
-        let n = *next;
-        *next = n.wrapping_add(1);
-        SyncSeq::new(n)
     }
 
     /// The nodes with their own connection that a request to `target` for one of `roles` is for.

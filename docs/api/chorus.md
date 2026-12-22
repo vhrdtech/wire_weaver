@@ -203,7 +203,8 @@ a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` un
 
 A `Sync` runs the [commit](../advanced/staged.md) of each staged property of the sync point that the node has. A
 property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
-numbers, and `missed_syncs` returns the count.
+numbers, and `missed_syncs` returns the count. A jump to 0 does not count, because a requester that starts again
+numbers its syncs from 0.
 
 ### Requests at a shared time
 

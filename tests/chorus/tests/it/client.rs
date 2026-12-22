@@ -9,18 +9,18 @@ use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JOINT_COMPACT_GID, JointTorque};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
-use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver_client::Error;
 use wire_weaver_client::can::bus_client::{
     BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected,
     NodeResult, ReadOnly, ReadWrite, SessionNode,
 };
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SharedClock};
-use wire_weaver_client::can::{CanBus, CanBusConfig};
+use wire_weaver_client::can::{CanBus, CanBusConfig, ChorusPort};
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
-use ww_chorus::Node;
 use ww_chorus::discovery::KeptId;
 use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
+use ww_chorus::{ChorusMessage, Node};
 use ww_si::origins::UnixMicros;
 use ww_version::{CompactVersion, WireVersion};
 
@@ -433,6 +433,45 @@ async fn a_request_without_an_answer_reaches_every_joint() {
         let torque = leg.torque(BusTarget::All).collect().await.unwrap();
         let expected = JOINTS.map(|node| (node, JointTorque::new(7)));
         assert_eq!(values(&torque), expected);
+    })
+    .await;
+}
+
+/// The numbers of the syncs `port` heard, up to a pause.
+async fn sync_numbers(port: &mut ChorusPort) -> Vec<u8> {
+    let mut numbers = vec![];
+    while let Ok(message) = tokio::time::timeout(Duration::from_millis(5), port.recv()).await {
+        let message = message.unwrap();
+        if let Ok(ChorusMessage::Sync { n, .. }) = ChorusMessage::from_ww_bytes(&message.bytes) {
+            numbers.push(n.get());
+        }
+    }
+    numbers
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sync_that_is_not_sent_uses_no_number() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client sync numbers", |_, _| {});
+        leg.ready(3).await;
+        let listener = HostInterface(leg.bus.attach(NodeConfig::default()), Switches::default());
+        let config = CanBusConfig::new().own(node_id(100));
+        let name = bus_name("client sync numbers listener", served);
+        let listener = CanBus::attach(name, listener, config).unwrap();
+        let mut port = listener.chorus();
+
+        assert!(leg.step().collect().await.unwrap().is_all_ok());
+        // every joint was built before it: nothing goes out
+        let step = leg.step().since(WireVersion::new(1, 1));
+        assert!(step.budget().is_some());
+        let stepped = step.collect().await.unwrap();
+        assert_eq!(nodes(&stepped), JOINTS);
+        for answer in stepped.answers() {
+            assert!(matches!(answer.result, NodeResult::Incompatible { .. }));
+        }
+        leg.step().repeat(2).send().await.unwrap();
+        leg.step().send().await.unwrap();
+        assert_eq!(sync_numbers(&mut port).await, [0, 1, 1, 2]);
     })
     .await;
 }

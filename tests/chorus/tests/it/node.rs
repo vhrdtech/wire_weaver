@@ -232,7 +232,10 @@ async fn a_jump_in_the_numbers_counts_the_syncs_that_were_missed() {
     let mut knee = knee();
     let missed = |knee: &Board<JointBoard>| knee.node.missed_syncs(0).unwrap().get();
     // whatever comes first is the start; the same one again changes nothing
-    for (n, expected) in [(254, 0), (254, 0), (255, 0), (0, 0), (3, 2), (1, 2), (2, 2)] {
+    let mut syncs = vec![(254, 0), (254, 0), (255, 0), (0, 0), (3, 2), (1, 2), (2, 2)];
+    // a requester that starts again starts at 0, also when that is ahead
+    syncs.extend([(200, 2), (0, 2), (1, 2), (3, 3)]);
+    for (n, expected) in syncs {
         knee.get(Destination::All, step(0, n)).await;
         assert_eq!(missed(&knee), expected, "after {n}");
     }

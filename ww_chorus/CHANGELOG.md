@@ -12,6 +12,7 @@
 
 ### Fixes
 
+- `Node::missed_syncs` counts no missed sync when a requester starts again at number 0 (CBUS-3).
 - `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
 - `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).
 

@@ -7,6 +7,9 @@
 //! their ids are fixed. A board whose fixed id another board uses is silent ([DiscoveryEvent::Silent],
 //! [BusDiscovery::silent]): a person gives one of them another id with [BusDiscovery::set_node_id].
 //!
+//! On a bus the ww hub shares ([CanBus::open_shared]) the hub reads the infos and serves the allocator, once for all
+//! programs that ask for it by their [Role]; each program's discovery follows the heartbeats itself.
+//!
 //! Who may re-address a node: any sender on the bus, the host's [BusDiscovery::set_node_id] included. The checks a
 //! security pass looks at are listed in `docs/transport/can.md`.
 
@@ -32,6 +35,9 @@ use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 
 use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId, random_below};
+
+#[cfg(feature = "hub")]
+mod follow;
 
 /// One past the highest node id of CAN, the size of the roster and the allocator's table.
 const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
@@ -243,7 +249,12 @@ async fn hear(
                 infos.insert(node, info);
             }
             Ok(DiscoveryEvent::Conflict { node, unique_ids }) => {
-                conflicts.push((node, unique_ids));
+                // the hub tells what this program saw in the answers too
+                let [first, second] = unique_ids;
+                let known = [(node, [first, second]), (node, [second, first])];
+                if !conflicts.iter().any(|conflict| known.contains(conflict)) {
+                    conflicts.push((node, unique_ids));
+                }
             }
             Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
             Err(broadcast::error::RecvError::Closed) => return false,
@@ -320,6 +331,9 @@ struct Shared {
     switch_answered: Notify,
     start: Instant,
     clock: SharedClock,
+    /// The hub the bus goes through
+    #[cfg(feature = "hub")]
+    hub: Option<Arc<super::over_hub::HubLink>>,
 }
 
 /// Discovery on a bus, see the [module docs](self). Dropping it stops its task.
@@ -327,6 +341,9 @@ pub struct BusDiscovery {
     bus: CanBus,
     shared: Arc<Shared>,
     task: tokio::task::AbortHandle,
+    /// Its part in the discovery of the hub the bus goes through
+    #[cfg(feature = "hub")]
+    follow: Option<follow::Follow>,
 }
 
 impl Drop for BusDiscovery {
@@ -352,7 +369,14 @@ impl BusDiscovery {
             switch: None,
             infos: BTreeMap::new(),
         };
-        state.set_role(config.role());
+        // through the hub, the hub has the role
+        state.set_role(if bus.shared.has_interface() {
+            config.role()
+        } else {
+            Role::Listener
+        });
+        #[cfg(feature = "hub")]
+        let hub = bus.shared.hub.clone();
         let shared = Arc::new(Shared {
             state: Mutex::new(state),
             events: events.downgrade(),
@@ -360,9 +384,16 @@ impl BusDiscovery {
             switch_answered: Notify::new(),
             start: Instant::now(),
             clock: config.clock,
+            #[cfg(feature = "hub")]
+            hub: hub.clone(),
         });
+        // before the task runs: its first request takes one of the hub's ids
+        #[cfg(feature = "hub")]
+        let follow = hub.map(|hub| follow::Follow::start(&hub, shared.clone(), config.role()));
         let task = tokio::spawn(run(bus.chorus(), shared.clone(), events)).abort_handle();
         BusDiscovery {
+            #[cfg(feature = "hub")]
+            follow,
             bus: bus.clone(),
             shared,
             task,
@@ -371,7 +402,13 @@ impl BusDiscovery {
 
     /// Changes what the host does on the bus: from [Role::Listener] on it reads the infos of the nodes online that
     /// told none yet. The allocator's table stays while the host has another role.
+    ///
+    /// On a bus the ww hub shares, the hub does what any of its programs asks for.
     pub fn set_role(&self, role: Role) {
+        #[cfg(feature = "hub")]
+        if let Some(follow) = &self.follow {
+            return follow.set_role(role);
+        }
         self.shared
             .state
             .lock()
@@ -459,6 +496,10 @@ impl BusDiscovery {
 
     /// The allocator's table, by node id: empty without the allocator role.
     pub fn allocations(&self) -> Vec<(NodeId, UniqueId)> {
+        #[cfg(feature = "hub")]
+        if let Some(follow) = &self.follow {
+            return follow.allocations();
+        }
         let state = self.shared.state.lock().expect("not poisoned");
         state
             .serving()
@@ -467,7 +508,8 @@ impl BusDiscovery {
     }
 
     /// Gives `node` to the board `unique_id` in the allocator's table, from a table kept over restarts. `false`
-    /// without the allocator role, or for a node id it never gives (0, the host's, above 63).
+    /// without the allocator role, for a node id it never gives (0, the host's, above 63), and on a bus the ww hub
+    /// shares, whose table is the hub's.
     pub fn insert_allocation(&self, unique_id: UniqueId, node: NodeId) -> bool {
         let mut state = self.shared.state.lock().expect("not poisoned");
         state
@@ -482,7 +524,7 @@ impl BusDiscovery {
     ///
     /// # Errors
     ///
-    /// The bus is closed.
+    /// The bus is closed, or the ww hub that shares it is away or refuses.
     pub async fn set_node_id(&self, unique_id: UniqueId, node: NodeId) -> Result<(), String> {
         let mut buf = [0u8; MESSAGE_MAX];
         let bytes = {
@@ -675,6 +717,17 @@ fn address_of(destination: Destination) -> u8 {
 }
 
 impl Shared {
+    /// What the hub knows of the board that was on `node` last.
+    #[cfg(feature = "hub")]
+    fn known_info(&self, node: NodeId) -> Option<NodeInfoOwned> {
+        self.hub.as_ref()?.info(node)
+    }
+
+    #[cfg(not(feature = "hub"))]
+    fn known_info(&self, _node: NodeId) -> Option<NodeInfoOwned> {
+        None
+    }
+
     fn now(&self) -> DeviceMicros<u64> {
         let micros = u64::try_from(self.start.elapsed().as_micros()).expect("585 000 years");
         DeviceMicros::from_raw(micros)
@@ -694,6 +747,36 @@ fn emit(events: &broadcast::Sender<DiscoveryEvent>, event: DiscoveryEvent) {
     let _ = events.send(event);
 }
 
+/// Takes the info of `node` that another program on this host read: its event, unless the board on the node is another
+/// one or told the same before.
+fn learn(
+    roster: &mut Roster<NODES>,
+    infos: &mut BTreeMap<NodeId, NodeInfoOwned>,
+    node: NodeId,
+    info: NodeInfoOwned,
+) -> Option<DiscoveryEvent> {
+    if !roster.told(node, info.unique_id) || infos.get(&node) == Some(&info) {
+        return None;
+    }
+    infos.insert(node, info.clone());
+    Some(DiscoveryEvent::Info { node, info })
+}
+
+/// Sends a message of discovery: `false` when the bus is closed. One that is lost otherwise (the ww hub is away) is
+/// sent again when it matters.
+async fn send(port: &mut ChorusPort, destination: u8, bytes: &[u8]) -> bool {
+    let Err(e) = port.send(destination, PRIORITY, bytes).await else {
+        return true;
+    };
+    let is_open = port.bus().closed().is_none();
+    if is_open {
+        debug!("CAN discovery: a message was not sent: {e}");
+    } else {
+        debug!("CAN discovery stopped: {e}");
+    }
+    is_open
+}
+
 /// The task: messages in, roster timeouts and reads out.
 async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sender<DiscoveryEvent>) {
     let mut buf = [0u8; MESSAGE_MAX];
@@ -711,8 +794,7 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
             (outgoing, state.roster.poll_at())
         };
         for (destination, bytes) in outgoing {
-            if let Err(e) = port.send(destination, PRIORITY, &bytes).await {
-                debug!("CAN discovery stopped: {e}");
+            if !send(&mut port, destination, &bytes).await {
                 return;
             }
         }
@@ -741,8 +823,7 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
         };
         let answers = take(&shared, &events, shared.now(), &message, &chorus);
         for bytes in answers {
-            if let Err(e) = port.send(ALL, PRIORITY, &bytes).await {
-                debug!("CAN discovery stopped: {e}");
+            if !send(&mut port, ALL, &bytes).await {
                 return;
             }
         }
@@ -801,7 +882,17 @@ fn take(
                 }
                 _ => {}
             }
+            let joined = match &event {
+                DiscoveryEvent::Joined(node) => Some(*node),
+                _ => None,
+            };
             emit(events, event);
+            if let Some(node) = joined
+                && let Some(info) = shared.known_info(node)
+                && let Some(event) = learn(roster, infos, node, info)
+            {
+                emit(events, event);
+            }
         }
         None => {}
     }

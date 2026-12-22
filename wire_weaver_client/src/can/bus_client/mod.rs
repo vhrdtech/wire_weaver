@@ -45,7 +45,7 @@ pub use ww_chorus::ChorusErrorOwned;
 pub use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank};
 
 use super::discovery::BusDiscovery;
-use super::{ALL, BitRate, FIRST_NODE, LAST_NODE, random_below};
+use super::{ALL, BitRate, CanBus, FIRST_NODE, LAST_NODE, random_below};
 use crate::Error;
 use members::RoleFacts;
 
@@ -251,10 +251,10 @@ impl RequestIds {
     }
 }
 
-/// A request id no other request of this process waits for.
-fn next_seq() -> UNib32 {
+/// A request id no other request on `bus` waits for: this process's, or one the ww hub gave it for the bus they share.
+fn next_seq(bus: &CanBus) -> UNib32 {
     static IDS: LazyLock<RequestIds> = LazyLock::new(RequestIds::new);
-    IDS.next()
+    bus.next_request_id().unwrap_or_else(|| IDS.next())
 }
 
 /// The resource path `path`.

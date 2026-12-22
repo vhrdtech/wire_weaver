@@ -182,9 +182,9 @@ fn shell_word(word: &str) -> String {
     }
 }
 
-/// Opens the CAN bus `bus`, named as `--can` takes it. An unknown name is an error that lists the buses there are.
+/// Opens the CAN bus `bus`, named as `--can` takes it, through the hub when one runs (CBUS-22). An unknown name is an error that lists the buses there are.
 pub(crate) async fn open_can(bus: &str) -> Result<CanBus> {
-    CanBus::open_named(bus).await.map_err(|e| {
+    CanBus::open_shared(bus).await.map_err(|e| {
         // it names the bus and lists the others
         if e.is::<UnknownBus>() {
             e

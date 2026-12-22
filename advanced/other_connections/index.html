@@ -15225,7 +15225,7 @@ setting <code>can</code>. The bus name says which interface <code>ww</code> open
 </thead>
 <tbody>
 <tr>
-<td><code>ww_can@1M</code>, <code>ww_can:SERIAL@1M</code></td>
+<td><code>ww_can@1M</code>, <code>ww_can:SERIAL@1M</code>, <code>ww_can:LABEL@1M</code></td>
 <td>a USB board that serves the <code>ww_can_bus</code> API, at 1 Mbit/s</td>
 </tr>
 <tr>
@@ -15246,7 +15246,7 @@ setting <code>can</code>. The bus name says which interface <code>ww</code> open
 lists them, each with the name to type. <code>ww</code> opens the bus for the command and closes it when the command ends. The
 board then gets its configuration back. Ctrl-C closes the bus too, and <code>ww</code> exits with code 130. A second Ctrl-C exits
 at once and leaves the bus as it is.</p>
-<p><code>ww list --can BUS</code> lists the nodes of a bus, see <a href="../../reference/cli/devices/#ww-list"><code>ww list</code></a>.</p>
+<p><code>ww list --can</code> lists the buses, each with the name to type, and <code>ww list --can BUS</code> the nodes of one, see <a href="../../reference/cli/devices/#ww-list"><code>ww list</code></a>.</p>
 <h2 id="what-happens-to-the-usb-filters">What happens to the USB filters<a class="headerlink" href="#what-happens-to-the-usb-filters" title="Permanent link">&para;</a></h2>
 <p>The filters <code>serial</code>, <code>label</code>, <code>product</code>, <code>manufacturer</code>, <code>vid_pid</code> and <code>usb_path</code> describe a USB device. A device
 behind a probe, at an address or on a <abbr title="Controller Area Network">CAN</abbr> bus has none of these. What <code>ww</code> does with such a filter depends on where it
@@ -15376,7 +15376,7 @@ comes from:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -8538,6 +8538,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed-and-movable-node-ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fixed and movable node ids
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#two-boards-on-one-node-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8545,6 +8556,34 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Two boards on one node id">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resolving-the-conflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Resolving the conflict
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conflicts-that-show-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conflicts that show late
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -15201,6 +15240,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed-and-movable-node-ids" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fixed and movable node ids
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#two-boards-on-one-node-id" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15208,6 +15258,34 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Two boards on one node id">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resolving-the-conflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Resolving the conflict
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conflicts-that-show-late" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Conflicts that show late
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -15639,12 +15717,16 @@ The next connection to a node of that bus shares it.</p>
 </tr>
 </tbody>
 </table>
+<p><code>can::list_adapters()</code> finds the buses this PC can open, without opening one: each with its bus name, what sets its
+bit rate, and whether it is free. SocketCAN interfaces come with their state and bit rates, which the kernel tells
+over rtnetlink. A bus name that opens nothing fails with a <code>can::UnknownBus</code>: it has the closest name and that list.</p>
 <p>Other crates add kinds of interfaces without a dependency in either direction (TR-38). A crate registers a
-<code>CanOpener</code> with <code>inventory::submit!</code>: a prefix of bus names and a function that opens the interface and attaches it
-as the bus name. A name that is the prefix, or starts with it and one of <code>:</code>, <code>#</code>, and <code>@</code>, goes to that opener,
-before the built-in gs_usb and SocketCAN names. The opener runs on the tokio runtime of the connection, so it can
-connect to a device itself. A program gets an opener by linking the crate that registers it: the <code>ww</code> tool links
-ww_stdlib's <code>ww_std_cli</code>, which registers <code>ww_can</code>.</p>
+<code>CanOpener</code> with <code>inventory::submit!</code>: a prefix of bus names, a function that opens the interface and attaches it as
+the bus name, and a function that lists the adapters such names open now (TR-42). A name that is the prefix, or
+starts with it and one of <code>:</code>, <code>#</code>, and <code>@</code>, goes to that opener, before the built-in gs_usb and SocketCAN names.
+The opener runs on the tokio runtime of the connection, so it can connect to a device itself. A program gets an
+opener by linking the crate that registers it: the <code>ww</code> tool links ww_stdlib's <code>ww_std_cli</code>, which registers
+<code>ww_can</code>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// A host&#39;s node of [SIM_BUS], attached as `name`.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">open_sim</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">OpenFuture</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">bus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">SIM_BUS</span><span class="p">.</span><span class="nf">with</span><span class="p">(</span><span class="o">|</span><span class="n">bus</span><span class="o">|</span><span class="w"> </span><span class="n">bus</span><span class="p">.</span><span class="nf">borrow</span><span class="p">().</span><span class="nf">clone</span><span class="p">());</span>
@@ -15658,7 +15740,16 @@ ww_stdlib's <code>ww_std_cli</code>, which registers <code>ww_can</code>.</p>
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="p">})</span>
 </span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">}</span>
 </span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="n">inventory</span><span class="p">::</span><span class="fm">submit!</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">CanOpener</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;sim_can&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">open_sim</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="sd">/// The adapters `sim_can` names open: one.</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="k">fn</span><span class="w"> </span><span class="nf">list_sim</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">ListFuture</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">    </span><span class="nb">Box</span><span class="p">::</span><span class="nf">pin</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">AdapterState</span><span class="p">::</span><span class="nc">Opens</span><span class="p">(</span><span class="s">&quot;free&quot;</span><span class="p">.</span><span class="nf">to_owned</span><span class="p">());</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">adapter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">CanAdapter</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;sim_can&quot;</span><span class="p">,</span><span class="w"> </span><span class="nc">AdapterRate</span><span class="p">::</span><span class="nc">InName</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">);</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="fm">vec!</span><span class="p">[</span><span class="n">adapter</span><span class="p">.</span><span class="nf">product</span><span class="p">(</span><span class="s">&quot;Simulated adapter&quot;</span><span class="p">)])</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">    </span><span class="p">})</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="p">}</span>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="n">inventory</span><span class="p">::</span><span class="fm">submit!</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nc">CanOpener</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;sim_can&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">open_sim</span><span class="p">,</span><span class="w"> </span><span class="n">list_sim</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>An interface that changes its controller's setup when it opens, such as <code>ww_can</code>, puts it back in
 <code>CanInterface::close</code>. <code>CanBus::close</code> stops the bus for every holder, then awaits that close. A program awaits
@@ -15728,21 +15819,24 @@ address garble each other's split messages, whose <abbr title="cyclic redundancy
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="cp">    cfg_attr_borrowed(feature = </span><span class="s">&quot;defmt&quot;</span><span class="cp">, derive(defmt::Format))</span>
 </span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="cp">)]</span>
 </span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Heartbeat</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="sd">/// Time since the node started.</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">uptime</span><span class="p">:</span><span class="w"> </span><span class="nc">Uptime</span><span class="p">,</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="sd">/// How the node is doing.</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">health</span><span class="p">:</span><span class="w"> </span><span class="nc">Health</span><span class="p">,</span>
-</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">    </span><span class="sd">/// What the node is doing.</span>
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="nc">Mode</span><span class="p">,</span>
-</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="sd">/// The hash of the node&#39;s unique id: two nodes that send with one node id compare it.</span>
-</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">uid_hash</span><span class="p">:</span><span class="w"> </span><span class="nc">UidHash</span><span class="p">,</span>
-</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="sd">/// The first 16 bits of the node&#39;s API hash.</span>
-</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">api_hash</span><span class="p">:</span><span class="w"> </span><span class="nc">ApiHashBits</span><span class="p">,</span>
-</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="p">}</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="sd">/// Whether the node&#39;s id is fixed: a node whose id may move leaves it to one whose id is fixed.</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">fixed</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="sd">/// Time since the node started.</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">uptime</span><span class="p">:</span><span class="w"> </span><span class="nc">Uptime</span><span class="p">,</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">    </span><span class="sd">/// How the node is doing.</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">health</span><span class="p">:</span><span class="w"> </span><span class="nc">Health</span><span class="p">,</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="sd">/// What the node is doing.</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="nc">Mode</span><span class="p">,</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="sd">/// The hash of the node&#39;s unique id: two nodes that send with one node id compare it.</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">uid_hash</span><span class="p">:</span><span class="w"> </span><span class="nc">UidHash</span><span class="p">,</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">    </span><span class="sd">/// The first 16 bits of the node&#39;s API hash.</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">api_hash</span><span class="p">:</span><span class="w"> </span><span class="nc">ApiHashBits</span><span class="p">,</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The host marks a node offline when it has heard no heartbeat from it for 3.5 periods, so after 3 missed heartbeats.
-The uptime counts seconds in 24 bits and wraps after 194 days: the host unwraps it, and a node whose uptime goes back
-by less than half the range has rebooted.</p>
+The uptime counts seconds in 23 bits and wraps after 97 days: the host unwraps it, and a node whose uptime goes back
+by less than half the range has rebooted. The <code>fixed</code> bit says whether the node may leave its node id by itself, as
+<a href="#two-boards-on-one-node-id">Two boards on one node id</a> explains.</p>
 <p>When a node joins, reboots or sends another API hash, the host reads its <code>BusNode::info</code>: its unique id, its firmware
 version and its API. It asks again until the node answers. A roll call reads the info of every node at once.</p>
 <h3 id="node-ids-by-plug-and-play">Node ids by plug-and-play<a class="headerlink" href="#node-ids-by-plug-and-play" title="Permanent link">&para;</a></h3>
@@ -15759,23 +15853,179 @@ order:</p>
 <li>the highest node id that is not in the table and whose node is offline.</li>
 </ol>
 <p>It never gives a node id on which it hears another board, nor its own.</p>
+<h3 id="fixed-and-movable-node-ids">Fixed and movable node ids<a class="headerlink" href="#fixed-and-movable-node-ids" title="Permanent link">&para;</a></h3>
+<p>A node keeps its node id together with who gave it:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="cp">#[derive_shrink_wrap(</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="cp">    borrowed,</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="cp">    sized,</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="cp">    ww_repr = u4,</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="cp">    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="cp">    cfg_attr_borrowed(feature = </span><span class="s">&quot;defmt&quot;</span><span class="cp">, derive(defmt::Format))</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="cp">)]</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">IdOrigin</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="sd">/// A person set it: with a tool, in the node&#39;s settings or in its firmware. It is fixed.</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="sd">/// The allocator gave it. It may move when two boards have it.</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nc">Allocated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>An id that a person set is fixed: the node never leaves it by itself, because a person or a program counts on finding
+that board there. This holds for an id set with a tool, stored in the node's settings, or built into its firmware. An
+id that the allocator gave may move, because the board asked for any free one. The setting <code>NodeConfig::id_policy</code>
+overrides this in both directions: <code>Fixed</code> keeps an allocated id too, and <code>Movable</code> lets go of a set one.</p>
+<p>A node with a fixed id listens before it uses the id. It sends nothing for one and a half heartbeat periods, and up to
+262 ms more that depend on its unique id. With a heartbeat each second, it is on the bus 1.5 to 1.8 s after it
+starts. A node with a movable id sends at once.</p>
+<p>A node with a fixed id refuses a <code>set_node_id</code> from the allocator. <code>BusDiscovery::set_node_id</code> of the host sends the
+id as a person's, so it moves any node, and the new id is fixed unless the node's setting says otherwise.</p>
 <h3 id="two-boards-on-one-node-id">Two boards on one node id<a class="headerlink" href="#two-boards-on-one-node-id" title="Permanent link">&para;</a></h3>
-<p>Two boards can end up on one node id, for example when both have a fixed id. Each heartbeat carries a 16-bit hash of
-the sender's unique id. A node that hears a heartbeat from its own id with another hash compares the two: the lower
-hash keeps the id, the other node drops it and asks the allocator for a new one.</p>
-<p>Two unique ids with the same hash look to each node like its own frames. The host catches them when it reads the
-node's info: the two boards answer with different unique ids, and the allocator moves one of them. The board that its
-table has on that id keeps it, else the one with the lower unique id. A node waits a random 0 to 65 ms before it
-answers an info read, because two answers at the same time would interleave from one source and the link would drop
-the second as a repeat. About one time in 64 the two answers still overlap, and the next roll call catches the
-conflict.</p>
+<p>Two boards can end up on one node id, for example when both have the same id built in. Each heartbeat carries a
+16-bit hash of the sender's unique id and the <code>fixed</code> bit, so a node that hears a heartbeat from its own id knows that
+another board has it. What happens then depends on the two ids:</p>
+<table>
+<thead>
+<tr>
+<th>This node</th>
+<th>The other board</th>
+<th>Who keeps the id</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed</td>
+<td>Movable</td>
+<td>This node, and it sends a heartbeat at once</td>
+</tr>
+<tr>
+<td>Movable</td>
+<td>Fixed</td>
+<td>The other board</td>
+</tr>
+<tr>
+<td>Fixed, still listening</td>
+<td>Fixed</td>
+<td>The other board, whatever the hashes</td>
+</tr>
+<tr>
+<td>Both fixed or both movable, both in use</td>
+<td></td>
+<td>The board with the lower hash</td>
+</tr>
+</tbody>
+</table>
+<p>A node with a movable id drops it and asks the allocator for a new one. A node with a fixed id becomes silent instead:
+it sends nothing under that id, answers no request, and reports the conflict. The report is <code>Allocator::id_conflict</code>
+with its unique id and the node id, sent from an anonymous address every 1 to 2.05 s.</p>
+<p>Two boards with one fixed id that start together both listen. The one with the lower hash listens for a shorter time,
+so it gets the id and the other becomes silent. When their starts differ by more than their listening times do, the
+board that is ready first gets the id.</p>
+<h4 id="resolving-the-conflict">Resolving the conflict<a class="headerlink" href="#resolving-the-conflict" title="Permanent link">&para;</a></h4>
+<p>A person resolves the conflict, because no program can know which board belongs on the id:</p>
+<ol>
+<li>The host sends <code>DiscoveryEvent::Silent</code> with the unique id of the silent board, and that of the board that uses the
+   id once it is known. <code>BusDiscovery::silent</code> lists these boards, and <code>ww list --can</code> warns about each.</li>
+<li>The person chooses the board that gets another id, and calls <code>BusDiscovery::set_node_id</code> with its unique id. A
+   silent board takes messages to All, so it hears this too.</li>
+<li>If the person moved the board that used the id, the silent board needs a <code>set_node_id</code> too, with the id it had. It
+   also takes the id after a restart, when it hears nobody there.</li>
+</ol>
+<h4 id="conflicts-that-show-late">Conflicts that show late<a class="headerlink" href="#conflicts-that-show-late" title="Permanent link">&para;</a></h4>
+<p>Some conflicts take longer to show:</p>
+<ul>
+<li><strong>Equal hashes.</strong> Two unique ids with the same hash look to each node like its own frames once both use the id. This
+  needs a simultaneous start, or two movable ids, because a listening node takes any heartbeat on its id for another
+  board's. The host catches them when it reads the node's info: the two boards answer with different unique ids, and
+  the host sends <code>DiscoveryEvent::Conflict</code>. The allocator moves one of them if the ids are movable. The board that
+  its table has on that id keeps it, else the one with the lower unique id. For fixed ids, a person calls
+  <code>set_node_id</code>.</li>
+<li><strong>Overlapping answers.</strong> A node waits a random 0 to 65 ms before it answers an info read, because two answers at the
+  same time would interleave from one source and the link would drop the second as a repeat. About one time in 64 the
+  two answers still overlap, and the next roll call catches the conflict.</li>
+<li><strong>A lost heartbeat.</strong> A node that misses the other board's heartbeat while it listens starts to use the id. The next
+  heartbeat shows the conflict, and the hashes decide it.</li>
+</ul>
 <h3 id="the-bit-rate-of-a-whole-bus">The bit rate of a whole bus<a class="headerlink" href="#the-bit-rate-of-a-whole-bus" title="Permanent link">&para;</a></h3>
-<p>A node set to another bit rate than the rest of the bus can't talk to it, so the whole bus changes together, in two
-phases. The host sends <code>BusNode::switch_bit_rate</code> inside an <code>At</code> request to All, with a shared time far enough ahead.
-Each node stages the change and answers. At that time every node that staged it switches, and the host switches with
-them once every online node of its roster did. A node that refused or did not answer keeps the old bit rate: the host
-reaches it later on a bench with <code>BusNode::set_bit_rate</code>, which names one node by its unique id. A staged change can't
-be called back.</p>
+<p>A node set to another bit rate than the rest of the bus can't talk to it, so the whole bus changes together, or
+nothing changes. The host takes the bus through these steps:</p>
+<ol>
+<li><strong>Stage.</strong> The host sends <code>BusNode::switch_bit_rate</code> inside an <code>At</code> request to All. Its time, at least a second
+   ahead, names the switch. Each node answers whether it can run at the new bit rates. Staging changes nothing by
+   itself: a node forgets the switch when its time passes without a commit.</li>
+<li><strong>Commit.</strong> Once every node staged the switch, the host sends <code>BusNode::switch_step</code> with <code>Commit</code>, and each node
+   answers.</li>
+<li><strong>Switch.</strong> At the shared time, every committed node takes the new bit rates on trial, and so does the host. The
+   host sends the commit again there. An answer proves that the node arrived.</li>
+<li><strong>Keep.</strong> Once every node answered at the new bit rates, the host sends <code>Keep</code>, and each node stores them.</li>
+</ol>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="cp">#[derive_shrink_wrap(</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="cp">    borrowed,</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="cp">    owned(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">),</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="cp">    sized,</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="cp">    ww_repr = u4,</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="cp">    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="cp">    cfg_attr_borrowed(feature = </span><span class="s">&quot;defmt&quot;</span><span class="cp">, derive(defmt::Format))</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="cp">)]</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">SwitchStep</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="sd">/// Switch at the time staged. A node already at the new bit rates answers this too: it is there.</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="nc">Commit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="sd">/// Every node is at the new bit rates: keep them over reboots.</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">    </span><span class="nc">Keep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">    </span><span class="sd">/// The bus doesn&#39;t switch: forget the staged switch, or return from it.</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">    </span><span class="nc">CallOff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The host repeats each step every 100 ms until every node answered. It counts on the nodes that its roster has online,
+and on every node that joins before the switch. A node that refuses or stays silent before <code>Keep</code> calls the switch
+off for all: the host sends <code>CallOff</code>, and <code>switch_bit_rate</code> reports the node.</p>
+<p>A node on trial that gets no <code>Keep</code> within 4 seconds of its own clock returns to the bit rates it stores. It does so
+even when it hears other nodes, because those may have switched by mistake too. That is why no single loss leaves a
+node behind:</p>
+<table>
+<thead>
+<tr>
+<th>What is lost</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Some copies of any step, or of its answers</td>
+<td>The next copy arrives, and the switch goes on</td>
+</tr>
+<tr>
+<td>Every commit to a node</td>
+<td>The host calls the switch off before its time, and no node switches</td>
+</tr>
+<tr>
+<td>Every call-off to a node that committed</td>
+<td>The node switches alone and returns after 4 seconds</td>
+</tr>
+<tr>
+<td>The host, between staging and commit</td>
+<td>No node switches</td>
+</tr>
+<tr>
+<td>The host, after the commit and before <code>Keep</code></td>
+<td>Every node switches and returns after 4 seconds</td>
+</tr>
+<tr>
+<td>A node, between its commit and the switch</td>
+<td>The host doesn't find it at the new bit rates, and every node returns</td>
+</tr>
+<tr>
+<td>Every <code>Keep</code> to one node</td>
+<td>The node returns alone: the outcome <code>Unconfirmed</code> names it</td>
+</tr>
+</tbody>
+</table>
+<p>The last row is the one loss that the steps don't cover. The node answered at the new bit rates, and then every copy
+of <code>Keep</code> failed to reach it within 3.5 seconds, for example because it lost power at that moment. The host and the
+other nodes are at the new bit rates by then. A host that dies while it sends <code>Keep</code> can leave the same split. To
+bring such a node back, set the host alone to the old bit rates and send it <code>BusNode::set_bit_rate</code>, which names one
+node by its unique id.</p>
+<p>A node that runs at another bit rate than the bus disturbs it with error frames, for up to 4 seconds in the third
+row. A node without a node id can't answer. It takes part when it hears the steps, but the host doesn't count on it.</p>
 <p>The host's own interface has to switch at the same time as the nodes, or it loses the bus. So the host stages a
 change only on an interface that can switch its bit rates by itself (CBUS-15). A gs_usb adapter and a board serving
 <code>ww_can_bus</code> can do this. A SocketCAN interface can't yet, because the change needs the <code>CAP_NET_ADMIN</code> capability
@@ -15783,88 +16033,115 @@ and netlink (TR-39).</p>
 <h3 id="on-a-node">On a node<a class="headerlink" href="#on-a-node" title="Permanent link">&para;</a></h3>
 <p>A node takes part in discovery through <code>ww_device</code>'s server. <code>Server::with_discovery</code> adds a <code>NodeDiscovery</code> to a
 server that serves the bus with <code>with_chorus</code>. The discovery state is static, like the node's: <code>NodeDiscovery::new</code>
-is a <code>const fn</code>. It takes the node's unique id, its API hash and versions, and the node id that the node kept from
-its last run, if any.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">CanSource</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">unaddressed</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sim</span><span class="p">.</span><span class="nf">clone</span><span class="p">())).</span><span class="nf">with_groups</span><span class="p">();</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nc">CanSink</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="nc">CanFraming</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">anonymous</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sim</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span><span class="w"> </span><span class="nc">AnonymousId</span><span class="p">::</span><span class="nf">from_bits</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Server</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="n">config</span><span class="p">,</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nc">FramedTx</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sink</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">frame</span><span class="p">),</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nc">Rx</span><span class="p">::</span><span class="nf">with_slots</span><span class="p">(</span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">assembly</span><span class="p">,</span><span class="w"> </span><span class="no">MESSAGE</span><span class="p">),</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="nc">BusClock</span><span class="p">(</span><span class="n">bus</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="p">,</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">event_scratch</span><span class="p">,</span>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">)</span>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="p">.</span><span class="nf">with_sessions</span><span class="p">::</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">.</span><span class="nf">with_chorus</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">shared</span><span class="p">)</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="p">.</span><span class="nf">with_discovery</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">discovery</span><span class="p">);</span>
-</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">board</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">JointBoard</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
-</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">ready</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">wait</span><span class="p">().</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">    </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">board</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">bus_mut</span><span class="p">().</span><span class="nf">take_event</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">        </span><span class="c1">// a firmware keeps a new id over reboots, and sets a new bit rate in its controller</span>
-</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">        </span><span class="n">events</span><span class="p">.</span><span class="nf">borrow_mut</span><span class="p">().</span><span class="nf">push</span><span class="p">(</span><span class="n">event</span><span class="p">);</span>
-</span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-6-23"><a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="p">}</span>
+is a <code>const fn</code>. It takes the node's unique id, its API hash and versions, and the <code>KeptId</code> that the node kept from
+its last run, if any. An id built into the firmware is <code>KeptId::set</code>.</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">CanSource</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mi">64</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">unaddressed</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sim</span><span class="p">.</span><span class="nf">clone</span><span class="p">())).</span><span class="nf">with_groups</span><span class="p">();</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="nc">CanSink</span><span class="p">::</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="nc">CanFraming</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">anonymous</span><span class="p">(</span><span class="nc">Driver</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sim</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span><span class="w"> </span><span class="nc">AnonymousId</span><span class="p">::</span><span class="nf">from_bits</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Server</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="n">config</span><span class="p">,</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">    </span><span class="nc">FramedTx</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">sink</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">frame</span><span class="p">),</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="nc">Rx</span><span class="p">::</span><span class="nf">with_slots</span><span class="p">(</span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">assembly</span><span class="p">,</span><span class="w"> </span><span class="no">MESSAGE</span><span class="p">),</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">    </span><span class="nc">BusClock</span><span class="p">(</span><span class="n">bus</span><span class="p">.</span><span class="nf">clone</span><span class="p">()),</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">scratch</span><span class="p">,</span>
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">event_scratch</span><span class="p">,</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="p">)</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="p">.</span><span class="nf">with_sessions</span><span class="p">::</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="p">.</span><span class="nf">with_chorus</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">shared</span><span class="p">)</span>
+</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="p">.</span><span class="nf">with_discovery</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">discovery</span><span class="p">);</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">board</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">JointBoard</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
+</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="k">loop</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">ready</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">wait</span><span class="p">().</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="w">    </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">board</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">event</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">bus_mut</span><span class="p">().</span><span class="nf">take_event</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="w">        </span><span class="c1">// a firmware keeps a new id and a set bit rate over reboots, and sets each bit rate in its controller</span>
+</span><span id="__span-8-21"><a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a><span class="w">        </span><span class="n">events</span><span class="p">.</span><span class="nf">borrow_mut</span><span class="p">().</span><span class="nf">push</span><span class="p">(</span><span class="n">event</span><span class="p">);</span>
+</span><span id="__span-8-22"><a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-8-23"><a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A node without a node id starts with <code>CanSource::unaddressed</code> and <code>CanSink::anonymous</code>. The server then sends the
 allocation requests and the heartbeats by itself, and answers the info reads and the <code>BusNode</code> calls before the
-generated dispatcher sees them. When the node id changes, the server sets the new one as the source of the sink and
-as the own address of the receiver.</p>
-<p><code>take_event</code> returns what the firmware has to keep or apply: a new node id, which it stores over reboots, and a
-new bit rate, which it sets in its <abbr title="Controller Area Network">CAN</abbr> controller. A bit-rate change of the whole bus comes as its event at the
-shared time of the <code>At</code> request. A node refuses bit rates its controller can't run at
-(<code>NodeConfig::can_run_at</code>), so a host knows before the bus changes. A node whose clock is not locked refuses
-such a change, and a node whose clock is no longer locked at that time drops it.</p>
+generated dispatcher sees them. When the node id changes, or the node has listened long enough to use a fixed one, the
+server sets it as the source of the sink and as the own address of the receiver.</p>
+<p><code>take_event</code> returns what the firmware has to keep or apply. The firmware stores a new node id with its origin over
+reboots. On <code>IdConflict</code>, another board uses the node's fixed id: the firmware turns on its fault lamp and leaves the
+stored id as it is. <code>NodeDiscovery::conflict</code> gives the same state at any time, until the node gets an id. The three
+events about bit rates tell the firmware what to do with its <abbr title="Controller Area Network">CAN</abbr> controller and with its settings:</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th><abbr title="Controller Area Network">CAN</abbr> controller</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SetBitRate</code></td>
+<td>Set these bit rates</td>
+<td>Store them</td>
+</tr>
+<tr>
+<td><code>TryBitRate</code></td>
+<td>Set these bit rates</td>
+<td>Leave them</td>
+</tr>
+<tr>
+<td><code>ReturnBitRate</code></td>
+<td>Set the stored bit rates</td>
+<td>Leave them</td>
+</tr>
+</tbody>
+</table>
+<p>A node refuses bit rates its controller can't run at (<code>NodeConfig::can_run_at</code>), so a host knows before the bus
+changes. A node whose clock is not locked refuses to stage a switch, and a node whose clock is no longer locked at
+that time drops it.</p>
 <p>The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at <code>fw-z</code>, discovery adds about 4.4 <abbr title="kilobyte">KB</abbr> of flash and 256 bytes of static
-memory to the joint board of <a href="../../api/chorus/#what-it-costs">Chorus</a>. A heartbeat costs about 2,300 instructions.</p>
-<p>Discovery reads every message before the node does, so each step of the board costs about 800 instructions more.
+envelope is not decoded. On a Cortex-M0+ at <code>fw-z</code>, discovery adds about 6.2 <abbr title="kilobyte">KB</abbr> of flash and 272 bytes of static
+memory to the joint board of <a href="../../api/chorus/#what-it-costs">Chorus</a>. A heartbeat costs about 2,400 instructions.</p>
+<p>Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="go">with discovery:</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="go">static memory, NodeDiscovery                       256 B</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="go">static memory, Node                                136 B</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="go">static memory, the session of a host               312 B</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="go">through the link:                               instr.   stack</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="go">call to all, no reply                             7560    2328 B</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="go">call to the board, reply                          9542    2328 B</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="go">read to all, reply                                9337    2328 B</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="go">read to all of a role it lacks                    3008    1972 B</span>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="go">read to the board of a role it lacks              4068    1972 B</span>
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="go">sync, nothing staged                             10927    2328 B</span>
-</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="go">write to each of its leg, staged                  7353    2328 B</span>
-</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="go">sync of one property                             11114    2328 B</span>
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="go">call at a time, arrives                           9502    2096 B</span>
-</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="go">call at a time, runs                              4666    2328 B</span>
-</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="go">wait, nothing to do                                360    1560 B</span>
-</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="go">heartbeat                                         2322    2040 B</span>
-</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="go">roll call, the node waits                         2553    1972 B</span>
-</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="go">roll call, the node answers                      10748    2188 B</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="go">with discovery:</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="go">static memory, NodeDiscovery                       272 B</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="go">static memory, Node                                136 B</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="go">static memory, the session of a host               312 B</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="go">through the link:                               instr.   stack</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="go">call to all, no reply                             7658    2376 B</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="go">call to the board, reply                          9644    2376 B</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="go">read to all, reply                                9438    2376 B</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="go">read to all of a role it lacks                    3125    2020 B</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="go">read to the board of a role it lacks              4188    2020 B</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="go">sync, nothing staged                             11004    2376 B</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="go">write to each of its leg, staged                  7454    2376 B</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="go">sync of one property                             11186    2376 B</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="go">call at a time, arrives                           9619    2152 B</span>
+</span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="go">call at a time, runs                              4696    2376 B</span>
+</span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="go">wait, nothing to do                                360    1560 B</span>
+</span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="go">heartbeat                                         2418    2080 B</span>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="go">roll call, the node waits                         2662    2020 B</span>
+</span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="go">roll call, the node answers                      10840    2228 B</span>
 </span></code></pre></div>
 <h3 id="host-side_1">Host side<a class="headerlink" href="#host-side_1" title="Permanent link">&para;</a></h3>
 <p><code>wire_weaver_client::can::discovery::BusDiscovery</code> runs discovery on a <code>CanBus</code>, from the host's own node id:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">host_discovery</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">bus</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ww_can_sim</span><span class="p">::</span><span class="nc">Bus</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="nc">CanBus</span><span class="p">,</span><span class="w"> </span><span class="nc">BusDiscovery</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">attach_host</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">bus</span><span class="p">);</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">discovery</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BusDiscovery</span><span class="p">::</span><span class="nf">start</span><span class="p">(</span><span class="o">&amp;</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="nc">DiscoveryConfig</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">allocator</span><span class="p">(</span><span class="kc">true</span><span class="p">));</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">discovery</span><span class="p">)</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">host_discovery</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="n">bus</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ww_can_sim</span><span class="p">::</span><span class="nc">Bus</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="nc">CanBus</span><span class="p">,</span><span class="w"> </span><span class="nc">BusDiscovery</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">attach_host</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">bus</span><span class="p">);</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">discovery</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BusDiscovery</span><span class="p">::</span><span class="nf">start</span><span class="p">(</span><span class="o">&amp;</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="nc">DiscoveryConfig</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">allocator</span><span class="p">(</span><span class="kc">true</span><span class="p">));</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">    </span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">discovery</span><span class="p">)</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>It keeps the roster (<code>roster</code>), sends <code>DiscoveryEvent</code>s when a node joins, reboots, goes offline, sends its info or
-shares its node id with another board, and serves the allocator role if the configuration says so (<code>allocations</code>,
-<code>insert_allocation</code> to keep the table over restarts). <code>set_node_id</code> and <code>set_bit_rate</code> reach one node by its unique
-id, and <code>switch_bit_rate</code> changes the bit rate of the whole bus and says whether every node staged it
-(<code>SwitchStatus</code>).</p>
-<p>When every node staged the change, <code>switch_bit_rate</code> waits for the shared time and switches the host's interface
-with <code>CanBus::set_bit_rates</code>, then returns. Tokio's timer has a step of 1 ms, so the host switches up to 1 ms after
-the nodes. The shared time is the host's <abbr title="Coordinated Universal Time">UTC</abbr> by default, for nodes whose clocks are synced to it.
-<code>DiscoveryConfig::clock(SharedClock::Since { start, at })</code> counts on tokio's clock instead, from the shared time <code>at</code>
-at the instant <code>start</code>, for simulated nodes. Before
-it sends anything, <code>switch_bit_rate</code> refuses an interface that can't switch, and bit rates that don't keep the format
-the bus was attached with: a data bit rate on <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> only. <code>CanBus::set_bit_rates</code> switches the host alone, for
-example after <code>set_bit_rate</code> moved the only board on a bench.</p>
+<p>It keeps the roster (<code>roster</code>) and sends <code>DiscoveryEvent</code>s when a node joins, reboots, goes offline, sends its info or
+shares its node id with another board, and when a board is silent because its fixed id is in use. It serves the
+allocator role if the configuration says so (<code>allocations</code>, <code>insert_allocation</code> to keep the table over restarts). <code>set_node_id</code> and <code>set_bit_rate</code> reach one node by its unique
+id, and <code>switch_bit_rate</code> changes the bit rate of the whole bus and says how that ended (<code>SwitchOutcome</code>).</p>
+<p>At the shared time, <code>switch_bit_rate</code> switches the host's interface with <code>CanBus::set_bit_rates</code>. Tokio's timer has a
+step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
+after the shared time, or about 5 seconds after it when a node may have missed the call-off. The shared time is the
+host's <abbr title="Coordinated Universal Time">UTC</abbr> by default, for nodes whose clocks are synced to it. <code>DiscoveryConfig::clock(SharedClock::Since { start, at
+})</code> counts on tokio's clock instead, from the shared time <code>at</code> at the instant <code>start</code>, for simulated nodes. Before it
+sends anything, <code>switch_bit_rate</code> refuses an interface that can't switch, a time less than a second ahead, and bit rates
+that don't keep the format the bus was attached with: a data bit rate on <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> only. <code>CanBus::set_bit_rates</code> switches
+the host alone, for example after <code>set_bit_rate</code> moved the only board on a bench.</p>
 <h3 id="who-may-re-address-a-node">Who may re-address a node<a class="headerlink" href="#who-may-re-address-a-node" title="Permanent link">&para;</a></h3>
 <p>Discovery has no access control yet (CBUS-12): any sender on the bus can re-address a node or change its bit rate,
 the same as any sender can call a node's methods. A security review of discovery looks at these:</p>
@@ -15873,8 +16150,11 @@ the same as any sender can call a node's methods. A security review of discovery
   included: who may send them, and whether a node takes them only in a mode the user chose (commissioning).</li>
 <li>A node that answers in the allocator's place, from its own node id, with node ids it chooses.</li>
 <li>A flood of <code>Allocator::allocate</code> from anonymous addresses that fills the allocator's table.</li>
-<li>A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id.</li>
-<li><code>BusNode::switch_bit_rate</code> inside an <code>At</code> from any sender, which takes the nodes that stage it off the bus.</li>
+<li>A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id, or become silent if
+  the id is fixed.</li>
+<li>A flood of <code>Allocator::id_conflict</code> with forged unique ids, which hides a real silent board among them.</li>
+<li><code>BusNode::switch_bit_rate</code> and <code>BusNode::switch_step</code> from any sender, which take the nodes that commit to it off
+  the bus: for 4 seconds, or for good with a <code>Keep</code>.</li>
 <li>An info answer with a forged unique id, which makes the allocator move a board off its node id.</li>
 </ul>
 <h2 id="can-fd"><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr><a class="headerlink" href="#can-fd" title="Permanent link">&para;</a></h2>
@@ -16038,7 +16318,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

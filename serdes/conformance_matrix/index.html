@@ -15015,33 +15015,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>458 of 458</td>
+<td>462 of 462</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>454 of 458</td>
+<td>458 of 462</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>370 of 458</td>
-<td>88</td>
+<td>370 of 462</td>
+<td>92</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>370 of 458</td>
-<td>88</td>
+<td>370 of 462</td>
+<td>92</td>
 </tr>
 <tr>
 <td>python</td>
-<td>368 of 458</td>
-<td>90</td>
+<td>368 of 462</td>
+<td>94</td>
 </tr>
 <tr>
 <td>c</td>
-<td>49 of 458</td>
-<td>409</td>
+<td>49 of 462</td>
+<td>413</td>
 </tr>
 </tbody>
 </table>
@@ -17219,6 +17219,50 @@
 <tr>
 <td><code>chorus.heartbeat</code></td>
 <td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.heartbeat.fixed_id</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.args.set_node_id</code></td>
+<td><code>SetNodeIdArgs</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.args.id_conflict</code></td>
+<td><code>IdConflictArgs</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.args.switch_step</code></td>
+<td><code>SwitchStepArgs</code></td>
 <td>both</td>
 <td>✅</td>
 <td>✅</td>
@@ -21113,7 +21157,12 @@
 <tr>
 <td>c</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+</tr>
+<tr>
+<td>c</td>
+<td>ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model</td>
+<td><code>chorus.args.set_node_id</code>, <code>chorus.args.id_conflict</code>, <code>chorus.args.switch_step</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -21213,7 +21262,12 @@
 <tr>
 <td>dynamic</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+</tr>
+<tr>
+<td>dynamic</td>
+<td>ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model</td>
+<td><code>chorus.args.set_node_id</code>, <code>chorus.args.id_conflict</code>, <code>chorus.args.switch_step</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -21313,7 +21367,12 @@
 <tr>
 <td>explain</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+</tr>
+<tr>
+<td>explain</td>
+<td>ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model</td>
+<td><code>chorus.args.set_node_id</code>, <code>chorus.args.id_conflict</code>, <code>chorus.args.switch_step</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -21413,7 +21472,12 @@
 <tr>
 <td>python</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+</tr>
+<tr>
+<td>python</td>
+<td>ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model</td>
+<td><code>chorus.args.set_node_id</code>, <code>chorus.args.id_conflict</code>, <code>chorus.args.switch_step</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -21772,7 +21836,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

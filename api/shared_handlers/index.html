@@ -15156,12 +15156,20 @@
 <td>request bytes</td>
 <td>which of the two entries a request goes to</td>
 </tr>
+<tr>
+<td><code>reply_room(bytes, limit) -&gt; usize</code></td>
+<td>request bytes</td>
+<td>how long a <code>scratch</code> the request needs</td>
+</tr>
 </tbody>
 </table>
 <p><code>is_shared</code> takes no <code>self</code>: a runtime asks it while an exclusive <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> holds the server. It says yes to a <code>Call</code>,
 <code>Read</code>, <code>MultiCall</code> or <code>MultiRead</code> of a shared item, on an absolute or a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a>. It never says yes to a
 request with <code>seq</code> 0. The shared entry answers anything else with <code>OperationNotSupported</code> at the request site
 <code>err_seq::REQUEST_NOT_SHARED</code>.</p>
+<p><code>reply_room</code> lets a host runtime keep a short <code>scratch</code> for each connection at any message limit. A server with
+<code>no_alloc = false</code> sends a longer reply from a buffer of its own. It asks for the whole limit for a multi request and a
+commit, whose answers can't be written twice; a <code>no_alloc = true</code> server always asks for the limit.</p>
 <p>The two entries share the code of the level tree, so either one answers a shared request with the same bytes. A
 <a aria-describedby="vz-card-term-deferred-method-ad424f" class="vz-ref vz-term" data-vz-card="vz-card-term-deferred-method-ad424f" href="/glossary/#term-deferred-method">deferred method</a> can be shared: it keeps its <code>ReplyTo</code> behind a lock and answers later with <code>&lt;method&gt;_send_return</code>.</p>
 <p><code>process_request_from</code> and <code>process_shared_from</code> take the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>'s <code>origin: &amp;CallContext</code> before the bytes: its
@@ -15275,7 +15283,7 @@ arrays, a keyed array, <a aria-describedby="vz-card-term-multi-request-7c3265" c
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797934602">wire_weaver 0.16.0 · d66714e · built 2026-12-22 10:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

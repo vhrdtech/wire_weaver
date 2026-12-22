@@ -442,6 +442,7 @@ impl Drop for Shared {
         let switching = self.switching.clone();
         let task = runtime.spawn(async move {
             let _turn = switching.lock().await;
+            // spirit-level: allow(lock-held-across) its turn after a switch under way: the interface sees one change at a time
             control.close().await
         });
         CLOSING
@@ -891,6 +892,7 @@ impl CanBus {
         }
         let _turn = self.shared.switching.lock().await;
         debug!("CAN bus {}: closing its interface", self.shared.name);
+        // spirit-level: allow(lock-held-across) its turn after a switch under way: the interface sees one change at a time
         self.shared.control.close().await
     }
 

@@ -38,6 +38,7 @@ use tokio::sync::{mpsc, oneshot};
 use tracing::Instrument;
 use tracing::trace;
 use tracing::warn;
+use wire_weaver::Priority;
 use ww_link::DeviceInfoOwned;
 
 use crate::SeqTy;
@@ -107,6 +108,8 @@ pub(crate) enum ToRx {
         seq: SeqTy,
         done_tx: ResponseSender,
         timeout: Duration,
+        /// The request's own
+        priority: Priority,
         /// The request opens a counted or reliable stream
         hook: Option<Box<StreamOpenHook>>,
         /// The request has a `GlobalCompact` path: what to send instead on `TraitNotFound`
@@ -746,7 +749,6 @@ mod tests {
     use crate::event_loop::rx_dispatcher::LATE_REPLY_WINDOW;
     use std::num::NonZeroU32;
     use tokio::sync::oneshot;
-    use wire_weaver::Priority;
     use ww_link::{DeviceInfo, DisconnectReason, Kind, Message};
     use ww_version::{
         ApiHashPair, CompactVersion, FullVersion, FullVersionOwned, GlobalTypeId, Version,
@@ -1617,6 +1619,45 @@ mod tests {
         assert_eq!(p.tx.in_flight(), 2);
         reply(&mut p, now, 2, &[]);
         assert_eq!(p.tx.in_flight(), 1, "its answer frees the seq");
+    }
+
+    /// A `Cancel` doesn't overtake its request where messages wait by priority: it has the request's own.
+    #[test]
+    fn a_cancel_has_the_priority_of_its_request() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        connect_with(&mut p, now, true);
+        let priorities = [Priority::LOWEST, Priority::URGENT];
+        let mut answers = vec![];
+        for priority in priorities {
+            let (done_tx, done_rx) = oneshot::channel();
+            p.cmd(
+                now,
+                Command::SendMessage {
+                    bytes: request_at(priority, &[0]),
+                    done_tx: Some((done_tx.into(), Duration::from_secs(1))),
+                    trace: None,
+                },
+            );
+            assert_eq!(p.take_sent().len(), 1);
+            answers.push(done_rx);
+        }
+        // the caller of the first goes away, the second times out
+        drop(answers.remove(0));
+        p.cmd(now, Command::CallerGone);
+        let mut cancels = p.take_sent();
+        p.timers(now + Duration::from_secs(1));
+        cancels.extend(p.take_sent());
+        assert!(matches!(
+            answers[0].try_recv(),
+            Ok(Err(crate::Error::Timeout))
+        ));
+        let sent: Vec<Priority> = cancels.iter().map(|s| s.priority).collect();
+        assert_eq!(sent, priorities);
+        for (cancel, priority) in cancels.iter().zip(priorities) {
+            let read = ww_client_server::Request::peek_priority(&cancel.payload);
+            assert_eq!(read, Ok(priority), "the device reads the same one");
+        }
     }
 
     fn reply(p: &mut Pair, now: Instant, seq: u32, data: &[u8]) {

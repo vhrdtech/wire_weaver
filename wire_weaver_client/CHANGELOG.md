@@ -71,6 +71,7 @@
 
 ### Fixes
 
+- A `Cancel` goes out at its request's priority, so it never overtakes the request (CLT-52).
 - A loopback test and a request both made during link setup no longer hang the event loop (CLT-52).
 - `ww bus budget`'s sizes of fixed types with padding inside are exact (P2401#22dec-2059).
 - `BusRequest::collect` returns at once when no online node has the role or is in the group (CBUS-4).

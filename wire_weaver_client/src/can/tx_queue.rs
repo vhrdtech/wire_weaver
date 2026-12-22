@@ -1,4 +1,4 @@
-//! The messages waiting for the bus, sent by priority (CLT-52), and the task that sends their frames.
+//! The messages waiting for the bus, sent by priority (TR-35), and the task that sends their frames.
 //!
 //! The highest priority goes first, messages of one priority in the order they were written. A message that opens or
 //! closes a connection keeps its place among the messages to its destination. After [OVERTAKES_MAX] messages went

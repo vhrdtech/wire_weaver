@@ -1112,6 +1112,7 @@ impl TxCore {
                     seq,
                     done_tx,
                     timeout,
+                    priority,
                     hook,
                     retry,
                     detail,

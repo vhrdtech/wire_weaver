@@ -8,15 +8,16 @@ use ww_link::can::{CanSender, CanStats};
 use ww_link::{CanFdFraming, CanForm, CanFraming};
 
 use super::{SimInterface, node_id};
-use crate::can::{CanBus, CanBusConfig, CanFormat};
+use crate::can::{ALL, CanBus, CanBusConfig, CanFormat};
 
 /// The longest message of the node, and the length of the split one.
 const SLOT: usize = 600;
 
-/// A node with 3 priority classes, the fewest a receiver keeps, gets the urgent message first and both whole.
+/// A node with 3 priority classes, the fewest a receiver keeps, gets the urgent messages first and all whole: one to
+/// itself, one to all, and between them one to another node.
 async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, format: CanFormat) {
     let bus = Bus::new(sim);
-    // read only once both are sent
+    // read only once all are sent
     let node = bus.attach(NodeConfig {
         rx_fifo_len: 256,
         ..NodeConfig::default()
@@ -39,16 +40,24 @@ async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, for
     // its first frame is on the bus, most of the others wait
     watch.recv().await;
     alarms.send(1, Priority::URGENT, &[7]).await.unwrap();
+    alarms.send(2, Priority::URGENT, &[8]).await.unwrap();
+    alarms.send(ALL, Priority::URGENT, &[9]).await.unwrap();
 
     let mut got = Vec::new();
-    for _ in 0..2 {
+    for _ in 0..3 {
         rx.wait_message().await.unwrap();
         let (_, _, message) = rx.message().unwrap();
         got.push(message.to_vec());
         rx.consume();
     }
-    assert_eq!(got, [vec![7], long]);
-    assert_eq!(rx.source_mut().stats(), CanStats::default());
+    assert_eq!(got, [vec![7], vec![9], long]);
+    // node 2's message passed too, a gap in the counts of the urgent class only: the split one is whole
+    let stats = CanStats {
+        gaps: 1,
+        not_for_us: 1,
+        ..CanStats::default()
+    };
+    assert_eq!(rx.source_mut().stats(), stats);
 }
 
 #[tokio::test(start_paused = true)]

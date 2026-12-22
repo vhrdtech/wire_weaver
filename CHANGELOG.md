@@ -19,10 +19,13 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A firmware without an async runtime serves Chorus, with discovery and the bus's time (CBUS-13). See `ww_device`.
 - A server with `no_alloc = false` can be a Chorus node (CBUS-14). See `wire_weaver_core`, `wire_weaver_derive`.
 - An STM32 node on FDCAN can be the time master of its CAN bus (CBUS-20). See `wire_weaver_can_mcan`.
+- A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
+
+## [0.17.0] - 2026-12-22
+
 - A server's connections hold a few KiB each at any message limit, was six times the limit (SRV-107). See `wire_weaver_server`.
 - A client's connection holds 160 KB at any message limit, was twice the limit (CLT-109). See `wire_weaver_client`.
 - `ww list --can` alone lists the CAN buses; a wrong name answers with them (TOOL-44). See `wire_weaver_client`, `wire_weaver_cli`.
-- A CAN bus keeps one time without a session: a time master and hardware timestamps (CBUS-5). See `ww_chorus`, `ww_device`, `wire_weaver_client`.
 - `im_promise` follows its default branch; programs naming it drop `branch = "next"`.
 - A node id set by a person is fixed: a second board on it stays silent (CBUS-17). See `ww_chorus`.
 - A bit-rate switch that a CAN node refuses strands no node (CBUS-16). See `ww_chorus`, `wire_weaver_client`.

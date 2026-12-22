@@ -135,7 +135,8 @@ struct Transfer {
 /// chunk to a [BulkWriter] as it comes; no chunk is stored here. Later chunks are ignored: they come again.
 ///
 /// It sends only answers. The transfer outlives its sender: one that comes back with the same [Offer] goes on where it
-/// was, from another node once the first was silent for [HOLD]. Any other offer is [BulkError::Busy] as long.
+/// was, from another node once the first was silent for [HOLD]. Until then every other offer gets
+/// [BulkError::Busy].
 pub struct BulkReceiver<const WORDS: usize = WINDOW_WORDS_DEFAULT> {
     transfer: Option<Transfer>,
     /// The first chunk missing

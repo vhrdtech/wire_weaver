@@ -264,6 +264,12 @@ impl Clock {
         self.ran + self.since.map_or(Duration::ZERO, |since| since.elapsed())
     }
 
+    /// What it showed `at` a moment since it was started.
+    fn then(&self, at: Instant) -> Duration {
+        let since = self.since.unwrap_or(at);
+        self.ran + at.saturating_duration_since(since)
+    }
+
     /// When it shows `time`, if it runs until then.
     fn at(&self, time: Duration) -> Instant {
         self.since.unwrap_or_else(Instant::now) + time.saturating_sub(self.ran)
@@ -301,6 +307,8 @@ pub struct BulkTransfer {
     format: CanFormat,
     clock: Clock,
     sender: Sender,
+    /// Begun and not done: `run` was dropped meanwhile
+    step: Option<Step>,
     /// The transfer's share of the bus is used up to this time
     free_at: Duration,
     chunks: u32,
@@ -380,6 +388,7 @@ impl BulkTransfer {
             format,
             clock: Clock::default(),
             sender,
+            step: None,
             free_at: Duration::ZERO,
             chunks,
             sent: 0,
@@ -409,7 +418,11 @@ impl BulkTransfer {
 
     async fn go_on(&mut self) -> Result<BulkProgress, BulkSendError> {
         loop {
-            match self.sender.poll(self.now()) {
+            let now = self.now();
+            let step = self.step.take();
+            let step = step.unwrap_or_else(|| self.sender.poll(now));
+            self.step = Some(step);
+            match step {
                 Step::Chunk(index) => {
                     let message = self.chunk(index);
                     self.send(&message).await?;
@@ -417,8 +430,8 @@ impl BulkTransfer {
                 }
                 Step::Ask { round, announce } => {
                     let message = self.question(RoundSeq::new(round), announce);
-                    self.send(&message).await?;
-                    self.sender.asked(self.now());
+                    let sent = self.send(&message).await?;
+                    self.sender.asked(sent);
                 }
                 Step::Wait(until) => {
                     self.listen(until).await?;
@@ -429,6 +442,7 @@ impl BulkTransfer {
                     return Ok(progress);
                 }
             }
+            self.step = None;
         }
     }
 
@@ -500,18 +514,34 @@ impl BulkTransfer {
         self.encode(&message, self.what.about.len())
     }
 
-    /// Sends `message` once the transfer's share of the bus allows, and takes reports meanwhile.
-    async fn send(&mut self, message: &[u8]) -> Result<(), BulkSendError> {
+    /// Sends `message` once the transfer's share of the bus allows, and takes reports meanwhile. Returns when it left
+    /// the bus's queue: on a busy bus that takes long, and the next one waits until then instead of filling the queue,
+    /// which the host's other messages need too.
+    async fn send(&mut self, message: &[u8]) -> Result<Duration, BulkSendError> {
         while self.listen(self.free_at).await? {}
-        self.charge(message);
-        self.port
-            .send(self.destination, Priority::LOWEST, message)
+        let pause = self.charge(message);
+        let ticket = self
+            .port
+            .send_tracked(self.destination, Priority::LOWEST, message)
             .await
-            .map_err(BulkSendError::Closed)
+            .map_err(BulkSendError::Closed)?;
+        let sent = ticket.sent();
+        tokio::pin!(sent);
+        let sent = loop {
+            tokio::select! {
+                biased;
+                sent = &mut sent => break sent.map_err(BulkSendError::Closed)?,
+                message = self.port.recv() => self.received(message)?,
+            }
+        };
+        let sent = self.clock.then(sent);
+        // what waited for other traffic is not made up for
+        self.free_at = self.free_at.max((sent + pause).saturating_sub(CATCH_UP));
+        Ok(sent)
     }
 
-    /// Takes the time of `message` off the transfer's share of the bus.
-    fn charge(&mut self, message: &[u8]) {
+    /// Takes the time of `message` off the transfer's share of the bus. Returns how long the transfer pauses after it.
+    fn charge(&mut self, message: &[u8]) -> Duration {
         // another program may have moved the bus to another bit rate
         let rates = self.fixed_rates.or_else(|| self.port.bus().bit_rates());
         self.rates = rates.unwrap_or(self.rates);
@@ -519,9 +549,10 @@ impl BulkTransfer {
         let time = message_time(self.format, self.rates, message).unwrap_or_default();
         let nanos = time.as_nanos() * u128::from(WHOLE_BUS) * u128::from(self.sender.pace())
             / (u128::from(self.share.get()) * u128::from(sender::FULL_PACE));
-        let time = Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX));
+        let share = Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX));
         let from = self.free_at.max(self.now().saturating_sub(CATCH_UP));
-        self.free_at = from.saturating_add(time);
+        self.free_at = from.saturating_add(share);
+        share.saturating_sub(time)
     }
 
     /// Takes the next message from the bus. `false` when there is none by `until`.
@@ -533,6 +564,15 @@ impl BulkTransfer {
             message = self.port.recv() => message,
             () = tokio::time::sleep_until(until) => return Ok(false),
         };
+        self.received(message)?;
+        Ok(true)
+    }
+
+    /// Takes what the port received.
+    fn received(
+        &mut self,
+        message: Result<BusMessage, ChorusRecvError>,
+    ) -> Result<(), BulkSendError> {
         match message {
             Ok(message) => self.take(&message),
             Err(ChorusRecvError::Missed(missed)) => {
@@ -540,7 +580,7 @@ impl BulkTransfer {
             }
             Err(ChorusRecvError::Closed(reason)) => return Err(BulkSendError::Closed(reason)),
         }
-        Ok(true)
+        Ok(())
     }
 
     /// Takes a report for this transfer, and leaves everything else.

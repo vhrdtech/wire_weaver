@@ -774,6 +774,39 @@ async fn it_keeps_to_its_share_of_the_bus() {
     .await;
 }
 
+/// More urgent frames leave the transfer about 5 % of the bus. It waits for each of its messages to go out, so that the
+/// boards have the time for their answers, and no healthy one is given up.
+#[tokio::test(start_paused = true)]
+async fn it_gets_through_beside_other_traffic() {
+    const CYCLE: Duration = Duration::from_millis(10);
+    on_each(async |served| {
+        let fleet = Fleet::new("busy bus", served).with_boards(2);
+        let busy = fleet.bus.attach(NodeConfig::default());
+        let bus = fleet.bus.clone();
+        let traffic = tokio::task::spawn_local(async move {
+            let id = Id::standard(1).expect("11 bits");
+            let frame = Frame::classic(id, &[0x55; 8]).expect("8 bytes");
+            loop {
+                let start = bus.now();
+                // the last frames wait in the controller still
+                while bus.now() < start + CYCLE.mul_f32(0.9) {
+                    busy.send(frame).await.expect("a frame for every bus");
+                }
+                bus.sleep((start + CYCLE).saturating_sub(bus.now())).await;
+            }
+        });
+        let config = fleet.config().silent_after(Duration::from_secs(1));
+        let bytes: Arc<[u8]> = Arc::from(&image()[..64 * 128]);
+        let mut transfer = BulkTransfer::new(&fleet.can, BusTarget::All, data(bytes), config)
+            .expect("it fits the bus");
+        let progress = transfer.run().await.unwrap();
+        traffic.abort();
+        assert_verdicts(&progress, &[1, 2].map(|id| (id, NodeStatus::Done)));
+        assert_eq!(sent(&progress), 64, "each chunk went out once");
+    })
+    .await;
+}
+
 /// The boards answer other requests while a transfer has all of the bus it wants.
 #[tokio::test(start_paused = true)]
 async fn requests_are_answered_meanwhile() {

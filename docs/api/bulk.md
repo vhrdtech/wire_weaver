@@ -61,7 +61,8 @@ node while the transfer runs.
 
 A bulk transfer has the lowest priority on the bus, so any other message that is ready goes first. The host also
 limits the time that the transfer occupies. By default the transfer takes half of the bus, and `share` changes this.
-The host counts the reports of the nodes in this share too.
+The host counts the reports of the nodes in this share too. It hands over the next chunk only when the last one is with
+the CAN interface, so the transfer slows down on a busy bus, and other messages of this host do not wait behind chunks.
 
 The [load budget](chorus.md#bus-load) of a bus API says how busy the bus already is. The function
 `can::bulk::room` takes this budget and the highest load that you allow, and returns the share that is left for the

@@ -647,7 +647,10 @@ async fn a_pause_counts_against_no_board() {
         let mut transfer = fleet.transfer(BusTarget::All, config);
         let checking = timeout(Duration::from_secs(4), transfer.run()).await;
         assert!(checking.is_err(), "board 1 checks");
-        assert_eq!(transfer.progress().borrow().nodes[&node(1)], NodeStatus::Checking);
+        assert_eq!(
+            transfer.progress().borrow().nodes[&node(1)],
+            NodeStatus::Checking
+        );
         fleet.bus.sleep(Duration::from_secs(60)).await;
         let progress = transfer.run().await.unwrap();
         assert_verdicts(&progress, &[(1, NodeStatus::Done)]);
@@ -680,8 +683,8 @@ async fn two_transfers_of_one_host_leave_each_other_alone() {
             ..data(image())
         };
         let config = config().number(TransferSeq::new(2));
-        let mut second = BulkTransfer::new(&fleet.can, BusTarget::All, data, config)
-            .expect("it fits the bus");
+        let mut second =
+            BulkTransfer::new(&fleet.can, BusTarget::All, data, config).expect("it fits the bus");
         let (first, second) = tokio::join!(first.run(), second.run());
         let (done, refused) = (
             NodeStatus::Done,

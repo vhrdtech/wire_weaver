@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::sync::Notify;
 
 use crate::frame::{Frame, Id};
-use crate::node::{ErrorState, FifoFull, NodeConfig, Received, Recovery, Stats, TxOrder};
+use crate::node::{ErrorState, FifoFull, NodeConfig, Received, Recovery, Started, Stats, TxOrder};
 
 /// Either error counter above this makes a node error passive
 const PASSIVE_ABOVE: u16 = 127;
@@ -25,6 +25,7 @@ pub(crate) struct Mailbox {
     pub(crate) frame: Frame,
     pub(crate) queued_at: Duration,
     pub(crate) retries: u32,
+    mark: Option<u8>,
     /// Order of the requests of this node
     order: u64,
 }
@@ -46,6 +47,8 @@ pub(crate) struct Controller {
     sending: Option<usize>,
     requests: u64,
     rx: VecDeque<Received>,
+    /// Marked frames that went out
+    started: VecDeque<Started>,
     tec: u16,
     rec: u16,
     bus_off: bool,
@@ -67,6 +70,7 @@ impl Controller {
             sending: None,
             requests: 0,
             rx: VecDeque::new(),
+            started: VecDeque::new(),
             tec: 0,
             rec: 0,
             bus_off: false,
@@ -78,7 +82,7 @@ impl Controller {
     }
 
     /// Puts `frame` into the first free mailbox, as bxCAN does. `false` when all are taken.
-    pub(crate) fn queue(&mut self, frame: Frame, now: Duration) -> bool {
+    pub(crate) fn queue(&mut self, frame: Frame, mark: Option<u8>, now: Duration) -> bool {
         let Some(free) = self.mailboxes.iter_mut().find(|m| m.is_none()) else {
             return false;
         };
@@ -86,6 +90,7 @@ impl Controller {
             frame,
             queued_at: now,
             retries: 0,
+            mark,
             order: self.requests,
         });
         self.requests += 1;
@@ -141,9 +146,13 @@ impl Controller {
         self.stats.arbitration_lost += 1;
     }
 
-    pub(crate) fn sent(&mut self) {
-        if let Some(index) = self.sending.take() {
-            self.mailboxes[index] = None;
+    /// The frame it sent since `started` got through.
+    pub(crate) fn sent(&mut self, started: Duration) {
+        if let Some(index) = self.sending.take()
+            && let Some(mailbox) = self.mailboxes[index].take()
+            && let Some(mark) = mailbox.mark
+        {
+            self.started.push_back(Started { mark, at: started });
         }
         self.tec = self.tec.saturating_sub(1);
         self.stats.sent += 1;
@@ -241,6 +250,10 @@ impl Controller {
 
     pub(crate) fn pop(&mut self) -> Option<Received> {
         self.rx.pop_front()
+    }
+
+    pub(crate) fn take_started(&mut self) -> Option<Started> {
+        self.started.pop_front()
     }
 
     pub(crate) fn error_state(&self) -> ErrorState {

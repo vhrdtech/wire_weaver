@@ -1,9 +1,11 @@
 //! What a node reads of a [ChorusMessage](crate::ChorusMessage) and writes of a reply, the same bytes as the derived
 //! codec. That one covers every kind of message, target and error, about 3 KB on a Cortex-M0+ at opt-level `z`.
 
+use wire_weaver::shrink_wrap::un::{U4, U52};
 use wire_weaver::shrink_wrap::{BufReader, BufWriter, Error};
-use ww_chorus_api::{Heartbeat, UidHash};
+use ww_chorus_api::{Heartbeat, TimeQuality, TimeSync, TimeSyncSeq, UidHash};
 use ww_client_server::util::ErrorBytes;
+use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
 /// Discriminants of [ChorusMessage](crate::ChorusMessage).
@@ -17,6 +19,7 @@ pub(crate) mod kind {
     pub(crate) const VALUE: u8 = 8;
     pub(crate) const REFUSED: u8 = 9;
     pub(crate) const HEARTBEAT: u8 = 10;
+    pub(crate) const TIME_SYNC: u8 = 11;
 }
 
 /// Discriminants of [ChorusTarget](crate::ChorusTarget).
@@ -115,6 +118,32 @@ pub(crate) fn heartbeat_claim(message: &[u8]) -> Option<Claim> {
             fixed: head & 8 != 0,
             uid_hash: UidHash(u16::from_le_bytes([*lo, *hi])),
         }),
+        _ => None,
+    }
+}
+
+/// The length of a [ChorusMessage::TimeSync](crate::ChorusMessage::TimeSync): one classic CAN frame.
+pub(crate) const TIME_SYNC_LEN: usize = 8;
+
+/// The bytes of a [ChorusMessage::TimeSync](crate::ChorusMessage::TimeSync), as [heartbeat]'s: one 64-bit number.
+pub(crate) fn time_sync(sync: &TimeSync) -> [u8; TIME_SYNC_LEN] {
+    let head = kind::TIME_SYNC << 4 | sync.seq.get().value();
+    let [_, high, rest @ ..] = sync.prev.raw().value().to_be_bytes();
+    let [a, b, c, d, e, f] = rest;
+    [head, sync.quality.get() << 4 | high & 0xf, a, b, c, d, e, f]
+}
+
+/// The sync in a message, `None` for another message or a short one.
+pub(crate) fn read_time_sync(message: &[u8]) -> Option<TimeSync> {
+    match *message {
+        [head, high, a, b, c, d, e, f, ..] if head >> 4 == kind::TIME_SYNC => {
+            let prev = u64::from_be_bytes([0, high & 0xf, a, b, c, d, e, f]);
+            Some(TimeSync {
+                seq: TimeSyncSeq::new(U4::new(head & 0xf)?),
+                quality: TimeQuality::new(high >> 4),
+                prev: UnixMicros::from_raw(U52::new(prev)?),
+            })
+        }
         _ => None,
     }
 }
@@ -353,6 +382,26 @@ mod tests {
             data: TailBytes(&[0; 8]),
         });
         assert_eq!(heartbeat_claim(&value), None);
+    }
+
+    #[test]
+    fn time_syncs_are_the_messages() {
+        for prev in [0, 1, 0xf, 1_798_000_000_123_456, 0xf_ffff_ffff_ffff] {
+            for (seq, quality) in [(0, 0), (5, 2), (10, 6), (15, 15)] {
+                let sync = TimeSync {
+                    seq: TimeSyncSeq::new(U4::new(seq).unwrap()),
+                    quality: TimeQuality::new(quality),
+                    prev: UnixMicros::from_raw(U52::new(prev).unwrap()),
+                };
+                let bytes = bytes(&ChorusMessage::TimeSync(sync));
+                assert_eq!(super::time_sync(&sync)[..], bytes, "{sync:?}");
+                assert_eq!(read_time_sync(&bytes), Some(sync));
+                assert_eq!(read_time_sync(&bytes[..7]), None);
+                assert_eq!(heartbeat_claim(&bytes), None);
+                assert_eq!(request_head(&mut BufReader::new(&bytes)), Ok(None));
+            }
+        }
+        assert_eq!(read_time_sync(&[0xa0; 8]), None);
     }
 
     #[test]

@@ -7,10 +7,11 @@
 //! the others lock to it and publish `time_map` points that map their local time to the shared one.
 //!
 //! Shared time is one timescale, UTC (STD-49), and each source of it is an estimate with an error bound. A device
-//! follows its best source ([SyncSource]): by default a locked sync line (IRIG-B, PPS: µs) before a host steering
-//! it over the API (`steer`: tens of µs to the host, whose UTC is as good as its NTP), before holdover on the last
-//! one, before running free; `set_sources` replaces that ranking with an explicit list. Switching from one source to another slews the shared clock instead of stepping it, and shows in
-//! `time_map` as a change of `source`.
+//! follows its best source ([SyncSource]): by default a locked sync line (IRIG-B, PPS: µs) before the time
+//! master of its bus (µs to the other nodes), before a host steering it over the API (`steer`: tens of µs to the host,
+//! whose UTC is as good as its NTP), before holdover on the last one, before running free; `set_sources` replaces that
+//! ranking with an explicit list. Switching from one source to another slews the shared clock instead of stepping it,
+//! and shows in `time_map` as a change of `source`.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
@@ -98,10 +99,10 @@ pub trait Clock {
     /// The sources the shared clock may follow, best first: `[Line { format: IrigB }, Host]`,
     /// `[Line { format: Pps }, Line { format: IrigB }, Host]`, or `[Line { format: IrigB }]` for "never let a PC
     /// steer me". A source left out is never followed, only noted; holdover and free come after the list. `None`
-    /// (the default, also after a reset) is the fixed ranking: any locked sync line, then the host, then holdover,
-    /// then free. `Unsupported` for a line format the device doesn't have (see `info().sync_formats`),
-    /// `InvalidArgument` for a source named twice. Switching to another source because of a new list slews, as
-    /// any switch does.
+    /// (the default, also after a reset) is the fixed ranking: any locked sync line, then the bus, then the host, then
+    /// holdover, then free. `Unsupported` for a line format the device doesn't have (see `info().sync_formats`) or for
+    /// `Bus` on a device without one, `InvalidArgument` for a source named twice. Switching to another source because
+    /// of a new list slews, as any switch does.
     #[optional(host_sync)]
     #[errors(CommonError(Unsupported, InvalidArgument))]
     #[effect(edit)]
@@ -155,7 +156,8 @@ pub enum SyncFormat {
     Pps,
 }
 
-/// Where a device's shared clock takes its time from, best first: a locked sync line, then a host steering it.
+/// Where a device's shared clock takes its time from, best first: a locked sync line, then the time master of
+/// its bus, then a host steering it.
 /// See `SyncStatus::source`.
 #[derive_shrink_wrap(
     borrowed,
@@ -168,6 +170,9 @@ pub enum SyncSource {
     Host,
     /// The sync line, as a slave locked to it.
     Line { format: SyncFormat },
+    /// The time master of the device's bus (Chorus's `TimeSync`). It goes before the host by default: the nodes of a
+    /// bus agree with each other closer than each of them does with a PC.
+    Bus,
 }
 
 /// Current sync state of a device's clock, see `Clock::sync_status`.

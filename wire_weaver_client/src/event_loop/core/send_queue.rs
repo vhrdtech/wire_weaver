@@ -1,0 +1,139 @@
+//! What waits to be sent, by priority (CLT-52): the highest goes first, one priority in the order it came.
+
+use std::collections::VecDeque;
+
+use wire_weaver::Priority;
+use wire_weaver::shrink_wrap::UVlq32Backfill;
+
+const LEVELS: usize = Priority::HIGHEST.level() as usize + 1;
+
+/// Items sent ahead of the oldest one before it goes: no priority starves.
+pub(super) const OVERTAKES_MAX: u8 = 16;
+
+/// Items ordered by priority, and within one by age.
+pub(super) struct SendQueue<T> {
+    /// By priority level, each the oldest first with its place among all items
+    levels: [VecDeque<(u64, T)>; LEVELS],
+    next_number: u64,
+    /// Items sent ahead of the oldest one
+    overtakes: u8,
+}
+
+impl<T> Default for SendQueue<T> {
+    fn default() -> Self {
+        SendQueue {
+            levels: std::array::from_fn(|_| VecDeque::new()),
+            next_number: 0,
+            overtakes: 0,
+        }
+    }
+}
+
+impl<T> SendQueue<T> {
+    pub(super) fn push(&mut self, priority: Priority, item: T) {
+        let number = self.take_number();
+        self.levels[usize::from(priority.level())].push_back((number, item));
+    }
+
+    /// The place in line of something kept outside the queue.
+    pub(super) fn take_number(&mut self) -> u64 {
+        let number = self.next_number;
+        self.next_number += 1;
+        number
+    }
+
+    /// The number of the oldest item.
+    pub(super) fn oldest_number(&self) -> Option<u64> {
+        let first = |level: &VecDeque<(u64, T)>| level.front().map(|(number, _)| *number);
+        self.levels.iter().filter_map(first).min()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.levels.iter().all(VecDeque::is_empty)
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.levels.iter().map(VecDeque::len).sum()
+    }
+
+    /// The next item: the first of the highest priority, or the oldest one once [OVERTAKES_MAX] went ahead of it.
+    pub(super) fn pop(&mut self) -> Option<T> {
+        let oldest = self.oldest_number()?;
+        let highest = self.levels.iter().rposition(|level| !level.is_empty())?;
+        let is_oldest = |level: &VecDeque<(u64, T)>| {
+            level.front().is_some_and(|(number, _)| *number == oldest)
+        };
+        let level = if is_oldest(&self.levels[highest]) {
+            self.overtakes = 0;
+            highest
+        } else if self.overtakes >= OVERTAKES_MAX {
+            self.overtakes = 0;
+            self.levels.iter().position(is_oldest)?
+        } else {
+            self.overtakes += 1;
+            highest
+        };
+        self.levels[level].pop_front().map(|(_, item)| item)
+    }
+}
+
+/// The priority of a request that still has the placeholder of its seq; the default one if it can't be read.
+pub(super) fn waiting_priority(request: &[u8]) -> Priority {
+    // the placeholder's last byte is a whole seq 0 by itself, whether it is padded or all zeros
+    request
+        .get(UVlq32Backfill::LEN - 1..)
+        .and_then(|bytes| ww_client_server::Request::peek_priority(bytes).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn highest_priority_first_and_each_in_order() {
+        let mut queue = SendQueue::default();
+        let items = [
+            (Priority::NORMAL, 1),
+            (Priority::URGENT, 2),
+            (Priority::LOWEST, 3),
+            (Priority::URGENT, 4),
+            (Priority::HIGHEST, 5),
+            (Priority::NORMAL, 6),
+        ];
+        for (priority, item) in items {
+            queue.push(priority, item);
+        }
+        assert_eq!(queue.len(), items.len());
+        let sent: Vec<i32> = std::iter::from_fn(|| queue.pop()).collect();
+        assert_eq!(sent, [5, 2, 4, 1, 6, 3]);
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn the_oldest_goes_after_enough_overtakes() {
+        let mut queue = SendQueue::default();
+        queue.push(Priority::LOWEST, 1000);
+        queue.push(Priority::LOWEST, 1001);
+        let mut sent = vec![];
+        for n in 0..40 {
+            queue.push(Priority::URGENT, n);
+            sent.extend(queue.pop());
+        }
+        let max = usize::from(OVERTAKES_MAX);
+        assert_eq!(sent[max], 1000);
+        assert_eq!(sent[2 * max + 1], 1001);
+        assert_eq!(sent.iter().filter(|n| **n < 1000).count(), 38);
+    }
+
+    #[test]
+    fn priority_behind_either_placeholder() {
+        let urgent = Priority::URGENT.level() << 5;
+        for placeholder in [[0u8; 5], [0x80, 0x80, 0x80, 0x80, 0]] {
+            let mut request = placeholder.to_vec();
+            request.push(urgent);
+            assert_eq!(waiting_priority(&request), Priority::URGENT);
+        }
+        assert_eq!(waiting_priority(&[]), Priority::NORMAL);
+    }
+}

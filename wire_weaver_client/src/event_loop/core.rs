@@ -25,8 +25,10 @@
 //! Either side may decide to exit; it tells the other ([ToRx::Stop] / [ToTx::PeerGone]) and the
 //! wrapper joins both. Rx always tells the dispatcher `Disconnected` on the way out.
 
+mod command_queue;
 pub(crate) mod loopback;
 pub(crate) mod rx;
+mod send_queue;
 pub(crate) mod tx;
 
 use std::time::{Duration, Instant};
@@ -59,6 +61,7 @@ pub(crate) use tx::{TxCore, TxInput, TxOutput};
 #[cfg(feature = "hub")]
 use super::live::Outcome;
 use super::live::{Connecting, RxCtl};
+use command_queue::CommandQueue;
 
 /// Deadlines this close to `now` are considered due, to avoid spinning on tiny sleeps.
 const TIMER_TOLERANCE: Duration = Duration::from_micros(10);
@@ -268,7 +271,7 @@ pub(crate) async fn worker<T: Transport + 'static>(cmd_rx: mpsc::Receiver<Comman
     let (rx_ctl_tx, rx_ctl_rx) = mpsc::unbounded_channel::<RxCtl>();
 
     let rx_task = tokio::spawn(rx_task(msg_rx_rx, to_rx_rx, to_tx_tx, rx_ctl_rx));
-    let (tx_core_result, cmd_rx) =
+    let (tx_core_result, cmd_rx, commands) =
         tx_task(cmd_rx, connector, to_tx_rx, to_rx_tx, msg_rx_tx, rx_ctl_tx).await;
     let rx_core = match rx_task.await {
         Ok(rx_core) => rx_core,
@@ -279,6 +282,9 @@ pub(crate) async fn worker<T: Transport + 'static>(cmd_rx: mpsc::Receiver<Comman
     };
 
     // both tasks closed their transport halves by now, so it is safe to report that disconnect is done
+    for command in commands.into_left() {
+        command.fail_detached();
+    }
     let (mut tx_core, result) = tx_core_result;
     let disconnected_tx = tx_core.take_disconnected_tx();
     let (exited_tx, residual) = tx_core.into_residual(cmd_rx, rx_core.into_connected_tx(), result);
@@ -304,7 +310,9 @@ async fn tx_task<T: Transport>(
 ) -> (
     (TxCore, anyhow::Result<EventLoopExitReason>),
     mpsc::Receiver<Command>,
+    CommandQueue,
 ) {
+    let mut commands = CommandQueue::default();
     let mut core = TxCore::new(connector.link_setup_timeout());
     // the transport slot: the medium this event loop opened, or another one after a live handover (CLT-44)
     let mut msg_tx: Option<MediumTx> = None;
@@ -332,6 +340,7 @@ async fn tx_task<T: Transport>(
                             crate::client::prepared_connection::spans::OPEN
                         ));
                     let mut held = Vec::new();
+                    // Connect lets nothing pass: the commands after it are all still in the channel
                     let opened = open_or_stop(opening, &mut cmd_rx, &mut held).await;
                     let Some(opened) = opened else {
                         // a stop came while the medium opened: it goes in with what came before it, the opening is
@@ -486,7 +495,7 @@ async fn tx_task<T: Transport>(
                 #[cfg(not(feature = "hub"))]
                 match hub {}
             },
-            cmd = cmd_rx.recv() => match cmd {
+            cmd = commands.next(&mut cmd_rx) => match cmd {
                 Some(cmd) => core.handle(now(), TxInput::Command(cmd)),
                 None => core.handle(now(), TxInput::CommanderDropped),
             },
@@ -506,7 +515,7 @@ async fn tx_task<T: Transport>(
     if let Some(msg_tx) = msg_tx {
         msg_tx.close().await;
     }
-    ((core, result), cmd_rx)
+    ((core, result), cmd_rx, commands)
 }
 
 /// Awaits `opening`, taking in the commands that come meanwhile into `held`, for after it: a medium that takes long
@@ -722,6 +731,8 @@ fn on_ctl(
 #[cfg(test)]
 mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
+
+    mod send_order;
 
     use super::*;
     use crate::device_info::ConnectionInfo;

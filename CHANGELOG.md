@@ -13,6 +13,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Urgent CAN messages pass a long one that is being sent, in both directions (TR-35). See `ww_device`, `wire_weaver_client`, `ww_link`.
 - A device can serve waiting requests by priority (SRV-44). See `ww_device`.
+- A host sends waiting requests by priority (CLT-52). See `wire_weaver_client`.
 - A host asks a role or a group of a CAN bus at once and gets a result per node (CBUS-4). See `wire_weaver_client`.
 - `ww_codegen!` generates the typed client of a `#[chorus_bus]` root (CBUS-4). See `wire_weaver_derive`.
 - `ww bus ls`, `watch`, `call` and `assign` work on the nodes of a CAN bus (CBUS-4). See `wire_weaver_cli`.

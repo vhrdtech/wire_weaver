@@ -12,6 +12,7 @@ use ww_link::{DisconnectReason, LinkSetup, Message};
 use ww_version::{FullVersionOwned, VersionOwned};
 
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
+use super::send_queue::{SendQueue, waiting_priority};
 use super::{FullRetry, ToRx, ToTx, host_hello, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
 use crate::detail::{DetailRenderer, DetailRenderers};
@@ -230,12 +231,13 @@ pub(crate) struct TxCore {
     /// RxCore reports the connection to the user before LinkReady reaches tx, so the first
     /// requests can legitimately arrive here a bit early.
     /// Also messages sent while a loopback test runs, sent out once it is done.
-    held_until_up: VecDeque<HeldMessage>,
+    held_until_up: SendQueue<HeldMessage>,
     /// The device reads request contexts (SRV-47, `DeviceInfo::request_context`): calls carry their deadline and
     /// trace.
     request_context: bool,
-    /// Requests that wait for a seq number to be freed (all are in flight), sent in order as seqs come back.
-    waiting_for_seq: VecDeque<HeldMessage>,
+    /// Requests that wait for a seq number to be freed, sent by priority as seqs come back (CLT-52). While one waits
+    /// and the link can send, no seq is free.
+    waiting: SendQueue<HeldMessage>,
     /// The receivers of [Command::SendDetached] requests not answered yet: kept here, so that rx doesn't take their
     /// caller for gone and cancel them. Dropped once answered (or timed out).
     detached: Vec<crate::event_loop::rx_dispatcher::ResponseReceiver>,
@@ -381,9 +383,9 @@ impl TxCore {
             full_only: HashSet::new(),
             global_paths: None,
             detail_renderers: None,
-            held_until_up: VecDeque::new(),
+            held_until_up: SendQueue::default(),
             request_context: false,
-            waiting_for_seq: VecDeque::new(),
+            waiting: SendQueue::default(),
             detached: Vec::new(),
             loopback: None,
             loopback_held: None,
@@ -537,16 +539,16 @@ impl TxCore {
         self.release_held(now);
     }
 
-    /// The first request waiting for a free seq takes one (or waits again, first), the rest keep waiting behind it.
+    /// The requests waiting for a free seq go out, by priority, as far as seqs are free.
     fn send_waiting(&mut self, now: Instant) {
-        if self.phase != Phase::Up {
-            return;
+        while self.phase == Phase::Up && self.loopback.is_none() && !self.waiting.is_empty() {
+            let Some(seq) = self.next_seq() else {
+                return;
+            };
+            if let Some(message) = self.waiting.pop() {
+                self.send_with_seq(now, seq, message);
+            }
         }
-        let mut waiting = std::mem::take(&mut self.waiting_for_seq);
-        if let Some((bytes, done_tx, hook)) = waiting.pop_front() {
-            self.on_send_message(now, bytes, done_tx, hook);
-        }
-        self.waiting_for_seq.extend(waiting);
     }
 
     /// The paused link's state, for the link residual (CLT-44).
@@ -589,9 +591,17 @@ impl TxCore {
         if let Some(t) = self.loopback_held.take() {
             self.start_loopback_test(now, t.duration, t.packet_size, t.params, t.progress_tx);
         }
-        while let Some((bytes, done_tx, hook)) = self.held_until_up.pop_front() {
+        self.send_held(now);
+    }
+
+    /// Hands on what was held, by priority; a loopback test that just started holds it again.
+    fn send_held(&mut self, now: Instant) {
+        let mut held = std::mem::take(&mut self.held_until_up);
+        while let Some((bytes, done_tx, hook)) = held.pop() {
             self.on_send_message(now, bytes, done_tx, hook);
         }
+        // what waited for a seq when the link was paused or the test started
+        self.send_waiting(now);
     }
 
     pub fn handle(&mut self, now: Instant, input: TxInput) {
@@ -970,7 +980,7 @@ impl TxCore {
     fn on_send_message(
         &mut self,
         now: Instant,
-        mut bytes: Vec<u8>,
+        bytes: Vec<u8>,
         done_tx: Waiter,
         hook: Option<Box<StreamOpenHook>>,
     ) {
@@ -980,7 +990,8 @@ impl TxCore {
         ) || self.loopback.is_some()
         {
             trace!("holding SendMessage until link is up and no loopback test runs");
-            self.held_until_up.push_back((bytes, done_tx, hook));
+            self.held_until_up
+                .push(waiting_priority(&bytes), (bytes, done_tx, hook));
             return;
         }
         if self.phase != Phase::Up {
@@ -988,21 +999,28 @@ impl TxCore {
             done_tx.fail(Error::Disconnected, &mut self.output);
             return;
         }
-        let seq = if done_tx.expects_reply() {
-            // after the ones already waiting, so requests go out in order
-            let seq = match self.waiting_for_seq.is_empty() {
-                true => self.next_seq(),
-                false => None,
-            };
-            let Some(seq) = seq else {
-                trace!("all seq numbers in flight, the request waits for one");
-                self.waiting_for_seq.push_back((bytes, done_tx, hook));
-                return;
-            };
-            seq
-        } else {
-            0
-        };
+        if !done_tx.expects_reply() {
+            return self.send_with_seq(now, 0, (bytes, done_tx, hook));
+        }
+        // with others already waiting no seq is free, it takes its place among them
+        let none_waited = self.waiting.is_empty();
+        self.waiting
+            .push(waiting_priority(&bytes), (bytes, done_tx, hook));
+        if none_waited {
+            self.send_waiting(now);
+        }
+        if !self.waiting.is_empty() {
+            trace!("all seq numbers in flight, the request waits for one");
+        }
+    }
+
+    /// Sends a request with `seq` in its place (0: no answer expected), or fails it and frees `seq`.
+    fn send_with_seq(
+        &mut self,
+        now: Instant,
+        seq: SeqTy,
+        (mut bytes, done_tx, hook): HeldMessage,
+    ) {
         // the call's terms go on the request only for a device that said it reads them: an older one, a firmware
         // too, would take the context's flag for the reserved bit and misread the rest (SRV-47)
         if self.request_context
@@ -1069,7 +1087,6 @@ impl TxCore {
             priority,
             message: bytes,
         });
-        // TODO(CLT-52): send waiting requests in priority order, not only flush the urgent ones early
         match priority.is_urgent() {
             // an urgent request (CLT-50) doesn't wait for the window, it takes what accumulated before it along
             true => self.flush(now),
@@ -1449,9 +1466,7 @@ impl TxCore {
             info!("loopback test finished");
             // drops progress_tx, which tells the user it is over
             self.loopback = None;
-            while let Some((bytes, done_tx, hook)) = self.held_until_up.pop_front() {
-                self.on_send_message(now, bytes, done_tx, hook);
-            }
+            self.send_held(now);
         }
         Ok(())
     }
@@ -1567,10 +1582,10 @@ impl TxCore {
         self.link_setup_deadline = None;
         self.link_setup_started = None;
         self.in_flight.clear();
-        let waiting = self.waiting_for_seq.drain(..);
-        let held: Vec<_> = self.held_until_up.drain(..).chain(waiting).collect();
-        for (_, done_tx, _) in held {
-            done_tx.fail(Error::Disconnected, &mut self.output);
+        for queue in [&mut self.held_until_up, &mut self.waiting] {
+            while let Some((_, done_tx, _)) = queue.pop() {
+                done_tx.fail(Error::Disconnected, &mut self.output);
+            }
         }
         if notify_rx {
             let err = result.as_ref().err().map(|e| format!("{e}"));

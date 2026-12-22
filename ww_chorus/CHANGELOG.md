@@ -6,7 +6,7 @@
 
 - `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeTime` and `TimeMaster` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
-- A better clock takes over after `time::HOLD`, 5 s, was at once; a tie goes to the lowest unique-id hash (STD-51).
+- A better clock takes over after `time::HOLD` (5 s), not at once; the lowest unique-id hash wins ties (STD-51).
 - `NodeDiscovery::new` and `Event::NodeId` take a `KeptId`: a node stores who gave its id too (CBUS-17).
 - `NodeConfig` gains `id_policy`; `request::set_node_id` takes an `IdOrigin` (CBUS-17).
 - `BitRateSwitch` runs a whole switch, `SwitchOutcome` replaces `SwitchStatus`; `NodeDiscovery::due` and `sleep` take the node's clock (CBUS-16).

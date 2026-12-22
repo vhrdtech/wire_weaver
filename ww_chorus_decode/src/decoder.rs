@@ -164,9 +164,7 @@ fn bus_link_id(id: u32, extended: bool, data: &[u8]) -> Result<CanId, Foreign> {
 mod tests {
     use shrink_wrap::prelude::*;
     use shrink_wrap::tail_bytes::TailBytes;
-    use ww_chorus::bulk::{
-        BulkMessage, ChunkCount, ChunkIndex, Progress, RoundSeq, TransferSeq,
-    };
+    use ww_chorus::bulk::{BulkMessage, ChunkCount, ChunkIndex, Progress, RoundSeq, TransferSeq};
     use ww_chorus::discovery::BUS_NODE_GID;
     use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
     use ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};

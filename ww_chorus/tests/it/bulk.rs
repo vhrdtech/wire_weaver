@@ -139,7 +139,11 @@ impl Board {
             } => {
                 assert_eq!(window.get(), UNib32(64));
                 let next = next.get().0;
-                let bit = |i: &u32| have.0.get(*i as usize / 8).is_some_and(|b| b >> (i % 8) & 1 == 1);
+                let bit = |i: &u32| {
+                    have.0
+                        .get(*i as usize / 8)
+                        .is_some_and(|b| b >> (i % 8) & 1 == 1)
+                };
                 Said::Receiving {
                     dropped: dropped.get().0,
                     next,

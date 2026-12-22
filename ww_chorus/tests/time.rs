@@ -433,14 +433,20 @@ fn without_the_time_or_an_id_nobody_sends() {
     assert_eq!(master.poll(at(10), None, host), None);
     assert_eq!(master.poll_at(at(10)), at(11));
     // its id comes: the bus was silent for long
-    let first = master.poll(at(10), Some(candidate(5)), host).expect("master");
+    let first = master
+        .poll(at(10), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(first.prev.raw().value(), 0);
     // one sync late: its time isn't that of the sync before the next
     master.started(first.seq.get().value() + 1, UnixMicros::from_raw(EPOCH));
-    let next = master.poll(at(11), Some(candidate(5)), host).expect("master");
+    let next = master
+        .poll(at(11), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(next.prev.raw().value(), 0);
     master.started(next.seq.get().value(), UnixMicros::from_raw(EPOCH));
-    let next = master.poll(at(12), Some(candidate(5)), host).expect("master");
+    let next = master
+        .poll(at(12), Some(candidate(5)), host)
+        .expect("master");
     assert_eq!(next.prev.raw().value(), EPOCH);
     // its id goes, and it is silent
     assert_eq!(master.poll(at(13), None, host), None);
@@ -657,7 +663,10 @@ fn two_masters_never_both_stop() {
                 uid_hash: uid.map(UidHash),
             };
             let known = |id, uid: Option<u16>, heard: bool| -> Vec<(u8, u16)> {
-                uid.filter(|_| heard).map(|uid| (id, uid)).into_iter().collect()
+                uid.filter(|_| heard)
+                    .map(|uid| (id, uid))
+                    .into_iter()
+                    .collect()
             };
             let mut one = master_of(of(a, uid_a), &known(b, uid_b, heard & 1 != 0));
             let mut two = master_of(of(b, uid_b), &known(a, uid_a, heard & 2 != 0));

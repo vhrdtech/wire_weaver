@@ -1809,9 +1809,12 @@ impl<'a> Checker<'a> {
                 None => self
                     .compatible
                     .push(format!("{path} declared: within {}", new_entry.within)),
-                Some(old_entry) if old_entry.within != new_entry.within => self.compatible.push(
-                    format!("{path}: within {} -> {}", old_entry.within, new_entry.within),
-                ),
+                Some(old_entry) if old_entry.within != new_entry.within => {
+                    self.compatible.push(format!(
+                        "{path}: within {} -> {}",
+                        old_entry.within, new_entry.within
+                    ))
+                }
                 Some(_) => {}
             }
         }

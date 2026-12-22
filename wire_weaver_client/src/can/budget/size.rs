@@ -347,10 +347,7 @@ impl Walk<'_> {
             bail!("a sparse struct with {slots} slots");
         }
         let count = UNib32(slots).len_nibbles();
-        let mut size = MaxSize::seq(
-            Some(MaxSize::nibbles(1 + count)),
-            Some(MaxSize::bits(bits)),
-        );
+        let mut size = MaxSize::seq(Some(MaxSize::nibbles(1 + count)), Some(MaxSize::bits(bits)));
         for field in fields {
             let TypeOwned::Option { some_ty } = &field.ty else {
                 bail!("a field of a sparse struct is not an Option");

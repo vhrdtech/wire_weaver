@@ -26,11 +26,8 @@ async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, for
     let host = CanBus::attach(name, interface, CanBusConfig::new().format(format)).unwrap();
     let mut assembly = vec![0u8; 3 * SLOT + F::FRAME_LEN];
     let source = CanSource::<_, 64, 3, F>::new(Driver::new(node), node_id(1));
-    let mut rx = FramedRx::<_, _, RxFramer<'_, F, CanSender, 3>>::with_slots(
-        source,
-        &mut assembly,
-        SLOT,
-    );
+    let mut rx =
+        FramedRx::<_, _, RxFramer<'_, F, CanSender, 3>>::with_slots(source, &mut assembly, SLOT);
 
     let long: Vec<u8> = (0..SLOT).map(|n| n as u8).collect();
     let (mut background, mut alarms) = (host.chorus(), host.chorus());

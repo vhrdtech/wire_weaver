@@ -440,7 +440,9 @@ impl Sender {
             .filter(|node| !node.behind)
             .filter_map(|node| node.window())
         {
-            burst = Some(burst.map_or((next, end), |(base, limit)| (base.min(next), limit.min(end))));
+            burst = Some(burst.map_or((next, end), |(base, limit)| {
+                (base.min(next), limit.min(end))
+            }));
         }
         for node in &mut nodes {
             if node.behind {

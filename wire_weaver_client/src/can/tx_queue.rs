@@ -200,8 +200,7 @@ impl TxQueueReader {
     }
 
     fn next_passing(&self, priority: Priority, place: Place) -> Option<TxMessage> {
-        self.0
-            .take(|waiting| waiting.take_passing(priority, place))
+        self.0.take(|waiting| waiting.take_passing(priority, place))
     }
 }
 

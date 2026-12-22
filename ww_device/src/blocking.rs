@@ -32,12 +32,12 @@ use wire_weaver::{
 use ww_framer::prefix::FrameCtx;
 use ww_link::{CONTROL_PRIORITY, OutOfBand};
 
-use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
 #[cfg(feature = "chorus")]
 use crate::chorus::{
     Bulking, Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, Member, NoDiscovery,
     NodeKey, TimeTx,
 };
+use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
 use crate::fmt::{debug, error, warn};
 use crate::link::{
     DeviceLink, LinkConfig, LinkEvent, Received, SendError, SessionKey, Transmit, earliest,

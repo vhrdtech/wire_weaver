@@ -118,7 +118,11 @@ impl WatchedNode {
             let id = role.role.id.0;
             if role.has_member(groups) {
                 self.roles.entry(id).or_insert_with(|| Watch::new(now));
-            } else if self.roles.get(&id).is_some_and(|watch| !watch.has_published) {
+            } else if self
+                .roles
+                .get(&id)
+                .is_some_and(|watch| !watch.has_published)
+            {
                 self.roles.remove(&id);
             }
         }

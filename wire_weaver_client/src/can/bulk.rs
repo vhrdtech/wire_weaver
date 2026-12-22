@@ -485,7 +485,9 @@ impl BulkTransfer {
         };
         match message {
             Ok(message) => self.take(&message),
-            Err(ChorusRecvError::Missed(missed)) => trace!("bulk transfer missed {missed} messages"),
+            Err(ChorusRecvError::Missed(missed)) => {
+                trace!("bulk transfer missed {missed} messages")
+            }
             Err(ChorusRecvError::Closed(reason)) => return Err(BulkSendError::Closed(reason)),
         }
         Ok(true)

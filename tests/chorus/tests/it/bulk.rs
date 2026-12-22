@@ -22,8 +22,8 @@ use wire_weaver_client::can::{
     budget::Share, frame_time,
 };
 use ww_can_sim::{
-    BitRate, Bus, BusConfig, Driver, Event, Fault, Format, Frame, Id, Node as SimNode,
-    NodeConfig, NodeKey,
+    BitRate, Bus, BusConfig, Driver, Event, Fault, Format, Frame, Id, Node as SimNode, NodeConfig,
+    NodeKey,
 };
 use ww_chorus::bulk::{
     BulkError, BulkReceiver, BulkWriter, Check, Crc32, Offer, TransferSeq, Written,
@@ -315,9 +315,7 @@ impl CanInterface for Interface {
         let (id, extended) = (frame.id().raw(), frame.id().is_extended());
         let received = match frame.format() {
             Format::Classic => CanFrame::new(id, extended, frame.data()),
-            Format::Fd { rate_switch } => {
-                CanFrame::fd(id, extended, frame.data(), rate_switch)
-            }
+            Format::Fd { rate_switch } => CanFrame::fd(id, extended, frame.data(), rate_switch),
         };
         Ok(received.expect("a length of its format"))
     }
@@ -417,7 +415,9 @@ impl Fleet {
         let (bus, shown) = (self.bus.clone(), Rc::clone(&flash));
         let task = match self.served {
             Served::Async => tokio::task::spawn_local(serve_classic(bus, sim, id, place, shown)),
-            Served::Blocking => tokio::task::spawn_local(serve_blocking(bus, sim, id, place, shown)),
+            Served::Blocking => {
+                tokio::task::spawn_local(serve_blocking(bus, sim, id, place, shown))
+            }
             Served::Fd => tokio::task::spawn_local(serve_fd(bus, sim, id, place, shown)),
         };
         self.boards.insert(id, Board { key, flash, task });
@@ -692,12 +692,18 @@ async fn it_keeps_to_its_share_of_the_bus() {
         let progress = fleet.transfer(BusTarget::All, config).run().await.unwrap();
         assert_eq!(sent(&progress), CHUNKS);
         let time = fleet.bus.now() - start;
-        let busy = fleet.bus.log().into_iter().filter_map(|entry| match entry.event {
-            Event::Frame { frame, .. } => {
-                Some(frame_time::worst_case(true, frame.data().len(), fleet.rates))
-            }
-            _ => None,
-        });
+        let busy = fleet
+            .bus
+            .log()
+            .into_iter()
+            .filter_map(|entry| match entry.event {
+                Event::Frame { frame, .. } => Some(frame_time::worst_case(
+                    true,
+                    frame.data().len(),
+                    fleet.rates,
+                )),
+                _ => None,
+            });
         let load = busy.sum::<Duration>().as_secs_f64() / time.as_secs_f64();
         assert!((0.15..0.21).contains(&load), "{load}");
     })
@@ -716,9 +722,7 @@ async fn requests_are_answered_meanwhile() {
             let asks = async {
                 for seq in 1..=20 {
                     let answers = host.ask(ALL, read(seq, item(JOINT, 1))).await;
-                    let is_value = |message: &ChorusMessageOwned| {
-                        matches!(message, ChorusMessageOwned::Value { seq: s, .. } if s.0 == seq)
-                    };
+                    let is_value = |message: &ChorusMessageOwned| matches!(message, ChorusMessageOwned::Value { seq: s, .. } if s.0 == seq);
                     let values = answers.iter().filter(|(_, message)| is_value(message));
                     assert_eq!(values.count(), 3, "request {seq}");
                 }
@@ -749,7 +753,9 @@ async fn row(served: Served, boards: u8, loss: Option<u64>) -> String {
         Served::Fd => CHUNK_FD,
         Served::Async | Served::Blocking => CHUNK_CLASSIC,
     };
-    let bytes: Arc<[u8]> = (0..32 * 1024_u32).map(|i| scramble(i.into()) as u8).collect();
+    let bytes: Arc<[u8]> = (0..32 * 1024_u32)
+        .map(|i| scramble(i.into()) as u8)
+        .collect();
     let config = fleet.config().chunk_size(chunk_size);
     let start = fleet.bus.now();
     let mut transfer = BulkTransfer::new(&fleet.can, BusTarget::All, data(bytes), config)

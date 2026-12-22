@@ -11,9 +11,7 @@ use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::{
     Destination, Event, IdPolicy, KeptId, NodeConfig, NodeDiscovery, PseudoId, Source, Taken,
 };
-use ww_chorus::ww_chorus_api::{
-    BitRate, BusBitRates, GroupId, Membership, NodeId, Rank, UniqueId,
-};
+use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, GroupId, Membership, NodeId, Rank, UniqueId};
 use ww_client_server::ResourceIndex;
 use ww_client_server::held::SharedTime;
 use ww_si::origins::{DeviceMicros, UnixMicros};
@@ -409,8 +407,7 @@ async fn a_board_that_hangs_is_missed_while_its_heartbeats_go_on() {
             discovery.watch_liveliness(liveliness());
             let mut events = discovery.events();
             let kept = |n| Some(KeptId::set(id(n)));
-            let board =
-                Board::plug_publishing(&bus, config(uid(1)), kept(4), 1, Some(PUBLISHES));
+            let board = Board::plug_publishing(&bus, config(uid(1)), kept(4), 1, Some(PUBLISHES));
             // it has another role: nothing is expected of it
             let _other = Board::plug(&bus, uid(2), kept(5), 2);
             sleep(Duration::from_secs(5)).await;
@@ -436,7 +433,14 @@ async fn a_board_that_hangs_is_missed_while_its_heartbeats_go_on() {
             board.hang(false);
             sleep(PUBLISHES + SLACK).await;
             let resumed = publish_events(&mut events);
-            let [DiscoveryEvent::PublishResumed { node, role, quiet_for }] = resumed[..] else {
+            let [
+                DiscoveryEvent::PublishResumed {
+                    node,
+                    role,
+                    quiet_for,
+                },
+            ] = resumed[..]
+            else {
                 panic!("told once: {resumed:?}");
             };
             assert_eq!((node, role), (id(4), ROLE));

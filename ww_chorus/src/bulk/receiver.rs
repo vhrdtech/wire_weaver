@@ -261,7 +261,8 @@ impl<const WORDS: usize> BulkReceiver<WORDS> {
     }
 
     fn is(&self, state: State) -> bool {
-        self.transfer.is_some_and(|transfer| transfer.state == state)
+        self.transfer
+            .is_some_and(|transfer| transfer.state == state)
     }
 
     fn runs(&self) -> bool {

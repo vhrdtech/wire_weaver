@@ -8,6 +8,7 @@
 
 ### Features
 
+- `can::may_overtake`: whether a one-frame urgent message may pass a split one of a lower priority (TR-35).
 - `CanReceiver::with_groups` takes frames to groups; `Delivery` says the destination and priority (CBUS-3).
 - `CanFilter`: the acceptance filters of a node for a CAN controller (CBUS-3).
 - `AnonymousId`, `SourceId`, `CanReceiver::unaddressed`, `with_allocator`, `set_own` and `CanTransmitter::anonymous`: discovery addressing (CBUS-2).

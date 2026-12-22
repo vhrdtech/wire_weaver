@@ -11,8 +11,10 @@
 //! loop of their source node, if one is connected.
 //!
 //! Frames carry their framer head, priority, destination, source and a count in the 29-bit identifier; a split
-//! message has a CRC-16. The bus sends each message's frames together, in the order the event loops wrote them: a
-//! node that keeps few priority classes would otherwise see two of the host's messages interleaved in one class.
+//! message has a CRC-16. The bus sends the waiting message of the highest priority first, messages of one priority in
+//! the order the event loops wrote them, and lets every message go in the end. A one-frame urgent message passes a
+//! split one between two of its frames where they are in different priority classes on every node
+//! ([may_overtake](ww_link::can::may_overtake)).
 //! On CAN FD ([CanBusConfig::format]) frames hold up to 64 bytes and carry the heads in band, packed.
 //!
 //! The hub reaches a node by the key `can:<bus>:<node>`, the node id in decimal.
@@ -75,11 +77,13 @@ mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
 pub mod time;
+mod tx_queue;
 
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::{MessageRx, MessageTx, Opened, Selected, Transport};
+use tx_queue::{TxMessage, TxQueue, send_frames};
 use ww_tap::Tap;
 
 /// The host's node id unless [CanBusConfig::own] says otherwise: the last node id, so that nodes number from 1.
@@ -100,9 +104,6 @@ const CHORUS_QUEUE_MAX: usize = 1024;
 
 /// The longest message the bus reassembles from a source no event loop is connected to: Chorus messages are short.
 const UNCONNECTED_MESSAGE_MAX: usize = 1024;
-
-/// Messages written by the event loops and not sent yet; more wait.
-const BUS_QUEUE_MAX: usize = 64;
 
 /// The data lengths a DLC stands for, by DLC: classic frames take the first nine, CAN FD frames all of them.
 const DLC_LENS: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
@@ -378,7 +379,7 @@ struct Shared {
     own: CanNodeId,
     format: CanFormat,
     routes: Arc<Routes>,
-    to_bus: mpsc::Sender<TxMessage>,
+    to_bus: Arc<TxQueue>,
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
     rates: Mutex<Option<BusBitRates>>,
@@ -558,16 +559,6 @@ pub struct BusMessage {
     pub bytes: Arc<[u8]>,
 }
 
-/// A message's frames, sent together.
-struct TxMessage {
-    /// 7 bits: a node id, a group, [ALLOCATOR] or [ALL]
-    destination: u8,
-    priority: Priority,
-    /// Of its first frame, see [CanInterface::send_marked]
-    mark: Option<u8>,
-    frames: Vec<(CanHeadBits, CanFrame)>,
-}
-
 // spirit-level: allow(static-interior-mutability) K: a name registry that sync callers (ClientConfig::can) reach; the lock covers a map lookup or insert, no I/O and no await
 /// The buses attached in this process, by name: [CanBus::attach] adds one, [ClientConfig::can](crate::ClientConfig::can)
 /// finds it. Owned by this module; an entry goes with the bus's last handle.
@@ -602,7 +593,7 @@ impl CanBus {
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
         let routes = Arc::new(Routes::new());
-        let (to_bus, messages) = mpsc::channel(BUS_QUEUE_MAX);
+        let (to_bus, messages) = TxQueue::new();
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
         let (send, receive) = match config.format {
             CanFormat::Classic => (
@@ -792,6 +783,7 @@ impl CanBus {
         let message = TxMessage {
             destination,
             priority,
+            keeps_order: opens_or_closes(kind),
             mark,
             frames,
         };
@@ -867,27 +859,11 @@ fn random_counts() -> [u8; PRIORITY_LEVELS] {
     hasher.finish().to_le_bytes()
 }
 
-async fn send_frames<I: CanInterface, F: CanForm>(
-    interface: Arc<I>,
-    mut messages: mpsc::Receiver<TxMessage>,
-    mut transmitter: CanTransmitter<F>,
-    routes: Arc<Routes>,
-) {
-    while let Some(mut message) = messages.recv().await {
-        for (head, mut frame) in message.frames {
-            let id = transmitter.next_id(message.destination, head, message.priority);
-            frame.id = id.to_raw();
-            trace!("tx CAN {:08X}#{:02x?}", frame.id, frame.data());
-            let sent = match message.mark.take() {
-                Some(mark) => interface.send_marked(&frame, mark).await,
-                None => interface.send(&frame).await,
-            };
-            if let Err(e) = sent {
-                routes.close(format!("send: {e}"));
-                return;
-            }
-        }
-    }
+/// Messages that open or close a connection: one sent out of turn would let requests of one session into another.
+fn opens_or_closes(kind: u8) -> bool {
+    [Kind::Nop, Kind::Hello, Kind::LinkSetup, Kind::Disconnect]
+        .into_iter()
+        .any(|k| k as u8 == kind)
 }
 
 async fn receive_frames<I: CanInterface, F: CanForm>(

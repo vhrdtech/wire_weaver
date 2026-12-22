@@ -19,6 +19,7 @@ mod budget;
 mod discovery;
 mod frame_time;
 mod openers;
+mod priority;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;

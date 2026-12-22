@@ -107,6 +107,7 @@
 
 - SocketCAN interfaces of CAN controllers switch their bit rates over rtnetlink, with `CAP_NET_ADMIN` (TR-39).
 - `CanBus::check_bit_rates` and `CanInterface::check_bit_rates` tell whether a switch can work, changing nothing (TR-39).
+- A CAN bus sends its waiting messages by priority; a one-frame urgent one passes a split message in progress (TR-35).
 - `can::bus_client::BusClient` sends one request to a role, a group or a node of a CAN bus and collects every answer (CBUS-4).
 - `BusDiscovery::info` gives a node's last node info, `BusDiscovery::bus` its bus (CBUS-4).
 - `BusDiscovery::events` closes when the bus does, and `BusDiscovery::stop_reason` tells why (CBUS-4).

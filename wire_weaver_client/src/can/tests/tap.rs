@@ -50,8 +50,8 @@ fn attach(name: &str, bus: &Bus, own: u8, format: CanFormat) -> CanBus {
     CanBus::attach(name, interface, config).unwrap()
 }
 
-/// `bus`'s connection to `node`, and what its tap records.
-async fn open(bus: &CanBus, node: u8) -> (CanTx, CanRx, RecordTap) {
+/// Connects through `bus` to `node`, with what the tap records.
+async fn try_open(bus: &CanBus, node: u8) -> (Result<Opened<CanTx, CanRx>, String>, RecordTap) {
     let log = RecordTap::default();
     let source = {
         let log = log.clone();
@@ -64,6 +64,12 @@ async fn open(bus: &CanBus, node: u8) -> (CanTx, CanRx, RecordTap) {
     let opened = CanTransport
         .connect(handle, ClientTap::new(Some(&source)), DEV_MAX_MESSAGE)
         .await;
+    (opened, log)
+}
+
+/// `bus`'s connection to `node`, and what its tap records.
+async fn open(bus: &CanBus, node: u8) -> (CanTx, CanRx, RecordTap) {
+    let (opened, log) = try_open(bus, node).await;
     let Ok(Opened { tx, rx }) = opened else {
         panic!("the bus is open and the node free")
     };
@@ -144,4 +150,21 @@ async fn a_connection_records_its_frames_on_can_fd() {
     let sim = BusConfig::fd(BitRate::M1, BitRate::M5);
     let format = CanFormat::Fd { rate_switch: true };
     a_connection_records_its_frames::<CanFdFraming>("tap_fd", sim, format).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_connection_records_no_session() {
+    let sim = Bus::new(BusConfig::classic(BitRate::M1));
+    let bus = attach("tap-refused", &sim, 1, CanFormat::Classic);
+    let refused = async |node| {
+        let (opened, log) = try_open(&bus, node).await;
+        assert!(log.0.lock().unwrap().session.is_none(), "node {node}");
+        opened.err().expect("refused")
+    };
+    let (_tx, _rx, log) = open(&bus, 2).await;
+    assert!(log.0.lock().unwrap().session.is_some());
+    assert!(refused(2).await.contains("connected to already"));
+    assert!(refused(1).await.contains("the host itself"));
+    bus.close().await.unwrap();
+    assert!(refused(3).await.contains("closed by the host"));
 }

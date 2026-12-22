@@ -23,12 +23,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::unix::AsyncFd;
+use tokio::sync::watch;
 use tokio::time::Instant;
 use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
 use super::{BusBitRates, CanFrame, CanInterface};
 use frame::{CANFD_MTU, Received};
+use links::NotSwitched;
 pub(super) use links::list;
 
 /// How long a send waits before it tries again when the interface's transmit queue is full (`ENOBUFS`), which poll
@@ -55,9 +57,20 @@ struct Link {
     window: TxWindow,
     /// Counts up when a switch starts and when it ends: odd while this program has the interface down
     switches: AtomicU32,
+    /// A switch left the interface down. The socket tells that only once, and a receive during the switch may have
+    /// taken it for the switch's own
+    stays_down: watch::Sender<bool>,
 }
 
 impl Link {
+    fn new(in_flight: InFlight) -> Self {
+        Link {
+            window: TxWindow::new(in_flight),
+            switches: AtomicU32::new(0),
+            stays_down: watch::Sender::new(false),
+        }
+    }
+
     fn switches(&self) -> u32 {
         self.switches.load(Ordering::SeqCst)
     }
@@ -65,6 +78,38 @@ impl Link {
     /// Whether this program had the interface down after `before`, the count read before a socket call.
     fn was_switched(&self, before: u32) -> bool {
         before % 2 == 1 || self.switches() != before
+    }
+
+    /// Waits until a switch leaves the interface down, at once when one did. Cancel-safe.
+    async fn stays_down(&self) -> io::Error {
+        let mut stays_down = self.stays_down.subscribe();
+        let told = stays_down.wait_for(|down| *down).await.map(|_down| ());
+        told.expect("`self` holds the sender");
+        io::Error::new(
+            io::ErrorKind::NetworkDown,
+            "the CAN interface refused its new and its old bit rates and stays down",
+        )
+    }
+
+    /// Settles what a switch did to frames on their way and to `socket`, before it counts as over.
+    fn settle(&self, switched: Result<(), NotSwitched>, socket: &OwnedFd) -> io::Result<()> {
+        let (result, stays_down) = match switched {
+            // frames in flight are still confirmed
+            Err(NotSwitched::Untouched(e)) => return Err(e),
+            Ok(()) => (Ok(()), false),
+            Err(NotSwitched::Back(e)) => (Err(e), false),
+            Err(NotSwitched::Down(e)) => (Err(e), true),
+        };
+        self.stays_down.send_replace(stays_down);
+        // the interface went down: no frame in flight comes back
+        self.window.clear();
+        if stays_down {
+            return result;
+        }
+        // up again: the error of having been down waits on the socket for its next call
+        let pending = take_error(socket);
+        result?;
+        pending.map(|_down| ())
     }
 }
 
@@ -118,13 +163,13 @@ impl Rates {
         };
         let switching = Switching::start(link);
         let switched = links::switch(self.index, &now, &setup);
-        // the interface went down: the error waits on the socket for its next call, and no frame in flight comes back
-        let pending = take_error(socket);
-        link.window.clear();
+        let took = switched.is_ok();
+        let settled = link.settle(switched, socket);
         drop(switching);
-        switched?;
-        *now = setup;
-        pending.map(|_down| ())
+        if took {
+            *now = setup;
+        }
+        settled
     }
 }
 
@@ -196,10 +241,7 @@ impl SocketCan {
             fd,
             interface: interface.to_owned(),
             fd_frames,
-            link: Arc::new(Link {
-                window: TxWindow::new(in_flight),
-                switches: AtomicU32::new(0),
-            }),
+            link: Arc::new(Link::new(in_flight)),
             rates: Rates::of(index, interface, fd_frames),
             confirm_timeout: in_flight.timeout(),
             lost: AtomicU32::new(0),
@@ -299,11 +341,16 @@ impl CanInterface for SocketCan {
         }
     }
 
-    /// Cancel-safe: the only await is the readiness of the socket, a frame is read and returned without one.
+    /// Cancel-safe: the only await is the readiness of the socket or the end of the link, a frame is read and returned
+    /// without one.
     async fn receive(&self) -> io::Result<CanFrame> {
         let mut bytes = [0; CANFD_MTU];
         loop {
-            let mut ready = self.fd.readable().await?;
+            let mut ready = tokio::select! {
+                biased;
+                e = self.link.stays_down() => return Err(e),
+                ready = self.fd.readable() => ready?,
+            };
             let switches = self.link.switches();
             let Ok(message) = ready.try_io(|fd| receive(fd.as_raw_fd(), &mut bytes)) else {
                 continue;
@@ -342,7 +389,7 @@ impl CanInterface for SocketCan {
     }
 
     /// Takes the interface down and up again with `rates`; frames in flight are lost. A controller that refuses them is
-    /// up at its old bit rates again.
+    /// up at its old bit rates again; one that refuses those too stays down, and the bus closes.
     async fn set_bit_rates(&self, rates: BusBitRates) -> io::Result<()> {
         let switchable = self.switchable(rates)?;
         let link = self.link.clone();

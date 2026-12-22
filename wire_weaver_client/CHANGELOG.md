@@ -25,6 +25,7 @@
 
 ### Fixes
 
+- A connection held twice its message limit, 33 MB at 16 MiB; its buffers now follow the messages (CLT-109).
 - A connect whose medium closes at once fails with the read error instead of never returning (CLT-30).
 - `connect()` in `HubMode::Auto` tells that the hub holds a device from its lock file, without a connection to the hub: about 11 ms less per connect through it (CLT-100).
 - Disconnecting no longer waits a fixed 3 ms after the last frame: closing the medium waits until it went out (CLT-100).

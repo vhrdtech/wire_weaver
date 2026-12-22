@@ -39,7 +39,12 @@ pub struct TxState {
 impl TxState {
     /// Same as [Tx::is_empty], without re-creating [Tx].
     pub fn is_empty(&self) -> bool {
-        self.wr.pos().0 == 0
+        self.written() == 0
+    }
+
+    /// Bytes of the frame so far.
+    pub(crate) fn written(&self) -> usize {
+        self.wr.pos().0
     }
 }
 
@@ -77,6 +82,23 @@ where
             _phantom_c: PhantomData,
             _phantom_t: PhantomData,
             _phantom_p: PhantomData,
+        }
+    }
+
+    /// Same as [Self::from_parts] with a buffer of another length: `written`, the bytes of the frame so far, are
+    /// copied into it. For a framer that owns its buffer.
+    #[cfg(feature = "std")]
+    pub(crate) fn from_parts_in(
+        assembly_buf: &'i mut [u8],
+        written: &[u8],
+        parts: TxState,
+    ) -> Self {
+        let mut wr = BufWriter::new(assembly_buf);
+        // a longer buffer than the one they were in, or nothing is written
+        _ = wr.write_raw_slice(written);
+        Tx {
+            wr,
+            ..Self::from_parts(&mut [], parts)
         }
     }
 

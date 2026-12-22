@@ -1486,6 +1486,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   offset and step, a reference check, point.rs's `Affine`) and is refused. A `DynQuantity` without an origin,
   written into a `Point`, would mean the physical value from the reference's zero (`to_si_f64`'s inverse). Not
   needed yet: the EVO-28 bench only reads points and writes back what it read.
+- ✅ **CLT-109 A client's buffers follow its messages** — `TxOwned` and `FramedRxOwned` of `ww_framer` and the link
+  messages' scratch start at 4 KiB at most, grow up to the message limit with the bytes they take, and are small again
+  after a run of small messages. A length in a head allocates nothing. What is too long is decided by the limits
+  alone, as before; borrowed framers (firmware) are unchanged. The server side is SRV-107. Pointers: `ww_framer`
+  (`owned`), `wire_weaver_client` (`event_loop/core/tx`), `tests/connection_memory`.
 
 ## Transports and protocols (`TR`)
 

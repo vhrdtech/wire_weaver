@@ -30,6 +30,8 @@ const OPENING_LEN_MAX: usize = 48 * 1024;
 const CONNECTIONS: usize = 50;
 /// What the server may hold for a connection that has made small calls.
 const SERVER_BYTES_MAX: usize = 96 * 1024;
+/// The same of a client (CLT-109).
+const CLIENT_BYTES_MAX: usize = 256 * 1024;
 /// How long a test waits before calling it a hang.
 const SOON: Duration = Duration::from_secs(20);
 
@@ -480,6 +482,10 @@ fn idle_connections_hold_little_at_a_high_limit() {
             server <= SERVER_BYTES_MAX,
             "the server holds {server} bytes per connection"
         );
+        assert!(
+            client <= CLIENT_BYTES_MAX,
+            "the client holds {client} bytes per connection"
+        );
     });
 }
 
@@ -509,16 +515,21 @@ fn messages_at_the_limit_both_ways() {
     runtime().block_on(async {
         let client = bench.connect().await;
         client.echo(len(1)).call().await.unwrap();
-        let before = SERVER.held();
+        let (server, held) = (SERVER.held(), CLIENT.held());
         at_the_limit(&client, MESSAGE_LEN_MAX).await;
         // small messages later, nothing is left of them
         for n in 0..100 {
             client.echo(len(n)).call().await.unwrap();
         }
-        let left = SERVER.held() - before;
+        let left = SERVER.held() - server;
         assert!(
             left <= SERVER_BYTES_MAX.cast_signed(),
             "the server still holds {left} bytes after a long message"
+        );
+        let left = CLIENT.held() - held;
+        assert!(
+            left <= CLIENT_BYTES_MAX.cast_signed(),
+            "the client still holds {left} bytes after a long message"
         );
     });
 }

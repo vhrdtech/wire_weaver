@@ -33,6 +33,10 @@ pub struct FramedRx<'i, H: Head, C, T, P: FramePrefix = NopPrefix> {
 
     prefix: PrefixState<P::Rx>,
 
+    /// What the assembly buffer may grow to: its length, unless the framer that owns it starts with a shorter one.
+    #[cfg(feature = "std")]
+    len_max: usize,
+
     _phantom_c: PhantomData<fn() -> C>,
     _phantom_t: PhantomData<fn() -> T>,
 }
@@ -56,6 +60,9 @@ pub struct FramedRxState<U, R = ()> {
     staging_end: usize,
     state: State<U>,
     prefix: PrefixState<R>,
+    /// See [FramedRx::len_max]
+    #[cfg(feature = "std")]
+    len_max: usize,
 }
 
 impl<R> PrefixState<R> {
@@ -80,6 +87,18 @@ impl<U: Copy, R> FramedRxState<U, R> {
     /// Index one past the last staged byte, `assembly_buf.len() - staged_end()` bytes are free.
     pub fn staged_end(&self) -> usize {
         self.staging_end
+    }
+
+    /// The longest the assembly buffer gets.
+    #[cfg(feature = "std")]
+    pub(crate) fn len_max(&self) -> usize {
+        self.len_max
+    }
+
+    /// Whether there is nothing in the assembly buffer: no staged byte and no message, ready or in part.
+    #[cfg(feature = "std")]
+    pub(crate) fn holds_nothing(&self) -> bool {
+        self.staging_pos == self.staging_end && matches!(self.state, State::Gap)
     }
 
     /// Same as [FramedRx::carry], with the assembly buffer it belongs to.
@@ -161,6 +180,8 @@ where
         // to catch obviously way too small buffers, can't know user message size here
         debug_assert!(assembly_buf.len() >= H::MIN_FRAME_SIZE);
         FramedRx {
+            #[cfg(feature = "std")]
+            len_max: assembly_buf.len(),
             assembly_buf,
             staging_pos: 0,
             staging_end: 0,
@@ -182,6 +203,8 @@ where
             staging_end: parts.staging_end,
             state: parts.state,
             prefix: parts.prefix,
+            #[cfg(feature = "std")]
+            len_max: parts.len_max,
             _phantom_c: PhantomData,
             _phantom_t: PhantomData,
         }
@@ -194,7 +217,30 @@ where
             staging_end: self.staging_end,
             state: self.state,
             prefix: self.prefix,
+            #[cfg(feature = "std")]
+            len_max: self.len_max,
         }
+    }
+
+    /// The state of a new framer whose assembly buffer grows from nothing up to `len_max` bytes.
+    #[cfg(feature = "std")]
+    pub(crate) fn state(len_max: usize) -> FramedRxState<H::UserKind, P::Rx> {
+        FramedRxState {
+            staging_pos: 0,
+            staging_end: 0,
+            state: State::Gap,
+            prefix: PrefixState::default(),
+            len_max,
+        }
+    }
+
+    /// The longest the assembly buffer gets: what a message and its frame have to fit into.
+    #[inline(always)]
+    fn len_max(&self) -> usize {
+        #[cfg(feature = "std")]
+        return self.len_max;
+        #[cfg(not(feature = "std"))]
+        return self.assembly_buf.len();
     }
 
     /// What another framer needs to go on from here, see [Carry].
@@ -204,6 +250,8 @@ where
             staging_end: self.staging_end,
             state: self.state,
             prefix: self.prefix,
+            #[cfg(feature = "std")]
+            len_max: self.len_max,
         };
         state.carry::<P>(self.assembly_buf)
     }
@@ -218,7 +266,7 @@ where
         if end > self.assembly_buf.len()
             || carry
                 .partial
-                .is_some_and(|(_, total, _)| total > self.assembly_buf.len() || total <= assembled)
+                .is_some_and(|(_, total, _)| total > self.len_max() || total <= assembled)
         {
             return Err(());
         }
@@ -433,7 +481,7 @@ where
     /// Whether a message can fit into the buffer at all, once everything is compacted:
     /// `[assembled][head][payload + checksum + tail]`
     fn can_ever_fit(&self, assembled: usize, head_len: usize, rest: usize) -> bool {
-        assembled + head_len + rest <= self.assembly_buf.len()
+        assembled + head_len + rest <= self.len_max()
     }
 
     fn process_next(&mut self) -> Step {
@@ -491,7 +539,7 @@ where
             }
             (State::Gap, MessageKind::Start) => {
                 // Start extends till the end of the frame
-                if len > self.assembly_buf.len() || frame_left == 0 || frame_left >= len {
+                if len > self.len_max() || frame_left == 0 || frame_left >= len {
                     return Step::SkipFrame;
                 }
                 self.assembly_buf

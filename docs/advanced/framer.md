@@ -202,7 +202,8 @@ calls `LinkTx` and `LinkRx`:
 | `reset()` | Drops a half-assembled message, on a reconnect for example. |
 
 With the `std` feature, `TxOwned` and `FramedRxOwned` own a `Vec` and have the same methods; the host's
-[[transports|transport]] use them. The `defmt` feature formats the frame prefix types for firmware logs.
+[[transports|transport]] use them. The `Vec` starts small, grows with the bytes the framer takes, up to the size given
+to `new`, and shrinks after a run of small messages. The `defmt` feature formats the frame prefix types for firmware logs.
 
 ## Testing
 

@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};
+use wire_weaver::grow::GrowBuffer;
 use ww_link::{DisconnectReason, LinkSetup, Message};
 use ww_version::{FullVersionOwned, VersionOwned};
 
@@ -162,7 +163,7 @@ impl Waiter {
 pub(crate) struct TxCore {
     phase: Phase,
     output: VecDeque<TxOutput>,
-    scratch: Vec<u8>,
+    scratch: GrowBuffer,
     /// Link events into the link's tap
     events: LinkEvents,
     /// [Command::RegisterTracer] before the link exists, subscribed at connect
@@ -319,13 +320,29 @@ fn link_setup<'a>(
     })
 }
 
+/// The payload of a link message, encoded in `scratch`, which grows to it up to its limit.
+fn encoded(scratch: &mut GrowBuffer, msg: &Message<'_>) -> Result<Vec<u8>, ww_link::Error> {
+    let mut payload = Vec::new();
+    scratch
+        .write(|buf| {
+            // the one error of `encode`: a longer buffer may do
+            let (_, bytes) = msg
+                .encode(buf)
+                .map_err(|_| wire_weaver::shrink_wrap::Error::OutOfBoundsWriteRawSlice)?;
+            payload = bytes.to_vec();
+            Ok(bytes.len())
+        })
+        .map_err(|_| ww_link::Error::ScratchTooSmall)?;
+    Ok(payload)
+}
+
 impl TxCore {
     /// `link_setup_timeout` is the transport's default, see [Transport::link_setup_timeout].
     pub fn new(link_setup_timeout: Duration) -> Self {
         TxCore {
             phase: Phase::Idle,
             output: VecDeque::new(),
-            scratch: vec![0u8; DEFAULT_MAX_MESSAGE_LEN],
+            scratch: GrowBuffer::new(DEFAULT_MAX_MESSAGE_LEN),
             events: LinkEvents::default(),
             pending_tracers: Vec::new(),
             pending_tap: None,
@@ -708,7 +725,7 @@ impl TxCore {
                 let max_message_len = max_message_len as usize;
                 self.host_max_message_len = max_message_len;
                 // link messages (link setup, loopback) are encoded here, at most what the host takes
-                self.scratch = vec![0u8; max_message_len];
+                self.scratch = GrowBuffer::new(max_message_len);
                 if let Some(ms) = link_setup_timeout_ms {
                     self.link_setup_timeout = Duration::from_millis(ms.get().into());
                 }
@@ -1421,10 +1438,7 @@ impl TxCore {
                 self.token,
                 Some(&meta),
             );
-            if msg
-                .encode(&mut self.scratch)
-                .is_ok_and(|(_, p)| p.len() <= max)
-            {
+            if encoded(&mut self.scratch, &msg).is_ok_and(|p| p.len() <= max) {
                 return Some(meta);
             }
         }
@@ -1434,12 +1448,11 @@ impl TxCore {
 
     fn send(&mut self, msg: &Message<'_>) -> Result<(), Error> {
         trace!("tx: {msg:?}");
-        let (kind, payload) = msg
-            .encode(&mut self.scratch)
-            .map_err(|e| Error::Transport(format!("{e:?}")))?;
+        let message =
+            encoded(&mut self.scratch, msg).map_err(|e| Error::Transport(format!("{e:?}")))?;
         self.output.push_back(TxOutput::Send {
-            kind,
-            message: payload.to_vec(),
+            kind: msg.kind() as u8,
+            message,
         });
         Ok(())
     }

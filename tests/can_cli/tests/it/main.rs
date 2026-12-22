@@ -84,8 +84,8 @@ fn introspect_shows_the_tree_and_closes_the_bus() {
     assert_eq!(marks, "opened\nclosed\n");
 }
 
-/// A roll call reads the node's serial (the board's USB serial), firmware and API hash. The product shows as that hash until
-/// the API is known, here from the board's own introspection data.
+/// A roll call reads the node's serial (the board's USB serial), firmware and API hash. The product shows as that hash
+/// until the API is known, here from the board's own introspection data.
 #[test]
 fn list_names_the_node_by_roll_call() {
     let scratch = scratch("list");

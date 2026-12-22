@@ -188,7 +188,8 @@ by less than half the range has rebooted. The `fixed` bit says whether the node 
 [Two boards on one node id](#two-boards-on-one-node-id) explains.
 
 When a node joins, reboots or sends another API hash, the host reads its `BusNode::info`: its unique id, its serial
-number, its firmware version and its API. It asks again until the node answers. A roll call reads the info of every node at once.
+number, its firmware version and its API. It asks again until the node answers. A roll call reads the info of
+every node at once.
 
 ### Node ids by plug-and-play
 

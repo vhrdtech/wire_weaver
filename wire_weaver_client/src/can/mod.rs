@@ -249,8 +249,8 @@ pub trait CanInterface: Send + Sync + 'static {
         )))
     }
 
-    /// Whether [CanInterface::set_bit_rates] to `rates` can work now, changing nothing: a permission it needs, a limit it
-    /// knows. A switch of the whole bus asks this before it tells any node.
+    /// Whether [CanInterface::set_bit_rates] to `rates` can work now, changing nothing: a permission it needs, a limit
+    /// it knows. A switch of the whole bus asks this before it tells any node.
     fn check_bit_rates(
         &self,
         rates: BusBitRates,

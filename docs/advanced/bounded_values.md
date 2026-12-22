@@ -82,8 +82,8 @@ It is `None` as soon as anything can grow without a limit: a plain `Vec`, `RefVe
 compressed sequence.
 
 `MaxSize::buffer_len_of(T::MAX_SIZE)` is a buffer length that any value of `T` serializes into. It is an upper bound
-and not the exact worst case. Every length counts as at least four nibbles. Padding is counted exactly, from the bit where each
-field starts. [[Owned]] types don't have `MAX_SIZE` yet.
+and not the exact worst case. Every length counts as at least four nibbles. Padding is counted exactly, from the bit where
+each field starts. [[Owned]] types don't have `MAX_SIZE` yet.
 
 A generated `no_alloc` [[server]] also gets two [[constants]] for each [[method]]: `<METHOD>_REQUEST_MAX_LEN` and
 `<METHOD>_RESPONSE_MAX_LEN`. They are the longest [[request]] that calls the method and the longest reply, or `None` when

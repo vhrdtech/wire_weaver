@@ -51,6 +51,7 @@ of them.
 | `ww_local_socket` | Local sockets for programs on one computer: user-only Unix sockets and named pipes. |
 | `ww_dns_sd` | Announces WebSocket servers on the local network over DNS-SD. |
 | `ww_can_sim` | A simulated CAN bus for tests, with its faults and bit times. |
+| `ww_chorus_decode` | Shows a capture of a CAN bus as Chorus messages by name, for [`ww bus-decode`](../reference/cli/bus_decode.md). |
 | `ww_tap` | The tap hook: a transport reports its frames, messages and link events to it, for capture and decoding. |
 
 ## Layer 5: the host side

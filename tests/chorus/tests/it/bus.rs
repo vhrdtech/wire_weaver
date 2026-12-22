@@ -205,16 +205,16 @@ pub(crate) type Rx<'a> =
 
 /// The robot of the tests on its bus: joint `i` of 12 is node `i + 1`, in leg `i / 3`; every second one serves Chorus
 /// only.
-struct Robot {
-    bus: Bus,
+pub(crate) struct Robot {
+    pub(crate) bus: Bus,
     joints: Vec<Rc<RefCell<Seen>>>,
 }
 
-const TORSO: u8 = 13;
+pub(crate) const TORSO: u8 = 13;
 const SLOW_JOINT: u8 = 14;
 
 impl Robot {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let bus = Bus::new(BusConfig::classic(BitRate::M1));
         let joints = (0..12).map(|i| Self::joint(&bus, i)).collect();
         Robot { bus, joints }
@@ -237,7 +237,7 @@ impl Robot {
         seen
     }
 
-    fn torso(&self) {
+    pub(crate) fn torso(&self) {
         let (bus, seen) = (self.bus.clone(), Rc::default());
         tokio::task::spawn_local(serve::<1, _>(bus, TORSO, |_| {}, Torso::default(), seen));
     }
@@ -352,7 +352,11 @@ impl Host {
         }
     }
 
-    async fn ask(&mut self, to: u8, message: ChorusMessage<'_>) -> Vec<(u8, ChorusMessageOwned)> {
+    pub(crate) async fn ask(
+        &mut self,
+        to: u8,
+        message: ChorusMessage<'_>,
+    ) -> Vec<(u8, ChorusMessageOwned)> {
         self.send(to, message).await;
         self.answers().await
     }

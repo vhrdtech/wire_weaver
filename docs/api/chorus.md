@@ -242,6 +242,10 @@ ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --pu
 
 The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
 doesn't say how often an item is written, synced, or published, so the command lists what it got no rate for.
+## Reading a capture
+
+[`ww bus-decode`](../reference/cli/bus_decode.md) shows a capture of the bus with the names of the bus API: each
+message with its nodes, role, item and values. The `ww_chorus_decode` crate does the same for a program of your own.
 
 ## What comes next
 

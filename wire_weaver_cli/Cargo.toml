@@ -51,6 +51,7 @@ ww_snapshots.workspace = true
 
 wire_weaver_core.workspace = true
 wire_weaver_evolution = { workspace = true, features = ["source"] }
+ww_chorus_decode.workspace = true
 ww_numeric.workspace = true
 ww_quantity.workspace = true
 ww_settings = { workspace = true, features = ["dump"] }

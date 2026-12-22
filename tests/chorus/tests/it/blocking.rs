@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use chorus::blocking_board::BlockingJointBoard;
+use chorus::blocking_board::BlockingBoard;
 use chorus::joint_board::JointBoard;
 use ww_can_sim::{Bus, Driver, NodeConfig};
 use ww_chorus::Node;
@@ -42,13 +42,14 @@ impl<C: Clock> SuperLoop<C> {
     }
 
     /// Sleeps until a frame comes, a timer of the server runs out or `until`, then does what there is to do.
-    pub(crate) async fn turn<H>(
+    pub(crate) async fn turn<H, B>(
         &mut self,
         server: &mut Server<'_, Sink, (), NoTimed, H, Source, 3>,
-        board: &mut BlockingJointBoard,
+        board: &mut B,
         until: Option<Instant>,
     ) where
         H: BusRequests<SourceId> + BusMedium<SourceId, Sink, Source>,
+        B: BlockingBoard,
     {
         if !server.is_transport_up() {
             server.on_transport_up(self.clock.now());
@@ -83,7 +84,7 @@ async fn sleep_until(clock: &impl Clock, at: Option<Instant>) {
 }
 
 /// Serves `joint` as node `id`, for one host with a session, after `join` put it in its groups.
-pub(crate) async fn serve(
+pub(crate) async fn serve<B: BlockingBoard>(
     bus: Bus,
     id: u8,
     join: impl FnOnce(&mut Node<8, 4, 64, 2>),
@@ -95,7 +96,7 @@ pub(crate) async fn serve(
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
     let config = link_config();
-    let mut node = Node::new(BlockingJointBoard::CHORUS);
+    let mut node = Node::new(B::CHORUS);
     join(&mut node);
     let shared = shared_time(bus.clone());
     // --8<-- [start:server]
@@ -112,7 +113,7 @@ pub(crate) async fn serve(
     // --8<-- [end:server]
     let clock = BusClock(bus.clone());
     let mut turns = SuperLoop::new(Driver::new(sim), clock.clone());
-    let mut board = BlockingJointBoard::new(joint);
+    let mut board = B::new(joint);
     let mut stopped = None;
     loop {
         turns.turn(&mut server, &mut board, stopped).await;
@@ -121,15 +122,15 @@ pub(crate) async fn serve(
             stopped = None;
             board.stopped(&mut server.sink(now));
         }
-        if board.joint.owes_an_answer() && stopped.is_none() {
+        if board.joint().owes_an_answer() && stopped.is_none() {
             stopped = Some(Instant::from_micros(micros(bus.now() + STOPPING)));
         }
-        board.joint.show(&mut seen.borrow_mut(), micros(bus.now()));
+        board.joint().show(&mut seen.borrow_mut(), micros(bus.now()));
     }
 }
 
 /// Serves a joint board that takes part in discovery, as the async one of the scenarios does.
-pub(crate) async fn serve_discovering(
+pub(crate) async fn serve_discovering<B: BlockingBoard>(
     bus: Bus,
     unique_id: UniqueId,
     kept: Option<KeptId>,
@@ -142,7 +143,7 @@ pub(crate) async fn serve_discovering(
     });
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let mut node = Node::<8, 4, 64, 2>::new(BlockingJointBoard::CHORUS);
+    let mut node = Node::<8, 4, 64, 2>::new(B::CHORUS);
     let seed = u32::from(unique_id.0[0]);
     let mut discovery = NodeDiscovery::new(discovery_about(unique_id), kept, None, seed);
     let mut server = Server::on_bus::<_, 3>(
@@ -157,7 +158,7 @@ pub(crate) async fn serve_discovering(
     .with_chorus(&mut node, shared_time(bus.clone()))
     .with_discovery(&mut discovery);
     let mut turns = SuperLoop::new(Driver::new(sim), BusClock(bus));
-    let mut board = BlockingJointBoard::new(JointBoard::new());
+    let mut board = B::new(JointBoard::new());
     loop {
         turns.turn(&mut server, &mut board, None).await;
         while let Some(event) = server.bus_mut().take_event() {

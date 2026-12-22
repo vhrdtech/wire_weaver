@@ -6,7 +6,7 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, BusApiOwned, Multiplicity,
-    PropertyAccess,
+    PropertyAccess, TypeOwned,
 };
 
 use crate::codegen::CodegenBundle;
@@ -31,19 +31,11 @@ pub(crate) fn chorus_items(
     api_bundle: &CodegenBundle,
     bus: &ApiBundleOwned,
     omissions: &Omissions,
-    no_alloc: bool,
 ) -> Result<TokenStream, String> {
     let bus_name = &bus.root.trait_name;
     let Some(bus_api) = &bus.bus else {
         return Err(format!("chorus: `{bus_name}` is not a #[chorus_bus]"));
     };
-    if !no_alloc {
-        return Err(
-            "chorus: a node takes its value out of a `WriteEach` by the type's size, which owned types don't tell: \
-             add no_alloc = true"
-                .into(),
-        );
-    }
     let served = served_roles(api_bundle, bus, omissions)?;
     if served.is_empty() {
         return Err(format!(
@@ -197,7 +189,8 @@ fn role(api_bundle: &CodegenBundle, served: &Served<'_>) -> Result<TokenStream, 
     })
 }
 
-/// The properties of a role that someone writes, with the size of their values as the compiler knows it.
+/// The properties of a role that someone writes, with the size of their values as the compiler knows it. A type with a
+/// lifetime has no fixed size; it isn't named, as an API crate built with `std` may have only its owned form.
 fn each_items(
     api_bundle: &CodegenBundle,
     level: &ApiLevelOwned,
@@ -216,16 +209,22 @@ fn each_items(
                 PropertyAccess::ReadWrite { .. } | PropertyAccess::WriteOnly
             )
         {
-            let ty = ty_def(api_bundle, ty, false, TyPos::Static)
-                .map_err(|e| format!("`{}`: {e}", item.ident))?;
+            let size = each_size(api_bundle, ty).map_err(|e| format!("`{}`: {e}", item.ident))?;
             let path = path_ref(path);
-            out.push(quote! {
-                ww_chorus::EachItem { path: #path, size: ww_chorus::each_size::<#ty>() }
-            });
+            out.push(quote! { ww_chorus::EachItem { path: #path, size: #size } });
         }
         path.pop();
     }
     Ok(())
+}
+
+fn each_size(api_bundle: &CodegenBundle, ty: &TypeOwned) -> anyhow::Result<TokenStream> {
+    if api_bundle.is_lifetime(ty)? {
+        return Ok(quote! { 0 });
+    }
+    // a type without a lifetime has one name in servers with and without `no_alloc`
+    let ty = ty_def(api_bundle, ty, false, TyPos::Static)?;
+    Ok(quote! { ww_chorus::each_size::<#ty>() })
 }
 
 /// The entry of every group id, and a const naming the ids of each `group!`.
@@ -324,21 +323,18 @@ mod tests {
     use crate::codegen::CodegenBundle;
     use crate::codegen::omit::Omissions;
     use crate::transform::CratePaths;
-    use ww_self::ApiBundleOwned;
+    use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, TypeOwned};
 
     fn load(api_crate: &str, root: &str) -> ApiBundleOwned {
         let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
         crate::load(&tests.join(api_crate), Some(root.into()), false).expect("a test API loads")
     }
 
-    /// What a server of `api` on `bus` is refused with.
-    fn refusal(api: &ApiBundleOwned, bus: &ApiBundleOwned, no_alloc: bool) -> String {
+    /// The code of a server of `api` on `bus`, or what it is refused with.
+    fn items(api: &ApiBundleOwned, bus: &ApiBundleOwned) -> Result<String, String> {
         let crate_paths = CratePaths::default();
         let api = CodegenBundle::new(api, &crate_paths);
-        match chorus_items(&api, bus, &Omissions::default(), no_alloc) {
-            Ok(items) => format!("not refused: {items}"),
-            Err(refusal) => refusal,
-        }
+        chorus_items(&api, bus, &Omissions::default()).map(|items| items.to_string())
     }
 
     #[test]
@@ -347,12 +343,11 @@ mod tests {
         let other = load("properties_api", "Properties");
         let bus = load("chorus_bus_api", "Robot");
         let cases = [
-            (&joint_board, &other, true, "is not a #[chorus_bus]"),
-            (&joint_board, &bus, false, "add no_alloc = true"),
-            (&other, &bus, true, "no role of the bus `Robot`"),
+            (&joint_board, &other, "is not a #[chorus_bus]"),
+            (&other, &bus, "no role of the bus `Robot`"),
         ];
-        for (api, bus, no_alloc, why) in cases {
-            let refused = refusal(api, bus, no_alloc);
+        for (api, bus, why) in cases {
+            let refused = items(api, bus).expect_err(why);
             assert!(refused.contains(why), "{why}: {refused}");
         }
     }
@@ -364,7 +359,30 @@ mod tests {
         for version in &mut bus.ext_crates {
             version.version.minor.0 += 1;
         }
-        let refused = refusal(&joint_board, &bus, true);
+        let refused = items(&joint_board, &bus).expect_err("another version");
         assert!(refused.contains("take both from one version"), "{refused}");
+    }
+
+    #[test]
+    fn a_value_with_a_lifetime_has_no_size_in_the_table() {
+        let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
+        let bus = load("chorus_bus_api", "Robot");
+        let sizes = |api: &ApiBundleOwned| {
+            let items = items(api, &bus).expect("a node");
+            let none = items.matches("size : 0").count();
+            (items.matches("each_size").count(), none)
+        };
+        assert_eq!(sizes(&joint_board), (2, 0));
+        for location in &mut joint_board.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            for item in &mut level.items {
+                if let ApiItemKindOwned::Property { ty, .. } = &mut item.kind {
+                    *ty = TypeOwned::String;
+                }
+            }
+        }
+        assert_eq!(sizes(&joint_board), (0, 2));
     }
 }

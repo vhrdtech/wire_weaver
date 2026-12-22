@@ -20,6 +20,7 @@
 ### Features
 
 - Generated `reply_room`: the scratch length a request needs. Longer answers go into a buffer of their own (SRV-107).
+- `chorus` works with `no_alloc = false` too (CBUS-14).
 - `chorus = bus_api::Bus` generates the table of the bus roles a server has (CBUS-3).
 - `sync!` refuses a property that is not `#[staged]` (CBUS-3).
 - A `#[chorus_bus]` root fills `ApiBundle::bus` from its `group!` and `sync!` items, checking roles have `ww_global` ids (CBUS-1).

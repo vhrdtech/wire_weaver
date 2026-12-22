@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use chorus::blocking_board::{BlockingJointBoard, OwnedJointBoard};
 use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JointTorque};
 use tokio::task::LocalSet;
@@ -61,11 +62,13 @@ pub(crate) fn node_id(id: u8) -> CanNodeId {
 pub(crate) enum Served {
     Async,
     Blocking,
+    /// Blocking, on a board whose server has `no_alloc = false`.
+    Owned,
 }
 
-/// Runs `scenario` with boards on the async server and again, on a bus of its own, with boards on the blocking one.
+/// Runs `scenario` with boards on the async server and again, on buses of their own, with both kinds of blocking boards.
 pub(crate) async fn on_each(scenario: impl AsyncFn(Served)) {
-    for served in [Served::Async, Served::Blocking] {
+    for served in [Served::Async, Served::Blocking, Served::Owned] {
         println!("boards: {served:?}");
         LocalSet::new().run_until(scenario(served)).await;
     }
@@ -266,7 +269,12 @@ impl Robot {
                 tokio::task::spawn_local(serve::<2, _>(bus, i + 1, join, board, shown))
             }
             Served::Blocking => {
-                tokio::task::spawn_local(blocking::serve(bus, i + 1, join, board, shown))
+                let board = blocking::serve::<BlockingJointBoard>(bus, i + 1, join, board, shown);
+                tokio::task::spawn_local(board)
+            }
+            Served::Owned => {
+                let board = blocking::serve::<OwnedJointBoard>(bus, i + 1, join, board, shown);
+                tokio::task::spawn_local(board)
             }
         };
         seen
@@ -286,7 +294,14 @@ impl Robot {
                 tokio::task::spawn_local(serve::<0, _>(bus, SLOW_JOINT, |_| {}, board, seen))
             }
             Served::Blocking => {
-                tokio::task::spawn_local(blocking::serve(bus, SLOW_JOINT, |_| {}, board, seen))
+                let board =
+                    blocking::serve::<BlockingJointBoard>(bus, SLOW_JOINT, |_| {}, board, seen);
+                tokio::task::spawn_local(board)
+            }
+            Served::Owned => {
+                let board =
+                    blocking::serve::<OwnedJointBoard>(bus, SLOW_JOINT, |_| {}, board, seen);
+                tokio::task::spawn_local(board)
             }
         };
     }
@@ -757,7 +772,14 @@ fn plug_discovering(
             tokio::task::spawn_local(serve_discovering(bus, unique_id, kept, events));
         }
         Served::Blocking => {
-            tokio::task::spawn_local(blocking::serve_discovering(bus, unique_id, kept, events));
+            let board =
+                blocking::serve_discovering::<BlockingJointBoard>(bus, unique_id, kept, events);
+            tokio::task::spawn_local(board);
+        }
+        Served::Owned => {
+            let board =
+                blocking::serve_discovering::<OwnedJointBoard>(bus, unique_id, kept, events);
+            tokio::task::spawn_local(board);
         }
     }
 }

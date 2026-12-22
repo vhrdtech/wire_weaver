@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use chorus::blocking_board::BlockingJointBoard;
+use chorus::blocking_board::{BlockingBoard, BlockingJointBoard, OwnedJointBoard};
 use chorus::joint_board::JointBoard;
 use chorus_bus_api::JointTorque;
 use wire_weaver::shrink_wrap::UNib32;
@@ -123,25 +123,27 @@ fn plug(
         follows: Rc::default(),
     };
     let shown = board.clone();
+    let mailboxes = match served {
+        Served::Async => NodeConfig::default().mailboxes,
+        Served::Blocking | Served::Owned => MAILBOXES,
+    };
+    let sim = bus.attach(NodeConfig {
+        mailboxes,
+        rx_fifo_len: 32,
+        cable,
+        ..NodeConfig::default()
+    });
     match served {
-        Served::Async => {
-            let sim = bus.attach(NodeConfig {
-                rx_fifo_len: 32,
-                cable,
-                ..NodeConfig::default()
-            });
-            tokio::task::spawn_local(serve(sim, id, discovery, shown));
-        }
+        Served::Async => tokio::task::spawn_local(serve(sim, id, discovery, shown)),
         Served::Blocking => {
-            let sim = bus.attach(NodeConfig {
-                mailboxes: MAILBOXES,
-                rx_fifo_len: 32,
-                cable,
-                ..NodeConfig::default()
-            });
-            tokio::task::spawn_local(serve_blocking(sim, id, discovery, shown));
+            let board = serve_blocking::<BlockingJointBoard>(sim, id, discovery, shown);
+            tokio::task::spawn_local(board)
         }
-    }
+        Served::Owned => {
+            let board = serve_blocking::<OwnedJointBoard>(sim, id, discovery, shown);
+            tokio::task::spawn_local(board)
+        }
+    };
     board
 }
 
@@ -206,16 +208,16 @@ fn fixed_id(id: u8) -> NodeDiscovery<'static> {
 }
 
 /// [serve] on the blocking server.
-async fn serve_blocking(sim: SimNode, id: u8, discover: bool, shown: Board) {
+async fn serve_blocking<B: BlockingBoard>(sim: SimNode, id: u8, discover: bool, shown: Board) {
     let driver = || Driver::new(sim.clone()).with_crystal(shown.clock.crystal.clone());
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let mut node = Node::<8, 4, 64, 2>::new(BlockingJointBoard::CHORUS);
+    let mut node = Node::<8, 4, 64, 2>::new(B::CHORUS);
     node.join_role(JOINT, id - 1).expect("one role");
     let clock = shown.clock.clone();
     let shared = move || clock.now();
     let mut time = NodeTime::new(PERIOD);
-    let mut board = BlockingJointBoard::new(JointBoard::new());
+    let mut board = B::new(JointBoard::new());
     let (sink, source): (Sink, Source) = match discover {
         true => (
             CanSink::anonymous(driver(), AnonymousId::from_bits(0)),
@@ -242,7 +244,7 @@ async fn serve_blocking(sim: SimNode, id: u8, discover: bool, shown: Board) {
         let mut server = server;
         loop {
             turns.turn(&mut server, &mut board, None).await;
-            shown.show(board.joint.torque, server.bus_mut().time().follows());
+            shown.show(board.joint().torque, server.bus_mut().time().follows());
         }
     }
     let mut discovery = fixed_id(id);
@@ -252,7 +254,7 @@ async fn serve_blocking(sim: SimNode, id: u8, discover: bool, shown: Board) {
         while let Some(event) = server.bus_mut().take_event() {
             shown.events.borrow_mut().push(event);
         }
-        shown.show(board.joint.torque, server.bus_mut().time().follows());
+        shown.show(board.joint().torque, server.bus_mut().time().follows());
     }
 }
 

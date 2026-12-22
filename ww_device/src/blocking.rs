@@ -1,7 +1,8 @@
 //! Glue for devices without an async runtime (bare-metal super-loop, RTIC, interrupt driven USB stacks).
 //!
 //! Received packets are pushed in with [Server::on_packet] (e.g., from a USB interrupt or a polling
-//! loop; [Server::on_frame] with the head bits a CAN identifier carries), time is advanced with [Server::poll], and frames go out through a blocking [PacketSink].
+//! loop; [Server::on_frame] with the head bits a CAN identifier carries), time is advanced with
+//! [Server::poll], and frames go out through a blocking [PacketSink].
 //! Uses the same [DeviceLink] core as the async [Server](crate::Server), only the IO differs.
 //!
 //! ```ignore
@@ -17,20 +18,36 @@
 //!     // sleep until the next interrupt or server.poll_timeout()
 //! }
 //! ```
+//!
+//! On a CAN bus the server is made with [Server::on_bus], and frames are pushed in with [Server::on_can_frame]. There it
+//! can serve Chorus requests too (`with_chorus`, feature `chorus`), which adds [Server::poll_timed] to the loop, at
+//! [Server::timed_timeout].
+
+use core::ops::Range;
 
 use wire_weaver::{
-    BlockingMessageSink, CallContext, EventBuffer, EventWriter, Priority, SerializedEvent,
+    BlockingMessageSink, CallContext, EventBuffer, EventWriter, Peer, Priority, SerializedEvent,
     WireWeaverApiBackend,
 };
+use ww_framer::prefix::FrameCtx;
 use ww_link::{CONTROL_PRIORITY, OutOfBand};
 
-use crate::fmt::{error, warn};
-use crate::link::{DeviceLink, LinkConfig, LinkEvent, Received, SendError, Transmit};
+use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
+#[cfg(feature = "chorus")]
+use crate::chorus::{
+    Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, NoDiscovery, NodeKey, TimeTx,
+};
+use crate::fmt::{debug, error, warn};
+use crate::link::{
+    DeviceLink, LinkConfig, LinkEvent, Received, SendError, SessionKey, Transmit, earliest,
+};
 use crate::time::Instant;
 #[cfg(feature = "timed")]
 use crate::timed::Timed;
 use crate::timed::{Next, NoTimed, TimedRequests};
-use crate::transport::{FrameMeta, RxFramer, TxFramer};
+use crate::transport::{
+    Addressed, Destination, FrameKey, FrameMeta, ReceivedFrame, RxFramer, TxFramer,
+};
 
 /// Blocking packet (frame) level sink, e.g., USB IN endpoint.
 pub trait PacketSink {
@@ -42,6 +59,12 @@ pub trait PacketSink {
     /// Whether [write_frame](Self::write_frame) uses [FrameMeta::priority], see
     /// [transport::PacketSink::USES_PRIORITY](crate::transport::PacketSink::USES_PRIORITY).
     const USES_PRIORITY: bool = false;
+
+    /// Notes when the next packet starts on the wire under `mark`, see [MessageTx::mark](crate::MessageTx::mark).
+    /// Nothing by default, for media that can't tell.
+    fn mark(&mut self, mark: u8) {
+        let _ = mark;
+    }
 
     /// Write one packet, blocking until it is accepted. Should fail eventually if the other side
     /// does not read, so that the device notices a host that is gone without disconnecting.
@@ -59,19 +82,52 @@ pub trait PacketSink {
     }
 }
 
+/// A blocking [PacketSink] of a medium that numbers its hosts: `K` is the key of one ([Senders::Host]). Each sink is
+/// one for `()`, the only host of a medium with one at a time.
+pub trait SwitchTo<K>: PacketSink {
+    /// The packets that follow go to `to`.
+    fn switch_to(&mut self, to: K);
+}
+
+impl<P: PacketSink> SwitchTo<()> for P {
+    #[inline(always)]
+    fn switch_to(&mut self, _to: ()) {}
+}
+
+/// How the senders of a medium are told apart: `()` with one host at a time, a
+/// [CanSource](crate::can::CanSource) on CAN.
+pub trait Senders {
+    /// What a sender's frames are put together by.
+    type Key: FrameKey<Session = Self::Host>;
+    /// What its session is known by.
+    type Host: SessionKey;
+}
+
+impl Senders for () {
+    type Key = ();
+    type Host = ();
+}
+
 /// Blocking device server, see the [module docs](self). Same as the async [Server](crate::Server), several media
 /// are served by one server per medium, each tagged with [with_medium](Self::with_medium).
-pub struct Server<'a, P: PacketSink, M = (), Q = NoTimed> {
-    link: DeviceLink<'a>,
-    tx: TxFramer<'a, P::Framing>,
-    /// The priority of the frame being filled, for a sink that [uses it](PacketSink::USES_PRIORITY).
-    tx_priority: Priority,
-    sink: P,
-    rx: RxFramer<'a, P::Framing>,
-    scratch: &'a mut [u8],
-    event_scratch: &'a mut [u8],
-    medium: M,
-    timed: Q,
+///
+/// It serves one host at a time. On a medium that numbers its senders ([on_bus](Self::on_bus)) that is the host whose
+/// hello came last, and a Chorus node (`with_chorus`) serves the requests of the bus beside it.
+///
+/// * `S` tells the medium's senders apart, `N` is for how many of them messages split over several frames are put
+///   together at a time.
+/// * `H` is the Chorus node.
+pub struct Server<
+    'a,
+    P: PacketSink,
+    M = (),
+    Q = NoTimed,
+    H = NoChorus,
+    S: Senders = (),
+    const N: usize = 1,
+> {
+    rx: RxFramer<'a, P::Framing, S::Key, N>,
+    core: Core<'a, P, M, Q, H, S>,
 }
 
 impl<'a, P: PacketSink> Server<'a, P> {
@@ -93,33 +149,58 @@ impl<'a, P: PacketSink> Server<'a, P> {
     ) -> Self {
         let max_message_len = rx_assembly_buf.len().saturating_sub(tx_frame_buf.len());
         Server {
-            link: DeviceLink::new(config, max_message_len),
-            tx: TxFramer::<P::Framing>::new(tx_frame_buf),
-            tx_priority: Priority::NORMAL,
-            sink,
             rx: RxFramer::<P::Framing>::new(rx_assembly_buf),
-            scratch,
-            event_scratch,
-            medium: (),
-            timed: NoTimed,
+            core: Core {
+                link: DeviceLink::new(config, max_message_len),
+                out: Out::new(sink, tx_frame_buf),
+                source: (),
+                scratch,
+                event_scratch,
+                medium: (),
+                timed: NoTimed,
+                bus: NoChorus,
+            },
+        }
+    }
+
+    /// A server on a medium that numbers its senders, told apart by `source`: a
+    /// [CanSource](crate::can::CanSource)`<()>`, whose frames are pushed in with [on_can_frame](Server::on_can_frame).
+    ///
+    /// `rx_assembly_buf` holds `N` messages, of as many senders at a time, and one maximum packet; the rest is as for
+    /// [new](Self::new).
+    ///
+    /// Call [on_transport_up](Self::on_transport_up) once the controller is on the bus, and again when
+    /// [is_transport_up](Self::is_transport_up) says that a failed write took the medium down.
+    pub fn on_bus<S: Senders, const N: usize>(
+        config: LinkConfig<'a>,
+        sink: P,
+        source: S,
+        tx_frame_buf: &'a mut [u8],
+        rx_assembly_buf: &'a mut [u8],
+        scratch: &'a mut [u8],
+        event_scratch: &'a mut [u8],
+    ) -> Server<'a, P, (), NoTimed, NoChorus, S, N> {
+        let slot_len = rx_assembly_buf.len().saturating_sub(tx_frame_buf.len()) / N;
+        Server {
+            rx: RxFramer::<P::Framing, S::Key, N>::with_slots(rx_assembly_buf, slot_len),
+            core: Core {
+                link: DeviceLink::keyed(config, slot_len),
+                out: Out::new(sink, tx_frame_buf),
+                source,
+                scratch,
+                event_scratch,
+                medium: (),
+                timed: NoTimed,
+                bus: NoChorus,
+            },
         }
     }
 }
 
-impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
+impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P, M, Q, H, S, N> {
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
-    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2, Q> {
-        Server {
-            link: self.link,
-            tx: self.tx,
-            tx_priority: self.tx_priority,
-            sink: self.sink,
-            rx: self.rx,
-            scratch: self.scratch,
-            event_scratch: self.event_scratch,
-            medium,
-            timed: self.timed,
-        }
+    pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, P, M2, Q, H, S, N> {
+        self.change(|_, timed, bus| (medium, timed, bus))
     }
 
     /// Takes requests that run at a shared time (API-66) into `queue`, a `static` of the firmware, and runs each when
@@ -131,52 +212,127 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
         self,
         queue: &'a mut ww_client_server::timed::AtQueue<SLOTS, BYTES>,
         shared: F,
-    ) -> Server<'a, P, M, Timed<'a, F, SLOTS, BYTES>>
+    ) -> Server<'a, P, M, Timed<'a, F, SLOTS, BYTES>, H, S, N>
     where
         F: Fn() -> ww_client_server::timed::SharedTime,
     {
+        self.change(|medium, _, bus| (medium, Timed::new(queue, shared), bus))
+    }
+
+    /// The same server with another medium, queue or node.
+    fn change<M2, Q2, H2>(
+        self,
+        change: impl FnOnce(M, Q, H) -> (M2, Q2, H2),
+    ) -> Server<'a, P, M2, Q2, H2, S, N> {
+        let core = self.core;
+        let (medium, timed, bus) = change(core.medium, core.timed, core.bus);
         Server {
-            link: self.link,
-            tx: self.tx,
-            tx_priority: self.tx_priority,
-            sink: self.sink,
             rx: self.rx,
-            scratch: self.scratch,
-            event_scratch: self.event_scratch,
-            medium: self.medium,
-            timed: Timed::new(queue, shared),
+            core: Core {
+                link: core.link,
+                out: core.out,
+                source: core.source,
+                scratch: core.scratch,
+                event_scratch: core.event_scratch,
+                medium,
+                timed,
+                bus,
+            },
         }
     }
+}
 
-    pub fn medium(&self) -> M {
-        self.medium
+#[cfg(feature = "chorus")]
+impl<'a, P: PacketSink, M: Copy, Q, S: Senders<Host: NodeKey>, const N: usize>
+    Server<'a, P, M, Q, NoChorus, S, N>
+{
+    /// Serves requests of the bus (Chorus, CBUS-3) with `node`, a `static` of the firmware, as
+    /// `Server::with_chorus` of the async server does. `shared` is the device's shared clock.
+    ///
+    /// What the node runs or sends at a time of its own needs [poll_timed](Self::poll_timed) at
+    /// [timed_timeout](Self::timed_timeout).
+    pub fn with_chorus<
+        F,
+        const GROUPS: usize,
+        const SYNCS: usize,
+        const BYTES: usize,
+        const AT: usize,
+    >(
+        self,
+        node: &'a mut ww_chorus::Node<GROUPS, SYNCS, BYTES, AT>,
+        shared: F,
+    ) -> Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT>, S, N>
+    where
+        F: Fn() -> ww_client_server::held::SharedTime,
+    {
+        self.change(|medium, timed, _| (medium, timed, Chorus::new(node, shared)))
     }
+}
 
-    pub fn link(&self) -> &DeviceLink<'a> {
-        &self.link
+#[cfg(feature = "chorus")]
+impl<
+    'a,
+    P: PacketSink + DiscoveryTx<S::Host>,
+    M: Copy,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    T,
+    S: Senders + DiscoveryRx,
+    const N: usize,
+> Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, NoDiscovery, T>, S, N>
+{
+    /// Takes part in discovery (CBUS-2) with `discovery`, a `static` of the firmware, as `Server::with_discovery` of
+    /// the async server does. `Chorus::take_event` hands the firmware what it was told to do, through
+    /// [bus_mut](Self::bus_mut).
+    pub fn with_discovery<'c>(
+        self,
+        discovery: &'a mut ww_chorus::discovery::NodeDiscovery<'c>,
+    ) -> Server<
+        'a,
+        P,
+        M,
+        Q,
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, Discovering<'a, 'c>, T>,
+        S,
+        N,
+    > {
+        self.change(|medium, timed, bus| (medium, timed, bus.with_discovery(discovery)))
     }
+}
 
-    pub fn is_up(&self) -> bool {
-        self.link.is_up()
+#[cfg(feature = "chorus")]
+impl<
+    'a,
+    P: PacketSink + TimeTx<S::Host>,
+    M: Copy,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+    S: Senders,
+    const N: usize,
+> Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D>, S, N>
+{
+    /// Takes part in the bus's time (CBUS-5) with `time`, a `static` of the firmware, and `clock`, the shared clock it
+    /// steers, as `Server::with_time` of the async server does. The node can be the time master when its CAN driver
+    /// stamps what it sends ([BlockingCanTx::stamps_tx](crate::can::BlockingCanTx::stamps_tx)).
+    pub fn with_time<B: ww_chorus::time::BusClock>(
+        self,
+        time: &'a mut ww_chorus::time::NodeTime,
+        clock: B,
+    ) -> Server<'a, P, M, Q, ChorusTiming<'a, F, GROUPS, SYNCS, BYTES, AT, D, B>, S, N> {
+        self.change(|medium, timed, bus| (medium, timed, bus.with_time(time, clock)))
     }
+}
 
-    pub fn sink_mut(&mut self) -> &mut P {
-        &mut self.sink
-    }
-
-    /// Medium became usable (e.g., USB configured by the host).
-    pub fn on_transport_up(&mut self, now: Instant) {
-        self.rx.reset();
-        self.tx.reset();
-        self.link.on_transport_up(now);
-    }
-
-    /// Medium went down.
-    pub fn on_transport_down(&mut self) -> Option<LinkEvent> {
-        self.link.on_transport_down();
-        self.link_event()
-    }
-
+impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
     /// Feed a received packet (frame), all messages it completes are processed right away.
     /// Returns a link state change, if any.
     pub fn on_packet<B: WireWeaverApiBackend<Medium = M>>(
@@ -197,40 +353,13 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
         out_of_band: OutOfBand<P::Framing>,
         backend: &mut B,
     ) -> Option<LinkEvent> {
-        use ww_link::Framing;
-        // every packet is checked for a hello before the framer sees it, see `FramedRx`
-        if let Some(hello) = P::Framing::find_hello(packet) {
-            self.rx.reset();
-            return self.on_message(now, ww_link::Kind::Hello as u8, &hello.to_bytes(), backend);
-        }
-        if self.rx.stage_with((), out_of_band, packet).is_err() {
-            // only possible if the host sent a message larger than advertised
-            warn!("rx assembly buffer overflow, dropping partial message");
-            self.rx.reset();
-            _ = self.rx.stage_with((), out_of_band, packet);
-        }
-        let mut event = None;
-        loop {
-            self.rx.reassemble();
-            let Some((kind, message)) = self.rx.message() else {
-                break;
-            };
-            let mut ctx = Ctx {
-                link: &mut self.link,
-                tx: &mut self.tx,
-                tx_priority: &mut self.tx_priority,
-                sink: &mut self.sink,
-                now,
-            };
-            let arrived = ctx.receive(kind, message, &mut self.timed, self.scratch);
-            let scratch = Scratch {
-                reply: self.scratch,
-                event: self.event_scratch,
-            };
-            ctx.dispatch(arrived, &mut self.timed, backend, self.medium, scratch);
-            event = self.finish(now).or(event);
-        }
-        event
+        let frame = ReceivedFrame {
+            len: packet.len(),
+            key: (),
+            out_of_band,
+            gap: false,
+        };
+        self.on_received(now, packet, frame, Addressed::DEVICE, backend)
     }
 
     /// Feed a whole message, for media that do not need [ww_framer] (the framer is not used then).
@@ -241,66 +370,324 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
         message: &[u8],
         backend: &mut B,
     ) -> Option<LinkEvent> {
-        let mut ctx = Ctx {
-            link: &mut self.link,
-            tx: &mut self.tx,
-            tx_priority: &mut self.tx_priority,
-            sink: &mut self.sink,
-            now,
-        };
-        let arrived = ctx.receive(kind, message, &mut self.timed, self.scratch);
-        let scratch = Scratch {
-            reply: self.scratch,
-            event: self.event_scratch,
-        };
-        ctx.dispatch(arrived, &mut self.timed, backend, self.medium, scratch);
-        self.finish(now)
+        self.core
+            .receive(now, (), Addressed::DEVICE, kind, message, backend)
+    }
+}
+
+impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, Q, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
+    pub fn medium(&self) -> M {
+        self.core.medium
+    }
+
+    pub fn link(&self) -> &DeviceLink<'a, S::Host> {
+        &self.core.link
+    }
+
+    pub fn is_up(&self) -> bool {
+        self.core.link.is_up()
+    }
+
+    /// Whether the medium is usable: from [on_transport_up](Self::on_transport_up) until
+    /// [on_transport_down](Self::on_transport_down) or a write that failed. Nothing is served or sent while it is not.
+    pub fn is_transport_up(&self) -> bool {
+        self.core.link.is_transport_up()
+    }
+
+    pub fn sink_mut(&mut self) -> &mut P {
+        &mut self.core.out.sink
+    }
+
+    /// What tells the medium's senders apart, e.g. for the frames a CAN controller lost
+    /// ([count_rx_lost](crate::can::CanSource::count_rx_lost)).
+    pub fn source_mut(&mut self) -> &mut S {
+        &mut self.core.source
+    }
+
+    /// The Chorus node, given with `with_chorus`.
+    pub fn bus_mut(&mut self) -> &mut H {
+        &mut self.core.bus
+    }
+
+    /// Medium became usable (e.g., USB configured by the host).
+    pub fn on_transport_up(&mut self, now: Instant) {
+        self.rx.reset();
+        self.core.out.framer.reset();
+        self.core.link.on_transport_up(now);
+        if H::SERVES {
+            self.core.bus.clear();
+            // discovery puts the node's address on the medium before anything goes out
+            self.core.transmit_bus(now);
+            self.core.rearm_bus(now);
+        }
+    }
+
+    /// Medium went down.
+    pub fn on_transport_down(&mut self) -> Option<LinkEvent> {
+        self.core.link.on_transport_down();
+        self.core.bus.clear();
+        self.core.link_event()
+    }
+
+    /// Feed a frame of the sender in `frame`, `packet` being its bytes, sent to `addressed`: all messages it completes
+    /// are processed right away.
+    pub(crate) fn on_received<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        packet: &[u8],
+        frame: ReceivedFrame<S::Key, OutOfBand<P::Framing>>,
+        addressed: Addressed,
+        backend: &mut B,
+    ) -> Option<LinkEvent> {
+        use ww_link::Framing;
+        let ReceivedFrame {
+            len,
+            key,
+            out_of_band,
+            gap,
+        } = frame;
+        let packet = packet.get(..len)?;
+        // every packet is checked for a hello before the framer sees it, see `FramedRx`
+        if let Some(hello) = P::Framing::find_hello(packet) {
+            self.rx.restart(key);
+            let kind = ww_link::Kind::Hello as u8;
+            let hello = hello.to_bytes();
+            return self
+                .core
+                .receive(now, key.session(), addressed, kind, &hello, backend);
+        }
+        if gap {
+            self.rx.abort(key);
+        }
+        if self.rx.stage_with(key, out_of_band, packet).is_err() {
+            // only possible if a sender sent a message larger than advertised
+            warn!("rx assembly buffer overflow, dropping partial message");
+            self.rx.reset();
+            _ = self.rx.stage_with(key, out_of_band, packet);
+        }
+        let mut event = None;
+        loop {
+            self.rx.reassemble();
+            let Some((key, kind, message)) = self.rx.keyed_message() else {
+                break;
+            };
+            let host = key.session();
+            let change = self
+                .core
+                .receive(now, host, addressed, kind, message, backend);
+            event = change.or(event);
+        }
+        event
     }
 
     /// Advance timers: flush accumulated data, send pings, detect a silent host.
     /// Call at least at [Self::poll_timeout], calling more often is harmless.
     pub fn poll(&mut self, now: Instant) -> Option<LinkEvent> {
-        self.link.handle_timeout(now);
-        self.finish(now)
+        self.core.link.handle_timeout(now);
+        self.core.finish(now)
     }
 
-    /// Runs the requests whose shared time came (API-66): call it next to [Self::poll], and at
-    /// [Self::timed_timeout]. A server without [with_timed](Self::with_timed) has none.
+    /// Runs the requests whose shared time came (API-66), those of the bus too, and sends what a Chorus node has to
+    /// say by itself: call it next to [Self::poll], and at [Self::timed_timeout]. A server without `with_timed` and
+    /// `with_chorus` has nothing of these.
     pub fn poll_timed<B: WireWeaverApiBackend<Medium = M>>(
         &mut self,
         now: Instant,
         backend: &mut B,
     ) -> Option<LinkEvent> {
         // the dispatcher's frame only when it has work
-        if self.timed.due() {
+        if self.core.timed.due() || self.core.bus_wake().is_some_and(|wake| wake <= now) {
+            self.core.run(now, Arrived::Nothing, backend);
+        }
+        self.core.finish(now)
+    }
+
+    /// When [Self::poll_timed] needs to be called next, None while nothing waits for its time.
+    pub fn timed_timeout(&self) -> Option<Instant> {
+        earliest(self.core.timed.wake(), self.core.bus_wake())
+    }
+
+    /// When [Self::poll] needs to be called next, None if only incoming packets matter.
+    pub fn poll_timeout(&self) -> Option<Instant> {
+        self.core.link.poll_timeout()
+    }
+
+    /// Send stream updates or deferred replies from outside of request handling, e.g., with generated
+    /// `stream_data_ser().<name>_send_blocking(&value, &mut server.sink(now))`. Messages share frames within
+    /// the accumulation window, a deferred reply (`<method>_send_return_blocking`) to an urgent request goes out at
+    /// once (SRV-42), as one to a request of the bus does; [Sink::flush] sends what was written so far now.
+    pub fn sink(
+        &mut self,
+        now: Instant,
+    ) -> EventWriter<'_, Sink<'_, 'a, P, S::Host, H::Later<'_>>> {
+        let core = &mut self.core;
+        let (_, later) = H::split(core.scratch);
+        let ctx = Ctx {
+            link: &mut core.link,
+            out: &mut core.out,
+            now,
+        };
+        EventWriter::new(Sink { ctx, later }, core.event_scratch)
+    }
+
+    /// Send a data message (serialized `ww_client_server::Event`).
+    pub fn send(&mut self, now: Instant, message: &[u8]) -> Result<(), SendError> {
+        let (mut ctx, _) = self.core.parts(now);
+        ctx.send_message(Priority::NORMAL, message)
+    }
+
+    /// Tell the host that the device is going away and send it out right away.
+    pub fn disconnect(&mut self, now: Instant, reason: ww_link::DisconnectReason) {
+        self.core.link.disconnect(reason);
+        let (mut ctx, scratch) = self.core.parts(now);
+        ctx.drain_transmit(scratch);
+    }
+}
+
+/// A [Server] without its rx framer, so that a received message can be borrowed from that one while it is served.
+struct Core<'a, P: PacketSink, M, Q, H, S: Senders> {
+    link: DeviceLink<'a, S::Host>,
+    out: Out<'a, P, S::Host>,
+    source: S,
+    scratch: &'a mut [u8],
+    event_scratch: &'a mut [u8],
+    medium: M,
+    timed: Q,
+    bus: H,
+}
+
+impl<'a, P, M, Q, H, S> Core<'a, P, M, Q, H, S>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
+    /// Takes a message of `host` and serves what it asks for.
+    fn receive<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        host: S::Host,
+        addressed: Addressed,
+        kind: u8,
+        message: &[u8],
+        backend: &mut B,
+    ) -> Option<LinkEvent> {
+        let arrived = if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
+            // no session: the caller needn't have one (CBUS-3)
+            if !self.link.is_transport_up() {
+                warn!("message received while transport is down, ignoring");
+                return None;
+            }
+            let reply = self
+                .bus
+                .receive(now, host, addressed, message, self.event_scratch);
+            reply.map_or(Arrived::Nothing, |reply| {
+                Arrived::Reply(InScratch::new(reply))
+            })
+        } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
+            debug!("a message of kind {} to a group, dropped", kind);
+            Arrived::Nothing
+        } else {
             let mut ctx = Ctx {
                 link: &mut self.link,
-                tx: &mut self.tx,
-                tx_priority: &mut self.tx_priority,
-                sink: &mut self.sink,
+                out: &mut self.out,
                 now,
             };
-            let scratch = Scratch {
-                reply: self.scratch,
-                event: self.event_scratch,
-            };
-            ctx.dispatch(None, &mut self.timed, backend, self.medium, scratch);
-        }
+            ctx.receive(host, kind, message, &mut self.timed, self.scratch)
+                .map_or(Arrived::Nothing, Arrived::Request)
+        };
+        self.run(now, arrived, backend);
         self.finish(now)
     }
 
-    /// When [Self::poll_timed] needs to be called next, None while no request waits for its time.
-    pub fn timed_timeout(&self) -> Option<Instant> {
-        self.timed.wake()
+    /// Serves what `arrived`, then the requests of the bus and the ones whose shared time came.
+    fn run<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        arrived: Arrived<'_, S::Host>,
+        backend: &mut B,
+    ) {
+        let mut ctx = Ctx {
+            link: &mut self.link,
+            out: &mut self.out,
+            now,
+        };
+        let scratch = Scratch {
+            reply: self.scratch,
+            event: self.event_scratch,
+        };
+        ctx.dispatch(
+            arrived,
+            &mut self.timed,
+            &mut self.bus,
+            backend,
+            self.medium,
+            scratch,
+        );
     }
 
-    /// Writes out what the link core wants to send, and follows its state.
+    /// Writes out what the Chorus node and the link core want to send, and follows the link's state.
     fn finish(&mut self, now: Instant) -> Option<LinkEvent> {
+        self.transmit_bus(now);
         let (mut ctx, scratch) = self.parts(now);
         ctx.drain_transmit(scratch);
         let event = self.link_event();
         self.timed.rearm(now);
+        self.rearm_bus(now);
         event
+    }
+
+    /// What the node sends by itself: the bus's time (CBUS-5), heartbeats, its call for an id, replies (CBUS-2).
+    fn transmit_bus(&mut self, now: Instant) {
+        if !H::SENDS {
+            return;
+        }
+        while self.link.is_transport_up() {
+            let sink = &mut self.out.sink;
+            let Some(message) =
+                self.bus
+                    .poll_transmit(now, sink, &mut self.source, self.event_scratch)
+            else {
+                return;
+            };
+            let mut ctx = Ctx {
+                link: &mut self.link,
+                out: &mut self.out,
+                now,
+            };
+            ctx.send_reply(message);
+        }
+    }
+
+    /// Works out when the node has something to do next. Without the medium it does nothing, and what waited for its
+    /// time is forgotten.
+    fn rearm_bus(&mut self, now: Instant) {
+        if !H::SERVES {
+            return;
+        }
+        if self.link.is_transport_up() {
+            self.bus.rearm(now);
+        } else {
+            self.bus.clear();
+        }
+    }
+
+    /// When the node has something to do next.
+    fn bus_wake(&self) -> Option<Instant> {
+        if H::SERVES && self.link.is_transport_up() {
+            self.bus.wake()
+        } else {
+            None
+        }
     }
 
     /// The link's state change, if any: what waits for its time came over the link before it, so it goes.
@@ -312,53 +699,40 @@ impl<'a, P: PacketSink, M: Copy, Q: TimedRequests> Server<'a, P, M, Q> {
         event
     }
 
-    /// When [Self::poll] needs to be called next, None if only incoming packets matter.
-    pub fn poll_timeout(&self) -> Option<Instant> {
-        self.link.poll_timeout()
-    }
-
-    /// Send stream updates or deferred replies from outside of request handling, e.g., with generated
-    /// `stream_data_ser().<name>_send_blocking(&value, &mut server.sink(now))`. Messages share frames within
-    /// the accumulation window, a deferred reply (`<method>_send_return_blocking`) to an urgent request goes out at
-    /// once (SRV-42); [Sink::flush] sends what was written so far now.
-    pub fn sink(&mut self, now: Instant) -> EventWriter<'_, Sink<'_, 'a, P>> {
-        EventWriter::new(
-            Sink {
-                ctx: Ctx {
-                    link: &mut self.link,
-                    tx: &mut self.tx,
-                    tx_priority: &mut self.tx_priority,
-                    sink: &mut self.sink,
-                    now,
-                },
-            },
-            self.event_scratch,
-        )
-    }
-
-    /// Send a data message (serialized `ww_client_server::Event`).
-    pub fn send(&mut self, now: Instant, message: &[u8]) -> Result<(), SendError> {
-        self.parts(now).0.send_message(Priority::NORMAL, message)
-    }
-
-    /// Tell the host that the device is going away and send it out right away.
-    pub fn disconnect(&mut self, now: Instant, reason: ww_link::DisconnectReason) {
-        self.link.disconnect(reason);
-        let (mut ctx, scratch) = self.parts(now);
-        ctx.drain_transmit(scratch);
-    }
-
-    fn parts(&mut self, now: Instant) -> (Ctx<'_, 'a, P>, &mut [u8]) {
+    fn parts(&mut self, now: Instant) -> (Ctx<'_, 'a, P, S::Host>, &mut [u8]) {
         (
             Ctx {
                 link: &mut self.link,
-                tx: &mut self.tx,
-                tx_priority: &mut self.tx_priority,
-                sink: &mut self.sink,
+                out: &mut self.out,
                 now,
             },
             self.scratch,
         )
+    }
+}
+
+/// The transmit side of a [Server], and the host it sends to.
+struct Out<'a, P: PacketSink, K> {
+    framer: TxFramer<'a, P::Framing>,
+    /// The priority of the frame being filled, for a sink that [uses it](PacketSink::USES_PRIORITY).
+    priority: Priority,
+    sink: P,
+    /// The host packets go to, `None` before the first message and after one for the bus. A medium with one host at
+    /// a time never switches.
+    to: Option<K>,
+    /// The frame count of the session, while packets go elsewhere.
+    host: FrameCtx,
+}
+
+impl<'a, P: PacketSink, K> Out<'a, P, K> {
+    fn new(sink: P, frame_buf: &'a mut [u8]) -> Self {
+        Out {
+            framer: TxFramer::<P::Framing>::new(frame_buf),
+            priority: Priority::NORMAL,
+            sink,
+            to: None,
+            host: FrameCtx::default(),
+        }
     }
 }
 
@@ -368,27 +742,43 @@ struct Scratch<'s> {
     event: &'s mut [u8],
 }
 
+/// What a received message left to do.
+enum Arrived<'m, K> {
+    Nothing,
+    /// A request of the session.
+    Request(&'m [u8]),
+    /// A reply for the bus, in the event scratch.
+    Reply(InScratch<K>),
+}
+
+/// A request to serve.
+struct Call<'r> {
+    origin: CallContext,
+    request: &'r [u8],
+    /// One of the bus (CBUS-3): the node takes the answer.
+    of_bus: bool,
+}
+
 /// Everything but the rx framer and scratch, so that a received message and scratch can be borrowed
 /// at the same time.
-struct Ctx<'s, 'a, P: PacketSink> {
-    link: &'s mut DeviceLink<'a>,
-    tx: &'s mut TxFramer<'a, P::Framing>,
-    tx_priority: &'s mut Priority,
-    sink: &'s mut P,
+struct Ctx<'s, 'a, P: PacketSink, K> {
+    link: &'s mut DeviceLink<'a, K>,
+    out: &'s mut Out<'a, P, K>,
     now: Instant,
 }
 
-impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
+impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// Takes a message to the link, and returns the request in it that is to be served now: not one that waits for
     /// its time (API-66), which is answered here.
     fn receive<'m>(
         &mut self,
+        host: K,
         kind: u8,
         message: &'m [u8],
         timed: &mut impl TimedRequests,
         scratch: &mut [u8],
     ) -> Option<&'m [u8]> {
-        match self.link.handle_message(self.now, kind, message) {
+        match self.link.handle_message_from(self.now, host, kind, message) {
             Some(Received::Data(request)) => {
                 match timed.arrived(request, self.link.connection(), scratch) {
                     None => return Some(request),
@@ -401,7 +791,7 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
                     let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
                         break;
                     };
-                    if self.write_message(kind, Priority::NORMAL, bytes).is_err() {
+                    if self.write_to_host(kind, Priority::NORMAL, bytes).is_err() {
                         break;
                     }
                     self.link.on_data_written(self.now);
@@ -412,44 +802,89 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         None
     }
 
-    /// Serves the request that `arrived`, then the ones whose shared time came. The one call of [Self::serve] lets
-    /// it be inlined: the dispatcher's frame is then the only big one on the stack (API-66).
-    fn dispatch<B: WireWeaverApiBackend, Q: TimedRequests>(
+    /// Serves what `arrived`, then the requests of the bus and the ones whose shared time came. The one call of
+    /// [Self::serve] lets it be inlined: the dispatcher's frame is then the only big one on the stack (API-66).
+    fn dispatch<B: WireWeaverApiBackend, Q: TimedRequests, H: BusRequests<K>>(
         &mut self,
-        mut arrived: Option<&[u8]>,
+        mut arrived: Arrived<'_, K>,
         timed: &mut Q,
+        bus: &mut H,
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
     ) {
         loop {
-            let request = match arrived.take() {
-                // without a queue nothing more: the one call of `serve` stays, not a loop around it
-                Some(request) if !Q::QUEUES => {
-                    return self.serve(request, backend, medium, scratch);
+            let call = match core::mem::replace(&mut arrived, Arrived::Nothing) {
+                Arrived::Reply(reply) => {
+                    self.send_reply(reply.of(scratch.event));
+                    continue;
                 }
-                Some(request) => request,
-                None if !self.link.is_up() => break,
-                None => match timed.next(scratch.reply) {
-                    None => break,
-                    // the link's only session changed since: the queue was cleared then, so this is not reached
-                    Some(Next::Answer(connection, _) | Next::Run(connection, _))
-                        if connection != self.link.connection() =>
-                    {
-                        continue;
+                // without a queue and a node nothing more: the one call of `serve` stays, not a loop around it
+                Arrived::Request(request) if !Q::QUEUES && !H::SERVES => {
+                    let call = self.of_session(request);
+                    self.serve::<B, H>(call, backend, medium, scratch);
+                    return;
+                }
+                Arrived::Request(request) => self.of_session(request),
+                Arrived::Nothing => {
+                    if let Some(next) = bus.next(scratch.event) {
+                        match next {
+                            BusNext::Run(origin, request) => Call {
+                                origin,
+                                request,
+                                of_bus: true,
+                            },
+                            BusNext::Reply(reply) => {
+                                arrived = Arrived::Reply(InScratch::new(reply));
+                                continue;
+                            }
+                        }
+                    } else {
+                        if !self.link.is_up() {
+                            break;
+                        }
+                        match timed.next(scratch.reply) {
+                            None => break,
+                            // the link's only session changed since: the queue was cleared then, so this is not
+                            // reached
+                            Some(Next::Answer(connection, _) | Next::Run(connection, _))
+                                if connection != self.link.connection() =>
+                            {
+                                continue;
+                            }
+                            Some(Next::Answer(_, answer)) => {
+                                self.answer(Priority::NORMAL, answer);
+                                continue;
+                            }
+                            Some(Next::Run(_, request)) => self.of_session(request),
+                        }
                     }
-                    Some(Next::Answer(_, answer)) => {
-                        self.answer(Priority::NORMAL, answer);
-                        continue;
-                    }
-                    Some(Next::Run(_, request)) => request,
-                },
+                }
             };
-            let scratch = Scratch {
+            let of_bus = call.of_bus;
+            let parts = Scratch {
                 reply: &mut *scratch.reply,
                 event: &mut *scratch.event,
             };
-            self.serve(request, backend, medium, scratch);
+            let reply = self.serve::<B, H>(call, backend, medium, parts);
+            if H::SERVES && of_bus {
+                let reply = scratch.reply.get(reply).unwrap_or_default();
+                if let Some(reply) = bus.answered(reply, scratch.event) {
+                    arrived = Arrived::Reply(InScratch::new(reply));
+                }
+            }
+        }
+    }
+
+    /// The call of a request of the current session.
+    fn of_session<'r>(&self, request: &'r [u8]) -> Call<'r> {
+        let peer = self.link.host().map_or(Peer::Unknown, |host| host.peer());
+        Call {
+            origin: CallContext::new(0)
+                .with_peer(peer)
+                .with_connection(self.link.connection()),
+            request,
+            of_bus: false,
         }
     }
 
@@ -463,42 +898,52 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         }
     }
 
-    /// Serve one request: the events the backend's handlers send, then the reply.
-    fn serve<B: WireWeaverApiBackend>(
+    /// Serve one request: the events the backend's handlers send, then the reply. Returns where the reply to a
+    /// request of the bus is in the reply scratch, for the node.
+    fn serve<B: WireWeaverApiBackend, H: BusRequests<K>>(
         &mut self,
-        request: &[u8],
+        call: Call<'_>,
         backend: &mut B,
         medium: B::Medium,
         scratch: Scratch<'_>,
-    ) {
+    ) -> Range<usize> {
         let Scratch {
             reply: scratch,
             event: event_scratch,
         } = scratch;
-        let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
+        let (base, size) = (scratch.as_ptr() as usize, scratch.len());
+        let (scratch, later) = H::split(scratch);
+        let (request, scratch) = crate::into_mount(call.request, scratch, |request, buf| {
             backend.global_into_mount(request, buf)
         });
-        let origin = CallContext::new(0).with_connection(self.link.connection());
         // the events the handlers send go out at once, then the reply
-        let mut sink = Sink {
-            ctx: self.reborrow(),
+        let reply = {
+            let mut sink = Sink {
+                ctx: self.reborrow(),
+                later,
+            };
+            let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
+            let reply =
+                backend.process_bytes(&call.origin, &mut events.queue(), medium, request, scratch);
+            let refused = events.refused();
+            if refused != 0 {
+                warn!("{} events of a handler not sent", refused);
+            }
+            reply
         };
-        let events = EventBuffer::with_blocking_sink(event_scratch, &mut sink);
-        let reply = backend.process_bytes(&origin, &mut events.queue(), medium, request, scratch);
-        let refused = events.refused();
-        if refused != 0 {
-            warn!("{} events of a handler not sent", refused);
-        }
         let reply = match reply {
             Ok(reply) => reply,
             Err(e) => {
                 error!("process_bytes failed: {:?}", e);
                 let Some(reply) = crate::generic_error_reply(request, scratch) else {
-                    return;
+                    return 0..0;
                 };
                 reply
             }
         };
+        if H::SERVES && call.of_bus {
+            return crate::sub_range(base, size, reply).map_or(0..0, |(at, len)| at..at + len);
+        }
         let priority = crate::request_priority(request);
         if !reply.is_empty() {
             let len = reply.len();
@@ -518,23 +963,80 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         if priority.is_urgent() {
             self.link.flush_now();
         }
+        0..0
     }
 
-    fn reborrow(&mut self) -> Ctx<'_, 'a, P> {
+    fn reborrow(&mut self) -> Ctx<'_, 'a, P, K> {
         Ctx {
             link: self.link,
-            tx: self.tx,
-            tx_priority: self.tx_priority,
-            sink: self.sink,
+            out: self.out,
             now: self.now,
         }
     }
 
     fn send_message(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
-        self.write_message(DeviceLink::data_kind(), priority, message)?;
+        self.write_to_host(DeviceLink::data_kind(), priority, message)?;
         self.link.on_data_written(self.now);
         Ok(())
+    }
+
+    /// Sends a node its reply at once, after flushing what the session's host is still to get. The bus has no
+    /// session, so packets then go to none.
+    fn send_reply(&mut self, reply: BusReply<'_, K>) {
+        if self.link.is_transport_up() {
+            // a write that failed took the transport down
+            _ = self.write_reply(reply);
+        }
+    }
+
+    fn write_reply(&mut self, reply: BusReply<'_, K>) -> Result<(), SendError> {
+        if self.out.to.is_some() {
+            self.send_frame()?;
+            self.link.on_flushed(self.now);
+            self.out.host = self.out.framer.frame_ctx();
+            self.out.to = None;
+        }
+        self.out.framer.continue_at(FrameCtx::default());
+        self.out.sink.switch_to(reply.to);
+        if let Some(mark) = reply.mark {
+            // the frame it starts is the next one: nothing else waits in the framer
+            self.out.sink.mark(mark);
+        }
+        self.write_message(ww_link::Kind::Data1 as u8, reply.priority, reply.message)?;
+        self.send_frame().map(|_| ())
+    }
+
+    /// Sends what follows to the session's host, on a medium that numbers its hosts.
+    fn to_host(&mut self) -> Result<(), SendError> {
+        if size_of::<K>() == 0 {
+            return Ok(());
+        }
+        let Some(host) = self.link.host() else {
+            return Ok(());
+        };
+        if self.out.to == Some(host) {
+            return Ok(());
+        }
+        if self.out.to.is_some() {
+            // the host of the session before is still to get this
+            self.send_frame()?;
+            self.out.host = self.out.framer.frame_ctx();
+        }
+        self.out.framer.continue_at(self.out.host);
+        self.out.sink.switch_to(host);
+        self.out.to = Some(host);
+        Ok(())
+    }
+
+    fn write_to_host(
+        &mut self,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), SendError> {
+        self.to_host()?;
+        self.write_message(kind, priority, message)
     }
 
     fn write_message(
@@ -543,13 +1045,13 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         priority: Priority,
         message: &[u8],
     ) -> Result<(), SendError> {
-        if P::USES_PRIORITY && priority != *self.tx_priority {
+        if P::USES_PRIORITY && priority != self.out.priority {
             // a frame carries one priority: what was written goes first
             self.send_frame()?;
-            *self.tx_priority = priority;
+            self.out.priority = priority;
         }
         loop {
-            match self.tx.write(kind, message) {
+            match self.out.framer.write(kind, message) {
                 Ok(true) => return Ok(()),
                 Ok(false) => {
                     if !self.send_frame()? {
@@ -571,7 +1073,7 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
         let mut buf = [0u8; ww_link::hello::HELLO_FRAME_MAX];
         // a medium without a frozen frame, or packets too short for it: framed, see `MessageTx::write_hello`
         let len = match P::Framing::hello_frame(hello, &mut buf) {
-            Some(len) if len <= self.tx.buf().len() => len,
+            Some(len) if len <= self.out.framer.buf().len() => len,
             _ => {
                 self.write_message(
                     ww_link::Kind::Hello as u8,
@@ -582,7 +1084,7 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
             }
         };
         self.send_frame()?;
-        if self.sink.write_packet(&buf[..len]).is_err() {
+        if self.out.sink.write_packet(&buf[..len]).is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -592,11 +1094,12 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
 
     /// Returns false if there was nothing to send.
     fn send_frame(&mut self) -> Result<bool, SendError> {
-        let Some((len, out_of_band)) = self.tx.flush_frame() else {
+        let out = &mut *self.out;
+        let Some((len, out_of_band)) = out.framer.flush_frame() else {
             return Ok(false);
         };
         let priority = if P::USES_PRIORITY {
-            *self.tx_priority
+            out.priority
         } else {
             Priority::NORMAL
         };
@@ -604,7 +1107,8 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
             out_of_band,
             priority,
         };
-        if self.sink.write_frame(&self.tx.buf()[..len], meta).is_err() {
+        let frame = &out.framer.buf()[..len];
+        if out.sink.write_frame(frame, meta).is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -614,31 +1118,34 @@ impl<'a, P: PacketSink> Ctx<'_, 'a, P> {
 
     fn drain_transmit(&mut self, scratch: &mut [u8]) {
         while let Some(t) = self.link.poll_transmit(self.now, scratch) {
-            let r = match t {
-                Transmit::NewSession => {
-                    self.tx.new_session();
-                    Ok(())
-                }
-                Transmit::Message { kind, bytes } => {
-                    self.write_message(kind, CONTROL_PRIORITY, bytes)
-                }
-                Transmit::Hello(hello) => self.write_hello(&hello),
-                Transmit::Flush => self.send_frame().map(|_| ()),
-            };
-            if r.is_err() {
+            if self.transmit(t).is_err() {
                 break;
             }
+        }
+    }
+
+    fn transmit(&mut self, transmit: Transmit<'_>) -> Result<(), SendError> {
+        self.to_host()?;
+        match transmit {
+            Transmit::NewSession => {
+                self.out.framer.new_session();
+                Ok(())
+            }
+            Transmit::Message { kind, bytes } => self.write_message(kind, CONTROL_PRIORITY, bytes),
+            Transmit::Hello(hello) => self.write_hello(&hello),
+            Transmit::Flush => self.send_frame().map(|_| ()),
         }
     }
 }
 
 /// Writes data messages into the framer, obtained with [Server::sink]; the events a backend queued while handling a
-/// request are drained into it.
-pub struct Sink<'s, 'a, P: PacketSink> {
-    ctx: Ctx<'s, 'a, P>,
+/// request are drained into it. `L` sends what answers a request of the bus later (CBUS-3).
+pub struct Sink<'s, 'a, P: PacketSink, K = (), L = NoChorus> {
+    ctx: Ctx<'s, 'a, P, K>,
+    later: L,
 }
 
-impl<P: PacketSink> Sink<'_, '_, P> {
+impl<P: SwitchTo<K>, K: SessionKey, L> Sink<'_, '_, P, K, L> {
     pub fn is_up(&self) -> bool {
         self.ctx.link.is_up()
     }
@@ -657,15 +1164,23 @@ impl<P: PacketSink> Sink<'_, '_, P> {
     }
 }
 
-impl<P: PacketSink> BlockingMessageSink for Sink<'_, '_, P> {
+impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
+    for Sink<'_, '_, P, K, L>
+{
     /// An urgent message goes out at once instead of on a [Server::poll] after the accumulation
     /// window, as an immediate one does (SRV-42).
     fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
-        if event
-            .connection()
-            .is_some_and(|c| !self.ctx.link.is_up() || c != self.ctx.link.connection())
+        if let Some(connection) = event.connection()
+            && (!self.ctx.link.is_up() || connection != self.ctx.link.connection())
         {
-            // a reply to a session that is gone (TR-28)
+            if L::SERVES
+                && let Some(reply) = self
+                    .later
+                    .reply(connection, event.priority(), event.bytes())
+            {
+                self.ctx.send_reply(reply);
+            }
+            // else a reply to a session that is gone (TR-28)
             return Ok(());
         }
         self.ctx

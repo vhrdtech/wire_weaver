@@ -20,9 +20,11 @@
 //!
 //! One `BusClient` per bus and host node id, cloned where it is needed: nodes count the syncs they missed per sender.
 
+use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap};
+use std::hash::BuildHasher;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -235,14 +237,54 @@ impl Inner {
     }
 }
 
+/// Numbers requests from [FIRST_SEQ] to twice that, over and over.
+struct RequestIds(AtomicU32);
+
+impl RequestIds {
+    /// Starts at random: another program with this PC's node id, or this one started again, would otherwise take the
+    /// answers to the same ids for its own.
+    fn new() -> Self {
+        let first = RandomState::new().hash_one(FIRST_SEQ) % u64::from(FIRST_SEQ);
+        RequestIds(AtomicU32::new(
+            u32::try_from(first).expect("below FIRST_SEQ"),
+        ))
+    }
+
+    fn next(&self) -> UNib32 {
+        UNib32(FIRST_SEQ + self.0.fetch_add(1, Ordering::Relaxed) % FIRST_SEQ)
+    }
+}
+
 /// A request id no other request of this process waits for.
 fn next_seq() -> UNib32 {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    UNib32(FIRST_SEQ + NEXT.fetch_add(1, Ordering::Relaxed) % FIRST_SEQ)
+    static IDS: LazyLock<RequestIds> = LazyLock::new(RequestIds::new);
+    IDS.next()
 }
 
 /// The resource path `path`.
 fn resource_path(path: &[u32]) -> Vec<ResourceIndex> {
     let ids = path.iter().map(|id| ResourceIndex::new(UNib32(*id)));
     ids.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_ids_wrap_without_those_of_discovery() {
+        let ids = RequestIds(AtomicU32::new(FIRST_SEQ - 1));
+        assert_eq!(ids.next(), UNib32(0x7fff));
+        assert_eq!(ids.next(), UNib32(0x4000));
+        let ids = RequestIds(AtomicU32::new(u32::MAX));
+        assert_eq!(ids.next(), UNib32(0x7fff));
+        assert_eq!(ids.next(), UNib32(0x4000));
+    }
+
+    #[test]
+    fn two_programs_do_not_start_at_the_same_request_id() {
+        let first = RequestIds::new().next();
+        // all eight alike by chance: once in 2^112
+        assert!((0..8).any(|_| RequestIds::new().next() != first));
+    }
 }

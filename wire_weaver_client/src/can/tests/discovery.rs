@@ -221,11 +221,11 @@ async fn hosts_do_not_start_at_the_same_request_id() {
         let config = CanBusConfig::new().own(CanNodeId::new(id).unwrap());
         CanBus::attach(format!("request ids {id}"), interface, config).unwrap()
     };
-    let listener = host(100);
+    let listener = host(40);
     let mut port = listener.chorus();
     let mut seqs = vec![];
     // a node id each, so that the listener takes no frame for a repeat of another host's
-    for id in 101..=108 {
+    for id in 41..=48 {
         let discovery = BusDiscovery::start(&host(id), DiscoveryConfig::new());
         discovery.roll_call();
         let message = port.recv().await.unwrap();

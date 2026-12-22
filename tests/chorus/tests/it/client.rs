@@ -492,7 +492,7 @@ async fn a_sync_that_is_not_sent_uses_no_number() {
         let leg = Leg::new(served, "client sync numbers", |_, _| {});
         leg.ready(3).await;
         let listener = HostInterface(leg.bus.attach(NodeConfig::default()), Switches::default());
-        let config = CanBusConfig::new().own(node_id(100));
+        let config = CanBusConfig::new().own(node_id(40));
         let name = bus_name("client sync numbers listener", served);
         let listener = CanBus::attach(name, listener, config).unwrap();
         let mut port = listener.chorus();

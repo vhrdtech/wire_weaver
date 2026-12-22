@@ -1781,8 +1781,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
 - 📋 **CBUS-7 Multicast bulk transfer** — One paced transfer to many nodes (firmware updates to a fleet), with acks
   collected and parts resent to the nodes that missed them.
-- 💡 **CBUS-8 Chorus decoder** — Frames from a CAN capture (candump, a logic analyzer) shown as role and item names
-  through the bus API's `ww_self`.
+- ✅ **CBUS-8 Chorus decoder** — `ww bus-decode FILE` shows a `candump -L` log as Chorus messages with their time, nodes,
+  role, item, group and values, by the bus API's `ww_self`. Replies are named by their requests; lost, broken and foreign
+  frames show in their place. `ww_chorus_decode` is the library, its `CaptureSource` takes other sources. Not there: the
+  export of a logic analyzer, JSON output, the content of client-server messages. Tests `tests/chorus` (`decode`),
+  `ww_chorus_decode`. [Docs](docs/reference/cli/bus_decode.md).
 - ✅ **CBUS-9 Bus load budget** — The load per bit rate, computed from the bus API before any board exists: heartbeats,
   time syncs, syncs, writes to groups and published items, each and in total, worst case and typical, and which bit
   rates fit under a limit. The rates of the messages are parameters. `wire_weaver_client` `can::budget` and
@@ -1795,10 +1798,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
   `docs/transport/can.md#who-may-re-address-a-node`, then the access control it asks for.
-- 📋 **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server` drops Data1. It gets the node as the
-  async server does; until then a super-loop drives the sans-IO `ww_chorus::Node` itself.
-- 📋 **CBUS-14 Chorus on servers with `no_alloc = false`** — The `chorus` argument of `ww_codegen!` needs
-  `no_alloc = true`.
+- ✅ **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server::on_bus` serves Data1 with the code of
+  the async server: `with_chorus`, `with_discovery`, `with_time`, groups, staged steps and bit-rate trials, no heap.
+  Left out: link sessions with several hosts or none (`with_sessions`), it holds one at a time. Tests: every scenario
+  of `tests/chorus` runs on blocking boards too. [Docs](docs/api/chorus.md#without-an-async-runtime).
+- ✅ **CBUS-14 Chorus on servers with `no_alloc = false`** — The table of the `chorus` argument of `ww_codegen!` has the
+  same paths and sizes there; a property type with a lifetime has no size and is refused in a `WriteEach`. Tests: the
+  scenarios of `tests/chorus` on `OwnedJointBoard`.
 
 ## Introspection (`ww_self`, `INT`)
 

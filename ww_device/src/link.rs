@@ -1034,19 +1034,52 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 }
 
 /// Sans-IO device side of [ww_link] on a medium with one host at a time (USB, RTT, a WebSocket): the
-/// [LinkTable] of one session, with its slot left out of every call.
-pub struct DeviceLink<'a>(LinkTable<'a, (), 1>);
+/// [LinkTable] of one session, with its slot left out of every call. On a medium that numbers its hosts (CAN) `K` is
+/// the host's key, and the session is of the host that said hello last.
+pub struct DeviceLink<'a, K = ()>(LinkTable<'a, K, 1>);
 
 impl<'a> DeviceLink<'a> {
     /// `max_message_len` is the longest message this device can receive (reported to the host),
     /// usually determined by the receive buffer size.
     pub const fn new(config: LinkConfig<'a>, max_message_len: usize) -> Self {
+        Self::keyed(config, max_message_len)
+    }
+
+    /// Feed one de-framed link message (framer `user_kind` and payload).
+    pub fn handle_message<'m>(
+        &mut self,
+        now: Instant,
+        kind: u8,
+        payload: &'m [u8],
+    ) -> Option<Received<'m>> {
+        self.handle_message_from(now, (), kind, payload)
+    }
+
+    /// Framer kind to use for data messages.
+    pub const fn data_kind() -> u8 {
+        Kind::Data0 as u8
+    }
+}
+
+impl<'a, K: SessionKey> DeviceLink<'a, K> {
+    /// [new](DeviceLink::new) on a medium that numbers its hosts.
+    pub(crate) const fn keyed(config: LinkConfig<'a>, max_message_len: usize) -> Self {
         DeviceLink(LinkTable::new(config, max_message_len))
     }
 
     /// The table of one session underneath.
-    pub fn table(&self) -> &LinkTable<'a, (), 1> {
+    pub fn table(&self) -> &LinkTable<'a, K, 1> {
         &self.0
+    }
+
+    /// The host of the current session, or of the last one once it went down.
+    pub fn host(&self) -> Option<K> {
+        self.0.key(0)
+    }
+
+    /// Whether the medium is usable, see [Self::on_transport_up].
+    pub fn is_transport_up(&self) -> bool {
+        self.0.is_transport_up()
     }
 
     /// Who the host of the current (or, after [LinkEvent::Down], the last) session said it is, `None` if it sent
@@ -1104,15 +1137,16 @@ impl<'a> DeviceLink<'a> {
         self.0.on_transport_down()
     }
 
-    /// Feed one de-framed link message (framer `user_kind` and payload).
-    pub fn handle_message<'m>(
+    /// Feed one de-framed link message `host` sent.
+    pub fn handle_message_from<'m>(
         &mut self,
         now: Instant,
+        host: K,
         kind: u8,
         payload: &'m [u8],
     ) -> Option<Received<'m>> {
         self.0
-            .handle_message(now, (), kind, payload)
+            .handle_message(now, host, kind, payload)
             .map(|(_, received)| received)
     }
 
@@ -1169,11 +1203,6 @@ impl<'a> DeviceLink<'a> {
         self.0.on_data_written(0, now)
     }
 
-    /// Framer kind to use for data messages.
-    pub const fn data_kind() -> u8 {
-        Kind::Data0 as u8
-    }
-
     /// Tell the host that the device is going away (e.g., rebooting to perform a firmware update).
     /// Disconnect is sent on the next [Self::poll_transmit].
     pub fn disconnect(&mut self, reason: DisconnectReason) {
@@ -1183,7 +1212,7 @@ impl<'a> DeviceLink<'a> {
 
 /// The earlier of two instants, either one when the other is None. A plain match: an array of them chained through
 /// `flatten().min()` took a 208-byte frame on Cortex-M0+ (TR-28).
-fn earliest(a: Option<Instant>, b: Option<Instant>) -> Option<Instant> {
+pub(crate) fn earliest(a: Option<Instant>, b: Option<Instant>) -> Option<Instant> {
     match (a, b) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),

@@ -1,6 +1,7 @@
 //! `CHORUS`, the table `ww_codegen!(.., chorus = ..)` generates: roles found by their global ids wherever a board has
 //! them, groups by their ids, sync points as the commits they are.
 
+use chorus::blocking_board::OwnedJointBoard;
 use chorus::{joint_board::JointBoard, torso::Torso};
 use ww_chorus::{GroupId, Groups, Table};
 use ww_client_server::ResourceIndex;
@@ -24,10 +25,10 @@ fn roles(table: &Table) -> Vec<RoleFacts> {
 #[test]
 fn a_role_is_found_where_the_board_has_it() {
     let torque_and_max = vec![(vec![0], 2), (vec![3, 0], 2)];
-    assert_eq!(
-        roles(JointBoard::CHORUS),
-        [(JOINT, vec![2], torque_and_max)]
-    );
+    let joint = [(JOINT, vec![2], torque_and_max)];
+    assert_eq!(roles(JointBoard::CHORUS), joint);
+    // owned values change nothing in it
+    assert_eq!(roles(OwnedJointBoard::CHORUS), joint);
     assert_eq!(roles(Torso::CHORUS), [(IMU, vec![1, 0], vec![])]);
 }
 

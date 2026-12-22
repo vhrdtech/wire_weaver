@@ -13,7 +13,7 @@
 
 use crate::link::SessionKey;
 use crate::time::Instant;
-use crate::transport::{Addressed, MessageRx, MessageTx};
+use crate::transport::Addressed;
 use wire_weaver::{CallContext, ConnectionId, NodeId, Priority};
 
 /// The key of a medium that numbers its nodes: whom a node's reply goes to.
@@ -64,8 +64,34 @@ pub struct BusReply<'b, K> {
     pub to: K,
     pub priority: Priority,
     pub message: &'b [u8],
-    /// The medium notes under it when the frame starts on the wire ([MessageTx::mark]): the bus's time.
+    /// The medium notes under it when the frame starts on the wire ([mark](crate::MessageTx::mark)): the bus's time.
     pub mark: Option<u8>,
+}
+
+/// A [BusReply] written at the start of a buffer, without borrowing it.
+pub(crate) struct InScratch<K> {
+    to: K,
+    priority: Priority,
+    len: usize,
+}
+
+impl<K> InScratch<K> {
+    pub(crate) fn new(reply: BusReply<'_, K>) -> Self {
+        InScratch {
+            to: reply.to,
+            priority: reply.priority,
+            len: reply.message.len(),
+        }
+    }
+
+    pub(crate) fn of(self, scratch: &[u8]) -> BusReply<'_, K> {
+        BusReply {
+            to: self.to,
+            priority: self.priority,
+            message: scratch.get(..self.len).unwrap_or_default(),
+            mark: None,
+        }
+    }
 }
 
 /// What [BusRequests::next] hands out.
@@ -133,7 +159,10 @@ pub trait LaterReplies<K>: Default + sealed::Sealed {
 
 /// What a server's bus does with the medium itself: discovery (CBUS-2) and the bus's time (CBUS-5) send from the node's
 /// own address and to every node. Sealed as [BusRequests] is; only a `Chorus` with one of them has code for it.
-pub trait BusMedium<Tx: MessageTx, Rx: MessageRx>: sealed::Sealed {
+///
+/// `Tx` and `Rx` are the medium's two sides and `K` its key, those of the async [Server](crate::Server) or the sink and
+/// the senders of the blocking one.
+pub trait BusMedium<K, Tx, Rx>: sealed::Sealed {
     /// Whether it sends anything of its own: without, a server leaves out the code for it.
     const SENDS: bool;
 
@@ -145,10 +174,10 @@ pub trait BusMedium<Tx: MessageTx, Rx: MessageRx>: sealed::Sealed {
         tx: &mut Tx,
         rx: &mut Rx,
         out: &'b mut [u8],
-    ) -> Option<BusReply<'b, Tx::Key>>;
+    ) -> Option<BusReply<'b, K>>;
 }
 
-impl<Tx: MessageTx, Rx: MessageRx> BusMedium<Tx, Rx> for NoChorus {
+impl<K, Tx, Rx> BusMedium<K, Tx, Rx> for NoChorus {
     const SENDS: bool = false;
 
     #[inline(always)]
@@ -158,7 +187,7 @@ impl<Tx: MessageTx, Rx: MessageRx> BusMedium<Tx, Rx> for NoChorus {
         _tx: &mut Tx,
         _rx: &mut Rx,
         _out: &'b mut [u8],
-    ) -> Option<BusReply<'b, Tx::Key>> {
+    ) -> Option<BusReply<'b, K>> {
         None
     }
 }
@@ -255,7 +284,7 @@ mod node {
     use super::{BusMedium, BusNext, BusReply, BusRequests, LaterReplies, NodeKey, sealed};
     use crate::can::TxStamp;
     use crate::time::Instant;
-    use crate::transport::{Addressed, Destination, MessageRx, MessageTx};
+    use crate::transport::{Addressed, Destination};
     use core::time::Duration;
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
@@ -506,16 +535,16 @@ mod node {
     }
 
     /// The transmit side of a medium whose nodes discovery (CBUS-2) gives their addresses: CAN.
-    pub trait DiscoveryTx: MessageTx {
+    pub trait DiscoveryTx<K> {
         /// The key of messages to `to`, `None` for an address the medium doesn't have.
-        fn key_of(to: discovery::Destination) -> Option<Self::Key>;
+        fn key_of(to: discovery::Destination) -> Option<K>;
 
         /// Messages go out from `source` from now on.
         fn set_source(&mut self, source: Source);
     }
 
     /// The receive side of a medium whose nodes discovery (CBUS-2) gives their addresses: CAN.
-    pub trait DiscoveryRx: MessageRx {
+    pub trait DiscoveryRx {
         /// Keeps the messages to `node` from now on, or only those to every node with `None`.
         fn set_own(&mut self, node: Option<NodeId>);
     }
@@ -605,20 +634,20 @@ mod node {
     }
 
     /// The transmit side of a medium that can tell when a frame started on the wire: CAN.
-    pub trait TimeTx: MessageTx {
+    pub trait TimeTx<K> {
         /// The key of messages to every node, `None` on a medium without one.
-        fn every_node() -> Option<Self::Key>;
+        fn every_node() -> Option<K>;
 
         /// The id messages go out from, when the node can be the time master: `None` without an id, and from a driver
         /// that doesn't stamp what it sends.
         fn time_source(&mut self) -> Option<wire_weaver::NodeId>;
 
-        /// The next marked frame ([MessageTx::mark]) that went out since the last call.
+        /// The next marked frame ([mark](crate::MessageTx::mark)) that went out since the last call.
         fn take_tx_stamp(&mut self) -> Option<TxStamp>;
     }
 
     /// What [Discovery] sends, on a medium that can move the node to another address. Sealed.
-    pub trait DiscoveryMedium<Tx: MessageTx, Rx: MessageRx>: Discovery {
+    pub trait DiscoveryMedium<K, Tx, Rx>: Discovery {
         /// [BusMedium::poll_transmit].
         fn poll_transmit<'b>(
             &mut self,
@@ -627,10 +656,10 @@ mod node {
             tx: &mut Tx,
             rx: &mut Rx,
             out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>>;
+        ) -> Option<BusReply<'b, K>>;
     }
 
-    impl<Tx: MessageTx, Rx: MessageRx> DiscoveryMedium<Tx, Rx> for NoDiscovery {
+    impl<K, Tx, Rx> DiscoveryMedium<K, Tx, Rx> for NoDiscovery {
         #[inline(always)]
         fn poll_transmit<'b>(
             &mut self,
@@ -639,13 +668,15 @@ mod node {
             _tx: &mut Tx,
             _rx: &mut Rx,
             _out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
+        ) -> Option<BusReply<'b, K>> {
             None
         }
     }
 
     /// Heartbeats, the allocator's call of a node without an id, and replies to discovery's requests.
-    impl<Tx: DiscoveryTx, Rx: DiscoveryRx> DiscoveryMedium<Tx, Rx> for Discovering<'_, '_> {
+    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx> DiscoveryMedium<K, Tx, Rx>
+        for Discovering<'_, '_>
+    {
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
@@ -653,7 +684,7 @@ mod node {
             tx: &mut Tx,
             rx: &mut Rx,
             out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
+        ) -> Option<BusReply<'b, K>> {
             if let Some(event) = self.discovery.due(micros(now), shared()) {
                 self.keep(event);
             }
@@ -676,35 +707,35 @@ mod node {
     }
 
     /// What [Time] sends, on a medium that can tell when a frame started. Sealed.
-    pub trait TimeMedium<Tx: MessageTx>: Time {
+    pub trait TimeMedium<K, Tx>: Time {
         /// [BusMedium::poll_transmit].
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
             tx: &mut Tx,
             out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>>;
+        ) -> Option<BusReply<'b, K>>;
     }
 
-    impl<Tx: MessageTx> TimeMedium<Tx> for NoTime {
+    impl<K, Tx> TimeMedium<K, Tx> for NoTime {
         #[inline(always)]
         fn poll_transmit<'b>(
             &mut self,
             _now: Instant,
             _tx: &mut Tx,
             _out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
+        ) -> Option<BusReply<'b, K>> {
             None
         }
     }
 
-    impl<Tx: TimeTx, C: BusClock> TimeMedium<Tx> for Timing<'_, C> {
+    impl<K, Tx: TimeTx<K>, C: BusClock> TimeMedium<K, Tx> for Timing<'_, C> {
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
             tx: &mut Tx,
             out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
+        ) -> Option<BusReply<'b, K>> {
             while let Some(stamp) = tx.take_tx_stamp() {
                 self.time
                     .started(stamp.mark, micros(stamp.started), &self.clock);
@@ -828,16 +859,17 @@ mod node {
 
     /// The bus's time first, then what discovery has to say.
     impl<
-        Tx: MessageTx,
-        Rx: MessageRx,
+        K,
+        Tx,
+        Rx,
         F: Fn() -> SharedTime,
         const GROUPS: usize,
         const SYNCS: usize,
         const BYTES: usize,
         const AT: usize,
-        D: DiscoveryMedium<Tx, Rx>,
-        T: TimeMedium<Tx>,
-    > BusMedium<Tx, Rx> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, T>
+        D: DiscoveryMedium<K, Tx, Rx>,
+        T: TimeMedium<K, Tx>,
+    > BusMedium<K, Tx, Rx> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, T>
     {
         const SENDS: bool = D::SERVES || T::SERVES;
 
@@ -847,7 +879,7 @@ mod node {
             tx: &mut Tx,
             rx: &mut Rx,
             out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
+        ) -> Option<BusReply<'b, K>> {
             // a sync is 8 bytes: `out` serves discovery once none is due
             if T::SERVES
                 && let Some(sync) = self.time.poll_transmit(now, tx, &mut *out)

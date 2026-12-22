@@ -6,6 +6,9 @@
 //! to this node and to every node, drops repeats and tells the framer of a gap in a sender's counts, which drops
 //! that sender's split message; [CanSource::stats] says what it dropped.
 //!
+//! A [blocking::Server](crate::blocking::Server) takes the same two, over a [BlockingCanTx] and without a receive half:
+//! its frames are pushed in with [on_can_frame](crate::blocking::Server::on_can_frame).
+//!
 //! Both take the bus's form: `ww_link::CanFraming` (classic CAN, the default) or `ww_link::CanFdFraming` (CAN FD,
 //! frames up to 64 bytes with several messages each).
 
@@ -19,14 +22,19 @@ use ww_link::can::{
 };
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
-use wire_weaver::{NodeId, Peer};
+use wire_weaver::{NodeId, Peer, WireWeaverApiBackend};
 pub use ww_link::can::CanFilter;
 
 use crate::Priority;
+use crate::blocking;
+use crate::chorus::{BusMedium, BusRequests};
+#[cfg(feature = "chorus")]
+use crate::chorus::{DiscoveryRx, DiscoveryTx, TimeTx};
 #[cfg(feature = "chorus")]
 use crate::fmt::warn;
-use crate::link::SessionKey;
+use crate::link::{LinkEvent, SessionKey};
 use crate::time::Instant;
+use crate::timed::TimedRequests;
 use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
@@ -62,6 +70,25 @@ pub trait CanTx {
 
     /// The next marked frame that went out since the last call. The driver reads the controller's stamp in its
     /// interrupt, before the counter wraps ([instant_of]).
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        None
+    }
+}
+
+/// The transmit half of a CAN driver for a [blocking::Server](crate::blocking::Server): [CanTx] without `async`.
+pub trait BlockingCanTx {
+    type Error;
+
+    /// Queue a frame, as [CanTx::send] does: in order, blocking while the controller's queue is full, but never
+    /// without a limit.
+    fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Self::Error>;
+
+    /// See [CanTx::stamps_tx].
+    fn stamps_tx(&self) -> bool {
+        false
+    }
+
+    /// See [CanTx::take_tx_stamp].
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
         None
     }
@@ -136,7 +163,7 @@ pub struct CanSink<D, F = CanFraming> {
     mark: Option<u8>,
 }
 
-impl<D: CanTx, F: CanForm> CanSink<D, F> {
+impl<D, F: CanForm> CanSink<D, F> {
     /// Frames of node `own` through `driver`.
     pub const fn new(driver: D, own: CanNodeId) -> Self {
         CanSink {
@@ -171,6 +198,26 @@ impl<D: CanTx, F: CanForm> CanSink<D, F> {
     pub fn driver_mut(&mut self) -> &mut D {
         &mut self.driver
     }
+
+    /// What goes beside a packet without head bits: a Full one of channel 0 on classic CAN, the bits of its first
+    /// byte on CAN FD.
+    fn packet_meta() -> FrameMeta<OutOfBand<F>> {
+        let head = CanHeadBits {
+            kind: MessageKind::Full,
+            channel: 0,
+        };
+        FrameMeta {
+            out_of_band: F::out_of_band(head),
+            priority: Priority::NORMAL,
+        }
+    }
+
+    /// The identifier of the next frame, and its mark.
+    fn identify(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> (u32, Option<u8>) {
+        let head = F::id_head(frame, meta.out_of_band);
+        let id = self.transmitter.next_id(self.to, head, meta.priority);
+        (id.to_raw(), self.mark.take())
+    }
 }
 
 impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
@@ -187,20 +234,8 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
         self.mark = Some(mark);
     }
 
-    /// A frame without head bits, sent as a Full one of channel 0 on classic CAN, with the bits of its first byte
-    /// on CAN FD.
     fn write_packet(&mut self, packet: &[u8]) -> impl Future<Output = Result<(), D::Error>> {
-        let head = CanHeadBits {
-            kind: MessageKind::Full,
-            channel: 0,
-        };
-        self.write_frame(
-            packet,
-            FrameMeta {
-                out_of_band: F::out_of_band(head),
-                priority: Priority::NORMAL,
-            },
-        )
+        self.write_frame(packet, Self::packet_meta())
     }
 
     fn write_frame(
@@ -208,9 +243,33 @@ impl<D: CanTx, F: CanForm> PacketSink for CanSink<D, F> {
         frame: &[u8],
         meta: FrameMeta<OutOfBand<F>>,
     ) -> impl Future<Output = Result<(), D::Error>> {
-        let head = F::id_head(frame, meta.out_of_band);
-        let id = self.transmitter.next_id(self.to, head, meta.priority);
-        self.driver.send(id.to_raw(), frame, self.mark.take())
+        let (id, mark) = self.identify(frame, meta);
+        self.driver.send(id, frame, mark)
+    }
+}
+
+impl<D: BlockingCanTx, F: CanForm> blocking::PacketSink for CanSink<D, F> {
+    type Error = D::Error;
+    type Framing = F;
+    const USES_PRIORITY: bool = true;
+
+    fn mark(&mut self, mark: u8) {
+        self.mark = Some(mark);
+    }
+
+    fn write_packet(&mut self, packet: &[u8]) -> Result<(), D::Error> {
+        blocking::PacketSink::write_frame(self, packet, Self::packet_meta())
+    }
+
+    fn write_frame(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> Result<(), D::Error> {
+        let (id, mark) = self.identify(frame, meta);
+        self.driver.send(id, frame, mark)
+    }
+}
+
+impl<D: BlockingCanTx, F: CanForm> blocking::SwitchTo<SourceId> for CanSink<D, F> {
+    fn switch_to(&mut self, to: SourceId) {
+        self.to = to.get();
     }
 }
 
@@ -224,9 +283,7 @@ pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8, F = 
     addressed: Addressed,
 }
 
-impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
-    CanSource<D, SOURCES, LEVELS, F>
-{
+impl<D, const SOURCES: usize, const LEVELS: usize, F: CanForm> CanSource<D, SOURCES, LEVELS, F> {
     /// Frames to node `own` through `driver`.
     pub const fn new(driver: D, own: CanNodeId) -> Self {
         CanSource {
@@ -236,7 +293,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
         }
     }
 
-    /// Takes the frames to every group too, for a [Server](crate::Server) with a Chorus node.
+    /// Takes the frames to every group too, for a server with a Chorus node.
     #[must_use]
     pub fn with_groups(self) -> Self {
         CanSource {
@@ -273,6 +330,44 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
         &mut self.driver
     }
 
+    /// Counts frames the controller lost to a full receive FIFO ([CanRx::take_rx_overflows]), for a source whose
+    /// frames are pushed in.
+    pub fn count_rx_lost(&mut self, frames: u32) {
+        self.receiver.count_rx_lost(frames);
+    }
+
+    /// The frame when it is for this node: [accepted_for](Self::accepted_for) then says whom it went to.
+    pub(crate) fn accept(
+        &mut self,
+        frame: &CanRxFrame,
+    ) -> Option<ReceivedFrame<CanSender, OutOfBand<F>>> {
+        let delivery = self.receiver.receive(frame.id, frame.extended, frame.len)?;
+        self.addressed = Addressed {
+            to: match delivery.destination {
+                ALL => Destination::All,
+                group @ FIRST_GROUP.. => Destination::Group(group - FIRST_GROUP),
+                _ => Destination::Device,
+            },
+            priority: delivery.priority,
+            stamp: frame.stamp,
+        };
+        Some(ReceivedFrame {
+            len: frame.len,
+            key: delivery.sender,
+            out_of_band: F::out_of_band(delivery.head),
+            gap: delivery.gap,
+        })
+    }
+
+    /// Whom the frame [accept](Self::accept) took last went to.
+    pub(crate) fn accepted_for(&self) -> Addressed {
+        self.addressed
+    }
+}
+
+impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
+    CanSource<D, SOURCES, LEVELS, F>
+{
     async fn next(
         &mut self,
         buf: &mut [u8],
@@ -280,24 +375,41 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
         loop {
             let frame = self.driver.receive(buf).await?;
             self.receiver.count_rx_lost(self.driver.take_rx_overflows());
-            if let Some(delivery) = self.receiver.receive(frame.id, frame.extended, frame.len) {
-                self.addressed = Addressed {
-                    to: match delivery.destination {
-                        ALL => Destination::All,
-                        group @ FIRST_GROUP.. => Destination::Group(group - FIRST_GROUP),
-                        _ => Destination::Device,
-                    },
-                    priority: delivery.priority,
-                    stamp: frame.stamp,
-                };
-                return Ok(ReceivedFrame {
-                    len: frame.len,
-                    key: delivery.sender,
-                    out_of_band: F::out_of_band(delivery.head),
-                    gap: delivery.gap,
-                });
+            if let Some(received) = self.accept(&frame) {
+                return Ok(received);
             }
         }
+    }
+}
+
+/// The senders of a [blocking::Server](crate::blocking::Server) on CAN. Its frames are pushed in, so `D` is `()`.
+impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> blocking::Senders
+    for CanSource<(), SOURCES, LEVELS, F>
+{
+    type Key = CanSender;
+    type Host = SourceId;
+}
+
+impl<P, M, Q, H, const SOURCES: usize, const LEVELS: usize, F: CanForm, const N: usize>
+    blocking::Server<'_, P, M, Q, H, CanSource<(), SOURCES, LEVELS, F>, N>
+where
+    P: blocking::SwitchTo<SourceId> + blocking::PacketSink<Framing = F>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<SourceId> + BusMedium<SourceId, P, CanSource<(), SOURCES, LEVELS, F>>,
+{
+    /// Feed a frame the CAN controller received, `data` being its bytes: a frame for another node is dropped, the
+    /// messages it completes are processed right away. Returns a link state change, if any.
+    pub fn on_can_frame<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        frame: CanRxFrame,
+        data: &[u8],
+        backend: &mut B,
+    ) -> Option<LinkEvent> {
+        let received = self.source_mut().accept(&frame)?;
+        let addressed = self.source_mut().accepted_for();
+        self.on_received(now, data, received, addressed, backend)
     }
 }
 
@@ -335,13 +447,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
 /// Discovery (CBUS-2) sends heartbeats to every node and a node without an id to the allocator's address, from the
 /// node id it gave the node or a pseudo-id.
 #[cfg(feature = "chorus")]
-impl<
-    D: CanTx,
-    F: CanForm,
-    T: ww_tap::Tap,
-    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
-> crate::chorus::DiscoveryTx for crate::FramedTx<'_, CanSink<D, F>, T, W>
-{
+impl<D, F: CanForm> DiscoveryTx<SourceId> for CanSink<D, F> {
     fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
         use ww_chorus::discovery::Destination;
         match to {
@@ -365,20 +471,64 @@ impl<
             }
         };
         match source {
-            Some(source) => self.sink_mut().set_source(source),
+            Some(source) => self.transmitter.set_source(source),
             None => warn!("a node id CAN doesn't have, kept the old source"),
         }
     }
 }
 
-/// The bus's time (CBUS-5) goes to every node, from a node with an id whose driver stamps what it sends.
+/// As its [CanSink] does.
 #[cfg(feature = "chorus")]
 impl<
     D: CanTx,
     F: CanForm,
     T: ww_tap::Tap,
     W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
-> crate::chorus::TimeTx for crate::FramedTx<'_, CanSink<D, F>, T, W>
+> DiscoveryTx<SourceId> for crate::FramedTx<'_, CanSink<D, F>, T, W>
+{
+    fn key_of(to: ww_chorus::discovery::Destination) -> Option<SourceId> {
+        <CanSink<D, F> as DiscoveryTx<SourceId>>::key_of(to)
+    }
+
+    fn set_source(&mut self, source: ww_chorus::discovery::Source) {
+        // the sink's own `set_source` takes the medium's address
+        DiscoveryTx::<SourceId>::set_source(self.sink_mut(), source);
+    }
+}
+
+/// The bus's time (CBUS-5) goes out from a node with an id whose driver stamps what it sends.
+#[cfg(feature = "chorus")]
+fn time_source(source: SourceId, stamps: bool) -> Option<NodeId> {
+    match source {
+        SourceId::Node(node) if stamps => Some(NodeId(u16::from(node.get()))),
+        SourceId::Node(_) | SourceId::Anonymous(_) => None,
+    }
+}
+
+/// The bus's time (CBUS-5) goes to every node.
+#[cfg(feature = "chorus")]
+impl<D: BlockingCanTx, F: CanForm> TimeTx<SourceId> for CanSink<D, F> {
+    fn every_node() -> Option<SourceId> {
+        SourceId::new(ALL)
+    }
+
+    fn time_source(&mut self) -> Option<NodeId> {
+        time_source(self.source(), self.driver.stamps_tx())
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        self.driver.take_tx_stamp()
+    }
+}
+
+/// The bus's time (CBUS-5) goes to every node.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanTx,
+    F: CanForm,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> TimeTx<SourceId> for crate::FramedTx<'_, CanSink<D, F>, T, W>
 {
     fn every_node() -> Option<SourceId> {
         SourceId::new(ALL)
@@ -386,10 +536,7 @@ impl<
 
     fn time_source(&mut self) -> Option<NodeId> {
         let sink = self.sink_mut();
-        match sink.source() {
-            SourceId::Node(node) if sink.driver.stamps_tx() => Some(NodeId(u16::from(node.get()))),
-            SourceId::Node(_) | SourceId::Anonymous(_) => None,
-        }
+        time_source(sink.source(), sink.driver.stamps_tx())
     }
 
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
@@ -399,14 +546,8 @@ impl<
 
 /// Discovery (CBUS-2) moves the node to the id it gave it, or to none after a conflict.
 #[cfg(feature = "chorus")]
-impl<
-    D: CanRx,
-    const SOURCES: usize,
-    const LEVELS: usize,
-    F: CanForm,
-    T: ww_tap::Tap,
-    R: ww_framer::traits::FrameReader<UserKind = u8, Key = CanSender, OutOfBand = OutOfBand<F>>,
-> crate::chorus::DiscoveryRx for crate::FramedRx<'_, CanSource<D, SOURCES, LEVELS, F>, T, R>
+impl<D, const SOURCES: usize, const LEVELS: usize, F: CanForm> DiscoveryRx
+    for CanSource<D, SOURCES, LEVELS, F>
 {
     fn set_own(&mut self, node: Option<ww_chorus::ww_chorus_api::NodeId>) {
         let own = node
@@ -415,6 +556,22 @@ impl<
         if node.is_some() && own.is_none() {
             warn!("a node id CAN doesn't have, kept frames to every node only");
         }
-        self.source_mut().set_own(own);
+        self.receiver.set_own(own);
+    }
+}
+
+/// As its [CanSource] does.
+#[cfg(feature = "chorus")]
+impl<
+    D: CanRx,
+    const SOURCES: usize,
+    const LEVELS: usize,
+    F: CanForm,
+    T: ww_tap::Tap,
+    R: ww_framer::traits::FrameReader<UserKind = u8, Key = CanSender, OutOfBand = OutOfBand<F>>,
+> DiscoveryRx for crate::FramedRx<'_, CanSource<D, SOURCES, LEVELS, F>, T, R>
+{
+    fn set_own(&mut self, node: Option<ww_chorus::ww_chorus_api::NodeId>) {
+        DiscoveryRx::set_own(self.source_mut(), node);
     }
 }

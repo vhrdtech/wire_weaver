@@ -14,7 +14,9 @@ use wire_weaver::{
 
 #[cfg(feature = "chorus")]
 use crate::chorus::Chorus;
-use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, LaterReplies, NoChorus};
+use crate::chorus::{
+    BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus,
+};
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
@@ -342,8 +344,8 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q>
 #[cfg(feature = "chorus")]
 impl<
     'a,
-    Tx: crate::chorus::DiscoveryTx,
-    Rx: crate::chorus::DiscoveryRx,
+    Tx: MessageTx + crate::chorus::DiscoveryTx<Rx::Key>,
+    Rx: MessageRx + crate::chorus::DiscoveryRx,
     C: Clock,
     M: Copy,
     const N: usize,
@@ -400,7 +402,7 @@ impl<
 #[cfg(feature = "chorus")]
 impl<
     'a,
-    Tx: crate::chorus::TimeTx,
+    Tx: MessageTx + crate::chorus::TimeTx<Rx::Key>,
     Rx: MessageRx,
     C: Clock,
     M: Copy,
@@ -570,7 +572,7 @@ impl<
     M: Copy,
     const N: usize,
     Q: TimedRequests,
-    H: BusRequests<Rx::Key> + BusMedium<Tx, Rx>,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
 > Server<'a, Tx, Rx, C, M, N, Q, H>
 {
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
@@ -1090,32 +1092,6 @@ enum Step<'q, 's> {
     Run(Option<usize>, CallContext, &'q [u8]),
     /// Send the timed queue's answer to the session in the slot.
     Answer(usize, Priority, &'s [u8]),
-}
-
-/// A [BusReply] written at the start of a buffer, without borrowing it.
-struct InScratch<K> {
-    to: K,
-    priority: Priority,
-    len: usize,
-}
-
-impl<K> InScratch<K> {
-    fn new(reply: BusReply<'_, K>) -> Self {
-        InScratch {
-            to: reply.to,
-            priority: reply.priority,
-            len: reply.message.len(),
-        }
-    }
-
-    fn of(self, scratch: &[u8]) -> BusReply<'_, K> {
-        BusReply {
-            to: self.to,
-            priority: self.priority,
-            message: scratch.get(..self.len).unwrap_or_default(),
-            mark: None,
-        }
-    }
 }
 
 impl<'q> Step<'q, '_> {

@@ -94,7 +94,7 @@ mod ww_trait;
 ///   `ww_codegen!(crate :: Api, bundle = "no_docs")`, and with no server or client.
 /// * chorus = robot_bus_api::Robot - the bus API (`#[chorus_bus]`) this server is a node of (CBUS-3,
 ///   `docs/api/chorus.md`): generates `CHORUS`, the table `ww_chorus::Node` serves the bus's roles from, and a const
-///   per `group!` (`CHORUS_LEG`). Needs `server = true` and `no_alloc = true`.
+///   per `group!` (`CHORUS_LEG`). Needs `server = true`.
 /// * medium = "crate::Medium" - type (usually an enum) telling handlers which medium (USB, CAN, ...) a request came from,
 ///   `()` if absent. Every handler gets `cx: &mut wire_weaver::Context<'_, impl EventOut, Medium>` (`BlockingEventOut`
 ///   if `use_async = false`) as the first argument, with request seq, medium and a way to send stream updates.

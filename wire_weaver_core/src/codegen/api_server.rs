@@ -550,7 +550,7 @@ pub fn gen_server(
     let chorus_items = match config
         .chorus
         .as_ref()
-        .map(|bus| chorus_items(api_bundle, bus, &omissions, config.no_alloc))
+        .map(|bus| chorus_items(api_bundle, bus, &omissions))
     {
         Some(Ok(items)) => items,
         Some(Err(e)) => return quote! { compile_error!(#e); },

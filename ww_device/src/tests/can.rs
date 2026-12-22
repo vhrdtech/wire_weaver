@@ -16,7 +16,8 @@ use ww_link::can::{ALL, CLASSIC_FRAME_LEN, FD_FRAME_LEN};
 use ww_link::{CanFdFraming, CanFraming, CanId};
 
 use crate::Instant;
-use crate::can::{CanRx, CanRxFrame, CanSink, CanSource, CanTx, instant_of};
+use crate::blocking;
+use crate::can::{BlockingCanTx, CanRx, CanRxFrame, CanSink, CanSource, CanTx, instant_of};
 use crate::transport::{
     FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx, PacketSink, PacketSource, ReceivedFrame,
 };
@@ -185,6 +186,14 @@ impl CanTx for Driver {
     }
 }
 
+impl BlockingCanTx for Driver {
+    type Error = ();
+
+    fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), ()> {
+        block(CanTx::send(self, id, data, mark))
+    }
+}
+
 impl CanRx for Driver {
     type Error = ();
 
@@ -240,12 +249,40 @@ fn send_from(wire: &Wire, from: u8, messages: &[(Priority, usize)]) {
     block(tx.flush()).unwrap();
 }
 
+fn node_5_sink(wire: &Wire) -> CanSink<Driver, CanFraming> {
+    let driver = Driver {
+        wire: wire.clone(),
+        ..Driver::default()
+    };
+    CanSink::new(driver, node(5))
+}
+
 fn node_5(wire: &Wire) -> (Driver, CanSource<Driver, 64, 3>) {
     let driver = Driver {
         wire: wire.clone(),
         ..Driver::default()
     };
     (driver.clone(), CanSource::new(driver, node(5)))
+}
+
+#[test]
+fn a_blocking_sink_writes_the_same_identifiers() {
+    let frames = [
+        (meta(MessageKind::Start, 0, Priority::URGENT), [1, 2, 3]),
+        (meta(MessageKind::End, 0, Priority::URGENT), [4, 5, 6]),
+        (meta(MessageKind::Full, 1, Priority::NORMAL), [7, 8, 9]),
+    ];
+    let (wire, wire_blocking) = (Wire::default(), Wire::default());
+    let mut sink = node_5_sink(&wire);
+    sink.switch_to(sender(0x30));
+    let mut sink_blocking = node_5_sink(&wire_blocking);
+    blocking::SwitchTo::switch_to(&mut sink_blocking, sender(0x30));
+    for (meta, data) in &frames {
+        block(sink.write_frame(data, *meta)).unwrap();
+        blocking::PacketSink::write_frame(&mut sink_blocking, data, *meta).unwrap();
+    }
+    assert_eq!(wire.borrow().len(), frames.len());
+    assert_eq!(*wire.borrow(), *wire_blocking.borrow());
 }
 
 #[test]

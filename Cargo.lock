@@ -802,6 +802,8 @@ dependencies = [
  "ww_crc",
  "ww_device",
  "ww_framer",
+ "ww_hub",
+ "ww_hub_api",
  "ww_link",
  "ww_si",
  "ww_tap",
@@ -4659,7 +4661,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
 dependencies = [
  "defmt 1.1.1",
  "either",
@@ -4684,7 +4686,7 @@ dependencies = [
 [[package]]
 name = "shrink_wrap_derive"
 version = "0.2.0"
-source = "git+https://github.com/romixlab/shrink_wrap#109d1c2778557a906cf5b355a2da7bc501ed02ee"
+source = "git+https://github.com/romixlab/shrink_wrap#b51cc44dad90d8ab83f3ff67ef94729f14af8791"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -6603,6 +6605,7 @@ dependencies = [
  "wire_weaver_client",
  "wire_weaver_server",
  "ww_byte_stream",
+ "ww_chorus",
  "ww_client_server",
  "ww_device",
  "ww_error",
@@ -6618,6 +6621,7 @@ name = "ww_hub_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+ "ww_chorus_api",
  "ww_si",
  "ww_timebase",
 ]

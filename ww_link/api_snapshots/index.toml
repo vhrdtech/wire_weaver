@@ -8,6 +8,7 @@ index_format = 1
 "superseded/ww_link_0_5_0-type-DeviceInfo-8d4a678b2ccd692f.ww" = "8d4a678b2ccd692f69dd6a260bd6998dab0c73a3befa52b94a270c8aee8c2d31"
 "superseded/ww_link_0_5_0-type-DeviceInfo-908f47a194c538b9.ww" = "908f47a194c538b92e8b2e90bc1dc8d726d28b307e285da8405d8685dccc8135"
 "superseded/ww_link_0_5_0-type-LinkCrc32-eec1d5be0f644a8e.ww" = "eec1d5be0f644a8ea0c1270f6a0bfe529f9916d03e0a7511755089fa38aa5c1b"
+"superseded/ww_link_0_5_0-type-LinkSetup-39f349edf3eed1d0.leftout" = "64e8076f7d0b501a9ce005afffc8ce6c077614bb4bff8110cabcaf094cf5cda8"
 "superseded/ww_link_0_5_0-type-LinkSetup-39f349edf3eed1d0.ww" = "39f349edf3eed1d0c1a8b238aff5e299e9c63607cca0c9e147629c61b35af5fd"
 "ww_link_0_10_0.ron" = "14cee9ce0972c2cd8e4f86925482c88875afa9890c9386bfa69e662c89e61021"
 "ww_link_0_10_1.ron" = "acb9de8e64706b8a97573dbf2fe7dfd9918eb2fe71781266f8e4e8cb81649807"

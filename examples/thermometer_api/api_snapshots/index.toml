@@ -4,12 +4,20 @@
 index_format = 1
 
 [files]
+"superseded/thermometer_api_1_0_0-trait-Channel-99c42761dfb1c1d3.leftout" = "3f3abf2999c4a6fdb4b1723915050eb43e471c5fb7369ffffcfe60f5cdc93e13"
 "superseded/thermometer_api_1_0_0-trait-Channel-99c42761dfb1c1d3.ww" = "99c42761dfb1c1d3c999dbf8960ee1eb504505b6a4b728584c383a9238d96002"
+"superseded/thermometer_api_1_0_0-trait-Channel-ed34a718a4cc4128.leftout" = "ddc8a315b62f2f6ed44dd7519dcf80e26bc8a5268ea2c04be8f802cb53e99080"
 "superseded/thermometer_api_1_0_0-trait-Channel-ed34a718a4cc4128.ww" = "ed34a718a4cc4128a75554dd07826e1fd9559c2fec909b712d6bbd05f13a3914"
+"superseded/thermometer_api_1_0_0-trait-Thermo-1d500b5452cfb3b0.leftout" = "095aec1c409370452473da48290edbb02f25ec3d300407105f9393cf423a4602"
 "superseded/thermometer_api_1_0_0-trait-Thermo-1d500b5452cfb3b0.ww" = "1d500b5452cfb3b092545f617d130340d716d7afe8e3418a96e6abbece30e6e3"
+"superseded/thermometer_api_1_0_0-trait-Thermo-5eedacf795a80854.leftout" = "786ef0b0c3a2ffc28d21a0441555a202f612f6b5859f53419977fe6c2b0bba4e"
 "superseded/thermometer_api_1_0_0-trait-Thermo-5eedacf795a80854.ww" = "5eedacf795a8085483079c1a7c77abcde6cbfc82486d2d72d9bde5d89e077b3b"
+"superseded/thermometer_api_1_0_0-type-Command-0a5e06e4e06f48d8.leftout" = "421c1c73e01bab9adfe9fb58e322d01dceb0b512699ec09c0fada9ddb06659ef"
 "superseded/thermometer_api_1_0_0-type-Command-0a5e06e4e06f48d8.ww" = "0a5e06e4e06f48d8f667f53deb1c1b442d704afe1e3fac2d5dd09c1675318160"
+"superseded/thermometer_api_1_0_0-type-Command-8126a743c50b6446.leftout" = "fe873e0b3df0db6c010d88aff2d32bdee010ccf99efc570f7b26ff8584aa0f37"
 "superseded/thermometer_api_1_0_0-type-Command-8126a743c50b6446.ww" = "8126a743c50b6446ba764ca04839dbe76f6b0f6f2c0d7d19c7dd0166dd47eb68"
+"superseded/thermometer_api_1_0_0-type-Sample-6214a63885019f48.leftout" = "520729ac98964e48e2727ab14c4db821ffe676c774a9506857d2ec635b676824"
 "superseded/thermometer_api_1_0_0-type-Sample-6214a63885019f48.ww" = "6214a63885019f48313a6c692c7384592172b778a6e8881651d7b7354df2f503"
+"superseded/thermometer_api_1_0_0-type-Sample-72cbf8f2508fa4b6.leftout" = "cf9bf2ce3e1b102207bfc121b52975d4e387265487a9036e9aeb7faa65fa4113"
 "superseded/thermometer_api_1_0_0-type-Sample-72cbf8f2508fa4b6.ww" = "72cbf8f2508fa4b6ed9dd0cedb055573e49a2515234105d7c2e807412c56ccd2"
 "thermometer_api_1_0_0.ron" = "7aeca9a1f21dc368d582524ea9f9913dc8fd539066c539488e6c06e7e863fb74"

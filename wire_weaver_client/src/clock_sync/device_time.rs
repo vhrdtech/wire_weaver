@@ -90,7 +90,7 @@ impl DeviceTime {
     /// The steer point for `fit` at device time `local` (ns): `local` rounded down to the device's prefix, and the
     /// shared time of exactly that value. The fit is over the host's monotonic clock, `utc_offset` (ns, from
     /// [HostClock::utc_offset](super::HostClock::utc_offset)) turns it into UTC; `error` is the host's estimate
-    /// of its error ([Fit::error_us]).
+    /// of its error ([Fit::error]).
     pub fn steer_point(
         &self,
         fit: &Fit,
@@ -106,7 +106,7 @@ impl DeviceTime {
             local: self.units_to_device(units)?,
             shared: ww_timebase::UnixMicros::from_raw(shared_us),
             rate: ww_timebase::Ppb::new(fit.rate_ppb),
-            error: ww_timebase::Micros::new(fit.error_us()),
+            error: fit.error(),
             steerer: None,
         })
     }

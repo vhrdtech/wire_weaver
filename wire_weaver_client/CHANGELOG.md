@@ -2,7 +2,8 @@
 
 ### Breaking
 
-- `clock_sync` fits with `ww_clock_fit`: `Fit::rate_ppb` and `CachedRate::rate_ppb` are `i32` fields, `slope` is gone, `EstimatorConfig` has `keep_percent` (CBUS-5).
+- `clock_sync` fits with `ww_clock_fit`: `rate_ppb` is an `i32` field and `slope` is gone (CBUS-5).
+- `Fit::error()` returns `Micros<u32>` and `Fit::rate_bound_ppb` takes `Nanos<u64>`; `EstimatorConfig` has `keep_percent` (CBUS-5).
 - `im_promise` comes from its default branch: a crate naming it drops `branch = "next"` (CLT-101).
 - `BusDiscovery::set_node_id` fixes the id; `Heard` gains `silent`, `DiscoveryEvent` gains `Silent` (CBUS-17).
 - `BusDiscovery::switch_bit_rate` has no `wait`, and returns a `SwitchOutcome` (CBUS-16).

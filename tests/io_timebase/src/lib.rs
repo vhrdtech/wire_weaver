@@ -883,7 +883,7 @@ mod tests {
         // the mock runs 1 % fast in real time: the fit has it within its own bound, which holds however loaded the
         // PC is (round trips of milliseconds only widen it); how close the fit gets is the estimator's tests' job
         let fit = status.fit.unwrap();
-        let bound = fit.rate_bound_ppb(1_000).unwrap();
+        let bound = fit.rate_bound_ppb(ww_si::Nanos::new(1_000)).unwrap();
         assert!(
             (fit.rate_ppb + 9_900_990).unsigned_abs() <= bound,
             "{} ppb, bound {bound} ppb",

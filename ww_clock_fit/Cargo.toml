@@ -9,5 +9,9 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[dependencies]
+# the error of a fit and the step of a clock
+ww_si = { workspace = true, features = ["time"] }
+
 [lints]
 workspace = true

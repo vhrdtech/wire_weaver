@@ -1130,6 +1130,9 @@ dependencies = [
 [[package]]
 name = "ww_clock_fit"
 version = "0.1.0"
+dependencies = [
+ "ww_si",
+]
 
 [[package]]
 name = "ww_crc"

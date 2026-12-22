@@ -32,6 +32,8 @@
 
 use core::time::Duration;
 
+use ww_si::{Micros, Nanos};
+
 /// Parts per billion in one.
 const PPB: i64 = 1_000_000_000;
 
@@ -170,7 +172,7 @@ impl<const N: usize> Estimator<N> {
         if restarted {
             self.clear();
         }
-        let window = nanos(self.config.window);
+        let window = nanos(self.config.window).get();
         let most = self.config.max_samples.clamp(2, N);
         while let Some(oldest) = self.oldest() {
             let too_old = sample.received.saturating_sub(oldest.received) > window;
@@ -256,11 +258,13 @@ impl<const N: usize> Estimator<N> {
         let newest = best.clone().last()?;
         let covered = span(best.clone());
         if let Some(rate) = self.prior
-            && covered < nanos(self.config.prior_span)
+            && covered < nanos(self.config.prior_span).get()
         {
             return Some(line(best, newest, Some(rate), covered));
         }
-        if keep < self.config.min_samples.max(2) || covered < nanos(self.config.min_span).max(1) {
+        if keep < self.config.min_samples.max(2)
+            || covered < nanos(self.config.min_span).get().max(1)
+        {
             return None;
         }
         Some(line(best, newest, None, covered))
@@ -268,10 +272,9 @@ impl<const N: usize> Estimator<N> {
 }
 
 /// A duration in nanoseconds, without `as_nanos`'s 128 bits.
-const fn nanos(d: Duration) -> u64 {
-    d.as_secs()
-        .saturating_mul(1_000_000_000)
-        .saturating_add(d.subsec_nanos() as u64)
+const fn nanos(d: Duration) -> Nanos<u64> {
+    let secs = d.as_secs().saturating_mul(1_000_000_000);
+    Nanos::new(secs.saturating_add(d.subsec_nanos() as u64))
 }
 
 /// Device time between the first and the last of `samples`: `add` keeps them in device order.
@@ -407,24 +410,24 @@ impl Fit {
         self.local as i64 + passed + passed / PPB * inverse + passed % PPB * inverse / PPB
     }
 
-    /// The fit's own error estimate in µs, as `SteerPoint::error` has it: half the shortest round trip (where in
+    /// The fit's own error estimate, as `SteerPoint::error` has it: half the shortest round trip (where in
     /// it the device read its clock is unknown) plus twice the scatter of the samples, rounded up.
-    pub fn error_us(&self) -> u32 {
+    pub fn error(&self) -> Micros<u32> {
         let ns = (self.min_rtt / 2).saturating_add(self.residual_rms.saturating_mul(2));
-        u32::try_from(ns.div_ceil(1000)).unwrap_or(u32::MAX)
+        Micros::new(u32::try_from(ns.div_ceil(1000)).unwrap_or(u32::MAX))
     }
 
     /// How far [Fit::rate_ppb] can be from the device's true rate at most, in ppb, for a clock that ticks in
-    /// `resolution_ns`; `None` for a [prior](Fit::prior) rate, which the samples didn't measure.
+    /// steps of `resolution`; `None` for a [prior](Fit::prior) rate, which the samples didn't measure.
     ///
     /// A bound, not an estimate: the device read its clock somewhere within each round trip, so every sample's
     /// shared time is within half its round trip of the true one (and its device time within a tick), whatever the
     /// load. Round trips of milliseconds over a short span give a wide bound; the typical error is far smaller.
-    pub fn rate_bound_ppb(&self, resolution_ns: u64) -> Option<u32> {
+    pub fn rate_bound_ppb(&self, resolution: Nanos<u64>) -> Option<u32> {
         if self.prior {
             return None;
         }
-        let tick = resolution_ns as i64;
+        let tick = resolution.get() as i64;
         let tick = (tick + mul_ppb(tick, self.rate_ppb)).unsigned_abs() + 1;
         let error_ns = (self.max_rtt / 2).saturating_add(tick);
         // one more of each: both are rounded down
@@ -610,7 +613,7 @@ mod tests {
             let (e, _) = run(clock, 2_000_000_000, 50_000_000, 10_000_000, seed);
             let fit = e.fit().unwrap();
             let want = (1.0 / clock.rate - 1.0) * 1e9;
-            let bound = fit.rate_bound_ppb(1).unwrap();
+            let bound = fit.rate_bound_ppb(Nanos::new(1)).unwrap();
             assert!(
                 (fit.rate_ppb as f64 - want).abs() <= bound as f64 + 1.0,
                 "seed {seed}: {} vs {want}, bound {bound}",
@@ -713,7 +716,7 @@ mod tests {
             }
             let back = fit.local_at((UTC + t) as i64) - device(t) as i64;
             assert!(back.abs() < 1_000, "{ppm} ppm: {back} ns");
-            assert!(fit.error_us() <= 2, "{}", fit.error_us());
+            assert!(fit.error().get() <= 2, "{}", fit.error().get());
         }
     }
 

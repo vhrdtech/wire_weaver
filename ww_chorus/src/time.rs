@@ -390,7 +390,7 @@ fn steer(fit: &Fit, local: u64) -> Steer {
         shared: UnixMicros::from_raw((shared + 500) / 1000),
         rate: Ppb::new(fit.rate_ppb),
         // the stamps' own step, at both ends
-        error: Micros::new(fit.error_us().saturating_add(1)),
+        error: Micros::new(fit.error().get().saturating_add(1)),
     }
 }
 

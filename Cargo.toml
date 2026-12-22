@@ -25,6 +25,7 @@ members = [
     "ww_chorus",
     "ww_chorus_api",
     "ww_client_server",
+    "ww_clock_fit",
     "ww_clock_sync",
     "ww_connect_cli",
     "ww_device",
@@ -235,6 +236,7 @@ ww_stream = { version = "0.16.0", path = "./ww_stream", default-features = false
 ww_chorus = { version = "0.1.0", path = "./ww_chorus", default-features = false }
 ww_chorus_api = { version = "0.1.0", path = "./ww_chorus_api", default-features = false }
 ww_client_server = { version = "0.2.0", path = "./ww_client_server", default-features = false }
+ww_clock_fit = { version = "0.1.0", path = "./ww_clock_fit" }
 ww_hub_api = { version = "0.1.0", path = "./ww_hub_api", default-features = false }
 ww_json = { version = "0.1.0", path = "./ww_json" }
 ww_lz4 = { version = "0.1.0", path = "./ww_lz4" }

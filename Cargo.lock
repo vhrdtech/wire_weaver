@@ -6176,6 +6176,7 @@ dependencies = [
  "ww_can_sim",
  "ww_chorus",
  "ww_client_server",
+ "ww_clock_fit",
  "ww_date_time",
  "ww_device",
  "ww_dns_sd",
@@ -6404,6 +6405,10 @@ dependencies = [
  "ww_global",
  "ww_si",
 ]
+
+[[package]]
+name = "ww_clock_fit"
+version = "0.1.0"
 
 [[package]]
 name = "ww_clock_sync"

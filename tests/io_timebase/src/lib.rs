@@ -832,7 +832,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ww_io_timebase_{}", std::process::id()));
         let cache = RateCache::in_dir(&dir, "mock-0001");
         // the mock runs 1 % fast
-        cache.store(1.0 / 1.01).unwrap();
+        cache.store(-9_900_990).unwrap();
         let options = ww_clock_sync::Options {
             rate_cache: Some(cache.clone()),
             ..fast_options()
@@ -881,9 +881,9 @@ mod tests {
         let fit = status.fit.unwrap();
         let bound = fit.rate_bound_ppb(1_000).unwrap();
         assert!(
-            (fit.rate_ppb() + 9_900_990).unsigned_abs() <= bound,
+            (fit.rate_ppb + 9_900_990).unsigned_abs() <= bound,
             "{} ppb, bound {bound} ppb",
-            fit.rate_ppb()
+            fit.rate_ppb
         );
         assert_eq!(status.source, Some(SyncSource::Host));
         let device_status = status.device.unwrap();

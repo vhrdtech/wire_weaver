@@ -96,7 +96,7 @@ impl From<&Status> for View {
             fitted: s.fit.is_some(),
             source: s.source,
             answered: s.answered,
-            rate_ppb: s.fit.map(|f| f.rate_ppb()),
+            rate_ppb: s.fit.map(|f| f.rate_ppb),
             min_rtt: s.fit.map(|f| f.min_rtt),
             residual: s.residual,
             check_rtt: s.check_rtt,

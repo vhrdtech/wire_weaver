@@ -58,7 +58,7 @@ byte_stream = [
 # device served by another process (or the ww hub): Unix socket, named pipe on Windows
 local_socket = ["byte_stream", "ww_local_socket/socket", "dep:ww_device"]
 # keeps a device's clock on the PC's UTC (ww_timebase::Clock, CLT-46): every direct connection steers by itself
-clock_sync = ["dep:ww_timebase", "dep:ww_date_time", "ww_si/time"]
+clock_sync = ["dep:ww_clock_fit", "dep:ww_timebase", "dep:ww_date_time", "ww_si/time"]
 # connect() through the ww hub when it holds the device or it pays off (CLT-39), starts the hub if needed; on by
 # default, since a program without it can't reach a device that another program's hub holds
 hub = ["local_socket", "dep:ww_hub_api"]
@@ -114,6 +114,7 @@ ww_si = { workspace = true, features = ["std", "customary"] }
 ww_snapshots.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 ww_tap = { workspace = true, features = ["std"] }
+ww_clock_fit = { workspace = true, optional = true }
 ww_timebase = { workspace = true, features = ["std"], optional = true }
 ww_usb_id = { workspace = true, features = ["std"] }
 ww_version = { workspace = true, features = ["std"] }

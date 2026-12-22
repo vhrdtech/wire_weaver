@@ -22,10 +22,8 @@ ww_global.workspace = true
 ww_link = { workspace = true, features = ["std"] }
 ww_quantity.workspace = true
 ww_self = { workspace = true, features = ["std"] }
-ww_version = { workspace = true, features = ["std"] }
-
-[dev-dependencies]
 ww_si.workspace = true
+ww_version = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

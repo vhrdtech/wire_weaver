@@ -345,6 +345,31 @@ fn data_accumulation_ping_and_peer_timeout() {
     assert_eq!(link.check_send(1), Err(SendError::NotConnected));
 }
 
+/// A flush with nothing to send leaves the ping timer alone: a node flushes before each message for the bus, and its
+/// host would wait up to twice as long for the next ping.
+#[test]
+fn an_empty_flush_does_not_delay_the_ping() {
+    let t0 = Instant::from_millis(100);
+    let mut link = DeviceLink::new(config(), 512);
+    connect(&mut link, t0);
+    assert_eq!(link.poll_timeout(), Some(t0 + PING));
+    link.on_flushed(t0 + PING / 2);
+    assert_eq!(link.poll_timeout(), Some(t0 + PING));
+
+    // one that sends something restarts it
+    let t1 = t0 + PING / 2;
+    link.on_data_written(t1);
+    link.on_flushed(t1);
+    assert_eq!(link.poll_timeout(), Some(t1 + PING));
+
+    // a ping that waits is no flush: it goes out, and its own flush restarts the timer
+    let t2 = t1 + PING;
+    link.handle_timeout(t2);
+    link.on_flushed(t2);
+    assert_eq!(kinds(&drain(&mut link, t2)), [Some(Kind::Ping), None]);
+    assert_eq!(link.poll_timeout(), Some(t2 + PING));
+}
+
 /// Link setup decides on the wire line (EVO-25): a host of this API on the same line connects whatever its crate
 /// version and wire revision, a host on another line, of another API or without a wire version is refused, and a
 /// dynamic host always connects.

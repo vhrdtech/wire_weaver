@@ -591,6 +591,10 @@ impl<K> Session<K> {
     }
 
     fn on_flushed(&mut self, config: &LinkConfig<'_>, now: Instant) {
+        if !self.pending.flush && self.unflushed_since.is_none() {
+            // nothing went to this host: its next ping stays due when it was
+            return;
+        }
         self.pending.flush = false;
         self.unflushed_since = None;
         if self.phase == Phase::Up {
@@ -1003,7 +1007,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// The framer was flushed for the session in `slot` outside of [Self::poll_transmit], e.g., right after a
     /// deferred reply (SRV-42) or before it was switched to another session: ends the accumulation window and
-    /// restarts the ping timer, as a [Transmit::Flush] does.
+    /// restarts the ping timer, as a [Transmit::Flush] does. No-op if nothing was waiting to be flushed.
     pub fn on_flushed(&mut self, slot: usize, now: Instant) {
         self.sessions[Self::idx(slot)].on_flushed(&self.config, now);
     }
@@ -1193,7 +1197,8 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     }
 
     /// The framer was flushed outside of [Self::poll_transmit], e.g., right after a deferred reply (SRV-42): ends
-    /// the accumulation window and restarts the ping timer, as a [Transmit::Flush] does.
+    /// the accumulation window and restarts the ping timer, as a [Transmit::Flush] does. No-op if nothing was waiting
+    /// to be flushed.
     pub fn on_flushed(&mut self, now: Instant) {
         self.0.on_flushed(0, now)
     }

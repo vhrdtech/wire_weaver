@@ -48,9 +48,9 @@ Use it to find a board that restarts at random. Such a board looks healthy in `w
 
 ## `ww bus call` { #ww-bus-call }
 
-`ww bus call <target> <what>` sends one request to many nodes and prints what each of them answered. The target is `all`,
-a group such as `leg[1]`, or a node id. The request starts with the role in the bus API, and `--api` names the crate that
-defines that bus API, by default the current folder:
+`ww bus call <target> <what>` sends one request to many nodes and prints what each of them answered. The target is
+`all`, a group such as `leg[1]`, or a node id. The request starts with the role in the bus API, and `--api` names the
+crate that defines that bus API, by default the current folder:
 
 ```sh
 ww bus call --can can0 all joint.angle
@@ -76,8 +76,8 @@ script can rely on it.
 
 A write of a [staged](../../advanced/staged.md) item does not take effect at once. Each node keeps the value until the
 next sync of its sync point, and the command names that sync point. The command itself cannot send a sync, a value for
-each member of a group, or a request at a shared time. The [generated client](../../api/chorus.md#asking-many-nodes-from-a-host)
-does all three.
+each member of a group, or a request at a shared time. The [generated
+client](../../api/chorus.md#asking-many-nodes-from-a-host) does all three.
 
 ```text title="ww bus call --help"
 --8<-- "docs/generated/cli/bus_call.txt"
@@ -85,8 +85,8 @@ does all three.
 
 ## `ww bus assign` { #ww-bus-assign }
 
-`ww bus assign <unique id> <node>` gives a board a node id. The board keeps the id after a restart, and the allocator does
-not move it.
+`ww bus assign <unique id> <node>` gives a board a node id. The board keeps the id after a restart, and the allocator
+does not move it.
 
 ```sh
 ww bus assign --can can0 1e0038 5

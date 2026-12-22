@@ -227,9 +227,9 @@ each `group!`, and a method for each sync point. `client = "bus_client"` generat
 ```
 
 `RobotBus::new(discovery, RobotBus::config())` makes the client. The first argument is the
-[`BusDiscovery`](../transport/can.md#discovery-host-side) of the bus, which knows the nodes that are there. A program that has
-just started calls `client().wait_nodes(count, wait)` first, because the client cannot miss a node that it has never
-heard.
+[`BusDiscovery`](../transport/can.md#discovery-host-side) of the bus, which knows the nodes that are there. A program
+that has just started calls `client().wait_nodes(count, wait)` first, because the client cannot miss a node that it has
+never heard.
 
 You choose who is asked, then what: `all()` is every node with the role, `node(id)` is one node, and `group(..)` is the
 members of one group. This function gives a torque to each joint of one leg, in one message, and applies them together:

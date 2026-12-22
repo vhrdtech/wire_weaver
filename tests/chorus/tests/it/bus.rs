@@ -20,7 +20,9 @@ use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{
     BitRate, Bus, BusConfig, Driver, Filter, Frame, Id, Node as SimNode, NodeConfig, SendError,
 };
-use ww_chorus::discovery::{Event, NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
+use ww_chorus::discovery::{
+    Event, IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery,
+};
 use ww_chorus::ww_chorus_api::{BusBitRates, UniqueId};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Node, Table};
 use ww_client_server::held::SharedTime;
@@ -354,6 +356,21 @@ impl Host {
         self.send(to, message).await;
         self.answers().await
     }
+
+    /// [Self::ask] without what isn't a reply: the heartbeats and discovery's calls since the last one.
+    async fn ask_replies(
+        &mut self,
+        to: u8,
+        message: ChorusMessage<'_>,
+    ) -> Vec<(u8, ChorusMessageOwned)> {
+        let mut answers = self.ask(to, message).await;
+        let is_reply = |message: &ChorusMessageOwned| {
+            use ChorusMessageOwned::{Refused, Value};
+            matches!(message, Value { .. } | Refused { .. })
+        };
+        answers.retain(|(_, message)| is_reply(message));
+        answers
+    }
 }
 
 fn assert_silent(answers: &[(u8, ChorusMessageOwned)]) {
@@ -616,9 +633,15 @@ async fn a_session_and_the_bus_reach_the_same_board() {
 /// The node info of the boards that take part in discovery.
 const DISCOVERY_API_HASH: [u8; 4] = [0xcd, 0xab, 0x12, 0x34];
 
-/// Serves a joint board that takes part in discovery and has no node id yet, for hosts that speak Chorus only.
+/// Serves a joint board that takes part in discovery, with the node id it kept, if any, for hosts that speak Chorus
+/// only.
 /// What discovery told it to do goes to `events`.
-async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec<Event>>>) {
+async fn serve_discovering(
+    bus: Bus,
+    unique_id: UniqueId,
+    kept: Option<KeptId>,
+    events: Rc<RefCell<Vec<Event>>>,
+) {
     let sim = bus.attach(NodeConfig {
         rx_fifo_len: 32,
         ..NodeConfig::default()
@@ -645,10 +668,11 @@ async fn serve_discovering(bus: Bus, unique_id: UniqueId, events: Rc<RefCell<Vec
         firmware: Version::new(1, 2, 3),
         groups: &[],
         max_node_id: ww_chorus::ww_chorus_api::NodeId(UNib32(63)),
+        id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),
         can_run_at: |_| true,
     };
-    let mut discovery = NodeDiscovery::new(about, None, None, seed);
+    let mut discovery = NodeDiscovery::new(about, kept, None, seed);
     // --8<-- [start:discovery]
     let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
     let sink =
@@ -706,8 +730,12 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
             let events: Vec<Rc<RefCell<Vec<Event>>>> = (1..=2)
                 .map(|byte| {
                     let events = Rc::default();
-                    let board =
-                        serve_discovering(bus.clone(), discovery_uid(byte), Rc::clone(&events));
+                    let board = serve_discovering(
+                        bus.clone(),
+                        discovery_uid(byte),
+                        None,
+                        Rc::clone(&events),
+                    );
                     tokio::task::spawn_local(board);
                     events
                 })
@@ -718,7 +746,7 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
             let ids: Vec<u8> = events
                 .iter()
                 .map(|events| match events.borrow()[..] {
-                    [Event::NodeId(Some(node))] => u8::try_from(node.0.0).unwrap(),
+                    [Event::NodeId(Some(kept))] => u8::try_from(kept.node.0.0).unwrap(),
                     ref other => panic!("not one new id: {other:?}"),
                 })
                 .collect();
@@ -752,6 +780,58 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                     events.borrow()[1..],
                     [Event::TryBitRate(rates), Event::SetBitRate(rates)]
                 );
+            }
+        })
+        .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_board_serves_from_its_fixed_id_once_nobody_else_uses_it() {
+    LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let interface = bus.attach(NodeConfig {
+                rx_fifo_len: 32,
+                ..NodeConfig::default()
+            });
+            let interface = HostInterface(interface, Switches::default());
+            let can = CanBus::attach("chorus fixed ids", interface, CanBusConfig::new()).unwrap();
+            let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().allocator(true));
+            let node = |id| ww_chorus::ww_chorus_api::NodeId(UNib32(id));
+            let plug = |byte| {
+                let events: Rc<RefCell<Vec<Event>>> = Rc::default();
+                let kept = Some(KeptId::set(node(5)));
+                let uid = discovery_uid(byte);
+                let board = serve_discovering(bus.clone(), uid, kept, Rc::clone(&events));
+                tokio::task::spawn_local(board);
+                events
+            };
+            let mut host = Host::new(&bus, HOST);
+            let holder = plug(1);
+            bus.sleep(Duration::from_secs(1)).await;
+            assert_silent(&host.ask_replies(5, read(5, item(JOINT, 1))).await);
+            bus.sleep(Duration::from_secs(2)).await;
+            let answers = host.ask_replies(5, read(6, item(JOINT, 1))).await;
+            assert_eq!(values(answers, 6), [(5, angle_bytes(0))]);
+
+            let newcomer = plug(2);
+            bus.sleep(Duration::from_secs(4)).await;
+            assert_eq!(newcomer.borrow()[..], [Event::IdConflict(node(5))]);
+            assert_eq!(discovery.silent().len(), 1);
+            let answers = host.ask_replies(5, read(7, item(JOINT, 1))).await;
+            assert_eq!(values(answers, 7), [(5, angle_bytes(0))], "one answer");
+
+            discovery
+                .set_node_id(discovery_uid(2), node(6))
+                .await
+                .unwrap();
+            bus.sleep(Duration::from_secs(3)).await;
+            let set = Event::NodeId(Some(KeptId::set(node(6))));
+            assert_eq!(newcomer.borrow()[1..], [set]);
+            assert!(holder.borrow().is_empty());
+            for id in [5, 6] {
+                let answers = host.ask_replies(id, read(8, item(JOINT, 1))).await;
+                assert_eq!(values(answers, 8), [(id, angle_bytes(0))]);
             }
         })
         .await;

@@ -1732,6 +1732,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `BitRateSwitch` is the host's side without I/O, `SwitchOutcome` names a node that may be behind. The losses covered
   are in [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), tests
   `ww_chorus/tests/it/bit_rate.rs`.
+- ✅ **CBUS-17 Fixed node ids** — An id a person set (`set_node_id`, a stored or a built-in one) is fixed, one the
+  allocator gave may move (`IdOrigin`), and `IdPolicy` overrides either. A node listens before it uses a fixed id, and
+  when another board has it, it is silent but for `Allocator::id_conflict`; `NodeDiscovery::conflict` is for its fault
+  lamp. A movable id gives way to a fixed one. The host's `Roster` tells of a `SilentBoard`, and a person gives one of
+  the two another id by its unique id. [Two boards on one node id](docs/transport/can.md#two-boards-on-one-node-id),
+  tests `ww_chorus/tests/it/discovery_host.rs`.
 - 📋 **CBUS-4 Host bus client and collector** — A generated `BusClient` (`bus.all().freeze()`,
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without

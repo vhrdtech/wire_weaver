@@ -3,7 +3,9 @@
 //!
 //! [BusDiscovery::start] follows every node by its heartbeats (online until it misses 3, its uptime, reboots),
 //! reads each node's info when it joins, and with [DiscoveryConfig::allocator] serves the allocator: nodes without
-//! a node id get one, the same one for the same board, and of two boards found on one node id one is moved.
+//! a node id get one, the same one for the same board, and of two boards found on one node id one is moved, unless
+//! their ids are fixed. A board whose fixed id another board uses is silent ([DiscoveryEvent::Silent],
+//! [BusDiscovery::silent]): a person gives one of them another id with [BusDiscovery::set_node_id].
 //!
 //! Who may re-address a node: any sender on the bus, the host's [BusDiscovery::set_node_id] included. The checks a
 //! security pass looks at are listed in `docs/transport/can.md`.
@@ -21,10 +23,10 @@ use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::allocator::IdAllocator;
 use ww_chorus::discovery::bit_rate::{BitRateSwitch, HostStep, LEAD_MIN};
 pub use ww_chorus::discovery::bit_rate::{CallOff, SwitchOutcome};
-pub use ww_chorus::discovery::roster::{LongUptime, Member};
+pub use ww_chorus::discovery::roster::{LongUptime, Member, SilentBoard};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
-pub use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, NodeInfoOwned, UniqueId};
+pub use ww_chorus::ww_chorus_api::{BusBitRates, IdOrigin, NodeId, NodeInfoOwned, UniqueId};
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 
@@ -137,11 +139,15 @@ pub enum DiscoveryEvent {
     Offline(NodeId),
     /// A node told its node info.
     Info { node: NodeId, info: NodeInfoOwned },
-    /// Two boards answered as one node id; with the allocator role, one is moved to another id.
+    /// Two boards answered as one node id. With the allocator role one is moved to another id, unless the ids are
+    /// fixed.
     Conflict {
         node: NodeId,
         unique_ids: [UniqueId; 2],
     },
+    /// A board stays silent, because another one uses its fixed node id. [BusDiscovery::set_node_id] gives either
+    /// board another id.
+    Silent(SilentBoard),
     /// The allocator gave `node` to the board `unique_id`.
     Allocated { unique_id: UniqueId, node: NodeId },
 }
@@ -162,9 +168,11 @@ pub struct Heard {
     pub nodes: Vec<HeardNode>,
     /// Node ids two boards answered as.
     pub conflicts: Vec<(NodeId, [UniqueId; 2])>,
+    /// Boards that stay silent, because another board uses their fixed node id.
+    pub silent: Vec<SilentBoard>,
 }
 
-/// Listens on `bus` for `window` (a heartbeat period and a half finds every node), then with `roll_call` asks every
+/// Listens on `bus` for `window` (a heartbeat period and a half finds every node, 2.1 s every silent board), then with `roll_call` asks every
 /// node heard for its node info and waits for the answers. Sends nothing without `roll_call`
 /// ([DiscoveryConfig::listen_only]).
 ///
@@ -197,6 +205,7 @@ pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
             }
         }
     }
+    heard.silent = discovery.silent();
     heard.nodes = discovery
         .roster()
         .into_iter()
@@ -303,6 +312,14 @@ impl BusDiscovery {
         state.roster.members().copied().collect()
     }
 
+    /// The boards that are silent now, because another one uses their fixed node id: as long as they repeat their
+    /// report, and up to 6.2 s after the last.
+    pub fn silent(&self) -> Vec<SilentBoard> {
+        let now = self.shared.now();
+        let state = self.shared.state.lock().expect("not poisoned");
+        state.roster.silent(now).collect()
+    }
+
     /// What discovery notices from now on.
     pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
         self.shared.events.subscribe()
@@ -355,8 +372,9 @@ impl BusDiscovery {
     }
 
     /// Tells the board `unique_id` to take the node id `node` ([BusNode::set_node_id](ww_chorus::ww_chorus_api::BusNode)
-    /// to All), and puts it into the allocator's table. The node is heard on its new id with its next heartbeat; a
-    /// node with an id answers, which only the roster's log shows.
+    /// to All), and puts it into the allocator's table. The id is fixed from then on, as a person set it: the board
+    /// leaves it only by another `set_node_id`. It listens for a heartbeat period and a half first, then is heard on
+    /// the new id; when another board has that id, [DiscoveryEvent::Silent] comes instead.
     ///
     /// # Errors
     ///
@@ -369,7 +387,7 @@ impl BusDiscovery {
                 allocator.insert(unique_id, node);
             }
             let seq = state.roster.next_seq();
-            request::set_node_id(seq, unique_id, node, &mut buf)
+            request::set_node_id(seq, unique_id, node, IdOrigin::Set, &mut buf)
                 .expect("room for set_node_id")
                 .to_vec()
         };
@@ -698,6 +716,7 @@ fn roster_event(event: RosterEvent<'_>, info: &[u8]) -> DiscoveryEvent {
             info: NodeInfoOwned::from_ww_bytes_owned(info).expect("the roster decoded it"),
         },
         RosterEvent::Conflict { node, unique_ids } => DiscoveryEvent::Conflict { node, unique_ids },
+        RosterEvent::Silent(board) => DiscoveryEvent::Silent(board),
     }
 }
 

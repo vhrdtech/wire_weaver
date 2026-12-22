@@ -1468,10 +1468,34 @@
     {
       "name": "chorus.heartbeat",
       "type": "ChorusMessage",
-      "value": {"Heartbeat": {"uptime": 3600, "health": "Advisory", "mode": "Operational", "uid_hash": 43981, "api_hash": 4660}},
+      "value": {"Heartbeat": {"fixed": false, "uptime": 3600, "health": "Advisory", "mode": "Operational", "uid_hash": 43981, "api_hash": 4660}},
       "bytes": "a000e104cdab3412",
       "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
       "note": "a node's heartbeat (CBUS-2): up 1 h, minor problem, running; 64 bits, one classic CAN frame"
+    },
+    {
+      "name": "chorus.heartbeat.fixed_id",
+      "type": "ChorusMessage",
+      "value": {"Heartbeat": {"fixed": true, "uptime": 8388606, "health": "Nominal", "mode": "Operational", "uid_hash": 43981, "api_hash": 4660}},
+      "bytes": "afffffe0cdab3412",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the heartbeat of a node whose id is fixed (CBUS-17): the bit above the uptime's 23"
+    },
+    {
+      "name": "chorus.args.set_node_id",
+      "type": "SetNodeIdArgs",
+      "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "node": 12, "origin": "Allocated"},
+      "bytes": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5ac110",
+      "gaps": {"dynamic": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "explain": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "python": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "c": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model"},
+      "note": "BusNode::set_node_id: the allocator's answer (CBUS-17)"
+    },
+    {
+      "name": "chorus.args.id_conflict",
+      "type": "IdConflictArgs",
+      "value": {"unique_id": [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90], "node": 12},
+      "bytes": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5ac1",
+      "gaps": {"dynamic": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "explain": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "python": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model", "c": "ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model"},
+      "note": "Allocator::id_conflict: a board whose fixed id another board uses (CBUS-17)"
     },
     {
       "name": "chorus.args.switch_step",

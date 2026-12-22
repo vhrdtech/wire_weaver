@@ -9,6 +9,7 @@
 
 ### Features
 
+- `ww list --can` warns of boards that are silent because another one uses their fixed node id (CBUS-17).
 - `ww hub status` has a `SERIAL` column: a CAN node's unique id.
 - `ww list --can BUS` lists a bus's nodes from heartbeats; `--roll-call` adds product, serial and firmware.
 - Every command takes `--can BUS:NODE`; `ww sync --can` steers that node (TR-6).

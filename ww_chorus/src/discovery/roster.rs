@@ -5,23 +5,26 @@
 //! and for the node info reads it sends ([Roster::poll_transmit]), at [Roster::poll_at] at the latest.
 //!
 //! - **Online:** from a node's first heartbeat until it misses 3 ([OFFLINE_AFTER] periods).
-//! - **Uptime:** the heartbeat's 24-bit uptime, unwrapped. A drop of less than half its range is a reboot.
+//! - **Uptime:** the heartbeat's 23-bit uptime, unwrapped. A drop of less than half its range is a reboot.
 //! - **Node info:** read from the node when it joins, reboots or tells another API hash, again with each heartbeat
 //!   until it answers. [Roster::roll_call] asks every node at once.
 //! - **Conflict:** two answers from one node id with other unique ids, the case heartbeats can't tell (equal
-//!   hashes). [super::allocator::IdAllocator::resolve] moves one of the two boards.
+//!   hashes). [super::allocator::IdAllocator::resolve] moves one of the two boards, unless their ids are fixed.
+//! - **Silent boards:** a board whose fixed id another board uses reports itself ([Roster::silent]). A person gives
+//!   one of the two another id by its unique id ([request::set_node_id]).
 //!
 //! Requests number from [Roster::next_seq]: whoever shares the host's node id on the bus takes other numbers.
 
 use wire_weaver::prelude::*;
+use ww_chorus_api::args::{IdConflictArgs, allocator};
 use ww_chorus_api::{Heartbeat, NodeId, NodeInfo, UniqueId};
 use ww_si::origins::DeviceMicros;
 use ww_si::prefix::One;
 use ww_si::units::Second;
 use ww_si::{Micros, Millis};
 
-use super::{Destination, Source, Transmit, request};
-use crate::ChorusMessage;
+use super::{ALLOCATOR_GID, Destination, Source, Transmit, request};
+use crate::{ChorusMessage, ChorusTarget};
 
 /// A node is offline after this many heartbeat periods without one, the half a period of slack added.
 pub const OFFLINE_AFTER: u64 = 3;
@@ -29,8 +32,14 @@ pub const OFFLINE_AFTER: u64 = 3;
 /// The highest request id discovery takes before it starts again from 1: it stays two bytes on the wire.
 const SEQ_MAX: u32 = 0x3fff;
 
-/// The span of a heartbeat's uptime: it wraps after 2^24 s.
-const UPTIME_SPAN: u64 = 1 << 24;
+/// The span of a heartbeat's uptime: it wraps after 2^23 s.
+const UPTIME_SPAN: u64 = 1 << 23;
+
+/// The silent boards a roster remembers. The report of one more is an event each time.
+const SILENT_MAX: usize = 8;
+
+/// A silent board is forgotten after this long without a report: 3 of the longest waits between two.
+const SILENT_FOR: Micros<u64> = Micros::new(6_200_000);
 
 /// Time since a node started, unwrapped.
 pub type LongUptime = ww_si::Fixed<Second, One, u64>;
@@ -50,6 +59,25 @@ pub struct Member {
     pub online: bool,
     /// Its unique id, once it answered a node info read.
     pub unique_id: Option<UniqueId>,
+}
+
+/// A board that sends nothing under its fixed node id, because another board uses it.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct SilentBoard {
+    /// The board that is silent.
+    pub unique_id: UniqueId,
+    /// The node id both have.
+    pub node: NodeId,
+    /// The board that uses the id, once it answered a node info read.
+    pub holder: Option<UniqueId>,
+}
+
+#[derive(Copy, Clone, Debug)]
+struct Report {
+    unique_id: UniqueId,
+    node: NodeId,
+    /// Raw µs of the last one
+    heard_at: u64,
 }
 
 #[derive(Copy, Clone, Debug)]
@@ -77,6 +105,8 @@ pub enum RosterEvent<'m> {
         node: NodeId,
         unique_ids: [UniqueId; 2],
     },
+    /// A board stays silent, because another one uses its fixed node id. Told once, as long as it repeats its report.
+    Silent(SilentBoard),
 }
 
 /// The nodes of a bus by node id, `N - 1` the highest (64 on CAN). In a `static` on a node (`const fn new`).
@@ -84,10 +114,17 @@ pub struct Roster<const N: usize> {
     own: NodeId,
     period: Millis<u16>,
     slots: [Option<Slot>; N],
+    reports: [Option<Report>; SILENT_MAX],
     next_seq: u32,
     roll_call: Option<UNib32>,
     roll_call_due: bool,
     reads_info: bool,
+}
+
+impl Report {
+    fn is_current(&self, now: u64) -> bool {
+        now.saturating_sub(self.heard_at) <= SILENT_FOR.get()
+    }
 }
 
 impl<const N: usize> Roster<N> {
@@ -97,6 +134,7 @@ impl<const N: usize> Roster<N> {
             own,
             period,
             slots: [None; N],
+            reports: [None; SILENT_MAX],
             next_seq: 1,
             roll_call: None,
             roll_call_due: false,
@@ -132,6 +170,23 @@ impl<const N: usize> Roster<N> {
     /// The nodes online now, by node id.
     pub fn online(&self) -> impl Iterator<Item = &Member> {
         self.members().filter(|member| member.online)
+    }
+
+    /// The boards that are silent now, because another one uses their fixed node id.
+    pub fn silent(&self, now: DeviceMicros<u64>) -> impl Iterator<Item = SilentBoard> + '_ {
+        let current = self.reports.iter().flatten();
+        current
+            .filter(move |report| report.is_current(now.raw()))
+            .map(|report| self.silent_board(report.unique_id, report.node))
+    }
+
+    fn silent_board(&self, unique_id: UniqueId, node: NodeId) -> SilentBoard {
+        let holder = self.get(node).and_then(|member| member.unique_id);
+        SilentBoard {
+            unique_id,
+            node,
+            holder,
+        }
     }
 
     /// The next request id of discovery's own requests: the roster's node info reads, the allocator's answers and
@@ -170,13 +225,53 @@ impl<const N: usize> Roster<N> {
         message: &ChorusMessage<'m>,
     ) -> Option<RosterEvent<'m>> {
         let Source::Node(node) = source else {
-            return None;
+            return self.reported(now.raw(), message);
         };
         match message {
             ChorusMessage::Heartbeat(heartbeat) => self.heard(now.raw(), node, heartbeat),
             ChorusMessage::Value { seq, data } => self.answered(node, *seq, data.0),
             _ => None,
         }
+    }
+
+    /// Takes the report of a silent board.
+    fn reported(&mut self, now: u64, message: &ChorusMessage<'_>) -> Option<RosterEvent<'static>> {
+        let ChorusMessage::Call {
+            target: ChorusTarget::Item { trait_gid, item },
+            args,
+            ..
+        } = message
+        else {
+            return None;
+        };
+        if *trait_gid != ALLOCATOR_GID || item.get().0 != allocator::ID_CONFLICT {
+            return None;
+        }
+        let IdConflictArgs { unique_id, node } = IdConflictArgs::from_ww_bytes(args.0).ok()?;
+        let report = Report {
+            unique_id,
+            node,
+            heard_at: now,
+        };
+        let known = self
+            .reports
+            .iter_mut()
+            .flatten()
+            .find(|known| known.unique_id == unique_id && known.node == node);
+        if let Some(known) = known {
+            let current = known.is_current(now);
+            *known = report;
+            if current {
+                return None;
+            }
+        } else if let Some(free) = self
+            .reports
+            .iter_mut()
+            .find(|slot| slot.is_none_or(|known| !known.is_current(now)))
+        {
+            *free = Some(report);
+        }
+        Some(RosterEvent::Silent(self.silent_board(unique_id, node)))
     }
 
     fn heard(

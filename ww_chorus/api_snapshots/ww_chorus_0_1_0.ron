@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 4d2e89430c0d8669446140a35aafe8d604b29e53dcaa8da4d0356830c9ee5248
+// shrink_wrap sha256: 6acb2904569545b56e59763683cacb7598a5f485410326ee9fb8b3574b6c9456
 (magic: 2837124336, ww_self_version: (major: 0, minor: 16, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -512,22 +512,22 @@
         252,
     ]),
     SkippedFullVersion(crate_idx: 5, type_name: "Heartbeat", signature: [
-        35,
-        30,
-        170,
-        10,
-        23,
-        60,
-        82,
-        77,
-        217,
-        176,
-        94,
-        71,
-        15,
-        247,
-        65,
-        177,
+        159,
+        103,
+        192,
+        45,
+        96,
+        189,
+        206,
+        199,
+        168,
+        183,
+        59,
+        237,
+        163,
+        152,
+        134,
+        67,
     ]),
 ], traits: [], ext_crates: [
     (crate_id: "ww_chorus", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),

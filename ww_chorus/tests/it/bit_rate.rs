@@ -4,7 +4,7 @@
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::discovery::bit_rate::{BitRateSwitch, CallOff, HostStep, LEAD_MIN, SwitchOutcome};
 use ww_chorus::discovery::roster::Roster;
-use ww_chorus::discovery::{Destination, Event, NodeDiscovery, Source, Taken};
+use ww_chorus::discovery::{Destination, Event, KeptId, NodeDiscovery, Source, Taken};
 use ww_chorus::ww_chorus_api::args::{SwitchStepArgs, bus_node};
 use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, SwitchStep};
 use ww_chorus::{ChorusMessage, ChorusTarget};
@@ -102,7 +102,7 @@ impl<F: FnMut(Hop) -> bool> Bus<F> {
             .map(|id| Board {
                 discovery: NodeDiscovery::new(
                     config(unique_id(id as u8)),
-                    Some(node(id as u32)),
+                    Some(KeptId::allocated(node(id as u32))),
                     None,
                     id as u32,
                 ),
@@ -289,7 +289,7 @@ fn one_refusal_leaves_every_node_where_it_was() {
     let mut bus = Bus::new(3, |_| false);
     let mut slow = config(unique_id(2));
     slow.can_run_at = |rates| rates.nominal.get() >= 500_000;
-    bus.boards[1].discovery = NodeDiscovery::new(slow, Some(node(2)), None, 2);
+    bus.boards[1].discovery = NodeDiscovery::new(slow, Some(KeptId::allocated(node(2))), None, 2);
     bus.switch();
     bus.assert_all_at(old(), called_off(CallOff::Refused, 2));
     assert!(bus.boards.iter().all(|board| board.events.is_empty()));

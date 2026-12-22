@@ -1,6 +1,6 @@
 //! The allocator role ([ww_chorus_api::Allocator]), sans-IO: hands node ids to nodes that have none, keeping a
 //! table from unique id to node id so a board gets the same id each time, and moves one of two boards found on one
-//! node id.
+//! node id, unless their ids are fixed.
 //!
 //! It answers [Allocator::allocate](ww_chorus_api::Allocator) with [BusNode::set_node_id](ww_chorus_api::BusNode)
 //! to All, picking in this order:
@@ -17,7 +17,7 @@
 
 use wire_weaver::prelude::*;
 use ww_chorus_api::args::{AllocateArgs, allocator};
-use ww_chorus_api::{NodeId, UniqueId};
+use ww_chorus_api::{IdOrigin, NodeId, UniqueId};
 
 use super::roster::Roster;
 use super::{ALLOCATOR_GID, Destination, Source, Transmit, request};
@@ -94,7 +94,8 @@ impl<const N: usize> IdAllocator<N> {
 
     /// Moves one of two boards that answered as `node` ([RosterEvent::Conflict](super::roster::RosterEvent)) to
     /// another id: the board the table has on `node` keeps it, else the one with the lower unique id. The answer is
-    /// written into `buf`, `None` when every node id is taken.
+    /// written into `buf`, `None` when every node id is taken, and when the ids are fixed: a person resolves it with
+    /// [request::set_node_id].
     pub fn resolve<'b>(
         &mut self,
         node: NodeId,
@@ -102,6 +103,13 @@ impl<const N: usize> IdAllocator<N> {
         roster: &mut Roster<N>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
+        // both alike: of a fixed and a movable one the nodes themselves move the movable one
+        if roster
+            .get(node)
+            .is_some_and(|member| member.heartbeat.fixed)
+        {
+            return None;
+        }
         let [a, b] = unique_ids;
         let index = node.0.0 as usize;
         let table = self.owners.get(index).copied().flatten();
@@ -127,7 +135,13 @@ impl<const N: usize> IdAllocator<N> {
         Some(Transmit {
             source: Source::Node(self.own),
             destination: Destination::All,
-            bytes: request::set_node_id(roster.next_seq(), unique_id, node, buf)?,
+            bytes: request::set_node_id(
+                roster.next_seq(),
+                unique_id,
+                node,
+                IdOrigin::Allocated,
+                buf,
+            )?,
         })
     }
 

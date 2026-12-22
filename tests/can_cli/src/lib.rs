@@ -14,7 +14,7 @@ use chorus_node_api::joint_board as board_api;
 use tokio::sync::{Notify, mpsc};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface, OpenFuture};
-use ww_chorus::discovery::{NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
+use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig as DiscoveryNodeConfig, NodeDiscovery};
 use ww_chorus::ww_chorus_api::{NodeId, UniqueId};
 use ww_chorus::{Node, Table};
 use ww_client_server::held::SharedTime;
@@ -262,10 +262,11 @@ async fn serve(to_host: Arc<ToHost>, rx: BoardRx) {
         firmware: Version::new(1, 2, 3),
         groups: &[],
         max_node_id: NodeId(UNib32(63)),
+        id_policy: IdPolicy::ByOrigin,
         heartbeat_period: HEARTBEAT,
         can_run_at: |_| true,
     };
-    let kept = NodeId(UNib32(u32::from(BOARD_NODE)));
+    let kept = KeptId::allocated(NodeId(UNib32(u32::from(BOARD_NODE))));
     let mut discovery = NodeDiscovery::new(about, Some(kept), None, u32::from(BOARD_UID.0[0]));
     let source = CanSource::<_, 64, 3>::unaddressed(rx).with_groups();
     let sink = CanSink::<_, CanFraming>::anonymous(BoardTx(to_host), AnonymousId::from_bits(0));

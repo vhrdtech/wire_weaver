@@ -6,7 +6,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_chorus_api::args::{
     SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, SwitchStepArgs, bus_node,
 };
-use ww_chorus_api::{BusBitRates, NodeId, SwitchStep, UniqueId};
+use ww_chorus_api::{BusBitRates, IdOrigin, NodeId, SwitchStep, UniqueId};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 
@@ -48,17 +48,23 @@ pub fn read_info(seq: UNib32, buf: &mut [u8]) -> Option<&[u8]> {
     .ok()
 }
 
-/// [ww_chorus_api::BusNode::set_node_id], sent to All: the node with `unique_id` takes `node`.
+/// [ww_chorus_api::BusNode::set_node_id], sent to All: the node with `unique_id` takes `node`, given by
+/// `origin`.
 pub fn set_node_id(
     seq: UNib32,
     unique_id: UniqueId,
     node: NodeId,
+    origin: IdOrigin,
     buf: &mut [u8],
 ) -> Option<&[u8]> {
     call(
         seq,
         bus_node::SET_NODE_ID,
-        &SetNodeIdArgs { unique_id, node },
+        &SetNodeIdArgs {
+            unique_id,
+            node,
+            origin,
+        },
         buf,
     )
 }

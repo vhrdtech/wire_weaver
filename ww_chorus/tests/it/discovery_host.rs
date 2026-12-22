@@ -1,14 +1,16 @@
 //! The host's side of discovery: the roster, the allocator and a bus-wide bit-rate switch, driven by hand and on a
 //! bus of nodes in memory.
 
-use wire_weaver::shrink_wrap::un::U24;
+use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver::shrink_wrap::{UNib32, prelude::*};
 use ww_chorus::discovery::allocator::IdAllocator;
-use ww_chorus::discovery::roster::{Roster, RosterEvent};
-use ww_chorus::discovery::{Destination, NodeDiscovery, Source, Taken};
-use ww_chorus::ww_chorus_api::args::{AllocateArgs, SetNodeIdArgs, allocator, bus_node};
+use ww_chorus::discovery::roster::{Roster, RosterEvent, SilentBoard};
+use ww_chorus::discovery::{Destination, KeptId, NodeDiscovery, PseudoId, Source, Taken, request};
+use ww_chorus::ww_chorus_api::args::{
+    AllocateArgs, IdConflictArgs, SetNodeIdArgs, allocator, bus_node,
+};
 use ww_chorus::ww_chorus_api::{
-    ApiHashBits, Health, Heartbeat, Mode, NodeId, NodeInfo, UidHash, UniqueId, Uptime,
+    ApiHashBits, Health, Heartbeat, IdOrigin, Mode, NodeId, NodeInfo, UidHash, UniqueId, Uptime,
 };
 use ww_chorus::{ChorusMessage, ChorusTarget};
 use ww_client_server::ResourceIndex;
@@ -27,7 +29,8 @@ fn roster() -> Roster<N> {
 
 fn heartbeat(uptime: u32, uid_hash: UidHash, api_hash: u16) -> ChorusMessage<'static> {
     ChorusMessage::Heartbeat(Heartbeat {
-        uptime: Uptime::new(U24::new(uptime).unwrap()),
+        fixed: false,
+        uptime: Uptime::new(U23::new(uptime).unwrap()),
         health: Health::Nominal,
         mode: Mode::Operational,
         uid_hash,
@@ -184,22 +187,22 @@ fn a_listen_only_roster_sends_only_a_roll_call() {
 }
 
 #[test]
-fn uptime_unwraps_past_24_bits_and_a_drop_is_a_reboot() {
+fn uptime_unwraps_past_23_bits_and_a_drop_is_a_reboot() {
     let mut roster = roster();
     let hash = unique_id(1).hash();
-    let top = (1 << 24) - 1;
+    let top = (1 << 23) - 1;
     roster.handle(ms(0), Source::Node(node(5)), &heartbeat(top, hash, 0));
     reads(&mut roster, ms(0));
     assert_eq!(
         roster.handle(ms(1000), Source::Node(node(5)), &heartbeat(0, hash, 0)),
         None
     );
-    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), 1 << 24);
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), 1 << 23);
     assert_eq!(
         roster.handle(ms(2000), Source::Node(node(5)), &heartbeat(1, hash, 0)),
         None
     );
-    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), (1 << 24) + 1);
+    assert_eq!(roster.get(node(5)).unwrap().uptime.get(), (1 << 23) + 1);
 
     assert_eq!(
         roster.handle(ms(3000), Source::Node(node(5)), &heartbeat(0, hash, 0)),
@@ -320,6 +323,7 @@ fn given(transmit: Option<ww_chorus::discovery::Transmit<'_>>, uid: UniqueId) ->
     assert_eq!(item.get().0, bus_node::SET_NODE_ID);
     let args = SetNodeIdArgs::from_ww_bytes(args.0).unwrap();
     assert_eq!(args.unique_id, uid);
+    assert_eq!(args.origin, IdOrigin::Allocated);
     Some(args.node)
 }
 
@@ -456,7 +460,7 @@ impl Bus {
         }
     }
 
-    fn plug(&mut self, uid: UniqueId, id: Option<NodeId>) -> usize {
+    fn plug(&mut self, uid: UniqueId, id: Option<KeptId>) -> usize {
         let seed = self.nodes.len() as u32 * 7919 + 1;
         self.nodes
             .push(Some(NodeDiscovery::new(config(uid), id, None, seed)));
@@ -469,6 +473,33 @@ impl Bus {
 
     fn id_of(&self, index: usize) -> Option<NodeId> {
         self.nodes[index].as_ref()?.node()
+    }
+
+    fn conflict_of(&self, index: usize) -> Option<NodeId> {
+        self.nodes[index].as_ref()?.conflict()
+    }
+
+    /// A person gives the board `uid` the node id `id`.
+    fn set_node_id(&mut self, uid: UniqueId, id: NodeId) {
+        let mut buf = [0u8; 96];
+        let seq = self.roster.next_seq();
+        let set = request::set_node_id(seq, uid, id, IdOrigin::Set, &mut buf).unwrap();
+        self.deliver(None, Source::Node(HOST), Destination::All, set);
+    }
+
+    /// The silent boards the roster told of.
+    fn told_silent(&self) -> Vec<SilentBoard> {
+        let silent = |event: &RosterEvent<'static>| match event {
+            RosterEvent::Silent(board) => Some(*board),
+            _ => None,
+        };
+        self.events.iter().filter_map(silent).collect()
+    }
+
+    fn silent(&self) -> Vec<SilentBoard> {
+        self.roster
+            .silent(DeviceMicros::from_raw(self.now))
+            .collect()
     }
 
     /// Runs the bus for `millis` ms in 1 ms steps.
@@ -560,6 +591,7 @@ fn owned(event: RosterEvent<'_>) -> RosterEvent<'static> {
         RosterEvent::Rebooted(node) => RosterEvent::Rebooted(node),
         RosterEvent::Offline(node) => RosterEvent::Offline(node),
         RosterEvent::Conflict { node, unique_ids } => RosterEvent::Conflict { node, unique_ids },
+        RosterEvent::Silent(board) => RosterEvent::Silent(board),
         RosterEvent::Info { .. } => unreachable!("kept by the caller"),
     }
 }
@@ -570,7 +602,7 @@ fn nodes_plugged_in_without_ids_get_distinct_ids_and_leave_when_unplugged() {
     let boards: Vec<usize> = (1..=5)
         .map(|byte| bus.plug(unique_id(byte), None))
         .collect();
-    let fixed = bus.plug(unique_id(9), Some(node(62)));
+    let fixed = bus.plug(unique_id(9), Some(KeptId::set(node(62))));
     bus.run(4_000);
     let mut ids: Vec<NodeId> = boards
         .iter()
@@ -621,11 +653,14 @@ fn equal_hashes() -> (UniqueId, UniqueId) {
 }
 
 #[test]
-fn two_boards_on_one_static_id_end_up_on_two() {
+fn two_boards_on_one_allocated_id_end_up_on_two() {
     // other hashes: the nodes settle it themselves, the lower hash keeps the id
     let mut bus = Bus::new();
     let (a, b) = (unique_id(1), unique_id(2));
-    let (ia, ib) = (bus.plug(a, Some(node(5))), bus.plug(b, Some(node(5))));
+    let (ia, ib) = (
+        bus.plug(a, Some(KeptId::allocated(node(5)))),
+        bus.plug(b, Some(KeptId::allocated(node(5)))),
+    );
     bus.run(5_000);
     let (low, high) = if a.hash() < b.hash() {
         (ia, ib)
@@ -640,7 +675,10 @@ fn two_boards_on_one_static_id_end_up_on_two() {
     // equal hashes: the host's info read gets two answers, the allocator moves one
     let mut bus = Bus::new();
     let (a, b) = equal_hashes();
-    let (ia, ib) = (bus.plug(a, Some(node(5))), bus.plug(b, Some(node(5))));
+    let (ia, ib) = (
+        bus.plug(a, Some(KeptId::allocated(node(5)))),
+        bus.plug(b, Some(KeptId::allocated(node(5)))),
+    );
     bus.run(5_000);
     assert!(
         bus.events
@@ -653,4 +691,177 @@ fn two_boards_on_one_static_id_end_up_on_two() {
     assert_ne!(ida, idb);
     assert!(ida == node(5) || idb == node(5));
     assert_eq!(bus.roster.online().count(), 2);
+}
+
+const FIXED: Option<KeptId> = Some(KeptId::set(NodeId(UNib32(5))));
+const ALLOCATED: Option<KeptId> = Some(KeptId::allocated(NodeId(UNib32(5))));
+
+/// Two unique ids, the one with the lower hash first.
+fn by_hash() -> (UniqueId, UniqueId) {
+    let (a, b) = (unique_id(1), unique_id(2));
+    if a.hash() < b.hash() { (a, b) } else { (b, a) }
+}
+
+#[test]
+fn a_board_plugged_in_on_a_fixed_id_in_use_is_silent_until_a_person_moves_it() {
+    let (low, high) = by_hash();
+    // also when the newcomer has the lower hash, or the same
+    for (there, new) in [(low, high), (high, low), equal_hashes()] {
+        let mut bus = Bus::new();
+        let holder = bus.plug(there, FIXED);
+        bus.run(3_000);
+        assert_eq!(bus.id_of(holder), Some(node(5)));
+        let newcomer = bus.plug(new, FIXED);
+        bus.run(10_000);
+        assert_eq!(bus.id_of(holder), Some(node(5)));
+        assert_eq!(bus.id_of(newcomer), None);
+        assert_eq!(bus.conflict_of(newcomer), Some(node(5)));
+        let silent = SilentBoard {
+            unique_id: new,
+            node: node(5),
+            holder: Some(there),
+        };
+        assert_eq!(bus.told_silent(), [silent], "told once");
+        assert_eq!(bus.silent(), [silent]);
+        assert_eq!(bus.roster.get(node(5)).unwrap().unique_id, Some(there));
+
+        bus.set_node_id(new, node(6));
+        bus.run(7_000);
+        assert_eq!(bus.id_of(holder), Some(node(5)));
+        assert_eq!(bus.id_of(newcomer), Some(node(6)));
+        assert_eq!(bus.conflict_of(newcomer), None);
+        assert_eq!(bus.roster.online().count(), 2);
+        assert!(bus.silent().is_empty());
+    }
+}
+
+#[test]
+fn a_person_can_move_the_other_board_and_give_the_silent_one_its_id_back() {
+    let (low, high) = by_hash();
+    let mut bus = Bus::new();
+    let holder = bus.plug(low, FIXED);
+    bus.run(3_000);
+    let newcomer = bus.plug(high, FIXED);
+    bus.run(3_000);
+    bus.set_node_id(low, node(6));
+    bus.run(3_000);
+    assert_eq!(bus.conflict_of(newcomer), Some(node(5)), "until it is told");
+    bus.set_node_id(high, node(5));
+    bus.run(3_000);
+    assert_eq!(bus.id_of(holder), Some(node(6)));
+    assert_eq!(bus.id_of(newcomer), Some(node(5)));
+}
+
+#[test]
+fn an_id_set_to_one_in_use_leaves_the_board_silent() {
+    let (low, high) = by_hash();
+    let mut bus = Bus::new();
+    let holder = bus.plug(high, FIXED);
+    let moved = bus.plug(low, Some(KeptId::set(node(8))));
+    bus.run(3_000);
+    bus.set_node_id(low, node(5));
+    bus.run(3_000);
+    assert_eq!(bus.id_of(holder), Some(node(5)));
+    assert_eq!(bus.conflict_of(moved), Some(node(5)));
+    assert_eq!(bus.told_silent().len(), 1);
+}
+
+#[test]
+fn of_two_boards_with_a_fixed_id_that_start_together_the_lower_hash_gets_it() {
+    let (low, high) = by_hash();
+    for swap in [false, true] {
+        let mut bus = Bus::new();
+        let (first, second) = if swap { (high, low) } else { (low, high) };
+        let boards = [bus.plug(first, FIXED), bus.plug(second, FIXED)];
+        bus.run(5_000);
+        let [first, second] = boards;
+        let (keeps, silent) = if swap {
+            (second, first)
+        } else {
+            (first, second)
+        };
+        assert_eq!(bus.id_of(keeps), Some(node(5)));
+        assert_eq!(bus.conflict_of(silent), Some(node(5)));
+        assert_eq!(bus.told_silent()[0].unique_id, high);
+    }
+}
+
+#[test]
+fn a_fixed_id_stays_and_the_allocated_one_moves() {
+    let (low, high) = by_hash();
+    for (fixed, allocated) in [(low, high), (high, low), equal_hashes()] {
+        for fixed_first in [false, true] {
+            let mut bus = Bus::new();
+            let (first, second) = if fixed_first {
+                ((fixed, FIXED), (allocated, ALLOCATED))
+            } else {
+                ((allocated, ALLOCATED), (fixed, FIXED))
+            };
+            let first = bus.plug(first.0, first.1);
+            bus.run(3_000);
+            let second = bus.plug(second.0, second.1);
+            bus.run(6_000);
+            let (stays, moves) = if fixed_first {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            assert_eq!(bus.id_of(stays), Some(node(5)));
+            let moved = bus.id_of(moves).expect("allocated");
+            assert_ne!(moved, node(5));
+            assert!(bus.told_silent().is_empty());
+            assert_eq!(bus.roster.online().count(), 2);
+        }
+    }
+}
+
+#[test]
+fn equal_hashes_on_a_fixed_id_started_together_are_told_and_a_person_resolves_them() {
+    let mut bus = Bus::new();
+    let (a, b) = equal_hashes();
+    let (ia, ib) = (bus.plug(a, FIXED), bus.plug(b, FIXED));
+    bus.run(5_000);
+    let told = |event: &RosterEvent<'_>| matches!(event, RosterEvent::Conflict { node: at, .. } if *at == node(5));
+    assert!(bus.events.iter().any(told), "{:?}", bus.events);
+    // the allocator leaves both
+    assert_eq!(bus.id_of(ia), Some(node(5)));
+    assert_eq!(bus.id_of(ib), Some(node(5)));
+
+    bus.set_node_id(b, node(6));
+    bus.run(3_000);
+    assert_eq!(bus.id_of(ia), Some(node(5)));
+    assert_eq!(bus.id_of(ib), Some(node(6)));
+}
+
+#[test]
+fn a_silent_board_is_told_again_after_it_was_gone_and_a_full_table_loses_none() {
+    let mut roster = roster();
+    let anonymous = Source::Anonymous(PseudoId(3));
+    let report = |roster: &mut Roster<N>, at: u64, byte: u8| {
+        let mut args_buf = [0u8; 32];
+        let args = IdConflictArgs {
+            unique_id: unique_id(byte),
+            node: node(5),
+        };
+        let args = args.to_ww_bytes(&mut args_buf).unwrap();
+        let call = ChorusMessage::Call {
+            seq: UNib32(0),
+            target: ChorusTarget::Item {
+                trait_gid: ww_chorus::discovery::ALLOCATOR_GID,
+                item: ResourceIndex::new(UNib32(allocator::ID_CONFLICT)),
+            },
+            args: wire_weaver::shrink_wrap::tail_bytes::TailBytes(args),
+        };
+        roster.handle(ms(at), anonymous, &call).is_some()
+    };
+    assert!(report(&mut roster, 0, 1));
+    assert!(!report(&mut roster, 2_000, 1));
+    assert_eq!(roster.silent(ms(8_000)).count(), 1);
+    assert_eq!(roster.silent(ms(8_201)).count(), 0);
+    assert!(report(&mut roster, 8_201, 1));
+
+    for byte in 2..=10 {
+        assert!(report(&mut roster, 9_000, byte), "board {byte}");
+    }
+    assert_eq!(roster.silent(ms(9_000)).count(), 8);
 }

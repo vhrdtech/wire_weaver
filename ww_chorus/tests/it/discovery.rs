@@ -3,15 +3,16 @@
 
 use wire_weaver::shrink_wrap::{UNib32, prelude::*, tail_bytes::TailBytes};
 use ww_chorus::discovery::{
-    ALLOCATOR_GID, BUS_NODE_GID, Destination, Event, NodeConfig, NodeDiscovery, PseudoId, Source,
-    Taken, request,
+    ALLOCATOR_GID, BUS_NODE_GID, Destination, Event, IdPolicy, KeptId, NodeConfig, NodeDiscovery,
+    PseudoId, Source, Taken, request,
 };
 use ww_chorus::ww_chorus_api::args::{
-    AllocateArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator, bus_node,
+    AllocateArgs, IdConflictArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator,
+    bus_node,
 };
 use ww_chorus::ww_chorus_api::{
-    BitRate, BusBitRates, GroupId, Heartbeat, Membership, Mode, NodeId, NodeInfoOwned, Rank,
-    SwitchStep, UidHash, UniqueId,
+    BitRate, BusBitRates, GroupId, Heartbeat, IdOrigin, Membership, Mode, NodeId, NodeInfoOwned,
+    Rank, SwitchStep, UidHash, UniqueId,
 };
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
 use ww_client_server::held::SharedTime;
@@ -39,6 +40,7 @@ pub(crate) fn config(unique_id: UniqueId) -> NodeConfig<'static> {
         firmware: Version::new(0, 3, 1),
         groups: &GROUPS,
         max_node_id: NodeId(UNib32(63)),
+        id_policy: IdPolicy::ByOrigin,
         heartbeat_period: Millis::new(1000),
         can_run_at: |rates| rates.nominal.get() <= 1_000_000,
     }
@@ -91,11 +93,12 @@ fn bus_node_call(seq: u32, item: u32, args: &[u8]) -> Vec<u8> {
     .to_vec()
 }
 
-fn set_node_id(seq: u32, unique_id: UniqueId, id: NodeId) -> Vec<u8> {
+fn set_node_id(seq: u32, unique_id: UniqueId, kept: KeptId) -> Vec<u8> {
     let mut buf = [0u8; 32];
     let args = SetNodeIdArgs {
         unique_id,
-        node: id,
+        node: kept.node,
+        origin: kept.origin,
     }
     .to_ww_bytes(&mut buf)
     .unwrap()
@@ -135,7 +138,7 @@ pub(crate) fn rates() -> BusBitRates {
 #[test]
 fn a_node_with_an_id_sends_a_heartbeat_each_period() {
     let uid = unique_id(1);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     let (source, destination, bytes) = sent(&mut d, ms(3_500)).unwrap();
     assert_eq!(source, Source::Node(node(5)));
     assert_eq!(destination, Destination::All);
@@ -191,13 +194,13 @@ fn a_node_without_an_id_asks_the_allocator_until_it_answers() {
 
     // the allocator's answer to All, for another node first
     let now = ms(2_000);
-    let other = set_node_id(0, unique_id(3), node(10));
+    let other = set_node_id(0, unique_id(3), KeptId::allocated(node(10)));
     assert_eq!(handle(&mut d, now, Source::Node(HOST), &other), None);
     assert_eq!(d.node(), None);
-    let ours = set_node_id(0, uid, node(9));
+    let ours = set_node_id(0, uid, KeptId::allocated(node(9)));
     assert_eq!(
         handle(&mut d, now, Source::Node(HOST), &ours),
-        Some(Event::NodeId(Some(node(9))))
+        Some(Event::NodeId(Some(KeptId::allocated(node(9)))))
     );
     let sent_now = all_sent(&mut d, now);
     assert_eq!(sent_now.len(), 1, "a heartbeat at once, no reply to seq 0");
@@ -223,45 +226,33 @@ fn pseudo_ids_differ_between_boards() {
 #[test]
 fn a_host_re_addresses_a_node_by_its_unique_id() {
     let uid = unique_id(6);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     all_sent(&mut d, ms(0));
     let event = handle(
         &mut d,
         ms(10),
         Source::Node(HOST),
-        &set_node_id(3, uid, node(12)),
+        &set_node_id(3, uid, KeptId::set(node(12))),
     );
-    assert_eq!(event, Some(Event::NodeId(Some(node(12)))));
-    let replies = all_sent(&mut d, ms(10));
+    assert_eq!(event, Some(Event::NodeId(Some(KeptId::set(node(12))))));
+    assert_eq!(d.node(), None, "it listens first");
+    let from = listened(&mut d, ms(10), uid);
+    let replies = all_sent(&mut d, from);
+    assert_eq!(replies.len(), 2, "the answer and a heartbeat");
     let (source, destination, bytes) = &replies[0];
     assert_eq!(*source, Source::Node(node(12)));
     assert_eq!(*destination, Destination::Node(HOST));
-    let ChorusMessage::Value { seq, data } = ChorusMessage::from_ww_bytes(bytes).unwrap() else {
-        panic!("not a value");
-    };
-    assert_eq!((seq, data.0), (UNib32(3), &[][..]));
+    assert_eq!(reply_of(bytes), (UNib32(3), Ok(vec![])));
+    assert!(heartbeat_of(&replies[1].2).fixed);
 
     // the same id again changes nothing, out of range is refused
-    assert_eq!(
-        handle(
-            &mut d,
-            ms(20),
-            Source::Node(HOST),
-            &set_node_id(0, uid, node(12))
-        ),
-        None
-    );
-    assert_eq!(
-        handle(
-            &mut d,
-            ms(20),
-            Source::Node(HOST),
-            &set_node_id(4, uid, node(64))
-        ),
-        None
-    );
+    let now = DeviceMicros::from_raw(from.raw() + 10_000);
+    let same = set_node_id(0, uid, KeptId::set(node(12)));
+    assert_eq!(handle(&mut d, now, Source::Node(HOST), &same), None);
+    let above = set_node_id(4, uid, KeptId::set(node(64)));
+    assert_eq!(handle(&mut d, now, Source::Node(HOST), &above), None);
     assert_eq!(d.node(), Some(node(12)));
-    let replies = all_sent(&mut d, ms(20));
+    let replies = all_sent(&mut d, now);
     let refused = replies
         .iter()
         .map(|(.., bytes)| ChorusMessage::from_ww_bytes(bytes).unwrap())
@@ -279,7 +270,7 @@ fn a_host_re_addresses_a_node_by_its_unique_id() {
 #[test]
 fn bit_rates_by_unique_id_and_for_the_whole_bus() {
     let uid = unique_id(7);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     let mut buf = [0u8; 32];
     let set = SetBitRateArgs {
         unique_id: uid,
@@ -326,7 +317,7 @@ fn too_fast() -> BusBitRates {
 #[test]
 fn refuses_bit_rates_its_controller_cannot_run_at() {
     let uid = unique_id(7);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     all_sent(&mut d, ms(0));
     let host = Source::Node(HOST);
     let refused = |d: &mut NodeDiscovery<'_>| {
@@ -385,7 +376,12 @@ fn switch_step(
 
 #[test]
 fn a_bus_wide_switch_waits_for_its_commit_its_shared_time_and_its_keep() {
-    let mut d = NodeDiscovery::new(config(unique_id(15)), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(
+        config(unique_id(15)),
+        Some(KeptId::allocated(node(5))),
+        None,
+        7,
+    );
     all_sent(&mut d, ms(0));
     let t = UnixMicros::from_raw(10_000_000);
     let mut buf = [0u8; 96];
@@ -482,7 +478,12 @@ fn a_bus_wide_switch_waits_for_its_commit_its_shared_time_and_its_keep() {
 
 #[test]
 fn messages_of_the_node_s_own_roles_are_not_discovery_s() {
-    let mut d = NodeDiscovery::new(config(unique_id(16)), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(
+        config(unique_id(16)),
+        Some(KeptId::allocated(node(5))),
+        None,
+        7,
+    );
     let mut buf = [0u8; 64];
     let joint = ww_version::GlobalTypeId::new(517);
     let call = ChorusMessage::Call {
@@ -516,7 +517,7 @@ fn messages_of_the_node_s_own_roles_are_not_discovery_s() {
 #[test]
 fn a_roll_call_gets_the_node_info() {
     let uid = unique_id(9);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     all_sent(&mut d, ms(0));
     let mut buf = [0u8; 16];
     let read = ChorusMessage::Read {
@@ -560,11 +561,12 @@ fn a_roll_call_gets_the_node_info() {
     );
 }
 
-pub(crate) fn heartbeat_from(uid_hash: UidHash) -> Vec<u8> {
+pub(crate) fn heartbeat_from(uid_hash: UidHash, fixed: bool) -> Vec<u8> {
     let mut buf = [0u8; 8];
     ChorusMessage::Heartbeat(Heartbeat {
+        fixed,
         uptime: ww_chorus::ww_chorus_api::Uptime::new(
-            wire_weaver::shrink_wrap::un::U24::new(100).unwrap(),
+            wire_weaver::shrink_wrap::un::U23::new(100).unwrap(),
         ),
         health: ww_chorus::ww_chorus_api::Health::Nominal,
         mode: Mode::Operational,
@@ -580,8 +582,13 @@ pub(crate) fn heartbeat_from(uid_hash: UidHash) -> Vec<u8> {
 fn the_lower_uid_hash_keeps_the_id() {
     let (a, b) = (unique_id(11), unique_id(12));
     let (low, high) = if a.hash() < b.hash() { (a, b) } else { (b, a) };
-    let mut keeper = NodeDiscovery::new(config(low), Some(node(5)), None, 7);
-    let mut loser = NodeDiscovery::new(config(high), Some(node(5)), Some(node(5)), 7);
+    let mut keeper = NodeDiscovery::new(config(low), Some(KeptId::allocated(node(5))), None, 7);
+    let mut loser = NodeDiscovery::new(
+        config(high),
+        Some(KeptId::allocated(node(5))),
+        Some(node(5)),
+        7,
+    );
     all_sent(&mut keeper, ms(0));
     all_sent(&mut loser, ms(0));
 
@@ -591,7 +598,7 @@ fn the_lower_uid_hash_keeps_the_id() {
             &mut keeper,
             now,
             Source::Node(node(5)),
-            &heartbeat_from(high.hash())
+            &heartbeat_from(high.hash(), false)
         ),
         None
     );
@@ -623,12 +630,12 @@ fn the_lower_uid_hash_keeps_the_id() {
 #[test]
 fn heartbeats_of_other_ids_and_equal_hashes_change_nothing() {
     let uid = unique_id(13);
-    let mut d = NodeDiscovery::new(config(uid), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
     all_sent(&mut d, ms(0));
     let next = d.poll_at();
-    let other = heartbeat_from(UidHash(0));
+    let other = heartbeat_from(UidHash(0), false);
     assert_eq!(handle(&mut d, ms(1), Source::Node(node(6)), &other), None);
-    let same = heartbeat_from(uid.hash());
+    let same = heartbeat_from(uid.hash(), false);
     assert_eq!(handle(&mut d, ms(1), Source::Node(node(5)), &same), None);
     assert_eq!(d.poll_at(), next);
     assert_eq!(d.node(), Some(node(5)));
@@ -636,11 +643,190 @@ fn heartbeats_of_other_ids_and_equal_hashes_change_nothing() {
 
 #[test]
 fn uptime_counts_whole_seconds_since_boot() {
-    let mut d = NodeDiscovery::new(config(unique_id(14)), Some(node(5)), None, 7);
+    let mut d = NodeDiscovery::new(
+        config(unique_id(14)),
+        Some(KeptId::allocated(node(5))),
+        None,
+        7,
+    );
     let five_hours = 5 * 3_600_000;
     let (_, _, bytes) = sent(&mut d, ms(five_hours + 999)).unwrap();
     assert_eq!(heartbeat_of(&bytes).uptime.get().value(), 18_000);
     let next = d.poll_at();
     let (_, _, bytes) = sent(&mut d, next).unwrap();
     assert_eq!(heartbeat_of(&bytes).uptime.get().value(), 18_001);
+}
+
+/// When `d`, which starts to listen at `from`, takes its fixed id: silent until then.
+fn listened(
+    d: &mut NodeDiscovery<'_>,
+    from: DeviceMicros<u64>,
+    unique_id: UniqueId,
+) -> DeviceMicros<u64> {
+    assert_eq!(sent(d, from), None);
+    let until = d.poll_at();
+    let hash = u64::from(unique_id.hash().0);
+    assert_eq!(until.raw(), from.raw() + 1_500_000 + 4 * hash);
+    let before = DeviceMicros::from_raw(until.raw() - 1);
+    assert_eq!(sent(d, before), None);
+    until
+}
+
+/// A node that uses the fixed id 5, and the time it took it.
+fn settled(unique_id: UniqueId) -> (NodeDiscovery<'static>, DeviceMicros<u64>) {
+    let kept = Some(KeptId::set(node(5)));
+    let mut d = NodeDiscovery::new(config(unique_id), kept, None, 7);
+    assert_eq!(d.node(), None);
+    let now = listened(&mut d, ms(0), unique_id);
+    assert_eq!(all_sent(&mut d, now).len(), 1);
+    assert_eq!(d.node(), Some(node(5)));
+    (d, now)
+}
+
+#[test]
+fn a_newcomer_with_a_fixed_id_in_use_reports_it_and_sends_nothing_else() {
+    let uid = unique_id(17);
+    let kept = Some(KeptId::set(node(5)));
+    // whatever the hash of the board there, its own included
+    for hash in [UidHash(0), UidHash(0xffff), uid.hash()] {
+        let mut d = NodeDiscovery::new(config(uid), kept, None, 7);
+        assert_eq!(sent(&mut d, ms(0)), None);
+        let there = heartbeat_from(hash, true);
+        let event = handle(&mut d, ms(700), Source::Node(node(5)), &there);
+        assert_eq!(event, Some(Event::IdConflict(node(5))));
+        assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
+
+        // reported at once and again, from an anonymous source to the allocator
+        let mut last = ms(700);
+        for wait in [0..=65_535, 1_000_000..=2_048_575, 1_000_000..=2_048_575] {
+            let at = d.poll_at();
+            assert!(wait.contains(&(at.raw() - last.raw())), "{at:?}");
+            last = at;
+            let [(source, destination, bytes)] = &all_sent(&mut d, at)[..] else {
+                panic!("one message");
+            };
+            assert!(matches!(source, Source::Anonymous(_)), "{source:?}");
+            assert_eq!(*destination, Destination::Allocator);
+            let ChorusMessage::Call {
+                target: ChorusTarget::Item { trait_gid, item },
+                args,
+                ..
+            } = ChorusMessage::from_ww_bytes(bytes).unwrap()
+            else {
+                panic!("not a call");
+            };
+            assert_eq!(trait_gid, ALLOCATOR_GID);
+            assert_eq!(item.get().0, allocator::ID_CONFLICT);
+            let args = IdConflictArgs::from_ww_bytes(args.0).unwrap();
+            let expected = IdConflictArgs {
+                unique_id: uid,
+                node: node(5),
+            };
+            assert_eq!(args, expected);
+        }
+
+        // the allocator can't move it, a person can
+        let allocated = set_node_id(0, uid, KeptId::allocated(node(9)));
+        assert_eq!(handle(&mut d, last, Source::Node(HOST), &allocated), None);
+        assert_eq!(d.conflict(), Some(node(5)));
+        let set = KeptId::set(node(9));
+        let event = handle(&mut d, last, Source::Node(HOST), &set_node_id(0, uid, set));
+        assert_eq!(event, Some(Event::NodeId(Some(set))));
+        assert_eq!(d.conflict(), None);
+        let now = listened(&mut d, last, uid);
+        assert_eq!(all_sent(&mut d, now).len(), 1);
+        assert_eq!(d.node(), Some(node(9)));
+    }
+}
+
+#[test]
+fn of_two_fixed_ids_in_use_the_lower_uid_hash_keeps_it() {
+    let uid = unique_id(18);
+    let at_five = Source::Node(node(5));
+
+    let (mut d, now) = settled(uid);
+    let higher = UidHash(uid.hash().0 + 1);
+    let event = handle(&mut d, now, at_five, &heartbeat_from(higher, true));
+    assert_eq!((event, d.poll_at()), (None, now), "a heartbeat at once");
+    let lower = UidHash(uid.hash().0 - 1);
+    let event = handle(&mut d, now, at_five, &heartbeat_from(lower, true));
+    assert_eq!(event, Some(Event::IdConflict(node(5))));
+    assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
+
+    // the same hash looks like its own frame: the host's roll call finds it
+    let (mut d, now) = settled(uid);
+    let event = handle(&mut d, now, at_five, &heartbeat_from(uid.hash(), true));
+    assert_eq!(event, None);
+    assert_eq!(d.node(), Some(node(5)));
+}
+
+#[test]
+fn a_fixed_id_beats_a_movable_one_whatever_the_hashes() {
+    let uid = unique_id(19);
+    let at_five = Source::Node(node(5));
+    for hash in [UidHash(0), UidHash(0xffff), uid.hash()] {
+        // in use
+        let (mut d, now) = settled(uid);
+        let movable = heartbeat_from(hash, false);
+        assert_eq!(handle(&mut d, now, at_five, &movable), None);
+        assert_eq!((d.node(), d.poll_at()), (Some(node(5)), now));
+
+        // while it listens: it takes the id at once
+        let kept = Some(KeptId::set(node(5)));
+        let mut d = NodeDiscovery::new(config(uid), kept, None, 7);
+        assert_eq!(sent(&mut d, ms(0)), None);
+        assert_eq!(handle(&mut d, ms(300), at_five, &movable), None);
+        let (source, _, bytes) = sent(&mut d, ms(300)).expect("a heartbeat at once");
+        assert_eq!(source, at_five);
+        assert!(heartbeat_of(&bytes).fixed);
+
+        // the movable one leaves
+        let kept = Some(KeptId::allocated(node(5)));
+        let mut d = NodeDiscovery::new(config(uid), kept, None, 7);
+        all_sent(&mut d, ms(0));
+        let fixed = heartbeat_from(hash, true);
+        let event = handle(&mut d, ms(300), at_five, &fixed);
+        assert_eq!(event, Some(Event::NodeId(None)));
+        assert_eq!((d.node(), d.conflict()), (None, None));
+    }
+}
+
+#[test]
+fn a_setting_overrides_who_gave_the_id() {
+    let uid = unique_id(20);
+    let with = |id_policy, origin| {
+        let config = NodeConfig {
+            id_policy,
+            ..config(uid)
+        };
+        let kept = KeptId {
+            node: node(5),
+            origin,
+        };
+        let mut d = NodeDiscovery::new(config, Some(kept), None, 7);
+        all_sent(&mut d, ms(0));
+        // past the listening: 1.5 s and up to 262 ms
+        all_sent(&mut d, ms(1_800));
+        let fixed = heartbeat_from(UidHash(0), true);
+        handle(&mut d, ms(1_900), Source::Node(node(5)), &fixed)
+    };
+    let moves = Some(Event::NodeId(None));
+    let stays = Some(Event::IdConflict(node(5)));
+    assert_eq!(with(IdPolicy::ByOrigin, IdOrigin::Set), stays);
+    assert_eq!(with(IdPolicy::ByOrigin, IdOrigin::Allocated), moves);
+    assert_eq!(with(IdPolicy::Fixed, IdOrigin::Allocated), stays);
+    assert_eq!(with(IdPolicy::Movable, IdOrigin::Set), moves);
+}
+
+#[test]
+fn a_node_with_a_fixed_id_refuses_another_from_the_allocator() {
+    let uid = unique_id(21);
+    let (mut d, now) = settled(uid);
+    let allocated = set_node_id(6, uid, KeptId::allocated(node(9)));
+    assert_eq!(handle(&mut d, now, Source::Node(HOST), &allocated), None);
+    assert_eq!(d.node(), Some(node(5)));
+    let (_, _, bytes) = sent(&mut d, now).unwrap();
+    let error = Error::new(err_seq::USER_ERROR, ErrorKind::UserStr("node id is fixed"));
+    let refused = format!("{:?}", ChorusError::Request(error));
+    assert_eq!(reply_of(&bytes), (UNib32(6), Err(refused)));
 }

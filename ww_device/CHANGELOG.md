@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `take_event` gives a node id as a `KeptId`, and `IdConflict` when another board uses the fixed id (CBUS-17).
 - `take_event` gives `TryBitRate` and `ReturnBitRate` for a switch of the whole bus, was `SwitchBitRate` (CBUS-16).
 - The session of a CAN sender, and `CanSink`'s key, is a `ww_link::can::SourceId` (CBUS-2).
 - `PacketSource::Key` is a `FrameKey`, `ReceivedFrame` gains `gap`, `DatagramSocket::Addr` is a `SessionKey` (TR-6).

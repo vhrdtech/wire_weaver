@@ -10,13 +10,13 @@ use chorus_bus_api::{Angle, JOINT_COMPACT_GID, JointTorque};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver_client::Error;
 use wire_weaver_client::can::bus_client::{
     BusGroup, BusProperty, BusRequest, BusScope, BusTarget, ChorusErrorOwned, Collected,
     NodeResult, ReadOnly, ReadWrite, SessionNode,
 };
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, SharedClock};
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use wire_weaver_client::{Error, WwClient};
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
 use ww_chorus::Node;
 use ww_chorus::discovery::KeptId;
@@ -239,6 +239,29 @@ async fn late_answers_are_kept_apart() {
         let expected = expected.map(|(n, raw)| (node(n), Some(Angle::new(raw))));
         assert_eq!(late, expected);
         assert_eq!(angles.values().count(), 0, "still missing");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_deadline_between_two_answers_splits_them() {
+    on_each(async |served| {
+        let leg = Leg::new(served, "client split", |_, _| {});
+        leg.ready(3).await;
+        let mut splits = 0;
+        // the answers are about 100 µs apart on the bus
+        for deadline in (50..5000).step_by(50).map(Duration::from_micros) {
+            let read = leg.angle(GROUP).read().deadline(deadline);
+            let mut angles = read.collect().await.unwrap();
+            let in_time = angles.values().count();
+            angles.wait_late(Duration::from_secs(1)).await.unwrap();
+            assert_eq!(in_time + angles.late().len(), 3, "after {deadline:?}");
+            if in_time == 3 {
+                break;
+            }
+            splits += usize::from(in_time > 0);
+        }
+        assert!(splits > 0, "every deadline took all or none");
     })
     .await;
 }

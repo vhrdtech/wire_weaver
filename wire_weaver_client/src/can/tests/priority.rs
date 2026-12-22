@@ -13,9 +13,12 @@ use crate::can::{ALL, CanBus, CanBusConfig, CanFormat};
 /// The longest message of the node, and the length of the split one.
 const SLOT: usize = 600;
 
-/// A node with 3 priority classes, the fewest a receiver keeps, gets the urgent messages first and all whole: one to
-/// itself, one to all, and between them one to another node.
-async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, format: CanFormat) {
+/// A node with 3 priority classes, the fewest a receiver keeps, and `N` message slots gets the urgent messages first
+/// and all whole: one to itself, one to all, and between them one to another node.
+async fn an_urgent_message_overtakes_a_split_one<F: CanForm, const N: usize>(
+    sim: BusConfig,
+    format: CanFormat,
+) {
     let bus = Bus::new(sim);
     // read only once all are sent
     let node = bus.attach(NodeConfig {
@@ -27,12 +30,12 @@ async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, for
         bus.attach(NodeConfig::default()),
         format != CanFormat::Classic,
     );
-    let name = format!("overtake:{format:?}");
+    let name = format!("overtake:{format:?}:{N}");
     let host = CanBus::attach(name, interface, CanBusConfig::new().format(format)).unwrap();
-    let mut assembly = vec![0u8; 3 * SLOT + F::FRAME_LEN];
+    let mut assembly = vec![0u8; N * SLOT + F::FRAME_LEN];
     let source = CanSource::<_, 64, 3, F>::new(Driver::new(node), node_id(1));
     let mut rx =
-        FramedRx::<_, _, RxFramer<'_, F, CanSender, 3>>::with_slots(source, &mut assembly, SLOT);
+        FramedRx::<_, _, RxFramer<'_, F, CanSender, N>>::with_slots(source, &mut assembly, SLOT);
 
     let long: Vec<u8> = (0..SLOT).map(|n| n as u8).collect();
     let (mut background, mut alarms) = (host.chorus(), host.chorus());
@@ -63,12 +66,26 @@ async fn an_urgent_message_overtakes_a_split_one<F: CanForm>(sim: BusConfig, for
 #[tokio::test(start_paused = true)]
 async fn an_urgent_message_overtakes_a_split_one_on_classic_can() {
     let sim = BusConfig::classic(BitRate::M1);
-    an_urgent_message_overtakes_a_split_one::<CanFraming>(sim, CanFormat::Classic).await;
+    an_urgent_message_overtakes_a_split_one::<CanFraming, 3>(sim, CanFormat::Classic).await;
 }
 
 #[tokio::test(start_paused = true)]
 async fn an_urgent_message_overtakes_a_split_one_on_can_fd() {
     let sim = BusConfig::fd(BitRate::M1, BitRate::M5);
     let format = CanFormat::Fd { rate_switch: true };
-    an_urgent_message_overtakes_a_split_one::<CanFdFraming>(sim, format).await;
+    an_urgent_message_overtakes_a_split_one::<CanFdFraming, 3>(sim, format).await;
+}
+
+/// A small node has one slot for all classes: the urgent messages are read past the split one in it.
+#[tokio::test(start_paused = true)]
+async fn an_urgent_message_overtakes_a_split_one_in_the_only_slot_on_classic_can() {
+    let sim = BusConfig::classic(BitRate::M1);
+    an_urgent_message_overtakes_a_split_one::<CanFraming, 1>(sim, CanFormat::Classic).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_urgent_message_overtakes_a_split_one_in_the_only_slot_on_can_fd() {
+    let sim = BusConfig::fd(BitRate::M1, BitRate::M5);
+    let format = CanFormat::Fd { rate_switch: true };
+    an_urgent_message_overtakes_a_split_one::<CanFdFraming, 1>(sim, format).await;
 }

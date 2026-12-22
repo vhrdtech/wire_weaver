@@ -86,6 +86,10 @@ each share one. The count table holds one byte per sender, `SOURCES` times `LEVE
 Each class assembles one split message at a time. A message of a higher class can therefore arrive while a long one
 of a lower class is still coming in. The assembly buffer holds a message slot for each class.
 
+A small node can have fewer slots, even one. A one-frame message, such as an alarm, still arrives while a long one
+fills the only slot, and neither is lost. Two split messages at once need two slots: with one, the second drops the
+first.
+
 ### What goes first
 
 The identifier decides which node's frame goes first. Inside one node, the messages wait for each other, so a long

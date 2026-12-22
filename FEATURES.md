@@ -1609,7 +1609,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `FramedRxOwned` reassemble each sender's split messages in a slot of their own, with a `SeqRx` per slot. The medium
   gives each frame a key (on CAN, the source id and priority class), the firmware sizes the slots (`N`, one by
   default at no cost), and `abort(key)` drops one sender's partial message. A sender without a slot takes the least
-  recently heard slot without a partial message, or else drops the least recently heard partial (`SlotStats`).
+  recently heard slot without a partial message. When there is none, its whole messages pass the slots, and its `Start`
+  (with a frame prefix any frame) drops the least recently heard partial (`SlotStats`).
   `ww_device`'s `PacketSource` hands its key to the framer. See
   [several senders](docs/advanced/framer.md#several-senders), fuzz target `framer-keyed`.
 - ✅ **TR-28 Bus link: one ww_link session per peer** — A `ww_device::Server` serves up to `N` hosts on one medium
@@ -1665,8 +1666,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus).
 - 🧪 **TR-35 Urgent bypass on CAN** — A one-frame urgent message is sent past a split message in progress, instead
   of waiting for its End: on the host always, on a device for the events of a `can::UrgentQueue` (feature `urgent`,
-  `CanSink::with_urgent`). Open: the first check, and a run on a board. A device's urgent replies wait for the message
-  being sent. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
+  `CanSink::with_urgent`). A receiver with one slot loses neither message. Open: the first check, and a run on a
+  board. A device's urgent replies wait for the message being sent. See [What goes first](docs/transport/can.md#what-goes-first), `wire_weaver_client`
   `can::tests::priority` and `can::tests::device_order`.
 - 🧪 **TR-36 CAN on the link tap** — A CAN connection records its frames as `Medium::Can` with `Framer::Can`: the
   identifier, then the data field. Open: the first check, and `ww_tap_decoder` (vhrdtech/ww_tools), which doesn't

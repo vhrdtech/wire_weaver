@@ -25,8 +25,10 @@ The heads that follow still say where the next message starts, and a corrupted h
 
 With [several senders](../advanced/framer.md#several-senders), the receiver reads each sender's frames in its own
 slot, so the cases above apply per sender. A frame from a sender without a slot takes the least recently heard slot
-that holds no partial message. When every slot holds one, the receiver drops the least recently heard sender's
-partial message and counts it as evicted. A slot whose message the receiver already delivered counts as free.
+that holds no partial message. When every slot holds one, a frame without a prefix takes a slot only for a `Start`:
+its whole messages are read in place, and a `Continue` or `End` is skipped. A frame with a prefix always takes one. The
+receiver then drops the least recently heard sender's partial message and counts it as evicted. A slot whose message
+the receiver already delivered counts as free.
 `abort(key)` drops one sender's partial message on the medium's word, and the receiver counts it as aborted.
 
 With a [frame prefix](framer_prefix.md), the receiver drops duplicated, late and stale frames before any of this. A

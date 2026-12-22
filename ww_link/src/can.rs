@@ -342,7 +342,8 @@ const LEVELS_MIN: usize = 3;
 /// (TR-35): the two are in different classes ([priority_class]) for every receiver, however many classes it keeps, so
 /// each one goes on assembling the split message. [Priority::URGENT] may pass [Priority::NORMAL] and below.
 ///
-/// A receiver needs a framer slot per class for it, as it does for two senders.
+/// A receiver needs no framer slot for the urgent message: it is read past the split one, see
+/// [FramedRx](ww_framer::FramedRx#senders).
 pub const fn may_overtake(urgent: Priority, split: Priority) -> bool {
     if !urgent.is_urgent() || urgent.level() <= split.level() {
         return false;

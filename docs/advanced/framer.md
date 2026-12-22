@@ -198,12 +198,14 @@ are checked per sender.
 `N` slots plus one frame. `N` is a constant chosen with the firmware, usually the number of senders the device talks
 to. With one slot, the default, `FramedRx` works as without a key and costs the same.
 
-A frame from a sender without a slot takes one, in this order:
+A frame from a sender without a slot takes the least recently heard slot that holds no partial message. When every
+slot holds one, it depends on the frame prefix:
 
-1. The least recently heard slot that holds no partial message.
-2. When every slot holds one, the least recently heard slot. The framer drops its partial message and counts it in
-   `slot_stats().evicted`.
+- Without a prefix, as on CAN, the frame passes the slots. The framer reads its whole messages in place, and the
+  partial messages stay. Only a `Start` takes the least recently heard slot.
+- With a prefix, the frame takes the least recently heard slot, because the sender's frame counter needs one.
 
+The framer drops the partial message of a slot taken from another sender and counts it in `slot_stats().evicted`.
 Whole messages never wait in a slot, so an eviction never loses one.
 
 A medium adapter that sees a sender's partial message broken, for example by a gap in a counter of its own or a

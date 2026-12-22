@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use can_cli::{BOARD_NODE, BOARD_UID, MARKS_ENV};
+use can_cli::{BOARD_NODE, BOARD_UID, MARKS_ENV, UNPLUG_ENV};
 
 /// The board as `--can` names it.
 fn node() -> String {
@@ -266,6 +266,29 @@ fn bus_ls_shows_the_node() {
     );
     assert!(!out.contains(&hex(&BOARD_UID.0)), "{out}");
     assert!(row_of(&out, BOARD_NODE).contains("operational"), "{out}");
+}
+
+/// An adapter unplugged while a command listens: what was heard is shown, then the reason, and the exit code says it.
+#[test]
+fn a_bus_that_closes_while_listening_fails_after_what_was_heard() {
+    let scratch = scratch("unplugged");
+    for command in [&["bus", "ls"][..], &["list"]] {
+        let mut args = command.to_vec();
+        args.extend(["--can", "loop@1M", "--listen-ms", "100000"]);
+        // some heartbeats of the board
+        let output = ww(&scratch, &args).env(UNPLUG_ENV, "12").output();
+        let output = output.expect("ww_loop runs");
+        let text = format!("{output:?}");
+        assert_eq!(output.status.code(), Some(1), "{text}");
+        let out = String::from_utf8_lossy(&output.stdout);
+        assert!(row_of(&out, BOARD_NODE).contains("operational"), "{text}");
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert!(err.contains("CAN bus closed: receive: unplugged"), "{text}");
+        assert!(!err.contains("Heard only"), "{text}");
+        let marked = std::fs::read_to_string(marks(&scratch)).expect("the bus was opened");
+        std::fs::remove_file(marks(&scratch)).expect("marks cleared");
+        assert_eq!(marked, "opened\nclosed\n");
+    }
 }
 
 #[test]

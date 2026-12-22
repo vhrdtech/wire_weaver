@@ -171,7 +171,7 @@ struct BoardTx(Arc<ToHost>);
 impl CanTx for BoardTx {
     type Error = ();
 
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), ()> {
+    async fn send(&mut self, id: u32, data: &[u8], _mark: Option<u8>) -> Result<(), ()> {
         self.0.push(WireFrame {
             id,
             data: data.to_vec(),
@@ -198,6 +198,7 @@ impl CanRx for BoardRx {
             id: frame.id,
             extended: true,
             len,
+            stamp: None,
         })
     }
 

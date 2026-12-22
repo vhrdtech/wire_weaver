@@ -93,6 +93,7 @@
 
 ### Features
 
+- `can::time::BusTime`: the host gives a CAN bus its time; `CanInterface::send_marked` and `take_tx_stamp` for interfaces with timestamps (CBUS-5).
 - `BusDiscovery::silent` lists the boards that are silent because another one uses their fixed node id (CBUS-17).
 - `expr::to_expr`: a value as a Rust expression `parse_value` reads back, quantities as `q!(3300 mV)`; `expr` re-exports `ww_quantity::expr` (CLT-103).
 - `CanBus::close` and `can::close_all` await `CanInterface::close`, which puts the controller back as it was (TR-40).

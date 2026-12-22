@@ -1742,9 +1742,16 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `bus.group(..).torque().write_each(..)`, `.collect(deadline)`) and `Collected<T>` with a result per node (ok,
   error, missing, incompatible, late), with deadlines computed from the medium. Data0 fan-out for nodes without
   Chorus, a bus as one hub device with its nodes under it, and `ww bus ls` / `watch` / `call` / `assign`.
-- 📋 **CBUS-5 Bus time sync** — Two-step sync frames carrying the master's hardware TX timestamp of the previous
-  sync, each node's hardware RX timestamp, and the clock estimator in `no_std` steering `ww_timebase::Clock`;
-  measured on hardware.
+- ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
+  priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
+  controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
+  integers. The best clock is the master and a standby takes over after 3 s, so requests at a shared time and
+  bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,
+  `wire_weaver_client` `can::time::BusTime`; tests `tests/chorus` (`time`), `ww_chorus`. The precision on hardware is
+  measured with CBUS-6. [Docs](docs/transport/can.md#the-time-of-the-bus).
+- 📋 **CBUS-20 TX timestamps of the FDCAN driver** — `wire_weaver_can_mcan` stamps what it receives, so a node follows
+  the bus's time. To be its master it needs the TX event FIFO, which canzone's `mcan` doesn't have yet: the stamp of a
+  frame `CanTx::send` marked, read in the interrupt within 65 ms.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
   bridge, with the timing checked by a logic analyzer. It also checks TR-6 on B129 nodes and the B135 bridge: edge
   filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off

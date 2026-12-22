@@ -1104,6 +1104,7 @@ dependencies = [
  "wire_weaver",
  "ww_chorus_api",
  "ww_client_server",
+ "ww_clock_fit",
  "ww_si",
  "ww_version",
 ]
@@ -1125,6 +1126,10 @@ dependencies = [
  "ww_global",
  "ww_si",
 ]
+
+[[package]]
+name = "ww_clock_fit"
+version = "0.1.0"
 
 [[package]]
 name = "ww_crc"

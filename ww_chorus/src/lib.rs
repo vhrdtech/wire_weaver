@@ -24,6 +24,7 @@ use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
 
 pub mod discovery;
+pub mod time;
 
 /// Units of this protocol that no other crate needs.
 pub mod units {

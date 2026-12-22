@@ -33,7 +33,8 @@ use mcan::{
     ConfigMode, ExtendedFilter, ExtendedId, FdCan, FdCanInstance, FilterAction, FilterMatch, Id,
     InterruptLine, Interrupts, NormalOperationMode, RxFifo, TxFrameHeader, config::GlobalFilter,
 };
-use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx};
+use ww_device::Instant;
+use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, instant_of};
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -151,7 +152,11 @@ pub struct McanCan {
     instance: FdCanInstance,
     format: TxFormat,
     send_timeout: Duration,
+    counter: Option<Counter>,
 }
+
+/// See [McanCan::with_timestamps].
+type Counter = fn() -> (Instant, u16);
 
 impl McanCan {
     /// Takes `can` and enables the interrupts the halves wait on: a new frame in RX FIFO 0 and a finished
@@ -165,6 +170,7 @@ impl McanCan {
             can: Mutex::new(RefCell::new(State::Running(can))),
             format,
             send_timeout: SEND_TIMEOUT,
+            counter: None,
         }
     }
 
@@ -174,6 +180,19 @@ impl McanCan {
     pub fn with_send_timeout(self, send_timeout: Duration) -> Self {
         Self {
             send_timeout,
+            ..self
+        }
+    }
+
+    /// Received frames carry the time they started ([CanRxFrame::stamp]), so the node can follow its bus's time
+    /// (CBUS-5). `counter` reads the server's clock and the controller's timestamp counter together, in one critical
+    /// section: a free running 16-bit timer at 1 MHz (TIM3 on STM32), which the firmware selects as the controller's
+    /// timestamp source (`TSCC.TSS = 10`). The controller's own counter ticks in bit times, which CAN FD changes in the
+    /// middle of a frame. A frame must be read within 65 ms.
+    #[must_use]
+    pub fn with_timestamps(self, counter: fn() -> (Instant, u16)) -> Self {
+        Self {
+            counter: Some(counter),
             ..self
         }
     }
@@ -272,7 +291,8 @@ impl CanTx for McanTx<'_> {
 
     /// Waits for a free TX FIFO element, then queues the frame with an extended identifier. Without one within the
     /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
-    async fn send(&mut self, id: u32, data: &[u8]) -> Result<(), Error> {
+    // TODO(CBUS-20): the mark goes to the TX event FIFO
+    async fn send(&mut self, id: u32, data: &[u8], _mark: Option<u8>) -> Result<(), Error> {
         let header = self.can.header(id)?;
         let waker = &wakers(self.can.instance).tx;
         let queued = poll_fn(|cx| {
@@ -324,7 +344,16 @@ impl CanRx for McanRx<'_> {
                                 Id::Standard(id) => (u32::from(id.as_raw()), false),
                                 Id::Extended(id) => (id.as_raw(), true),
                             };
-                            return Poll::Ready(Ok(CanRxFrame { id, extended, len }));
+                            let stamp = self.can.counter.map(|counter| {
+                                let (now, counter) = counter();
+                                instant_of(now, counter, header.timestamp)
+                            });
+                            return Poll::Ready(Ok(CanRxFrame {
+                                id,
+                                extended,
+                                len,
+                                stamp,
+                            }));
                         }
                         Ok(None) => return Poll::Pending,
                         Err(e) => return Poll::Ready(Err(e.into())),

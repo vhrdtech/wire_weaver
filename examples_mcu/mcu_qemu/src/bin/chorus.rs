@@ -8,7 +8,7 @@
 //! instructions. `examples_mcu/fw_budget --chorus` (`just chorus-budget`) runs it and adds the flash.
 //!
 //! With `chorus-discovery` the board also takes part in discovery (CBUS-2): every step goes through it first, and
-//! each run adds a heartbeat and a roll call.
+//! each run adds a heartbeat and a roll call. With `chorus-bus-time` it follows the bus's time (CBUS-5), then gives it.
 #![no_main]
 #![no_std]
 
@@ -75,6 +75,8 @@ enum Reply {
     Heartbeat,
     #[cfg(feature = "chorus-discovery")]
     Info,
+    #[cfg(feature = "chorus-bus-time")]
+    TimeSync,
 }
 
 /// What the board has after a step.
@@ -113,7 +115,7 @@ impl PacketSink for ScriptSink {
     ) -> Result<(), Infallible> {
         let head = meta.out_of_band;
         let id = self.transmitter.next_id(self.to, head, meta.priority);
-        self.wire.send(id.to_raw(), frame).await
+        self.wire.send(id.to_raw(), frame, None).await
     }
 }
 
@@ -186,6 +188,8 @@ impl<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>> Bench<H> {
                 ChorusMessage::Heartbeat(_) => Reply::Heartbeat,
                 #[cfg(feature = "chorus-discovery")]
                 ChorusMessage::Value { seq, .. } if seq.0 == ROLL_CALL.0 => Reply::Info,
+                #[cfg(feature = "chorus-bus-time")]
+                ChorusMessage::TimeSync(_) => Reply::TimeSync,
                 ChorusMessage::Refused { seq, error } if seq.0 == 7 => {
                     assert!(matches!(error, ChorusError::TraitNotHere), "{error:?}");
                     Reply::NoSuchTrait
@@ -262,6 +266,51 @@ fn step(n: u8) -> ChorusMessage<'static> {
     }
 }
 
+/// The board hears a master, then takes over from it, twice.
+#[cfg(feature = "chorus-bus-time")]
+fn bus_time<H: BusRequests<SourceId> + BusMedium<chorus_server::Tx, Rx>>(
+    bench: &mut Bench<H>,
+    wires: &'static chorus_server::Wires,
+    clock: &'static Cell<u64>,
+    state: State,
+) {
+    use ww_chorus::ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
+    const PERIOD: u64 = 250_000;
+    const SYNCS: u64 = 12;
+    let set = |now: u64| {
+        clock.set(now);
+        wires.to_board.now.set(now);
+        wires.from_board.now.set(now);
+    };
+    for run in 0..2 {
+        bench.run = run;
+        let start = (run as u64 + 1) * 60_000_000;
+        set(start);
+        // the master of the run before sends one more
+        serve(&mut bench.server, bench.board);
+        bench.reply();
+        for n in 0..SYNCS {
+            let now = start + n * PERIOD;
+            set(now);
+            let prev = if n == 0 { 0 } else { EPOCH + now - PERIOD };
+            let sync = ChorusMessage::TimeSync(TimeSync {
+                seq: TimeSyncSeq::new(U4::new(n as u8).expect("below 16")),
+                quality: TimeQuality::LINE,
+                prev: UnixMicros::from_raw(U52::new(prev).expect("52 bits")),
+            });
+            let label = match n {
+                0 => "time sync, the first",
+                11 => "time sync, steers the clock",
+                _ => "(time sync)",
+            };
+            bench.message(label, ALL, sync, (Reply::None, state));
+        }
+        // 3 s of silence and 20 ms for each node id below its own
+        set(start + SYNCS * PERIOD + 4_000_000);
+        bench.step("time sync, sent as the master", (Reply::TimeSync, state));
+    }
+}
+
 #[exception]
 unsafe fn HardFault(_frame: &ExceptionFrame) -> ! {
     debug::exit(debug::EXIT_FAILURE);
@@ -311,6 +360,18 @@ fn main() -> ! {
     });
     #[cfg(feature = "chorus-discovery")]
     let server = server.with_discovery(chorus_server::discovery());
+    #[cfg(feature = "chorus-bus-time")]
+    let server = {
+        let (time, steered) = chorus_server::bus_time();
+        server.with_time(time, steered)
+    };
+    #[cfg(feature = "chorus-bus-time")]
+    writeln!(
+        stdout,
+        "static {} NodeTime",
+        size_of::<ww_chorus::time::NodeTime>()
+    )
+    .expect("semihosting write");
     let mut bench = Bench {
         server,
         board: board(),
@@ -438,6 +499,8 @@ fn main() -> ! {
             bench.step("roll call, the node answers", (Reply::Info, state));
         }
     }
+    #[cfg(feature = "chorus-bus-time")]
+    bus_time(&mut bench, wires, clock, state);
     writeln!(bench.stdout, "chorus: ok").expect("semihosting write");
     debug::exit(debug::EXIT_SUCCESS);
     loop {

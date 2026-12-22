@@ -7,6 +7,9 @@
 //!
 //! A node that takes part in discovery (CBUS-2) has its `NodeDiscovery` in the server too (`with_discovery`): it
 //! takes its own messages before the node, sends heartbeats, and sets the node's address on the medium.
+//!
+//! A node that follows the bus's time, or gives it (CBUS-5), has its `NodeTime` there as well (`with_time`), with the
+//! shared clock it steers.
 
 use crate::link::SessionKey;
 use crate::time::Instant;
@@ -61,6 +64,8 @@ pub struct BusReply<'b, K> {
     pub to: K,
     pub priority: Priority,
     pub message: &'b [u8],
+    /// The medium notes under it when the frame starts on the wire ([MessageTx::mark]): the bus's time.
+    pub mark: Option<u8>,
 }
 
 /// What [BusRequests::next] hands out.
@@ -126,8 +131,8 @@ pub trait LaterReplies<K>: Default + sealed::Sealed {
     ) -> Option<BusReply<'_, K>>;
 }
 
-/// What a server's bus does with the medium itself: discovery (CBUS-2) sends from the node's own address and to
-/// every node. Sealed as [BusRequests] is; only a `Chorus` with discovery has code for it.
+/// What a server's bus does with the medium itself: discovery (CBUS-2) and the bus's time (CBUS-5) send from the node's
+/// own address and to every node. Sealed as [BusRequests] is; only a `Chorus` with one of them has code for it.
 pub trait BusMedium<Tx: MessageTx, Rx: MessageRx>: sealed::Sealed {
     /// Whether it sends anything of its own: without, a server leaves out the code for it.
     const SENDS: bool;
@@ -162,8 +167,8 @@ mod sealed {
     pub trait Sealed {}
     impl Sealed for super::NoChorus {}
     #[cfg(feature = "chorus")]
-    impl<F, const G: usize, const S: usize, const B: usize, const AT: usize, D> Sealed
-        for super::Chorus<'_, F, G, S, B, AT, D>
+    impl<F, const G: usize, const S: usize, const B: usize, const AT: usize, D, T> Sealed
+        for super::Chorus<'_, F, G, S, B, AT, D, T>
     {
     }
     #[cfg(feature = "chorus")]
@@ -172,6 +177,10 @@ mod sealed {
     impl Sealed for super::NoDiscovery {}
     #[cfg(feature = "chorus")]
     impl Sealed for super::Discovering<'_, '_> {}
+    #[cfg(feature = "chorus")]
+    impl Sealed for super::NoTime {}
+    #[cfg(feature = "chorus")]
+    impl<C> Sealed for super::Timing<'_, C> {}
 }
 
 /// No Chorus node: the server's default.
@@ -236,17 +245,22 @@ impl<K> LaterReplies<K> for NoChorus {
 }
 
 #[cfg(feature = "chorus")]
-pub use node::{Chorus, Discovering, Discovery, DiscoveryRx, DiscoveryTx, Later, NoDiscovery};
+pub use node::{
+    Chorus, ChorusTiming, Discovering, Discovery, DiscoveryMedium, DiscoveryRx, DiscoveryTx, Later,
+    NoDiscovery, NoTime, Time, TimeMedium, TimeTx, Timing,
+};
 
 #[cfg(feature = "chorus")]
 mod node {
     use super::{BusMedium, BusNext, BusReply, BusRequests, LaterReplies, NodeKey, sealed};
+    use crate::can::TxStamp;
     use crate::time::Instant;
     use crate::transport::{Addressed, Destination, MessageRx, MessageTx};
     use core::time::Duration;
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
     use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
+    use ww_chorus::time::{BusClock, NodeTime};
     use ww_chorus::ww_chorus_api::NodeId;
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
     use ww_client_server::held::SharedTime;
@@ -255,8 +269,9 @@ mod node {
     /// What a reply on the bus has around the value: its kind, the seq and the kind of an error.
     const REPLY_HEAD: usize = 8;
 
-    /// A server's Chorus node and the shared clock its times are on, given with `with_chorus`, and its part in
-    /// discovery, given with `with_discovery` ([NoDiscovery] until then).
+    /// A server's Chorus node and the shared clock its times are on, given with `with_chorus`, its part in
+    /// discovery, given with `with_discovery` ([NoDiscovery] until then), and in the bus's time, given with `with_time`
+    /// ([NoTime] until then).
     pub struct Chorus<
         'a,
         F,
@@ -265,11 +280,13 @@ mod node {
         const BYTES: usize = { ww_chorus::BYTES_DEFAULT },
         const AT: usize = 0,
         D = NoDiscovery,
+        T = NoTime,
     > {
         node: &'a mut Node<GROUPS, SYNCS, BYTES, AT>,
         shared: F,
         wake: Option<Instant>,
         discovery: D,
+        time: T,
     }
 
     impl<
@@ -289,14 +306,19 @@ mod node {
                 shared,
                 wake: None,
                 discovery: NoDiscovery,
+                time: NoTime,
             }
         }
+    }
 
+    impl<'a, F, const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize, T>
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, NoDiscovery, T>
+    {
         /// Takes part in discovery with `discovery`, a `static` of the firmware.
         pub fn with_discovery<'c>(
             self,
             discovery: &'a mut NodeDiscovery<'c>,
-        ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, Discovering<'a, 'c>> {
+        ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, Discovering<'a, 'c>, T> {
             Chorus {
                 node: self.node,
                 shared: self.shared,
@@ -309,6 +331,7 @@ mod node {
                     conflict: None,
                     bit_rate: None,
                 },
+                time: self.time,
             }
         }
     }
@@ -316,14 +339,50 @@ mod node {
     impl<'a, F, const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize, D>
         Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D>
     {
+        /// Follows the bus's time with `time`, a `static` of the firmware, and `clock`, or gives it to the others.
+        pub fn with_time<C: BusClock>(
+            self,
+            time: &'a mut NodeTime,
+            clock: C,
+        ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'a, C>> {
+            Chorus {
+                node: self.node,
+                shared: self.shared,
+                // the first `handle` starts to listen for a time master
+                wake: Some(Instant::from_micros(0)),
+                discovery: self.discovery,
+                time: Timing { time, clock },
+            }
+        }
+    }
+
+    impl<
+        F,
+        const GROUPS: usize,
+        const SYNCS: usize,
+        const BYTES: usize,
+        const AT: usize,
+        D,
+        C: BusClock,
+    > Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'_, C>>
+    {
+        /// The node's part in the bus's time, to set its cable delay or see whom it follows.
+        pub fn time(&mut self) -> &mut NodeTime {
+            self.time.time
+        }
+    }
+
+    impl<'a, F, const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize, D, T>
+        Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, T>
+    {
         /// The node, to join a group or read what it counted.
         pub fn node(&mut self) -> &mut Node<GROUPS, SYNCS, BYTES, AT> {
             self.node
         }
     }
 
-    impl<'c, F, const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize>
-        Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, Discovering<'_, 'c>>
+    impl<'c, F, const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usize, T>
+        Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, Discovering<'_, 'c>, T>
     {
         /// The node's discovery, to set the health and mode its heartbeat tells.
         pub fn discovery(&mut self) -> &mut NodeDiscovery<'c> {
@@ -461,6 +520,209 @@ mod node {
         fn set_own(&mut self, node: Option<NodeId>);
     }
 
+    /// A server's part in the bus's time (CBUS-5): [NoTime] or [Timing]. Sealed.
+    pub trait Time: sealed::Sealed {
+        /// Whether there is one: without, a server leaves out the code for it.
+        const SERVES: bool;
+
+        /// Whether `message` was a sync, taken. `stamp` is when its frame started on the wire.
+        fn receive(
+            &mut self,
+            now: Instant,
+            from: Source,
+            stamp: Option<Instant>,
+            message: &[u8],
+        ) -> bool;
+
+        /// When there is something to send or ask for next, on the server's clock.
+        fn wake(&self, now: Instant) -> Option<Instant>;
+    }
+
+    /// No part in the bus's time: the shared clock has its own source.
+    #[derive(Clone, Copy, Debug, Default)]
+    pub struct NoTime;
+
+    impl Time for NoTime {
+        const SERVES: bool = false;
+
+        #[inline(always)]
+        fn receive(
+            &mut self,
+            _now: Instant,
+            _from: Source,
+            _stamp: Option<Instant>,
+            _message: &[u8],
+        ) -> bool {
+            false
+        }
+
+        #[inline(always)]
+        fn wake(&self, _now: Instant) -> Option<Instant> {
+            None
+        }
+    }
+
+    /// A [Chorus] with a part in the bus's time: it steers the shared clock `C`.
+    pub type ChorusTiming<
+        'a,
+        F,
+        const GROUPS: usize,
+        const SYNCS: usize,
+        const BYTES: usize,
+        const AT: usize,
+        D,
+        C,
+    > = Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'a, C>>;
+
+    /// A node's [NodeTime] in its server, with the shared clock it steers.
+    pub struct Timing<'a, C> {
+        time: &'a mut NodeTime,
+        clock: C,
+    }
+
+    impl<C: BusClock> Time for Timing<'_, C> {
+        const SERVES: bool = true;
+
+        fn receive(
+            &mut self,
+            now: Instant,
+            from: Source,
+            stamp: Option<Instant>,
+            message: &[u8],
+        ) -> bool {
+            self.time.receive(
+                micros(now),
+                from,
+                stamp.map(micros),
+                message,
+                &mut self.clock,
+            )
+        }
+
+        fn wake(&self, now: Instant) -> Option<Instant> {
+            Some(Instant::from_micros(self.time.poll_at(micros(now)).raw()))
+        }
+    }
+
+    /// The transmit side of a medium that can tell when a frame started on the wire: CAN.
+    pub trait TimeTx: MessageTx {
+        /// The key of messages to every node, `None` on a medium without one.
+        fn every_node() -> Option<Self::Key>;
+
+        /// The id messages go out from, when the node can be the time master: `None` without an id, and from a driver
+        /// that doesn't stamp what it sends.
+        fn time_source(&mut self) -> Option<wire_weaver::NodeId>;
+
+        /// The next marked frame ([MessageTx::mark]) that went out since the last call.
+        fn take_tx_stamp(&mut self) -> Option<TxStamp>;
+    }
+
+    /// What [Discovery] sends, on a medium that can move the node to another address. Sealed.
+    pub trait DiscoveryMedium<Tx: MessageTx, Rx: MessageRx>: Discovery {
+        /// [BusMedium::poll_transmit].
+        fn poll_transmit<'b>(
+            &mut self,
+            now: Instant,
+            shared: impl FnOnce() -> SharedTime,
+            tx: &mut Tx,
+            rx: &mut Rx,
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>>;
+    }
+
+    impl<Tx: MessageTx, Rx: MessageRx> DiscoveryMedium<Tx, Rx> for NoDiscovery {
+        #[inline(always)]
+        fn poll_transmit<'b>(
+            &mut self,
+            _now: Instant,
+            _shared: impl FnOnce() -> SharedTime,
+            _tx: &mut Tx,
+            _rx: &mut Rx,
+            _out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>> {
+            None
+        }
+    }
+
+    /// Heartbeats, the allocator's call of a node without an id, and replies to discovery's requests.
+    impl<Tx: DiscoveryTx, Rx: DiscoveryRx> DiscoveryMedium<Tx, Rx> for Discovering<'_, '_> {
+        fn poll_transmit<'b>(
+            &mut self,
+            now: Instant,
+            shared: impl FnOnce() -> SharedTime,
+            tx: &mut Tx,
+            rx: &mut Rx,
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>> {
+            if let Some(event) = self.discovery.due(micros(now), shared()) {
+                self.keep(event);
+            }
+            let transmit = self.discovery.poll_transmit(micros(now), out);
+            // a poll ends the listening before a fixed id: the medium follows before the message goes out
+            let source = self.discovery.source();
+            if self.source != Some(source) {
+                self.source = Some(source);
+                tx.set_source(source);
+                rx.set_own(self.discovery.node());
+            }
+            let transmit = transmit?;
+            Some(BusReply {
+                to: Tx::key_of(transmit.destination)?,
+                priority: Priority::NORMAL,
+                message: transmit.bytes,
+                mark: None,
+            })
+        }
+    }
+
+    /// What [Time] sends, on a medium that can tell when a frame started. Sealed.
+    pub trait TimeMedium<Tx: MessageTx>: Time {
+        /// [BusMedium::poll_transmit].
+        fn poll_transmit<'b>(
+            &mut self,
+            now: Instant,
+            tx: &mut Tx,
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>>;
+    }
+
+    impl<Tx: MessageTx> TimeMedium<Tx> for NoTime {
+        #[inline(always)]
+        fn poll_transmit<'b>(
+            &mut self,
+            _now: Instant,
+            _tx: &mut Tx,
+            _out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>> {
+            None
+        }
+    }
+
+    impl<Tx: TimeTx, C: BusClock> TimeMedium<Tx> for Timing<'_, C> {
+        fn poll_transmit<'b>(
+            &mut self,
+            now: Instant,
+            tx: &mut Tx,
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, Tx::Key>> {
+            while let Some(stamp) = tx.take_tx_stamp() {
+                self.time
+                    .started(stamp.mark, micros(stamp.started), &self.clock);
+            }
+            let own = tx.time_source();
+            let own = own.map(|node| NodeId(UNib32(u32::from(node.0))));
+            let sync = self
+                .time
+                .poll_transmit(micros(now), own, &mut self.clock, out)?;
+            Some(BusReply {
+                to: Tx::every_node()?,
+                priority: Priority::HIGHEST,
+                message: sync.bytes,
+                mark: Some(sync.mark),
+            })
+        }
+    }
+
     impl<
         K: NodeKey,
         F: Fn() -> SharedTime,
@@ -469,7 +731,8 @@ mod node {
         const BYTES: usize,
         const AT: usize,
         D: Discovery,
-    > BusRequests<K> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D>
+        T: Time,
+    > BusRequests<K> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, T>
     {
         const SERVES: bool = true;
         type Later<'s> = Later<'s>;
@@ -488,12 +751,15 @@ mod node {
             message: &[u8],
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
-            if D::SERVES {
+            if D::SERVES || T::SERVES {
                 let id = u32::from(from.node().0);
                 let source = match from.is_node() {
                     true => Source::Node(NodeId(UNib32(id))),
                     false => Source::Anonymous(PseudoId(id)),
                 };
+                if self.time.receive(now, source, addressed.stamp, message) {
+                    return None;
+                }
                 let shared = || (self.shared)();
                 if self.discovery.receive(now, source, message, shared) {
                     return None;
@@ -539,11 +805,16 @@ mod node {
             {
                 wake = Some(wake.map_or(other, |wake: Instant| wake.min(other)));
             }
+            if T::SERVES
+                && let Some(other) = self.time.wake(now)
+            {
+                wake = Some(wake.map_or(other, |wake: Instant| wake.min(other)));
+            }
             self.wake = wake;
         }
 
         fn wake(&self) -> Option<Instant> {
-            if AT == 0 && !D::SERVES {
+            if AT == 0 && !D::SERVES && !T::SERVES {
                 return None;
             }
             self.wake
@@ -555,43 +826,20 @@ mod node {
         }
     }
 
-    /// Without discovery, the node sends nothing of its own.
+    /// The bus's time first, then what discovery has to say.
     impl<
         Tx: MessageTx,
         Rx: MessageRx,
-        F,
-        const GROUPS: usize,
-        const SYNCS: usize,
-        const BYTES: usize,
-        const AT: usize,
-    > BusMedium<Tx, Rx> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT>
-    {
-        const SENDS: bool = false;
-
-        #[inline(always)]
-        fn poll_transmit<'b>(
-            &mut self,
-            _now: Instant,
-            _tx: &mut Tx,
-            _rx: &mut Rx,
-            _out: &'b mut [u8],
-        ) -> Option<BusReply<'b, Tx::Key>> {
-            None
-        }
-    }
-
-    /// Heartbeats, the allocator's call of a node without an id, and replies to discovery's requests.
-    impl<
-        Tx: DiscoveryTx,
-        Rx: DiscoveryRx,
         F: Fn() -> SharedTime,
         const GROUPS: usize,
         const SYNCS: usize,
         const BYTES: usize,
         const AT: usize,
-    > BusMedium<Tx, Rx> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, Discovering<'_, '_>>
+        D: DiscoveryMedium<Tx, Rx>,
+        T: TimeMedium<Tx>,
+    > BusMedium<Tx, Rx> for Chorus<'_, F, GROUPS, SYNCS, BYTES, AT, D, T>
     {
-        const SENDS: bool = true;
+        const SENDS: bool = D::SERVES || T::SERVES;
 
         fn poll_transmit<'b>(
             &mut self,
@@ -600,24 +848,26 @@ mod node {
             rx: &mut Rx,
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, Tx::Key>> {
-            let discovering = &mut self.discovery;
-            if let Some(event) = discovering.discovery.due(micros(now), (self.shared)()) {
-                discovering.keep(event);
+            // a sync is 8 bytes: `out` serves discovery once none is due
+            if T::SERVES
+                && let Some(sync) = self.time.poll_transmit(now, tx, &mut *out)
+            {
+                let BusReply {
+                    to,
+                    priority,
+                    message,
+                    mark,
+                } = sync;
+                let len = message.len();
+                return Some(BusReply {
+                    to,
+                    priority,
+                    message: out.get(..len)?,
+                    mark,
+                });
             }
-            let transmit = discovering.discovery.poll_transmit(micros(now), out);
-            // a poll ends the listening before a fixed id: the medium follows before the message goes out
-            let source = discovering.discovery.source();
-            if discovering.source != Some(source) {
-                discovering.source = Some(source);
-                tx.set_source(source);
-                rx.set_own(discovering.discovery.node());
-            }
-            let transmit = transmit?;
-            Some(BusReply {
-                to: Tx::key_of(transmit.destination)?,
-                priority: Priority::NORMAL,
-                message: transmit.bytes,
-            })
+            self.discovery
+                .poll_transmit(now, || (self.shared)(), tx, rx, out)
         }
     }
 
@@ -626,6 +876,7 @@ mod node {
             to: K::from_node(answer.to)?,
             priority: answer.priority,
             message: answer.message,
+            mark: None,
         })
     }
 
@@ -646,6 +897,7 @@ mod node {
                 to: K::from_node(requester(connection)?)?,
                 priority,
                 message: translate(event, self.0)?,
+                mark: None,
             })
         }
     }

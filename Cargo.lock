@@ -6382,6 +6382,7 @@ dependencies = [
  "wire_weaver_evolution",
  "ww_chorus_api",
  "ww_client_server",
+ "ww_clock_fit",
  "ww_si",
  "ww_version",
 ]

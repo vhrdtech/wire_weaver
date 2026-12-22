@@ -30,8 +30,10 @@ wire_weaver.workspace = true
 ww_chorus_api = { workspace = true, default-features = false }
 # the error a request gets at the item, and the resource indices of paths
 ww_client_server = { workspace = true, default-features = false }
-# the shared time of `At`, the sync number and the indices of sync points
-ww_si = { workspace = true, features = ["time", "counting"] }
+# the shared time of `At`, the sync number, the indices of sync points and a clock's rate
+ww_si = { workspace = true, features = ["time", "counting", "dimensionless"] }
+# the line a node fits through the time master's times
+ww_clock_fit.workspace = true
 # trait ids of the ww_global ledger
 ww_version = { workspace = true, default-features = false }
 

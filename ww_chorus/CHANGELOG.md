@@ -12,6 +12,7 @@
 
 ### Fixes
 
+- `Roster` asks for node info again until it is answered also after a reboot or another API hash (CBUS-2).
 - `Roster::silent` drops a board as soon as it answers under a node id of its own (CBUS-17).
 
 ### Features

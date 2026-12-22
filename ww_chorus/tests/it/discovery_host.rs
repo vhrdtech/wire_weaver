@@ -258,6 +258,31 @@ fn a_read_goes_again_until_answered_and_after_an_api_change() {
 }
 
 #[test]
+fn a_read_lost_after_a_reboot_or_an_api_change_goes_again_until_answered() {
+    // uptime and API hash of the heartbeat that makes the info old
+    for (uptime, api_hash) in [(1, 1), (12, 2)] {
+        let mut roster = roster();
+        let uid = unique_id(1);
+        let info = info_bytes(uid);
+        let hear = |roster: &mut Roster<N>, at: u64, uptime: u32, api_hash: u16| {
+            let hb = heartbeat(uptime, uid.hash(), api_hash);
+            roster.handle(ms(at), Source::Node(node(5)), &hb);
+            reads(roster, ms(at))
+        };
+        let first = hear(&mut roster, 0, 10, 1);
+        assert!(answer(&mut roster, node(5), first[0].1, &info).is_some());
+        assert!(hear(&mut roster, 1000, 11, 1).is_empty(), "answered");
+
+        let lost = hear(&mut roster, 2000, uptime, api_hash);
+        assert_eq!(lost.len(), 1, "its info may be another one");
+        let again = hear(&mut roster, 3000, uptime + 1, api_hash);
+        assert_eq!(again.len(), 1, "not answered: read again");
+        assert!(answer(&mut roster, node(5), again[0].1, &info).is_some());
+        assert!(hear(&mut roster, 4000, uptime + 2, api_hash).is_empty());
+    }
+}
+
+#[test]
 fn two_boards_answering_as_one_node_id_are_a_conflict() {
     let mut roster = roster();
     roster.handle(ms(0), Source::Node(node(5)), &heartbeat(1, UidHash(7), 0));

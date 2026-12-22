@@ -86,6 +86,8 @@ struct Slot {
     /// The request id of the last node info read to it, and when it was sent
     info_seq: Option<(UNib32, u64)>,
     info_due: bool,
+    /// Whether it answered since it joined, rebooted or told another API hash
+    answered: bool,
 }
 
 /// What a [Roster] noticed.
@@ -300,6 +302,7 @@ impl<const N: usize> Roster<N> {
                 member: fresh,
                 info_seq: None,
                 info_due: self.reads_info,
+                answered: false,
             });
             return Some(RosterEvent::Joined(node));
         };
@@ -309,6 +312,7 @@ impl<const N: usize> Roster<N> {
                 member: fresh,
                 info_seq: None,
                 info_due: self.reads_info,
+                answered: false,
             };
             return Some(RosterEvent::Joined(node));
         }
@@ -326,7 +330,10 @@ impl<const N: usize> Roster<N> {
             member.uptime = LongUptime::new(raw);
             true
         };
-        let unanswered = member.unique_id.is_none()
+        if rebooted || api_changed {
+            slot.answered = false;
+        }
+        let unanswered = !slot.answered
             && slot
                 .info_seq
                 .is_none_or(|(_, sent_at)| now.saturating_sub(sent_at) >= period);
@@ -349,6 +356,7 @@ impl<const N: usize> Roster<N> {
             return None;
         }
         let info = NodeInfo::from_ww_bytes(data).ok()?;
+        slot.answered = true;
         match slot.member.unique_id {
             Some(known) if known != info.unique_id => Some(RosterEvent::Conflict {
                 node,

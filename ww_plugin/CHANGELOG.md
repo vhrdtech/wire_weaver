@@ -9,6 +9,7 @@
 
 ### Features
 
+- `--can` completes the CAN buses of this PC; a value without a node lists them (TOOL-44).
 - `Selection::can_bus`, `check_connectable`: `--can` takes a bare bus for `ww list`; connecting refuses it.
 - `--can BUS:NODE`, `WW_CAN` and `ww.toml` `can` select a CAN node; `Selection::can`, `can_key`, `parse_can` (TR-6).
 - `complete::SerialSource`: a command's crate registers more `-s` serial candidates with `inventory::submit!` (CLT-21).

@@ -54,6 +54,21 @@ STLink V2-1  0483:374b  066DFF485671664867023837  held by g0b1re (pid 4242) for 
 The device behind a probe is not known before connecting, so this table has no API column. `ww --rtt CHIP info` shows
 it.
 
+`--can` alone lists the CAN buses this PC can open, each with the name to type:
+
+```text
+BUS                   SHORT          STATE             BIT RATE     PRODUCT                         LABEL
+ww_can:0B135A01@RATE  ww_can@RATE    free              in the name  B135B                           left
+gs_usb:0035003A@RATE  gs_usb@RATE    plugged in        in the name  candleLight USB to CAN adapter
+can0                  -              up, error active  500k         SocketCAN interface
+```
+
+It opens no bus and no device. `RATE` is the bus's bit rate, which a USB adapter needs and a SocketCAN interface
+already has: `500k`, `1M`, or `1M/5M` for CAN FD. `SHORT` is a name that is easier to type: the prefix alone for the
+only adapter of its kind, else `ww_can:LABEL` with the board's user label. A board whose API this machine has not seen
+shows as such, with the command that reads it. A name that opens nothing, in any command, answers with the closest name
+and this list, and the shell completes the names after `--can`.
+
 `--can BUS` lists the nodes of a [CAN bus](../../advanced/other_connections.md#on-a-can-bus). By default `ww` only
 listens: each node sends a heartbeat once a second with its node id, state, uptime and hashes of its API and unique id.
 `ww` sends no frame of its own, though its controller acknowledges frames, as every controller on the bus does.
@@ -66,6 +81,7 @@ start of this text, in upper or lower case. [`ww hub status`](hub.md) shows the 
 the hub has open.
 
 ```sh
+ww list --can                            # the CAN buses of this PC
 ww list --can ww_can@1M                  # listen only
 ww list --can can0 --roll-call           # also read every node's product, serial and firmware
 ```

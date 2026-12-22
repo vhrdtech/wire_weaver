@@ -113,6 +113,88 @@ fn list_names_the_node_by_roll_call() {
     assert!(out.contains("product=\"chorus_node_api\""), "{out}");
 }
 
+/// Runs `ww_loop` with `args`, which must not open the bus: whether it succeeded, its stdout and stderr.
+fn run_unopened(scratch: &Path, args: &[&str]) -> (bool, String, String) {
+    let output = ww(scratch, args).output().expect("ww_loop runs");
+    assert!(!marks(scratch).exists(), "{args:?} opened the bus");
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    (
+        output.status.success(),
+        text(&output.stdout),
+        text(&output.stderr),
+    )
+}
+
+#[test]
+fn list_without_a_bus_names_the_buses_and_opens_none() {
+    let scratch = scratch("buses");
+    let (ok, out, err) = run_unopened(&scratch, &["list", "--can"]);
+    assert!(ok, "{err}");
+    let row = out.lines().find(|l| l.starts_with("loop@RATE"));
+    assert!(row.is_some_and(|row| row.contains("Loop board")), "{out}");
+    // the example is a command that works
+    let example = "ww list --can loop@1M";
+    assert!(err.contains(example), "{err}");
+    run(&scratch, &example.split(' ').skip(1).collect::<Vec<_>>());
+
+    let (ok, out, _) = run_unopened(&scratch, &["list", "--can", "--plain"]);
+    assert!(ok && out.contains("loop@RATE short=-"), "{out}");
+}
+
+/// Every way to miss a bus ends in the buses there are, whichever command it is.
+#[test]
+fn a_name_that_opens_nothing_lists_the_buses() {
+    let scratch = scratch("unknown");
+    for args in [
+        &["list", "--can", "0"][..],
+        &["list", "--can", "lop@1M"],
+        &["list", "--can", "loop"],
+        &["info", "--can", "0"],
+        &["info", "--can", "lop@1M:2"],
+        &["info", "--can"],
+    ] {
+        let (ok, _, err) = run_unopened(&scratch, args);
+        assert!(!ok, "{args:?}");
+        assert!(
+            err.contains("  loop@RATE  Loop board, free"),
+            "{args:?}: {err}"
+        );
+        for internal in ["CanBus::attach", "feature"] {
+            assert!(!err.contains(internal), "{args:?}: {err}");
+        }
+    }
+    let (_, _, err) = run_unopened(&scratch, &["list", "--can", "lop@500k"]);
+    assert!(err.contains("try 'loop@500k'"), "{err}");
+    let (_, _, err) = run_unopened(&scratch, &["list", "--can", "loop"]);
+    assert!(err.contains("bit rate is missing"), "{err}");
+    assert!(err.contains("try 'loop@1M'"), "{err}");
+}
+
+#[test]
+fn the_shell_completes_the_buses() {
+    let scratch = scratch("complete");
+    let complete = |typed: &str| {
+        let line = format!("ww_loop list --can {typed}");
+        let output = Command::new(env!("CARGO_BIN_EXE_ww_loop"))
+            .env("COMPLETE", "bash")
+            .env("WW_HUB", "off")
+            .env("WIRE_WEAVER_HOME", scratch.join("home"))
+            .env(MARKS_ENV, marks(&scratch))
+            .env("_WW_COMP_LINE", &line)
+            .env("_WW_COMP_WORDBREAKS", " \t\n")
+            .env("_CLAP_IFS", "\n")
+            .args(["--", "ww_loop"])
+            .output()
+            .expect("ww_loop runs");
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    assert_eq!(complete("lo").trim(), "loop@");
+    let rates = complete("loop@");
+    assert!(rates.lines().any(|l| l == "loop@1M"), "{rates}");
+    assert!(!marks(&scratch).exists(), "completion opened the bus");
+}
+
 /// Ctrl-C while a command waits: the command is given up, the bus closed, and the exit code says it was stopped.
 #[cfg(unix)]
 #[test]

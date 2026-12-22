@@ -468,12 +468,12 @@ async fn a_bus_name_opens_its_interface() {
         .expect("no bit rate of 0");
     #[cfg(feature = "gs_usb")]
     assert!(
-        gs_usb.to_string().contains("is not a gs_usb bus name"),
+        gs_usb.to_string().contains("a bit rate is 500k"),
         "{gs_usb}"
     );
     #[cfg(not(feature = "gs_usb"))]
     assert!(
-        gs_usb.to_string().contains("needs the gs_usb feature"),
+        gs_usb.to_string().contains("built without gs_usb adapters"),
         "{gs_usb}"
     );
 
@@ -490,7 +490,9 @@ async fn a_bus_name_opens_its_interface() {
     );
     #[cfg(not(all(feature = "socketcan", target_os = "linux")))]
     assert!(
-        socketcan.to_string().contains("socketcan feature"),
+        socketcan
+            .to_string()
+            .contains("no adapter this program opens has this name"),
         "{socketcan}"
     );
 }

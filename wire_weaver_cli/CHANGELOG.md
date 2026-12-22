@@ -9,6 +9,8 @@
 
 ### Features
 
+- `ww list --can` alone lists the CAN buses with the names to type, their state and bit rate (TOOL-44).
+- Cargo features `socketcan` and `gs_usb`: `--can` opens SocketCAN interfaces and gs_usb adapters (TOOL-44).
 - `ww list --can` warns of boards that are silent because another one uses their fixed node id (CBUS-17).
 - `ww hub status` has a `SERIAL` column: a CAN node's unique id.
 - `ww list --can BUS` lists a bus's nodes from heartbeats; `--roll-call` adds product, serial and firmware.

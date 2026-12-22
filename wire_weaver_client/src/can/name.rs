@@ -12,7 +12,7 @@ use super::{BitRate, BusBitRates};
 /// that adapter, CAN FD with a 5 Mbit/s data phase.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdapterName {
-    /// The adapter's serial number, None for the only adapter.
+    /// The adapter's serial number (or, for `ww_can`, its user label), None for the only adapter.
     pub serial: Option<String>,
     /// The channel, None for the first one.
     pub channel: Option<u32>,
@@ -31,7 +31,9 @@ impl AdapterName {
         let rest = name
             .strip_prefix(prefix)
             .ok_or_else(|| error("it does not start with the prefix"))?;
-        let (adapter, rates) = rest.rsplit_once('@').ok_or_else(|| error("no @BITRATE"))?;
+        let (adapter, rates) = rest
+            .rsplit_once('@')
+            .ok_or_else(|| error("the bus's bit rate is missing, @500k or @1M"))?;
         let (adapter, channel) = match adapter.rsplit_once('#') {
             Some((adapter, channel)) => (
                 adapter,
@@ -89,6 +91,11 @@ impl ParseNameError {
             reason,
         }
     }
+
+    /// What is wrong with the name.
+    pub(crate) fn reason(&self) -> &'static str {
+        self.reason
+    }
 }
 
 impl fmt::Display for ParseNameError {
@@ -103,6 +110,15 @@ impl fmt::Display for ParseNameError {
 }
 
 impl std::error::Error for ParseNameError {}
+
+/// Whether `text` is what follows the `@`: `BITRATE[/DATA_BITRATE]`.
+pub(super) fn is_bit_rates(text: &str) -> bool {
+    let (nominal, data) = match text.split_once('/') {
+        Some((nominal, data)) => (nominal, Some(data)),
+        None => (text, None),
+    };
+    bit_rate(nominal).is_some() && data.is_none_or(|data| bit_rate(data).is_some())
+}
 
 /// `500k`, `1M`, `125000`; not zero.
 fn bit_rate(text: &str) -> Option<BitRate> {

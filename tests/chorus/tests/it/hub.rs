@@ -102,7 +102,8 @@ impl Lab {
     fn plug_imu(&self, node: u8, hangs: Rc<Cell<bool>>) {
         let (bus, mut imu) = (self.bus.clone(), Host::new(&self.bus, node));
         tokio::task::spawn_local(async move {
-            for tick in 0_u32.. {
+            let mut tick = 0_u32;
+            loop {
                 if tick.is_multiple_of(50) {
                     let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
                         fixed: true,
@@ -123,6 +124,7 @@ impl Lab {
                     imu.send(ALL, publication).await;
                 }
                 bus.sleep(Duration::from_millis(20)).await;
+                tick += 1;
             }
         });
     }

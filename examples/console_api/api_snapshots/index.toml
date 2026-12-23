@@ -4,12 +4,16 @@
 index_format = 1
 
 [files]
-"console_api_0_1_0.ron" = "88646600c26cd471fdd7b34231c27b117d405bbe800022a14546bc83c9a5de76"
+"console_api_0_1_0.ron" = "f25f1eeee8f9cbae6bb86452e8f66dc2c011fba77ec5c79ee53094df907d4e41"
 "superseded/console_api_0_1_0-trait-Console-937c003c28a4ec61.leftout" = "bace11c7d5a1c46c68bb02d73663d7964f3bc763d5e77a2406c38b71664936d6"
 "superseded/console_api_0_1_0-trait-Console-937c003c28a4ec61.ww" = "937c003c28a4ec615cd492b984605ab89b9a385fcc52d33f943caefe6b74891e"
+"superseded/console_api_0_1_0-trait-Console-a26af6245cc08741.leftout" = "97953b38565bb6824a2a7033c829d79c68af8d8a2d968ce29b3943bea6a5ab07"
+"superseded/console_api_0_1_0-trait-Console-a26af6245cc08741.ww" = "a26af6245cc0874175546e78080bc07384c7de989f899ef6c8816b9274ab471c"
 "superseded/console_api_0_1_0-trait-Console-edda5158deea950f.leftout" = "203e64603d5c57b0918d91456fb5a08e32303a7ab3709ffea418132e231c5743"
 "superseded/console_api_0_1_0-trait-Console-edda5158deea950f.ww" = "edda5158deea950f598b92fbe8fdaccc57db4012cdbc514af18a6d174c80f85c"
 "superseded/console_api_0_1_0-type-Command-122986f496cf74a2.leftout" = "b61abd5b5c50381da188a72f547924707b21f29d9508e4ad435b259dcefc1d52"
 "superseded/console_api_0_1_0-type-Command-122986f496cf74a2.ww" = "122986f496cf74a2baa4189dfeea407535231492046e36a9c449dcdd7dee3900"
 "superseded/console_api_0_1_0-type-Command-3c47fc3f055133db.leftout" = "f6beb3039fc129ff90d0100bca7d2fdf6f46d6a6a22b710e0aa25314a3cd145e"
 "superseded/console_api_0_1_0-type-Command-3c47fc3f055133db.ww" = "3c47fc3f055133dba5ab3a88eeacf6eb05d8a309613f903e7a364def44552c13"
+"superseded/console_api_0_1_0-type-Command-aaf661d69a2401b3.leftout" = "772947d457c53c5cc72a85fc1c4c687ed2edc59d707b1bfa055cd92f103d3f2c"
+"superseded/console_api_0_1_0-type-Command-aaf661d69a2401b3.ww" = "aaf661d69a2401b3ea00050e7e2f4e7a97e3c10385c49c5674b2067cc5bec6a3"

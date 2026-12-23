@@ -174,7 +174,7 @@ fn data(bytes: &[u8]) -> Message<'_> {
 fn replies(messages: Vec<(Kind, Vec<u8>)>) -> Vec<Vec<u8>> {
     messages
         .into_iter()
-        .filter(|(kind, _)| *kind == Kind::Data0)
+        .filter(|(kind, _)| *kind == Kind::Data2)
         .map(|(_, m)| m)
         .collect()
 }

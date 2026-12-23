@@ -335,6 +335,8 @@ impl Bench {
                 .max_message_len(len)
                 .resolver(tests_common::resolver())
                 .link_setup_timeout(SOON)
+                // a long message takes over the usual second on a busy PC
+                .default_timeout(SOON)
         })
         .connect()
         .await
@@ -409,10 +411,14 @@ async fn at_the_limit(client: &Client, limit: usize) -> (usize, usize) {
     assert_eq!(client.put(vec![1; put]).call().await.unwrap(), len(put));
     // a reply over the limit doesn't
     for get in (limit - 32..limit).rev() {
-        if let Ok(data) = client.get(len(get)).call().await {
-            assert_eq!(data.len(), get);
-            assert!(data.iter().all(|b| *b == 7), "the bytes came as sent");
-            return (put, get);
+        match client.get(len(get)).call().await {
+            Ok(data) => {
+                assert_eq!(data.len(), get);
+                assert!(data.iter().all(|b| *b == 7), "the bytes came as sent");
+                return (put, get);
+            }
+            Err(Error::MessageTooBig { .. }) => {}
+            Err(error) => panic!("a reply of {get} bytes: {error:?}"),
         }
     }
     panic!("no reply near the limit came");

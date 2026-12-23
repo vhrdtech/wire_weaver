@@ -7,7 +7,7 @@
 //!
 //! - Async: implement [StreamSink] and [StreamSource] for the UART driver's halves and give them to [uart_server].
 //! - Blocking: implement [BlockingWrite] for the transmitter, give [BlockingUartSink] to
-//!   [blocking::Server](crate::blocking::Server) with [UartFraming] buffers, and feed it every packet a [Decoder]
+//!   [blocking::Server] with [UartFraming] buffers, and feed it every packet a [Decoder]
 //!   takes out of the received bytes.
 //!
 //! # What the driver has to do

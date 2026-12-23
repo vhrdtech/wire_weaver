@@ -28,7 +28,7 @@
 //! | `Index`, `IndexFrom1`, `Seq`      | `dict` of the number, as a struct (the number alone accepted)       |
 
 use crate::opaque::Opaque;
-use crate::quantity::Quantity;
+use crate::quantity::{Quantity, quantity_of};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{
@@ -60,6 +60,25 @@ pub(crate) fn to_value(
 /// reads.
 const MAX_VALUE_DEPTH: usize = wire_weaver_client::ww_self::MAX_DECODE_DEPTH;
 
+/// `obj` as a quantity to write into `ty`, one of another extension module too: a unit or an origin of the API's own
+/// is known by its name in `ty`.
+fn quantity_for(
+    obj: &Bound<'_, PyAny>,
+    ty: &TypeOwned,
+    bundle: &ApiBundleOwned,
+) -> PyResult<Option<DynQuantity>> {
+    if obj.is_instance_of::<Quantity>() {
+        return quantity_of(obj, None, None);
+    }
+    let point = point_of(ty, bundle);
+    let coord = point.as_ref().map_or(ty, |(_, coord)| coord);
+    let unit = fixed_of(coord, bundle)
+        .map(|fixed| fixed.unit)
+        .or_else(|| coded_of(ty, bundle).map(|coded| coded.linear.unit))
+        .or_else(|| unit_of(ty, bundle));
+    quantity_of(obj, unit.as_ref(), point.as_ref().map(|(origin, _)| origin))
+}
+
 /// [to_value] of a value nested `depth` levels deep.
 fn to_value_at(
     obj: &Bound<'_, PyAny>,
@@ -80,35 +99,23 @@ fn to_value_at(
     let ty = resolve(ty, bundle)?;
     // a value with its unit: a `ww.Quantity` (read from any quantity) brings the unit along
     if is_any_quantity(ty, bundle)
-        && let Ok(q) = obj.cast::<Quantity>()
+        && let Some(q) = quantity_for(obj, ty, bundle)?
     {
-        return q
-            .get()
-            .q
-            .to_value(ty, bundle)
-            .map_err(PyValueError::new_err);
+        return q.to_value(ty, bundle).map_err(PyValueError::new_err);
     }
     // an exact_units wrapper: a Quantity converts exactly into a Fixed or a codec's code (LVL-6), a number is what
     // it stores (CLT-54)
     if (fixed_of(ty, bundle).is_some() || coded_of(ty, bundle).is_some())
-        && let Ok(q) = obj.cast::<Quantity>()
+        && let Some(q) = quantity_for(obj, ty, bundle)?
     {
-        return q
-            .get()
-            .q
-            .to_value(ty, bundle)
-            .map_err(PyValueError::new_err);
+        return q.to_value(ty, bundle).map_err(PyValueError::new_err);
     }
     // a Point: a Quantity read from the same origin writes back exactly, the offset cancelling (CLT-65); any other
     // origin needs the affine between them and is refused by to_value, naming it
     if point_of(ty, bundle).is_some()
-        && let Ok(q) = obj.cast::<Quantity>()
+        && let Some(q) = quantity_for(obj, ty, bundle)?
     {
-        return q
-            .get()
-            .q
-            .to_value(ty, bundle)
-            .map_err(PyValueError::new_err);
+        return q.to_value(ty, bundle).map_err(PyValueError::new_err);
     }
     if (obj.is_instance_of::<PyInt>() && !obj.is_instance_of::<PyBool>())
         || obj.is_instance_of::<PyFloat>()
@@ -131,8 +138,8 @@ fn to_value_at(
         )));
     }
     if let Some(unit) = unit_of(ty, bundle) {
-        let q = if let Ok(q) = obj.cast::<Quantity>() {
-            Some(q.get().q.clone())
+        let q = if let Some(q) = quantity_for(obj, ty, bundle)? {
+            Some(q)
         } else if obj.is_instance_of::<PyInt>() && !obj.is_instance_of::<PyBool>() {
             let n: i64 = obj.extract()?;
             Some(DynQuantity::new(Prefix::Unit, whole_number(n.into()), unit))
@@ -826,7 +833,7 @@ fn resolve<'a>(ty: &'a TypeOwned, bundle: &'a ApiBundleOwned) -> PyResult<&'a Ty
         .map_err(|e| PyValueError::new_err(format!("{e:#}")))
 }
 
-fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
+pub(crate) fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
     matches!(
         ty.get_in_line(bundle),
         Ok(TypeOwned::NumericAny(NumericAnyTypeOwned::Base(
@@ -835,7 +842,7 @@ fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
     )
 }
 
-fn numeric_base(any: &NumericAnyTypeOwned) -> &NumericBaseType {
+pub(crate) fn numeric_base(any: &NumericAnyTypeOwned) -> &NumericBaseType {
     match any {
         NumericAnyTypeOwned::Base(base)
         | NumericAnyTypeOwned::SubType { base, .. }

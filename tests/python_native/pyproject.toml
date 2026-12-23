@@ -1,0 +1,33 @@
+[build-system]
+requires = ["maturin>=1.11,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "scope_native"
+description = "An extension module of its own that holds the classes of wire_weaver_py"
+requires-python = ">=3.10"
+license = "MIT"
+dynamic = ["version"]
+
+[dependency-groups]
+# wire_weaver_module_tests: the module `wire_weaver` of this checkout, a second copy of the classes
+dev = ["pytest>=9.0.3", "wire_weaver_module_tests"]
+
+[tool.uv.sources]
+wire_weaver_module_tests = { path = "../python_module" }
+
+[tool.maturin]
+module-name = "scope_native"
+
+[tool.pytest.ini_options]
+# the server process both test folders talk to
+pythonpath = ["../python_module/tests"]
+
+[tool.uv]
+# Rebuild the module when any Rust source of the workspace changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "../../**/*.rs" },
+    { file = "../../Cargo.lock" },
+]

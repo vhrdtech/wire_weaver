@@ -526,11 +526,12 @@ fn local_item<'b>(
                     quote! { .map(|s| #into_handle) },
                 ),
                 Some(_) => {
-                    out.skipped.push(format!(
-                        "`{}` (stream with a non-Result return)",
-                        item.ident
-                    ));
-                    return Ok(());
+                    let ty = stream.return_ty.expect("matched as one");
+                    let ty = ty_def(api_bundle, ty, true, TyPos::Arg).unwrap();
+                    (
+                        quote! { Result<(#ty, #handle), wire_weaver::call::Error> },
+                        quote! { .map(|(a, s)| (a, #into_handle)) },
+                    )
                 }
             };
             out.fns.push(LocalFn {

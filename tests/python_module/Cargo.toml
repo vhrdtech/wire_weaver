@@ -1,0 +1,23 @@
+[package]
+name = "python_module"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of the Python module (TOOL-27, TOOL-46, TOOL-47): wire_weaver_py as an extension module, built by maturin."
+
+[lib]
+crate-type = ["cdylib"]
+# a Python extension module: its tests are the pytest files beside it, `just test-module-py`
+test = false
+doctest = false
+
+[dependencies]
+pyo3.workspace = true
+wire_weaver_py.workspace = true
+
+[lints]
+workspace = true

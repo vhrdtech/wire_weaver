@@ -15,16 +15,31 @@
 //! See `convert` for how values map to Python objects.
 //!
 //! The extension module itself is the `wire_weaver_wheel` crate, whose `#[pymodule]` calls [`init`].
+//!
+//! # In another extension module
+//!
+//! A module of its own (Rust, pyo3) over a generated client holds these classes too (TOOL-48): [`register`] adds them
+//! to it, [`runtime`] is the runtime both connect on, [`device`] shows an open connection as the tree above,
+//! [`Quantity`] converts from and to `ww_quantity::DynQuantity`, and [`client_err`] and [`stream_err`] raise its
+//! errors. The classes are those of the extension module they are linked into: a `Quantity` of the `wire_weaver`
+//! wheel is another class. The two calculate, compare and are written like one, by their numbers and units;
+//! [`AnyQuantity`] takes either as an argument.
 
 mod columns;
 mod convert;
+mod describe;
+mod ended;
 mod locked;
 mod observe;
 mod opaque;
 mod positioned;
 mod quantity;
 mod requantize;
+mod runtime;
 mod tree;
+
+pub use quantity::{AnyQuantity, Quantity};
+pub use runtime::runtime;
 
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyTimeoutError, PyValueError};
@@ -33,7 +48,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tree::{Array, Method, Node, Property, Sink, Stream};
-use wire_weaver_client::{ClientConfig, DynClient, DynResource, Error, StreamError};
+use wire_weaver_client::{
+    ClientConfig, Commander, DynClient, DynResource, Error, RawStreamEvent, StreamError,
+};
 
 create_exception!(
     wire_weaver,
@@ -50,14 +67,26 @@ create_exception!(
 
 create_exception!(
     wire_weaver,
+    Disconnected,
+    WireWeaverError,
+    "The connection is gone: the other side closed it or went away, or `disconnect()` was called. Every later call raises it too, connect again to go on."
+);
+
+create_exception!(
+    wire_weaver,
     SessionLost,
     WireWeaverError,
     "The device lost a credit sink's session (it rebooted): what was sent from `device_at` on is gone, start over."
 );
 
-pub(crate) fn client_err(e: Error) -> PyErr {
+/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `RemoteError` for a common error,
+/// `WireWeaverError` for the rest.
+pub fn client_err(e: Error) -> PyErr {
     match e {
         Error::Timeout => PyTimeoutError::new_err("no response from device"),
+        e if ended::is_link_gone(&e) => {
+            Disconnected::new_err(format!("the connection is closed ({e})"))
+        }
         Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
             Some(c) => Python::attach(|py| common_error(py, &c.clone().into())),
@@ -86,19 +115,22 @@ pub(crate) fn err_msg(e: Error) -> String {
     }
 }
 
-pub(crate) fn stream_err(e: StreamError) -> PyErr {
+/// The Python exception for the error of a stream, an observer or a sink.
+pub fn stream_err(e: StreamError) -> PyErr {
     match e {
         StreamError::Other(e) => client_err(e),
+        StreamError::Closed | StreamError::UnexpectedEvent(RawStreamEvent::Disconnected) => {
+            Disconnected::new_err("the connection is closed")
+        }
         e @ StreamError::SinkSessionLost { .. } => SessionLost::new_err(e.to_string()),
         e => WireWeaverError::new_err(e.to_string()),
     }
 }
 
-/// Connection shared by all resource objects of a device, the client is dropped (and disconnected) before the
-/// runtime running its event loop.
+/// Connection shared by all resource objects of a device.
 pub(crate) struct Conn {
     pub(crate) client: DynClient,
-    pub(crate) runtime: tokio::runtime::Runtime,
+    pub(crate) runtime: &'static tokio::runtime::Runtime,
     /// Request timeout, None for the client default.
     pub(crate) timeout: Option<Duration>,
 }
@@ -106,9 +138,41 @@ pub(crate) struct Conn {
 /// Connected device, its API resources are attributes: `dev.led_on()`, `dev.channel[0].gain.read()`.
 /// Use `dev["name"]` for a resource whose name clashes with one of the methods below.
 #[pyclass(module = "wire_weaver", frozen)]
-struct Device {
+pub struct Device {
     root: Node,
     conn: Arc<Conn>,
+}
+
+impl Device {
+    fn new(
+        client: DynClient,
+        bundle: Arc<wire_weaver_client::ww_self::ApiBundleOwned>,
+        runtime: &'static tokio::runtime::Runtime,
+        timeout: Option<Duration>,
+    ) -> Self {
+        let conn = Arc::new(Conn {
+            client,
+            runtime,
+            timeout,
+        });
+        Device {
+            root: Node {
+                res: DynResource::root(bundle),
+                conn: Some(conn.clone()),
+            },
+            conn,
+        }
+    }
+}
+
+/// An open connection as the tree of its API's resources, for an extension module that holds a generated client:
+/// `client` is its `Commander`, `timeout` the default request timeout, `None` for the client's. Both use the one
+/// connection: it closes when the last of them is dropped, or when either disconnects. A program with introspection
+/// disabled is refused, and so is a call from within a runtime's task, as it may read the introspection data.
+pub fn device(py: Python<'_>, client: &Commander, timeout: Option<Duration>) -> PyResult<Device> {
+    let client = DynClient::sharing(client);
+    let bundle = py.detach(|| introspect(&client, None))?;
+    Ok(Device::new(client, bundle, runtime()?, timeout))
 }
 
 #[pymethods]
@@ -125,7 +189,7 @@ impl Device {
 
     fn __dir__(&self) -> Vec<String> {
         let mut names = self.root.names();
-        names.extend(["api", "info", "disconnect"].map(String::from));
+        names.extend(["api", "describe", "info", "disconnect"].map(String::from));
         names
     }
 
@@ -140,6 +204,11 @@ impl Device {
             res: self.root.res.clone(),
             conn: self.root.conn.clone(),
         }
+    }
+
+    /// The calls and types of the API as plain data, see [Node.describe](Node::describe).
+    fn describe<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        describe::describe(py, &self.root.res)
     }
 
     /// API, link and protocol versions reported by the device, its wire version (EVO-24) and the hello generations
@@ -173,11 +242,15 @@ impl Device {
             .map(|w| (w.line.0, w.revision.0))
     }
 
-    /// Disconnect from the device, also done when the last object referring to it is garbage collected.
+    /// Disconnect from the device; nothing happens when the connection is gone already. Also done when the last object
+    /// referring to it is garbage collected.
     fn disconnect(&self, py: Python<'_>) -> PyResult<()> {
         let conn = &self.conn;
-        py.detach(|| conn.client.disconnect().blocking())
-            .map_err(client_err)
+        match py.detach(|| conn.client.disconnect().blocking()) {
+            // the other side was first
+            Err(e) if ended::is_link_gone(&e) => Ok(()),
+            result => result.map_err(client_err),
+        }
     }
 
     fn __enter__(slf: Py<Self>) -> Py<Self> {
@@ -220,9 +293,12 @@ fn introspect(
 
 /// Connect to a device and build its API from introspection data (or from `api`, see `load_api`).
 ///
-/// Filters select which device to connect to, a USB device is used unless `rtt`, `websocket_url` or `hub_device` is
-/// given. `websocket_url` connects to the device at that `ws://` address, such as a device simulated on this PC
-/// (`ws://127.0.0.1:8080/ww`); the USB filters don't apply to it.
+/// Filters select which device to connect to, a USB device is used unless `rtt`, `websocket_url`, `local_socket` or
+/// `hub_device` is given. `websocket_url` connects to the device at that `ws://` address, such as a device simulated
+/// on this PC (`ws://127.0.0.1:8080/ww`); the USB filters don't apply to it.
+/// `local_socket` connects to the program on this PC that serves its API at that path: a Unix socket, on Windows a
+/// named pipe (TOOL-27). The connection stays until `disconnect()`; once the program is gone calls raise
+/// `Disconnected`. The USB filters don't apply to it.
 /// `hub_device` goes straight to the ww hub by this device key (`usb:<vid>:<pid>:<serial>`, `inproc:<path>`,
 /// `ww hub status` lists them), skipping enumeration and the other filters. `timeout` is the default request
 /// timeout in seconds.
@@ -240,6 +316,7 @@ fn introspect(
     rtt_speed_hz=None,
     rtt_elf=None,
     websocket_url=None,
+    local_socket=None,
     hub_device=None,
     timeout=None,
     api=None,
@@ -261,6 +338,7 @@ fn connect(
     rtt_speed_hz: Option<u32>,
     rtt_elf: Option<PathBuf>,
     websocket_url: Option<String>,
+    local_socket: Option<PathBuf>,
     hub_device: Option<String>,
     timeout: Option<f64>,
     api: Option<PyRef<'_, Node>>,
@@ -269,11 +347,16 @@ fn connect(
     let mut config = ClientConfig::new().client_meta(
         wire_weaver_client::ClientMeta::new().kind(wire_weaver_client::ClientKind::Notebook),
     );
-    let without_usb = hub_device.is_some() || websocket_url.is_some();
+    let without_usb = hub_device.is_some() || websocket_url.is_some() || local_socket.is_some();
     if let Some(key) = hub_device {
         config = config.hub_device(key);
     } else if let Some(url) = websocket_url {
         config = config.websocket_url(url).no_ww_usb();
+    } else if let Some(path) = local_socket {
+        let path = path.into_os_string().into_string().map_err(|path| {
+            PyValueError::new_err(format!("local_socket: {path:?} is not valid Unicode"))
+        })?;
+        config = config.ipc_path(path);
     } else if let Some(target) = rtt {
         config = config.rtt(target, rtt_speed_hz);
         if let Some(elf) = rtt_elf {
@@ -312,10 +395,7 @@ fn connect(
     }
     let api_bundle = api.map(|node| node.res.bundle().clone());
 
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()?;
+    let runtime = runtime()?;
     let (client, bundle) = py.detach(|| -> PyResult<_> {
         let _guard = runtime.enter();
         let client = DynClient::from_config(config)
@@ -324,18 +404,7 @@ fn connect(
         let bundle = introspect(&client, api_bundle)?;
         Ok((client, bundle))
     })?;
-    let conn = Arc::new(Conn {
-        client,
-        runtime,
-        timeout,
-    });
-    Ok(Device {
-        root: Node {
-            res: DynResource::root(bundle),
-            conn: Some(conn.clone()),
-        },
-        conn,
-    })
+    Ok(Device::new(client, bundle, runtime, timeout))
 }
 
 /// A client of the running ww hub's own API (`ww_hub_api`), starting the hub if none runs (CLT-39): `hub().info`,
@@ -345,10 +414,7 @@ fn connect(
 #[pyo3(signature = (*, timeout=None))]
 fn hub(py: Python<'_>, timeout: Option<f64>) -> PyResult<Device> {
     let timeout = timeout.map(Duration::from_secs_f64);
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()?;
+    let runtime = runtime()?;
     let (client, bundle) = py.detach(|| -> PyResult<_> {
         let _guard = runtime.enter();
         let socket = runtime
@@ -369,18 +435,7 @@ fn hub(py: Python<'_>, timeout: Option<f64>) -> PyResult<Device> {
         let bundle = introspect(&client, None)?;
         Ok((client, bundle))
     })?;
-    let conn = Arc::new(Conn {
-        client,
-        runtime,
-        timeout,
-    });
-    Ok(Device {
-        root: Node {
-            res: DynResource::root(bundle),
-            conn: Some(conn.clone()),
-        },
-        conn,
-    })
+    Ok(Device::new(client, bundle, runtime, timeout))
 }
 
 /// What the hub `run_hub` serves gets, [set_hub_host].
@@ -484,6 +539,12 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(load_api, m)?)?;
     m.add_function(wrap_pyfunction!(list_devices, m)?)?;
     m.add_function(wrap_pyfunction!(requantize::requantize, m)?)?;
+    register(m)
+}
+
+/// Adds the classes and exceptions of this crate to `m`, a module of the caller's, without the functions of the
+/// `wire_weaver` module: its own `connect` and the like are up to it (TOOL-48).
+pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Device>()?;
     m.add_class::<quantity::Quantity>()?;
     m.add_class::<opaque::Opaque>()?;
@@ -498,6 +559,7 @@ pub fn init(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<observe::Observer>()?;
     m.add("WireWeaverError", m.py().get_type::<WireWeaverError>())?;
     m.add("RemoteError", m.py().get_type::<RemoteError>())?;
+    m.add("Disconnected", m.py().get_type::<Disconnected>())?;
     m.add("SessionLost", m.py().get_type::<SessionLost>())?;
     Ok(())
 }

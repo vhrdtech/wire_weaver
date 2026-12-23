@@ -21,7 +21,7 @@ def main(url):
     # --8<-- [start:quantity]
     temp = sample["temp"]
     print(temp)
-    print(float(temp), temp.value, temp.prefix, temp.origin)
+    print(temp.number, temp.value, temp.prefix, temp.origin)
     print(f"{temp.to_si():.2f} K")
     # --8<-- [end:quantity]
 

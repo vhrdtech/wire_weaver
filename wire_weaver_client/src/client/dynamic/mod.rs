@@ -459,16 +459,27 @@ impl DynResource {
         }
     }
 
+    /// The error of the API's own in the refusal of a property read or write, with its type: `None` for another
+    /// error.
+    pub fn property_error(&self, e: &Error) -> Option<(ValueOwned, &TypeOwned)> {
+        let Error::RemoteError(remote) = e else {
+            return None;
+        };
+        let ErrorKindOwned::UserBytes(bytes) = &remote.kind else {
+            return None;
+        };
+        let ApiItemKindOwned::Property { write_err_ty, .. } = &self.item.as_ref()?.kind else {
+            return None;
+        };
+        let ty = write_err_ty.as_ref()?;
+        let err = ValueOwned::des_shrink_wrap_dyn(bytes, ty, &self.bundle).ok()?;
+        Some((err, ty))
+    }
+
     /// Checks a property read's or write's device error (a `UserBytes` remote error) against its `#[errors(..)]`.
     fn check_property_error<T>(&self, result: Result<T, Error>) -> Result<T, Error> {
-        if let Err(Error::RemoteError(remote)) = &result
-            && let ErrorKindOwned::UserBytes(bytes) = &remote.kind
-            && let Some(ApiItemKindOwned::Property {
-                write_err_ty: Some(err_ty),
-                errors: Some(_),
-                ..
-            }) = self.item.as_ref().map(|i| &i.kind)
-            && let Ok(err) = ValueOwned::des_shrink_wrap_dyn(bytes, err_ty, &self.bundle)
+        if let Err(e) = &result
+            && let Some((err, _)) = self.property_error(e)
         {
             self.check_listed(&err);
         }
@@ -655,44 +666,82 @@ impl DynResource {
         Ok(DynObserver::new(prepared.subscribe_blocking()?, schema))
     }
 
-    /// Open a plain stream from a device (a `stream!` without arguments): the device starts it.
-    // TODO(CLT-23): stream functions with arguments, counted and reliable streams
+    /// Open a plain stream from a device (a `stream!` without arguments): the device starts it. One with arguments
+    /// or a result opens with [Self::stream_with].
     pub async fn stream(&self, cmd: &Commander) -> Result<DynStream, Error> {
-        let ty = self.plain_stream_ty()?;
-        let stream = cmd
-            .prepare_stream_open::<(), Stream<TailBytesOwned>>(self.path_kind()?, None, Ok(vec![]))
-            .call()
-            .await?;
-        DynStream::new(self, stream, ty, self.key_events(cmd))
+        self.check_no_open_result()?;
+        opened_stream(self.stream_with(cmd, &[]).await?)
     }
 
     /// Blocking variant of [Self::stream].
     pub fn stream_blocking(&self, cmd: &Commander) -> Result<DynStream, Error> {
-        let ty = self.plain_stream_ty()?;
-        let stream = cmd
-            .prepare_stream_open::<(), Stream<TailBytesOwned>>(self.path_kind()?, None, Ok(vec![]))
-            .blocking_call()?;
+        self.check_no_open_result()?;
+        opened_stream(self.stream_with_blocking(cmd, &[])?)
+    }
+
+    /// Open a plain stream by calling its stream function with `args`, in the order they are defined in (none for a
+    /// `stream!`).
+    pub async fn stream_with(
+        &self,
+        cmd: &Commander,
+        args: &[ValueOwned],
+    ) -> Result<DynStreamOpen<DynStream>, Error> {
+        let (result, stream) = self.prepare_plain(cmd, args)?.call().await?;
+        self.stream_opened(result.0, || self.dyn_stream(stream, cmd))
+    }
+
+    /// Blocking variant of [Self::stream_with].
+    pub fn stream_with_blocking(
+        &self,
+        cmd: &Commander,
+        args: &[ValueOwned],
+    ) -> Result<DynStreamOpen<DynStream>, Error> {
+        let (result, stream) = self.prepare_plain(cmd, args)?.blocking_call()?;
+        self.stream_opened(result.0, || self.dyn_stream(stream, cmd))
+    }
+
+    fn prepare_plain(
+        &self,
+        cmd: &Commander,
+        args: &[ValueOwned],
+    ) -> Result<PreparedStreamOpen<RawOpenResult, Stream<TailBytesOwned>>, Error> {
+        self.stream_ty(true)?;
+        if self.delivery().is_some() {
+            return Err(self.not_a("plain stream"));
+        }
+        let mut open = cmd.prepare_stream_open(self.path_kind()?, None, self.stream_fn_args(args));
+        open.raw_fallible = self.is_open_fallible();
+        Ok(open)
+    }
+
+    fn dyn_stream(
+        &self,
+        stream: Stream<TailBytesOwned>,
+        cmd: &Commander,
+    ) -> Result<DynStream, Error> {
+        let ty = self.stream_ty(true)?.0.clone();
         DynStream::new(self, stream, ty, self.key_events(cmd))
     }
 
-    /// Item type of a plain stream without arguments and result.
-    fn plain_stream_ty(&self) -> Result<TypeOwned, Error> {
-        let ty = self.stream_ty(true)?.0.clone();
-        match self.stream_fn_ref() {
-            // a bare `stream!(name: T)` with `#[batched]` (API-41): delivery is Plain, but it's modeled as a
-            // StreamFn now that it carries `batched`, same as a plain stream otherwise
-            Some(s)
-                if s.delivery == Delivery::Plain && s.args.is_empty() && s.return_ty.is_none() =>
-            {
-                Ok(ty)
-            }
-            Some(_) => Err(Error::Other(format!(
-                "'{}' is a stream function or a counted or reliable stream, not supported by the dynamic \
-                 client yet",
+    /// Refuses a stream function with a result, which [Self::stream] would lose.
+    fn check_no_open_result(&self) -> Result<(), Error> {
+        match self.stream_fn() {
+            Some((_, Some(_))) => Err(Error::Other(format!(
+                "'{}' answers its open with a result: open it with `stream_with`",
                 self.display_path()
             ))),
-            None => Ok(ty),
+            _ => Ok(()),
         }
+    }
+
+    /// Whether the stream function returns a `Result`, so that its open can be refused.
+    fn is_open_fallible(&self) -> bool {
+        matches!(
+            self.stream_fn()
+                .and_then(|(_, ty)| ty)
+                .map(|ty| ty.get_in_line(&self.bundle)),
+            Some(Ok(TypeOwned::Result { .. }))
+        )
     }
 
     /// Delivery kind of a counted or reliable stream, None for anything else.
@@ -759,11 +808,11 @@ impl DynResource {
     }
 
     /// The stream function's result as sent with the open answer: the stream is open unless it is an `Err`.
-    fn stream_opened(
+    fn stream_opened<S>(
         &self,
         result: Vec<u8>,
-        stream: PositionedStream<TailBytesOwned>,
-    ) -> Result<DynStreamOpen, Error> {
+        stream: impl FnOnce() -> Result<S, Error>,
+    ) -> Result<DynStreamOpen<S>, Error> {
         let result = match self.stream_fn().and_then(|(_, ty)| ty) {
             Some(ty) if !result.is_empty() => Some(
                 ValueOwned::des_shrink_wrap_dyn(&result, ty, &self.bundle)
@@ -778,11 +827,11 @@ impl DynResource {
             }
             Some(ValueOwned::Result(Ok(v))) => DynStreamOpen::Open {
                 result: Some(*v),
-                stream: Box::new(self.dyn_positioned(stream)?),
+                stream: Box::new(stream()?),
             },
             result => DynStreamOpen::Open {
                 result,
-                stream: Box::new(self.dyn_positioned(stream)?),
+                stream: Box::new(stream()?),
             },
         })
     }
@@ -798,12 +847,6 @@ impl DynResource {
             .delivery()
             .ok_or_else(|| self.not_a("counted or reliable stream"))?;
         self.stream_ty(true)?;
-        let fallible = matches!(
-            self.stream_fn()
-                .and_then(|(_, ty)| ty)
-                .map(|ty| ty.get_in_line(&self.bundle)),
-            Some(Ok(TypeOwned::Result { .. }))
-        );
         let mut open = match resume {
             // the device keeps the session's arguments
             Some(cursor) => {
@@ -819,7 +862,7 @@ impl DynResource {
             ),
         };
         // a resume answers with nothing, not with the stream function's result
-        open.raw_fallible = fallible && resume.is_none();
+        open.raw_fallible = resume.is_none() && self.is_open_fallible();
         Ok(open.ack_mode(ack_mode))
     }
 
@@ -834,7 +877,7 @@ impl DynResource {
     ) -> Result<DynStreamOpen, Error> {
         let open = self.prepare_positioned(cmd, args, ack_mode, resume)?;
         let (result, stream) = open.call().await?;
-        self.stream_opened(result.0, stream)
+        self.stream_opened(result.0, || self.dyn_positioned(stream))
     }
 
     /// Blocking variant of [Self::positioned_stream].
@@ -847,7 +890,7 @@ impl DynResource {
     ) -> Result<DynStreamOpen, Error> {
         let open = self.prepare_positioned(cmd, args, ack_mode, resume)?;
         let (result, stream) = open.blocking_call()?;
-        self.stream_opened(result.0, stream)
+        self.stream_opened(result.0, || self.dyn_positioned(stream))
     }
 
     /// Sink on a device.
@@ -1163,6 +1206,14 @@ impl DynMultiValue<'_> {
                 list.iter().map(ser_one).collect()
             }
         }
+    }
+}
+
+/// The stream of an open that has no result to give.
+fn opened_stream(open: DynStreamOpen<DynStream>) -> Result<DynStream, Error> {
+    match open {
+        DynStreamOpen::Open { stream, .. } => Ok(*stream),
+        DynStreamOpen::Rejected(e) => Err(Error::Other(format!("the open was refused: {e:?}"))),
     }
 }
 

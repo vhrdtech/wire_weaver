@@ -84,7 +84,9 @@ A `ww.Quantity` (ww_si 0.2 and later) keeps what the device sent and knows its u
 
 ```python
 q = dev.supply.read()        # Quantity(3300 mV U16)
-str(q), float(q)             # "3300 mV", 3.3 (in the unit itself)
+str(q), q.number             # "3300 mV", 3.3 (in the unit itself)
+q + ww.Quantity("1 V")       # Quantity(4300 mV ..); q * amperes is watts, q + amperes raises ValueError
+float(q / ww.Quantity("1 V")) # 3.3; float() only takes a quantity without a unit
 q.value, q.prefix, q.exponent, q.storage   # 3300, "Milli", -3, "U16"
 q.scale                      # 0.001; 1024.0 for "Kibi", 1/65535 for an "Exact" duty (exponent None for both)
 q.symbol, q.unit, q.dim      # "V", "Volt", {"kg": 1, "m": 2, "s": -3, "A": -1}

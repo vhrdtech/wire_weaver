@@ -763,15 +763,23 @@ fn positioned_handlers(
             )
         }
         Some(return_ty) => {
-            let (output, _) = handler_output(api_bundle, Some(return_ty));
-            let start = started(quote! { (Some(session), Ok(value)) });
+            let (output, is_result) = handler_output(api_bundle, Some(return_ty));
+            let arms = if is_result {
+                let start = started(quote! { (Some(session), Ok(value)) });
+                quote! {
+                    Ok(Ok((value, items))) => #start,
+                    Ok(Err(api)) => wire_weaver::RpcResult::Ready((None, Err(wire_weaver::Error::Api(api)))),
+                }
+            } else {
+                let start = started(quote! { (Some(session), value) });
+                quote! { Ok((value, items)) => #start, }
+            };
             (
                 output,
                 quote! {
                     let opened = { #reach #call };
                     match opened {
-                        Ok(Ok((value, items))) => #start,
-                        Ok(Err(api)) => wire_weaver::RpcResult::Ready((None, Err(wire_weaver::Error::Api(api)))),
+                        #arms
                         Err(e) => #failed,
                     }
                 },
@@ -1084,16 +1092,31 @@ fn stream_handlers(
             },
         ),
         Some(return_ty) => {
-            let (output, _) = handler_output(api_bundle, Some(return_ty));
-            (
-                output,
+            let (output, is_result) = handler_output(api_bundle, Some(return_ty));
+            let answer = if is_result {
                 quote! {
-                    let opened = { #reach #call };
                     let (answer, items) = wire_weaver::forward::open_result(opened);
                     if let Some(items) = items {
                         #pump
                     }
                     answer
+                }
+            } else {
+                quote! {
+                    match opened {
+                        Ok((value, items)) => {
+                            #pump
+                            wire_weaver::RpcResult::Ready(value)
+                        }
+                        Err(e) => wire_weaver::RpcResult::Failed(e.into()),
+                    }
+                }
+            };
+            (
+                output,
+                quote! {
+                    let opened = { #reach #call };
+                    #answer
                 },
             )
         }

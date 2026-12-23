@@ -15,8 +15,9 @@ in full. The module is for debugging, quick tests and scripts: connect, look at 
 typed Python package for one specific API wraps the generated Rust client instead, as the `blinky_py` example does
 ([Examples](examples/examples.md)).
 
-Three [[transports]] are built in: [USB](basic/usb.md), [RTT](basic/rtt.md) over a [[debug probe]] (probe-rs) and
-[WebSocket](basic/websocket.md). Everything is pure Rust, so the wheel needs no system libraries.
+Four [[transports]] are built in: [USB](basic/usb.md), [RTT](basic/rtt.md) over a [[debug probe]] (probe-rs),
+[WebSocket](basic/websocket.md), and a [[local socket]] to a program on the same PC. Everything is pure Rust, so the
+wheel needs no system libraries.
 
 ## Installation
 
@@ -65,8 +66,8 @@ dev                                            # resource tree with signatures a
 dev.disconnect()                               # or `with ww.connect(...) as dev:`
 ```
 
-`connect()` takes keyword arguments only. It connects to a USB device unless you give `rtt`, `websocket_url` or
-`hub_device`. Every filter that you give must match:
+`connect()` takes keyword arguments only. It connects to a USB device unless you give `rtt`, `websocket_url`,
+`local_socket`, or `hub_device`. Every filter that you give must match:
 
 | Argument                                      | Selects                                                                  |
 |-----------------------------------------------|--------------------------------------------------------------------------|
@@ -78,6 +79,7 @@ dev.disconnect()                               # or `with ww.connect(...) as dev
 | `rtt="STM32G0B1RETx"`                         | RTT over a debug probe, probe-rs chip name                               |
 | `rtt_elf="fw.elf"`, `rtt_speed_hz`            | firmware ELF to take the RTT control block address from, probe speed     |
 | `websocket_url="ws://127.0.0.1:8080/ww"`     | the device at that WebSocket address, such as one simulated on this PC; the USB filters above don't apply |
+| `local_socket="/run/user/1000/scope.sock"`     | the program on this PC that serves its API at that path; the USB filters above don't apply |
 | `hub_device="usb:c0de:cafe:0042"`             | a device key straight through the ww hub, skipping enumeration and the filters above |
 | `timeout`                                     | default request timeout in seconds                                       |
 | `api`                                         | API from [`load_api()`](advanced/python_offline.md#loading-an-api-from-its-source), for a device with introspection disabled |
@@ -87,6 +89,21 @@ quick. It puts the definitions that the device leaves out back from the [[snapsh
 another revision of an unpublished crate, it takes them from the [definition cache](nomicon/model_cache.md). Either
 way, the device's values decode without `load_api`. Without `rtt_elf`, attaching over RTT scans the target's RAM for
 the control block, as [RTT](basic/rtt.md#connecting) explains.
+
+### A program on this PC
+
+A desktop program can serve an API the way a device does, on a [[local socket]]: a Unix socket on Linux and macOS, a
+named pipe on Windows. `local_socket` takes its path, and everything after that works as over USB:
+
+```python title="connecting to a program"
+scope = ww.connect(local_socket="/run/user/1000/scope.sock")
+```
+
+The connection stays open until you call `disconnect()`. When the program exits, a call that waits raises
+`ww.Disconnected`, and so does every later call. A `for` loop over a stream ends. The module doesn't reconnect by
+itself: call `connect()` again once the program is back. Several scripts can be connected to one program at a time.
+
+### Through the hub
 
 `connect()` goes through the ww [[hub]] when the hub already holds the device, or when `WW_HUB` or the open counter
 say so. When no hub runs, the wheel's `python -m wire_weaver.hub` serves the device. `wire_weaver.hub()` is a
@@ -127,6 +144,7 @@ with dev.samples as samples:           # stream from the device: open(), iterate
     for s in samples:
         ...
 dev.samples.recv(timeout=1)            # after open(): next item, TimeoutError if none
+dev.burst.open(4)                      # a stream function: its arguments, returns its result
 dev.samples.try_recv()                 # next item if one is already received, None otherwise
 
 with dev.commands as sink:             # stream to the device (sink): open(), send(), close()
@@ -137,6 +155,17 @@ Every resource also has `doc`, its doc comment, and `path`, such as `channel[2].
 has `signature` too. Use `dev["name"]` for a resource named like one of the `Device` attributes (`api`, `info`,
 `disconnect`).
 
+`describe()`, on the device and on each [[trait level]], gives the API as plain data: dicts, lists, strings, and
+numbers that `json.dumps` takes. It holds the name, documentation, effects, and types of every item, with the unit of
+each quantity, and the definitions of the types they use. A script that writes a type stub (`.pyi`) for its editor
+reads it from there:
+
+```python title="the methods of a device"
+for item in dev.describe()["items"]:
+    if item["kind"] == "method":
+        print(item["name"], [(a["name"], a["type"]["kind"]) for a in item["args"]])
+```
+
 Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 
 ### Errors
@@ -144,6 +173,9 @@ Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 - A [[method]] returning `Result<T, E>` returns `T`, or raises `ww.RemoteError` with `E` in its `value` attribute.
 - A [[request]] without a reply raises `TimeoutError`.
 - [[Connection]], protocol and device errors raise `ww.WireWeaverError` (`RemoteError` is a subclass of it).
+- A connection that is gone raises `ww.Disconnected`, a subclass of `WireWeaverError`: the other side closed it or
+  went away, or you called `disconnect()`. A `for` loop over a stream or an observer ends instead, and the next call
+  raises it.
 - Values that don't fit the API types raise `TypeError` or `ValueError` before anything is sent, e.g.
   `add() argument 'a': -1 is out of range for u32`.
 
@@ -169,6 +201,32 @@ Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 | `Range`, `RangeInclusive`       | `(start, end)` (`range` with step 1 accepted)                        |
 | `Series<T>`                     | `list` of `T` (any iterable accepted); numpy columns with `decode_columns` (below) |
 
+### Calculating with quantities
+
+A `ww.Quantity` calculates with its unit, by the rules of [`exact_units`](std_library/exact_units.md) in Rust:
+
+```python title="a sum, a product, and a ratio"
+ww.Quantity("3 V") + ww.Quantity("300 mV")      # 3300 mV
+ww.Quantity("2 V") * ww.Quantity("3 A")         # 6 W
+ww.Quantity("6 V") / ww.Quantity("3 A")         # 2 Ω
+ww.Quantity("3 V") + ww.Quantity("4 A")         # ValueError, it names both units
+```
+
+- `+` and `-` take two quantities of one kind in any prefix. `*` and `/` also take a plain number.
+- Whole numbers stay exact. A float makes the result a float.
+- `==` compares the values: 3300 mV equals 3.3 V, and both have the same `hash()`. Two kinds of quantity are never
+  equal, and `<` between them raises `ValueError`.
+- A temperature in °C is a [[point]]. The difference of two is a quantity in kelvin, and a point plus such a
+  difference is a point. The sum of two points, or a point times a number, raises `ValueError`.
+- `float()` takes only a quantity without a unit, such as a ratio. For another one, `number` is its value in its own
+  unit, and dividing by a quantity gives it in the unit you choose: `float(q / ww.Quantity("1 mV"))`. `float(q)` of a
+  quantity with a unit raises `TypeError`, which names `q.number`.
+
+No numpy dtype carries a unit. An array of numbers times a quantity is an object array of quantities, slower than
+the numbers alone.
+
+### Columns of a series
+
 A `Series<T>` can also be read column by column, whether it is a [[method]]'s return value, a [[property]] or a
 [[stream]] item. The `decode_columns(data)` of the method, property or stream gives a `dict` that maps each field
 path to a numpy array over all items. It imports numpy then, so install numpy next to `wire_weaver`. The paths
@@ -183,7 +241,34 @@ follow these rules:
 
 Numbers and bools get their dtype. Other leaves, such as strings, lists and `#[series(opaque)]` fields, are object
 arrays. A leaf that some items don't have, in another variant or as `None`, is a masked array (`numpy.ma`).
+
+The column of a quantity holds its stored numbers, without the unit, under the path of the field and `.value`: a
+`level` in whole millivolts is an integer array `level.value`. Its unit and step are in the item's type in
+`describe()`. Multiply the column by one step to get quantities: `batch["level.value"] * ww.Quantity("1 mV")`.
 [`Series<T>`](serdes/series.md#reading-it-without-the-type) describes the format.
+
+## Inside another extension module
+
+A Python package written in Rust over a generated [[client]] can hold these classes in its own module. It depends on
+the library crate `wire_weaver_py` and calls `wire_weaver_py::register(m)` in its `#[pymodule]`:
+
+```rust title="the dynamic tree of an open connection"
+--8<-- "tests/python_native/src/lib.rs:tree"
+```
+
+`register` adds the classes and the exceptions. `runtime()` is the one tokio runtime to connect on, and `device()`
+shows an open connection as the dynamic tree, next to the generated client that holds it. `Quantity` converts from and
+to `ww_quantity::DynQuantity`. The crate `tests/python_native` is a complete small module.
+
+The module has its own copy of these classes, so its `Quantity` and the one of the `wire_weaver` wheel are two
+classes. A script can still mix them:
+
+- They add, multiply, compare and hash like quantities of one class. The result has the class of the left one.
+- Either can be written into a property or an argument of the other module.
+- `isinstance` tells them apart. A function of your module that takes either declares its argument as
+  `wire_weaver_py::AnyQuantity`.
+- A unit or an origin that an API declares itself is known only to the module that read it. Using it with another
+  unit in the other module raises `ValueError`, so `convert()` it first.
 
 ## Log files: `wire_weaver.logring`
 

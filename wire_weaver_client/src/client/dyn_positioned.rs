@@ -19,13 +19,14 @@ use crate::{
     StreamStats,
 };
 
-/// What opening a counted or reliable stream in the dynamic client gave, see
-/// [DynResource::positioned_stream](crate::DynResource::positioned_stream).
-pub enum DynStreamOpen {
+/// What opening a stream by its stream function in the dynamic client gave, see
+/// [DynResource::positioned_stream](crate::DynResource::positioned_stream) for a counted or reliable stream and
+/// [DynResource::stream_with](crate::DynResource::stream_with) for a plain one.
+pub enum DynStreamOpen<S = DynPositionedStream> {
     /// Open, with the stream function's result (its `Ok` value for a `Result`, None without a result).
     Open {
         result: Option<ValueOwned>,
-        stream: Box<DynPositionedStream>,
+        stream: Box<S>,
     },
     /// The stream function returned this `Err`: nothing was opened.
     Rejected(ValueOwned),

@@ -1070,7 +1070,7 @@ fn polled_streams_recursive(
                 let served = item
                     .kind
                     .as_stream_fn()
-                    .is_some_and(|stream| trait_served(api_bundle, trait_handlers, &stream));
+                    .is_some_and(|stream| trait_served(trait_handlers, &stream));
                 if served {
                     // the connection's pumps send it
                 } else if under_array || is_array {
@@ -3440,7 +3440,7 @@ fn handle_stream_fn(
         ),
     };
     // a counted, reliable or batched stream a local trait expresses: everything goes to handlers (CLT-77, CLT-89)
-    if trait_served(api_bundle, cx.positioned_stream_handlers, &stream) {
+    if trait_served(cx.positioned_stream_handlers, &stream) {
         return trait_served_dispatch(
             cx,
             ident,
@@ -3673,11 +3673,9 @@ struct PositionedOpen<'a> {
 }
 
 /// Whether `stream` is served by a local trait's handlers when `on` ([GenServerConfigRaw::positioned_stream_handlers]):
-/// counted, reliable (CLT-77) or batched (CLT-89), opened with nothing or a `Result`.
-fn trait_served(api_bundle: &CodegenBundle, on: bool, stream: &StreamFnRef<'_>) -> bool {
-    let returns = stream.return_ty.map(|ty| ty.get_in_line(api_bundle));
+/// counted, reliable (CLT-77) or batched (CLT-89).
+fn trait_served(on: bool, stream: &StreamFnRef<'_>) -> bool {
     on && (stream.delivery != Delivery::Plain || stream.batched.is_some())
-        && matches!(returns, None | Some(Ok(TypeOwned::Result { .. })))
 }
 
 /// The dispatch of a counted, reliable or batched stream whose handlers forward to a local trait (CLT-77, CLT-89,
@@ -3752,7 +3750,7 @@ fn trait_served_dispatch(
                 Err(wire_weaver::Error::Common(c)) => return ww_client_server::dispatch::common_error(wr, d, #es_open, &c),
             };
         },
-        None => quote! { let output: () = output; },
+        None => quote! { let output: #enforce_ty = output; },
     };
     // the answer of an open (head and output) or of a resume (head only)
     let reply = |with_output: bool| {

@@ -2,10 +2,19 @@
 
 ### Fixes
 
+- A property read or write refused with the API's own error raises `RemoteError` with its `value` (TOOL-27).
 - A Python int or float for a quantity is written in the narrowest number type, `u8` first (INT-30).
 
 ### Features
 
+- `ww.Quantity` adds, subtracts, multiplies, divides, compares and hashes by the rules of `exact_units` (TOOL-46).
+- `connect(local_socket=PATH)` reaches a program on this PC over a Unix socket or a named pipe (TOOL-27).
+- `Disconnected`, a `WireWeaverError`, is raised once the connection is gone; loops over streams and observers end (TOOL-27).
+- `Stream.open()` takes the arguments of a plain stream function and returns its result (CLT-23).
+- `Device.describe()` and `Node.describe()` give an API's items and types as plain data (TOOL-47).
+- `register`, `device`, `runtime`, `Quantity` and the error functions are public for another extension module (TOOL-48).
+- A `Quantity` calculates, compares and is written together with the `Quantity` of another extension module (TOOL-48).
+- `AnyQuantity`: a function argument that takes the `Quantity` of any extension module (TOOL-48).
 - An `EnumSet<E>` is a `set` of variant names; an unknown name is a `ValueError` (INT-27).
 - A `char` is a `str` of one character; another length is a `ValueError` (INT-26).
 - A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98); `RemoteError.common` has a typed detail as its enum value when the device declares its type (CLT-93).
@@ -18,6 +27,7 @@
 
 ### Breaking
 
+- `float()` of a `Quantity` with a unit raises `TypeError`: write `q.number`, or `float(q / ww.Quantity("1 mV"))` for another unit (TOOL-46).
 - The wheel crate `wire_weaver_wheel` (with `pyproject.toml`, the Python package and its tests) moved to vhrdtech/ww_tools; this crate stays the library it wraps.
 - `RemoteError.common` comes from the protocol's common error event only (STD-16): an error of the API's own never has a common part, `decode_return` returns the API's `Err` as before.
 - A `Timed` value's `t` is a time point (`ww_si` STD-110): it decodes as a `ww.Quantity` shown since its origin (`"1.5 s since boot"`), and is written as one or as the dict of its `coord`, not as a `Second`'s `prefix` and `value`.

@@ -17,5 +17,9 @@ ww_self = { workspace = true, features = ["expr", "std"] }
 # customary: a host knows every unit by name (DynUnit::from_name)
 ww_si = { workspace = true, features = ["std", "customary"] }
 
+[dev-dependencies]
+# where the pinned exact_units is, for the check of its product table
+cargo_metadata.workspace = true
+
 [lints]
 workspace = true

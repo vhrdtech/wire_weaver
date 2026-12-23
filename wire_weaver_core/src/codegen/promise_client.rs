@@ -331,7 +331,7 @@ fn promise_fn(
 fn opens_stream(output: &TokenStream) -> bool {
     let output: String = output.to_string().split_whitespace().collect();
     output.starts_with("Result<wire_weaver::call::ItemStream<")
-        || (output.starts_with("Result<Result<(")
+        || ((output.starts_with("Result<Result<(") || output.starts_with("Result<("))
             && output.contains(",wire_weaver::call::ItemStream<"))
 }
 
@@ -344,6 +344,8 @@ mod tests {
         let plain =
             quote! { Result<wire_weaver::call::ItemStream<Level>, wire_weaver::call::Error> };
         let answered = quote! { Result<Result<(Level, wire_weaver::call::ItemStream<Level>), PlantError>, wire_weaver::call::Error> };
+        let valued = quote! { Result<(Level, wire_weaver::call::ItemStream<Level>), wire_weaver::call::Error> };
+        assert!(opens_stream(&valued), "{valued}");
         let resumed = quote! { Result<(), wire_weaver::call::Error> };
         assert!(opens_stream(&plain), "{plain}");
         assert!(opens_stream(&answered), "{answered}");

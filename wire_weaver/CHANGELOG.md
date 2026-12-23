@@ -16,6 +16,7 @@
 
 ### Features
 
+- `promise::Valued`: the promise stream of an open that returns a plain value (CLT-57).
 - `PathAnswer::into_written`, `Written::error`, `by_path::write_error`: tell a done write from a typed refusal (CLT-114).
 - `observe` module, `by_path::observable`, `level_at`, `SlotView::observe`: observe properties of a level by path (CLT-111).
 - `Verdict::and_then`: the verdict of a request asked in two steps (SRV-108).

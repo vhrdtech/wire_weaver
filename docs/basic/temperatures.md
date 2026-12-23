@@ -118,7 +118,7 @@ as its unit:
 --8<-- "examples/thermometer_py/units.py:temperature"
 ```
 
-`float(temp)` reads the temperature in degrees Celsius, the scale of its origin. `temp.to_si()` reads it in kelvin,
+`temp.number` reads the temperature in degrees Celsius, the scale of its origin. `temp.to_si()` reads it in kelvin,
 the unit of its [[steps]]. The script's last two lines, in the output of the [previous chapter](units.md#from-python),
 show both.
 

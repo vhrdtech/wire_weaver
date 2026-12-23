@@ -50,6 +50,9 @@ pub trait UnitApi {
     keyed!(channel by Level);
     /// The highest level the unit takes, `PlantError::OverLimit` above what it stands (CLT-114)
     property!(rw limit: Level, PlantError);
+    /// `count` steps from the unit's id; the open answers the first one
+    #[stream(Level)]
+    fn steps(count: Level) -> Level;
 }
 
 #[ww_trait(local = "Channel")]

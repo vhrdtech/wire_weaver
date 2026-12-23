@@ -142,6 +142,11 @@ async fn exercise(plant: &impl Plant) {
         unit.ticks(cx, Level(0)).await,
         Ok(Err(PlantError::Refused))
     ));
+    // an open that answers a plain value
+    let (first, steps) = unit.steps(cx, Level(2)).await.unwrap();
+    assert_eq!(first, Level(1));
+    let steps: Vec<_> = steps.map(Result::unwrap).collect().await;
+    assert_eq!(steps, [Level(1), Level(2)]);
 
     // a nested array under a typed index
     assert_eq!(channel_gain(plant, cx, 1, 3).await.unwrap(), Level(6));

@@ -170,6 +170,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`layers_lint`](tests/layers_lint) | runtime | Layer lint: every workspace crate has a layer in layers.toml, no crate takes one above its own layer unless layers.toml allow-lists the edge (TEST-36), no API crate reaches the runtime (API-68), and every crate has a [lints] table. |
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
 | [`link_tour`](examples/link_tour) | runtime | The link layer and the framer by hand, with no device: packing, hellos, the UDP frame prefix |
+| [`local_socket`](tests/local_socket) | runtime | A program served on a local socket and its generated client in another process, through one local trait (CLT-57) |
+| [`local_socket_api`](tests/local_socket_api) | runtime | Test API of a program served on a local socket (CLT-57, TOOL-27), used by tests/local_socket and tests/python_module |
 | [`media_box`](examples/media_box) | runtime | The media box example: a TV box server whose hub slot forwards to the hub's own process, the hub, and a client |
 | [`media_box_api`](examples/media_box_api) | runtime | API of the media box example: a TV box whose hub and apps are mounted from other processes at run time |
 | [`media_hub_api`](examples/media_hub_api) | runtime | API of the media box example's home hub: a lamp, served by its own process and mounted into the box |
@@ -202,6 +204,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`power_stage_api`](examples/power_stage_api) | runtime | A power converter's values observed at its switching rate, for the high-rate observe benches |
 | [`properties`](tests/properties) | runtime | Tests of properties_api's get/set dispatch and multi-request indices (CLT-15) against an array of channels |
 | [`properties_api`](tests/properties_api) | runtime | Test API of tests/properties: read-write properties plain, fallible, user-defined and in an array |
+| [`python_module`](tests/python_module) | runtime | Tests of the Python module (TOOL-27, TOOL-46, TOOL-47): wire_weaver_py as an extension module, built by maturin. |
+| [`python_native`](tests/python_native) | runtime | An extension module of its own over a generated client, holding the classes of wire_weaver_py (TOOL-48), built by maturin. |
 | [`quantities`](tests/quantities) | runtime | ww_si quantities through the dynamic client (CLT-31): values read and shown with their units |
 | [`quantities_api`](tests/quantities_api) | runtime | API exercising ww_si quantities as dynamic clients see them (CLT-31): named units, Series, Fixed, AnyQuantity |
 | [`reconnect_revision`](tests/reconnect_revision) | runtime | Reconnects onto another revision of the device's API end to end (CLT-81): keep-trying, reconnect() and reconnect_as() |

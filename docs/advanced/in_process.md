@@ -75,7 +75,8 @@ Four rules give these signatures:
 - Arguments and results are the [[owned]] types, as on the client: `StatusOwned` for `Status<'i>`, `String` for `&str`.
 - Every result is a `Result`, since a call can fail on its way. A [[method]] that returns `Result<T, E>` in the API gives
   `Result<T, CallError<E>>`, so one `?` handles both kinds of error.
-- A [[stream]] is an [`ItemStream`]: a boxed stream of `Result<T, Error>` that ends when the stream closes.
+- A [[stream]] is an [`ItemStream`]: a boxed stream of `Result<T, Error>` that ends when the stream closes. A stream
+  whose open answers a value gives both: `fn sweep(..) -> Shot` is `Result<(Shot, ItemStream<T>), Error>`.
 - Every function takes `&self`, and its future is `Send`. A generic caller can then run on any task, and a local type
   keeps its state behind a `Mutex` or in atomics.
 
@@ -187,6 +188,7 @@ lists the items it leaves out of each level. Use the [[client]] for them:
 | Item | Why it isn't in the trait |
 |---|---|
 | an [[array]] of `+observe` properties | the client observes the property of every element in one table, not one element's |
+| the rate, budget and `Samples` mode of an observed property | `observe_<name>` gives the value at each change, without options |
 
 ## Counted and reliable streams
 
@@ -253,10 +255,10 @@ error (unavailable, overloaded, past its deadline), property writes too; other m
 arguments again, so their types are `Clone`.
 
 A stream or a `+observe` property gives an `im_promise::Follow` of its items, a failed open being its one item. A
-stream whose open answers a value, `-> Result<T, E>`, gives it first: `Streamed::Opened(value)`, then
-`Streamed::Item(item)` for each item, its errors a `CallError<E>`. Sinks and mount slots stay on `inner()`, the trait
-object. `run(spec, |root, cx| async move { .. })` makes one promise of several calls on the root's trait object, such
-as a panel's read of four lists, answered together and tried again together.
+stream whose open answers a value, `-> T` or `-> Result<T, E>`, gives it first: `Streamed::Opened(value)`, then
+`Streamed::Item(item)` for each item. Its errors are an `Error`, or a `CallError<E>` with an `E` of its own. Sinks and
+mount slots stay on `inner()`, the trait object. `run(spec, |root, cx| async move { .. })` makes one promise of several
+calls on the root's trait object, such as a panel's read of four lists, answered together and tried again together.
 
 Every call carries the client's `CallContext`, the one given to `new`; `with_context` gives a copy with another. A
 nested level is a sub-client from its accessor, `DoorLockPromisesDoor` for `door[]`, with the same runtime and context.

@@ -256,7 +256,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Series<Timed<T>>` (SW-60) batches instead of one item per event; the device owns the batch size (default 32) and the
   host picks the latency. Pushing an item is O(1) and interrupt-safe, and a resend of a reliable batched stream costs no
   re-encoding. Typed and dynamic clients, `ww stream <path> [--batches]` and Python's `recv_batch()` (numpy columns)
-  give items one by one or whole batches; Python and `ww` only for streams without arguments. The same mechanism serves
+  give items one by one or whole batches; `ww` only for streams without arguments. The same mechanism serves
   API-39's batched observe; batch store and size bounds are SW-62. In the motor demo (`motor_sim`), every `Foc` property
   and `Control`'s 13 measured values are `+observe+batched`. Docs `docs/advanced/batched_streams.md`, test
   `tests/streams_batched`.
@@ -1119,19 +1119,26 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   local implementation (no server, no serialization) or a remote device. Every function takes the caller's
   `cx: &CallContext` first (SRV-48 call-context), so a server forwards who asked with `cx.call()`. The API crate's
   `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes,
-  observing, plain streams (`ItemStream<T>`) and sinks (`ItemSource<T>`, CLT-76) are done at every nested level and
-  in resource and keyed arrays (CLT-58). See
-  `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
-  [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
+  observing, plain streams (`ItemStream<T>`, with the open's value beside it) and sinks (`ItemSource<T>`, CLT-76) are
+  done at every nested level and in resource and keyed arrays (CLT-58). See `examples/door_lock`, `tests/methods`
+  `local_trait_on_the_client`, `tests/local_socket` (every kind of item from another process), [The same API in
+  process](docs/advanced/in_process.md). Missing, with a possible mapping:
     - Counted, reliable and batched streams are in the trait (CLT-77), and `serve_trait` serves them (CLT-89).
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
+    - Observing: one element of an array (CLT-119), and the rate, budget and `Samples` mode (CLT-120).
     - Naming: the doc-only trait rustdoc shows has the `#[ww_trait]` name. With `std`, the doc trait could become
       this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
+- 📋 **CLT-119 Local trait: observe one element of an array** — An array of `+observe` properties has no
+  `observe_<name>` in the local trait, because the client observes all elements in one table. The trait gets
+  `observe_<name>(cx, index)`, a stream of that element's changes, and `serve_trait` watches it per element.
+- 📋 **CLT-120 Local trait: options of observing** — `observe_<name>` gives each change only. A caller also names a rate,
+  a budget, or the `Samples` mode with its times, as `client.<name>().observe()` takes them, and `serve_trait` serves
+  them.
 - ✅ **CLT-87 Local trait for mount slots** — A slot is `<slot>(cx)` in its parent's local trait, a
   `wire_weaver::slot::SlotView`: presence, its changes, the mounted API's model, and requests by path with bytes
   (`by_path::ByPath`). `mounts!` arrays get `<array>_valid_indices`, the keyed functions and `<array>_by`. Backends:
@@ -1313,7 +1320,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `prepare_stream_resume`. Every stream's queue is bounded (`ClientConfig::stream_queue_bytes`); plain streams
   report `RawStreamEvent::Dropped`. After `disconnect().keep_streams()` streams wait until
   `Commander::resume_streams()`. Generated clients (`tests/streams_reliable`, API-31), `DynPositionedStream` and the
-  Python `PositionedStream` open streams through it with the stream function's arguments and result. Tested end to
+  Python `PositionedStream` open streams through it with the stream function's arguments and result, plain ones with
+  `DynResource::stream_with` and Python's `Stream`. Tested end to
   end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
   (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
   `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
@@ -2649,6 +2657,19 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- ✅ **TOOL-48 `wire_weaver_py` inside another extension module** — `wire_weaver_py::register(m)` adds the classes and
+  exceptions to a pyo3 module of the caller's, `device()` shows an open connection of a generated client as the dynamic
+  tree, and `runtime()` is the one runtime both connect on. Quantities of two such modules calculate and compare with
+  each other by number and unit (`ww_quantity::Plain`). Test `tests/python_native`. Docs `docs/python.md`.
+- ✅ **TOOL-47 An API as data in Python** — `describe()` on a device, an API from source and each level gives the items
+  and types as plain dicts: names, docs, effects, arguments with units and defaults, enough for a `.pyi` generator
+  outside. Test `tests/python_module` `test_describe.py`. Docs `docs/python.md#using-the-api`.
+- ✅ **TOOL-46 Arithmetic of `ww.Quantity`** — `+ - * /`, `abs`, comparison and `hash()` by the rules of `exact_units`,
+  exact for whole numbers; `float()` only without a unit, `number` otherwise. Code `ww_quantity::arith`. Test
+  `tests/python_module` `test_quantity.py`. A numpy column has the stored numbers without their unit, which `describe()` names.
+- 🧪 **TOOL-27 Python to a program on a local socket** — `connect(local_socket=PATH)` reaches a program that serves its
+  API on a Unix socket; a gone program raises `Disconnected` and ends iterators. Test `tests/python_module`
+  `test_local_socket.py` against a server process. The named pipe on Windows has no test yet.
 - 🧪 **TOOL-44 `ww list --can` without a bus** — Lists the CAN buses this PC can open, each with the name to type
   (TR-42); the shell completes the same names, and a name that opens nothing answers with them in every command. Tests
   in `tests/can_cli`. Hardware check open. [Docs](docs/reference/cli/devices.md#ww-list).

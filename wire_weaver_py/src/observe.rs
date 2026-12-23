@@ -4,20 +4,20 @@
 
 use crate::columns::batch_dict;
 use crate::convert::to_py;
+use crate::ended::{self, Ended, RecvError};
 use crate::locked::Locked;
 use crate::tree::timeout;
-use crate::{Conn, WireWeaverError, client_err, stream_err};
+use crate::{Conn, WireWeaverError, client_err};
 use pyo3::exceptions::{PyKeyError, PyTimeoutError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString, PyTuple};
 use shrink_wrap::UNib32;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use wire_weaver_client::observe::ObserveMode;
 use wire_weaver_client::ww_client_server::ww_si::Micros;
 use wire_weaver_client::ww_self::{TypeOwned, ValueOwned};
-use wire_weaver_client::{BatchItem, DynObserved, DynObserver, DynResource, seconds};
+use wire_weaver_client::{BatchItem, DynObserved, DynObserver, DynResource, StreamError, seconds};
 
 /// A level's `+observe` properties, by resource index.
 type Props = Vec<(u32, String, TypeOwned)>;
@@ -209,49 +209,56 @@ impl Observer {
         Ok(batches)
     }
 
-    fn with_observer<T>(&self, f: impl FnOnce(&mut DynObserver) -> PyResult<T>) -> PyResult<T> {
-        let mut guard = self.observer.locked();
-        let observer = guard.as_mut().ok_or_else(|| {
-            WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
-        })?;
-        f(observer)
+    fn not_open(&self) -> PyErr {
+        WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
     }
 
-    /// Wait for one update, checking for Ctrl+C every 100ms, None on timeout.
-    fn next_inner(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Option<DynObserved>> {
-        let deadline = self::timeout(timeout).map(|t| Instant::now() + t);
-        loop {
-            let slice = match deadline {
-                Some(d) => {
-                    let left = d.saturating_duration_since(Instant::now());
-                    if left.is_zero() {
-                        return Ok(None);
-                    }
-                    left.min(Duration::from_millis(100))
-                }
-                None => Duration::from_millis(100),
-            };
-            let got = self.with_observer(|observer| {
-                Ok(py.detach(|| {
+    fn raise(&self, e: RecvError) -> PyErr {
+        e.raise(self.res.path())
+    }
+
+    /// One look at the observer: what `f` gives.
+    fn look<T>(
+        &self,
+        py: Python<'_>,
+        f: impl FnOnce(&mut DynObserver) -> Result<Option<T>, StreamError>,
+    ) -> Result<Option<T>, RecvError> {
+        let mut guard = self.observer.locked(py);
+        let observer = guard.as_mut().ok_or_else(|| self.not_open())?;
+        f(observer).map_err(|e| match RecvError::from(e) {
+            // its element of a resource array was removed, the connection stays
+            RecvError::Ended(_) if observer.is_ended() => RecvError::Ended(Ended::ByPeer),
+            e => e,
+        })
+    }
+
+    /// Wait for one update, None on timeout.
+    fn next_inner(
+        &self,
+        py: Python<'_>,
+        timeout: Option<f64>,
+    ) -> Result<Option<DynObserved>, RecvError> {
+        ended::wait(py, self::timeout(timeout), |slice| {
+            self.look(py, |observer| {
+                py.detach(|| {
                     self.conn
                         .runtime
                         .block_on(async { tokio::time::timeout(slice, observer.recv()).await })
-                }))
-            })?;
-            match got {
-                Ok(observed) => return observed.map(Some).map_err(stream_err),
-                Err(_elapsed) => py.check_signals()?,
-            }
-        }
+                })
+                .ok()
+                .transpose()
+            })
+        })
     }
 }
 
 #[pymethods]
 impl Observer {
-    /// Wait for the next update, `timeout` in seconds (None waits forever), raises TimeoutError.
+    /// Wait for the next update, `timeout` in seconds (None waits forever), raises TimeoutError, and `Disconnected`
+    /// once the connection is gone. A `for` loop over the observer ends there.
     #[pyo3(signature = (timeout=None))]
     fn recv(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Py<PyAny>> {
-        match self.next_inner(py, timeout)? {
+        match self.next_inner(py, timeout).map_err(|e| self.raise(e))? {
             Some(observed) => self.observed_to_py(py, observed, false),
             None => Err(PyTimeoutError::new_err(format!(
                 "no update from '{}'",
@@ -265,7 +272,7 @@ impl Observer {
     /// `decode_columns` and a batched stream's `recv_batch()`.
     #[pyo3(signature = (timeout=None))]
     fn recv_batch(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Py<PyAny>> {
-        match self.next_inner(py, timeout)? {
+        match self.next_inner(py, timeout).map_err(|e| self.raise(e))? {
             Some(observed) => self.observed_to_py(py, observed, true),
             None => Err(PyTimeoutError::new_err(format!(
                 "no update from '{}'",
@@ -276,7 +283,7 @@ impl Observer {
 
     /// Next update if one is already received, None otherwise.
     fn try_recv(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        let observed = self.with_observer(|o| o.try_recv().map_err(stream_err))?;
+        let observed = self.look(py, |o| o.try_recv()).map_err(|e| self.raise(e))?;
         observed
             .map(|o| self.observed_to_py(py, o, false))
             .transpose()
@@ -286,24 +293,30 @@ impl Observer {
     /// budget in bytes/s.
     fn configure(&self, py: Python<'_>, cfg: Option<&Bound<'_, PyDict>>) -> PyResult<u32> {
         let (_, entries) = parse_cfg(&self.res, cfg)?;
-        let granted = self.with_observer(|o| {
-            py.detach(|| o.configure_blocking(entries))
-                .map_err(client_err)
-        })?;
+        let granted = {
+            let guard = self.observer.locked(py);
+            let observer = guard.as_ref().ok_or_else(|| self.not_open())?;
+            py.detach(|| observer.configure_blocking(entries))
+                .map_err(client_err)?
+        };
         Ok(granted.budget)
     }
 
     /// Bytes per second the level's updates may take on the link, None before the device answered or after `close()`.
     #[getter]
-    fn budget(&self) -> Option<u32> {
-        self.observer.locked().as_ref()?.granted().map(|g| g.budget)
+    fn budget(&self, py: Python<'_>) -> Option<u32> {
+        self.observer
+            .locked(py)
+            .as_ref()?
+            .granted()
+            .map(|g| g.budget)
     }
 
     /// Properties the device did not apply, `{name: reason}`, e.g. `{"reading": "ModeNotSupported"}` from a firmware
     /// that takes no samples; empty before the device answered or after `close()`.
     #[getter]
-    fn refused(&self) -> std::collections::BTreeMap<String, String> {
-        let observer = self.observer.locked();
+    fn refused(&self, py: Python<'_>) -> std::collections::BTreeMap<String, String> {
+        let observer = self.observer.locked(py);
         let Some(granted) = observer.as_ref().and_then(|o| o.granted()) else {
             return Default::default();
         };
@@ -322,17 +335,17 @@ impl Observer {
 
     /// Updates dropped because this observer's queue on the host was full.
     #[getter]
-    fn dropped(&self) -> u64 {
+    fn dropped(&self, py: Python<'_>) -> u64 {
         self.observer
-            .locked()
+            .locked(py)
             .as_ref()
             .map(DynObserver::dropped)
             .unwrap_or_default()
     }
 
     /// Unsubscribe from the device; also done when the last reference is garbage collected.
-    fn close(&self) {
-        self.observer.locked().take();
+    fn close(&self, py: Python<'_>) {
+        self.observer.locked(py).take();
     }
 
     fn __enter__(slf: Py<Self>) -> Py<Self> {
@@ -340,8 +353,8 @@ impl Observer {
     }
 
     #[pyo3(signature = (*_args))]
-    fn __exit__(&self, _args: &Bound<'_, PyTuple>) -> bool {
-        self.close();
+    fn __exit__(&self, py: Python<'_>, _args: &Bound<'_, PyTuple>) -> bool {
+        self.close(py);
         false
     }
 
@@ -349,11 +362,12 @@ impl Observer {
         slf
     }
 
-    fn __next__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    fn __next__(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         match self.next_inner(py, None) {
-            Ok(Some(observed)) => self.observed_to_py(py, observed, false),
-            Ok(None) => unreachable!("no timeout"),
-            Err(e) => Err(e),
+            Ok(observed) => observed
+                .map(|o| self.observed_to_py(py, o, false))
+                .transpose(),
+            Err(e) => e.stop(),
         }
     }
 

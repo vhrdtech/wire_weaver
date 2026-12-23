@@ -77,6 +77,8 @@ pub struct Commander {
     /// Connected with [ClientConfig::traits_only](crate::ClientConfig::traits_only): device API unknown, absolute
     /// paths are refused.
     pub(crate) traits_only: bool,
+    /// Requests come from the device's own introspection data, not from the client's API, see [Commander::any_api].
+    any_api: bool,
     /// Global trait paths resolved to absolute ones from the device's introspection data (SRV-53), shared with the
     /// event loop and the Commander's clones.
     pub(crate) global_paths: Arc<GlobalPaths>,
@@ -196,6 +198,7 @@ pub(crate) struct WeakCommander {
     client_introspect: Option<IntrospectBundle>,
     facts: FactsCell,
     traits_only: bool,
+    any_api: bool,
     global_paths: Arc<GlobalPaths>,
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
@@ -228,6 +231,7 @@ impl WeakCommander {
             client_introspect: self.client_introspect.clone(),
             facts: self.facts.clone(),
             traits_only: self.traits_only,
+            any_api: self.any_api,
             global_paths: self.global_paths.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
@@ -384,6 +388,7 @@ impl Commander {
                 learned: true,
             }))),
             traits_only: false,
+            any_api: false,
             global_paths: GlobalPaths::new(Resolver::global()),
             detail_renderers: Arc::default(),
             promises: crate::client::promise::Promises::here(),
@@ -1265,6 +1270,7 @@ impl Commander {
                 learned: false,
             }))),
             traits_only: false,
+            any_api: false,
             global_paths: GlobalPaths::new(self.resolver),
             // the mounted API answers with its own details: shown as bytes until a client's view registers its
             // renderer
@@ -1310,6 +1316,7 @@ impl Commander {
             client_introspect: self.client_introspect.clone(),
             facts: self.facts.clone(),
             traits_only: self.traits_only,
+            any_api: self.any_api,
             global_paths: self.global_paths.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
@@ -1494,6 +1501,14 @@ impl Commander {
         self.detail_renderers
             .set(&self.prefix, client_bundle.detail.clone());
         self.client_introspect = Some(client_bundle);
+    }
+
+    /// This connection for requests made from the device's introspection data: they are not compared with the
+    /// client's API, which may have another shape at the same path.
+    pub(crate) fn any_api(&self) -> Self {
+        let mut any = self.clone();
+        any.any_api = true;
+        any
     }
 
     pub fn client_introspect(&self) -> Option<&IntrospectBundle> {
@@ -1713,7 +1728,7 @@ impl Commander {
     fn resolve_path(&self, path: PathKind<'_>) -> Result<PathKindOwned, Error> {
         let (path_kind, from_global) = self.to_api_path(path)?;
         // a path resolved from a global one is in the device's tree, not the client's API (SRV-53)
-        if !from_global {
+        if !from_global && !self.any_api {
             self.check_resource(&path_kind)?;
         }
         self.on_front(path_kind)

@@ -1190,6 +1190,12 @@ impl<U: LevelUpdate, T> Observer<U, T> {
         self.queue.lock().dropped_total
     }
 
+    /// Whether the device ended the level (API-63, its element of a resource array was removed): no update comes
+    /// after the queued ones, and the connection stays.
+    pub fn is_ended(&self) -> bool {
+        self.level.is_ended()
+    }
+
     /// What the device applies to the level (for all its observers), None before it answered: as of the last
     /// answer the host waited for (a subscribe, `configure` or resume); the request sent when an observer is dropped
     /// isn't waited for.

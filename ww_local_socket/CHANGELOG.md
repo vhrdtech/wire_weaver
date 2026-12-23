@@ -4,6 +4,7 @@
 
 ### Features
 
+- Builds for wasm32, where the runtime directory answers `Unsupported` (CLT-56).
 - `Peer::sid` on Windows: a named pipe's client is known by its account, read from the token the pipe gives the server; a client whose account can't be read is refused (SRV-71).
 - `PeerPolicy::admits_account`, `Refused::Account`; `Sid` re-exported from `wire_weaver` (SRV-71).
 - `exists`: whether a socket is at a path without connecting; on Windows a pipe of that name, which has no file (SRV-71).

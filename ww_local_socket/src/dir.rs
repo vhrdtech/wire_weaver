@@ -52,6 +52,17 @@ fn platform_base_dir() -> io::Result<PathBuf> {
     Ok(PathBuf::from(local).join("ww").join("run"))
 }
 
+/// A page has no files and no sockets: every caller hears so, as from a PC whose directory cannot be made.
+#[cfg(not(any(unix, windows)))]
+fn platform_base_dir() -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn create_private(_dir: &std::path::Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
 #[cfg(unix)]
 fn create_private(dir: &std::path::Path) -> io::Result<()> {
     create(dir, 0o700, None)

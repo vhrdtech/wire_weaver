@@ -6486,6 +6486,7 @@ name = "ww_client_core"
 version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
+ "web-time",
  "ww_client_server",
  "ww_link",
  "ww_version",

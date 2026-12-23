@@ -99,3 +99,20 @@ impl Time for std::time::Instant {
         self.saturating_duration_since(earlier)
     }
 }
+
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+impl Time for web_time::Instant {
+    type Span = Duration;
+
+    fn after(self, span: Duration) -> Self {
+        self + span
+    }
+
+    fn before(self, span: Duration) -> Self {
+        self.checked_sub(span).unwrap_or(self)
+    }
+
+    fn since(self, earlier: Self) -> Duration {
+        self.saturating_duration_since(earlier)
+    }
+}

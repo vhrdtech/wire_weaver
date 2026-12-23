@@ -1402,6 +1402,18 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-115 A drop never blocks a current-thread runtime** · `v0.5.x` — a client dropped on the current-thread
   runtime of its connect hands its disconnect over; since CLT-104 it waited 50 ms for the event loop its own thread
   runs. Pointers: `wire_weaver_client` (`Commander::set_loop_thread`), `tests/hub` (`stall::a_drop_on_the_runtime_*`).
+- ✅ **CLT-116 Newer device without its snapshots** · `v0.5.x` — a client calls a device whose definitions its host has no
+  snapshot of; before, everything under them was refused as not implemented. Such a definition is unknown, not missing:
+  one warning per connection names all of them with crate and version, and only what a known definition lacks is refused
+  as missing. What guards a call is what the device says of a definition it left out, so the wire has nothing new:
+    - equal signatures: the same definition of the same crate version;
+    - both crates on one wire line from `w1` on: the call is sent, `#[since]` is still checked against the device's
+      wire version of that crate, and what the device lacks it answers with an error;
+    - another wire line, another revision of the design line (EVO-41), or one crate version with two signatures:
+      refused, the reason names the definition and both versions;
+    - no wire version on a side: protocol compatible crate versions decide.
+  A type the device left out is compared through the client's own definition, so changed type arguments are still seen.
+  Pointers: `wire_weaver_client` (`compat::unknown`), docs/evolution/versions.md.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

@@ -282,8 +282,9 @@ impl DeviceFacts {
     pub(crate) fn resolve_api_match(
         &mut self,
         client: Option<&IntrospectBundle>,
+        resolver: &Resolver,
     ) -> Result<(), Error> {
-        self.resolve_api_match_with(client, None)
+        self.resolve_api_match_with(client, None, resolver)
     }
 
     /// [Self::resolve_api_match] that takes `checked`, the comparison of the same two APIs a learned record kept
@@ -292,6 +293,7 @@ impl DeviceFacts {
         &mut self,
         client: Option<&IntrospectBundle>,
         checked: Option<ApiCompat>,
+        resolver: &Resolver,
     ) -> Result<(), Error> {
         if let Some(device) = &self.device_introspect {
             match (self.connected_device.user_api_wire, device.api_bundle.wire) {
@@ -313,8 +315,9 @@ impl DeviceFacts {
         self.api_match = if client.api_hash.no_docs == self.connected_device.user_api_hash.no_docs {
             ApiMatch::Identical
         } else if let Some(device) = &self.device_introspect {
-            let compat =
-                checked.unwrap_or_else(|| ApiCompat::new(&client.api_bundle, &device.api_bundle));
+            let compat = checked.unwrap_or_else(|| {
+                ApiCompat::new(&client.api_bundle, &device.api_bundle, resolver)
+            });
             let mismatches = compat.mismatches();
             if mismatches.is_empty() {
                 debug!(
@@ -1408,7 +1411,11 @@ impl Commander {
     pub(crate) fn end_shifted(&self, before: &DeviceFacts) {
         let now = self.facts();
         let devices = match (&before.device_introspect, &now.device_introspect) {
-            (Some(before), Some(now)) => Some(ApiCompat::new(&before.api_bundle, &now.api_bundle)),
+            (Some(before), Some(now)) => Some(ApiCompat::new(
+                &before.api_bundle,
+                &now.api_bundle,
+                self.resolver,
+            )),
             _ => None,
         };
         // registries hold paths as the device names them: a mount view's prefix comes off first (CLT-84)
@@ -1496,7 +1503,7 @@ impl Commander {
     /// Decides the API match of the facts this Commander holds now, see [DeviceFacts::resolve_api_match].
     pub(crate) fn resolve_api_match(&mut self) -> Result<(), Error> {
         let mut facts = DeviceFacts::clone(&self.facts());
-        facts.resolve_api_match(self.client_introspect.as_ref())?;
+        facts.resolve_api_match(self.client_introspect.as_ref(), self.resolver)?;
         self.publish(facts);
         Ok(())
     }
@@ -1747,10 +1754,11 @@ fn kept_resource_holds(
         );
     };
     let Some(resource) = devices.resolve(path) else {
-        return Err("not in the device's API before".into());
+        return Err("not in the device's API before, as far as it was known".into());
     };
     match resource.verdict {
-        Verdict::Compatible => Ok(()),
+        // one wire line keeps what is at a path (CLT-116)
+        Verdict::Compatible | Verdict::Unknown => Ok(()),
         Verdict::Missing | Verdict::Omitted => {
             Err(format!("{}: the device doesn't have it now", resource.name))
         }
@@ -1797,7 +1805,8 @@ fn check_resource(facts: &DeviceFacts, path: &[ResourceIndex]) -> Result<(), Err
     };
     let device = || Box::new(facts.connected_device.user_api_version.clone());
     match resource.verdict {
-        Verdict::Compatible => check_version(facts, &resource.since),
+        // an unknown one goes out: the device answers for what it doesn't have (CLT-116)
+        Verdict::Compatible | Verdict::Unknown => check_version(facts, &resource.since),
         Verdict::Missing => {
             // prefer a more specific error if the resource was added later than device's version
             check_version(facts, &resource.since)?;

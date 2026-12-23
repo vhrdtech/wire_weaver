@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crate::Promise;
@@ -13,7 +14,7 @@ use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use ww_client_server::PathKindOwned;
 use ww_self::ApiBundleOwned;
-use ww_self::inline::{FromCache, Inlined};
+use ww_self::inline::{FromCache, Inlined, NotInlined};
 use ww_self::signature::SIGNATURE_LEN;
 use ww_snapshots::Resolver;
 use ww_version::{ApiHashPairOwned, FullVersionOwned};
@@ -391,10 +392,42 @@ impl ApiOf<'_> {
                  is from the definition cache and is compared by the evolution rules"
             )
         });
-        let missing = inlined.not_inlined.iter();
         other_revisions
-            .chain(missing.map(|missing| format!("{self} refers to {missing}")))
+            .chain(self.not_found(&inlined.not_inlined))
             .collect()
+    }
+
+    /// One warning for all the definitions left out that this host doesn't have, by crate (CLT-116); `None` without
+    /// any. A newer device names dozens.
+    fn not_found(&self, not_inlined: &[NotInlined]) -> Option<String> {
+        if not_inlined.is_empty() {
+            return None;
+        }
+        let mut crates: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for missing in not_inlined {
+            debug!("{self} refers to {missing}");
+            let from = match &missing.crate_version {
+                Some(v) => {
+                    let (major, minor, patch) =
+                        (v.version.major.0, v.version.minor.0, v.version.patch.0);
+                    format!("{} {major}.{minor}.{patch}", v.crate_id)
+                }
+                None => "an unnamed crate".into(),
+            };
+            let definition = format!("{} {}", missing.kind, missing.name);
+            crates.entry(from).or_default().push(definition);
+        }
+        let crates: Vec<String> = crates
+            .into_iter()
+            .map(|(from, definitions)| format!("{from} ({})", definitions.join(", ")))
+            .collect();
+        let count = not_inlined.len();
+        let s = if count == 1 { "" } else { "s" };
+        Some(format!(
+            "{self} refers to {count} definition{s} not found on this host, compared by signature and wire line \
+             only: {}",
+            crates.join("; ")
+        ))
     }
 }
 

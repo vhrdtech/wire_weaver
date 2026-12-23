@@ -70,6 +70,11 @@ line alone:
 * **A host without generated code connects to any line.** The [[dynamic client]], `ww` and Python read the device's
   [[introspection]] data and need no wire version.
 
+The device leaves definitions of published crates out of its [[introspection]] data, and an older host may have no
+snapshot of a newer one. The line decides there too, crate by crate. On the same line the host sends the call, and
+one warning names the definitions it didn't find. It refuses a definition from another line, from another revision of
+`w0`, or from the same crate version with another signature.
+
 A host that must talk to devices of several [[wire lines]] carries one [[client]] per line.
 [Several wire lines](multi_line_host.md) builds such a host.
 

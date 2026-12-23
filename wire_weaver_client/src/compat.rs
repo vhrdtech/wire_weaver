@@ -17,12 +17,20 @@ use std::sync::Arc;
 use ww_client_server::ResourceIndex;
 
 use ww_self::visit::Visit;
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned};
+use ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
+};
 use ww_snapshots::Resolver;
 use ww_version::WireVersion;
 
 use crate::learned::{FlatNodeOwned, FlatSinceOwned, FlatVerdictOwned};
 use wire_weaver_evolution::compat::{Bounds, compare_items};
+
+mod unknown;
+#[cfg(test)]
+mod unknown_tests;
+
+use unknown::Guard;
 
 /// How the device's API relates to the client's, decided once after connecting.
 #[derive(Clone)]
@@ -51,6 +59,9 @@ pub(crate) enum Verdict {
     Omitted,
     /// Device has a resource at this path, but it can't be used with the client's definition.
     Incompatible(String),
+    /// The device has a trait here, or above it, whose definition this host doesn't have, on the wire line of the
+    /// client's (CLT-116): the device may have the resource, and what it has works with the client's definition.
+    Unknown,
 }
 
 /// Client resource tree with a verdict for each resource.
@@ -91,6 +102,7 @@ impl Node {
                 Verdict::Incompatible(reason) => FlatVerdictOwned::Incompatible {
                     reason: reason.clone(),
                 },
+                Verdict::Unknown => FlatVerdictOwned::Unknown,
             },
         }
     }
@@ -114,6 +126,7 @@ impl From<FlatNodeOwned> for Node {
                 FlatVerdictOwned::Missing => Verdict::Missing,
                 FlatVerdictOwned::Omitted => Verdict::Omitted,
                 FlatVerdictOwned::Incompatible { reason } => Verdict::Incompatible(reason),
+                FlatVerdictOwned::Unknown => Verdict::Unknown,
             },
             children: HashMap::new(),
         }
@@ -124,8 +137,8 @@ impl From<FlatNodeOwned> for Node {
 pub(crate) struct Resolved<'a> {
     /// Human-readable resource path, e.g. `gpio[].set_high`.
     pub(crate) name: String,
-    /// First not compatible verdict along the path (a resource inside an incompatible trait is incompatible too),
-    /// or the resource's own verdict.
+    /// First verdict along the path that refuses it (a resource inside an incompatible trait is incompatible too), or
+    /// the resource's own verdict.
     pub(crate) verdict: &'a Verdict,
     /// Every `#[since]` along the path, outermost first, each with the crate that declares it (EVO-26).
     pub(crate) since: Vec<Since>,
@@ -148,52 +161,80 @@ pub(crate) struct Since {
 }
 
 impl ApiCompat {
-    /// Compare every resource of the client's API with the device's resource at the same path.
-    pub(crate) fn new(client: &ApiBundleOwned, device: &ApiBundleOwned) -> Self {
-        Self::new_with_resolver(client, device, Resolver::global())
-    }
-
-    /// [Self::new], through `resolver` instead of [Resolver::global]: a test's own scratch crates are never in any
-    /// `Cargo.lock`, so the host's unlocked `CARGO_HOME` scan found nothing for them and paid for it every time
-    /// regardless.
-    pub(crate) fn new_with_resolver(
+    /// Compare every resource of the client's API with the device's resource at the same path. Snapshots are looked up
+    /// through `resolver`, the connection's.
+    ///
+    /// A trait or type the device left out and `resolver` doesn't have is compared by what the device says of it
+    /// ([unknown], CLT-116).
+    pub(crate) fn new(
         client: &ApiBundleOwned,
         device: &ApiBundleOwned,
         resolver: &Resolver,
     ) -> Self {
+        let declared = unknown::as_declared(client, device);
+        let types = unknown::types(&declared, device);
+        let device = types.filled.as_ref().unwrap_or(device);
         let device_items: HashMap<Vec<u32>, (&ApiItemOwned, u32)> = collect(device)
             .into_iter()
             .map(|(path, item, crate_idx)| (path, (item, crate_idx)))
             .collect();
         let omitted = omitted(device);
         // the device's wire version of the crate declaring a resource: of the crate the device's resource at the
-        // same path comes from, or for one the device doesn't have, of the device's crate by that name
-        let device_wire = |path: &[u32], crate_id: &str| match device_items.get(path) {
-            Some((_, crate_idx)) => device.crate_wire(*crate_idx),
-            None => device
-                .ext_crates
-                .iter()
-                .position(|c| c.crate_id == crate_id)
-                .and_then(|idx| device.crate_wire(idx as u32)),
+        // same path comes from, or for one the device doesn't have, of the trait above it that was left out or the
+        // device's crate by that name
+        let device_wire = |path: &[u32], crate_id: &str| {
+            if let Some((_, crate_idx)) = device_items.get(path) {
+                return device.crate_wire(*crate_idx);
+            }
+            let named = |idx: &u32| {
+                device
+                    .crate_version(*idx)
+                    .is_ok_and(|v| v.crate_id == crate_id)
+            };
+            left_out_above(device, &device_items, path)
+                .and_then(|(_, crate_idx)| crate_idx)
+                .filter(named)
+                .or_else(|| (0u32..).zip(&device.ext_crates).map(|(i, _)| i).find(named))
+                .and_then(|idx| device.crate_wire(idx))
         };
+        // parents are asked for before their children
+        let mut left_out: HashMap<Vec<u32>, Verdict> = HashMap::new();
         Self::build(client, device_wire, |path, item| {
-            match device_items.get(path) {
-                Some(_) if omitted.contains(path) => Verdict::Omitted,
-                Some((device_item, _)) => {
-                    // a different max length is not checked here: a longer value is rejected when it is sent
-                    match compare_items(
-                        (client, item, "client"),
-                        (device, device_item, "device"),
-                        &mut Bounds {
-                            resolver,
-                            ..Bounds::default()
-                        },
-                    ) {
-                        Ok(()) => Verdict::Compatible,
-                        Err(reason) => Verdict::Incompatible(reason),
-                    }
-                }
-                None => Verdict::Missing,
+            if omitted.contains(path) {
+                return Verdict::Omitted;
+            }
+            let Some((device_item, _)) = device_items.get(path) else {
+                return match left_out_above(device, &device_items, path) {
+                    Some((above, _)) => match left_out.get(above) {
+                        Some(Verdict::Compatible) => Verdict::Compatible,
+                        // of a refused trait, the trait's own verdict counts
+                        _ => Verdict::Unknown,
+                    },
+                    None => Verdict::Missing,
+                };
+            };
+            if let Some(verdict) = left_out_verdict((&declared, item), (device, device_item)) {
+                left_out.insert(path.to_vec(), verdict.clone());
+                return verdict;
+            }
+            let mut bounds = Bounds {
+                resolver,
+                ..Bounds::default()
+            };
+            // a different max length is not checked here: a longer value is rejected when it is sent
+            let result = compare_items(
+                (client, item, "client"),
+                (device, device_item, "device"),
+                &mut bounds,
+            );
+            match result {
+                // the definition was looked at, the reason names what differs
+                Err(reason) if bounds.missing.is_empty() => Verdict::Incompatible(reason),
+                result => match (types.refused_in(device, device_item), result) {
+                    (Some(refused), _) => Verdict::Incompatible(refused.clone()),
+                    (None, Err(reason)) => Verdict::Incompatible(reason),
+                    (None, Ok(())) => Verdict::Compatible,
+                },
             }
         })
     }
@@ -305,7 +346,7 @@ impl ApiCompat {
         let mut name = String::new();
         let mut since = vec![];
         let mut path = path.iter();
-        let mut resolved = None;
+        let mut resolved: Option<&Verdict> = None;
         while let Some(id) = path.next() {
             let node = level.get(&id.get().0)?;
             if !name.is_empty() {
@@ -319,7 +360,15 @@ impl ApiCompat {
             }
             since.extend(node.since.clone());
             resolved = match resolved {
-                Some(verdict) if verdict != &Verdict::Compatible => Some(verdict),
+                Some(above) if !matches!(above, Verdict::Compatible | Verdict::Unknown) => {
+                    Some(above)
+                }
+                // what the definition above it left open stays open
+                Some(above)
+                    if above == &Verdict::Unknown && node.verdict == Verdict::Compatible =>
+                {
+                    Some(above)
+                }
                 _ => Some(&node.verdict),
             };
             level = &node.children;
@@ -367,7 +416,8 @@ impl ApiCompat {
     }
 
     /// Resources that are missing or incompatible, not descending into ones already reported. Optional resources the
-    /// device leaves out are not listed, leaving them out is the device's choice.
+    /// device leaves out are not listed, leaving them out is the device's choice, and neither are unknown ones, which
+    /// can be used.
     pub(crate) fn mismatches(&self) -> Vec<(String, &Verdict)> {
         fn walk<'a>(
             level: &'a HashMap<u32, Node>,
@@ -381,9 +431,11 @@ impl ApiCompat {
                 let array = if node.is_array { "[]" } else { "" };
                 let name = format!("{prefix}{}{array}", node.ident);
                 match node.verdict {
-                    Verdict::Compatible => walk(&node.children, &format!("{name}."), out),
+                    Verdict::Compatible | Verdict::Unknown => {
+                        walk(&node.children, &format!("{name}."), out)
+                    }
                     Verdict::Omitted => {}
-                    _ => out.push((name, &node.verdict)),
+                    Verdict::Missing | Verdict::Incompatible(_) => out.push((name, &node.verdict)),
                 }
             }
         }
@@ -425,6 +477,57 @@ impl<'ast> Visit<'ast> for ItemCollector<'ast> {
         }
         self.path.pop();
     }
+}
+
+/// For a trait of `device` whose definition is left out: its crate, `None` inside when the device doesn't name it.
+fn left_out_trait(device: &ApiBundleOwned, item: &ApiItemOwned) -> Option<Option<u32>> {
+    let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
+        return None;
+    };
+    match device.traits.get(trait_idx.0 as usize)? {
+        ApiLevelLocationOwned::InLine { .. } => None,
+        ApiLevelLocationOwned::SkippedFullVersion { crate_idx, .. } => Some(Some(crate_idx.0)),
+        ApiLevelLocationOwned::SkippedCompactVersion { .. } => Some(None),
+    }
+}
+
+/// The closest trait above `path` in `device_items`, when `device` left its definition out: the trait's path and crate.
+fn left_out_above<'p>(
+    device: &ApiBundleOwned,
+    device_items: &HashMap<Vec<u32>, (&ApiItemOwned, u32)>,
+    path: &'p [u32],
+) -> Option<(&'p [u32], Option<u32>)> {
+    let above = (1..path.len()).rev().map(|len| &path[..len]);
+    let mut known = above.filter_map(|above| Some((above, device_items.get(above)?.0)));
+    let (above, item) = known.next()?;
+    Some((above, left_out_trait(device, item)?))
+}
+
+/// The verdict of a trait item whose definition the device left out, `None` for any other item and for one that
+/// differs in more than the definition. `client` is the API as declared ([unknown::as_declared]).
+fn left_out_verdict(
+    (client, item): (&ApiBundleOwned, &ApiItemOwned),
+    (device, device_item): (&ApiBundleOwned, &ApiItemOwned),
+) -> Option<Verdict> {
+    let (
+        ApiItemKindOwned::Trait { trait_idx, .. },
+        ApiItemKindOwned::Trait {
+            trait_idx: device_trait_idx,
+            ..
+        },
+    ) = (&item.kind, &device_item.kind)
+    else {
+        return None;
+    };
+    if item.is_array() != device_item.is_array() {
+        return None;
+    }
+    let guard = unknown::trait_guard((client, trait_idx.0), (device, device_trait_idx.0))?;
+    Some(match guard {
+        Guard::Same => Verdict::Compatible,
+        Guard::Line => Verdict::Unknown,
+        Guard::Refused(reason) => Verdict::Incompatible(reason),
+    })
 }
 
 /// Paths of the optional items a device leaves out (API-16): `root_omitted` and `omitted` of its trait items.
@@ -500,9 +603,9 @@ pub(crate) mod tests {
         &RESOLVER
     }
 
-    /// [ApiCompat::new], through [resolver] instead of [Resolver::global].
+    /// [ApiCompat::new] through [resolver].
     fn api_compat(client: &ApiBundleOwned, device: &ApiBundleOwned) -> ApiCompat {
-        ApiCompat::new_with_resolver(client, device, resolver())
+        ApiCompat::new(client, device, resolver())
     }
 
     /// [bundle] of an API crate with `dependencies`, lines of its `[dependencies]` section; written under the
@@ -709,7 +812,7 @@ pub(crate) mod tests {
                 from_cache.snapshot_signature.as_deref(),
                 Some(&host_signature[..SIGNATURE_LEN])
             );
-            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
+            let compat = ApiCompat::new(&host, &device, &resolver());
             assert!(compat.mismatches().is_empty());
             assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
             std::fs::remove_dir_all(&dir).unwrap();
@@ -733,7 +836,7 @@ pub(crate) mod tests {
                 .map(|d| d.name.as_str())
                 .collect();
             assert_eq!(names, ["units::Volt"]);
-            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
+            let compat = ApiCompat::new(&host, &device, &resolver());
             assert!(compat.mismatches().is_empty());
             assert_eq!(verdict(&compat, &[SUPPLY]), Verdict::Compatible);
         }
@@ -805,7 +908,7 @@ pub(crate) mod tests {
             resolver()
                 .with_definitions(dir.clone())
                 .inline_skipped(&mut device);
-            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
+            let compat = ApiCompat::new(&host, &device, &resolver());
             assert_incompatible(&compat, &[SUPPLY], "struct Volt");
             std::fs::remove_dir_all(&dir).unwrap();
         }
@@ -834,7 +937,7 @@ pub(crate) mod tests {
                     .with_definitions(dir.clone())
                     .inline_skipped(&mut device);
                 std::fs::remove_dir_all(&dir).unwrap();
-                ApiCompat::new_with_resolver(&host, &device, &resolver())
+                ApiCompat::new(&host, &device, &resolver())
             };
             let in_line = |older: &dyn Fn(&mut ItemStructOwned)| {
                 let host = full();
@@ -848,7 +951,7 @@ pub(crate) mod tests {
                     unreachable!()
                 };
                 older(marker);
-                ApiCompat::new_with_resolver(&host, &device, &resolver())
+                ApiCompat::new(&host, &device, &resolver())
             };
             for compat in [
                 in_line(&other_layout),
@@ -894,7 +997,7 @@ pub(crate) mod tests {
                 "exact_units::units::Volt {}.{}.{}",
                 v.major.0, v.minor.0, v.patch.0
             );
-            let compat = ApiCompat::new_with_resolver(&host, &device, &resolver());
+            let compat = ApiCompat::new(&host, &device, &resolver());
             let Verdict::Incompatible(reason) = verdict(&compat, &[SUPPLY]) else {
                 panic!("expected incompatible");
             };

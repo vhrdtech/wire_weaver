@@ -737,7 +737,7 @@ fn on_ctl(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
 
     mod request_window;
@@ -2309,7 +2309,7 @@ mod tests {
     }
 
     /// Warnings and errors logged while `f` runs, by level and message.
-    fn warnings(f: impl FnOnce()) -> Vec<(tracing::Level, String)> {
+    pub(crate) fn warnings(f: impl FnOnce()) -> Vec<(tracing::Level, String)> {
         use tracing_subscriber::layer::SubscriberExt;
 
         struct Warnings(std::sync::Arc<std::sync::Mutex<Vec<(tracing::Level, String)>>>);

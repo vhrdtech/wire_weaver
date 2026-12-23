@@ -1883,7 +1883,7 @@ fn finish_learning(
     checked: Option<ApiCompat>,
 ) -> Result<DeviceFacts, crate::Error> {
     attach_global_paths(commander, &facts, no_introspection);
-    facts.resolve_api_match_with(commander.client_introspect(), checked)?;
+    facts.resolve_api_match_with(commander.client_introspect(), checked, commander.resolver)?;
     if let Some(device) = &mut facts.device_introspect {
         let compat = match &facts.api_match {
             ApiMatch::Checked(compat) => Some(&**compat),

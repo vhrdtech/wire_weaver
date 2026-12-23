@@ -573,6 +573,11 @@ fuzz-framer-keyed:
 test-fuzz-smoke:
     cargo test -q --lib
 
+# Fuzz the receiving half of a client's link with arbitrary messages
+[working-directory('fuzz')]
+fuzz-client-receive:
+    cargo +nightly-2026-11-19 fuzz run client-receive corpus/client-receive seeds/client-receive -- -max_len=1024
+
 # Fuzz the link setup hello (EVO-23)
 [working-directory('fuzz')]
 fuzz-link-hello:

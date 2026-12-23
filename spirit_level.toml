@@ -23,6 +23,7 @@ tiers = ["embedded"]
 crates = [
     "wire_weaver",
     "ww_api",
+    "ww_client_core",
     "ww_client_server",
     "ww_clock_fit",
     "ww_device",
@@ -57,6 +58,7 @@ published = [
     "ww_calloop",
     "ww_chorus",
     "ww_chorus_decode",
+    "ww_client_core",
     "ww_client_server",
     "ww_clock_fit",
     "ww_clock_sync",

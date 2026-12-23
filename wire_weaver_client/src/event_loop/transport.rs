@@ -465,34 +465,10 @@ pub(crate) mod link_setup_timeout {
     pub const RTT: Duration = Duration::from_secs(10);
 }
 
-/// When the hello is re-sent during link setup, derived from the timeout (one setting to adjust): the first
-/// retry comes after 1/20 of it (10..500 ms), then the interval doubles up to 1/4 of the timeout, so a slow medium
-/// is not flooded with copies of the request, while a fast one still gets several chances.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct LinkSetupPacing {
-    pub timeout: Duration,
-}
-
-impl LinkSetupPacing {
-    pub fn new(timeout: Duration) -> Self {
-        LinkSetupPacing { timeout }
-    }
-
-    pub fn first_interval(&self) -> Duration {
-        (self.timeout / 20).clamp(Duration::from_millis(10), Duration::from_millis(500))
-    }
-
-    /// Interval after `previous`.
-    pub fn next_interval(&self, previous: Duration) -> Duration {
-        (previous * 2)
-            .min(self.timeout / 4)
-            .max(self.first_interval())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ww_client_core::LinkSetupPacing;
 
     fn intervals(timeout: Duration) -> Vec<u128> {
         let p = LinkSetupPacing::new(timeout);

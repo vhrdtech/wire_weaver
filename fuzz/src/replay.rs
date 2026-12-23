@@ -48,3 +48,18 @@ fn framer_keyed() {
     assert!(delivered_split > 0, "no split message was delivered");
     assert!(dropped > 0, "no partial message was evicted or aborted");
 }
+
+#[test]
+fn client_receive() {
+    let mut seen = crate::client::Seen::default();
+    for input in seeds("client-receive")
+        .into_iter()
+        .chain(generated(GENERATED))
+    {
+        let one = crate::client::receive(&input);
+        seen.data += one.data;
+        seen.dropped += one.dropped;
+    }
+    assert!(seen.data > 0, "no link came up");
+    assert!(seen.dropped > 0, "nothing was dropped");
+}

@@ -11,9 +11,10 @@ use std::time::{Duration, Instant};
 use anyhow::anyhow;
 use tokio::sync::oneshot;
 use tracing::{Span, debug, debug_span, error, info, trace, warn};
-use ww_link::{DisconnectReason, Kind, Message, Role};
+use ww_client_core::{Dropped, LinkRx, Received, Refused};
+use ww_link::DisconnectReason;
 
-use super::{GENERATIONS, ToRx, ToTx, compact_to_full, host_hello, is_due};
+use super::{GENERATIONS, ToRx, ToTx, compact_to_full};
 use crate::Error;
 use crate::SeqTy;
 use crate::client::prepared_connection::spans;
@@ -22,13 +23,8 @@ use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::rx_dispatcher::{DispatcherCommand, DispatcherMessage, RxDispatcher};
 use crate::tap::LinkEvents;
 
-const PEER_TIMEOUT: Duration = Duration::from_millis(ww_link::PEER_TIMEOUT_MS);
 /// A device sending Data1 in a loop warns once per this many messages.
 const OTHER_CHANNEL_WARN_EVERY: u32 = 256;
-/// How many messages that fail to decode (probably from an old session or a different link version)
-/// to tolerate before giving up.
-const MAX_MALFORMED_MESSAGES: u32 = 10;
-
 pub(crate) enum RxInput<'i> {
     /// One de-framed link message: framer `user_kind` and payload.
     Message {
@@ -48,18 +44,9 @@ pub(crate) enum RxOutput {
     Exit,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum Phase {
-    /// Not connected, ignore everything but [ToRx::TransportUp]
-    Idle,
-    /// Expecting the device's hello, DeviceInfo, LinkReady
-    LinkSetup,
-    /// Data flows
-    Up,
-}
-
 pub(crate) struct RxCore {
-    phase: Phase,
+    /// Which messages count, the version checks and the peer timeout
+    link: LinkRx<Instant>,
     dispatcher: RxDispatcher,
     output: VecDeque<RxOutput>,
     /// Link events into the link's tap
@@ -72,15 +59,6 @@ pub(crate) struct RxCore {
     /// [ToRx::TransportUp]`::host_max_message_len`
     host_max_message_len: usize,
     device_api_info: Option<DeviceApiInfo>,
-    /// This connection's setup token, see [ww_link::Message::Hello]
-    token: u64,
-    /// The device's hello with [Self::token] arrived: everything before it was from a previous session
-    token_seen: bool,
-    /// This session's DeviceInfo arrived
-    info_seen: bool,
-
-    last_rx_at: Option<Instant>,
-    malformed_messages_left: u32,
     /// Data1 messages dropped, the warning is printed for the first and every `OTHER_CHANNEL_WARN_EVERY`th
     other_channel_drops: u32,
     /// See [Command::Connect](crate::event_loop::command::Command::Connect)`::keep_streams_on_loss`
@@ -126,7 +104,7 @@ impl Default for RxCore {
 impl RxCore {
     pub fn new() -> Self {
         RxCore {
-            phase: Phase::Idle,
+            link: LinkRx::new(),
             dispatcher: RxDispatcher::default(),
             output: VecDeque::new(),
             events: LinkEvents::default(),
@@ -135,11 +113,6 @@ impl RxCore {
             client_version: None,
             host_max_message_len: crate::DEFAULT_MAX_MESSAGE_LEN,
             device_api_info: None,
-            token: 0,
-            token_seen: false,
-            info_seen: false,
-            last_rx_at: None,
-            malformed_messages_left: MAX_MALFORMED_MESSAGES,
             other_channel_drops: 0,
             keep_streams_on_loss: false,
             disconnecting: false,
@@ -151,10 +124,7 @@ impl RxCore {
     /// The link's state, for the link residual (CLT-44).
     pub fn link_part(&self, now: Instant) -> RxPart {
         RxPart {
-            last_rx_ago: self
-                .last_rx_at
-                .map(|t| now.saturating_duration_since(t))
-                .unwrap_or_default(),
+            last_rx_ago: self.link.last_rx_ago(now),
             streams: self.dispatcher.open_stream_paths(),
             observed: self.dispatcher.observe_requests(),
             forwards: self.dispatcher.forward_tags(),
@@ -195,18 +165,18 @@ impl RxCore {
 
     /// Earliest instant at which [RxInput::Timer] should be fed, None if nothing is scheduled.
     pub fn poll_timeout(&self) -> Option<Instant> {
-        let peer = match self.phase {
-            Phase::Up => self.last_rx_at.map(|t| t + PEER_TIMEOUT),
-            Phase::Idle | Phase::LinkSetup => None,
+        let streams = match self.link.is_up() {
+            true => self.dispatcher.next_stream_poll_at(),
+            false => None,
         };
-        let streams = match self.phase {
-            Phase::Up => self.dispatcher.next_stream_poll_at(),
-            Phase::Idle | Phase::LinkSetup => None,
-        };
-        [self.dispatcher.next_prune_at(), peer, streams]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            self.dispatcher.next_prune_at(),
+            self.link.poll_timeout(),
+            streams,
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Pending connection reporter, if the connection was never established. For [super::TxCore::into_residual].
@@ -308,26 +278,16 @@ impl RxCore {
                 }
                 self.events.set(link);
                 self.keep_streams_on_loss = keep_streams_on_loss;
-                self.phase = Phase::LinkSetup;
+                self.link.start(now, token);
                 self.client_version = Some(*client_version);
                 self.host_max_message_len = host_max_message_len;
-                self.token = token;
-                self.token_seen = false;
-                self.info_seen = false;
                 self.handshake = debug_span!(spans::HANDSHAKE);
-                self.last_rx_at = Some(now);
-                self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
             }
             ToRx::Relink { token } => {
-                self.phase = Phase::LinkSetup;
-                self.token = token;
-                self.token_seen = false;
-                self.info_seen = false;
+                self.link.start(now, token);
                 self.relinking = true;
                 // through the hub now: a loss is reconnected through it, streams resumed (CLT-40)
                 self.keep_streams_on_loss = true;
-                self.last_rx_at = Some(now);
-                self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
             }
             ToRx::Adopted {
                 device_info,
@@ -337,10 +297,7 @@ impl RxCore {
             } => {
                 let info = self.adopt_info(&device_info);
                 info!("adopted a live link to {:?}", info.user_api_version);
-                self.token_seen = true;
-                self.info_seen = true;
-                self.phase = Phase::Up;
-                self.last_rx_at = Some(now.checked_sub(last_rx_ago).unwrap_or(now));
+                self.link.restore(now, device_info.token, last_rx_ago);
                 self.dispatcher.handle_msg(DispatcherMessage::Connected);
                 for (seq, tag) in forwards {
                     self.dispatcher
@@ -354,13 +311,8 @@ impl RxCore {
                     "took the live link to {:?} back from the ww hub",
                     info.user_api_version
                 );
-                self.token = back.token;
-                self.token_seen = true;
-                self.info_seen = true;
+                self.link.restore(now, back.token, back.last_rx_ago);
                 self.relinking = false;
-                self.phase = Phase::Up;
-                self.last_rx_at = Some(now.checked_sub(back.last_rx_ago).unwrap_or(now));
-                self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
                 self.dispatcher.rekey(now, &back.map, &back.late);
                 self.output.push_back(RxOutput::ToTx(ToTx::Rekeyed));
                 // the device has the hub's observe settings: this program's go again
@@ -393,8 +345,11 @@ impl RxCore {
     fn on_timer(&mut self, now: Instant) -> anyhow::Result<Option<EventLoopExitReason>> {
         self.dispatcher.prune(now);
         self.forward_freed(now);
-        if self.phase == Phase::Up && is_due(self.last_rx_at.map(|t| t + PEER_TIMEOUT), now) {
-            warn!("nothing received from device for {PEER_TIMEOUT:?}, exiting");
+        if self.link.is_peer_lost(now) {
+            warn!(
+                "nothing received from device for {} ms, exiting",
+                ww_link::PEER_TIMEOUT_MS
+            );
             return Err(anyhow!(Error::NoPingFromDevice));
         }
         Ok(None)
@@ -406,118 +361,31 @@ impl RxCore {
         kind: u8,
         payload: &[u8],
     ) -> anyhow::Result<Option<EventLoopExitReason>> {
-        if self.phase == Phase::Idle {
-            warn!("message received while transport is down, ignoring");
-            return Ok(None);
-        }
-        match ww_link::sender_of(kind, payload) {
-            Some(Role::Device) => self.last_rx_at = Some(now),
-            Some(Role::Host) => {
-                // of the session the other way, where this side is the device
-                trace!("message of kind {kind} from a host, ignoring");
-                return Ok(None);
-            }
-            None => {}
-        }
-        let r = match Message::decode(kind, payload) {
-            Ok(Message::DeviceInfo(info))
-                if !self.token_seen && info.token == pre_hello_token(self.token) =>
-            {
-                // a device from before the hello read the first 8 bytes of ours as its token and echoed them
-                Err(anyhow!(Error::IncompatibleLinkVersion {
-                    device: format!(
-                        "{}.{}.{} (before the hello)",
-                        info.dev_link_version.major.0,
-                        info.dev_link_version.minor.0,
-                        info.dev_link_version.patch.0
-                    ),
-                    host: format!(
-                        "{}.{}.{}",
-                        ww_link::LINK_VERSION.major.0,
-                        ww_link::LINK_VERSION.minor.0,
-                        ww_link::LINK_VERSION.patch.0
-                    ),
-                }))
-            }
-            Ok(msg) if !self.token_seen && !matches!(msg, Message::Hello(_)) => {
-                // from a previous session: an answer still in the device's buffers, a half-sent message
-                debug!(
-                    "dropping {:?} from before this session's DeviceInfo",
-                    msg.kind()
-                );
-                Ok(None)
-            }
-            Ok(msg) => self.on_link_message(msg),
-            Err(ww_link::Error::UnknownKind(kind)) => {
-                warn!("unknown link message kind {kind}, ignoring");
-                Ok(None)
-            }
-            Err(ww_link::Error::Malformed(kind @ (Kind::Hello | Kind::DeviceInfo)))
-                if self.phase == Phase::LinkSetup =>
-            {
-                // setup messages of this device's own session always decode: these are of another format
-                self.events
-                    .error(&format!("unknown peer format: {kind:?} {payload:02x?}"));
-                Err(anyhow!(Error::UnknownPeerFormat {
-                    kind: kind as u8,
-                    bytes: payload.to_vec(),
-                }))
-            }
-            Err(e) => {
-                self.events.error(&format!("{e:?}"));
-                if self.malformed_messages_left > 0 {
-                    warn!(
-                        "malformed link message {e:?}, probably old message from previous session or link version mismatch?"
-                    );
-                    self.malformed_messages_left -= 1;
-                    Ok(None)
-                } else {
-                    Err(anyhow!(Error::Transport(format!("{e:?}"))))
-                }
-            }
+        let client = self.client_version.as_ref();
+        let received = self
+            .link
+            .handle(now, kind, payload, |info| accepts(client, info));
+        let r = match received {
+            Ok(received) => self.on_received(received),
+            Err(refused) => Err(self.refused(refused, payload)),
         };
         self.forward_freed(now);
         r
     }
 
-    fn on_link_message(&mut self, msg: Message<'_>) -> anyhow::Result<Option<EventLoopExitReason>> {
-        trace!("rx: {msg:?}");
-        match msg {
-            Message::Data { channel, bytes } => {
-                if channel != Kind::Data2 as u8 {
-                    // a device sends ww_client_server on Data2, Data1 is Chorus
-                    if self
-                        .other_channel_drops
-                        .is_multiple_of(OTHER_CHANNEL_WARN_EVERY)
-                    {
-                        warn!(
-                            "dropping data on channel {channel}, only channel 2 is handled ({} dropped so far)",
-                            self.other_channel_drops
-                        );
-                    }
-                    self.other_channel_drops = self.other_channel_drops.wrapping_add(1);
-                    return Ok(None);
-                }
-                if self.phase != Phase::Up {
-                    warn!("got data before link is up, ignoring");
-                    return Ok(None);
-                }
-                if bytes.is_empty() {
-                    warn!("got empty event data, ignoring");
-                    return Ok(None);
-                }
-                self.dispatcher
-                    .handle_msg(DispatcherMessage::MessageBytes(bytes));
-            }
-            Message::Disconnect { reason, .. } => {
+    fn on_received(
+        &mut self,
+        received: Received<'_>,
+    ) -> anyhow::Result<Option<EventLoopExitReason>> {
+        trace!("rx: {received:?}");
+        match received {
+            Received::Alive => {}
+            Received::Data(bytes) => self
+                .dispatcher
+                .handle_msg(DispatcherMessage::MessageBytes(bytes)),
+            Received::Disconnected(reason) => {
                 self.events
                     .disconnected(&format!("remote: {reason:?}"), false);
-                if self.phase != Phase::Up && reason != DisconnectReason::IncompatibleVersion {
-                    warn!(
-                        "received Disconnect({reason:?}) from remote device, ignoring, must be from old session"
-                    );
-                    return Ok(None);
-                }
                 if reason == DisconnectReason::IncompatibleVersion
                     || reason == DisconnectReason::CommanderDropped
                 {
@@ -527,79 +395,12 @@ impl RxCore {
                 }
                 return Ok(Some(EventLoopExitReason::DisconnectFromDevice(reason)));
             }
-            Message::DevicePing | Message::Nop => {}
-            Message::Hello(hello) => {
-                // the same token: the device answers one of the hellos resent while it was slow
-                if self.token_seen && hello.token == self.token && hello.role == Role::Device {
-                    debug!("dropping the answer to a resent hello in {:?}", self.phase);
-                    return Ok(None);
-                }
-                if self.phase != Phase::LinkSetup || self.token_seen || hello.role != Role::Device {
-                    warn!("unexpected hello in {:?}, ignoring: {hello:?}", self.phase);
-                    return Ok(None);
-                }
-                if hello.token != self.token {
-                    debug!(
-                        "dropping the hello of a previous session (token {:#x})",
-                        hello.token
-                    );
-                    return Ok(None);
-                }
-                if let Some(m) = GENERATIONS.mismatch(&hello.generations) {
-                    return Err(anyhow!(Error::IncompatibleGeneration {
-                        layer: m.layer.name(),
-                        device: m.theirs,
-                        host: m.ours,
-                    }));
-                }
-                self.token_seen = true;
-            }
-            Message::DeviceInfo(info) => {
-                if self.info_seen && info.token == self.token {
-                    debug!(
-                        "dropping DeviceInfo answering a resent hello in {:?}",
-                        self.phase
-                    );
-                    return Ok(None);
-                }
-                if self.phase != Phase::LinkSetup || !self.token_seen || self.info_seen {
-                    warn!("unexpected DeviceInfo in {:?}, ignoring", self.phase);
-                    return Ok(None);
-                }
-                if info.token != self.token {
-                    debug!(
-                        "dropping DeviceInfo of a previous session (token {:#x})",
-                        info.token
-                    );
-                    return Ok(None);
-                }
-                self.info_seen = true;
+            Received::DeviceInfo(info) => {
                 let device_api_info = device_api_info(&info, self.host_max_message_len);
                 info!(
                     "connected device: {device_api_info:?}, acc_window = {}us",
                     info.packet_accumulation_time_us
                 );
-                // a dynamic client (no generated code) works with any API through the device's introspection data;
-                // a generated one needs the same API on the same wire line (EVO-25), whatever the crate versions; a host
-                // with clients of several lines takes a device on any of them (EVO-28)
-                if let Some(client) = self.client_version.as_ref()
-                    && !client.is_dynamic()
-                    && let Some(host_wire) = client.wire
-                    && client
-                        .for_device(
-                            &device_api_info.user_api_version.crate_id,
-                            device_api_info.user_api_wire,
-                        )
-                        .is_none()
-                {
-                    return Err(anyhow!(Error::IncompatibleDeviceProtocol {
-                        device: Box::new(device_api_info.user_api_version.clone()),
-                        device_wire: device_api_info.user_api_wire,
-                        host: Box::new(client.version.clone()),
-                        host_wire,
-                        host_other_wires: client.other_lines.iter().map(|(_, w)| *w).collect(),
-                    }));
-                }
                 self.dispatcher.message_limit = Some(device_api_info.message_limit());
                 self.dispatcher.request_context = device_api_info.request_context;
                 self.device_api_info = Some(device_api_info);
@@ -608,17 +409,7 @@ impl RxCore {
                         info.make_owned(),
                     ))));
             }
-            Message::LinkReady { token } => {
-                if self.phase != Phase::LinkSetup {
-                    warn!("unexpected LinkReady in {:?}, ignoring", self.phase);
-                    return Ok(None);
-                }
-                if token != self.token {
-                    debug!("dropping LinkReady of a previous session (token {token:#x})");
-                    return Ok(None);
-                }
-                self.phase = Phase::Up;
-                self.malformed_messages_left = MAX_MALFORMED_MESSAGES;
+            Received::LinkReady => {
                 if std::mem::take(&mut self.relinking) {
                     info!("link goes on through the ww hub");
                 } else {
@@ -630,17 +421,15 @@ impl RxCore {
                     .unwrap_or(DeviceApiInfo::empty())));
                 self.output.push_back(RxOutput::ToTx(ToTx::LinkReady));
             }
-            Message::DeviceLoopback { repeat, seq, data } => {
-                if self.phase == Phase::Up
-                    && let Some(sink) = &mut self.dispatcher.forward_sink
-                {
+            Received::Loopback { repeat, seq, data } => {
+                if let Some(sink) = &mut self.dispatcher.forward_sink {
                     // an echo for a client of the hub, its own layout: | repeat: u32 LE | seq: u32 LE | data |
                     let mut payload = Vec::with_capacity(8 + data.len());
                     payload.extend_from_slice(&repeat.to_le_bytes());
                     payload.extend_from_slice(&seq.to_le_bytes());
                     payload.extend_from_slice(data);
                     sink.forward(crate::event_loop::command::Forwarded::Loopback(payload));
-                } else if self.phase == Phase::Up {
+                } else {
                     // tx ignores it when no test is running
                     self.output.push_back(RxOutput::ToTx(ToTx::Loopback {
                         seq,
@@ -649,15 +438,80 @@ impl RxCore {
                     }));
                 }
             }
-            Message::LinkSetup(_)
-            | Message::GetStats
-            | Message::Stats(_)
-            | Message::Ping
-            | Message::Loopback { .. } => {
-                warn!("ignoring device-only or unsupported message: {msg:?}");
-            }
+            Received::Dropped(dropped) => self.on_dropped(dropped),
         }
         Ok(None)
+    }
+
+    fn on_dropped(&mut self, dropped: Dropped) {
+        match dropped {
+            Dropped::OtherChannel(_) => {
+                // a device sends ww_client_server on Data2, Data1 is Chorus
+                if self
+                    .other_channel_drops
+                    .is_multiple_of(OTHER_CHANNEL_WARN_EVERY)
+                {
+                    warn!(
+                        "dropping {dropped} ({} dropped so far)",
+                        self.other_channel_drops
+                    );
+                }
+                self.other_channel_drops = self.other_channel_drops.wrapping_add(1);
+                return;
+            }
+            Dropped::Malformed(e) => self.events.error(&format!("{e:?}")),
+            Dropped::EarlyDisconnect(reason) => self
+                .events
+                .disconnected(&format!("remote: {reason:?}"), false),
+            _ => {}
+        }
+        if dropped.is_routine() {
+            debug!("dropping {dropped}");
+        } else {
+            warn!("dropping {dropped}");
+        }
+    }
+
+    /// The error a client gets for a device it can't talk to. `payload` is the message that told.
+    fn refused(&self, refused: Refused<'_>, payload: &[u8]) -> anyhow::Error {
+        anyhow!(match refused {
+            Refused::BeforeHello(version) => Error::IncompatibleLinkVersion {
+                device: format!("{} (before the hello)", numbers(&version)),
+                host: numbers(&ww_link::LINK_VERSION),
+            },
+            Refused::Generation(m) => Error::IncompatibleGeneration {
+                layer: m.layer.name(),
+                device: m.theirs,
+                host: m.ours,
+            },
+            Refused::Incompatible(info) => {
+                let client = self
+                    .client_version
+                    .clone()
+                    .expect("only a client with an API refuses a device");
+                Error::IncompatibleDeviceProtocol {
+                    device: Box::new(info.user_api_version.make_owned()),
+                    device_wire: info.user_api_wire,
+                    host: Box::new(client.version),
+                    host_wire: client
+                        .wire
+                        .expect("a client without a wire version takes every device"),
+                    host_other_wires: client.other_lines.iter().map(|(_, w)| *w).collect(),
+                }
+            }
+            Refused::UnknownFormat(kind) => {
+                self.events
+                    .error(&format!("unknown peer format: {kind:?} {payload:02x?}"));
+                Error::UnknownPeerFormat {
+                    kind: kind as u8,
+                    bytes: payload.to_vec(),
+                }
+            }
+            Refused::Malformed(e) => {
+                self.events.error(&format!("{e:?}"));
+                Error::Transport(format!("{e:?}"))
+            }
+        })
     }
 
     // Helpers
@@ -694,7 +548,7 @@ impl RxCore {
                 }));
             }
         }
-        if self.phase == Phase::Up {
+        if self.link.is_up() {
             for bytes in self.dispatcher.poll_streams(now) {
                 self.output.push_back(RxOutput::ToTx(ToTx::Send(bytes)));
             }
@@ -718,7 +572,7 @@ impl RxCore {
         if lost && self.keep_streams_on_loss {
             self.dispatcher.keep_streams = true;
         }
-        if self.phase == Phase::Up {
+        if self.link.is_up() {
             self.dispatcher.handle_msg(DispatcherMessage::Disconnected);
         }
         let why = match &result {
@@ -729,10 +583,7 @@ impl RxCore {
             self.answer_connect(Err(anyhow!("{why}")));
         }
         self.exited = Some(why);
-        self.phase = Phase::Idle;
-        self.token_seen = false;
-        self.info_seen = false;
-        self.last_rx_at = None;
+        self.link.stop();
         // freed seqs don't matter anymore, tx clears in-flight on exit
         self.dispatcher.take_freed();
         self.dispatcher.take_received();
@@ -755,10 +606,22 @@ impl RxCore {
     }
 }
 
-/// The token a device from before the hello reads from the host's hello: its first 8 bytes.
-fn pre_hello_token(token: u64) -> u64 {
-    let bytes = host_hello(token).to_bytes();
-    u64::from_le_bytes(bytes[..8].try_into().unwrap())
+/// Whether this client talks to the device. A dynamic client (no generated code) works with any API through the
+/// device's introspection data; a generated one needs the same API on the same wire line (EVO-25), whatever the crate
+/// versions; a host with clients of several lines takes a device on any of them (EVO-28).
+fn accepts(client: Option<&crate::ClientApi>, info: &ww_link::DeviceInfo<'_>) -> bool {
+    client.is_none_or(|client| {
+        client.is_dynamic()
+            || client.wire.is_none()
+            || client
+                .for_device(info.user_api_version.crate_id, info.user_api_wire)
+                .is_some()
+    })
+}
+
+/// `1.2.3`.
+fn numbers(v: &ww_link::CompactVersion) -> String {
+    format!("{}.{}.{}", v.major.0, v.minor.0, v.patch.0)
 }
 
 /// What a device's `DeviceInfo` says, as the client keeps it.

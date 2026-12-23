@@ -234,6 +234,8 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
   `client = "requests"` generates only the request description every client is built on, for firmware (CLT-117).
 - **`ww_quantity/`**: `ww_si` quantities known only from introspection data (`DynUnit`, `DynQuantity`, text input),
   for the dynamic client, `ww`, Python and `ww_json`; free of the client runtime (`tests/layers_lint`).
+- **`ww_client_core/`**: the client's side of a link and its requests, sans-IO and `no_std`: `wire_weaver_client`'s event
+  loop runs on it, firmware will (CLT-14, CLT-118).
 - **Transport and device**: `ww_link` (link layer), `ww_framer` (packs small messages into packets and splits big
   ones), `ww_device` (sans-IO `DeviceLink`, async `Server` with `wait()`/`handle()`, `blocking::Server`; RTT,
   WebSocket, UDP and `embassy-net` behind features), `mcu/wire_weaver_usb_embassy` (embassy-usb class).

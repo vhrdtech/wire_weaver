@@ -8,13 +8,15 @@ use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::grow::GrowBuffer;
+use ww_client_core::{LinkTx, SetupTimeout, Timed, Transmit};
+use ww_client_server::ww_si::Micros;
 use ww_link::{DisconnectReason, LinkSetup, Message, Role};
 use ww_version::{FullVersionOwned, VersionOwned};
 
 use super::frame_window::FrameWindow;
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
 use super::send_queue::{SendQueue, waiting_priority};
-use super::{FullRetry, ToRx, ToTx, host_hello, is_due};
+use super::{FullRetry, ToRx, ToTx, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
 use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
@@ -23,26 +25,18 @@ use crate::event_loop::command::{
     StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
-use crate::event_loop::transport::{FramesOf, LinkSetupPacing};
+use crate::event_loop::transport::FramesOf;
 use crate::global_paths::{AbsoluteRetry, GlobalPaths};
 use crate::tap::{ClientTap, LinkEvents};
 use crate::tracing::TraceEvent;
 use crate::{Error, SeqTy};
 use std::sync::Arc;
 
-const PING_INTERVAL: Duration = Duration::from_millis(ww_link::PING_INTERVAL_MS);
 /// Largest seq number that is serialized into 1 byte.
-/// Forwarded messages wait this long at most for their [Command::ForwardFlush], when the device's window is shorter.
-const FORWARD_HOLD: Duration = Duration::from_millis(1);
-
 const SEQ_CYCLE_MAX: SeqTy = 127;
 
 /// Requests that wait for a seq or for room at the device at once; more are refused with [Error::TooManyWaiting].
 const WAITING_MAX: usize = 1024;
-
-/// A device that hasn't answered the hello after this long is late: one warning names it, the resends before it are
-/// logged at debug level only.
-const LINK_SETUP_LATE: Duration = Duration::from_secs(1);
 
 pub(crate) enum TxInput {
     Command(Command),
@@ -199,7 +193,10 @@ impl Waiter {
 }
 
 pub(crate) struct TxCore {
+    /// Where the connection is, with the stages around the link itself: no medium yet, exited
     phase: Phase,
+    /// What the link sends by itself, and when
+    link: LinkTx<Instant>,
     output: VecDeque<TxOutput>,
     scratch: GrowBuffer,
     /// Link events into the link's tap
@@ -219,30 +216,16 @@ pub(crate) struct TxCore {
     client_meta: Option<Box<ww_link::ClientMetaOwned>>,
     /// [Command::Device]
     device: Box<str>,
-    /// Link setup token of the current connection, see [super::new_setup_token]
+    /// Link setup token of the current connection, see [super::new_setup_token]; the link has it once it starts
     token: u64,
-    /// Requested by a device, how long to accumulate messages into one frame before sending it out
-    frame_accumulation_time: Duration,
     /// From DeviceInfo: the longest message the device takes
     device_max_message_len: usize,
     /// [Command::Connect]`::max_message_len`, sent in LinkSetup: the longest message this host takes. Requests
     /// longer than the smaller of the two are refused ([MessageLimit](crate::MessageLimit), CLT-55).
     host_max_message_len: usize,
 
-    // Timers
     /// Transport's default, [Command::Connect] can override it
     link_setup_timeout: Duration,
-    link_setup_deadline: Option<Instant>,
-    /// When the first hello went out; `None` once the device is warned about as late, or the link is set up.
-    link_setup_started: Option<Instant>,
-    link_setup_interval: Duration,
-    next_link_setup_retry_at: Option<Instant>,
-    /// Set when data was sent but not yet flushed, waiting for more messages to fill the frame
-    unflushed_since: Option<Instant>,
-    /// What waits to be flushed includes forwarded messages ([Command::Forward]): they go out on
-    /// [Command::ForwardFlush], when their sender's batch ended, not when the commands run out for a moment
-    forwarding: bool,
-    next_ping_at: Option<Instant>,
 
     // Seq allocation
     next_seq: SeqTy,
@@ -281,12 +264,6 @@ pub(crate) struct TxCore {
     loopback_held: Option<HeldLoopback>,
     /// [Command::Adopt]: the next connection goes on with this link
     adopt: Option<Box<Adopted>>,
-    /// While [Phase::Paused]: how long until the next ping was due
-    #[cfg_attr(
-        not(feature = "hub"),
-        allow(dead_code, reason = "only used with the `hub` feature")
-    )]
-    paused_ping_in: Option<Duration>,
     /// [Command::Route]: set by [Self::relink], the link goes through the ww hub now
     route: Option<std::sync::Arc<tokio::sync::watch::Sender<bool>>>,
     /// [Command::MoveToHub]s waiting for the move, answered by [Self::moved]
@@ -386,6 +363,7 @@ impl TxCore {
     pub fn new(link_setup_timeout: Duration) -> Self {
         TxCore {
             phase: Phase::Idle,
+            link: LinkTx::new(),
             output: VecDeque::new(),
             scratch: GrowBuffer::new(DEFAULT_MAX_MESSAGE_LEN),
             events: LinkEvents::default(),
@@ -398,17 +376,9 @@ impl TxCore {
             client_meta: None,
             device: "the device".into(),
             token: 0,
-            frame_accumulation_time: Duration::from_millis(1),
             device_max_message_len: DEFAULT_MAX_MESSAGE_LEN,
             host_max_message_len: DEFAULT_MAX_MESSAGE_LEN,
             link_setup_timeout,
-            link_setup_deadline: None,
-            link_setup_started: None,
-            link_setup_interval: Duration::ZERO,
-            next_link_setup_retry_at: None,
-            unflushed_since: None,
-            forwarding: false,
-            next_ping_at: None,
             next_seq: 1,
             max_seq: crate::DEFAULT_MAX_SEQ,
             in_flight: HashSet::new(),
@@ -423,7 +393,6 @@ impl TxCore {
             loopback: None,
             loopback_held: None,
             adopt: None,
-            paused_ping_in: None,
             route: None,
             moves: Vec::new(),
             #[cfg(feature = "hub")]
@@ -445,11 +414,8 @@ impl TxCore {
         if self.phase != Phase::Up || self.loopback.is_some() {
             return false;
         }
-        if self.unflushed_since.is_some() {
-            self.flush(now);
-        }
-        self.paused_ping_in = self.next_ping_at.map(|t| t.saturating_duration_since(now));
-        self.next_ping_at = None;
+        self.link.pause(now);
+        self.try_send_link_messages();
         self.phase = Phase::Paused;
         true
     }
@@ -463,8 +429,8 @@ impl TxCore {
         if self.phase != Phase::Paused {
             return;
         }
+        self.link.resume(now);
         self.phase = Phase::Up;
-        self.next_ping_at = Some(now + self.paused_ping_in.take().unwrap_or(PING_INTERVAL));
         self.release_held(now);
     }
 
@@ -478,7 +444,6 @@ impl TxCore {
         if self.phase != Phase::Paused {
             return;
         }
-        self.paused_ping_in = None;
         if let Some(route) = &self.route {
             route.send_replace(true);
         }
@@ -486,7 +451,9 @@ impl TxCore {
         self.output
             .push_back(TxOutput::ToRx(ToRx::Relink { token: self.token }));
         self.phase = Phase::Connecting;
-        _ = self.on_transport_up(now);
+        if let Err(e) = self.on_transport_up(now) {
+            warn!("the hello to the ww hub is not sent: {e}");
+        }
     }
 
     /// A [Command::MoveToHub] waits: the tx task hands the link to the hub as if another program asked.
@@ -534,8 +501,12 @@ impl TxCore {
         );
         self.token = link.token;
         self.device_info = link.device_info.clone();
-        self.frame_accumulation_time =
-            Duration::from_micros(u64::from(device_info.packet_accumulation_time_us));
+        self.link.restore(
+            now,
+            link.token,
+            Micros::new(device_info.packet_accumulation_time_us),
+            Duration::from_millis(link.ping_in_ms.into()),
+        );
         self.device_max_message_len = device_info.dev_max_message_len as usize;
         self.request_context = device_info.request_context;
         self.window.set_room(device_info.rx_frames);
@@ -548,8 +519,6 @@ impl TxCore {
             .map(|t| (t.id, t.major, t.minor))
             .collect();
         self.phase = Phase::Up;
-        self.paused_ping_in = None;
-        self.next_ping_at = Some(now + Duration::from_millis(link.ping_in_ms.into()));
         if let Some(route) = &self.route {
             route.send_replace(false);
         }
@@ -669,7 +638,7 @@ impl TxCore {
         TxPart {
             token: self.token,
             device_info: self.device_info.clone(),
-            ping_in: self.paused_ping_in.unwrap_or(PING_INTERVAL),
+            ping_in: self.link.ping_in(),
             next_seq: self.next_seq,
             max_seq: self.max_seq,
             in_flight,
@@ -699,10 +668,13 @@ impl TxCore {
             TxInput::Command(cmd) => self.on_command(now, cmd),
             TxInput::CommanderDropped => {
                 info!("all command senders were dropped, exiting");
-                self.send_disconnect(now, DisconnectReason::CommanderDropped);
+                self.send_disconnect(DisconnectReason::CommanderDropped);
                 Ok(Flow::Exit(EventLoopExitReason::CommanderDropped))
             }
-            TxInput::TransportUp => self.on_transport_up(now),
+            TxInput::TransportUp => self
+                .on_transport_up(now)
+                .map(|()| Flow::Continue)
+                .map_err(Into::into),
             TxInput::TransportError(e) => {
                 self.events.error(&e);
                 Err(anyhow!(Error::Transport(e)))
@@ -731,7 +703,7 @@ impl TxCore {
                 );
                 self.output.push_back(TxOutput::ToRx(ToRx::KeepStreams));
                 self.events.disconnected("handed to the ww hub", true);
-                self.send_disconnect(now, DisconnectReason::RequestByUser);
+                self.send_disconnect(DisconnectReason::RequestByUser);
                 Ok(Flow::Exit(EventLoopExitReason::HandedToHub))
             }
         };
@@ -751,10 +723,9 @@ impl TxCore {
     /// them.
     pub fn poll_timeout(&self) -> Option<Instant> {
         match self.phase {
-            Phase::Hello => self.next_link_setup_retry_at,
+            Phase::Hello => self.link.poll_timeout(),
             Phase::Up => [
-                self.flush_due(),
-                self.next_ping_at,
+                self.link.poll_timeout(),
                 self.loopback.as_ref().map(|t| t.poll_timeout()),
                 self.waiting_due(),
             ]
@@ -765,16 +736,6 @@ impl TxCore {
                 None
             }
         }
-    }
-
-    /// When what accumulated goes out at the latest: after the window, and forwarded messages, which wait for
-    /// [Command::ForwardFlush], after [FORWARD_HOLD] at least.
-    fn flush_due(&self) -> Option<Instant> {
-        let window = match self.forwarding {
-            true => self.frame_accumulation_time.max(FORWARD_HOLD),
-            false => self.frame_accumulation_time,
-        };
-        self.unflushed_since.map(|t| t + window)
     }
 
     /// Sender from a disconnect command, if that is why tx exited. Must only be notified after the transport
@@ -890,13 +851,13 @@ impl TxCore {
             } => {
                 info!("disconnecting on user request (but keeping streams ready for re-use)");
                 self.disconnected_tx = disconnected_tx;
-                return Ok(self.exit_keeping_streams(now, reason, "client request"));
+                return Ok(self.exit_keeping_streams(reason, "client request"));
             }
             Command::Ping => {
                 if self.phase == Phase::Up {
                     trace!("sending ping on request");
-                    self.send(&Message::Ping)?;
-                    self.flush(now);
+                    self.link.ping(now);
+                    self.send_link_messages()?;
                 }
             }
             Command::StopAttempt => {
@@ -906,11 +867,9 @@ impl TxCore {
                     return Ok(Flow::Continue);
                 }
                 debug!("connection attempt stopped (keeping streams)");
-                return Ok(self.exit_keeping_streams(
-                    now,
-                    DisconnectReason::RequestByUser,
-                    "attempt stopped",
-                ));
+                return Ok(
+                    self.exit_keeping_streams(DisconnectReason::RequestByUser, "attempt stopped")
+                );
             }
             Command::DisconnectAndExit {
                 disconnected_tx,
@@ -918,7 +877,7 @@ impl TxCore {
             } => {
                 info!("disconnecting and stopping event loop on user request");
                 self.events.disconnected("client request", false);
-                self.send_disconnect(now, reason);
+                self.send_disconnect(reason);
                 self.disconnected_tx = disconnected_tx;
                 return Ok(Flow::Exit(EventLoopExitReason::DisconnectCommand));
             }
@@ -986,7 +945,7 @@ impl TxCore {
             } => {
                 self.on_send_message(now, bytes, Waiter::Forward(tag, timeout), None);
                 // not sent (too long, not up): nothing waits
-                self.forwarding |= self.unflushed_since.is_some();
+                self.link.hold();
             }
             Command::Adopt { adopted } => {
                 if self.phase == Phase::Idle {
@@ -1006,7 +965,7 @@ impl TxCore {
                 self.send_waiting(now);
             }
             Command::ForwardFlush => {
-                if self.phase == Phase::Up && self.unflushed_since.is_some() {
+                if self.link.is_unflushed() {
                     self.flush(now);
                 }
             }
@@ -1017,8 +976,8 @@ impl TxCore {
                         seq,
                         data: &data,
                     })?;
-                    self.forwarding = true;
-                    self.accumulated(now);
+                    self.written(now);
+                    self.link.hold();
                 } else {
                     debug!("forwarded loopback while not up or a test runs, dropping");
                 }
@@ -1203,7 +1162,7 @@ impl TxCore {
         match priority.is_urgent() {
             // an urgent request (CLT-50) doesn't wait for the window, it takes what accumulated before it along
             true => self.flush(now),
-            false => self.accumulated(now),
+            false => self.written(now),
         }
     }
 
@@ -1274,34 +1233,34 @@ impl TxCore {
         self.token
     }
 
-    fn on_transport_up(&mut self, now: Instant) -> anyhow::Result<Flow> {
+    fn on_transport_up(&mut self, now: Instant) -> Result<(), Error> {
         if self.phase != Phase::Connecting {
             warn!("unexpected TransportUp in {:?}", self.phase);
-            return Ok(Flow::Continue);
+            return Ok(());
         }
         debug!("transport up");
         if let Some(a) = self.adopt.take() {
-            return self.adopted(now, *a);
+            self.adopted(now, *a);
+            return Ok(());
         }
         self.phase = Phase::Hello;
-        let pacing = LinkSetupPacing::new(self.link_setup_timeout);
-        self.link_setup_deadline = Some(now + pacing.timeout);
-        self.link_setup_started = Some(now);
-        self.link_setup_interval = pacing.first_interval();
-        self.next_link_setup_retry_at = Some(now + self.link_setup_interval);
-        self.send_get_device_info(now)?;
-        Ok(Flow::Continue)
+        self.link.start(now, self.token, self.link_setup_timeout);
+        self.send_link_messages()
     }
 
     /// The medium of an adopted link is up: so is the link, as the other program left it.
-    fn adopted(&mut self, now: Instant, a: Adopted) -> anyhow::Result<Flow> {
+    fn adopted(&mut self, now: Instant, a: Adopted) {
         info!("adopted a live link (token {:#x})", a.token);
         self.token = a.token;
         self.device_info =
             wire_weaver::shrink_wrap::SerializeShrinkWrapOwned::to_ww_bytes_owned(&a.device_info)
                 .unwrap_or_default();
-        self.frame_accumulation_time =
-            Duration::from_micros(a.device_info.packet_accumulation_time_us as u64);
+        self.link.restore(
+            now,
+            a.token,
+            Micros::new(a.device_info.packet_accumulation_time_us),
+            a.ping_in,
+        );
         self.device_max_message_len = a.device_info.dev_max_message_len as usize;
         self.request_context = a.device_info.request_context;
         self.window.set_room(a.device_info.rx_frames);
@@ -1310,7 +1269,6 @@ impl TxCore {
         self.window.clear();
         self.full_only = a.full_only.into_iter().collect();
         self.phase = Phase::Up;
-        self.next_ping_at = Some(now + a.ping_in);
         self.events.link_ready(&self.device_info);
         self.output.push_back(TxOutput::ToRx(ToRx::Adopted {
             device_info: Box::new(a.device_info),
@@ -1319,56 +1277,38 @@ impl TxCore {
             forward_timeout: a.forward_timeout,
         }));
         self.release_held(now);
-        Ok(Flow::Continue)
     }
 
     fn on_from_rx(&mut self, now: Instant, msg: ToTx) -> anyhow::Result<Flow> {
         match msg {
             ToTx::DeviceInfo(info) => {
-                if self.phase != Phase::Hello {
+                let accumulation = Micros::new(info.packet_accumulation_time_us);
+                if !self.link.device_info(accumulation) {
                     warn!("unexpected DeviceInfo in {:?}, ignoring", self.phase);
                     return Ok(Flow::Continue);
                 }
                 self.device_info =
                     wire_weaver::shrink_wrap::SerializeShrinkWrapOwned::to_ww_bytes_owned(&*info)
                         .unwrap_or_default();
-                self.frame_accumulation_time =
-                    Duration::from_micros(info.packet_accumulation_time_us as u64);
                 self.device_max_message_len = info.dev_max_message_len as usize;
                 self.request_context = info.request_context;
                 self.window.set_room(info.rx_frames);
                 self.phase = Phase::LinkSetup;
-                self.next_link_setup_retry_at = None;
-                self.link_setup_started = None;
-                // a host speaking several lines sends the version of the device's line (EVO-28): RX has refused a
-                // device on none of them before this
-                let client_version = self
-                    .client_version
-                    .as_ref()
-                    .and_then(|c| {
-                        c.for_device(&info.user_api_version.crate_id, info.user_api_wire)
-                            .or_else(|| Some(c.clone()))
-                    })
-                    .unwrap_or_else(crate::ClientApi::dynamic);
-                // the meta is for people to read: it never takes the link down because a device can't receive it
-                let meta = self.meta_to_send(&client_version);
-                let msg = link_setup(
-                    &client_version,
-                    self.host_max_message_len,
-                    self.token,
-                    meta.as_ref(),
-                );
-                self.send(&msg)?;
-                self.flush(now);
+                self.client_version = self.client_version.take().map(|c| {
+                    // a host speaking several lines sends the version of the device's line (EVO-28): RX has refused a
+                    // device on none of them before this
+                    c.for_device(&info.user_api_version.crate_id, info.user_api_wire)
+                        .unwrap_or(c)
+                });
+                self.send_link_messages()?;
             }
             ToTx::LinkReady => {
-                if self.phase != Phase::LinkSetup {
+                if !self.link.link_ready(now) {
                     warn!("unexpected LinkReady in {:?}, ignoring", self.phase);
                     return Ok(Flow::Continue);
                 }
                 info!("link setup complete");
                 self.phase = Phase::Up;
-                self.next_ping_at = Some(now + PING_INTERVAL);
                 self.events.link_ready(&self.device_info);
                 self.release_held(now);
             }
@@ -1432,37 +1372,7 @@ impl TxCore {
 
     fn on_timer(&mut self, now: Instant) -> anyhow::Result<Flow> {
         match self.phase {
-            Phase::Hello => {
-                if is_due(self.next_link_setup_retry_at, now) {
-                    let deadline = self.link_setup_deadline.unwrap_or(now);
-                    if now < deadline {
-                        match self.link_setup_started {
-                            Some(started) if now - started >= LINK_SETUP_LATE => {
-                                warn!(
-                                    "{}: no answer to the hello after {:?}, trying until {:?}",
-                                    self.device,
-                                    now - started,
-                                    self.link_setup_timeout
-                                );
-                                self.link_setup_started = None;
-                            }
-                            _ => debug!("resending the hello after no answer received from device"),
-                        }
-                        self.link_setup_interval = LinkSetupPacing::new(self.link_setup_timeout)
-                            .next_interval(self.link_setup_interval);
-                        // the last wait ends at the deadline, nothing is re-sent then
-                        self.next_link_setup_retry_at =
-                            Some((now + self.link_setup_interval).min(deadline));
-                        self.send_get_device_info(now)?;
-                    } else {
-                        error!(
-                            "{}: exiting, because link setup got no answer within {:?}",
-                            self.device, self.link_setup_timeout
-                        );
-                        return Err(anyhow!(Error::LinkSetupTimeout));
-                    }
-                }
-            }
+            Phase::Hello => self.drive_link(now)?,
             Phase::Up => {
                 if let Some(test) = self.loopback.as_mut()
                     && is_due(Some(test.poll_timeout()), now)
@@ -1473,20 +1383,7 @@ impl TxCore {
                 if is_due(self.waiting_due(), now) {
                     self.send_waiting(now);
                 }
-                let accumulated_due = is_due(self.flush_due(), now);
-                if accumulated_due {
-                    trace!(
-                        "flushing accumulated messages after {}us",
-                        self.unflushed_since
-                            .map(|t| (now - t).as_micros())
-                            .unwrap_or(0)
-                    );
-                    self.flush(now);
-                } else if is_due(self.next_ping_at, now) {
-                    trace!("sending ping");
-                    self.send(&Message::Ping)?;
-                    self.flush(now);
-                }
+                self.drive_link(now)?;
             }
             Phase::Idle | Phase::Exited | Phase::Connecting | Phase::LinkSetup | Phase::Paused => {}
         }
@@ -1581,7 +1478,7 @@ impl TxCore {
                         seq,
                         data: &data,
                     })?;
-                    self.accumulated(now);
+                    self.written(now);
                 }
                 TestOut::Flush => self.flush(now),
             }
@@ -1635,57 +1532,105 @@ impl TxCore {
         Ok(())
     }
 
-    /// A message was written into the frame: its accumulation window starts, or, when the window is already over
-    /// (the wrapper's timer hasn't fired yet), the frame goes out now instead of waiting for it.
-    fn accumulated(&mut self, now: Instant) {
-        if self.unflushed_since.is_none() {
-            self.unflushed_since = Some(now);
-        } else if is_due(self.flush_due(), now) {
-            self.flush(now);
+    /// What the link does by itself at `now`: another hello, a flush, a ping.
+    fn drive_link(&mut self, now: Instant) -> Result<(), Error> {
+        let timeout = self.link_setup_timeout;
+        match self.link.handle_timeout(now) {
+            Ok(Timed::Nothing) => {}
+            Ok(Timed::HelloAgain { late: Some(late) }) => warn!(
+                "{}: no answer to the hello after {late:?}, trying until {timeout:?}",
+                self.device
+            ),
+            Ok(Timed::HelloAgain { late: None }) => {
+                debug!("resending the hello after no answer received from device")
+            }
+            Ok(Timed::Flushed) => trace!("flushing accumulated messages"),
+            Ok(Timed::Ping) => trace!("sending ping"),
+            Err(SetupTimeout) => {
+                error!(
+                    "{}: exiting, because link setup got no answer within {timeout:?}",
+                    self.device
+                );
+                return Err(Error::LinkSetupTimeout);
+            }
         }
+        self.send_link_messages()
+    }
+
+    /// Queues what the link wants to send. Call it after everything that touches [Self::link].
+    fn send_link_messages(&mut self) -> Result<(), Error> {
+        while let Some(transmit) = self.link.poll_transmit() {
+            let message = match transmit {
+                Transmit::Flush => {
+                    self.output.push_back(TxOutput::Flush);
+                    continue;
+                }
+                Transmit::LinkSetup { token } => {
+                    self.send_link_setup(token)?;
+                    continue;
+                }
+                Transmit::Nop => Message::Nop,
+                Transmit::Hello(hello) => Message::Hello(hello),
+                Transmit::Ping => Message::Ping,
+                Transmit::Disconnect(reason) => Message::Disconnect {
+                    from: Role::Host,
+                    reason,
+                },
+            };
+            self.send(&message)?;
+        }
+        Ok(())
+    }
+
+    /// As [Self::send_link_messages], where the connection doesn't end because of a message that can't be encoded.
+    fn try_send_link_messages(&mut self) {
+        if let Err(e) = self.send_link_messages() {
+            warn!("the link's message is not sent: {e}");
+        }
+    }
+
+    fn send_link_setup(&mut self, token: u64) -> Result<(), Error> {
+        let client = self
+            .client_version
+            .clone()
+            .unwrap_or_else(crate::ClientApi::dynamic);
+        // the meta is for people to read: it never takes the link down because a device can't receive it
+        let meta = self.meta_to_send(&client);
+        self.send(&link_setup(
+            &client,
+            self.host_max_message_len,
+            token,
+            meta.as_ref(),
+        ))
+    }
+
+    /// A message was written into the frame: it waits for more, or goes out if the window is over.
+    fn written(&mut self, now: Instant) {
+        self.link.written(now);
+        self.try_send_link_messages();
     }
 
     /// Ask the wrapper to send the current frame; also restarts the ping timer.
     fn flush(&mut self, now: Instant) {
-        self.output.push_back(TxOutput::Flush);
-        self.unflushed_since = None;
-        self.forwarding = false;
-        if self.phase == Phase::Up {
-            self.next_ping_at = Some(now + PING_INTERVAL);
-        }
-    }
-
-    fn send_get_device_info(&mut self, now: Instant) -> anyhow::Result<()> {
-        // Nop is flushed alone first: if USB data toggle bits are messed up after re-connection,
-        // the first packet might get lost and this ensures it's not the hello.
-        self.send(&Message::Nop)?;
-        self.flush(now);
-        // the same token on every retry: a late answer to an earlier one is as good
-        self.send(&Message::Hello(host_hello(self.token)))?;
-        self.flush(now);
-        Ok(())
+        self.link.flush(now);
+        self.try_send_link_messages();
     }
 
     /// Best effort, errors are ignored as we are going down anyway.
     /// Ends the link with `reason`, keeping counted and reliable streams for the next one.
-    fn exit_keeping_streams(&mut self, now: Instant, reason: DisconnectReason, why: &str) -> Flow {
+    fn exit_keeping_streams(&mut self, reason: DisconnectReason, why: &str) -> Flow {
         // before rx learns that the link is down
         self.output.push_back(TxOutput::ToRx(ToRx::KeepStreams));
         self.events.disconnected(why, true);
-        self.send_disconnect(now, reason);
+        self.send_disconnect(reason);
         Flow::Exit(EventLoopExitReason::DisconnectKeepStreamsCommand)
     }
 
-    fn send_disconnect(&mut self, now: Instant, reason: DisconnectReason) {
+    fn send_disconnect(&mut self, reason: DisconnectReason) {
         // first: the other side may close the medium as soon as it reads the Disconnect, before rx hears Stop
         self.output.push_back(TxOutput::ToRx(ToRx::Disconnecting));
-        if matches!(self.phase, Phase::Hello | Phase::LinkSetup | Phase::Up) {
-            _ = self.send(&Message::Disconnect {
-                from: Role::Host,
-                reason,
-            });
-            self.flush(now);
-        }
+        self.link.disconnect(reason);
+        self.try_send_link_messages();
     }
 
     fn exit(&mut self, result: anyhow::Result<EventLoopExitReason>, notify_rx: bool) {
@@ -1702,12 +1647,7 @@ impl TxCore {
                 .progress_tx
                 .send(TestProgress::FatalError("link setup failed".into()));
         }
-        self.unflushed_since = None;
-        self.forwarding = false;
-        self.next_ping_at = None;
-        self.next_link_setup_retry_at = None;
-        self.link_setup_deadline = None;
-        self.link_setup_started = None;
+        self.link.stop();
         self.in_flight.clear();
         self.window.clear();
         let waiting = std::iter::from_fn(|| self.waiting.pop()).map(|request| request.message);

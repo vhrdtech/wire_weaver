@@ -11,10 +11,12 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
+ww_client_core = { path = "../ww_client_core" }
 ww_framer = { path = "../ww_framer", features = ["large", "very_large"] }
 ww_link = { path = "../ww_link", features = ["std"] }
 ww_self = { path = "../ww_self" }
 ww_stream = { path = "../ww_stream", features = ["std"] }
+ww_version = { git = "https://github.com/vhrdtech/ww_base" }
 
 [[bin]]
 name = "framer-tx-rx"
@@ -54,6 +56,13 @@ bench = false
 [[bin]]
 name = "batch-seal"
 path = "src/batch_seal.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "client-receive"
+path = "src/client_receive.rs"
 test = false
 doc = false
 bench = false

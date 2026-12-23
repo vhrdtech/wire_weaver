@@ -329,6 +329,9 @@ pub const FRAMED_UDP: ww_tap::Framer = ww_tap::Framer::U2 {
     prefix: ww_tap::FramerPrefix::Seq,
 };
 
+/// Framer configuration of `ww_link::UartFraming`: `SeqPrefix`, `U2Head`; the CRC-32 is the packet's, not the framer's.
+pub const FRAMED_UART: ww_tap::Framer = FRAMED_USB_SEQ;
+
 /// Framer configuration of stream media (RTT) with `ww_link`'s setup: `U2Head`, no checksum, chunks of a stream.
 pub const STREAM_PLAIN: ww_tap::Framer = ww_tap::Framer::U2 {
     checksum: ww_tap::FramerChecksum::None,

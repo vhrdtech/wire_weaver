@@ -31,6 +31,8 @@ test-all:
     just test-default-client
     # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
     cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
+    # the client's serial line, which no workspace member turns on (TR-7)
+    cargo nextest run -p wire_weaver_client --features uart -E 'test(/^uart::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs

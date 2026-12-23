@@ -6196,6 +6196,7 @@ dependencies = [
  "nusb",
  "probe-rs",
  "semver",
+ "serialport",
  "sha2",
  "strum",
  "thiserror 2.0.20",

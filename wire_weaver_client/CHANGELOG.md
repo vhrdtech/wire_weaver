@@ -128,6 +128,7 @@
 
 ### Features
 
+- `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).
 - `BusDiscovery::set_role` changes at run time whether the host listens, reads infos or allocates (CBUS-22).
 - `device_list::boards` joins the entries of one board on USB and CAN by serial number; new `Transport::Can`.

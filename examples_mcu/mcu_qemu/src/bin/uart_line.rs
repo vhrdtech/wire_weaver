@@ -1,5 +1,5 @@
 //! `ww_framer::uart` against the choices it was picked over (TR-7), on Cortex-M0+ code: COBS or SLIP escaping around a
-//! frame of 64 bytes, and a bitwise or table CRC (`ww_crc/table-16`, `ww_crc/table-256`). Run under `qemu_icount`; the
+//! frame of 64 bytes, and a bitwise or table CRC (`ww_crc/table-256`). Run under `qemu_icount`; the
 //! first `mark_start`/`mark_end` pair is calibration, then one bracket each for
 //! 1. CRC-16/IBM-SDLC of the frame,
 //! 2. CRC-32/ISO-HDLC of the frame,

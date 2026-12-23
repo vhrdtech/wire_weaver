@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A device can be served over a serial line (TR-7). See `ww_framer`, `ww_link` and `ww_device`.
+- A device can be reached over a serial line (TR-7). See `ww_framer`, `ww_device` and `wire_weaver_client`.
 - An older client calls a newer device whose snapshots its host doesn't have (CLT-116). See `wire_weaver_client`.
 
 ## [0.19.0] - 2026-12-23

@@ -452,6 +452,8 @@ pub(crate) mod link_setup_timeout {
 
     pub const USB: Duration = Duration::from_secs(1);
     pub const UDP: Duration = Duration::from_secs(1);
+    /// The device info at 9600 baud takes about a third of it
+    pub const UART: Duration = Duration::from_secs(1);
     /// A request split into many frames at 125 kbit/s
     pub const CAN: Duration = Duration::from_secs(1);
     pub const WEB_SOCKET: Duration = Duration::from_secs(1);

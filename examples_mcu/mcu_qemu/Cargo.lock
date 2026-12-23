@@ -66,6 +66,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "boot_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "boot_loader"
+version = "0.1.0"
+dependencies = [
+ "boot_api",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_crc",
+ "ww_device",
+ "ww_si",
+]
+
+[[package]]
 name = "bounded_api"
 version = "0.1.0"
 dependencies = [
@@ -501,6 +521,8 @@ checksum = "ecbdfe44b1bd960b68170b417450a628c43f7cf56bb3c5317e61cb230ee7f226"
 name = "mcu_qemu"
 version = "0.1.0"
 dependencies = [
+ "boot_api",
+ "boot_loader",
  "bounded_api",
  "chorus_bus_api",
  "chorus_node_api",
@@ -1168,6 +1190,7 @@ dependencies = [
  "shrink_wrap",
  "wire_weaver",
  "ww_chorus",
+ "ww_client_core",
  "ww_client_server",
  "ww_framer",
  "ww_global",

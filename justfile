@@ -558,6 +558,12 @@ chorus-budget *args:
 request-table-budget *args:
     cargo run -q --release -- --request-table {{ args }}
 
+# The blocking client for firmware (CLT-14) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions, stack and
+# memory of a call, under QEMU; `--qemu-host HOST` runs QEMU there
+[working-directory('examples_mcu/fw_budget')]
+client-budget *args:
+    cargo run -q --release -- --client {{ args }}
+
 # Zero-cost check (TEST-34): API bundle digests and firmware section hashes (every examples_mcu board, `fw-z` and
 # `fw-3`) of BASE_DIR, a checkout the caller made, and of this tree, compared; `--boards B1,B2` or `none` builds fewer
 [working-directory('examples_mcu/fw_budget')]

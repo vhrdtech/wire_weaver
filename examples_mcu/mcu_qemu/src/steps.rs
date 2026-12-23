@@ -1,4 +1,4 @@
-//! What brackets a measured step of `qemu-staged` and `qemu-chorus`: the marks `qemu_icount` counts instructions
+//! What brackets a measured step of `qemu-staged`, `qemu-chorus` and `qemu-client`: the marks `qemu_icount` counts instructions
 //! between, and a painted stack that shows how deep the step went.
 
 /// Bytes of stack painted below `main`'s frame before each measured step: more than any step takes.

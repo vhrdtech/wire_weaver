@@ -10,6 +10,7 @@
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
 //! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
 //! cargo run --release -- --request-table [--qemu-host HOST]   # a client's request table (CLT-118)
+//! cargo run --release -- --client [--qemu-host HOST]   # the blocking client for firmware (CLT-14)
 //! cargo run --release -- --guard                     # the no-float guard (TEST-33) alone: fails on a forbidden symbol
 //! cargo run --release -- --flash [--guard-report]    # the flash budget, then the guard (`--guard-report`: never fails)
 //! cargo run --release -- --queue-guard               # the event queue guard (SRV-66): fails on a part an async server doesn't use
@@ -31,6 +32,7 @@
 
 mod attribute;
 mod chorus;
+mod client;
 mod detail;
 mod elf_diff;
 mod flash;
@@ -87,6 +89,8 @@ struct Args {
     chorus: bool,
     /// A client's request table (CLT-118, `table.rs`).
     request_table: bool,
+    /// The blocking client for firmware (CLT-14, `client.rs`).
+    client: bool,
     /// The no-float guard (TEST-33) alone, without the flash budget.
     guard: bool,
     /// `--flash` / `--guard`: the guard only reports, instead of failing the run when a build links what its group
@@ -133,6 +137,7 @@ fn parse_args() -> Res<Args> {
         staged: false,
         chorus: false,
         request_table: false,
+        client: false,
         guard: false,
         guard_report: false,
         queue_guard: false,
@@ -174,6 +179,7 @@ fn parse_args() -> Res<Args> {
             "--staged" => args.staged = true,
             "--chorus" => args.chorus = true,
             "--request-table" => args.request_table = true,
+            "--client" => args.client = true,
             "--guard" => args.guard = true,
             "--guard-report" => args.guard_report = true,
             "--queue-guard" => args.queue_guard = true,
@@ -412,6 +418,15 @@ fn run(args: &Args) -> Res<()> {
     }
     if args.request_table {
         return table::run(
+            &root,
+            &args.filter(),
+            &qemu_dir,
+            args.qemu_host.as_deref(),
+            !args.no_qemu,
+        );
+    }
+    if args.client {
+        return client::run(
             &root,
             &args.filter(),
             &qemu_dir,

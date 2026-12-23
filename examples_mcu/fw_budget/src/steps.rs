@@ -1,4 +1,4 @@
-//! What `--staged` and `--chorus` share: builds for Cortex-M0+, and a bench that prints the instructions and the stack
+//! What `--staged`, `--chorus` and `--client` share: builds for Cortex-M0+, and a bench that prints the instructions and the stack
 //! of each of its steps.
 
 use crate::{Res, cargo, flash_size, parse_icount, qemu_icount};

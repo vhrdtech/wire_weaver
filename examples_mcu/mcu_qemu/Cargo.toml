@@ -47,6 +47,12 @@ chorus-discovery = ["chorus"]
 chorus-bus-time = ["chorus"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
+# what qemu-flash-client has in its image (CLT-14), see there
+client-none = []
+client-uart = []
+client-server = []
+client-calls8 = []
+client-calls16 = []
 
 [dependencies]
 cortex-m = "0.7"
@@ -79,7 +85,10 @@ ww_date_time = { git = "https://github.com/vhrdtech/ww_base", default-features =
 # KeyEvent of the qemu-flash-keyed server's `keys` stream (SRV-62)
 ww_keyed = { git = "https://github.com/vhrdtech/ww_base", default-features = false }
 # qemu-mount-module (SRV-81): a mount slot served by a module in the firmware's process
-ww_device = { path = "../../ww_device" }
+ww_device = { path = "../../ww_device", features = ["client"] }
+# the bootloader and its main board of qemu-client and qemu-flash-client (CLT-14)
+boot_api = { path = "../../examples/boot_api", default-features = false }
+boot_loader = { path = "../../examples/boot_loader" }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
 # the server of qemu-staged and qemu-flash-staged-link (API-66)
 staged_api = { path = "../../tests/staged_api", default-features = false }
@@ -558,6 +567,21 @@ bench = false
 [[bin]]
 name = "qemu-flash-table-plain"
 path = "src/bin/flash_table_plain.rs"
+test = false
+doctest = false
+bench = false
+
+# the blocking client for firmware (CLT-14): `fw_budget --client` (`just client-budget`)
+[[bin]]
+name = "qemu-client"
+path = "src/bin/client.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-client"
+path = "src/bin/flash_client.rs"
 test = false
 doctest = false
 bench = false

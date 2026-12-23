@@ -33,7 +33,6 @@ mod ww_trait;
 ///     * "bus_client" - std client of a `#[chorus_bus]` root (CBUS-4), generating the struct after `for`: one request
 ///       to every node with a role, to a group or to one node, an answer from each (`docs/api/chorus.md`); needs
 ///       `wire_weaver_client`'s `can` feature
-///     * "raw" - no_std client, currently not working (FEATURES CLT-14)
 /// * server = true/false - whether to generate server code or not.
 /// * local_trait = "Name" - emit the API as an async Rust trait `Name` (with `NameDyn` for trait objects) that the
 ///   generated client and plain local types implement (CLT-57, `docs/advanced/in_process.md`). Usually called in the

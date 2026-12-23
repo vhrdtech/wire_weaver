@@ -1246,11 +1246,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **CLT-12 Stream receive timeout** · `v0.5` — A receive timeout on a stream, and a beat timeout between updates.
 - 🔍 **CLT-13 Typed attachments with `TraitMarker`** · `v0.5` — Trait attachments exist (`Attachment`,
   `examples/all_gpio`). Check whether a typed marker is still wanted.
-- 💡 **CLT-14 `no_std` client** (`client = "raw"`) — `ClientModel::Raw` is documented as not working, and its test in
-  `tests/traits` is commented out. Its generated code serializes arguments into a fixed 128-byte scratch and then
-  calls `.to_vec()`, which isn't `no_std`; done means it writes into a caller-provided buffer. The std clients
-  (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size limit. First users: nodes on
-  a CAN bus that call each other (TR-6, TR-28).
+- 💡 **CLT-14 `no_std` client** — A client for firmware, without `std` or an allocator, that writes into buffers the
+  caller gives. The std clients (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size
+  limit. First users: nodes on a CAN bus that call each other (TR-6, TR-28).
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,

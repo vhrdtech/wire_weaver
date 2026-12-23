@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `ClientModel::Raw` and `ClientModel::no_alloc` are removed: the code they made never compiled (CLT-14).
 - `Authorized`'s `observe_<name>` also asks `Access::Read` of the property (SRV-108).
 - Generated replies carry the request's `Route`; a `serve_trait` backend forwards `process_bytes` to `process_request_from` (TR-28).
 - `parse_root_args` replaces `parse_wire_arg`; the walker reads `detail = Type` into `ApiBundle::detail` (API-80).

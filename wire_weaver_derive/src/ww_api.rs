@@ -255,14 +255,13 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
     if !args.ext.client.is_empty() {
         let client = args.ext.client.split(&['+', ' ']).collect::<Vec<_>>();
         let model = match client[0] {
-            "raw" => ClientModel::Raw,
             "std_client" => ClientModel::StdFullClient,
             "trait_client" => ClientModel::StdTraitClient,
             "sub_level" => ClientModel::StdSubLevelClient,
             "bus_client" => ClientModel::StdBusClient,
             _ => {
                 return Err(format!(
-                    "client must be std_client, trait_client, sub_level, bus_client or raw, got: '{}'",
+                    "client must be std_client, trait_client, sub_level or bus_client, got: '{}'",
                     args.ext.client
                 ));
             }

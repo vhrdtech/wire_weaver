@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `ww_codegen!(.., client = "raw")` is removed: the code it made never compiled (CLT-14).
 - A promise client's `new` takes the caller's `CallContext` as its third argument (CLT-102).
 
 ### Changed

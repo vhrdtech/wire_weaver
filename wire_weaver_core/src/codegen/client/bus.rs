@@ -618,7 +618,7 @@ fn method(api_bundle: &CodegenBundle, item: &ApiItemOwned, place: &Place) -> Tok
     else {
         return quote! {};
     };
-    let (args_ser, args_list, _) = ser_args(api_bundle, &ident(&item.ident), args, false);
+    let (args_ser, args_list, _) = ser_args(api_bundle, &ident(&item.ident), args);
     let output = call_output_ty(api_bundle, return_ty.as_ref());
     let mut docs = item.docs.clone();
     if let Some(errors) = errors {

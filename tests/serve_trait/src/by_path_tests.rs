@@ -135,6 +135,7 @@ async fn by_path_answers_what_the_wire_answers() {
         (&["unit", "#1", "level"], Req::Read),
         (&["unit", "#1", "ticks"], Req::Open(args(Level(3)))),
         (&["unit", "#1", "ticks"], Req::Open(args(Level(0)))),
+        (&["unit", "#1", "steps"], Req::Open(args(Level(2)))),
         (&["unit", "#1", "channel"], Req::Read),
         (
             &["unit", "#1", "channel", "#1", "gain"],

@@ -53,6 +53,12 @@ pub trait ScopeApi {
     ww_impl!(channel[]: ChannelApi);
     /// Temperature around the scope
     property!(rw ambient: Point<Celsius, Fixed<Kelvin, One, i16>>);
+    /// `count` shots, then the end; the open answers the first one
+    #[stream(Shot)]
+    fn sweep(count: Fixed<Item, One, u32>) -> Shot;
+    /// `count` shots with their positions, then the end; the open answers the first one
+    #[stream(Shot, counted)]
+    fn replay(count: Fixed<Item, One, u32>) -> Shot;
 }
 
 /// The trigger's settings.

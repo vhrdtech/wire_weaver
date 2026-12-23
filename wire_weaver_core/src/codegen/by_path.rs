@@ -434,7 +434,11 @@ impl Gen<'_> {
                             }
                         }
                     }
-                    _ => {
+                    Some(_) => quote! {{
+                        let (opened, items) = #call;
+                        #variant { opened: bp::encode(&opened)?, items: #items }
+                    }},
+                    None => {
                         let items = encode(call);
                         quote! { #variant { opened: ::std::vec::Vec::new(), items: #items } }
                     }

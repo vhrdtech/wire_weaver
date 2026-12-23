@@ -67,6 +67,16 @@ impl<A, T, E> Opens for Result<Result<(A, ItemStream<T>), E>, Error> {
     }
 }
 
+/// A stream whose open always answers a value beside it: the value comes first, then the items.
+impl<A, T> Opens for Result<(A, ItemStream<T>), Error> {
+    type Item = Result<Streamed<A, T>, Error>;
+    type Stream<F: Future<Output = Self>> = Valued<A, T, F>;
+
+    fn opened<F: Future<Output = Self>>(open: F) -> Valued<A, T, F> {
+        Valued::Opening(Box::pin(open))
+    }
+}
+
 /// An item of a stream whose open answers a value beside the stream.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Streamed<A, T> {
@@ -159,6 +169,52 @@ where
                 next.map(|item| item.map(|item| item.map(Streamed::Item).map_err(CallError::from)))
             }
             Answered::Ended(_) => Poll::Ready(None),
+        }
+    }
+}
+
+/// The stream of an open that always answers a value: [Opens::opened] of `Result<(A, ItemStream<T>), Error>`.
+pub enum Valued<A, T, F> {
+    /// Waiting for the open's answer.
+    Opening(Pin<Box<F>>),
+    /// Giving the opened stream's items.
+    Open(ItemStream<T>),
+    /// The open failed and said so, or the stream ended.
+    Ended(core::marker::PhantomData<fn() -> A>),
+}
+
+impl<A, T, F> Stream for Valued<A, T, F>
+where
+    F: Future<Output = Result<(A, ItemStream<T>), Error>>,
+{
+    type Item = Result<Streamed<A, T>, Error>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        match this {
+            Valued::Opening(open) => {
+                let Poll::Ready(answer) = open.as_mut().poll(cx) else {
+                    return Poll::Pending;
+                };
+                Poll::Ready(Some(match answer {
+                    Ok((value, stream)) => {
+                        *this = Valued::Open(stream);
+                        Ok(Streamed::Opened(value))
+                    }
+                    Err(e) => {
+                        *this = Valued::Ended(core::marker::PhantomData);
+                        Err(e)
+                    }
+                }))
+            }
+            Valued::Open(stream) => {
+                let next = stream.as_mut().poll_next(cx);
+                if let Poll::Ready(None) = next {
+                    *this = Valued::Ended(core::marker::PhantomData);
+                }
+                next.map(|item| item.map(|item| item.map(Streamed::Item)))
+            }
+            Valued::Ended(_) => Poll::Ready(None),
         }
     }
 }

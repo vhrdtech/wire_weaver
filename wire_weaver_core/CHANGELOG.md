@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- A local trait has a function for a stream whose open returns a plain value: implement it, and drop its hand-written handlers (CLT-57).
 - `GenClientConfig` and `GenClientConfigRaw` have a `slot_len`; the raw one's `client_struct_path` is an `Option` (CLT-117).
 - `ClientModel::Raw` and `ClientModel::no_alloc` are removed: the code they made never compiled (CLT-14).
 - `Authorized`'s `observe_<name>` also asks `Access::Read` of the property (SRV-108).

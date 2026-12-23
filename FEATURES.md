@@ -1119,20 +1119,26 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   local implementation (no server, no serialization) or a remote device. Every function takes the caller's
   `cx: &CallContext` first (SRV-48 call-context), so a server forwards who asked with `cx.call()`. The API crate's
   `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes,
-  observing, plain streams (`ItemStream<T>`) and sinks (`ItemSource<T>`, CLT-76) are done at every nested level and
-  in resource and keyed arrays (CLT-58). See
-  `examples/door_lock`, `tests/methods` `local_trait_on_the_client`, `tests/local_socket` (every kind of item from
-  another process),
-  [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
+  observing, plain streams (`ItemStream<T>`, with the open's value beside it) and sinks (`ItemSource<T>`, CLT-76) are
+  done at every nested level and in resource and keyed arrays (CLT-58). See `examples/door_lock`, `tests/methods`
+  `local_trait_on_the_client`, `tests/local_socket` (every kind of item from another process), [The same API in
+  process](docs/advanced/in_process.md). Missing, with a possible mapping:
     - Counted, reliable and batched streams are in the trait (CLT-77), and `serve_trait` serves them (CLT-89).
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
       implementation. no_std and no_alloc servers keep their handlers, because the trait's owned types and boxed
       futures don't fit firmware.
+    - Observing: one element of an array (CLT-119), and the rate, budget and `Samples` mode (CLT-120).
     - Naming: the doc-only trait rustdoc shows has the `#[ww_trait]` name. With `std`, the doc trait could become
       this trait, so `impl DoorLockApi for LocalDoorLock` reads as the API itself.
 
     Follow-ups: SRV-48 (errors and the caller's context), SRV-49 (the forwarding server), CLT-58 (levels, arrays,
     observing), SRV-46 (peer identity).
+- 📋 **CLT-119 Local trait: observe one element of an array** — An array of `+observe` properties has no
+  `observe_<name>` in the local trait, because the client observes all elements in one table. The trait gets
+  `observe_<name>(cx, index)`, a stream of that element's changes, and `serve_trait` watches it per element.
+- 📋 **CLT-120 Local trait: options of observing** — `observe_<name>` gives each change only. A caller also names a rate,
+  a budget, or the `Samples` mode with its times, as `client.<name>().observe()` takes them, and `serve_trait` serves
+  them.
 - ✅ **CLT-87 Local trait for mount slots** — A slot is `<slot>(cx)` in its parent's local trait, a
   `wire_weaver::slot::SlotView`: presence, its changes, the mounted API's model, and requests by path with bytes
   (`by_path::ByPath`). `mounts!` arrays get `<array>_valid_indices`, the keyed functions and `<array>_by`. Backends:

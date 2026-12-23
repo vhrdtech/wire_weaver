@@ -199,6 +199,20 @@ fn nested_levels_are_sub_clients_and_calls_carry_the_client_context() {
         ),
         "a refused open is the one item"
     );
+    let mut steps = promises.unit(1).steps(Level(2));
+    let mut missing = promises.unit(9).steps(Level(2));
+    manual.settle();
+    let steps: Vec<_> = steps.take(8).into_iter().map(Result::ok).collect();
+    assert_eq!(
+        steps,
+        [
+            Some(Streamed::Opened(Level(1))),
+            Some(Streamed::Item(Level(1))),
+            Some(Streamed::Item(Level(2)))
+        ],
+        "an open without an error of its own"
+    );
+    assert!(matches!(missing.take(8).as_slice(), [Err(_)]));
 
     let mut both = promises.run(
         im_promise::Spec::read("plant.both"),

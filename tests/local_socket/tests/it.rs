@@ -148,6 +148,17 @@ async fn exercise(scope: &impl Scope) {
     assert_eq!(items, shots(0..4));
     let refused = scope.burst(cx, Fixed::new(0)).await.expect("answers");
     assert_eq!(refused.err(), Some(ScopeError::Nothing));
+    // opens that answer a plain value
+    let (first, items) = scope.sweep(cx, Fixed::new(2)).await.expect("opens");
+    assert_eq!(first, Shot(0));
+    let items: Vec<_> = items.map(|i| i.expect("an item")).collect().await;
+    assert_eq!(items, shots(0..2));
+    let (first, mut replay) = scope.replay(cx, Fixed::new(3)).await.expect("opens");
+    assert_eq!(first, Shot(0));
+    let (cursor, items) = values(&mut replay, 0, 3).await;
+    assert_eq!(items, shots(0..3));
+    let mut replay = scope.replay_resume(cx, cursor).await.expect("resumes");
+    assert_eq!(values(&mut replay, 1, 2).await.1, shots(1..3));
     // counted, reliable and batched streams
     let mut history = scope.history(cx).await.expect("opens");
     let (cursor, items) = values(&mut history, 0, 3).await;

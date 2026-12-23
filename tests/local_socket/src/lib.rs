@@ -283,6 +283,33 @@ impl Scope for Bench {
         Ok(Ok((Shot(count), item_stream(shots))))
     }
 
+    async fn sweep(
+        &self,
+        _cx: &CallContext,
+        count: Count,
+    ) -> Result<(Shot, ItemStream<Shot>), Error> {
+        let shots = stream::iter((0..count.get()).map(|n| Ok(Shot(n))));
+        Ok((Shot(0), item_stream(shots)))
+    }
+
+    async fn replay(
+        &self,
+        _cx: &CallContext,
+        count: Count,
+    ) -> Result<(Shot, ItemStream<Positioned<Shot>>), Error> {
+        let shots = positioned(Session::new(SESSION, 0), count.get(), |n| (None, Shot(n)));
+        Ok((Shot(0), item_stream(shots)))
+    }
+
+    async fn replay_resume(
+        &self,
+        _cx: &CallContext,
+        cursor: Cursor,
+    ) -> Result<ItemStream<Positioned<Shot>>, Error> {
+        let shots = positioned(resumed(cursor)?, SHOTS, |n| (None, Shot(n)));
+        Ok(item_stream(shots))
+    }
+
     async fn history(&self, _cx: &CallContext) -> Result<ItemStream<Positioned<Shot>>, Error> {
         let shots = positioned(Session::new(SESSION, 0), SHOTS, |n| (None, Shot(n)));
         Ok(item_stream(shots.chain(stream::pending())))

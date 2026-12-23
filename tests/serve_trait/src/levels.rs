@@ -344,6 +344,16 @@ impl Unit for LocalUnit {
         let items = stream::iter((from..from + count.0).map(|n| Ok(Level(n))));
         Ok(Ok((count, item_stream(items))))
     }
+
+    async fn steps(
+        &self,
+        _cx: &CallContext,
+        count: Level,
+    ) -> Result<(Level, ItemStream<Level>), Error> {
+        let from = self.id;
+        let items = stream::iter((from..from + count.0).map(|n| Ok(Level(n))));
+        Ok((Level(from), item_stream(items)))
+    }
 }
 
 impl Channel for LocalChannel {

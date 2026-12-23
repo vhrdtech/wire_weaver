@@ -7,9 +7,11 @@
 
 #[cfg(target_arch = "wasm32")]
 mod web;
+#[cfg(all(target_arch = "wasm32", feature = "clock_sync"))]
+pub(crate) use web::JoinHandle;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use web::{
-    Instant, JoinHandle, SystemTime, UNIX_EPOCH, entropy, sleep, sleep_until, spawn, timeout,
+    Instant, SystemTime, UNIX_EPOCH, entropy, sleep, sleep_until, spawn, timeout,
 };
 
 // public through `observe::Instant`: on a PC it is std's own
@@ -20,10 +22,11 @@ pub use web_time::Instant as StdInstant;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(all(not(target_arch = "wasm32"), feature = "clock_sync"))]
+pub(crate) use tokio::task::JoinHandle;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use tokio::{
     spawn,
-    task::JoinHandle,
     time::{Instant, sleep, sleep_until, timeout},
 };
 

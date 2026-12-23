@@ -7,12 +7,14 @@
 //! - [transport] — async [MessageTx] / [MessageRx]
 //!   traits, with [FramedTx] / [FramedRx] implementing them
 //!   over packets for frame based media (USB, CAN, ...) and [StreamTx] /
-//!   [StreamRx] over bytes for stream media (RTT, UART, ...).
+//!   [StreamRx] over bytes for reliable stream media (RTT, ...).
 //! - `rtt` (feature `rtt`) — RTT up / down channels from `rtt-target` as a stream medium.
 //! - `ws` (feature `ws`) — WebSocket as a medium over any TCP-like socket, `embassy-net` sockets with the
 //!   `embassy-net` feature.
 //! - `udp` (feature `udp`) — UDP as a medium over any datagram socket, one frame per datagram, several hosts on one
 //!   port; `embassy-net` sockets with the `embassy-net` feature, the standard library's with `std`.
+//! - [uart] — a serial line as a medium over a UART driver: packets with a CRC-32 that find their place again after
+//!   noise.
 //! - [can] — the bus link on CAN as a medium over a CAN driver, hosts told apart by their node ids.
 //! - [chorus] — the bus API beside the sessions, or alone (feature `chorus`): a `ww_chorus::Node` in the server.
 //! - `waiting` (feature `waiting`) — a queue the server serves requests from by priority.
@@ -42,6 +44,7 @@ pub mod server;
 mod time;
 pub mod timed;
 pub mod transport;
+pub mod uart;
 #[cfg(feature = "udp")]
 pub mod udp;
 #[cfg(feature = "waiting")]

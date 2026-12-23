@@ -13,6 +13,7 @@
 
 ### Features
 
+- `uart`: `Encoder` and `Decoder` carry frames over a serial line, COBS and CRC-32, in step again after noise (TR-7).
 - `can::CanFdHead`: in-band heads on CAN FD, several messages per frame, zero padding to the DLC length (TR-34).
 - `Head::FRAME_LENS`: `Tx` pads frames to a medium's lengths with zero bytes; `pieces` ends at the padding (TR-34).
 

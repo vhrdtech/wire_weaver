@@ -18,14 +18,14 @@ web = ["std", "dep:web-time"]
 # defmt formatting for what the halves of a link report
 defmt = ["dep:defmt", "ww_link/defmt"]
 
+# a browser page's clock: `std::time::Instant` panics there (CLT-56)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = { workspace = true, optional = true }
+
 [dependencies]
 defmt = { workspace = true, optional = true }
 ww_client_server = { workspace = true, default-features = false }
 ww_link.workspace = true
-
-# a browser page's clock: `std::time::Instant` panics there (CLT-56)
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-web-time = { workspace = true, optional = true }
 
 [dev-dependencies]
 ww_link = { workspace = true, features = ["std"] }

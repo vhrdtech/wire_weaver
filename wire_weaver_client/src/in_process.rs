@@ -1125,6 +1125,7 @@ mod tests {
         let (mut tx, mut rx) = device("raw/device", 64);
         let mut host = RawHost::connect("raw/device").expect("a registered device");
         host.send(7, vec![1, 2]).expect("the device listens");
+        rx.wait_connected().await;
         rx.wait_message().await.expect("a message");
         assert_eq!(rx.message(), Some(((), 7, &[1, 2][..])));
         tx.write_message(9, ww_device::Priority::NORMAL, &[3])

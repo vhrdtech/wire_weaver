@@ -94,7 +94,8 @@ calling `to_ww_bytes()`.
 For a given path and argument type, `max_len::call_request` and `value_event` compute the largest a [[request]] or
 [[event]] can get, or `None` when something in them has no bound. They back the generated
 `<METHOD>_REQUEST_MAX_LEN` and `<METHOD>_RESPONSE_MAX_LEN` constants, which a firmware uses to size its buffers
-ahead of time.
+ahead of time. A generated client counts every request with the same functions, see
+[Requests without a client](../advanced/bounded_values.md#requests-without-a-client).
 
 ## Why the layout is so small
 

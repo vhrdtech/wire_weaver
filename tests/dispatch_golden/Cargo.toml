@@ -21,7 +21,26 @@ wire_weaver = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
+args_evolution_api = { workspace = true, features = ["std"] }
 book_outputs.workspace = true
+bounded_api = { workspace = true, features = ["std"] }
+consts_api = { workspace = true, features = ["std"] }
+credit_sink_api = { workspace = true, features = ["std"] }
+generics_api = { workspace = true, features = ["std"] }
+global_boot_api = { workspace = true, features = ["std"] }
+keyed_api = { workspace = true, features = ["std"] }
+methods_api = { workspace = true, features = ["std"] }
+observe_api = { workspace = true, features = ["std"] }
+properties_api = { workspace = true, features = ["std"] }
+recursive_api = { workspace = true, features = ["std"] }
+series_api = { workspace = true, features = ["std"] }
+shared_sub_level_api = { workspace = true, features = ["std"] }
+staged_api = { workspace = true, features = ["std"] }
+streams_api = { workspace = true, features = ["std"] }
+streams_reliable_api = { workspace = true, features = ["std"] }
+traits_api = { workspace = true, features = ["std"] }
+wire_weaver_client.workspace = true
+ww_si = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

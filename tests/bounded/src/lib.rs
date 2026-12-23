@@ -11,6 +11,10 @@ mod tests {
     use wire_weaver_client::ww_numeric::NumericValue;
     use wire_weaver_client::ww_self::{ApiBundleOwned, ApiItemKindOwned, TypeOwned, ValueOwned};
     use wire_weaver_client::{ClientConfig, DynClient, DynResource, DynResourceKind};
+    use ww_client_server::builder::{PlainKind, write_request};
+    use ww_client_server::request::{RequestForm, RequestInfo};
+    use ww_client_server::util::{Reply, read_reply};
+    use ww_client_server::{Priority, ResourceIndex};
 
     #[derive(Default)]
     struct SharedTestData {
@@ -190,6 +194,13 @@ mod tests {
             );
         }
     }
+
+    // --8<-- [start:requests]
+    /// The requests of the API alone (CLT-117). `unbounded` has no longest request, so the author gives the slot.
+    mod requests {
+        wire_weaver::ww_codegen!(bounded_api::Bounded, client = "requests", slot_len = 40);
+    }
+    // --8<-- [end:requests]
 
     use server::api_impl;
     use std_client::StdClient;
@@ -467,5 +478,103 @@ mod tests {
         assert!(api_impl::PIECE_REQUEST_MAX_LEN.is_some());
         assert_eq!(api_impl::UNBOUNDED_REQUEST_MAX_LEN, None);
         assert!(api_impl::UNBOUNDED_RESPONSE_MAX_LEN.is_some());
+    }
+
+    /// Sends the request `R` with `args` as a firmware does, in buffers as long as its description says, and hands
+    /// out the lengths of the request and the answer.
+    fn send_longest<R: RequestInfo>(
+        server: &mut server::Server,
+        path: &[ResourceIndex],
+        args: &R::Args<'_>,
+        check: impl FnOnce(R::Output<'_>),
+    ) -> (usize, usize) {
+        let mut args_buf = [0; 64];
+        let args = args.to_ww_bytes(&mut args_buf).unwrap();
+        let kind = match R::FORM {
+            RequestForm::Call => PlainKind::Call(args),
+            RequestForm::Write => PlainKind::Write(args),
+            _ => PlainKind::Read,
+        };
+        let mut buf = vec![0; R::REQUEST_MAX_LEN.expect("bounded request")];
+        let request = write_request(&mut buf, u32::MAX, Priority::NORMAL, path, kind).unwrap();
+
+        let mut scratch = [0; 256];
+        let mut queue_buf = [0; 256];
+        let buffer = wire_weaver::EventBuffer::<wire_weaver::NoopRawMutex>::new(&mut queue_buf);
+        let mut out = buffer.queue();
+        let answer = server
+            .process_request_bytes(request, &mut scratch, &mut out, ())
+            .unwrap();
+        let answer_max = R::ANSWER_MAX_LEN.expect("bounded answer");
+        assert!(
+            answer.len() <= answer_max,
+            "{}: {} bytes, at most {answer_max}",
+            R::RESOURCE,
+            answer.len()
+        );
+        let (seq, reply) = read_reply(answer).unwrap();
+        assert_eq!(seq, u32::MAX, "{}", R::RESOURCE);
+        let Reply::Ran(value) = reply else {
+            panic!("{}: {reply:?}", R::RESOURCE);
+        };
+        check(R::Output::from_ww_bytes(value).unwrap());
+        (request.len(), answer.len())
+    }
+
+    /// The longest request of each bounded item, made without a client and run by the real server.
+    #[test]
+    fn described_requests_run_and_fit_their_lengths() {
+        use requests::bounded_api_bounded::request;
+        let (mut server, data) = new_server();
+        let mut longest = 0;
+        let mut sent = |(request, answer): (usize, usize)| {
+            longest = longest.max(request).max(answer);
+        };
+
+        let args = request::write::WriteArgs {
+            offset: u32::MAX,
+            last: true,
+            data: MaxLen::new(RefVec::new_bytes(&[0xAA; 8])).unwrap(),
+        };
+        sent(send_longest::<request::write::Call>(
+            &mut server,
+            &request::write::path(),
+            &args,
+            |stored| assert_eq!(stored, 8),
+        ));
+        assert_eq!(data.lock().unwrap().pieces, [[0xAA; 8]]);
+
+        let args = request::name::NameArgs { len: 4 };
+        sent(send_longest::<request::name::Call>(
+            &mut server,
+            &request::name::path(),
+            &args,
+            |name| assert_eq!(*name, "abcd"),
+        ));
+
+        let label = MaxLen::new("abcdef").unwrap();
+        let path = request::label::path();
+        sent(send_longest::<request::label::Write>(
+            &mut server,
+            &path,
+            &label,
+            |()| {},
+        ));
+        sent(send_longest::<request::label::Read>(
+            &mut server,
+            &path,
+            &(),
+            |label| assert_eq!(*label, "abcdef"),
+        ));
+
+        assert!(longest <= requests::SLOT_LEN, "{longest} bytes");
+        assert_eq!(requests::SLOT_LEN, 40, "the author's number");
+        assert_eq!(request::unbounded::Call::REQUEST_MAX_LEN, None);
+        assert_eq!(requests::MAX_LEN, None, "`unbounded` has no bound");
+        assert_eq!(
+            request::write::Call::REQUEST_MAX_LEN,
+            api_impl::WRITE_REQUEST_MAX_LEN,
+            "the server counts the same request"
+        );
     }
 }

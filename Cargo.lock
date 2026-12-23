@@ -989,6 +989,7 @@ dependencies = [
  "wire_weaver_client",
  "wire_weaver_core",
  "ww_client_server",
+ "ww_si",
 ]
 
 [[package]]
@@ -1487,8 +1488,11 @@ checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
+ "bounded_api",
  "trybuild",
+ "wire_weaver",
  "ww_api",
+ "ww_client_server",
  "ww_settings",
 ]
 
@@ -1547,16 +1551,35 @@ dependencies = [
 name = "dispatch_golden"
 version = "0.1.0"
 dependencies = [
+ "args_evolution_api",
  "book_outputs",
+ "bounded_api",
+ "consts_api",
+ "credit_sink_api",
  "dispatch_golden_api",
+ "generics_api",
+ "global_boot_api",
  "global_fixture_api",
  "hex",
+ "keyed_api",
+ "methods_api",
+ "observe_api",
+ "properties_api",
+ "recursive_api",
  "serde",
  "serde_json",
+ "series_api",
+ "shared_sub_level_api",
+ "staged_api",
+ "streams_api",
+ "streams_reliable_api",
  "tests_common",
  "tokio",
+ "traits_api",
  "wire_weaver",
+ "wire_weaver_client",
  "ww_client_server",
+ "ww_si",
 ]
 
 [[package]]

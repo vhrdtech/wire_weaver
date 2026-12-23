@@ -11,7 +11,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- `ww bus watch`, `ww list --can` and the hub no longer miss a node that joins right after the start. See `wire_weaver_client`.
+- **Breaking:** the `client = "raw"` mode, which never worked, is removed (CLT-14). See `wire_weaver_derive`.
+- **Breaking:** a std client needs `borrowed` on types without a lifetime (CLT-117). See `wire_weaver_derive`.
+- `client = "requests"` describes an API's requests for firmware, with their longest message (CLT-117). See `wire_weaver_derive`.
+- `ww bus watch` and the hub show a node that joins right after the start (CBUS-10). See `wire_weaver_client`.
 
 ## [0.19.1] - 2026-12-23
 

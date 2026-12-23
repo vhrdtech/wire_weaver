@@ -38,7 +38,14 @@ pub(crate) fn bus_client(
             root.trait_name
         );
     };
-    let Some(client) = config.client_struct_path.get_ident() else {
+    if config.slot_len.is_some() {
+        bail!("slot_len: a request goes to many nodes, the length of its answers is the nodes'");
+    }
+    let Some(client) = config
+        .client_struct_path
+        .as_ref()
+        .and_then(|path| path.get_ident())
+    else {
         bail!(
             "it generates the client struct itself: name it with a plain identifier, `for RobotBus`"
         );
@@ -618,7 +625,7 @@ fn method(api_bundle: &CodegenBundle, item: &ApiItemOwned, place: &Place) -> Tok
     else {
         return quote! {};
     };
-    let (args_ser, args_list, _) = ser_args(api_bundle, &ident(&item.ident), args, false);
+    let (args_ser, args_list, _) = ser_args(api_bundle, &ident(&item.ident), args);
     let output = call_output_ty(api_bundle, return_ty.as_ref());
     let mut docs = item.docs.clone();
     if let Some(errors) = errors {
@@ -739,7 +746,8 @@ mod tests {
     fn generate(api: &ApiBundleOwned, client: &str) -> String {
         let config = GenClientConfigRaw {
             model: ClientModel::StdBusClient,
-            client_struct_path: crate::codegen::util::str_to_path(client),
+            client_struct_path: Some(crate::codegen::util::str_to_path(client)),
+            slot_len: None,
             crate_paths: CratePaths::default(),
             shared_sub_levels: vec![],
         };
@@ -765,6 +773,34 @@ mod tests {
             assert!(code.contains("compile_error"), "{client}: {code}");
             assert!(code.contains(why), "{why}: {code}");
         }
+    }
+
+    #[test]
+    fn a_client_without_a_known_length_refuses_a_slot() {
+        let refused = |api_crate: &str, root: &str, model, why: &str| {
+            let config = GenClientConfigRaw {
+                model,
+                client_struct_path: Some(crate::codegen::util::str_to_path("Client")),
+                slot_len: Some(crate::codegen::api_client::SlotLen::Auto),
+                crate_paths: CratePaths::default(),
+                shared_sub_levels: vec![],
+            };
+            let code = gen_client(&load(api_crate, root), config).to_string();
+            assert!(code.contains("compile_error"), "{api_crate}: {code}");
+            assert!(code.contains(why), "{api_crate}: {code}");
+        };
+        refused(
+            "chorus_bus_api",
+            "Robot",
+            ClientModel::StdBusClient,
+            "a request goes to many nodes",
+        );
+        refused(
+            "properties_api",
+            "Properties",
+            ClientModel::StdSubLevelClient,
+            "known only at run time",
+        );
     }
 
     #[test]

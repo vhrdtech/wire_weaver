@@ -328,8 +328,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   case. Done: `MAX_SIZE` of types (SW-19), and per-method `<METHOD>_REQUEST_MAX_LEN` / `<METHOD>_RESPONSE_MAX_LEN`
   consts in `no_alloc` servers, checked at compile time in `tests/bounded` and `examples_mcu/mcu_qemu`. Missing: the
   consts for properties, streams and sinks; the largest of them for a whole API, to size `ww_device` buffers such as
-  `UdpBuffers<MAX_MESSAGE_LEN>`; exact sizes of nested trait paths instead of the full path's worst case; the same
-  consts on the client.
+  `UdpBuffers<MAX_MESSAGE_LEN>`; exact sizes of nested trait paths instead of the full path's worst case. A client has
+  them for every request and the whole API (CLT-117).
 - 📋 **API-19 Change dispatcher match order** to process common requests faster · `v0.5.x`.
 - 🚧 **API-20 Trait paths on the server side** · `v0.5` — Servers serve `PathKind::GlobalFull` requests (crate, version
   and trait name) and `PathKind::GlobalCompact` ones (the trait's `ww_global` id) wherever the trait sits, and answer
@@ -1246,11 +1246,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **CLT-12 Stream receive timeout** · `v0.5` — A receive timeout on a stream, and a beat timeout between updates.
 - 🔍 **CLT-13 Typed attachments with `TraitMarker`** · `v0.5` — Trait attachments exist (`Attachment`,
   `examples/all_gpio`). Check whether a typed marker is still wanted.
-- 💡 **CLT-14 `no_std` client** (`client = "raw"`) — `ClientModel::Raw` is documented as not working, and its test in
-  `tests/traits` is commented out. Its generated code serializes arguments into a fixed 128-byte scratch and then
-  calls `.to_vec()`, which isn't `no_std`; done means it writes into a caller-provided buffer. The std clients
-  (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size limit. First users: nodes on
-  a CAN bus that call each other (TR-6, TR-28).
+- 💡 **CLT-14 `no_std` client** — A client for firmware, without `std` or an allocator, that writes into buffers the
+  caller gives. The std clients (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size
+  limit. First users: nodes on a CAN bus that call each other (TR-6, TR-28). Done: the description of the requests it
+  is built on (CLT-117).
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,
@@ -1414,6 +1413,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
     - no wire version on a side: protocol compatible crate versions decide.
   A type the device left out is compared through the client's own definition, so changed type arguments are still seen.
   Pointers: `wire_weaver_client` (`compat::unknown`), docs/evolution/versions.md.
+- ✅ **CLT-117 One description of a client's requests** · `v0.5.x` — every generated client takes the path, the types and
+  the longest request and answer of each request from one generated description
+  (`ww_client_server::request::RequestInfo`), which needs neither `std` nor an allocator. `client = "requests"`
+  generates it alone, for firmware. `MAX_LEN` is the longest message of an API, `SLOT_LEN` (`slot_len = "auto"` or a
+  number) leaves out the text of a common error. Pointers: `wire_weaver_core` (`codegen/client/request.rs`),
+  `tests/bounded`, `tests/common_error`, `tests/dispatch_golden` (`client_*`), `examples_mcu/mcu_qemu`
+  `qemu-requests`. [Docs](docs/advanced/bounded_values.md#requests-without-a-client).
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

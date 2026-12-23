@@ -21,6 +21,8 @@ pub(crate) enum Doc {
     Bool(bool),
     Int(i128),
     Float(f64),
+    /// A number no `f64` holds, by its text (`1e400`): only read, and refused by every type.
+    Beyond(String),
     String(String),
     List(Vec<Doc>),
     /// Members in their order.
@@ -100,7 +102,7 @@ impl Form {
         match doc {
             Doc::Null => "null",
             Doc::Bool(_) => "a boolean",
-            Doc::Int(_) | Doc::Float(_) => "a number",
+            Doc::Int(_) | Doc::Float(_) | Doc::Beyond(_) => "a number",
             Doc::String(_) => "a string",
             Doc::List(_) => "a list",
             Doc::Map(_) => self.map_word(),
@@ -230,6 +232,11 @@ pub(crate) fn u8s(items: &[ValueOwned]) -> Option<Vec<u8>> {
         .collect()
 }
 
+/// `x`, or the number `text` that has none: with serde_json's `arbitrary_precision` a number may lie beyond any `f64`.
+fn float_or_beyond(x: Option<f64>, text: impl std::fmt::Display) -> Doc {
+    x.map_or_else(|| Doc::Beyond(text.to_string()), Doc::Float)
+}
+
 /// A JSON value as a document.
 pub(crate) fn from_json(j: &J) -> Doc {
     match j {
@@ -238,7 +245,7 @@ pub(crate) fn from_json(j: &J) -> Doc {
         J::Number(n) => match (n.as_i64(), n.as_u64()) {
             (Some(i), _) => Doc::Int(i128::from(i)),
             (_, Some(u)) => Doc::Int(i128::from(u)),
-            _ => Doc::Float(n.as_f64().unwrap_or(f64::NAN)),
+            _ => float_or_beyond(n.as_f64(), n),
         },
         J::String(s) => Doc::String(s.clone()),
         J::Array(a) => Doc::List(a.iter().map(from_json).collect()),
@@ -258,7 +265,7 @@ pub(crate) fn to_json(doc: Doc) -> J {
         Doc::Float(x) => {
             Number::from_f64(x).map_or_else(|| J::String(non_finite_text(x).into()), J::Number)
         }
-        Doc::String(s) => J::String(s),
+        Doc::Beyond(s) | Doc::String(s) => J::String(s),
         Doc::List(items) => J::Array(items.into_iter().map(to_json).collect()),
         Doc::Map(members) => {
             let mut object = Map::new();
@@ -350,6 +357,8 @@ mod tests {
         assert_eq!(to_json(Doc::Float(0.1)), json!(0.1));
         assert_eq!(to_json(Doc::Float(f64::NAN)), json!("NaN"));
         assert_eq!(to_json(Doc::Float(f64::NEG_INFINITY)), json!("-inf"));
+        assert_eq!(float_or_beyond(Some(0.5), "0.5"), Doc::Float(0.5));
+        assert_eq!(float_or_beyond(None, "1e400"), Doc::Beyond("1e400".into()));
         assert_eq!(float_text(-2.5e300), "-2.5e300");
         assert_eq!(float_text(0.1), "0.1");
         assert_eq!(numeric_doc(&N::F32(0.1)), Some(Doc::Float(0.1)));

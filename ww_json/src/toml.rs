@@ -412,7 +412,7 @@ fn to_value(doc: Doc, path: &mut JsonPath) -> Result<T> {
             Err(_) => T::from(i.to_string()),
         },
         Doc::Float(x) => T::from(x),
-        Doc::String(s) => T::from(s),
+        Doc::Beyond(s) | Doc::String(s) => T::from(s),
         Doc::List(items) => {
             let mut array = Array::new();
             for (idx, doc) in items.into_iter().enumerate() {

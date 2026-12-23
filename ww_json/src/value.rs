@@ -27,7 +27,7 @@
 //! fit are errors naming the [JsonPath] of the failing value.
 
 use crate::doc::{
-    self, Doc, Form, Marker, hex, int_of, is_unit, numeric_doc, stored_text, u8s, unhex,
+    self, Doc, Form, Marker, float_text, hex, int_of, is_unit, numeric_doc, stored_text, u8s, unhex,
 };
 use crate::error::{ErrorKind, JsonError, JsonPath, Step};
 use serde_json::Value as J;
@@ -1151,15 +1151,27 @@ impl De<'_> {
             let v = match j {
                 Doc::Int(i) => Some(*i as f64),
                 Doc::Float(x) => Some(*x),
-                Doc::String(s) => s.trim().parse::<f64>().ok(),
+                Doc::Beyond(s) => return Err(self.range(s, base)),
+                Doc::String(s) => {
+                    let v = s.trim().parse::<f64>().ok();
+                    // `inf` is written so; digits that end there are a number too large
+                    if v.is_some_and(f64::is_infinite) && s.contains(|c: char| c.is_ascii_digit()) {
+                        return Err(self.range(s.trim(), base));
+                    }
+                    v
+                }
                 _ => None,
             }
             .ok_or_else(|| self.wrong(j, &format!("a number of {}", base_name(base))))?;
-            return Ok(if matches!(base, B::F32) {
-                N::F32(v as f32)
+            if matches!(base, B::F64) {
+                return Ok(N::F64(v));
+            }
+            let narrow = v as f32;
+            return if narrow.is_infinite() && v.is_finite() {
+                Err(self.range(float_text(v), base))
             } else {
-                N::F64(v)
-            });
+                Ok(N::F32(narrow))
+            };
         }
         if matches!(base, B::U128) {
             let v = match j {
@@ -1244,6 +1256,9 @@ impl De<'_> {
                 ),
             )
         };
+        if let Doc::Beyond(number) = j {
+            return Err(quantity(format!("`{number}` is a number too large")));
+        }
         let (Doc::Int(_) | Doc::Float(_) | Doc::String(_)) = j else {
             return Err(expected());
         };

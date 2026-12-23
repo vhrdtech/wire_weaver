@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A number too large for its `f32` or `f64` is refused as out of range, not read as infinity or NaN (INT-14).
 - A quantity's whole number is written in the narrowest type that holds it, not `i32` (INT-30).
 
 ### Features

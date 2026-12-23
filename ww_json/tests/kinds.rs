@@ -68,6 +68,19 @@ fn scalars() {
     // NaN and infinity have no JSON number
     assert_eq!(round_trip("f32", json!("NaN")), json!("NaN"));
     assert_eq!(round_trip("f64", json!("-inf")), json!("-inf"));
+    // a number too large for its float is refused, not made infinite
+    for (name, input) in [
+        ("f64", json!("1e400")),
+        ("f64", json!("-1e400")),
+        ("f32", json!(1e300)),
+        ("f32", json!("1e39")),
+    ] {
+        let e = error(name, input);
+        assert!(
+            matches!(e.kind, ErrorKind::OutOfRange { .. }),
+            "{name}: {e}"
+        );
+    }
     assert_eq!(round_trip("nibble", json!(15)), json!(15));
     assert_eq!(round_trip("u4", json!(9)), json!(9));
     assert_eq!(round_trip("i5", json!(-16)), json!(-16));

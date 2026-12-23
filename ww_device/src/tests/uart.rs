@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use ww_framer::uart::{Decoder, Encoder, decoder_len_min};
+use ww_link::Framing;
 
 use super::async_server::{Echo, FixedClock};
 use super::*;
@@ -123,6 +124,11 @@ impl<'b> Host<'b> {
             line = &line[len..];
             self.decoder.commit(len);
             while let Some(frame) = self.decoder.next_packet() {
+                if let Some(hello) = UartFraming::find_hello(frame) {
+                    self.rx.reset();
+                    messages.push((Kind::Hello, hello.to_bytes().to_vec()));
+                    continue;
+                }
                 self.rx.stage(frame).expect("a frame fits");
                 loop {
                     self.rx.reassemble();
@@ -138,7 +144,13 @@ impl<'b> Host<'b> {
     }
 
     fn setup(&mut self) -> Vec<u8> {
-        let mut line = self.line_of(&get_device_info());
+        // the hello goes outside the framer
+        let Message::Hello(hello) = get_device_info() else {
+            unreachable!("link setup starts with a hello")
+        };
+        let mut buf = [0; ww_link::hello::HELLO_FRAME_MAX];
+        let len = UartFraming::hello_frame(&hello, &mut buf).expect("a serial line has one");
+        let mut line = packet(&buf[..len]);
         line.extend(self.line_of(&link_setup(FullVersion::new(
             "test_api",
             Version::new(0, 3, 0),
@@ -208,6 +220,36 @@ fn async_server_answers_over_the_line_and_loses_only_the_damaged_request() {
     damaged.extend(host.line_of(&data(&third)));
     let answered = serve(&damaged);
     assert_eq!(replies(host.messages(&answered)), [third]);
+}
+
+/// A host that starts again counts its frames from 0, which the device takes for late ones of the last session unless
+/// the hello, outside the framer, starts a new one.
+#[test]
+fn a_host_that_starts_again_is_answered_at_once() {
+    let (to_device, to_host) = (Line::default(), Line::default());
+    let mut buffers = UartBuffers::<MAX_MESSAGE_LEN, 40>::new();
+    let mut server = uart_server(
+        config(),
+        to_host.clone(),
+        to_device.clone(),
+        FixedClock(Instant::from_millis(10)),
+        &mut buffers,
+    );
+    // sessions that end at different counts of the prefix's 16
+    for requests in [3, 1, 8, 15, 2] {
+        let (mut tx, mut rx) = ([0; UART_HOST_FRAME_LEN_MAX], [0; 2048]);
+        let mut host = Host::new(&mut tx, &mut rx);
+        let mut line = host.setup();
+        let sent: Vec<_> = (0..requests).map(|seq| request(seq + 1, 30)).collect();
+        for m in &sent {
+            line.extend(host.line_of(&data(m)));
+        }
+        to_device.put(&line);
+        while let Poll::Ready(ready) = embassy_futures::poll_once(server.wait()) {
+            _ = embassy_futures::block_on(server.handle(ready, &mut Echo));
+        }
+        assert_eq!(replies(host.messages(&to_host.take())), sent);
+    }
 }
 
 #[test]

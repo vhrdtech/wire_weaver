@@ -86,6 +86,13 @@ A changed, lost, or doubled byte costs the packet that it hits, and no other. No
 A damaged packet passes the CRC-32 by chance once in 2<sup>32</sup>, about 4 billion. The checksum guards against
 noise and not against an attacker, because anyone on the wire can compute it.
 
+## A host that starts again
+
+A program that is killed says no goodbye, and its next run counts frames from 0. The device would take those frames
+for late ones of the old session. The [frozen hello](../advanced/link_sessions.md#the-hello) prevents that: it is a
+packet of its own without the frame counter, and the device starts a new session when it arrives. The new run
+therefore connects at once.
+
 ## Why COBS and a CRC-32
 
 The usual alternative to COBS is escaping, as SLIP and HDLC do. It puts an extra byte before every byte that looks like

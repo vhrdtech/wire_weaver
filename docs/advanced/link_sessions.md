@@ -81,7 +81,8 @@ from the crate's `Cargo.toml` at compile time. A later layer gets a byte appende
 knows.
 
 The frame around the 16 bytes is frozen too. On USB and RTT it is the [[message head]] `30 48 10` that the framer
-writes for a 16 byte hello. On UDP a CRC-32 follows, and on WebSocket the kind byte `04` comes first. Both sides write and read this
+writes for a 16 byte hello. On UDP a CRC-32 follows, and on WebSocket the kind byte `04` comes first. On a serial line
+the USB bytes are one [packet](../transport/uart.md#packets-on-the-line) of their own. Both sides write and read this
 frame outside the framer, so a peer with a framer of another generation still reads the hello.
 
 A host that reads the hello of a device with a newer framer says what differs:

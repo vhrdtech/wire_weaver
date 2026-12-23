@@ -228,6 +228,66 @@ async fn noise_loses_requests_and_answers_none_wrong() {
     host.abort();
 }
 
+/// Carries bytes both ways until the host's end closes; the device's end stays open for the next host.
+async fn carry(mut host: DuplexStream, dev: Arc<tokio::sync::Mutex<DuplexStream>>) {
+    let mut dev = dev.lock().await;
+    let (mut from_host, mut from_dev) = ([0; 256], [0; 256]);
+    loop {
+        tokio::select! {
+            len = host.read(&mut from_host) => match len {
+                Ok(0) | Err(_) => return,
+                Ok(len) => dev.write_all(&from_host[..len]).await.unwrap(),
+            },
+            len = dev.read(&mut from_dev) => {
+                // a host that is gone hears nothing
+                _ = host.write_all(&from_dev[..len.unwrap()]).await;
+            }
+        }
+    }
+}
+
+/// The device stays up while hosts come and go without a goodbye, as when a program is killed.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_starts_again_connects_at_once() {
+    let (dev_end, dev_line) = tokio::io::duplex(4096);
+    let dev_line = Arc::new(tokio::sync::Mutex::new(dev_line));
+    let opener = StreamOpener::new("simulated line", move || {
+        let (host_end, host_line) = tokio::io::duplex(4096);
+        tokio::spawn(carry(host_line, dev_line.clone()));
+        async move { Ok(host_end.compat()) }
+    });
+    let (dev_rx, dev_tx) = dev_end.compat().split();
+    let (events_tx, _events_rx) = mpsc::unbounded_channel();
+    let dev = tokio::spawn(device(Box::new(dev_rx), Box::new(dev_tx), events_tx));
+
+    for requests in [3u32, 1, 8, 15, 2] {
+        let (cmd_tx, cmd_rx) = mpsc::channel(64);
+        let line = To(Line::Opener(opener.clone()));
+        let host = tokio::spawn(crate::event_loop::core::worker(cmd_rx, line));
+        let start = tokio::time::Instant::now();
+        connect_cmd(&cmd_tx, (0, 3)).await.result.unwrap();
+        for i in 0..requests {
+            let bytes = [&[0; UVlq32Backfill::LEN][..], &i.to_be_bytes()].concat();
+            let (done_tx, done_rx) = oneshot::channel();
+            cmd_tx
+                .send(Command::SendMessage {
+                    bytes,
+                    done_tx: Some((done_tx.into(), Duration::from_millis(200))),
+                    trace: None,
+                })
+                .await
+                .unwrap();
+            assert!(done_rx.await.unwrap().is_ok(), "request {i} of {requests}");
+        }
+        // no hello or request was sent twice
+        let took = start.elapsed();
+        assert!(took < Duration::from_millis(200), "{took:?}");
+        host.abort();
+        _ = host.await;
+    }
+    dev.abort();
+}
+
 /// The port's threads against a real terminal device; the other end of the pair is the device's UART.
 #[cfg(unix)]
 #[tokio::test]

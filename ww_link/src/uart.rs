@@ -8,6 +8,7 @@ use ww_framer::prefix::SeqPrefix;
 use ww_framer::traits::{NopChecksum, NopTail};
 
 use crate::Framing;
+use crate::hello::{self, Hello};
 
 /// Head of a message on a serial line.
 pub type UartHead = U2Head;
@@ -28,6 +29,15 @@ impl Framing for UartFraming {
     type Checksum = UartChecksum;
     type Tail = UartTail;
     type Prefix = UartPrefix;
+
+    fn hello_frame(hello: &Hello, buf: &mut [u8; hello::HELLO_FRAME_MAX]) -> Option<usize> {
+        buf[..hello::uart::FRAME_LEN].copy_from_slice(&hello::uart::frame(hello));
+        Some(hello::uart::FRAME_LEN)
+    }
+
+    fn find_hello(frame: &[u8]) -> Option<Hello> {
+        hello::uart::find(frame)
+    }
 }
 
 /// Longest frame the host sends, so a device must take frames of this length. As short as a full-speed USB packet:

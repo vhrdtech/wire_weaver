@@ -1710,8 +1710,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `can::tests::request_window`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
-  serial port. Missing: the frozen hello frame, without which a host that connects again waits for the frame counters
-  to resynchronize, a board, and a Windows port. See [UART in depth](docs/transport/uart.md).
+  serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.
+  Missing: a run on a board and a Windows port. See [UART in depth](docs/transport/uart.md).
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
 - 🐛 **TR-33 UDP frame counter aliasing on a datagram held back by 9 or more** — `SeqPrefix` has a 4-bit counter. A

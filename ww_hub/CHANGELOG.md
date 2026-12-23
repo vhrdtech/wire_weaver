@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- The hub hears a CAN node that joins right after it opened the bus (CBUS-22).
 - The hub closes its CAN buses before it lets go of their adapters, so an adapter gets its settings back (CBUS-22).
 - A CAN bus stays open for its nodes, and counts as closed only once its interface is let go (CBUS-22).
 - A CAN node with a steered clock no longer keeps its bus open for the 30 min of a USB device (CBUS-22).

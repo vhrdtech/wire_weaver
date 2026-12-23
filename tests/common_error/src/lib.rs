@@ -117,6 +117,15 @@ mod tests {
         );
     }
 
+    /// The requests of the API alone (CLT-117), its slot computed.
+    mod requests {
+        wire_weaver::ww_codegen!(
+            common_error_api::CommonErrors,
+            client = "requests",
+            slot_len = "auto",
+        );
+    }
+
     fn in_use() -> ww_error::RawCommonErrorOwned {
         CommonErrorOwned::InUse {
             by: DetailOwned::text("USART2"),
@@ -245,5 +254,50 @@ mod tests {
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The answer to a request that failed with `error`, as long as it can get.
+    fn answer_len(error: CommonError<'_>) -> usize {
+        let mut buf = [0; 128];
+        let bytes = error.to_ww_bytes(&mut buf).unwrap();
+        let error = ww_client_server::Error {
+            err_seq: UNib32(u32::MAX),
+            kind: ww_client_server::ErrorKind::Common(
+                ww_error::RawCommonError::from_ww_bytes(bytes).unwrap(),
+            ),
+        };
+        let mut scratch = [0; 256];
+        ww_client_server::util::ser_err_event(&mut scratch, u32::MAX, error)
+            .unwrap()
+            .len()
+    }
+
+    /// `MAX_LEN` holds the longest answer, `SLOT_LEN` the same one with the text of the common error left out.
+    #[test]
+    fn a_slot_leaves_out_the_text_of_a_common_error() {
+        let longest = |text: &'static str| {
+            answer_len(CommonError::InvalidArgument {
+                arg: ww_si::Index::new(u8::MAX),
+                reason: Detail::text(text),
+            })
+        };
+        let text = "a text of 64 bytes, the most the detail of a common error holds.";
+        let with_text = longest(text);
+        let typed = longest("").max(answer_len(CommonError::Fault { code: u32::MAX }));
+        let max_len = requests::MAX_LEN.expect("every type is bounded");
+
+        assert!(with_text <= max_len, "{with_text} bytes, at most {max_len}");
+        assert!(max_len <= with_text + 8, "{max_len} for {with_text} bytes");
+        assert!(typed <= requests::SLOT_LEN, "{typed} bytes in a slot");
+        assert!(
+            requests::SLOT_LEN <= typed + 8,
+            "{} for {typed} bytes",
+            requests::SLOT_LEN
+        );
+        assert_eq!(
+            requests::MAX_LEN,
+            api_client::MAX_LEN,
+            "the std client describes the same requests"
+        );
     }
 }

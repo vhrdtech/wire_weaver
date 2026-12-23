@@ -131,6 +131,13 @@ doctest = false
 bench = false
 
 [[bin]]
+name = "qemu-requests"
+path = "src/bin/requests.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
 name = "qemu-series-encode-cpu-smallest"
 path = "src/bin/series_encode_cpu_smallest.rs"
 test = false

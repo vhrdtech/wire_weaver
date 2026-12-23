@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: slot_len = "auto": a type in this API has no longest length: bound it with MaxLen or give the number of bytes, slot_len = 256
+ --> tests/ui/slot_len_unbounded.rs:2:1
+  |
+2 | wire_weaver::ww_codegen!(bounded_api :: Bounded, client = "requests", slot_len = "auto");
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `SLOT_LEN` failed here

@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `max_len::call_request` counts the priority and context flag: a call without arguments needs one byte more (SW-19).
 - Decoding an `Event` takes 520 B of stack on thumbv7m at `opt-level = "z"`, was 6.6 KB, and 738 instructions, was 5 130: a decoded `Event` is 100 B, was 776 B (shrink_wrap SW-87, a decoded `Series` without its column cursors). Same bytes.
 
 ### Performance
@@ -10,6 +11,8 @@
 
 ### Features
 
+- `request::RequestInfo`: the types and longest messages of one request, implemented by generated code (CLT-117).
+- `max_len`: the lengths of trait paths, stream opens, observe requests and answers with errors (CLT-117).
 - `target::observed`: the properties an `Observe` asks for; `ObserveMode` converts from and to `wire_weaver::observe::ObserveMode` (CLT-111).
 - `dispatch::write_whole` and `reply_event`: a reply longer than the scratch buffer, written whole into its own (SRV-107).
 - `ErrorKindOwned::meaning`, and `ErrorOwned`'s text ends with it: what the error means to the person who sent the request (SRV-105).

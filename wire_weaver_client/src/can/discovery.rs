@@ -227,8 +227,8 @@ pub struct Heard {
 ///
 /// Outside of a tokio runtime.
 pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
-    let discovery = BusDiscovery::start(bus, DiscoveryConfig::new().listen_only(true));
-    let mut events = discovery.events();
+    let (discovery, mut events) =
+        BusDiscovery::start_with_events(bus, DiscoveryConfig::new().listen_only(true));
     let mut heard = Heard::default();
     let mut infos = BTreeMap::new();
     let mut is_open = hear(&mut events, window, &mut heard.conflicts, &mut infos).await;
@@ -375,13 +375,28 @@ impl Drop for BusDiscovery {
 impl BusDiscovery {
     /// Starts discovery on `bus`, on the current tokio runtime: from now on it hears every heartbeat.
     ///
+    /// Who needs each event from the first one on takes [Self::start_with_events]: a node can join before a call of
+    /// [Self::events] after this one.
+    ///
     /// # Panics
     ///
     /// Outside of a tokio runtime.
     pub fn start(bus: &CanBus, config: DiscoveryConfig) -> BusDiscovery {
+        Self::start_with_events(bus, config).0
+    }
+
+    /// [Self::start], with a receiver of every event since the start.
+    ///
+    /// # Panics
+    ///
+    /// Outside of a tokio runtime.
+    pub fn start_with_events(
+        bus: &CanBus,
+        config: DiscoveryConfig,
+    ) -> (BusDiscovery, broadcast::Receiver<DiscoveryEvent>) {
         let own = node_id(bus.own().get());
         let roster = Roster::new(own, config.heartbeat_period).first_seq(random_below(u32::MAX));
-        let (events, _) = broadcast::channel(EVENTS_MAX);
+        let (events, from_start) = broadcast::channel(EVENTS_MAX);
         let mut state = State {
             roster,
             role: Role::Listener,
@@ -412,13 +427,14 @@ impl BusDiscovery {
         #[cfg(feature = "hub")]
         let follow = hub.map(|hub| follow::Follow::start(&hub, shared.clone(), config.role()));
         let task = tokio::spawn(run(bus.chorus(), shared.clone(), events)).abort_handle();
-        BusDiscovery {
+        let discovery = BusDiscovery {
             #[cfg(feature = "hub")]
             follow,
             bus: bus.clone(),
             shared,
             task,
-        }
+        };
+        (discovery, from_start)
     }
 
     /// Changes what the host does on the bus: from [Role::Listener] on it reads the infos of the nodes online that
@@ -494,7 +510,7 @@ impl BusDiscovery {
         state.roster.silent(now).collect()
     }
 
-    /// What discovery notices from now on. The receiver is closed when discovery stops, because the bus closed:
+    /// What discovery notices from now on; [Self::start_with_events] has what it noticed since the start. The receiver is closed when discovery stops, because the bus closed:
     /// [Self::stop_reason] tells why.
     pub fn events(&self) -> broadcast::Receiver<DiscoveryEvent> {
         match self.shared.events.upgrade() {

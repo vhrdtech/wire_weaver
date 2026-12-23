@@ -255,14 +255,14 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
     if !args.ext.client.is_empty() {
         let client = args.ext.client.split(&['+', ' ']).collect::<Vec<_>>();
         let model = match client[0] {
-            "raw" => ClientModel::Raw,
             "std_client" => ClientModel::StdFullClient,
             "trait_client" => ClientModel::StdTraitClient,
             "sub_level" => ClientModel::StdSubLevelClient,
             "bus_client" => ClientModel::StdBusClient,
+            "requests" => ClientModel::Requests,
             _ => {
                 return Err(format!(
-                    "client must be std_client, trait_client, sub_level, bus_client or raw, got: '{}'",
+                    "client must be std_client, trait_client, sub_level, bus_client or requests, got: '{}'",
                     args.ext.client
                 ));
             }
@@ -271,13 +271,22 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             &api_bundle,
             GenClientConfigRaw {
                 model,
-                client_struct_path: context_ident()?,
+                client_struct_path: match model {
+                    ClientModel::Requests => None,
+                    _ => Some(context_ident()?),
+                },
                 crate_paths: crate_paths.clone(),
                 shared_sub_levels: args.ext.sub_levels.clone(),
+                slot_len: args.ext.slot_len.map(|slot_len| slot_len.0),
             },
         );
         codegen_ts.append_all(ts);
         if !args.ext.impl_local_trait.is_empty() {
+            if model == ClientModel::Requests {
+                return Err(
+                    "impl_local_trait needs a client to implement it on, client = \"requests\" has none".into(),
+                );
+            }
             if model == ClientModel::StdBusClient {
                 return Err(
                     "impl_local_trait: a call of a local trait has one answer, a bus client gets one per node".into(),
@@ -293,6 +302,8 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                 local_trait_send,
             ));
         }
+    } else if args.ext.slot_len.is_some() {
+        return Err("slot_len is of a generated client: add client = \"requests\"".into());
     } else if !args.ext.sub_levels.is_empty() {
         return Err(
             "sub_levels name shared clients for a generated client: add client = \"std_client\""

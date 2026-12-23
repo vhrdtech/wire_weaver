@@ -121,7 +121,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`customary`](tests/customary) | runtime | Tests the Mars Climate Orbiter case (STD-72) end to end: unit conversion through the generated and dynamic clients |
 | [`customary_api`](tests/customary_api) | runtime | The Mars Climate Orbiter case (STD-72): an API reporting a customary unit a client must convert |
 | [`default_client`](tests/default_client) | runtime | CLT-39: a command line client built with wire_weaver_client's default features, which reaches a device the hub holds |
-| [`derive_compile_fail`](tests/derive_compile_fail) | runtime | Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91) and of #[derive(Settings)]'s wire line (EVO-99), with trybuild. |
+| [`derive_compile_fail`](tests/derive_compile_fail) | runtime | Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), of #[derive(Settings)]'s wire line (EVO-99) and of a computed slot (CLT-117), with trybuild. |
 | [`dev_dep_alias_api`](tests/dev_dep_alias_api) | runtime | Test API whose local trait names aliased types, the crate they expand to a dev-dependency only |
 | [`dev_dep_paths_api`](tests/dev_dep_paths_api) | runtime | Wire types whose source_bundle! and wire_version! reach ww_version through ww_api, a dev-dependency aside. |
 | [`dispatch_golden`](tests/dispatch_golden) | runtime | TEST-31: golden reply bytes of the dispatcher, frozen like the wire-format conformance corpus. |

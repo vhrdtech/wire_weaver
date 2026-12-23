@@ -989,6 +989,7 @@ dependencies = [
  "wire_weaver_client",
  "wire_weaver_core",
  "ww_client_server",
+ "ww_si",
 ]
 
 [[package]]
@@ -1487,8 +1488,11 @@ checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
+ "bounded_api",
  "trybuild",
+ "wire_weaver",
  "ww_api",
+ "ww_client_server",
  "ww_settings",
 ]
 
@@ -1547,16 +1551,35 @@ dependencies = [
 name = "dispatch_golden"
 version = "0.1.0"
 dependencies = [
+ "args_evolution_api",
  "book_outputs",
+ "bounded_api",
+ "consts_api",
+ "credit_sink_api",
  "dispatch_golden_api",
+ "generics_api",
+ "global_boot_api",
  "global_fixture_api",
  "hex",
+ "keyed_api",
+ "methods_api",
+ "observe_api",
+ "properties_api",
+ "recursive_api",
  "serde",
  "serde_json",
+ "series_api",
+ "shared_sub_level_api",
+ "staged_api",
+ "streams_api",
+ "streams_reliable_api",
  "tests_common",
  "tokio",
+ "traits_api",
  "wire_weaver",
+ "wire_weaver_client",
  "ww_client_server",
+ "ww_si",
 ]
 
 [[package]]
@@ -3127,7 +3150,7 @@ checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 
 [[package]]
 name = "minimal_shrink_wrap"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "book_outputs",
  "wire_weaver",
@@ -6108,7 +6131,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "critical-section",
  "defmt 1.1.1",
@@ -6141,7 +6164,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_cli"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "book_outputs",
@@ -6182,7 +6205,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_client"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "either",
@@ -6260,7 +6283,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -6282,7 +6305,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -6300,7 +6323,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_evolution"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "exact_units",
  "ron",
@@ -6315,7 +6338,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_py"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "exact_units",
  "pyo3",
@@ -6330,7 +6353,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_server"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6357,7 +6380,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "ww_api"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -6369,7 +6392,7 @@ dependencies = [
 
 [[package]]
 name = "ww_book"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "serde",
@@ -6379,7 +6402,7 @@ dependencies = [
 
 [[package]]
 name = "ww_byte_stream"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "edge-http",
  "edge-ws",
@@ -6393,7 +6416,7 @@ dependencies = [
 
 [[package]]
 name = "ww_calloop"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "calloop",
  "futures-util",
@@ -6476,7 +6499,7 @@ dependencies = [
 
 [[package]]
 name = "ww_clock_sync"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "wire_weaver_client",
 ]
@@ -6515,7 +6538,7 @@ dependencies = [
 
 [[package]]
 name = "ww_device"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
  "edge-http",
@@ -6544,7 +6567,7 @@ dependencies = [
 
 [[package]]
 name = "ww_dns_sd"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "if-addrs",
  "mdns-sd",
@@ -6566,7 +6589,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -6594,7 +6617,7 @@ dependencies = [
 
 [[package]]
 name = "ww_hub"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "futures-lite",
  "futures-util",
@@ -6657,7 +6680,7 @@ dependencies = [
 
 [[package]]
 name = "ww_link"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -6669,7 +6692,7 @@ dependencies = [
 
 [[package]]
 name = "ww_local_socket"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "futures-util",
  "interprocess",
@@ -6756,7 +6779,7 @@ dependencies = [
 
 [[package]]
 name = "ww_settings"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "defmt 1.1.1",
  "embassy-futures",
@@ -6769,7 +6792,7 @@ dependencies = [
 
 [[package]]
 name = "ww_settings_derive"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6790,7 +6813,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "elsa",
@@ -6816,7 +6839,7 @@ dependencies = [
 
 [[package]]
 name = "ww_stream"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "atomic-waker",
  "cnt",

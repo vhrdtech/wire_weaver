@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww bus watch` shows a node that joins right after the start; it could miss it on a busy PC (CBUS-10).
 - `ww list --can` without `--roll-call` prints the start of the API hash in the byte order of `ww introspect`.
 - Ctrl-C stops a command, closes its CAN buses and exits 130; a second Ctrl-C exits at once (TEST-48).
 - `ww` closes the CAN buses a command opened, so a `ww_can` channel gets its configuration back (TR-40).

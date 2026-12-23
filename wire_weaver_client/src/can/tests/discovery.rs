@@ -451,6 +451,26 @@ async fn a_board_that_hangs_is_missed_while_its_heartbeats_go_on() {
         .await
 }
 
+/// A receiver taken late misses a node that joined before; the one of the start has it.
+#[tokio::test(start_paused = true)]
+async fn a_node_that_joins_right_after_the_start_is_told() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let _board = Board::plug(&bus, uid(1), Some(KeptId::set(id(4))), 1);
+            let (host, _) = attach_host("discovery from the start", &bus);
+            let (discovery, mut events) =
+                BusDiscovery::start_with_events(&host, DiscoveryConfig::new());
+            sleep(Duration::from_secs(3)).await;
+            assert!(discovery.roster().iter().any(|member| member.node == id(4)));
+            let joined = DiscoveryEvent::Joined(id(4));
+            let mut late = discovery.events();
+            assert!(drain(&mut events).contains(&joined));
+            assert!(!drain(&mut late).contains(&joined));
+        })
+        .await
+}
+
 /// Off and on again in a row: each time is told, and one shorter than the period is not.
 #[tokio::test(start_paused = true)]
 async fn a_flapping_board_is_told_each_time_it_misses_the_period() {

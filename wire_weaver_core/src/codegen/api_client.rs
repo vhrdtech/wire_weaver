@@ -4,6 +4,8 @@ use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::args_structs;
 use crate::codegen::client::bus as client_bus;
 use crate::codegen::client::observe as client_observe;
+pub use crate::codegen::client::request::SlotLen;
+use crate::codegen::client::request::{self, LevelPath, Requests};
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare, track_files};
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
@@ -11,7 +13,7 @@ use crate::codegen::util;
 use crate::codegen::util::maybe_quote;
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Span, TokenStream};
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::{LitStr, Path};
 use ww_self::errors::{COMMON_ENTRY, error_list_docs, fmt_error_list, method_err_ty};
 use ww_self::{
@@ -25,7 +27,7 @@ pub struct GenClientConfig {
     /// Kind of client to generate.
     pub model: ClientModel,
     /// 'impl <client_struct_path> { client methods }' code will be generated.
-    /// Pass e.g., "crate::MyDeviceClient".
+    /// Pass e.g., "crate::MyDeviceClient"; empty for [ClientModel::Requests], which has no client struct.
     pub client_struct_path: String,
     /// How the generated code names crates it doesn't depend on (API-60), from [crate::load_dep_with_paths];
     /// default: every crate by its own name.
@@ -33,6 +35,8 @@ pub struct GenClientConfig {
     /// Sub-level traits reached through a client generated once with [ClientModel::StdSubLevelClient] (CLT-68),
     /// instead of a client of their own in this one.
     pub shared_sub_levels: Vec<SharedSubLevel>,
+    /// Generates `SLOT_LEN`, the bytes of a slot for one request and its answer (CLT-117).
+    pub slot_len: Option<SlotLen>,
 }
 
 /// A sub-level trait whose client is generated once with [ClientModel::StdSubLevelClient] and shared by the clients
@@ -67,32 +71,32 @@ pub struct GenClientConfigRaw {
     /// Kind of client to generate.
     pub model: ClientModel,
     /// 'impl <client_struct_path> { client methods }' code will be generated.
-    /// Pass e.g., "crate::MyDeviceClient".
-    pub client_struct_path: Path,
+    /// Pass e.g., "crate::MyDeviceClient"; not used by [ClientModel::Requests], which has no client struct.
+    pub client_struct_path: Option<Path>,
     /// How the generated code names crates it doesn't depend on (API-60), from [crate::load_dep_with_paths];
     /// default: every crate by its own name.
     pub crate_paths: crate::transform::CratePaths,
     /// See [GenClientConfig::shared_sub_levels].
     pub shared_sub_levels: Vec<SharedSubLevel>,
+    /// See [GenClientConfig::slot_len].
+    pub slot_len: Option<SlotLen>,
 }
 
 impl From<GenClientConfig> for GenClientConfigRaw {
     fn from(config: GenClientConfig) -> Self {
         Self {
             model: config.model,
-            client_struct_path: super::util::str_to_path(&config.client_struct_path),
+            client_struct_path: (!config.client_struct_path.is_empty())
+                .then(|| super::util::str_to_path(&config.client_struct_path)),
             crate_paths: config.crate_paths,
             shared_sub_levels: config.shared_sub_levels,
+            slot_len: config.slot_len,
         }
     }
 }
 
 #[derive(Copy, Clone, PartialEq)]
 pub enum ClientModel {
-    /// Prepare ww_client_server::Request and return it.
-    /// Generates no_std, no_alloc and sync code.
-    /// Currently NOT working.
-    Raw,
     /// Prepare ww_client_server::Request, convert it to RequestOwned and
     /// send through wire_weaver_client::Commander to a worker thread.
     /// Generates std, sync + async code that allocates.
@@ -109,18 +113,9 @@ pub enum ClientModel {
     /// (a plain identifier) is generated too, over `wire_weaver_client::can::bus_client::BusClient`, with a type per
     /// role and group. A request goes to many nodes and each answers.
     StdBusClient,
-}
-
-impl ClientModel {
-    pub fn no_alloc(&self) -> bool {
-        match self {
-            ClientModel::Raw => true,
-            ClientModel::StdFullClient => false,
-            ClientModel::StdTraitClient => false,
-            ClientModel::StdSubLevelClient => false,
-            ClientModel::StdBusClient => false,
-        }
-    }
+    /// The requests of the API alone, `client = "requests"` (CLT-117): their paths, types and longest messages, for
+    /// firmware that writes requests and reads answers itself. No client struct, no `std`, no allocator.
+    Requests,
 }
 
 /// Determines which resource path will be used in generated client code
@@ -149,16 +144,19 @@ pub fn gen_client(
             quote! { compile_error!(#msg); }
         });
     }
-    let additional_use = if matches!(
-        config.model,
-        ClientModel::StdFullClient | ClientModel::StdTraitClient | ClientModel::StdSubLevelClient
-    ) {
-        quote! { #[allow(unused_imports)] use wire_weaver_client::ww_client_server::PathKind; }
-    } else {
-        quote! {}
-    };
     let api_level = &api_bundle.root;
-    let client_struct_path = config.client_struct_path;
+    if config.model == ClientModel::Requests {
+        return requests_only(api_bundle, &config);
+    }
+    let Some(client_struct_path) = config.client_struct_path else {
+        let msg = "the client needs its struct, `ww_codegen!(api :: Trait for Client, ..)`";
+        return quote! { compile_error!(#msg); };
+    };
+    if config.model == ClientModel::StdSubLevelClient && config.slot_len.is_some() {
+        let msg = "slot_len: the path of a shared sub-level client is known only at run time, and with it the \
+                   length of its requests; set it on the client that reaches the trait";
+        return quote! { compile_error!(#msg); };
+    }
     let hl_init = if config.model == ClientModel::StdFullClient {
         let d = connect_disconnect_methods(api_bundle);
         quote! {
@@ -194,18 +192,24 @@ pub fn gen_client(
     } else {
         (Top::UserRoot(&client_struct_path), IndexChain::new())
     };
+    // paths of nested levels start from the root trait of this client, so global paths name that trait
+    let gid_paths = trait_gid_paths(api_bundle, api_level);
+    let from_trait = (path_mode == ClientPathMode::GlobalTrait).then(|| gid_paths.clone());
     let trait_clients = client_structs_recursive(
         &Ctx {
             api_bundle,
-            model: config.model,
-            path_mode,
+            path_kind: path_kind(path_mode, &gid_paths),
             shared,
+            requests: Requests {
+                api_bundle,
+                runtime: quote! { wire_weaver_client::ww_client_server },
+            },
         },
         api_level,
-        index_chain,
+        &LevelPath::new(index_chain, from_trait),
         top,
-        None,
     );
+    let len_consts = request::len_consts(&util::mod_name(api_level, api_bundle), config.slot_len);
     quote! {
         #[allow(unused_imports)]
         use wire_weaver::shrink_wrap::{
@@ -220,21 +224,48 @@ pub fn gen_client(
         use wire_weaver_client::ww_client_server::StreamSideband;
         #[allow(unused_imports)]
         use wire_weaver_client::ww_client_server::ResourceIndex;
-        #additional_use
+        #[allow(unused_imports)]
+        use wire_weaver_client::ww_client_server::PathKind;
 
         #hl_init
 
         #trait_clients
         #shared_use
+        #len_consts
+    }
+}
+
+/// `client = "requests"`: the description of the API's requests without a client (CLT-117).
+fn requests_only(api_bundle: &CodegenBundle, config: &GenClientConfigRaw) -> TokenStream {
+    if !config.shared_sub_levels.is_empty() {
+        let msg = "sub_levels: client = \"requests\" has no client structs to share";
+        return quote! { compile_error!(#msg); };
+    }
+    let root = &api_bundle.root;
+    let requests = Requests {
+        api_bundle,
+        runtime: quote! { ww_client_server },
+    };
+    let levels = request::level_module(&requests, root, &LevelPath::new(IndexChain::new(), None));
+    let len_consts = request::len_consts(&util::mod_name(root, api_bundle), config.slot_len);
+    quote! {
+        #[allow(unused_imports)]
+        use wire_weaver::{shrink_wrap::nib32::UNib32, ww_version};
+        #[allow(unused_imports)]
+        use ww_client_server::ResourceIndex;
+
+        #levels
+        #len_consts
     }
 }
 
 /// What every level of one client's generation shares.
 struct Ctx<'a, 'b> {
     api_bundle: &'a CodegenBundle<'b>,
-    model: ClientModel,
-    path_mode: ClientPathMode,
+    /// Makes the `PathKind` of `index_chain`.
+    path_kind: TokenStream,
     shared: &'a [SharedSubLevel],
+    requests: Requests<'a, 'b>,
 }
 
 /// Where a level's client struct comes from.
@@ -305,40 +336,10 @@ pub fn shared_signature(
 }
 
 /// Paths to a trait's `FULL_GID` and `COMPACT_GID` constants, and its name.
-type GidPaths = (TokenStream, TokenStream, TokenStream);
+pub(crate) type GidPaths = (TokenStream, TokenStream, TokenStream);
 
-fn client_struct_name(mod_name: &str) -> Ident {
-    Ident::new(
-        format!("{}_client", mod_name)
-            .to_case(Case::Pascal)
-            .as_str(),
-        Span::call_site(),
-    )
-}
-
-fn client_structs_recursive(
-    ctx: &Ctx,
-    api_level: &ApiLevelOwned,
-    index_chain: IndexChain,
-    top: Top,
-    root_gid_paths: Option<&GidPaths>,
-) -> TokenStream {
-    let Ctx {
-        api_bundle, model, ..
-    } = *ctx;
-    let mut ts = TokenStream::new();
-    // a level under resource arrays too: each element is observed by its own path (API-63)
-    let observable =
-        model != ClientModel::Raw && !client_observe::observable_props(api_level).is_empty();
-    let observe_types = if observable {
-        client_observe::level_types(api_bundle, api_level)
-    } else {
-        quote! {}
-    };
-    let args_structs = args_structs(api_bundle, api_level, model.no_alloc(), &quote! {});
-
-    let mod_name = util::mod_name(api_level, api_bundle);
-    let client_struct_name = client_struct_name(&mod_name.to_string());
+/// The [GidPaths] of a level's trait.
+fn trait_gid_paths(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> GidPaths {
     let full_gid = Ident::new(
         format!("{}_FULL_GID", api_level.trait_name)
             .to_case(Case::Constant)
@@ -353,19 +354,47 @@ fn client_structs_recursive(
     );
     let trait_module = api_bundle.trait_module_path(api_level);
     let trait_name = LitStr::new(&api_level.trait_name, Span::call_site());
-    let gid_paths = (
+    (
         quote! { #trait_module::#full_gid },
         quote! { #trait_module::#compact_gid },
         quote! { #trait_name },
-    );
-    // index chains of nested levels start from the root trait of this client, so global paths name that trait
-    let root_gid_paths = root_gid_paths.unwrap_or(&gid_paths);
-    let methods = level_methods(ctx, api_level, index_chain, root_gid_paths, observable);
+    )
+}
+
+fn client_struct_name(mod_name: &str) -> Ident {
+    Ident::new(
+        format!("{}_client", mod_name)
+            .to_case(Case::Pascal)
+            .as_str(),
+        Span::call_site(),
+    )
+}
+
+fn client_structs_recursive(
+    ctx: &Ctx,
+    api_level: &ApiLevelOwned,
+    path: &LevelPath,
+    top: Top,
+) -> TokenStream {
+    let api_bundle = ctx.api_bundle;
+    let mut ts = TokenStream::new();
+    // a level under resource arrays too: each element is observed by its own path (API-63)
+    let observable = !client_observe::observable_props(api_level).is_empty();
+    let observe_types = if observable {
+        client_observe::level_types(api_bundle, api_level)
+    } else {
+        quote! {}
+    };
+    let args_structs = args_structs(api_bundle, api_level, false, &quote! {});
+
+    let mod_name = util::mod_name(api_level, api_bundle);
+    let client_struct_name = client_struct_name(&mod_name.to_string());
+    let methods = level_methods(ctx, api_level, path, observable);
 
     let mut maybe_signature = quote! {};
     let mut maybe_doc = quote! {};
     // call before increment_length so that root level does not have it
-    let maybe_index_chain_field = index_chain.struct_field_def();
+    let maybe_index_chain_field = path.chain().struct_field_def();
 
     let mut child_ts = TokenStream::new();
     for item in &api_level.items {
@@ -374,21 +403,19 @@ fn client_structs_recursive(
         }
         let level = item.get_as_level(api_bundle).unwrap();
         if shared_for(ctx.shared, api_bundle, level).is_some() {
-            // reached through the shared client (CLT-68), see level_method
+            // reached through the shared client (CLT-68), see level_method; its requests count in this one's lengths
+            child_ts.extend(request::level_module(
+                &ctx.requests,
+                level,
+                &path.of_item(item),
+            ));
             continue;
-        }
-        let mut index_chain = index_chain;
-        index_chain.increment_length();
-        let is_array = matches!(item.multiplicity, Multiplicity::Array { .. });
-        if is_array {
-            index_chain.increment_length();
         }
         child_ts.extend(client_structs_recursive(
             ctx,
             level,
-            index_chain,
+            &path.of_item(item),
             Top::Nested,
-            Some(root_gid_paths),
         ));
     }
 
@@ -398,7 +425,7 @@ fn client_structs_recursive(
     } else {
         quote! { self.index_chain.to_vec() }
     };
-    let full = &gid_paths.0;
+    let (full, ..) = trait_gid_paths(api_bundle, api_level);
     let attachment = quote! {
         /// This level's trait attachment point: its device, resource path and trait, for a driver written
         /// against the trait alone (CLT-13).
@@ -474,6 +501,7 @@ fn client_structs_recursive(
         }
     };
     let source_marker = util::source_marker(api_level, api_bundle);
+    let requests = request::level_requests(&ctx.requests, api_level, path);
     ts.extend(quote! {
         // pub: users name the level's observe types (`<Trait>Observe`, `<Trait>Update`)
         pub mod #mod_name {
@@ -483,6 +511,7 @@ fn client_structs_recursive(
             use wire_weaver::shrink_wrap::prelude::*;
             #args_structs
             #observe_types
+            #requests
 
             #impl_new_or_user_struct
 
@@ -495,35 +524,20 @@ fn client_structs_recursive(
 fn level_methods(
     ctx: &Ctx,
     api_level: &ApiLevelOwned,
-    index_chain: IndexChain,
-    gid_paths: &GidPaths,
+    path: &LevelPath,
     observable: bool,
 ) -> TokenStream {
-    let (api_bundle, model, path_mode) = (ctx.api_bundle, ctx.model, ctx.path_mode);
+    let api_bundle = ctx.api_bundle;
     // the level's own path, for observing it
-    let level_chain = observable.then(|| level_chain(index_chain));
-    let handlers = api_level.items.iter().map(|item| {
-        level_method(
-            ctx,
-            api_level,
-            item,
-            index_chain,
-            model,
-            path_mode,
-            gid_paths,
-            level_chain.as_ref(),
-        )
-    });
+    let level_chain = observable.then(|| path.call(&format_ident!("observe"), "path", false));
+    let handlers = api_level
+        .items
+        .iter()
+        .map(|item| level_method(ctx, api_level, item, path, level_chain.as_ref()));
     let observe_fn = level_chain.as_ref().map(|level_chain| {
-        client_observe::level_observe_fn(
-            api_bundle,
-            api_level,
-            level_chain.clone(),
-            &path_kind(path_mode, gid_paths),
-        )
+        client_observe::level_observe_fn(api_bundle, api_level, level_chain.clone(), &ctx.path_kind)
     });
-    let commit_fn =
-        reaches_staged(api_bundle, api_level).then(|| commit_fn(index_chain, path_mode, gid_paths));
+    let commit_fn = reaches_staged(api_bundle, api_level).then(|| commit_fn(ctx, path));
     quote! {
         #(#handlers)*
         #observe_fn
@@ -532,7 +546,7 @@ fn level_methods(
 }
 
 /// Whether a commit at `level` can reach a `#[staged]` property (API-66).
-fn reaches_staged(api_bundle: &CodegenBundle, level: &ApiLevelOwned) -> bool {
+pub(crate) fn reaches_staged(api_bundle: &CodegenBundle, level: &ApiLevelOwned) -> bool {
     level.items.iter().any(|item| {
         item.is_staged()
             || matches!(item.kind, ApiItemKindOwned::Trait { .. })
@@ -543,13 +557,9 @@ fn reaches_staged(api_bundle: &CodegenBundle, level: &ApiLevelOwned) -> bool {
 }
 
 /// `commit_staged()` of a level: applies what was staged at and under it.
-fn commit_fn(
-    index_chain: IndexChain,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
-) -> TokenStream {
-    let chain = level_chain(index_chain);
-    let path_kind = path_kind(path_mode, gid_paths);
+fn commit_fn(ctx: &Ctx, path: &LevelPath) -> TokenStream {
+    let chain = path.call(&format_ident!("commit_staged"), "path", false);
+    let path_kind = &ctx.path_kind;
     quote! {
         /// Commit: the device applies the `#[staged]` properties written here and in the levels below since the last
         /// commit, in the order they are declared.
@@ -561,59 +571,29 @@ fn commit_fn(
     }
 }
 
-/// `index_chain` as the path of a level itself, not of one of its items.
-fn level_chain(index_chain: IndexChain) -> TokenStream {
-    if index_chain.is_empty() {
-        quote! { let index_chain: [ResourceIndex; 0] = []; }
-    } else if index_chain.is_dynamic() {
-        quote! { let index_chain = self.index_chain.clone(); }
-    } else {
-        quote! { let index_chain = self.index_chain; }
-    }
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the arguments are independent inputs, a parameter struct would only rename them"
-)]
 fn level_method(
     ctx: &Ctx,
     api_level: &ApiLevelOwned,
     item: &ApiItemOwned,
-    mut index_chain: IndexChain,
-    model: ClientModel,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
+    path: &LevelPath,
     level_chain: Option<&TokenStream>,
 ) -> TokenStream {
     let api_bundle = ctx.api_bundle;
-    let id = item.id.0;
-    // the level's own chain, before this item's id: a keyed! companion reaches its array from it
-    let level_chain_base = index_chain;
-    let index_chain_push_pre =
-        index_chain.push_back(quote! { self. }, quote! { ResourceIndex::new(UNib32(#id)) });
-    let (index_chain_push, maybe_index_arg) = match &item.multiplicity {
-        Multiplicity::Flat => (index_chain_push_pre.clone(), quote! {}),
+    let path_kind = &ctx.path_kind;
+    let maybe_index_arg = match &item.multiplicity {
+        Multiplicity::Flat => quote! {},
         Multiplicity::Array {
             index_type_idx: None,
-        } => {
-            let p = index_chain.push_back(quote! {}, quote! { ResourceIndex::new(UNib32(index)) });
-            (quote! { #index_chain_push_pre #p }, quote! { , index: u32 })
-        }
+        } => quote! { , index: u32 },
         Multiplicity::Array {
             index_type_idx: Some(type_idx),
         } => {
-            let p = index_chain.push_back(
-                quote! {},
-                quote! { ResourceIndex::new(UNib32(index.into())) },
-            );
             let ty = ty_def_by_idx(api_bundle, type_idx.0, false, TyPos::Arg).unwrap();
-            (quote! { #index_chain_push_pre #p }, quote! { , index: #ty })
+            quote! { , index: #ty }
         }
     };
     let ident = Ident::new(&item.ident, Span::call_site());
-    // names the item in CallError::Unimplemented
-    let resource = format!("{}::{}", api_level.trait_name, item.ident);
+    let index_chain_push = path.call(&ident, "path", item.multiplicity != Multiplicity::Flat);
     let lm = match &item.kind {
         ApiItemKindOwned::Method {
             args,
@@ -621,16 +601,13 @@ fn level_method(
             errors,
         } => handle_method(
             api_bundle,
-            model,
-            path_mode,
-            gid_paths,
+            path_kind,
             index_chain_push,
             &ident,
             args,
             return_ty,
             errors.as_deref(),
             &item.docs,
-            &resource,
         ),
         ApiItemKindOwned::Property {
             access,
@@ -644,9 +621,7 @@ fn level_method(
             api_level,
             // observed through the level, see client::observe
             level_chain.filter(|_| item.multiplicity == Multiplicity::Flat),
-            model,
-            path_mode,
-            gid_paths,
+            path_kind,
             maybe_index_arg,
             index_chain_push,
             access,
@@ -655,27 +630,21 @@ fn level_method(
             ty,
             write_err_ty,
             errors.as_deref(),
-            &resource,
         ),
         ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
             handle_stream_fn(
                 api_bundle,
-                model,
-                path_mode,
-                gid_paths,
+                path_kind,
                 maybe_index_arg,
                 index_chain_push,
                 &ident,
                 item.kind.as_stream_fn().expect("a stream"),
                 &item.docs,
-                &resource,
             )
         }
         ApiItemKindOwned::Stream { ty, is_up: false } => handle_stream(
             api_bundle,
-            model,
-            path_mode,
-            gid_paths,
+            path_kind,
             maybe_index_arg,
             index_chain_push,
             &ident,
@@ -685,9 +654,7 @@ fn level_method(
         ),
         ApiItemKindOwned::FlowSink { ty, flow } => handle_stream(
             api_bundle,
-            model,
-            path_mode,
-            gid_paths,
+            path_kind,
             maybe_index_arg,
             index_chain_push,
             &ident,
@@ -695,21 +662,12 @@ fn level_method(
             false,
             matches!(flow, FlowControl::Credit),
         ),
-        ApiItemKindOwned::Keys { .. } => handle_keys(
-            ctx,
-            api_level,
-            item,
-            level_chain_base,
-            index_chain_push,
-            path_mode,
-            gid_paths,
-        )
-        .unwrap_or_else(|e| {
-            let msg = format!("keyed! `{}`: {e:#}", item.ident);
-            quote! { compile_error!(#msg); }
-        }),
+        ApiItemKindOwned::Keys { .. } => handle_keys(ctx, api_level, item, path, index_chain_push)
+            .unwrap_or_else(|e| {
+                let msg = format!("keyed! `{}`: {e:#}", item.ident);
+                quote! { compile_error!(#msg); }
+            }),
         ApiItemKindOwned::Mount { .. } => {
-            let path_kind = path_kind(path_mode, gid_paths);
             let doc = format!(
                 " Mount slot `{}`: its `presence` and the path of the API mounted there.",
                 item.ident
@@ -766,11 +724,11 @@ fn level_method(
         lm
     } else {
         let read_fn_name = Ident::new(&format!("{}_valid_indices", item.ident), Span::call_site());
-        let path_kind = path_kind(path_mode, gid_paths);
+        let array_chain = path.call(&ident, "array_path", false);
         quote! {
             #lm
             pub fn #read_fn_name(&self) -> wire_weaver_client::PreparedRead<ValidIndicesOwned> {
-                #index_chain_push_pre
+                #array_chain
                 let path_kind = #path_kind;
                 self.cmd.prepare_read(path_kind)
             }
@@ -785,12 +743,11 @@ fn handle_keys(
     ctx: &Ctx,
     api_level: &ApiLevelOwned,
     keys: &ApiItemOwned,
-    mut level_chain: IndexChain,
+    path: &LevelPath,
     index_chain_push: TokenStream,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
 ) -> anyhow::Result<TokenStream> {
     let api_bundle = ctx.api_bundle;
+    let path_kind = &ctx.path_kind;
     let ApiItemKindOwned::Keys { of, key, .. } = &keys.kind else {
         anyhow::bail!("not a keyed! item");
     };
@@ -832,14 +789,9 @@ fn handle_keys(
     let args_ident = crate::codegen::api_common::args_struct_ident("index_of", false);
 
     // the element's client, as the array's own accessor makes it
+    let push = path.call(&Ident::new(array_ident, Span::call_site()), "path", true);
     let (handle_ty, handle) = if let ApiItemKindOwned::Trait { .. } = &array.kind {
         let level = array.get_as_level(api_bundle)?;
-        let p0 = level_chain.push_back(
-            quote! { self. },
-            quote! { ResourceIndex::new(UNib32(#of_id)) },
-        );
-        let p1 = level_chain.push_back(quote! {}, quote! { ResourceIndex::new(UNib32(index)) });
-        let push = quote! { #p0 #p1 };
         if let Some(shared) = shared_for(ctx.shared, api_bundle, level) {
             let client = &shared.client;
             (
@@ -862,17 +814,10 @@ fn handle_keys(
         }
     } else if let ApiItemKindOwned::Mount { .. } = &array.kind {
         // the slot, as `<slots>(index)` makes it
-        let p0 = level_chain.push_back(
-            quote! { self. },
-            quote! { ResourceIndex::new(UNib32(#of_id)) },
-        );
-        let p1 = level_chain.push_back(quote! {}, quote! { ResourceIndex::new(UNib32(index)) });
-        let path_kind = path_kind(path_mode, gid_paths);
         (
             quote! { wire_weaver_client::MountSlot<'_> },
             quote! {
-                #p0
-                #p1
+                #push
                 let path_kind = #path_kind;
                 self.cmd.mount_slot(path_kind)?
             },
@@ -880,7 +825,6 @@ fn handle_keys(
     } else {
         (quote! { u32 }, quote! { index })
     };
-    let path_kind = path_kind(path_mode, gid_paths);
     let by_doc = format!(
         " The element of `{array_ident}` with `key`, `None` when the device has none: the device is asked once \
          (`index_of`), later calls take the index from the connection's key cache."
@@ -960,21 +904,17 @@ fn handle_keys(
 )]
 fn handle_method(
     api_bundle: &CodegenBundle,
-    model: ClientModel,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
+    path_kind: &TokenStream,
     index_chain_push: TokenStream,
     ident: &Ident,
     args: &[ArgumentOwned],
     return_type: &Option<TypeOwned>,
     errors: Option<&[ErrorVariantOwned]>,
     docs: &[String],
-    resource: &str,
 ) -> TokenStream {
-    let (args_ser, args_list, _args_names) = ser_args(api_bundle, ident, args, model.no_alloc());
+    let (args_ser, args_list, _args_names) = ser_args(api_bundle, ident, args);
     let output_ty = call_output_ty(api_bundle, return_type.as_ref());
 
-    let path_kind = path_kind(path_mode, gid_paths);
     let mut docs = docs.to_vec();
     let mut with_error_list = quote! {};
     if let Some(errors) = errors {
@@ -989,7 +929,7 @@ fn handle_method(
             #args_ser
             #index_chain_push
             let path_kind = #path_kind;
-            self.cmd.prepare_call(path_kind, args_bytes, #resource) #with_error_list
+            self.cmd.prepare_call(path_kind, args_bytes, request::#ident::RESOURCE) #with_error_list
         }
     }
 }
@@ -1129,9 +1069,7 @@ fn handle_property(
     api_bundle: &CodegenBundle,
     api_level: &ApiLevelOwned,
     level_chain: Option<&TokenStream>,
-    model: ClientModel,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
+    path_kind: &TokenStream,
     maybe_index_arg: TokenStream,
     index_chain_push: TokenStream,
     access: &PropertyAccess,
@@ -1140,11 +1078,9 @@ fn handle_property(
     ty: &TypeOwned,
     user_result_ty: &Option<TypeOwned>,
     errors: Option<&[ErrorVariantOwned]>,
-    resource: &str,
 ) -> TokenStream {
-    let path_kind = path_kind(path_mode, gid_paths);
-    let def_ty = ty_def(api_bundle, ty, !model.no_alloc(), TyPos::Def).unwrap();
-    let ty = ty_def(api_bundle, ty, !model.no_alloc(), TyPos::Arg).unwrap();
+    let def_ty = ty_def(api_bundle, ty, true, TyPos::Def).unwrap();
+    let ty = ty_def(api_bundle, ty, true, TyPos::Arg).unwrap();
 
     let write_fns = if matches!(
         access,
@@ -1152,20 +1088,10 @@ fn handle_property(
     ) {
         let write_fn_name = Ident::new(&format!("write_{}", prop_name), Span::call_site());
         let write_err_ty = if let Some(ty) = user_result_ty {
-            let ty = ty_def(api_bundle, ty, !model.no_alloc(), TyPos::Arg).unwrap();
+            let ty = ty_def(api_bundle, ty, true, TyPos::Arg).unwrap();
             quote! { wire_weaver_client::CallError<#ty> }
         } else {
             quote! { wire_weaver_client::Error }
-        };
-        let ser_value = if model.no_alloc() {
-            quote! {
-                let mut args_scratch = [0u8; 128];
-                let value = #prop_name.to_ww_bytes(&mut args_scratch).map(|b| b.to_vec()).map_err(|e| e.into());
-            }
-        } else {
-            quote! {
-                let value = #prop_name.to_ww_bytes_owned().map_err(|e| e.into());
-            }
         };
         let mut docs = vec![];
         let mut with_error_list = quote! {};
@@ -1178,10 +1104,10 @@ fn handle_property(
         quote! {
             #(#docs)*
             pub fn #write_fn_name(&self #maybe_index_arg, #prop_name: #ty) -> wire_weaver_client::PreparedWrite<#write_err_ty> {
-                #ser_value
+                let value = #prop_name.to_ww_bytes_owned().map_err(|e| e.into());
                 #index_chain_push
                 let path_kind = #path_kind;
-                self.cmd.prepare_write(path_kind, value, #resource) #with_error_list
+                self.cmd.prepare_write(path_kind, value, request::#prop_name::RESOURCE) #with_error_list
             }
         }
     } else {
@@ -1226,7 +1152,7 @@ fn handle_property(
             &def_ty,
             batched,
             level_chain.clone(),
-            &path_kind,
+            path_kind,
         )
     } else if matches!(
         access,
@@ -1273,20 +1199,17 @@ fn handle_property(
 )]
 fn handle_stream_fn(
     api_bundle: &CodegenBundle,
-    model: ClientModel,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
+    path_kind: &TokenStream,
     maybe_index_arg: TokenStream,
     index_chain_push: TokenStream,
     ident: &Ident,
     stream: StreamFnRef<'_>,
     docs: &[String],
-    resource: &str,
 ) -> TokenStream {
     let item_ty = if stream.ty.is_byte_slice(api_bundle).unwrap() {
         quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned }
     } else {
-        ty_def(api_bundle, stream.ty, !model.no_alloc(), TyPos::Arg).unwrap()
+        ty_def(api_bundle, stream.ty, true, TyPos::Arg).unwrap()
     };
     // STD-16: a stream function declared `-> T` answers its open with `T` (or a common error): `OpenValue<T>`
     let result_ty = match stream.return_ty {
@@ -1322,8 +1245,7 @@ fn handle_stream_fn(
         ),
     };
     let args = stream.args.to_vec();
-    let (args_ser, args_list, _) = ser_args(api_bundle, ident, &args, model.no_alloc());
-    let path_kind = path_kind(path_mode, gid_paths);
+    let (args_ser, args_list, _) = ser_args(api_bundle, ident, &args);
     let mut docs = docs.to_vec();
     let mut with_error_list = quote! {};
     if let Some(errors) = stream.errors {
@@ -1338,7 +1260,7 @@ fn handle_stream_fn(
                     listed: |e| #api,
                     common: #common,
                     names: #names,
-                }, #resource)
+                }, request::#ident::RESOURCE)
             },
             // no result: only the open's common error is checked
             None => quote! {
@@ -1346,7 +1268,7 @@ fn handle_stream_fn(
                     listed: |_| true,
                     common: #common,
                     names: #names,
-                }, #resource)
+                }, request::#ident::RESOURCE)
             },
         };
     }
@@ -1421,9 +1343,7 @@ fn handle_stream_fn(
 )]
 fn handle_stream(
     api_bundle: &CodegenBundle,
-    model: ClientModel,
-    path_mode: ClientPathMode,
-    gid_paths: &GidPaths,
+    path_kind: &TokenStream,
     maybe_index_arg: TokenStream,
     index_chain_push: TokenStream,
     ident: &Ident,
@@ -1434,9 +1354,8 @@ fn handle_stream(
     let ty_def = if ty.is_byte_slice(api_bundle).unwrap() {
         quote! { wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned }
     } else {
-        ty_def(api_bundle, ty, !model.no_alloc(), TyPos::Arg).unwrap()
+        ty_def(api_bundle, ty, true, TyPos::Arg).unwrap()
     };
-    let path_kind = path_kind(path_mode, gid_paths);
 
     let stream_accessors = |is_async| {
         let ident = if is_async {
@@ -1529,25 +1448,16 @@ pub(crate) fn ser_args(
     api_bundle: &CodegenBundle,
     method_ident: &Ident,
     args: &[ArgumentOwned],
-    no_alloc: bool,
 ) -> (TokenStream, TokenStream, TokenStream) {
     let args_struct_ident =
-        crate::codegen::api_common::args_struct_ident(&method_ident.to_string(), no_alloc);
+        crate::codegen::api_common::args_struct_ident(&method_ident.to_string(), false);
     if args.is_empty() {
-        if no_alloc {
-            (
-                // nothing to send: if arguments are added later, the evolved args struct reads them as None/empty from no bytes
-                quote! { let args_bytes = &[]; },
-                quote! {},
-                quote! {},
-            )
-        } else {
-            (
-                quote! { let args_bytes = Ok(vec![]); },
-                quote! {},
-                quote! {},
-            )
-        }
+        // nothing to send: if arguments are added later, the evolved args struct reads them as None/empty from no bytes
+        (
+            quote! { let args_bytes = Ok(vec![]); },
+            quote! {},
+            quote! {},
+        )
     } else {
         let idents = args
             .iter()
@@ -1559,21 +1469,13 @@ pub(crate) fn ser_args(
             [arg] if arg.is_flatten() => quote! { #(#idents)* },
             _ => quote! { #args_struct_ident { #(#idents),* } },
         };
-        let args_ser = if no_alloc {
-            quote! {
-                let mut args_scratch = [0u8; 128];
-                let args = #args_value;
-                let args_bytes = args.to_ww_bytes(&mut args_scratch).map(|b| b.to_vec()).map_err(|e| e.into());
-            }
-        } else {
-            quote! {
-                let args = #args_value;
-                let args_bytes = args.to_ww_bytes_owned().map_err(|e| e.into());
-            }
+        let args_ser = quote! {
+            let args = #args_value;
+            let args_bytes = args.to_ww_bytes_owned().map_err(|e| e.into());
         };
         let tys: Result<Vec<TokenStream>, _> = args
             .iter()
-            .map(|arg| ty_def(api_bundle, &arg.ty, !no_alloc, TyPos::Arg))
+            .map(|arg| ty_def(api_bundle, &arg.ty, true, TyPos::Arg))
             .collect();
         let tys = tys.unwrap();
         let mut args_list = quote! { #(#idents: #tys),* };

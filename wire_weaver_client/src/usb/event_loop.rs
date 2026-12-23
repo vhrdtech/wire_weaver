@@ -624,7 +624,7 @@ mod tests {
                     }))
                 }
                 Message::LinkSetup(setup) => Some(Message::LinkReady { token: setup.token }),
-                Message::Disconnect(_) => return,
+                Message::Disconnect { .. } => return,
                 Message::Data { bytes, .. } => {
                     let mut rd = wire_weaver::shrink_wrap::BufReader::new(bytes);
                     let seq = wire_weaver::shrink_wrap::UVlq32(rd.read_uvlq32().unwrap());
@@ -641,7 +641,7 @@ mod tests {
                         &event, &mut buf,
                     )
                     .unwrap();
-                    let (k, p) = Message::Data { channel: 0, bytes }
+                    let (k, p) = Message::Data { channel: 2, bytes }
                         .encode(&mut scratch)
                         .unwrap();
                     replies.push((k, p.to_vec()));

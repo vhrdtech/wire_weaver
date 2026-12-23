@@ -94,7 +94,8 @@ async fn a_connection_records_its_frames<F: CanForm>(
     // a node that `one` isn't connected to
     let (mut other_tx, _other_rx, other_log) = open(&other, 1).await;
 
-    let kind = Kind::Data0 as u8;
+    // what a device sends: both ends are clients, which take nothing else
+    let kind = Kind::Data2 as u8;
     let request: Vec<u8> = (0..200).collect();
     let reply = [7u8; 3];
     let priority = Priority::NORMAL;

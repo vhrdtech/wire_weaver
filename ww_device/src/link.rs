@@ -26,7 +26,7 @@ use ww_link::{
 
 use wire_weaver::{ConnectionId, NodeId, Peer};
 
-use crate::fmt::{debug, error, info, warn};
+use crate::fmt::{debug, error, info, trace, warn};
 use crate::time::Instant;
 
 /// This build's generations, sent in the device's [Hello].
@@ -379,9 +379,6 @@ impl<K> Session<K> {
                 warn!("ignoring data on unused channel {}", channel);
             }
             Message::Nop | Message::Ping => {}
-            Message::Hello(hello) if hello.role != Role::Host => {
-                warn!("ignoring a hello from another device");
-            }
             Message::Hello(hello) => {
                 if self.phase == Phase::Up {
                     warn!("link setup while link is up, previous host session did not disconnect");
@@ -473,7 +470,7 @@ impl<K> Session<K> {
                     self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
                 }
             }
-            Message::Disconnect(reason) => {
+            Message::Disconnect { reason, .. } => {
                 if self.phase == Phase::Up {
                     info!("host disconnected: {:?}", reason);
                     self.go_idle(DownReason::Disconnect(reason));
@@ -490,8 +487,12 @@ impl<K> Session<K> {
             Message::GetStats => {
                 // TODO(SRV-11): link statistics
             }
-            Message::DeviceInfo(_) | Message::LinkReady { .. } | Message::Stats(_) => {
-                warn!("ignoring host-only message");
+            Message::DeviceInfo(_)
+            | Message::LinkReady { .. }
+            | Message::Stats(_)
+            | Message::DevicePing
+            | Message::DeviceLoopback { .. } => {
+                debug!("ignoring a message to a host");
             }
         }
         None
@@ -577,10 +578,13 @@ impl<K> Session<K> {
             self.pending.link_ready = false;
             Message::LinkReady { token: self.token }
         } else if let Some(reason) = self.pending.disconnect.take() {
-            Message::Disconnect(reason)
+            Message::Disconnect {
+                from: Role::Device,
+                reason,
+            }
         } else if self.pending.ping {
             self.pending.ping = false;
-            Message::Ping
+            Message::DevicePing
         } else {
             return None;
         };
@@ -873,10 +877,17 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             warn!("message received while transport is down, ignoring");
             return None;
         }
-        // any hello but a device's starts a session, a malformed one to be refused; told from its header alone, so
-        // that the message is decoded where it is handled and not moved there (550 bytes of flash on Cortex-M0+)
-        let starts_session =
-            kind == Kind::Hello as u8 && Hello::role_of(payload) != Some(Role::Device);
+        // told from the kind and the role byte alone, so that the message is decoded where it is handled and not moved
+        // there (550 bytes of flash on Cortex-M0+)
+        let sender = ww_link::sender_of(kind, payload);
+        // any hello but a device's starts a session, a malformed one to be refused
+        let starts_session = kind == Kind::Hello as u8 && sender != Some(Role::Device);
+        if sender != Some(Role::Host) && !starts_session {
+            // of the session the other way, where this node is the host, or of none: it neither takes a slot nor keeps
+            // a session alive
+            trace!("a message of kind {} not from a host, ignoring", kind);
+            return None;
+        }
         let slot = self.slot_for(key, starts_session)?;
         let s = &mut self.sessions[Self::idx(slot)];
         s.last_rx_at = Some(now);
@@ -1026,9 +1037,9 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         }
     }
 
-    /// Framer kind to use for data messages.
+    /// Framer kind of the data messages a device sends.
     pub const fn data_kind() -> u8 {
-        Kind::Data0 as u8
+        Kind::Data2 as u8
     }
 
     /// Tell every host that the device is going away (e.g., rebooting to perform a firmware update).
@@ -1065,9 +1076,9 @@ impl<'a> DeviceLink<'a> {
         self.handle_message_from(now, (), kind, payload)
     }
 
-    /// Framer kind to use for data messages.
+    /// Framer kind of the data messages a device sends.
     pub const fn data_kind() -> u8 {
-        Kind::Data0 as u8
+        Kind::Data2 as u8
     }
 }
 

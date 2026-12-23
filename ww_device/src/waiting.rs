@@ -5,7 +5,7 @@
 //! already arrived, then serves the request of the highest priority, the oldest first among equals.
 
 use wire_weaver::{ConnectionId, Priority};
-use ww_link::Kind;
+use ww_link::{Kind, Role};
 
 use crate::time::Instant;
 use crate::timed::{Next, TimedRequests, sealed};
@@ -232,7 +232,9 @@ impl<Q: TimedRequests, const SLOTS: usize, const BYTES: usize> TimedRequests
         } else {
             // what starts or ends a session comes after the requests sent before it; the others need no order
             let session = [Kind::Hello, Kind::LinkSetup, Kind::Disconnect];
-            session.iter().any(|&of| of as u8 == kind) && self.waits()
+            session.iter().any(|&of| of as u8 == kind)
+                && ww_link::sender_of(kind, message) != Some(Role::Device)
+                && self.waits()
         }
     }
 

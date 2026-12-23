@@ -701,7 +701,7 @@ impl<
                 received = true;
                 if let Some((key, kind, message)) = self.rx.message() {
                     // so that messages which don't wait can't hold back those that do
-                    turn = kind != LinkTable::<Rx::Key, N>::data_kind();
+                    turn = kind != ww_link::Kind::Data0 as u8;
                     let addressed = self.rx.addressed();
                     if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
                         // no session: the caller needn't have one (CBUS-3)

@@ -23,10 +23,10 @@ use crate::event_loop::rx_dispatcher::{DispatcherCommand, DispatcherMessage, RxD
 use crate::tap::LinkEvents;
 
 const PEER_TIMEOUT: Duration = Duration::from_millis(ww_link::PEER_TIMEOUT_MS);
+/// A device sending Data1 in a loop warns once per this many messages.
+const OTHER_CHANNEL_WARN_EVERY: u32 = 256;
 /// How many messages that fail to decode (probably from an old session or a different link version)
 /// to tolerate before giving up.
-/// A device sending Data1 or Data2 in a loop warns once per this many messages.
-const OTHER_CHANNEL_WARN_EVERY: u32 = 256;
 const MAX_MALFORMED_MESSAGES: u32 = 10;
 
 pub(crate) enum RxInput<'i> {
@@ -81,7 +81,7 @@ pub(crate) struct RxCore {
 
     last_rx_at: Option<Instant>,
     malformed_messages_left: u32,
-    /// Data1 and Data2 messages dropped, the warning is printed for the first and every `OTHER_CHANNEL_WARN_EVERY`th
+    /// Data1 messages dropped, the warning is printed for the first and every `OTHER_CHANNEL_WARN_EVERY`th
     other_channel_drops: u32,
     /// See [Command::Connect](crate::event_loop::command::Command::Connect)`::keep_streams_on_loss`
     keep_streams_on_loss: bool,
@@ -410,7 +410,15 @@ impl RxCore {
             warn!("message received while transport is down, ignoring");
             return Ok(None);
         }
-        self.last_rx_at = Some(now);
+        match ww_link::sender_of(kind, payload) {
+            Some(Role::Device) => self.last_rx_at = Some(now),
+            Some(Role::Host) => {
+                // of the session the other way, where this side is the device
+                trace!("message of kind {kind} from a host, ignoring");
+                return Ok(None);
+            }
+            None => {}
+        }
         let r = match Message::decode(kind, payload) {
             Ok(Message::DeviceInfo(info))
                 if !self.token_seen && info.token == pre_hello_token(self.token) =>
@@ -476,14 +484,14 @@ impl RxCore {
         trace!("rx: {msg:?}");
         match msg {
             Message::Data { channel, bytes } => {
-                if channel != 0 {
-                    // Data0 is ww_client_server, Data1 and Data2 are reserved for other protocols
+                if channel != Kind::Data2 as u8 {
+                    // a device sends ww_client_server on Data2, Data1 is Chorus
                     if self
                         .other_channel_drops
                         .is_multiple_of(OTHER_CHANNEL_WARN_EVERY)
                     {
                         warn!(
-                            "dropping data on channel {channel}, only channel 0 is handled ({} dropped so far)",
+                            "dropping data on channel {channel}, only channel 2 is handled ({} dropped so far)",
                             self.other_channel_drops
                         );
                     }
@@ -501,7 +509,7 @@ impl RxCore {
                 self.dispatcher
                     .handle_msg(DispatcherMessage::MessageBytes(bytes));
             }
-            Message::Disconnect(reason) => {
+            Message::Disconnect { reason, .. } => {
                 self.events
                     .disconnected(&format!("remote: {reason:?}"), false);
                 if self.phase != Phase::Up && reason != DisconnectReason::IncompatibleVersion {
@@ -519,7 +527,7 @@ impl RxCore {
                 }
                 return Ok(Some(EventLoopExitReason::DisconnectFromDevice(reason)));
             }
-            Message::Ping | Message::Nop => {}
+            Message::DevicePing | Message::Nop => {}
             Message::Hello(hello) => {
                 // the same token: the device answers one of the hellos resent while it was slow
                 if self.token_seen && hello.token == self.token && hello.role == Role::Device {
@@ -622,7 +630,7 @@ impl RxCore {
                     .unwrap_or(DeviceApiInfo::empty())));
                 self.output.push_back(RxOutput::ToTx(ToTx::LinkReady));
             }
-            Message::Loopback { repeat, seq, data } => {
+            Message::DeviceLoopback { repeat, seq, data } => {
                 if self.phase == Phase::Up
                     && let Some(sink) = &mut self.dispatcher.forward_sink
                 {
@@ -641,7 +649,11 @@ impl RxCore {
                     }));
                 }
             }
-            Message::LinkSetup(_) | Message::GetStats | Message::Stats(_) => {
+            Message::LinkSetup(_)
+            | Message::GetStats
+            | Message::Stats(_)
+            | Message::Ping
+            | Message::Loopback { .. } => {
                 warn!("ignoring device-only or unsupported message: {msg:?}");
             }
         }

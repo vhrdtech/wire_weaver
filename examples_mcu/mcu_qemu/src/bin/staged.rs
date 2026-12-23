@@ -184,7 +184,7 @@ fn answer(sent: &Packets) -> Answer {
             let Some((kind, message)) = framer.message() else {
                 break;
             };
-            if Kind::from_repr(kind) != Some(Kind::Data0) {
+            if Kind::from_repr(kind) != Some(Kind::Data2) {
                 continue;
             }
             assert_eq!(found, Answer::None, "one answer");

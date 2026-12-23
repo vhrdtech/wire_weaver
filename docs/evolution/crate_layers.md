@@ -211,7 +211,7 @@ A generation is not a number of its own (EVO-71). Each of the four crates declar
 ```toml
 # ww_link/Cargo.toml
 [package.metadata.wire_weaver]
-wire = "w1.0"
+wire = "w2.0"
 ```
 
 ```rust
@@ -234,7 +234,7 @@ So a break of the layer is bumped in one place:
   [[conformance corpus]] ([conformance](../serdes/conformance.md)) and their own byte tests guard them instead.
   `ww_link`'s `hello::tests::frozen_payload_bytes` holds the hello's bytes.
 
-All four are on `w1.0` today, generation 1.
+`shrink_wrap` and `ww_framer` are on generation 1 today, `ww_link` on 2, and `ww_client_server` on 3.
 
 ## The hub and version skew
 

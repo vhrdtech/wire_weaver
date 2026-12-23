@@ -292,7 +292,7 @@ impl fmt::Display for LinkMessage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} -> {}: ", self.from, self.to)?;
         match Kind::from_repr(self.kind) {
-            Some(Kind::Data0) => f.write_str("client-server message")?,
+            Some(Kind::Data0 | Kind::Data2) => f.write_str("client-server message")?,
             Some(kind) => write!(f, "link message {kind:?}")?,
             None => write!(f, "link message of kind {}", self.kind)?,
         }

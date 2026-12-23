@@ -260,7 +260,10 @@ fn hosts_without_a_token_or_with_a_stale_one() {
     };
     assert!(matches!(
         Message::decode(Kind::Disconnect as u8, reason),
-        Ok(Message::Disconnect(DisconnectReason::IncompatibleVersion))
+        Ok(Message::Disconnect {
+            from: Role::Device,
+            reason: DisconnectReason::IncompatibleVersion
+        })
     ));
     let old_setup = Message::LinkSetup(LinkSetup {
         host_user_version: host(),
@@ -330,7 +333,7 @@ fn data_accumulation_ping_and_peer_timeout() {
 
     let t2 = t1 + PING;
     link.handle_timeout(t2);
-    assert_eq!(kinds(&drain(&mut link, t2)), [Some(Kind::Ping), None]);
+    assert_eq!(kinds(&drain(&mut link, t2)), [Some(Kind::DevicePing), None]);
 
     // peer timeout counts from the last received message, the next ping comes first
     assert_eq!(link.poll_timeout(), Some(t2 + PING));
@@ -366,7 +369,7 @@ fn an_empty_flush_does_not_delay_the_ping() {
     let t2 = t1 + PING;
     link.handle_timeout(t2);
     link.on_flushed(t2);
-    assert_eq!(kinds(&drain(&mut link, t2)), [Some(Kind::Ping), None]);
+    assert_eq!(kinds(&drain(&mut link, t2)), [Some(Kind::DevicePing), None]);
     assert_eq!(link.poll_timeout(), Some(t2 + PING));
 }
 
@@ -387,7 +390,10 @@ fn incompatible_and_dynamic_hosts() {
         };
         assert!(matches!(
             Message::decode(Kind::Disconnect as u8, reason).unwrap(),
-            Message::Disconnect(DisconnectReason::IncompatibleVersion)
+            Message::Disconnect {
+                from: Role::Device,
+                reason: DisconnectReason::IncompatibleVersion
+            }
         ));
         assert_eq!(link.poll_event(), None);
         assert!(!link.is_up());
@@ -560,7 +566,10 @@ fn stragglers_and_session_changes() {
     feed(
         &mut link,
         now,
-        &Message::Disconnect(DisconnectReason::RequestByUser),
+        &Message::Disconnect {
+            from: Role::Host,
+            reason: DisconnectReason::RequestByUser,
+        },
         &mut scratch,
     );
     assert!(drain(&mut link, now).is_empty());
@@ -588,7 +597,10 @@ fn stragglers_and_session_changes() {
     feed(
         &mut link,
         now,
-        &Message::Disconnect(DisconnectReason::RequestByUser),
+        &Message::Disconnect {
+            from: Role::Host,
+            reason: DisconnectReason::RequestByUser,
+        },
         &mut scratch,
     );
     assert_eq!(
@@ -650,7 +662,8 @@ fn generic_error() {
 fn loopback() {
     let mut scratch = [0u8; 16];
     let (kind, bytes) = loopback_reply(7, &[1, 2, 3], &mut scratch).unwrap();
-    let Message::Loopback { repeat, seq, data } = Message::decode(kind, bytes).unwrap() else {
+    let Message::DeviceLoopback { repeat, seq, data } = Message::decode(kind, bytes).unwrap()
+    else {
         panic!()
     };
     assert_eq!((repeat, seq, data), (0, 7, &[1u8, 2, 3][..]));
@@ -847,12 +860,12 @@ fn blocking_server() {
             Kind::Hello,
             Kind::DeviceInfo,
             Kind::LinkReady,
-            Kind::Data0,
-            Kind::Data0,
-            Kind::Data0,
-            Kind::Data0,
-            Kind::Data0,
-            Kind::Data0,
+            Kind::Data2,
+            Kind::Data2,
+            Kind::Data2,
+            Kind::Data2,
+            Kind::Data2,
+            Kind::Data2,
             Kind::Disconnect
         ]
     );
@@ -939,7 +952,7 @@ fn blocking_server_takes_a_sink_that_is_not_send() {
     let received = host.messages(&sent.borrow().0);
     let events: Vec<Event<'_>> = received
         .iter()
-        .filter(|(kind, _)| *kind == Kind::Data0)
+        .filter(|(kind, _)| *kind == Kind::Data2)
         .map(|(_, bytes)| Event::from_ww_bytes(bytes).unwrap())
         .collect();
     assert_eq!(events.len(), 2);
@@ -1379,7 +1392,7 @@ mod async_server {
             push(&queue, &Message::Data { channel: 0, bytes });
             run_ready(&mut server);
         }
-        assert_eq!(*log.borrow(), [Out::Message(Kind::Data0); 4]);
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2); 4]);
         log.borrow_mut().clear();
 
         // an urgent request: its reply goes out at once, with what waited
@@ -1391,13 +1404,13 @@ mod async_server {
             },
         );
         run_ready(&mut server);
-        assert_eq!(*log.borrow(), [Out::Message(Kind::Data0), Out::Flush]);
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2), Out::Flush]);
         log.borrow_mut().clear();
 
         // an event from the main loop waits for the accumulation window
         embassy_futures::block_on(server.send(&[0, 0x55])).unwrap();
         run_ready(&mut server);
-        assert_eq!(*log.borrow(), [Out::Message(Kind::Data0)]);
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2)]);
         log.borrow_mut().clear();
 
         // deferred replies (generated `_send_return`) from outside `handle`: by the request's priority, to the
@@ -1412,7 +1425,7 @@ mod async_server {
             reply,
         ))
         .unwrap();
-        assert_eq!(*log.borrow(), [Out::Message(Kind::Data0)]);
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2)]);
         embassy_futures::block_on(server.sink().send_reply_with(
             wire_weaver::Route::reply(wire_weaver::Priority::URGENT, connection),
             reply,
@@ -1421,8 +1434,8 @@ mod async_server {
         assert_eq!(
             *log.borrow(),
             [
-                Out::Message(Kind::Data0),
-                Out::Message(Kind::Data0),
+                Out::Message(Kind::Data2),
+                Out::Message(Kind::Data2),
                 Out::Flush
             ]
         );
@@ -1435,7 +1448,7 @@ mod async_server {
         ))
         .unwrap();
         embassy_futures::block_on(server.sink().sink.flush()).unwrap();
-        assert_eq!(*log.borrow(), [Out::Message(Kind::Data0), Out::Flush]);
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2), Out::Flush]);
     }
 
     /// A clock set by the test, whose timers fire once it has passed them.
@@ -1743,7 +1756,7 @@ fn blocking_server_routes_a_global_path_into_a_mount() {
     let received = host.messages(&sent.0);
     let events: Vec<Event<'_>> = received
         .iter()
-        .filter(|(kind, _)| *kind == Kind::Data0)
+        .filter(|(kind, _)| *kind == Kind::Data2)
         .map(|(_, bytes)| Event::from_ww_bytes(bytes).unwrap())
         .collect();
     assert_eq!(events.len(), 2);

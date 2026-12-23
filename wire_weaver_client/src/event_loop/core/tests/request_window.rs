@@ -155,7 +155,7 @@ fn a_queued_request_gives_its_room_back() {
     let mut buf = [0u8; 32];
     let bytes =
         wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&queued, &mut buf).unwrap();
-    p.feed_from_device(now, &Message::Data { channel: 0, bytes });
+    p.feed_from_device(now, &Message::Data { channel: 2, bytes });
     assert_eq!(requests(&mut p), [2]);
 }
 

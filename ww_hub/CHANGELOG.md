@@ -26,6 +26,7 @@
 
 ### Breaking
 
+- Tunnels carry answers on Data2 and `DeviceLoopback`: update the hub with its programs (EVO-113).
 - A program hosting the hub links no TLS stack; it fetches snapshots only with `wire_weaver_client`'s `snapshot_fetch` on (SRV-28).
 
 ### Fixes

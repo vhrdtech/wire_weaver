@@ -11,7 +11,7 @@ license.workspace = true
 
 [package.metadata.wire_weaver]
 # its line is the GENERATION in the link setup hello (EVO-23): a wire break bumps it
-wire = "w1.3"
+wire = "w2.0"
 
 [features]
 default = []

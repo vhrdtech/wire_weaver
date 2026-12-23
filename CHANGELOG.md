@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - `ww bus watch`, `ww list --can` and the hub no longer miss a node that joins right after the start. See `wire_weaver_client`.
+- **Breaking:** a link message tells who sent it, link generation 2; update hosts and devices together (EVO-113). See `ww_link`.
 
 ## [0.19.1] - 2026-12-23
 

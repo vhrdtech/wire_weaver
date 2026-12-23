@@ -314,9 +314,17 @@ impl<C: Connect> BackendLink<C> {
                 return None;
             };
             let (kind, payload) = reader.message()?;
-            self.last_rx = now;
+            match ww_link::sender_of(kind, payload) {
+                Some(Role::Device) => self.last_rx = now,
+                // a host's: of a session the other way, never of this one
+                Some(Role::Host) => {
+                    self.consume();
+                    continue;
+                }
+                None => {}
+            }
             match Message::decode(kind, payload) {
-                Ok(Message::Data { channel: 0, .. }) if self.phase == Phase::Up => {
+                Ok(Message::Data { channel: 2, .. }) if self.phase == Phase::Up => {
                     self.held = true;
                     let Io::Framed { reader, .. } = &self.io else {
                         unreachable!("matched above");
@@ -407,7 +415,10 @@ impl<C: Connect> BackendLink<C> {
         {
             push(
                 writer,
-                &Message::Disconnect(DisconnectReason::RequestByUser),
+                &Message::Disconnect {
+                    from: Role::Host,
+                    reason: DisconnectReason::RequestByUser,
+                },
             );
             // a backend that doesn't read any more learns it from the stream's end instead
             let _ = writer.flush().await;
@@ -504,7 +515,7 @@ fn control(
             *info = Some(device.make_owned());
             Then::Setup
         }
-        Message::Disconnect(reason) => Then::Down(LinkDown::Disconnect(reason)),
+        Message::Disconnect { reason, .. } => Then::Down(LinkDown::Disconnect(reason)),
         // pings, and what doesn't fit the phase: only the time counts
         _ => Then::Nothing,
     }

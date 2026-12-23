@@ -287,16 +287,19 @@ pub const PING_INTERVAL_MS: u64 = 3000;
 pub const PEER_TIMEOUT_MS: u64 = 10_000;
 
 /// Message kinds, carried as [ww_framer] `user_kind`.
+///
+/// A kind says which side of a session sent the message, on every medium ([sender_of]): two peers that each serve
+/// and call hold a session both ways on one link, and a message of one never reads as a message of the other.
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Kind {
-    /// ww_client_server bytes
+    /// Requests: ww_client_server bytes from a host.
     Data0 = 0,
     /// Chorus, the bus API: a `ww_chorus::ChorusMessage`, outside of any session. A device without a Chorus node
     /// drops it.
     Data1 = 1,
-    /// Reserved for a later use, not free for applications: a device drops it today.
+    /// What a server sends: ww_client_server bytes from a device, its answers, events and stream items.
     Data2 = 2,
 
     /// Empty message sent right before link setup and forced out immediately.
@@ -318,7 +321,7 @@ pub enum Kind {
     /// Guard against host starting to send before device received LinkSetup to avoid losing messages.
     LinkReady = 7,
 
-    /// Sent periodically when there are no data messages from both host and device sides
+    /// Sent by a host that sent nothing else for [PING_INTERVAL_MS]. A device sends [Kind::DevicePing].
     Ping = 8,
 
     /// Sent from host to device, if requested by user
@@ -326,7 +329,8 @@ pub enum Kind {
     /// Sent in response to GetStats from device side
     Stats = 10,
 
-    /// Used to test hardware and software stack by sending lots of data back and forth.
+    /// Sent by a host to test hardware and software stack by sending lots of data back and forth. A device answers with
+    /// [Kind::DeviceLoopback].
     /// Payload is two u32's in LE and then test data till the end of a message.
     /// | repeat | seq | data ... |
     ///
@@ -335,10 +339,16 @@ pub enum Kind {
     /// * 1 and up - send one or more copies back (1 used to test the link integrity, more than 1 to test device-> host speed).
     Loopback = 11,
 
-    /// Sent from host to device to let it know that driver or application is stopping.
-    /// Sent from device to host to let it know that it is rebooting, e.g. to perform fw update.
-    /// Payload is [DisconnectReason].
+    /// Sent by a host to let the device know that the driver or application is stopping, and by a device to let the
+    /// host know that it is rebooting, e.g. to perform fw update.
+    ///
+    /// Payload is [DisconnectReason], then the sender's [Role] byte as in the [Hello].
     Disconnect = 12,
+
+    /// Sent by a device that sent nothing else for [PING_INTERVAL_MS].
+    DevicePing = 13,
+    /// A device's answer to [Kind::Loopback], the same payload with a `repeat` of 0.
+    DeviceLoopback = 14,
 }
 
 impl Kind {
@@ -357,8 +367,32 @@ impl Kind {
             10 => Kind::Stats,
             11 => Kind::Loopback,
             12 => Kind::Disconnect,
+            13 => Kind::DevicePing,
+            14 => Kind::DeviceLoopback,
             _ => return None,
         })
+    }
+}
+
+/// The side that sent a message, read from its kind and, for a hello and a disconnect, its role byte.
+///
+/// Each side of a session drops what its own side sent before it looks further: such a message belongs to the session
+/// the other way, and neither opens this one nor keeps it alive. `None` for a message of no session
+/// ([Kind::Data1], [Kind::Nop]), of an unknown kind or with an unknown role.
+pub fn sender_of(user_kind: u8, payload: &[u8]) -> Option<Role> {
+    match Kind::from_repr(user_kind)? {
+        Kind::Data0 | Kind::LinkSetup | Kind::Ping | Kind::GetStats | Kind::Loopback => {
+            Some(Role::Host)
+        }
+        Kind::Data2
+        | Kind::DeviceInfo
+        | Kind::LinkReady
+        | Kind::Stats
+        | Kind::DevicePing
+        | Kind::DeviceLoopback => Some(Role::Device),
+        Kind::Hello => Hello::role_of(payload),
+        Kind::Disconnect => payload.last().copied().and_then(Role::from_byte),
+        Kind::Data1 | Kind::Nop => None,
     }
 }
 
@@ -516,7 +550,7 @@ pub struct ClientMeta<'i> {
 /// Decoded link message, see [Kind] for details on each.
 #[derive(Debug)]
 pub enum Message<'i> {
-    /// `channel` is 0..=2 ([Kind::Data0] to [Kind::Data2])
+    /// `channel` is 0..=2 ([Kind::Data0] to [Kind::Data2]): a host's requests, Chorus, what a device sends
     Data {
         channel: u8,
         bytes: &'i [u8],
@@ -542,7 +576,18 @@ pub enum Message<'i> {
         seq: u32,
         data: &'i [u8],
     },
-    Disconnect(DisconnectReason),
+    Disconnect {
+        from: Role,
+        reason: DisconnectReason,
+    },
+    /// A device's [Message::Ping].
+    DevicePing,
+    /// A device's answer to [Message::Loopback].
+    DeviceLoopback {
+        repeat: u32,
+        seq: u32,
+        data: &'i [u8],
+    },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -573,7 +618,9 @@ impl<'i> Message<'i> {
             Message::GetStats => Kind::GetStats,
             Message::Stats(_) => Kind::Stats,
             Message::Loopback { .. } => Kind::Loopback,
-            Message::Disconnect(_) => Kind::Disconnect,
+            Message::Disconnect { .. } => Kind::Disconnect,
+            Message::DevicePing => Kind::DevicePing,
+            Message::DeviceLoopback { .. } => Kind::DeviceLoopback,
         }
     }
 
@@ -604,13 +651,19 @@ impl<'i> Message<'i> {
             Kind::GetStats => Message::GetStats,
             Kind::Stats => Message::Stats(payload),
             Kind::Loopback => {
-                let repeat = rd.read_u32().map_err(malformed)?;
-                let seq = rd.read_u32().map_err(malformed)?;
-                let data = rd.read_raw_slice(rd.bytes_left()).map_err(malformed)?;
+                let (repeat, seq, data) = read_loopback(&mut rd).map_err(malformed)?;
                 Message::Loopback { repeat, seq, data }
             }
             Kind::Disconnect => {
-                Message::Disconnect(DisconnectReason::des_shrink_wrap(&mut rd).map_err(malformed)?)
+                let reason = DisconnectReason::des_shrink_wrap(&mut rd).map_err(malformed)?;
+                let from = Role::from_byte(rd.read_u8().map_err(malformed)?)
+                    .ok_or(Error::Malformed(kind))?;
+                Message::Disconnect { from, reason }
+            }
+            Kind::DevicePing => Message::DevicePing,
+            Kind::DeviceLoopback => {
+                let (repeat, seq, data) = read_loopback(&mut rd).map_err(malformed)?;
+                Message::DeviceLoopback { repeat, seq, data }
             }
         })
     }
@@ -629,20 +682,32 @@ impl<'i> Message<'i> {
         match self {
             Message::Data { bytes, .. } => return Ok((kind, bytes)),
             Message::Stats(bytes) => return Ok((kind, bytes)),
-            Message::Nop | Message::Ping | Message::GetStats => {}
+            Message::Nop | Message::Ping | Message::DevicePing | Message::GetStats => {}
             Message::Hello(hello) => wr.write_raw_slice(&hello.to_bytes()).map_err(too_small)?,
             Message::LinkReady { token } => wr.write_u64(*token).map_err(too_small)?,
             Message::DeviceInfo(info) => info.ser_shrink_wrap(&mut wr).map_err(too_small)?,
             Message::LinkSetup(setup) => setup.ser_shrink_wrap(&mut wr).map_err(too_small)?,
-            Message::Loopback { repeat, seq, data } => {
+            Message::Loopback { repeat, seq, data }
+            | Message::DeviceLoopback { repeat, seq, data } => {
                 wr.write_u32(*repeat).map_err(too_small)?;
                 wr.write_u32(*seq).map_err(too_small)?;
                 wr.write_raw_slice(data).map_err(too_small)?;
             }
-            Message::Disconnect(reason) => reason.ser_shrink_wrap(&mut wr).map_err(too_small)?,
+            Message::Disconnect { from, reason } => {
+                reason.ser_shrink_wrap(&mut wr).map_err(too_small)?;
+                wr.write_raw_slice(&[from.byte()]).map_err(too_small)?;
+            }
         }
         Ok((kind, wr.finish_and_take().map_err(too_small)?))
     }
+}
+
+/// The payload of [Kind::Loopback] and [Kind::DeviceLoopback]: `repeat`, `seq` and the test data.
+fn read_loopback<'i>(rd: &mut BufReader<'i>) -> Result<(u32, u32, &'i [u8]), shrink_wrap::Error> {
+    let repeat = rd.read_u32()?;
+    let seq = rd.read_u32()?;
+    let data = rd.read_raw_slice(rd.bytes_left())?;
+    Ok((repeat, seq, data))
 }
 
 /// A token: 8 bytes little endian, or 0 when there are none (a peer built before tokens existed).
@@ -798,7 +863,85 @@ mod tests {
             seq: 7,
             data: &[0xAA; 10],
         });
-        round_trip(Message::Disconnect(DisconnectReason::RequestByUser));
+        for from in [Role::Host, Role::Device] {
+            round_trip(Message::Disconnect {
+                from,
+                reason: DisconnectReason::RequestByUser,
+            });
+            round_trip(Message::Disconnect {
+                from,
+                reason: DisconnectReason::Other(b'H'),
+            });
+        }
+        round_trip(Message::DevicePing);
+        round_trip(Message::DeviceLoopback {
+            repeat: 0,
+            seq: 7,
+            data: &[0xAA; 10],
+        });
+    }
+
+    /// The sender of every kind, told without decoding the message.
+    #[test]
+    fn each_kind_tells_its_sender() {
+        let host = [
+            Kind::Data0,
+            Kind::LinkSetup,
+            Kind::Ping,
+            Kind::GetStats,
+            Kind::Loopback,
+        ];
+        let device = [
+            Kind::Data2,
+            Kind::DeviceInfo,
+            Kind::LinkReady,
+            Kind::Stats,
+            Kind::DevicePing,
+            Kind::DeviceLoopback,
+        ];
+        assert!(
+            host.iter()
+                .all(|&k| sender_of(k as u8, &[]) == Some(Role::Host))
+        );
+        assert!(
+            device
+                .iter()
+                .all(|&k| sender_of(k as u8, &[]) == Some(Role::Device))
+        );
+        for kind in [Kind::Data1, Kind::Nop, Kind::Hello, Kind::Disconnect] {
+            assert_eq!(sender_of(kind as u8, &[]), None);
+        }
+        assert_eq!(sender_of(200, &[]), None);
+        for from in [Role::Host, Role::Device] {
+            let mut scratch = [0u8; 16];
+            let hello = Message::Hello(Hello::new(from, 1, 7));
+            let (kind, payload) = hello.encode(&mut scratch).unwrap();
+            assert_eq!(sender_of(kind, payload), Some(from));
+            let disconnect = Message::Disconnect {
+                from,
+                reason: DisconnectReason::Other(3),
+            };
+            let (kind, payload) = disconnect.encode(&mut scratch).unwrap();
+            assert_eq!(sender_of(kind, payload), Some(from));
+        }
+    }
+
+    /// The reason comes first, as before link generation 2; without a readable role a disconnect is refused.
+    #[test]
+    fn disconnect_bytes() {
+        let mut scratch = [0u8; 4];
+        let message = Message::Disconnect {
+            from: Role::Device,
+            reason: DisconnectReason::IncompatibleVersion,
+        };
+        let (kind, payload) = message.encode(&mut scratch).unwrap();
+        assert_eq!((kind, payload), (12, &[3, b'D'][..]));
+        for payload in [&[3][..], &[3, b'X']] {
+            assert!(matches!(
+                Message::decode(12, payload),
+                Err(Error::Malformed(Kind::Disconnect))
+            ));
+        }
     }
 
     #[test]

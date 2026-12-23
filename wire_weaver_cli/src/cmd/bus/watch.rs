@@ -63,9 +63,9 @@ pub(super) async fn watch(args: WatchArgs, selection: &Selection) -> Result<Ran>
     };
     let mut stop = StopSignal::install();
     let bus = open_selected(selection, "watch").await?;
-    let discovery = BusDiscovery::start(&bus, DiscoveryConfig::new().listen_only(args.listen_only));
+    let config = DiscoveryConfig::new().listen_only(args.listen_only);
+    let (discovery, mut events) = BusDiscovery::start_with_events(&bus, config);
     discovery.watch_liveliness(liveliness);
-    let mut events = discovery.events();
     let quit_key = QuitKey::listen(&stop);
     eprintln!(
         "Watching {}, {} to stop",

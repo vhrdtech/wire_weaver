@@ -424,8 +424,9 @@ impl Bus {
             .await
             .map_err(|e| format!("{e:#}"))?;
         // a program that wants more says so
-        let discovery = BusDiscovery::start(&can, DiscoveryConfig::new().listen_only(true));
-        let (port, events) = (can.chorus(), discovery.events());
+        let (discovery, events) =
+            BusDiscovery::start_with_events(&can, DiscoveryConfig::new().listen_only(true));
+        let port = can.chorus();
         let bus = Arc::new(Bus {
             name: name.to_owned(),
             can,

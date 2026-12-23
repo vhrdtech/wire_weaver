@@ -157,7 +157,10 @@ impl ww_device::Clock for TokioClock {
 pub(crate) struct Echo;
 
 impl Echo {
-    fn reply<'a>(data: &[u8], scratch: &'a mut [u8]) -> Result<&'a [u8], ShrinkWrapError> {
+    pub(crate) fn reply<'a>(
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
         let mut rd = BufReader::new(data);
         let seq = UVlq32(rd.read_uvlq32()?);
         let data = &data[data.len() - rd.bytes_left()..];
@@ -297,7 +300,8 @@ async fn device(
 }
 
 /// The API of the test devices.
-const TEST_API: FullVersion<'static> = FullVersion::new("test_api", Version::new(0, 3, 1));
+pub(crate) const TEST_API: FullVersion<'static> =
+    FullVersion::new("test_api", Version::new(0, 3, 1));
 
 pub(crate) fn link_config() -> LinkConfig<'static> {
     LinkConfig::new(
@@ -946,7 +950,7 @@ async fn previous_session_leftovers_are_dropped() {
     // Start and one Continue of a 300 byte reply
     let half = old_session_packets(
         &[Message::Data {
-            channel: 0,
+            channel: 2,
             bytes: &big,
         }],
         2,

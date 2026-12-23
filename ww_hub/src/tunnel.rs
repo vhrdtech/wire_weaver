@@ -84,7 +84,7 @@ impl TunnelQueue {
             return;
         }
         inner.data_bytes += bytes.len();
-        inner.items.push_back((Kind::Data0 as u8, bytes, true));
+        inner.items.push_back((Kind::Data2 as u8, bytes, true));
         drop(inner);
         self.notify.notify_one();
     }
@@ -261,7 +261,7 @@ pub(crate) async fn serve(
             _ = queue.notify.notified(), if up => {
                 let (items, closed) = queue.take();
                 for (kind, bytes, _) in items {
-                    if kind == Kind::Data0 as u8 && link.check_send(bytes.len()).is_err() {
+                    if kind == Kind::Data2 as u8 && link.check_send(bytes.len()).is_err() {
                         debug!("ww hub: tunnel {id}: event of {} bytes not sent", bytes.len());
                         continue;
                     }
@@ -326,7 +326,7 @@ mod tests {
         let q = TunnelQueue::new();
         q.push_data(vec![0; QUEUE_DATA_BYTES - 10]);
         q.push_data(vec![1; 20]);
-        q.push(Kind::Data0, vec![2; 100]);
+        q.push(Kind::Data2, vec![2; 100]);
         q.push_data(vec![3; 5]);
         assert_eq!(q.dropped(), 1);
         let (items, closed) = q.take();

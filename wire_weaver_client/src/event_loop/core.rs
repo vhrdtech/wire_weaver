@@ -749,7 +749,7 @@ pub(crate) mod tests {
     use crate::event_loop::rx_dispatcher::LATE_REPLY_WINDOW;
     use std::num::NonZeroU32;
     use tokio::sync::oneshot;
-    use ww_link::{DeviceInfo, DisconnectReason, Kind, Message};
+    use ww_link::{DeviceInfo, DisconnectReason, Kind, Message, Role};
     use ww_version::{
         ApiHashPair, CompactVersion, FullVersion, FullVersionOwned, GlobalTypeId, Version,
         VersionOwned, WireVersion,
@@ -1260,7 +1260,7 @@ pub(crate) mod tests {
             let split = device_packets(
                 &mut *dev,
                 &[Message::Data {
-                    channel: 0,
+                    channel: 2,
                     bytes: &[0xAB; 150],
                 }],
             );
@@ -1580,7 +1580,7 @@ pub(crate) mod tests {
         );
         p.timers(now + Duration::from_secs(3));
         assert_eq!(p.tx.in_flight(), 1);
-        p.feed_from_device(now + Duration::from_secs(6), &Message::Ping);
+        p.feed_from_device(now + Duration::from_secs(6), &Message::DevicePing);
         p.timers(now + Duration::from_secs(2) + LATE_REPLY_WINDOW);
         assert_eq!(p.tx.in_flight(), 0);
     }
@@ -1671,12 +1671,12 @@ pub(crate) mod tests {
         let mut buf = [0u8; 32];
         let bytes =
             wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&event, &mut buf).unwrap();
-        p.feed_from_device(now, &Message::Data { channel: 0, bytes });
+        p.feed_from_device(now, &Message::Data { channel: 2, bytes });
     }
 
-    /// Data1 and Data2 are not ww_client_server traffic: dropped, and Data0 keeps working.
+    /// Data0 is a host's and Data1 is Chorus: neither is an answer, and Data2 keeps working.
     #[test]
-    fn data1_and_data2_are_dropped() {
+    fn data0_and_data1_are_dropped() {
         let now = Instant::now();
         let mut p = Pair::new();
         let mut connected = connect(&mut p, now);
@@ -1701,12 +1701,12 @@ pub(crate) mod tests {
         let mut buf = [0u8; 32];
         let bytes =
             wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&event, &mut buf).unwrap();
-        for channel in [1, 2] {
+        for channel in [0, 1] {
             p.feed_from_device(now, &Message::Data { channel, bytes });
             assert_eq!(p.tx.in_flight(), 1, "channel {channel} is not an answer");
         }
         reply(&mut p, now, 1, &[]);
-        assert_eq!(p.tx.in_flight(), 0, "Data0 still answers");
+        assert_eq!(p.tx.in_flight(), 0, "Data2 still answers");
     }
 
     /// A live handover's holder side (CLT-44): paused, nothing goes out and requests are held; relinked over the
@@ -1903,7 +1903,7 @@ pub(crate) mod tests {
         let bytes =
             wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&data, &mut buf).unwrap();
         let data_bytes = bytes.to_vec();
-        p.feed_from_device(now, &Message::Data { channel: 0, bytes });
+        p.feed_from_device(now, &Message::Data { channel: 2, bytes });
         match sink.try_recv().unwrap() {
             Forwarded::Reply { tag, event, last } => {
                 assert_eq!((tag, last), (7, false));
@@ -1968,7 +1968,7 @@ pub(crate) mod tests {
         assert_eq!(kinds(&p.take_sent()), [Kind::Data0, Kind::Loopback]);
         p.feed_from_device(
             now,
-            &Message::Loopback {
+            &Message::DeviceLoopback {
                 repeat: 0,
                 seq: 3,
                 data: &[1, 2],
@@ -2105,7 +2105,13 @@ pub(crate) mod tests {
         let now = Instant::now();
         let mut p = Pair::new();
         connect(&mut p, now);
-        p.feed_from_device(now, &Message::Disconnect(DisconnectReason::RequestByUser));
+        p.feed_from_device(
+            now,
+            &Message::Disconnect {
+                from: Role::Device,
+                reason: DisconnectReason::RequestByUser,
+            },
+        );
         assert!(
             p.take_sent().is_empty(),
             "no Disconnect back to a device that disconnected"
@@ -2257,7 +2263,10 @@ pub(crate) mod tests {
         );
         p.feed_from_device(
             now,
-            &Message::Disconnect(DisconnectReason::IncompatibleVersion),
+            &Message::Disconnect {
+                from: Role::Device,
+                reason: DisconnectReason::IncompatibleVersion,
+            },
         );
         assert!(p.tx_exit.is_some());
         assert!(matches!(
@@ -2648,7 +2657,7 @@ pub(crate) mod tests {
         let data = data.to_vec();
         p.feed_from_device(
             now,
-            &Message::Loopback {
+            &Message::DeviceLoopback {
                 repeat: 0,
                 seq,
                 data: &data,
@@ -2657,7 +2666,13 @@ pub(crate) mod tests {
         assert_eq!(kinds(&p.take_sent()), [Kind::Loopback]);
 
         // link down: the test is aborted
-        p.feed_from_device(now, &Message::Disconnect(DisconnectReason::RequestByUser));
+        p.feed_from_device(
+            now,
+            &Message::Disconnect {
+                from: Role::Device,
+                reason: DisconnectReason::RequestByUser,
+            },
+        );
         let mut last = None;
         while let Ok(m) = progress_rx.try_recv() {
             last = Some(m);

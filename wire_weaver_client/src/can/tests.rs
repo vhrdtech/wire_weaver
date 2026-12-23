@@ -15,6 +15,7 @@ use ww_device::can::{CanSink, CanSource};
 use ww_framer::traits::MessageKind;
 use ww_link::CanId;
 
+mod both_ways;
 mod budget;
 mod device_order;
 mod discovery;

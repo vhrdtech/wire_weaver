@@ -105,9 +105,9 @@ fn tracers_get_data_messages_and_link_changes_until_gone() {
     tap.link_ready(&[]);
     tap.message(Dir::Tx, ww_link::Kind::Data0 as u8, &[1]);
     // an empty event and a link message are no data
-    tap.message(Dir::Rx, ww_link::Kind::Data0 as u8, &[]);
+    tap.message(Dir::Rx, ww_link::Kind::Data2 as u8, &[]);
     tap.message(Dir::Rx, ww_link::Kind::Data2 as u8 + 1, &[5]);
-    tap.message(Dir::Rx, ww_link::Kind::Data1 as u8, &[2]);
+    tap.message(Dir::Rx, ww_link::Kind::Data2 as u8, &[2]);
     tap.link_event(&LinkEvent::Error { what: "e" });
     tap.link_event(&LinkEvent::Disconnected {
         reason: "r",

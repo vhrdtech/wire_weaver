@@ -197,8 +197,8 @@ fn two_hosts_on_one_socket() {
     run(&mut server);
     a.receive(&socket);
     b.receive(&socket);
-    assert_eq!(a.take(Kind::Data0), [urgent(0xA)]);
-    assert_eq!(b.take(Kind::Data0), [urgent(0xB)]);
+    assert_eq!(a.take(Kind::Data2), [urgent(0xA)]);
+    assert_eq!(b.take(Kind::Data2), [urgent(0xB)]);
 }
 
 /// With one session, a new host's hello takes the device over; the previous host is not heard after that, not even
@@ -239,8 +239,8 @@ fn a_new_host_takes_the_device_over() {
     assert_eq!(events[0].event, LinkEvent::Up);
     a.receive(&socket);
     b.receive(&socket);
-    assert!(a.take(Kind::Data0).is_empty(), "host 1 is not served");
-    assert_eq!(b.take(Kind::Data0), [urgent(0xB)]);
+    assert!(a.take(Kind::Data2).is_empty(), "host 1 is not served");
+    assert_eq!(b.take(Kind::Data2), [urgent(0xB)]);
 }
 
 /// The hello goes outside the framer both ways (EVO-23): a host whose framer is of another generation (a made-up
@@ -302,7 +302,7 @@ fn hello_outside_the_framer() {
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(events[0].event, LinkEvent::Up);
     host.receive(&socket);
-    assert_eq!(host.take(Kind::Data0), [urgent(1)]);
+    assert_eq!(host.take(Kind::Data2), [urgent(1)]);
 }
 
 #[test]

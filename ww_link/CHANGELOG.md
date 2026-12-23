@@ -8,6 +8,7 @@
 
 ### Features
 
+- `sender_of`: whether a host or a device sent a message, from its kind and payload (EVO-113).
 - `can::may_overtake`: whether a one-frame urgent message may pass a split one of a lower priority (TR-35).
 - `CanReceiver::with_groups` takes frames to groups; `Delivery` says the destination and priority (CBUS-3).
 - `CanFilter`: the acceptance filters of a node for a CAN controller (CBUS-3).
@@ -26,6 +27,8 @@
 
 ### Breaking
 
+- Wire line `w2.0`: a device sends data on Data2, `DevicePing` and `DeviceLoopback`; peers of generation 1 are refused (EVO-113).
+- `Message::Disconnect` has `from`, the sender's `Role`, and `reason` (EVO-113).
 - `DeviceInfo::rx_frames` is appended (EVO-110), wire-compatible: struct literals add it.
 - `CanSender::source` is a `SourceId`; `CanReceiver::own` returns an `Option`; `CanTransmitter::own` is `source` (CBUS-2).
 - Appended (SRV-47, EVO-84), wire-compatible: `DeviceInfo::request_context` (`#[default = false]`: the device reads request contexts and `Cancel`) and `LinkSetup::host_model_wire` (`#[default = None]`: the host's `ww_client_server` wire version, which error kinds it reads). Older bytes read as the defaults; encoding a `LinkSetup` without the field now writes its flag. Struct literals add the fields.

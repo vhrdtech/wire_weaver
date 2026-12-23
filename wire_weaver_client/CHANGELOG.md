@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
 - `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
 - `PathOp::Write` answers a typed refusal as `Ok` with `Result<(), E>` bytes: check `PathAnswer::into_written`, not only `Err` (CLT-114).
@@ -129,6 +130,7 @@
 
 ### Features
 
+- `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).
 - `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).
 - `BusDiscovery::set_role` changes at run time whether the host listens, reads infos or allocates (CBUS-22).
 - `device_list::boards` joins the entries of one board on USB and CAN by serial number; new `Transport::Can`.

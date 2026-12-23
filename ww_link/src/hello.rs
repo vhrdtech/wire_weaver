@@ -49,14 +49,14 @@ pub enum Role {
 }
 
 impl Role {
-    const fn byte(self) -> u8 {
+    pub(crate) const fn byte(self) -> u8 {
         match self {
             Role::Host => b'H',
             Role::Device => b'D',
         }
     }
 
-    const fn from_byte(b: u8) -> Option<Self> {
+    pub(crate) const fn from_byte(b: u8) -> Option<Self> {
         match b {
             b'H' => Some(Role::Host),
             b'D' => Some(Role::Device),
@@ -559,7 +559,17 @@ mod tests {
     use super::*;
     use crate::{FramingTx, Kind, RttChecksum, RttHead, RttTail, UsbFraming};
 
-    const HOST: Hello = Hello::new(Role::Host, 1, 0x0102_0304_0506_0708);
+    /// Its generations are fixed: the bytes below are examples, not what this build sends.
+    const HOST: Hello = Hello {
+        role: Role::Host,
+        generations: Generations {
+            framer: 1,
+            link: 1,
+            shrink_wrap: 1,
+            api_model: 1,
+        },
+        token: 0x0102_0304_0506_0708,
+    };
 
     #[test]
     fn role_of_reads_the_header_alone() {

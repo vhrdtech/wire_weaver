@@ -6,8 +6,9 @@ level: advanced
 
 A [[client]] on a PC reaches a [[server]] on one node of a CAN or CAN FD bus. It names the node by its [[node id]],
 the node's 7-bit address on the bus (TR-6). Requests and replies are the same `ww_client_server` messages as over USB,
-on the link's first data channel (Data0). The bus link of `ww_link` carries them in CAN frames. Several hosts and nodes
-can share one bus, and so can other protocols such as Cyphal.
+on the link's data channels: requests on Data0, and what the node sends on Data2. The bus link of `ww_link` carries them
+in CAN frames. Several hosts and nodes can share one bus, and so can other protocols such as Cyphal. Two nodes can also
+call each other: [every message tells its direction](../advanced/link_layer.md#who-sent-a-message).
 
 Node ids run from 1 to 63. A host is node 63 unless it is configured otherwise, so that nodes can number from 1.
 

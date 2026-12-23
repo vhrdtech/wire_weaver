@@ -13,7 +13,8 @@ one link to one device can't say. A host or a node can:
 * stage writes that all nodes apply together at a sync, or act at a shared time;
 * publish a value to whoever listens.
 
-Chorus messages travel on `ww_link`'s Data1 channel, beside the point-to-point requests of Data0. The crate
+Chorus messages travel on `ww_link`'s Data1 channel, beside the point-to-point requests of Data0 and their replies on
+Data2. The crate
 `ww_chorus` holds the message envelope. The bus address, meaning the source, the destination and the priority,
 travels in the medium's own header: the CAN ID on CAN. A message carries none of it.
 

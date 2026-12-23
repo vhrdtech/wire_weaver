@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** a link message tells who sent it, link generation 2; update hosts and devices together (EVO-113). See `ww_link`.
 - **Breaking:** the `client = "raw"` mode, which never worked, is removed (CLT-14). See `wire_weaver_derive`.
 - **Breaking:** a std client needs `borrowed` on types without a lifetime (CLT-117). See `wire_weaver_derive`.
 - `client = "requests"` describes an API's requests for firmware, with their longest message (CLT-117). See `wire_weaver_derive`.

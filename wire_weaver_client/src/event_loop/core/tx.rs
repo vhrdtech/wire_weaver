@@ -8,7 +8,7 @@ use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::grow::GrowBuffer;
-use ww_link::{DisconnectReason, LinkSetup, Message};
+use ww_link::{DisconnectReason, LinkSetup, Message, Role};
 use ww_version::{FullVersionOwned, VersionOwned};
 
 use super::frame_window::FrameWindow;
@@ -1680,7 +1680,10 @@ impl TxCore {
         // first: the other side may close the medium as soon as it reads the Disconnect, before rx hears Stop
         self.output.push_back(TxOutput::ToRx(ToRx::Disconnecting));
         if matches!(self.phase, Phase::Hello | Phase::LinkSetup | Phase::Up) {
-            _ = self.send(&Message::Disconnect(reason));
+            _ = self.send(&Message::Disconnect {
+                from: Role::Host,
+                reason,
+            });
             self.flush(now);
         }
     }

@@ -2,7 +2,8 @@
 
 > Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies
 
-On a shared medium (CAN, RS-485, UDP multicast), every node keeps its point-to-point API on Data0. Chorus adds what
+On a shared medium (CAN, RS-485, UDP multicast), every node keeps its point-to-point API on Data0 and
+Data2. Chorus adds what
 one link to one device cannot say:
 
 - send to all nodes, or to a group;

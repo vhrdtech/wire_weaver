@@ -33,26 +33,42 @@ crosses the link as the bytes `ww_client_server` wrote, after a [[message head]]
 
 ## Message kinds
 
-A link message is a kind and a payload. The kind is a number from 0 to 12, and the [[framer]] carries it in the
+A link message is a kind and a payload. The kind is a number from 0 to 14, and the [[framer]] carries it in the
 [[message head]] next to the payload's length. [`ww_link::Message`] is a decoded message and [`ww_link::Kind`] its number.
 
 | Kind | Name | Sent by | Payload |
 |---|---|---|---|
-| 0 | `Data0` | both | Bytes of your API. |
+| 0 | `Data0` | host | Bytes of your API: [[requests|request]]. |
 | 1 | `Data1` | hosts and nodes of a bus | [Chorus](../api/chorus.md) messages, to a node, a group or every node; they need no session. A device without a Chorus node drops them. |
-| 2 | `Data2` | nobody yet | Kept for later; a device drops it today. |
+| 2 | `Data2` | device | Bytes of your API: replies, [[events|event]], and stream items. |
 | 3 | `Nop` | both | None: sent alone right before a hello. |
 | 4 | `Hello` | both | The frozen hello, see [Link sessions](link_sessions.md). |
 | 5 | `DeviceInfo` | device | Its versions, its API hash, its largest message. |
 | 6 | `LinkSetup` | host | Its versions and its largest message. |
 | 7 | `LinkReady` | device | The setup token: the link is up. |
-| 8 | `Ping` | both | None: sent when nothing else was for 3 s. |
+| 8 | `Ping` | host | None: sent when nothing else was for 3 s. |
 | 9, 10 | `GetStats`, `Stats` | host, device | Statistics of the link, not defined yet. |
-| 11 | `Loopback` | both | Test data, sent back as many times as asked. |
-| 12 | `Disconnect` | both | Why: the program stops, the device reboots, the versions don't match. |
+| 11 | `Loopback` | host | Test data, to be sent back as many times as asked. |
+| 12 | `Disconnect` | both | Why: the program stops, the device reboots, the versions don't match. Then the role of the sender, in one byte. |
+| 13 | `DevicePing` | device | None: the device's ping. |
+| 14 | `DeviceLoopback` | device | The answer to `Loopback`. |
 
 Kinds 0 to 2 are data, the rest control the link. Only data reaches your code. The link sends control messages as
 soon as they are written, while data waits a moment to share a [[frame]], as [The framer](framer.md#latency) explains.
+
+### Who sent a message
+
+Every message tells whether a host or a device sent it. For most of them the kind is enough. A hello and a
+`Disconnect` carry the role of their sender in the payload, and [`ww_link::sender_of`] reads it from either place. Chorus
+messages and `Nop` belong to no session, so they have no such role.
+
+This matters where two nodes of a bus use each other's API. Each node is then a [[server]] in one session and a
+[[client]] in the other, under the same [[node id]], and only the direction of a message says which session it is of. A
+server drops what another server sent, and a client drops what another client sent. Neither counts such a message as
+a sign of life, so a session whose other end stopped still ends after 10 s.
+
+The rule is the same on every [[medium]], also where only one session is possible, such as USB. A tap can therefore tell
+the direction from the bytes of a message alone.
 
 ## Sending messages
 
@@ -113,8 +129,8 @@ Two time limits in `ww_link` keep a quiet link alive and find a dead one.
 
 | Name | Value | What |
 |---|---|---|
-| [`ww_link::PING_INTERVAL_MS`] | 3000 | A side that sent nothing for 3 s sends a ping. |
-| [`ww_link::PEER_TIMEOUT_MS`] | 10000 | A side that received nothing for 10 s ends the link. |
+| [`ww_link::PING_INTERVAL_MS`] | 3000 | A side that sent nothing for 3 s sends its ping. |
+| [`ww_link::PEER_TIMEOUT_MS`] | 10000 | A side that received nothing from the other one for 10 s ends the link. |
 
 A device that is busy for a few seconds, erasing flash for example, therefore keeps its link.
 

@@ -1,6 +1,6 @@
 // ww_link 0.19.1 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 71b462a60a93d6189f9bb9ead127d1cd2476bb8765ee2a3859c65474f69e5140
+// shrink_wrap sha256: 82305031e32e5f715a94db25c4ef810c82048609482a2a07b9ecb7c2f75caa0f
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "WireWeaver link layer: message kinds and their payloads carried over [ww_framer] frames.",
     "",
@@ -254,7 +254,7 @@
 ], traits: [], ext_crates: [
     (crate_id: "ww_link", version: (major: 0, minor: 19, patch: 1, pre: None, build: None)),
     (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
-], root_omitted: None, wire: Some((line: 1, revision: 3)), ext_wire: Some([
-    Some((line: 1, revision: 3)),
+], root_omitted: None, wire: Some((line: 2, revision: 0)), ext_wire: Some([
+    Some((line: 2, revision: 0)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

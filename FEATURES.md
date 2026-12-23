@@ -1399,6 +1399,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   back what a device left out on tokio's blocking pool. Other tasks of the runtime, a current-thread one included, go
   on while snapshots load. Pointers: `wire_weaver_client` (`blocking::off_runtime`), `tests/hub`
   (`stall::connect_of_*`). `connect_keep_trying()` still waits on its caller's thread (CLT-105).
+- ✅ **CLT-115 A drop never blocks a current-thread runtime** · `v0.5.x` — a client dropped on the current-thread
+  runtime of its connect hands its disconnect over; since CLT-104 it waited 50 ms for the event loop its own thread
+  runs. Pointers: `wire_weaver_client` (`Commander::set_loop_thread`), `tests/hub` (`stall::a_drop_on_the_runtime_*`).
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

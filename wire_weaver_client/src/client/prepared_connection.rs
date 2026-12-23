@@ -6,7 +6,7 @@ use crate::client::introspect::ApiOf;
 use crate::compat::{ApiCompat, ApiMatch};
 use crate::config::InterfaceKind;
 use crate::event_loop::command::EventLoopExitReason;
-use crate::event_loop::commander::{DeviceFacts, WeakCommander};
+use crate::event_loop::commander::{DeviceFacts, WeakCommander, current_thread_runtime};
 use crate::event_loop::transport::Selected;
 use crate::learned;
 use crate::{
@@ -1721,7 +1721,10 @@ pub(crate) async fn create_commander(
     device_api_info: DeviceApiInfo,
 ) -> Result<Commander, crate::Error> {
     let info = device_api_info.clone();
-    let commander = off_runtime(move || create_commander_inner(config, cmd_tx, info)).await?;
+    // asked here: on the blocking pool it would name the pool's thread, and every drop would wait (CLT-115)
+    let loop_thread = current_thread_runtime();
+    let mut commander = off_runtime(move || create_commander_inner(config, cmd_tx, info)).await?;
+    commander.set_loop_thread(loop_thread);
     let facts = learn_facts(&commander, device_api_info).await?;
     commander.publish(facts);
     Ok(commander)

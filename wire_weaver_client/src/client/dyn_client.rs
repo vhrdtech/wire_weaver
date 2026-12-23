@@ -31,6 +31,12 @@ impl DynClient {
         PreparedConnection::new(config)
     }
 
+    /// The connection of `cmd`, a generated client's say, as a dynamic client: both use one link, which closes when
+    /// the last of them is dropped or one disconnects.
+    pub fn sharing(cmd: &Commander) -> Self {
+        Self { cmd: cmd.any_api() }
+    }
+
     /// Connect to any device for global trait calls only, see [ClientConfig::traits_only]. Pass the device
     /// selection in `c`, e.g. `DynClient::traits_only(|c| c.usb().serial_eq(serial))`.
     pub fn traits_only(c: impl Fn(ClientConfig) -> ClientConfig) -> PreparedConnection<Self> {

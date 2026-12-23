@@ -256,7 +256,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Series<Timed<T>>` (SW-60) batches instead of one item per event; the device owns the batch size (default 32) and the
   host picks the latency. Pushing an item is O(1) and interrupt-safe, and a resend of a reliable batched stream costs no
   re-encoding. Typed and dynamic clients, `ww stream <path> [--batches]` and Python's `recv_batch()` (numpy columns)
-  give items one by one or whole batches; Python and `ww` only for streams without arguments. The same mechanism serves
+  give items one by one or whole batches; `ww` only for streams without arguments. The same mechanism serves
   API-39's batched observe; batch store and size bounds are SW-62. In the motor demo (`motor_sim`), every `Foc` property
   and `Control`'s 13 measured values are `+observe+batched`. Docs `docs/advanced/batched_streams.md`, test
   `tests/streams_batched`.
@@ -1121,7 +1121,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `local` feature needs `wire_weaver` with `std` only, not `wire_weaver_client`. Methods, property reads and writes,
   observing, plain streams (`ItemStream<T>`) and sinks (`ItemSource<T>`, CLT-76) are done at every nested level and
   in resource and keyed arrays (CLT-58). See
-  `examples/door_lock`, `tests/methods` `local_trait_on_the_client`,
+  `examples/door_lock`, `tests/methods` `local_trait_on_the_client`, `tests/local_socket` (every kind of item from
+  another process),
   [The same API in process](docs/advanced/in_process.md). Missing, with a possible mapping:
     - Counted, reliable and batched streams are in the trait (CLT-77), and `serve_trait` serves them (CLT-89).
     - Server side: SRV-49's `serve_trait` generates the handlers of a std server that forward to one
@@ -1313,7 +1314,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `prepare_stream_resume`. Every stream's queue is bounded (`ClientConfig::stream_queue_bytes`); plain streams
   report `RawStreamEvent::Dropped`. After `disconnect().keep_streams()` streams wait until
   `Commander::resume_streams()`. Generated clients (`tests/streams_reliable`, API-31), `DynPositionedStream` and the
-  Python `PositionedStream` open streams through it with the stream function's arguments and result. Tested end to
+  Python `PositionedStream` open streams through it with the stream function's arguments and result, plain ones with
+  `DynResource::stream_with` and Python's `Stream`. Tested end to
   end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
   (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
   `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the

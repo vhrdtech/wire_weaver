@@ -153,6 +153,8 @@ door_lock_api = { layer = "runtime", no_std = true }
 job_queue = { layer = "runtime" }
 job_queue_api = { layer = "runtime", no_std = true }
 link_tour = { layer = "runtime" }
+local_socket = { layer = "runtime" }
+local_socket_api = { layer = "runtime" }
 media_box = { layer = "runtime" }
 media_box_api = { layer = "runtime", no_std = true }
 media_hub_api = { layer = "runtime", no_std = true }

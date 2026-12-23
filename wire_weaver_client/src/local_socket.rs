@@ -62,6 +62,7 @@ pub(crate) async fn try_connect(
         // devices behind the hub are listed by it (CLT-39), nothing to discover here yet
         return Ok(Selected::NotFound { unmatched: vec![] });
     };
+    #[cfg(feature = "hub")]
     let users = path.is_none();
     let path = match path {
         Some(path) => path,

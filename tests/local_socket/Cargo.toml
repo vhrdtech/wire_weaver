@@ -1,0 +1,30 @@
+[package]
+name = "local_socket"
+version = "0.1.0"
+description = "A program served on a local socket and its generated client in another process, through one local trait (CLT-57)"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "local_socket_server"
+path = "src/main.rs"
+
+[dependencies]
+futures-lite.workspace = true
+local_socket_api = { workspace = true, features = ["local"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "local_socket"] }
+wire_weaver_server = { workspace = true, features = ["local_socket"] }
+ww_client_server.workspace = true
+ww_device.workspace = true
+ww_local_socket = { workspace = true, features = ["socket"] }
+ww_si = { workspace = true, features = ["counting", "electrical", "std", "thermal", "time"] }
+ww_stream = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

@@ -467,6 +467,12 @@ impl DynObserver {
         }
     }
 
+    /// Whether the device ended the level (API-63, its element of a resource array was removed): no update comes
+    /// after the queued ones, and the connection stays.
+    pub fn is_ended(&self) -> bool {
+        self.inner.is_ended()
+    }
+
     /// What the device applies to the level (for all its observers), `None` before it answered.
     pub fn granted(&self) -> Option<Granted<DynConfig>> {
         self.inner.granted()

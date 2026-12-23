@@ -87,7 +87,7 @@ A quantity knows its unit, its [[step]] and the number it stores:
 --8<-- "examples/thermometer_py/values.py:quantity"
 ```
 
-`str()` shows it as the device means it, in degrees Celsius. `float()` is the value in that unit. `value` is the
+`str()` shows it as the device means it, in degrees Celsius. `number` is the value in that unit. `value` is the
 stored number, 2150 steps of 0.01 K, and `prefix` names the step. `origin` names the zero of a temperature scale, and
 `to_si()` converts to kelvin.
 

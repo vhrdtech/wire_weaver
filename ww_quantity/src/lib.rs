@@ -39,8 +39,11 @@ use ww_si::tree::{self, Tree};
 use ww_si::{AnyQuantity, AnyQuantityOwned, Magnitude, Offset, SIExpr, SIExprOwned, UnitTable};
 pub use ww_si::{Dim, DimOwned, MAX_UNIT_DEPTH, Prefix, UnitExpr};
 
+mod arith;
 pub mod expr;
 mod scaled;
+
+pub use arith::ArithError;
 
 /// The unit of a `Quantity<U>`, built from `U` as introspection data describes it, or of an `AnyQuantity`, built
 /// from the `SIExpr` the device sent with the value.
@@ -1874,7 +1877,7 @@ fn unit(ty: &TypeOwned, bundle: &ApiBundleOwned, depth: usize) -> DynUnit {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use shrink_wrap::SerializeShrinkWrap;
     use ww_si::units::{AngularVelocity, Degree, Meter, Per, Ratio, Second, Speed, Times, Torque};
@@ -2099,7 +2102,7 @@ mod tests {
     }
 
     /// `exact_units::origins::Celsius` as `origin_of` would resolve it: offset and shown the same, no modulus.
-    fn celsius_origin() -> OriginDefOwned {
+    pub(crate) fn celsius_origin() -> OriginDefOwned {
         OriginDefOwned {
             id: marker_id("exact_units", "Celsius"),
             unit: unit_def::<ww_si::units::Kelvin>(),
@@ -2113,7 +2116,7 @@ mod tests {
     }
 
     /// `exact_units::origins::Fahrenheit`: 0 °F is 45967/180 K, a degree 5/9 K.
-    fn fahrenheit_origin() -> OriginDefOwned {
+    pub(crate) fn fahrenheit_origin() -> OriginDefOwned {
         OriginDefOwned {
             id: marker_id("exact_units", "Fahrenheit"),
             unit: unit_def::<ww_si::units::Kelvin>(),

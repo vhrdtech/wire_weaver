@@ -2649,6 +2649,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- ✅ **TOOL-46 Arithmetic of `ww.Quantity`** — `+ - * /`, `abs`, comparison and `hash()` by the rules of `exact_units`,
+  exact for whole numbers; `float()` only without a unit, `number` otherwise. Code `ww_quantity::arith`. Test
+  `tests/python_module` `test_quantity.py`. A numpy column has the stored numbers without their unit, which `describe()` names.
 - 🧪 **TOOL-44 `ww list --can` without a bus** — Lists the CAN buses this PC can open, each with the name to type
   (TR-42); the shell completes the same names, and a name that opens nothing answers with them in every command. Tests
   in `tests/can_cli`. Hardware check open. [Docs](docs/reference/cli/devices.md#ww-list).

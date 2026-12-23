@@ -4,6 +4,7 @@
 
 ### Features
 
+- `DynQuantity` calculates and compares with its unit: `checked_add`, `checked_mul`, `checked_cmp` and more (TOOL-46).
 - `expr`: values as Rust expressions with quantities, `parse_value` and `to_expr` (`q!(120 Ω)`), moved from `wire_weaver_client` (CLT-103).
 - `expr::to_expr_with`: `to_expr` with a hook for values a tool writes its own way (CBUS-8).
 

@@ -2,19 +2,25 @@
 
 use crate::convert::numeric_to_py;
 use exact_units::{Exp, MarkerId, Prefix};
-use pyo3::exceptions::PyValueError;
+use pyo3::basic::CompareOp;
+use pyo3::exceptions::{PyTypeError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt};
+use std::hash::{DefaultHasher, Hasher};
+use wire_weaver_client::ww_numeric::NumericValue;
 use wire_weaver_client::ww_self::units::{Bound as Bound_, Light};
-use ww_quantity::{DynQuantity, DynUnit, parse_quantity};
+use ww_quantity::{ArithError, DynQuantity, DynUnit, float_number, parse_quantity, whole_number};
 
-/// A value with a unit, as the device sent it: `value` in units of `prefix`, `str()` is `3300 mV`, `float()` the
+/// A value with a unit, as the device sent it: `value` in units of `prefix`, `str()` is `3300 mV`, `number` the
 /// value in the unit itself (3.3), `to_si()` in coherent SI. Read from a `ww_si::Quantity`, an `AnyQuantity` or an
 /// `exact_units::Fixed` (CLT-54), whose scale, storage and bounds are fixed by its type: `1730000000000000 µs` exactly
 /// from a `u64`, `4 KiB`. A `Point` (CLT-65) reads the same way, shown in its own origin instead of its `Fixed`'s raw
-/// unit: `str()` is `25.5 °C`, `float()` 25.5, `to_si()` 298.65 (K); [Self::origin] names the origin (`"Celsius"`).
-#[pyclass(module = "wire_weaver", name = "Quantity", frozen, eq)]
-#[derive(PartialEq)]
+/// unit: `str()` is `25.5 °C`, `number` 25.5, `to_si()` 298.65 (K); [Self::origin] names the origin (`"Celsius"`).
+///
+/// It calculates and compares with its unit (TOOL-45), by the rules `exact_units` has for typed values: `V + mV`,
+/// `V * A` is W, `V / A` is Ω, a plain number multiplies and divides, `V + A` is a `ValueError`. Equal values are
+/// equal and hash the same however they are written (3300 mV and 3.3 V).
+#[pyclass(module = "wire_weaver", name = "Quantity", frozen)]
 pub(crate) struct Quantity {
     pub(crate) q: DynQuantity,
     /// The code a `Coded` value was read as (LVL-6), `None` for any other quantity.
@@ -37,11 +43,7 @@ impl Quantity {
             .transpose()
             .map_err(PyValueError::new_err)?;
         let q = parse_quantity(text, unit.as_ref()).map_err(PyValueError::new_err)?;
-        Ok(Quantity {
-            q,
-            code: None,
-            light: None,
-        })
+        Ok(q.into())
     }
 
     /// The number as stored, in units of `prefix`: `3300` for 3300 mV.
@@ -289,17 +291,104 @@ impl Quantity {
             }
         };
         let q = self.q.convert(&unit).map_err(PyValueError::new_err)?;
-        Ok(Quantity {
-            q,
-            code: None,
-            light: None,
+        Ok(q.into())
+    }
+
+    /// The value in the unit itself, without the prefix, as a float: 3.3 for 3300 mV; for a point ([Self::origin]
+    /// set), the number shown in its own origin instead (25.5 for 25.5 °C, not the `Fixed`'s raw Kelvin reading,
+    /// CLT-65). In another unit: divide by a quantity of it, `float(q / ww.Quantity("1 mV"))`.
+    #[getter]
+    fn number(&self) -> f64 {
+        self.q.to_f64()
+    }
+
+    /// The number of a quantity without a dimension: 0.5 for `50 %` or for `1 V / 2 V`. `TypeError` for one with a
+    /// unit, whose number depends on the unit it is asked in.
+    fn __float__(&self) -> PyResult<f64> {
+        self.q.dimensionless().ok_or_else(|| {
+            let unit = self.q.unit.name();
+            let hint = match self.q.origin_name() {
+                Some(origin) => format!("is a point ({origin}): .number is its number there"),
+                None => format!(
+                    "is in {unit}, not a plain number: .number is its number in {unit}, dividing by another \
+                     quantity, e.g. `float(q / Quantity(\"1\", \"{unit}\"))`, its number in that one"
+                ),
+            };
+            PyTypeError::new_err(format!("{} {hint}, .to_si() in SI", self.q))
         })
     }
 
-    /// The value in the unit itself, without the prefix: 3.3 for 3300 mV; for a point ([Self::origin] set), the
-    /// number shown in its own origin instead (25.5 for 25.5 °C, not the `Fixed`'s raw Kelvin reading, CLT-65).
-    fn __float__(&self) -> f64 {
-        self.q.to_f64()
+    fn __add__(&self, o: &Quantity) -> PyResult<Quantity> {
+        result(self.q.checked_add(&o.q))
+    }
+
+    /// `0 + q`, where `sum()` starts; no other number adds to a quantity.
+    fn __radd__<'py>(slf: &Bound<'py, Self>, o: &Bound<'py, PyAny>) -> PyResult<Py<PyAny>> {
+        let py = slf.py();
+        if o.is_exact_instance_of::<PyInt>() && !o.is_truthy()? {
+            return Ok(slf.clone().into_any().unbind());
+        }
+        Ok(py.NotImplemented())
+    }
+
+    fn __sub__(&self, o: &Quantity) -> PyResult<Quantity> {
+        result(self.q.checked_sub(&o.q))
+    }
+
+    fn __mul__(&self, o: Factor<'_>) -> PyResult<Quantity> {
+        result(match o {
+            Factor::Quantity(o) => self.q.checked_mul(&o.get().q),
+            Factor::Number(n) => self.q.checked_scale(&n.0),
+        })
+    }
+
+    fn __rmul__(&self, n: Number) -> PyResult<Quantity> {
+        result(self.q.checked_scale(&n.0))
+    }
+
+    fn __truediv__(&self, o: Factor<'_>) -> PyResult<Quantity> {
+        result(match o {
+            Factor::Quantity(o) => self.q.checked_div(&o.get().q),
+            Factor::Number(n) => self.q.checked_unscale(&n.0),
+        })
+    }
+
+    /// `1 / q`: `1 / ww.Quantity("10 ms")` is 100 Hz.
+    fn __rtruediv__(&self, n: Number) -> PyResult<Quantity> {
+        let ratio = DynUnit::from_name("Ratio").map_err(PyValueError::new_err)?;
+        let n = DynQuantity::new(Prefix::Unit, n.0, ratio);
+        result(n.checked_div(&self.q))
+    }
+
+    fn __neg__(&self) -> PyResult<Quantity> {
+        result(self.q.checked_neg())
+    }
+
+    /// The quantity itself, a point too.
+    fn __pos__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __abs__(&self) -> PyResult<Quantity> {
+        result(self.q.checked_abs())
+    }
+
+    /// `==` is False between two kinds of quantity; `<` and the others raise `ValueError` naming both units.
+    fn __richcmp__(&self, o: &Quantity, op: CompareOp) -> PyResult<bool> {
+        match op {
+            CompareOp::Eq => Ok(self.q.same_value(&o.q)),
+            CompareOp::Ne => Ok(!self.q.same_value(&o.q)),
+            _ => {
+                let order = self.q.checked_cmp(&o.q).map_err(arith_err)?;
+                Ok(order.is_some_and(|order| op.matches(order)))
+            }
+        }
+    }
+
+    fn __hash__(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.q.hash_value(&mut hasher);
+        hasher.finish()
     }
 
     fn __str__(&self) -> String {
@@ -308,5 +397,55 @@ impl Quantity {
 
     fn __repr__(&self) -> String {
         format!("Quantity({} {})", self.q, self.storage())
+    }
+}
+
+impl From<DynQuantity> for Quantity {
+    fn from(q: DynQuantity) -> Self {
+        Quantity {
+            q,
+            code: None,
+            light: None,
+        }
+    }
+}
+
+fn result(q: Result<DynQuantity, ArithError>) -> PyResult<Quantity> {
+    q.map(Quantity::from).map_err(arith_err)
+}
+
+fn arith_err(e: ArithError) -> PyErr {
+    match e {
+        ArithError::Units(why) => PyValueError::new_err(why),
+        ArithError::DivisionByZero => PyZeroDivisionError::new_err(e.to_string()),
+    }
+}
+
+/// What a quantity multiplies with and divides by.
+#[derive(FromPyObject)]
+enum Factor<'py> {
+    Quantity(Bound<'py, Quantity>),
+    Number(Number),
+}
+
+/// A plain number: `int`, `float`, a numpy scalar or another `numbers.Real`. An array isn't one, so that numpy's own
+/// operators take it element by element; nor is a `bool`.
+struct Number(NumericValue);
+
+impl<'py> FromPyObject<'_, 'py> for Number {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        let number = obj.is_instance_of::<PyInt>() || obj.is_instance_of::<PyFloat>() || {
+            let real = obj.py().import("numbers")?.getattr("Real")?;
+            obj.is_instance(&real)?
+        };
+        if !number || obj.is_instance_of::<PyBool>() {
+            return Err(PyTypeError::new_err("not a number"));
+        }
+        if let Ok(i) = obj.extract::<i128>() {
+            return Ok(Number(whole_number(i)));
+        }
+        Ok(Number(float_number(obj.extract::<f64>()?)))
     }
 }

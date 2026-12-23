@@ -9,7 +9,7 @@ import wire_weaver as ww
 def text():
     # --8<-- [start:text]
     q = ww.Quantity("3300 mV")
-    print(q, float(q))
+    print(q, q.number)
     print(q.value, q.prefix, q.symbol, q.dim)
     print(q.to_si())
     # a number alone needs its unit by name

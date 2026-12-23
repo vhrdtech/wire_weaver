@@ -30,8 +30,8 @@ def main(url):
     sample = dev.read_once()
     temp = sample["temp"]
     print("symbol:", temp.symbol, "origin:", temp.origin, "unit:", temp.unit)
-    # float() reads it in °C, to_si() in kelvin
-    print("K minus °C:", round(temp.to_si() - float(temp), 2))
+    # number reads it in °C, to_si() in kelvin
+    print("K minus °C:", round(temp.to_si() - temp.number, 2))
     # --8<-- [end:temperature]
 
     dev.disconnect()

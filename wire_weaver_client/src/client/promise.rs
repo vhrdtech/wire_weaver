@@ -105,8 +105,8 @@ mod tests {
         let shared = outside.clone();
         outside.set(Runtime::tokio(
             rt.handle().clone(),
-            Wake::None,
-            Settings::default(),
+            im_promise::Wake::None,
+            im_promise::Settings::default(),
         ));
         assert!(shared.get().is_ok(), "clones share the runtime");
     }

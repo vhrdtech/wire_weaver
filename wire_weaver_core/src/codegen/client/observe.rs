@@ -202,7 +202,7 @@ pub(crate) fn level_types(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned)
             fn update_latest(
                 self,
                 latest: &mut #latest,
-                received: std::time::Instant,
+                received: wire_weaver_client::observe::Instant,
                 t: Option<wire_weaver_client::observe::Second>,
                 sample_times: Option<&[wire_weaver_client::observe::Second]>,
             ) {

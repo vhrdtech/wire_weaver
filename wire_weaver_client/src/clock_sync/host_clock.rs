@@ -1,6 +1,6 @@
 //! The host's clocks: monotonic for the fit, the wall clock (UTC) for what is sent.
 
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use crate::rt::{StdInstant as Instant, SystemTime, UNIX_EPOCH};
 
 /// The host's monotonic clock in nanoseconds since this value was made, and the wall clock's offset from it.
 ///

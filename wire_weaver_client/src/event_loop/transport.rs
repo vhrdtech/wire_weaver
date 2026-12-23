@@ -381,7 +381,7 @@ impl<T: Transport + Clone + Send + 'static> Transport for Race<T> {
                 let mut transport = self.transport.clone();
                 let tap = tap.clone();
                 let opening: Opening<T::Tx, T::Rx> = Box::pin(async move {
-                    tokio::time::timeout(timeout, transport.connect(c.handle, tap, max_message_len))
+                    crate::rt::timeout(timeout, transport.connect(c.handle, tap, max_message_len))
                         .await
                         .unwrap_or_else(|_| {
                             Err(format!("{}: no answer within {timeout:?}", c.address))

@@ -18,7 +18,7 @@
 use std::future::Future;
 use std::time::Duration;
 
-use tokio::time::Instant;
+use crate::rt::Instant;
 
 use ww_usb_id::UsbMatch;
 
@@ -118,7 +118,7 @@ impl Follow {
             if Instant::now() >= deadline {
                 return Err(self.timeout("did not go away", timeout, present));
             }
-            tokio::time::sleep(self.poll).await;
+            crate::rt::sleep(self.poll).await;
         }
     }
 
@@ -142,7 +142,7 @@ impl Follow {
             if Instant::now() >= deadline {
                 return Ok(false);
             }
-            tokio::time::sleep(self.poll).await;
+            crate::rt::sleep(self.poll).await;
         }
     }
 
@@ -164,7 +164,7 @@ impl Follow {
             if Instant::now() >= deadline {
                 return Err(self.timeout(what, timeout, present));
             }
-            tokio::time::sleep(self.poll).await;
+            crate::rt::sleep(self.poll).await;
         }
     }
 

@@ -11,12 +11,6 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- Python reaches a program on a local socket, and a gone connection raises `Disconnected` (TOOL-27). See `wire_weaver_py`.
-- **Breaking:** quantities calculate with their units in Python; `float()` takes only plain ones, write `q.number` (TOOL-46). See `wire_weaver_py`.
-- An API can be read as plain data in Python with `describe()` (TOOL-47). See `wire_weaver_py`.
-- Another Python extension module can hold the classes of `wire_weaver_py` over its own client (TOOL-48). See `wire_weaver_py`.
-- **Breaking:** a local trait has the streams whose open returns a plain value (CLT-57). See `wire_weaver_core`.
-
 ## [0.19.1] - 2026-12-23
 
 - An older client calls a newer device whose snapshots its host doesn't have (CLT-116). See `wire_weaver_client`.

@@ -30,6 +30,22 @@ the serial number, therefore don't apply before connecting. The client supports 
 `connect_keep_trying()` makes a client that connects when the device comes up, and again whenever the link goes
 ([keep-trying connections](keep_trying.md)).
 
+### From a browser page
+
+The same feature works on `wasm32-unknown-unknown`, over the page's own `WebSocket`:
+
+```toml
+wire_weaver_client = { version = "0.19", default-features = false, features = ["ws"] }
+```
+
+A page has one thread, so use `connect().await`; `connect_blocking()` answers an error there. The browser limits the
+rest:
+
+- A page loaded over `https://` may not open `ws://` to most addresses. Serve the page over `http://`.
+- The browser doesn't tell a page why a connection was refused. A device that serves one client at a time and has one
+  already looks the same as one that is switched off.
+- The browser slows the timers of a hidden tab down to about one tick a second. Received messages still arrive.
+
 ## Device side
 
 The `ws` feature of `ww_device` is the device end. `ww_device::ws::WsTx` / `WsRx` implement `MessageTx` /

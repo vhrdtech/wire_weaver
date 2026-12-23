@@ -1358,7 +1358,7 @@ impl Commander {
     /// without a tokio runtime to run it on.
     #[cfg(feature = "clock_sync")]
     pub(crate) fn prepare_clock_sync(&mut self) -> Option<crate::clock_sync::auto::Senders> {
-        if tokio::runtime::Handle::try_current().is_err() {
+        if crate::rt::can_spawn().is_err() {
             debug!("no tokio runtime: the connection doesn't steer the device's clock");
             return None;
         }
@@ -1374,11 +1374,10 @@ impl Commander {
         senders: crate::clock_sync::auto::Senders,
         start: crate::clock_sync::Start,
     ) {
-        let (Ok(rt), Some(shared)) = (tokio::runtime::Handle::try_current(), &self.clock_sync)
-        else {
+        let (Ok(()), Some(shared)) = (crate::rt::can_spawn(), &self.clock_sync) else {
             return;
         };
-        crate::clock_sync::start(&rt, shared, senders, self.downgrade(), start);
+        crate::clock_sync::start(shared, senders, self.downgrade(), start);
     }
 
     pub(crate) fn cmd_tx(&self) -> &mpsc::Sender<Command> {
@@ -2425,8 +2424,16 @@ impl Drop for Commander {
     }
 }
 
-/// This thread, when it drives a current-thread tokio runtime (`#[tokio::test]`, `new_current_thread`).
+/// This thread, when it drives a current-thread tokio runtime (`#[tokio::test]`, `new_current_thread`), or a page.
 pub(crate) fn current_thread_runtime() -> Option<std::thread::ThreadId> {
+    #[cfg(target_arch = "wasm32")]
+    return Some(std::thread::current().id());
+    #[cfg(not(target_arch = "wasm32"))]
+    tokio_thread()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn tokio_thread() -> Option<std::thread::ThreadId> {
     let rt = tokio::runtime::Handle::try_current().ok()?;
     (rt.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread)
         .then(|| std::thread::current().id())

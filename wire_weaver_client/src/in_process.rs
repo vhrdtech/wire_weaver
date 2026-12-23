@@ -185,6 +185,50 @@ pub fn devices() -> Vec<String> {
     DEVICES.locked().keys().cloned().collect()
 }
 
+/// The host's end of a connection to a [device], message by message: a kind byte and the message, as a WebSocket
+/// carries them. For a test that serves an in-process device over a transport of its own, such as a WebSocket a browser
+/// connects to; everything above the medium is then the far client's.
+pub struct RawHost {
+    to_device: mpsc::UnboundedSender<Message>,
+    from_device: mpsc::UnboundedReceiver<Message>,
+}
+
+impl RawHost {
+    /// Connects to the device registered under `path`, in place of the host it has. `None` when there is none, or one
+    /// that speaks packets ([usb_device], [udp_device]) or a WebSocket already.
+    pub fn connect(path: &str) -> Option<Self> {
+        let devices = DEVICES.locked();
+        let device = devices
+            .get(path)
+            .filter(|device| matches!(device.medium, Medium::Messages))?;
+        let (to_device, device_rx) = mpsc::unbounded_channel();
+        let (to_host, from_device) = mpsc::unbounded_channel();
+        device
+            .connections
+            .send(Connection {
+                to_device: device_rx,
+                to_host,
+            })
+            .ok()?;
+        Some(Self {
+            to_device,
+            from_device,
+        })
+    }
+
+    /// Sends a message to the device.
+    pub fn send(&self, kind: u8, message: Vec<u8>) -> Result<(), Disconnected> {
+        self.to_device
+            .send((kind, message))
+            .map_err(|_| Disconnected)
+    }
+
+    /// The device's next message; `None` once it let go of this host. Cancel safe.
+    pub async fn recv(&mut self) -> Option<(u8, Vec<u8>)> {
+        self.from_device.recv().await
+    }
+}
+
 /// Error of [DeviceTx] and [DeviceRx]: the host disconnected or is not connected yet.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Disconnected;
@@ -1071,6 +1115,22 @@ mod tests {
                 .connect(Box::new(self.0.clone()), tap, max_message_len)
                 .await
         }
+    }
+
+    /// What a test's own transport carries reaches the device as it is, and so do the answers.
+    #[tokio::test]
+    async fn a_raw_host_moves_messages_as_they_are() {
+        use ww_device::{MessageRx as _, MessageTx as _};
+        assert!(RawHost::connect("raw/nobody").is_none());
+        let (mut tx, mut rx) = device("raw/device", 64);
+        let mut host = RawHost::connect("raw/device").expect("a registered device");
+        host.send(7, vec![1, 2]).expect("the device listens");
+        rx.wait_message().await.expect("a message");
+        assert_eq!(rx.message(), Some(((), 7, &[1, 2][..])));
+        tx.write_message(9, ww_device::Priority::NORMAL, &[3])
+            .await
+            .expect("the host listens");
+        assert_eq!(host.recv().await, Some((9, vec![3])));
     }
 
     #[tokio::test]

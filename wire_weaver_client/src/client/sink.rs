@@ -2,12 +2,13 @@ use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::TryRecvError;
 use crate::event_loop::rx_dispatcher::{ResponseReceiver, StreamUpdateReceiver};
+use crate::rt::StdInstant as Instant;
 use crate::{Error, RawStreamEvent, StreamError};
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::sync::{Notify, oneshot};
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrap};
@@ -219,7 +220,7 @@ const SUSPENDED_WAIT: Duration = Duration::from_secs(1);
 fn new_session() -> u32 {
     use std::hash::{BuildHasher, RandomState};
     loop {
-        let id = RandomState::new().hash_one(std::time::SystemTime::now()) as u32;
+        let id = RandomState::new().hash_one(crate::rt::SystemTime::now()) as u32;
         if id != 0 {
             return id;
         }
@@ -808,16 +809,16 @@ impl<T> Sink<T> {
     async fn wait(&mut self, wait: Duration) -> Result<(), StreamError> {
         let credit = self.credit.as_mut().expect("credit sink");
         if credit.suspended {
-            _ = tokio::time::timeout(wait, self.link.resumed.notified()).await;
+            _ = crate::rt::timeout(wait, self.link.resumed.notified()).await;
             return Ok(());
         }
         if let Some(rx) = &mut credit.opening {
-            if let Ok(answer) = tokio::time::timeout(wait, rx).await {
+            if let Ok(answer) = crate::rt::timeout(wait, rx).await {
                 self.on_open_answer(answer)?;
             }
             return Ok(());
         }
-        if let Ok(ev) = tokio::time::timeout(wait, self.sideband_rx.recv()).await {
+        if let Ok(ev) = crate::rt::timeout(wait, self.sideband_rx.recv()).await {
             self.filter(ev.ok_or(StreamError::Closed)?);
         }
         Ok(())

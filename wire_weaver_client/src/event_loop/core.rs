@@ -32,7 +32,8 @@ pub(crate) mod rx;
 mod send_queue;
 pub(crate) mod tx;
 
-use std::time::{Duration, Instant};
+use crate::rt::StdInstant as Instant;
+use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
 use tracing::Instrument;
@@ -236,12 +237,12 @@ pub(crate) fn new_setup_token() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::hash::RandomState::new().build_hasher();
     h.write_u128(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        crate::rt::SystemTime::now()
+            .duration_since(crate::rt::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0),
     );
-    h.write_u32(std::process::id());
+    h.write_u64(crate::rt::entropy());
     h.finish().max(1)
 }
 
@@ -255,7 +256,7 @@ fn compact_to_full(v: &ww_version::CompactVersion) -> ww_version::FullVersionOwn
 /// Current time on tokio's clock, which is the wall clock unless a test paused it (`start_paused`): the cores and
 /// the timers they ask for then run on virtual time together.
 pub(crate) fn now() -> Instant {
-    tokio::time::Instant::now().into_std()
+    crate::rt::now()
 }
 
 pub(crate) async fn worker<T: Transport + 'static>(cmd_rx: mpsc::Receiver<Command>, connector: T) {
@@ -266,7 +267,7 @@ pub(crate) async fn worker<T: Transport + 'static>(cmd_rx: mpsc::Receiver<Comman
     // a live handover (CLT-44) borrows the rx half
     let (rx_ctl_tx, rx_ctl_rx) = mpsc::unbounded_channel::<RxCtl>();
 
-    let rx_task = tokio::spawn(rx_task(msg_rx_rx, to_rx_rx, to_tx_tx, rx_ctl_rx));
+    let rx_task = crate::rt::spawn(rx_task(msg_rx_rx, to_rx_rx, to_tx_tx, rx_ctl_rx));
     let (tx_core_result, cmd_rx, commands) =
         tx_task(cmd_rx, connector, to_tx_rx, to_rx_tx, msg_rx_tx, rx_ctl_tx).await;
     let rx_core = match rx_task.await {
@@ -584,7 +585,7 @@ async fn rx_task(
         let deadline = core.poll_timeout();
         let timer = async {
             match deadline {
-                Some(at) => tokio::time::sleep_until(at.into()).await,
+                Some(at) => crate::rt::sleep_until(at.into()).await,
                 None => std::future::pending().await,
             }
         };

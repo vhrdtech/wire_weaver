@@ -13,6 +13,8 @@ license.workspace = true
 default = []
 # `std::time::Instant` as the time of a link
 std = ["ww_client_server/std", "ww_link/std"]
+# `web_time::Instant`, a browser page's clock, as the time of a link: on wasm32 only, elsewhere it is std's
+web = ["std", "dep:web-time"]
 # defmt formatting for what the halves of a link report
 defmt = ["dep:defmt", "ww_link/defmt"]
 
@@ -20,6 +22,10 @@ defmt = ["dep:defmt", "ww_link/defmt"]
 defmt = { workspace = true, optional = true }
 ww_client_server = { workspace = true, default-features = false }
 ww_link.workspace = true
+
+# a browser page's clock: `std::time::Instant` panics there (CLT-56)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = { workspace = true, optional = true }
 
 [dev-dependencies]
 ww_link = { workspace = true, features = ["std"] }

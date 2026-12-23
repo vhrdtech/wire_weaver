@@ -19,8 +19,8 @@ use anyhow::{Error, Result};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 // tokio's clock: a test on the paused clock moves the keeper's backoff and give-up times
+use crate::rt::Instant;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
-use tokio::time::Instant;
 use tracing::{Instrument, debug, debug_span, info, warn};
 
 /// Names of the `tracing` spans a connect opens, at debug level, one per step: a subscriber that times them sees where
@@ -137,6 +137,7 @@ impl<T: WwClient> PreparedConnection<T> {
     }
 
     fn connect_blocking_steps(self) -> Result<T> {
+        crate::rt::can_block()?;
         let validated = debug_span!(spans::VALIDATE).in_scope(|| self.config.validate())?;
         let config = validated.with_urls_resolved().unwrap_or(validated);
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
@@ -159,23 +160,17 @@ impl<T: WwClient> PreparedConnection<T> {
                 InterfaceKind::Ipc => {
                     // the tunnel is opened before the event loop runs (CLT-40), on the runtime the event loop runs
                     // on, which a multi-thread one drives while this thread waits
-                    let rt = tokio::runtime::Handle::current();
-                    if rt.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
-                        return Err(anyhow::anyhow!(
-                            "connect_blocking() reaches a local socket (the ww hub, IPC) on a multi-thread tokio runtime only"
-                        ));
-                    }
-                    rt.block_on(try_select_local_socket(&config, &mut cmd_rx, false))?
+                    crate::rt::block_on(
+                        "a local socket (the ww hub, IPC)",
+                        try_select_local_socket(&config, &mut cmd_rx, false),
+                    )?
                 }
                 InterfaceKind::ByteStream => {
                     // the stream is opened before the event loop runs, on the runtime the event loop runs on
-                    let rt = tokio::runtime::Handle::current();
-                    if rt.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
-                        return Err(anyhow::anyhow!(
-                            "connect_blocking() reaches a byte stream (TCP, command, stream) on a multi-thread tokio runtime only"
-                        ));
-                    }
-                    rt.block_on(try_select_byte_stream(&config, &mut cmd_rx))?
+                    crate::rt::block_on(
+                        "a byte stream (TCP, command, stream)",
+                        try_select_byte_stream(&config, &mut cmd_rx),
+                    )?
                 }
             };
             drop(select);
@@ -226,7 +221,7 @@ impl<T: WwClient> PreparedConnection<T> {
     /// client's own API (a learned record, else snapshots) on the caller's thread: called from an async task, that
     /// thread's other tasks wait meanwhile (CLT-105).
     pub fn connect_keep_trying(self) -> Result<T> {
-        if tokio::runtime::Handle::try_current().is_err() {
+        if crate::rt::can_spawn().is_err() {
             return Err(anyhow::anyhow!(
                 "connect_keep_trying() runs on a tokio runtime"
             ));
@@ -771,7 +766,7 @@ impl Reconnect {
             #[cfg(feature = "clock_sync")]
             clock: None,
         };
-        tokio::spawn(keeper.run(keeping));
+        crate::rt::spawn(keeper.run(keeping));
         Arc::new(Reconnect {
             config,
             ctl,
@@ -965,7 +960,7 @@ impl Keeper {
                             // every Commander is gone
                             None => return,
                         },
-                        _ = tokio::time::sleep_until(next_at.unwrap_or_else(Instant::now)), if next_at.is_some() => {
+                        _ = crate::rt::sleep_until(next_at.unwrap_or_else(Instant::now)), if next_at.is_some() => {
                             self.attempt(cmd_rx).await
                         }
                     }

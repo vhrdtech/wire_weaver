@@ -3,9 +3,9 @@
 use super::{DeviceTime, Estimator, EstimatorConfig, Fit, HostClock, RateCache, Sample};
 use crate::Commander;
 use crate::event_loop::commander::WeakCommander;
+use crate::rt::JoinHandle;
 use std::time::Duration;
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
 use ww_timebase::{InstanceId, SteererOwned, SyncSource, SyncState, SyncStatusOwned};
 
 /// Client of `ww_timebase::Clock` wherever the device implements it (a global trait path, API-20).
@@ -177,10 +177,9 @@ impl ClockSync {
         let (tx, status) = watch::channel(Status::default());
         let (paused, paused_rx) = watch::channel(false);
         let conn = Conn::Strong(cmd.clone());
-        let task =
-            tokio::spawn(
-                async move { run(conn, device_time, options, steerer, paused_rx, &tx).await },
-            );
+        let task = crate::rt::spawn(async move {
+            run(conn, device_time, options, steerer, paused_rx, &tx).await
+        });
         Ok(ClockSync {
             status,
             paused,
@@ -259,13 +258,13 @@ pub(crate) async fn run(
     let mut next_save = options.save_rate_every.as_nanos() as u64;
     let mut next_steer = 0;
     let mut next_check = 0;
-    let mut next_poll = tokio::time::Instant::now();
+    let mut next_poll = crate::rt::Instant::now();
     loop {
         let pace = options.pace(status.device.as_ref().map(|d| d.state));
         status.acquiring = pace != options.pace(Some(SyncState::Locked));
-        tokio::time::sleep_until(next_poll).await;
+        crate::rt::sleep_until(next_poll).await;
         // a slow answer delays the next reading rather than bunching them up
-        next_poll = (next_poll + pace.poll).max(tokio::time::Instant::now());
+        next_poll = (next_poll + pace.poll).max(crate::rt::Instant::now());
         // held for this round's calls only
         let Some(cmd) = conn.get() else {
             return;

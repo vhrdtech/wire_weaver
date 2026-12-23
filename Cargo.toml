@@ -180,6 +180,13 @@ trybuild = { version = "1", default-features = false }
 # HTTPS for the snapshot fetch, TLS through rustls only (no system TLS), with the provider ww_snapshots gives it: ureq's
 # own `rustls` feature picks one by itself, aws-lc-sys (C, built with cmake) since 3.6
 ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+# a browser page's timers, exceptions, event loop, WebSocket and clock: only in a wasm32 build of the client (CLT-56)
+gloo-timers = { version = "0.3", default-features = false }
+js-sys = { version = "0.3", default-features = false, features = ["std"] }
+wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
+wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
+web-sys = { version = "0.3", default-features = false, features = ["std"] }
+web-time = { version = "1", default-features = false }
 widestring = { version = "1", default-features = false, features = ["std"] }
 windows-sys = { version = "0.61", default-features = false }
 # Avahi over D-Bus (ww_dns_sd avahi): async proxies driven by zbus::block_on on its own runtime

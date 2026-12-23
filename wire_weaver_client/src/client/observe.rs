@@ -19,13 +19,15 @@ use crate::client::device_time::DeviceTime;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
+/// When the client received an update: std's `Instant`, in a browser page `web_time`'s, over the page's clock (CLT-56).
+pub use crate::rt::StdInstant as Instant;
 use std::any::{Any, TypeId};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::pin::pin;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::sync::oneshot;
 use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;

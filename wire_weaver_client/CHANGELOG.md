@@ -46,6 +46,9 @@
 - `DynResource::property_error` decodes an API's own error from a refused property read or write (TOOL-27).
 - `Observer::is_ended` and `DynObserver::is_ended`: whether the connection is gone (TOOL-27).
 - `DynClient::sharing` makes a dynamic client of an open connection, a generated client's say (TOOL-48).
+- `in_process::RawHost`: the host's end of an in-process device, to serve it over another transport (CLT-121).
+- The client runs in a browser page (wasm32) over the page's own WebSocket, feature `ws` (CLT-56).
+- `observe::Instant`: std's `Instant` on a PC, `web_time`'s in a browser page (CLT-56).
 - Requests that wait for the transport or a free seq go out by priority, one priority in order (CLT-52).
 - Requests in flight to a CAN node stay within the frames it has room for, `DeviceInfo::rx_frames` (TR-37).
 - A waiting request times out, goes with its caller, and is refused behind 1024 others: `Error::TooManyWaiting` (TR-37).

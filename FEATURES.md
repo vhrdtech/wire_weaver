@@ -1112,6 +1112,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   back off from 1/20 of it up to 1/4. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
   `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it; on a J-Link with an STM32G0, TR-13 broke RTT connects, not
   the old 250 ms budget. See `docs/transport/keep_trying.md`, `wire_weaver_client/src/event_loop/transport.rs`.
+- 🚧 **CLT-56 Client in a browser page** — `wire_weaver_client` on `wasm32-unknown-unknown` over the page's own WebSocket.
+  - Built with `--no-default-features --features ws,clock_sync`. Time, sleeps and tasks come from `rt`: tokio's on a
+    PC, `performance.now()`, `setTimeout` and the page's event loop in a browser.
+  - A page has no blocking calls, no discovery, no hub and no lock files; `connect_blocking()` answers an error.
+  - A page's timers fire about once a second in a hidden tab: sleeps end late there, never early.
+  - Pointers: [Docs](docs/transport/websocket.md#from-a-browser-page), `wire_weaver_client/src/rt/`, `ws_web.rs`.
+  - Left: a test in a real browser, a wasm32 check in CI.
 - 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
   emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
   `wire_weaver::call` (SRV-48), plus a `NameDyn` companion for trait objects. The std client implements it
@@ -1433,6 +1440,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   wire checks, as a sending and a receiving half. `Requests` matches answers to who waits: over maps on a PC, over
   fixed arrays in firmware. The std client's event loop runs on both. On a Cortex-M0+ at `opt-level = "z"` the table
   costs 194 B more than one of plain arrays (`just request-table-budget`).
+- ✅ **CLT-121 In-process device behind any transport** · `v0.5.x` — `in_process::RawHost` is the host's end of an
+  in-process device, message by message. A test serves a device of its own process to a client elsewhere with it, such
+  as a mock behind a WebSocket for a browser. Tested in `in_process::tests::a_raw_host_moves_messages_as_they_are`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

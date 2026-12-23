@@ -2,7 +2,7 @@
 //! connection keeps ([Commander::set_promise_runtime](crate::Commander::set_promise_runtime)).
 
 use crate::Error;
-use im_promise::{Runtime, Settings, Wake};
+use im_promise::Runtime;
 use std::sync::{Arc, RwLock};
 
 /// The runtime a connection's promises run on, shared by a [Commander](crate::Commander) and all its clones, so a
@@ -14,10 +14,7 @@ impl Promises {
     /// Promises on the tokio runtime this runs on (the one the connection's event loop is spawned on), waking
     /// nobody: they finish, but an immediate mode UI only sees the answer on its next frame. None outside a runtime.
     pub(crate) fn here() -> Self {
-        let runtime = tokio::runtime::Handle::try_current()
-            .ok()
-            .map(|handle| Runtime::tokio(handle, Wake::None, Settings::default()));
-        Self(Arc::new(RwLock::new(runtime)))
+        Self(Arc::new(RwLock::new(crate::rt::promise_runtime())))
     }
 
     pub(crate) fn set(&self, runtime: Runtime) {
@@ -108,8 +105,8 @@ mod tests {
         let shared = outside.clone();
         outside.set(Runtime::tokio(
             rt.handle().clone(),
-            Wake::None,
-            Settings::default(),
+            im_promise::Wake::None,
+            im_promise::Settings::default(),
         ));
         assert!(shared.get().is_ok(), "clones share the runtime");
     }

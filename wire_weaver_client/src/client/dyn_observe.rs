@@ -14,11 +14,11 @@
 //! the update and unwrapped by the level, as for a generated observer.
 
 use crate::observe::{Granted, LevelConfig, LevelUpdate, ObserveMode, Observed, Observer, Second};
+use crate::rt::StdInstant as Instant;
 use crate::{Error, StreamError};
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::Instant;
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
 use wire_weaver::shrink_wrap::{
     BufReader, DeserializeShrinkWrapOwned, ElementSize, Error as SWError,

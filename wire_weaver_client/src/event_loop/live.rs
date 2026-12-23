@@ -80,7 +80,7 @@ impl Connecting {
             if std::env::var(crate::hub::LIVE_HANDOVER_ENV).is_ok_and(|v| v == "off") {
                 return false;
             }
-            self.0 = Some(tokio::spawn(crate::hub::adopt::connect()));
+            self.0 = Some(crate::rt::spawn(crate::hub::adopt::connect()));
             true
         }
         #[cfg(not(feature = "hub"))]
@@ -124,7 +124,7 @@ pub(crate) enum Outcome {
 
 #[cfg(feature = "hub")]
 mod with_hub {
-    use std::time::Instant;
+    use crate::rt::StdInstant as Instant;
 
     use crate::tap::ClientTap;
     use tokio::sync::{mpsc, oneshot};

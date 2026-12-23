@@ -1,9 +1,10 @@
 //! Counted and reliable streams in the dynamic client (CLT-23): [DynPositionedStream], items as [ValueOwned].
 //! Batched streams (API-41) give one item per entry of a batch, same as the typed [PositionedStream](crate::PositionedStream).
 
+use crate::rt::StdInstant as Instant;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_self::{

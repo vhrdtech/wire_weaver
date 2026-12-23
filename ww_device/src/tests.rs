@@ -29,6 +29,7 @@ use crate::{GENERIC_ERROR_SEQ, Instant, generic_error_reply, loopback_reply, loo
 
 mod can;
 mod sessions;
+mod uart;
 #[cfg(feature = "udp")]
 mod udp_server;
 

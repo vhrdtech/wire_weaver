@@ -22,8 +22,10 @@ pub use wire_weaver::DisconnectReason;
 
 pub mod can;
 pub mod hello;
+pub mod uart;
 pub use can::{CanFdFraming, CanForm, CanFraming, CanId};
 pub use hello::{Generations, Hello, Role};
+pub use uart::{UART_DEVICE_FRAME_LEN_MAX, UART_HOST_FRAME_LEN_MAX, UartFraming};
 /// The priority of [CanId] and [CONTROL_PRIORITY].
 pub use wire_weaver::Priority;
 

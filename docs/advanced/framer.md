@@ -53,8 +53,11 @@ it, one at a time, as the [receive function](link_layer.md#receiving-messages) s
 frame without a copy. A split message comes out once its last piece arrived, and a piece that doesn't follow the one
 before drops the message.
 
-A [[byte stream]], such as RTT or a UART, doesn't keep frame lengths. It uses [`ww_framer::Tx::write_full`], which never
+A [[byte stream]], such as RTT, doesn't keep frame lengths. It uses [`ww_framer::Tx::write_full`], which never
 splits a message: every message is `Full`, and the receiver cuts them out by length, wherever a read ends.
+
+A UART loses bytes as well, so `ww_framer::uart` first makes
+[checked packets](../transport/uart.md#packets-on-the-line) of its bytes. A frame goes into each, as over USB.
 
 ## Latency
 
@@ -96,9 +99,10 @@ A framing sets the length of the checksum apart for whole and for split messages
 | USB | every packet, in order | none |
 | CAN | every frame, but a frame can be lost | a small one on split messages |
 | UDP | weakly, if at all | a CRC-32 on every message |
-| UART | nothing | a CRC on every message, and an end marker |
+| UART | nothing | a CRC-32 on every packet, in `ww_framer::uart` below the framer |
 
-The CAN and UART cases as framer types:
+A [[medium]] of your own sets them in its framer types. This example has a small checksum for CAN, and for a UART
+without packets a CRC-32 and an end marker on every message:
 
 ```rust
 --8<-- "examples/link_tour/src/lib.rs:framings"
@@ -255,12 +259,12 @@ to `new`, and shrinks after a run of small messages. The `defmt` feature formats
 
 Unit tests cover the head forms, splitting, the [[frame prefix]] cases, keyed slots and the receiver's failure modes.
 
-Three fuzz targets run in `fuzz/`. `just fuzz-framer` sends random messages over random [[frame]] sizes and back. `just
+Four fuzz targets run in `fuzz/`. `just fuzz-framer` sends random messages over random [[frame]] sizes and back. `just
 fuzz-framer-lossy` runs the UDP framing over a channel that loses, repeats, delays and corrupts frames. The receiver must deliver only messages
 that were sent, in order unless a frame was corrupted.
 
 `just fuzz-framer-keyed` interleaves up to five senders on three slots, with lost and corrupted frames and aborted
-messages. `just test` replays its seeds.
+messages. `just fuzz-uart-line` damages the bytes of a serial line. `just test` replays the seeds of both.
 
 ## Where to go next
 

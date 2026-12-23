@@ -405,12 +405,12 @@ pub(crate) enum InterfaceKind {
     Usb,
     WebSocket,
     Udp,
+    Uart,
     Ipc,
     InProcess,
     Rtt,
     ByteStream,
     Can,
-    // Uart,
     // I2c,
 }
 
@@ -444,6 +444,15 @@ pub(crate) enum ConfigPiece {
     Udp,
     /// Negate previous UDP related filters or exclude UDP from the interfaces to try.
     NoUdp,
+
+    /// Connect to a device on a serial port of this PC.
+    #[cfg(feature = "uart")]
+    UartPort { path: String, baud: crate::BaudRate },
+    /// Connect to a device on a serial line the program opens.
+    #[cfg(feature = "uart")]
+    UartStream { opener: crate::StreamOpener },
+    /// Negate previous UART related filters or exclude serial lines from the interfaces to try.
+    NoUart,
 
     /// Connect to a node of a CAN bus attached in this process, by its node id.
     Can {
@@ -857,6 +866,40 @@ impl ClientConfig {
     pub fn no_udp(self) -> Self {
         let mut f = self;
         f.pieces.push(ConfigPiece::NoUdp);
+        f
+    }
+
+    /// Connect over the serial port `path` of this PC (`/dev/ttyUSB0`, `COM3`) at `baud`, 8N1 without flow control
+    /// (feature `uart`, TR-7): a device with neither USB nor a debug probe to talk through, on a USB-to-serial cable
+    /// or next to a Linux board. The device serves with `ww_device::uart`.
+    ///
+    /// The line is unreliable, as UDP: a request in a damaged packet times out, a lost stream event is gone. Device
+    /// filters (serial, label, etc.) are not checked, the device is not known before connecting. Its API is checked
+    /// during link setup anyway.
+    #[cfg(feature = "uart")]
+    pub fn uart_port(self, path: impl Into<String>, baud: crate::BaudRate) -> Self {
+        let mut f = self;
+        f.pieces.push(ConfigPiece::UartPort {
+            path: path.into(),
+            baud,
+        });
+        f
+    }
+
+    /// As [uart_port](Self::uart_port), over a stream the program opens that carries the line's bytes: a
+    /// serial-over-TCP bridge, a port of another crate, a simulated line in a test. [stream](Self::stream) is for a
+    /// server on a reliable stream instead.
+    #[cfg(feature = "uart")]
+    pub fn uart_stream(self, opener: crate::StreamOpener) -> Self {
+        let mut f = self;
+        f.pieces.push(ConfigPiece::UartStream { opener });
+        f
+    }
+
+    /// Do not consider serial lines as potential connection targets
+    pub fn no_uart(self) -> Self {
+        let mut f = self;
+        f.pieces.push(ConfigPiece::NoUart);
         f
     }
 
@@ -1528,6 +1571,14 @@ impl ValidatedConfig {
                                 format!("WebSocket URL from {source:?}")
                             }
                             ConfigPiece::UdpAddr { addr } => format!("UDP address = {addr}"),
+                            #[cfg(feature = "uart")]
+                            ConfigPiece::UartPort { path, baud } => {
+                                format!("serial port = {path} at {baud}")
+                            }
+                            #[cfg(feature = "uart")]
+                            ConfigPiece::UartStream { opener } => {
+                                format!("serial line = {opener:?}")
+                            }
                             ConfigPiece::Can { bus, node } => {
                                 format!("CAN node {} on {bus}", node.get())
                             }
@@ -1662,6 +1713,17 @@ impl ValidatedConfig {
         )
     }
 
+    pub(crate) fn is_uart(&self) -> bool {
+        #[cfg(feature = "uart")]
+        let opt_in = [
+            ConfigPieceDiscriminants::UartPort,
+            ConfigPieceDiscriminants::UartStream,
+        ];
+        #[cfg(not(feature = "uart"))]
+        let opt_in = [];
+        self.is_opted_in(&opt_in, ConfigPieceDiscriminants::NoUart)
+    }
+
     pub(crate) fn is_ipc(&self) -> bool {
         self.is_opted_in(
             &[
@@ -1709,6 +1771,9 @@ impl ValidatedConfig {
         }
         if self.is_udp() {
             interfaces.push(InterfaceKind::Udp);
+        }
+        if self.is_uart() {
+            interfaces.push(InterfaceKind::Uart);
         }
         if self.is_ipc() {
             interfaces.push(InterfaceKind::Ipc);

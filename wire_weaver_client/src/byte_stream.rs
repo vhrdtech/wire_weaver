@@ -71,6 +71,19 @@ impl StreamOpener {
     }
 }
 
+#[cfg(feature = "uart")]
+impl StreamOpener {
+    /// The stream's name in errors and device info.
+    pub(crate) fn shown(&self) -> &str {
+        &self.shown
+    }
+
+    /// A new stream, as two halves.
+    pub(crate) async fn open_halves(&self) -> io::Result<(BoxRead, BoxWrite)> {
+        Ok(boxed((self.open)().await?))
+    }
+}
+
 impl fmt::Debug for StreamOpener {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "StreamOpener({})", self.shown)

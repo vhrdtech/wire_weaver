@@ -9,7 +9,7 @@ are a pipe and the standard input and output of a command. WireWeaver runs over 
 [[server]]*, a program on a PC that serves one or several APIs.
 
 This is a [[transport]] for programs, not for boards. A board serves its API over [USB](usb.md), [UDP](udp.md),
-[WebSocket](websocket.md) or [RTT](rtt.md). This
+[WebSocket](websocket.md), [RTT](rtt.md) or a [serial line](../transport/uart.md). This
 chapter shows how a client reaches such a server, and why a serial line is not a byte stream in this sense.
 
 ## Reaching a host server
@@ -66,11 +66,17 @@ described in [Where clients come from](../advanced/service_listeners.md#byte-str
 A UART looks like a byte [[stream]], and it is not a reliable one. A noisy wire flips bits and drops bytes. A receiver
 that starts in the middle of a message can't tell where the next one begins.
 
-Such a line needs a framing that resynchronizes after an error and checks every [[frame]] with a checksum. WireWeaver's
-`ww_framer` has the framing, but there is no UART [[medium]] that uses it yet. You can't connect a [[client]] to a board over
-a bare serial line today.
+Such a line needs a framing that resynchronizes after an error and checks every [[frame]] with a checksum. The UART
+[[medium]] has it. A [[client]] with the `uart` feature reaches a board over a serial port by its name and baud rate:
 
-What you can do today is bridge a UART through an API. The [[standard library]]'s [`ww_uart`](../std_library/ww_uart.md)
+```rust
+--8<-- "examples/blinky/examples/uart.rs:port"
+```
+
+A damaged packet is lost and not repeated, so the call that it carried times out. [UART in
+depth](../transport/uart.md) shows the device side and says when a UART is the right choice.
+
+A UART can also be what the API is about, and not the way to reach it. The [[standard library]]'s [`ww_uart`](../std_library/ww_uart.md)
 serves a board's serial port to the host through an API. It works over any of the [[transports]] above, and reaches a
 serial device that sits behind a board.
 

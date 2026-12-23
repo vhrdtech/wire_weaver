@@ -1711,7 +1711,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   without a reply are not counted. Open: the first check, and `can_blinky` on the board. See
   [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node), `wire_weaver_client`
   `can::tests::request_window`.
-- 📋 **TR-7 UART** · `v0.5.x`.
+- 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
+  bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
+  serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.
+  Missing: a run on a board and a Windows port. See [UART in depth](docs/transport/uart.md).
 - 💡 **TR-8 IP / WireGuard** · `v0.5.x`.
 - 💡 **TR-9 EtherCAT**.
 - 🐛 **TR-33 UDP frame counter aliasing on a datagram held back by 9 or more** — `SeqPrefix` has a 4-bit counter. A
@@ -3150,8 +3153,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   registered, the joint board behind it. `info`, `call`, `introspect` and `list --roll-call` reach the board, and the
   interface records its close. A stopped `ww` (SIGINT) still closes it and exits 130. The test found a bus dropped
   unclosed by `ww info`: a dropped bus now closes itself, and `can::close_all` awaits that.
-- 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` replays in `just test`
-  (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
+- 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` and `uart-line` replay in
+  `just test` (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
   `batch-seal` have no smoke run and no seeds in git, and the last three build only under `cargo fuzz` (`cfg(fuzzing)`
   modules). Done means each body in the `fuzz` library or its crate, replayed from committed seeds on stable.
 - 🐛 **TEST-42 Release leaves API snapshots unsaved** — `perch release` 0.10.2 left `ww_link` without an

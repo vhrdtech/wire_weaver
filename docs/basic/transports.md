@@ -46,6 +46,7 @@ Pick by what connects the device and the host.
 | UDP | The device is on a network, and a lost stream event matters less than a stall. | A UDP socket. | [UDP](udp.md) |
 | RTT | A debug probe is attached and the board has no USB to spare. | The probe and an RTT control block in RAM. | [RTT](rtt.md) |
 | CAN | Several devices share a CAN or CAN FD bus, and the PC has a CAN adapter. | A CAN controller and its driver. | [CAN](../transport/can.md) |
+| UART | The board has no USB to spare, and a serial cable or a Linux board's UART reaches it. | A UART and its driver. | [UART](../transport/uart.md) |
 | Byte stream | A server on a PC serves the API over TCP, over `ssh` or over a stream of your own. | A host server, not a device. | [Serial lines and other byte streams](byte_streams.md) |
 
 When more than one fits, USB is the default. It needs no driver on Windows, macOS or Linux. It tells many devices apart
@@ -53,7 +54,7 @@ by their serial numbers, and it notices when a device is unplugged. RTT is the c
 the USB code isn't written yet. A program only tries the [[transports]] whose host features are enabled, so
 the features of `wire_weaver_client` also limit what it can reach.
 
-Tests use a seventh transport, *in-process*: the [[simulated device]] runs in the same process as the host, over channels
+Tests use one more transport, *in-process*: the [[simulated device]] runs in the same process as the host, over channels
 instead of a cable. It is how the book's tests run the thermometer without hardware.
 
 ## The same call over two transports

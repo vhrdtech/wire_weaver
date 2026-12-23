@@ -130,6 +130,7 @@
 
 ### Features
 
+- `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).
 - `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).
 - `BusDiscovery::set_role` changes at run time whether the host listens, reads infos or allocates (CBUS-22).

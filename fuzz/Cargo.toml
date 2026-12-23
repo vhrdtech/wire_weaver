@@ -74,5 +74,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "uart-line"
+path = "src/uart_line.rs"
+test = false
+doc = false
+bench = false
+
 [lints.rust]
 unsafe_code = "forbid"

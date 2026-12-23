@@ -2,6 +2,7 @@
 
 pub mod client;
 pub mod keyed;
+pub mod uart;
 
 #[cfg(test)]
 mod replay;

@@ -54,7 +54,7 @@ cargo run -p blinky --example blinky_host
 just test-blinky-py
 ```
 
-Used in: [A first look](../intro/first_look.md), [A device on your PC](../basic/first_device.md), [Methods](../basic/methods.md), [On a real board](../basic/board.md), [On a Pico 2](../basic/pico2.md), [From the command line](../basic/command_line.md), [From Python](../basic/python.md), [Folder structure](../api/folder_structure.md), [Python](../python.md), [WebSocket](../basic/websocket.md), [RTT](../basic/rtt.md), [Serial lines and other byte streams](../basic/byte_streams.md), [Changing your API](../basic/changing_your_api.md), [Your own project](../basic/your_own_project.md), [Versions and `#[since]`](../evolution/versions.md), [Checking every commit](../evolution/checking_every_commit.md), [USB in depth](../transport/usb.md), [RTT in depth](../transport/rtt.md), [WebSocket in depth](../transport/websocket.md).
+Used in: [A first look](../intro/first_look.md), [A device on your PC](../basic/first_device.md), [Methods](../basic/methods.md), [On a real board](../basic/board.md), [On a Pico 2](../basic/pico2.md), [From the command line](../basic/command_line.md), [From Python](../basic/python.md), [Folder structure](../api/folder_structure.md), [Python](../python.md), [WebSocket](../basic/websocket.md), [RTT](../basic/rtt.md), [Serial lines and other byte streams](../basic/byte_streams.md), [Changing your API](../basic/changing_your_api.md), [Your own project](../basic/your_own_project.md), [Versions and `#[since]`](../evolution/versions.md), [Checking every commit](../evolution/checking_every_commit.md), [USB in depth](../transport/usb.md), [RTT in depth](../transport/rtt.md), [WebSocket in depth](../transport/websocket.md), [UART in depth](../transport/uart.md).
 
 ## Blinky after a change
 
@@ -145,7 +145,7 @@ cargo run -p uart --example uart_sim
 cargo run -p uart --example uart_bridge
 ```
 
-Used in: [A UART bridge](../std_library/uart_bridge.md).
+Used in: [Serial lines and other byte streams](../basic/byte_streams.md), [A UART bridge](../std_library/uart_bridge.md), [UART in depth](../transport/uart.md).
 
 ## A device that tells about itself
 

@@ -55,6 +55,8 @@ byte_stream = [
     "tokio/net",
     "tokio/process",
 ]
+# a device on a serial line, a COM port or a stream the program opens (TR-7): COBS packets with a CRC-32
+uart = ["byte_stream", "dep:serialport", "exact_units/time"]
 # device served by another process (or the ww hub): Unix socket, named pipe on Windows
 local_socket = ["byte_stream", "ww_local_socket/socket", "dep:ww_device"]
 # keeps a device's clock on the PC's UTC (ww_timebase::Clock, CLT-46): every direct connection steers by itself
@@ -82,6 +84,7 @@ inventory = { workspace = true, optional = true }
 nusb = { workspace = true, optional = true }
 probe-rs = { workspace = true, features = ["builtin-targets", "builtin-formats"], optional = true }
 semver.workspace = true
+serialport = { workspace = true, optional = true }
 sha2.workspace = true
 strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true

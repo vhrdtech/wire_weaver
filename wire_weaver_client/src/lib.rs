@@ -102,6 +102,7 @@ pub use ww_usb_id::{UsbDevice, UsbId, UsbIdentity, UsbMatch, UsbPath, UsbSerial}
 #[cfg(any(
     feature = "usb",
     feature = "udp",
+    feature = "uart",
     feature = "can",
     feature = "in_process",
     feature = "local_socket"
@@ -134,6 +135,11 @@ mod ws;
 
 #[cfg(feature = "udp")]
 mod udp;
+
+#[cfg(feature = "uart")]
+mod uart;
+#[cfg(feature = "uart")]
+pub use uart::BaudRate;
 
 #[cfg(feature = "can")]
 pub mod can;

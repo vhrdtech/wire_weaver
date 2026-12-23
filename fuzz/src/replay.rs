@@ -63,3 +63,17 @@ fn client_receive() {
     assert!(seen.data > 0, "no link came up");
     assert!(seen.dropped > 0, "nothing was dropped");
 }
+
+#[test]
+fn uart_line() {
+    let (mut intact, mut damaged, mut dropped) = (0, 0, 0);
+    for input in seeds("uart-line").into_iter().chain(generated(GENERATED)) {
+        let outcome = crate::uart::uart_line(&input);
+        intact += outcome.intact;
+        damaged += outcome.damaged;
+        dropped += outcome.dropped;
+    }
+    assert!(intact > 0, "no packet arrived untouched");
+    assert!(damaged > 0, "the line damaged no packet");
+    assert!(dropped > 0, "the decoder dropped nothing");
+}

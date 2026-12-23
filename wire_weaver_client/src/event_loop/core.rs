@@ -39,6 +39,9 @@ use tracing::Instrument;
 use tracing::trace;
 use tracing::warn;
 use wire_weaver::Priority;
+pub(crate) use ww_client_core::GENERATIONS;
+#[cfg(test)]
+use ww_client_core::host_hello;
 use ww_link::DeviceInfoOwned;
 
 use crate::SeqTy;
@@ -224,19 +227,6 @@ pub(crate) struct FullRetry {
 
 fn is_due(deadline: Option<Instant>, now: Instant) -> bool {
     deadline.is_some_and(|d| d.saturating_duration_since(now) < TIMER_TOLERANCE)
-}
-
-/// This build's generations, sent in the host's hello and compared with the device's (EVO-23).
-pub(crate) const GENERATIONS: ww_link::Generations =
-    ww_link::Generations::this_build(ww_client_server::GENERATION);
-
-/// The hello the host opens link setup with.
-pub(crate) fn host_hello(token: u64) -> ww_link::Hello {
-    ww_link::Hello {
-        role: ww_link::Role::Host,
-        generations: GENERATIONS,
-        token,
-    }
 }
 
 /// A random, non-zero link setup token for one connection (`ww_link::Message::Hello`). `RandomState` keys

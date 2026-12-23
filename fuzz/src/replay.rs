@@ -50,6 +50,21 @@ fn framer_keyed() {
 }
 
 #[test]
+fn client_receive() {
+    let mut seen = crate::client::Seen::default();
+    for input in seeds("client-receive")
+        .into_iter()
+        .chain(generated(GENERATED))
+    {
+        let one = crate::client::receive(&input);
+        seen.data += one.data;
+        seen.dropped += one.dropped;
+    }
+    assert!(seen.data > 0, "no link came up");
+    assert!(seen.dropped > 0, "nothing was dropped");
+}
+
+#[test]
 fn uart_line() {
     let (mut intact, mut damaged, mut dropped) = (0, 0, 0);
     for input in seeds("uart-line").into_iter().chain(generated(GENERATED)) {

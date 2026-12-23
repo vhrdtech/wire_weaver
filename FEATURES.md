@@ -1249,7 +1249,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 💡 **CLT-14 `no_std` client** — A client for firmware, without `std` or an allocator, that writes into buffers the
   caller gives. The std clients (`std_client`, `trait_client`) serialize with `to_ww_bytes_owned()` and have no size
   limit. First users: nodes on a CAN bus that call each other (TR-6, TR-28). Done: the description of the requests it
-  is built on (CLT-117).
+  is built on (CLT-117), the host side of a link and the request table, shared with the PC (CLT-118).
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,
@@ -1420,6 +1420,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   number) leaves out the text of a common error. Pointers: `wire_weaver_core` (`codegen/client/request.rs`),
   `tests/bounded`, `tests/common_error`, `tests/dispatch_golden` (`client_*`), `examples_mcu/mcu_qemu`
   `qemu-requests`. [Docs](docs/advanced/bounded_values.md#requests-without-a-client).
+- ✅ **CLT-118 One host core for PC and firmware** · `v0.5.x` — `ww_client_core` has what a client does on a link without
+  IO, a clock or an allocator: link setup, pings, the accumulation window, the peer timeout and the generation and
+  wire checks, as a sending and a receiving half. `Requests` matches answers to who waits: over maps on a PC, over
+  fixed arrays in firmware. The std client's event loop runs on both. On a Cortex-M0+ at `opt-level = "z"` the table
+  costs 194 B more than one of plain arrays (`just request-table-budget`).
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

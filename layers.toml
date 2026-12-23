@@ -283,6 +283,7 @@ ww_can_sim = { layer = "runtime" }
 ww_clock_fit = { layer = "runtime", no_std = true }
 ww_clock_sync = { layer = "runtime" }
 ww_connect_cli = { layer = "runtime" }
+ww_client_core = { layer = "runtime", no_std = true }
 ww_device = { layer = "runtime", no_std = true, unsafe = true }
 ww_dns_sd = { layer = "runtime" }
 ww_framer = { layer = "runtime", no_std = true, unsafe = true }

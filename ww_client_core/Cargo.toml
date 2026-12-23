@@ -1,0 +1,29 @@
+[package]
+name = "ww_client_core"
+version.workspace = true
+authors.workspace = true
+description = "The host side of a WireWeaver link without IO, clock or allocation: link setup, pings, timeouts and requests."
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# `std::time::Instant` as the time of a link
+std = ["ww_client_server/std", "ww_link/std"]
+# defmt formatting for what the halves of a link report
+defmt = ["dep:defmt", "ww_link/defmt"]
+
+[dependencies]
+defmt = { workspace = true, optional = true }
+ww_client_server = { workspace = true, default-features = false }
+ww_link.workspace = true
+
+[dev-dependencies]
+ww_link = { workspace = true, features = ["std"] }
+ww_version.workspace = true
+
+[lints]
+workspace = true

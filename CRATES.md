@@ -290,6 +290,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_chorus`](ww_chorus) | runtime | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
 | [`ww_chorus_api`](ww_chorus_api) | runtime | Chorus's own bus roles: node discovery, node info and plug-and-play node ids |
 | [`ww_chorus_decode`](ww_chorus_decode) | runtime | Decodes a capture of a CAN bus with Chorus: each message with its nodes, role, item and values by name |
+| [`ww_client_core`](ww_client_core) | runtime | The host side of a WireWeaver link without IO, clock or allocation: link setup, pings, timeouts and requests. |
 | [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
 | [`ww_clock_fit`](ww_clock_fit) | runtime | Fits one clock against another from timestamp pairs, in integers without alloc: the estimator of WireWeaver's clock sync |
 | [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |

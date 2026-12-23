@@ -540,6 +540,11 @@ staged-budget *args:
 chorus-budget *args:
     cargo run -q --release -- --chorus {{ args }}
 
+# A client's request table (CLT-118) on Cortex-M0+: flash against a plain array table; `--qemu-host HOST` runs QEMU there
+[working-directory('examples_mcu/fw_budget')]
+request-table-budget *args:
+    cargo run -q --release -- --request-table {{ args }}
+
 # Zero-cost check (TEST-34): API bundle digests and firmware section hashes (every examples_mcu board, `fw-z` and
 # `fw-3`) of BASE_DIR, a checkout the caller made, and of this tree, compared; `--boards B1,B2` or `none` builds fewer
 [working-directory('examples_mcu/fw_budget')]
@@ -579,6 +584,11 @@ fuzz-uart-line:
 [working-directory('fuzz')]
 test-fuzz-smoke:
     cargo test -q --lib
+
+# Fuzz the receiving half of a client's link with arbitrary messages
+[working-directory('fuzz')]
+fuzz-client-receive:
+    cargo +nightly-2026-11-19 fuzz run client-receive corpus/client-receive seeds/client-receive -- -max_len=1024
 
 # Fuzz the link setup hello (EVO-23)
 [working-directory('fuzz')]

@@ -48,8 +48,8 @@ let over_ssh = MyClient::config(|c| c.command("ssh", ["nas", "my-service", "--st
 
 Each message starts with its length, and the framing trusts the [[byte stream]]. One lost or flipped byte leaves
 the reader out of sync, which ends the [[connection]]. That is right for TCP, pipes and QUIC. A lossy byte stream,
-such as a UART or a radio link, needs a framing with resynchronization and a checksum. That would be `ww_framer` over
-the byte stream, a [[medium]] beside this one, not built yet.
+such as a UART or a radio link, needs a framing with resynchronization and a checksum. That is a [[medium]] of its
+own, see [UART](uart.md).
 
 On the [[server]], the framing is a parameter of the listener (`Framing`). `PreambleFraming` serves the
 [[clients|client]] above, and `WsFraming` serves [WebSocket](websocket.md) clients on the same kind of source. Under WebSocket framing the URL's path

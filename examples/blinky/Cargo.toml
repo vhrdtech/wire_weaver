@@ -22,6 +22,8 @@ udp = ["wire_weaver_client/udp"]
 dns_sd = ["wire_weaver_client/dns_sd"]
 # TCP and command targets, for the blinky_byte_stream example
 byte_stream = ["wire_weaver_client/byte_stream"]
+# A serial line, for the blinky_uart example
+uart = ["wire_weaver_client/uart"]
 
 [dependencies]
 blinky_api = { workspace = true, features = ["std"] }
@@ -92,6 +94,11 @@ required-features = ["byte_stream"]
 name = "blinky_udp"
 path = "examples/udp.rs"
 required-features = ["udp"]
+
+[[example]]
+name = "blinky_uart"
+path = "examples/uart.rs"
+required-features = ["uart"]
 
 [lints]
 workspace = true

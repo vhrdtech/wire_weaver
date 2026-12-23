@@ -3,8 +3,8 @@
 //!
 //! The line loses bytes and nothing is sent again, as on UDP: a lost request times out, a lost event is gone.
 
-use ww_framer::prefix::SeqPrefix;
 use ww_framer::framed::U2Head;
+use ww_framer::prefix::SeqPrefix;
 use ww_framer::traits::{NopChecksum, NopTail};
 
 use crate::Framing;

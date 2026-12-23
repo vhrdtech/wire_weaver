@@ -170,14 +170,17 @@ fn replies(messages: Vec<(Kind, Vec<u8>)>) -> Vec<Vec<u8>> {
 #[test]
 fn async_server_answers_over_the_line_and_loses_only_the_damaged_request() {
     let (to_device, to_host) = (Line::default(), Line::default());
+    // --8<-- [start:uart_server]
+    // messages of up to MAX_MESSAGE_LEN bytes, sent in frames of up to 40 bytes
     let mut buffers = UartBuffers::<MAX_MESSAGE_LEN, 40>::new();
     let mut server = uart_server(
         config(),
-        to_host.clone(),
-        to_device.clone(),
+        to_host.clone(),   // the transmitter, a StreamSink
+        to_device.clone(), // the receiver, a StreamSource
         FixedClock(Instant::from_millis(10)),
         &mut buffers,
     );
+    // --8<-- [end:uart_server]
     let (mut tx, mut rx) = ([0; UART_HOST_FRAME_LEN_MAX], [0; 2048]);
     let mut host = Host::new(&mut tx, &mut rx);
     let mut serve = |bytes: &[u8]| {

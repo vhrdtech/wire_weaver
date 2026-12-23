@@ -1,6 +1,7 @@
 //! Fuzz target bodies that also replay as tests (`replay`), on stable Rust.
 
 pub mod keyed;
+pub mod uart;
 
 #[cfg(test)]
 mod replay;

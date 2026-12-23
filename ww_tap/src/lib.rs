@@ -257,6 +257,9 @@ pub enum Medium {
     ByteStream,
     /// A node of a CAN bus, see [Framer::Can] for its frames (TR-36).
     Can,
+    /// A serial line, one frame per packet of `ww_framer::uart` (TR-7); a frame is recorded without the packet's
+    /// delimiters and CRC-32.
+    Uart,
 }
 
 impl Medium {
@@ -275,6 +278,7 @@ impl Medium {
             Medium::InProcessWebSocket => "in_process_web_socket",
             Medium::ByteStream => "byte_stream",
             Medium::Can => "can",
+            Medium::Uart => "uart",
             Medium::Unknown(_) => "unknown",
         }
     }

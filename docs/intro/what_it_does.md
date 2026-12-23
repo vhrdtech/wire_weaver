@@ -84,7 +84,7 @@ A transport carries the bytes between host and device, and [[transports]] come i
 delivers whole packets with their boundaries: USB, UDP and WebSocket are of this kind. A byte [[stream]] delivers bytes
 without boundaries, so WireWeaver marks where each message starts and ends. RTT, the [[debug probe]]'s channel, is a
 byte stream, and so are a TCP [[connection]] and the input and output of a command. A UART is a byte stream that loses
-bytes, and WireWeaver does not support it yet.
+bytes, so WireWeaver adds a checksum to each packet there.
 
 A [[client]] and a [[server]] on the same computer need no device between them. The in-process transport connects them
 inside one program, and a [[local socket]] connects two programs, as the [[hub]] does.

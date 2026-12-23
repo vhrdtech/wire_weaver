@@ -31,6 +31,8 @@ test-all:
     just test-default-client
     # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
     cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
+    # the client's serial line, which no workspace member turns on (TR-7)
+    cargo nextest run -p wire_weaver_client --features uart -E 'test(/^uart::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
     # the thermometer's Python scripts, the book's Python outputs
@@ -567,6 +569,11 @@ fuzz-framer-lossy:
 [working-directory('fuzz')]
 fuzz-framer-keyed:
     cargo +nightly-2026-11-19 fuzz run framer-keyed corpus/framer-keyed seeds/framer-keyed -- -max_len=4096
+
+# Fuzz UART packets over a line that loses, doubles and changes bytes (TR-7)
+[working-directory('fuzz')]
+fuzz-uart-line:
+    cargo +nightly-2026-11-19 fuzz run uart-line corpus/uart-line seeds/uart-line -- -max_len=4096
 
 # The fuzz targets that replay on stable: their committed seeds and fixed-seed inputs, a short smoke run
 [working-directory('fuzz')]

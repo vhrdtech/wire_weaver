@@ -456,6 +456,13 @@ doctest = false
 bench = false
 
 [[bin]]
+name = "qemu-uart-line"
+path = "src/bin/uart_line.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
 name = "qemu-media-one"
 path = "src/bin/media_one.rs"
 required-features = ["media"]

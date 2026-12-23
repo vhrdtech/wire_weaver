@@ -1,7 +1,7 @@
 #![no_main]
 
 //! The link setup hello (EVO-23): random bytes never panic `Hello::from_bytes`, the `find` of any medium
-//! (`hello::usb`, `udp`, `rtt`, `ws`) or `Message::decode`, and every hello found is found again in its own frame.
+//! (`hello::usb`, `udp`, `uart`, `rtt`, `ws`) or `Message::decode`, and every hello found is found again in its own frame.
 
 use libfuzzer_sys::fuzz_target;
 use ww_link::{Hello, Kind, Message, Role, hello};
@@ -17,6 +17,9 @@ fuzz_target!(|data: &[u8]| {
     }
     if let Some(h) = hello::udp::find(data) {
         assert_eq!(hello::udp::find(&hello::udp::frame(&h)), Some(h));
+    }
+    if let Some(h) = hello::uart::find(data) {
+        assert_eq!(hello::uart::find(&hello::uart::frame(&h)), Some(h));
     }
     for role in [Role::Host, Role::Device] {
         if let Some((h, at)) = hello::rtt::find(data, role) {

@@ -1,6 +1,6 @@
 // ww_tap 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: b4c5d53f611d53294a6d6ee7368aad96ba28f26bae0f14063ee0650555b84755
+// shrink_wrap sha256: ce716c7d686340a07b43a01f92e97251d9396c89b55b046d0d0ae6f5b7922eb9
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "The link tap: what crosses a wire_weaver link, recorded at the transport edge, for monitors, statistics and",
     "captures (TR-14).",
@@ -130,6 +130,10 @@
         (docs: [
             "A node of a CAN bus, see [Framer::Can] for its frames (TR-36).",
         ], ident: "Can", fields: Unit, discriminant: 11, since: None),
+        (docs: [
+            "A serial line, one frame per packet of `ww_framer::uart` (TR-7); a frame is recorded without the packet\'s",
+            "delimiters and CRC-32.",
+        ], ident: "Uart", fields: Unit, discriminant: 12, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: Unsized, repr: BitAligned(4), crate_idx: 0, docs: [
         "How frames are packed (`ww_framer`), see `ww_link` for each medium\'s configuration.",

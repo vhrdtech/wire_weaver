@@ -1,8 +1,8 @@
 //! Async message-level transport, mirroring the host side (`wire_weaver_client`): the link core speaks
 //! `(kind, payload)` pairs, how they get onto the medium is up to the implementation. Frame-based
 //! media (USB, CAN, UDP, ...) use [FramedTx] and [FramedRx] over a packet level [PacketSink] and
-//! [PacketSource]. Stream media (RTT, UART, TCP, ...) use [StreamTx] and [StreamRx] over a byte
-//! level [StreamSink] and [StreamSource].
+//! [PacketSource]. Stream media that lose nothing (RTT, TCP, ...) use [StreamTx] and [StreamRx] over a byte
+//! level [StreamSink] and [StreamSource]; a UART does lose bytes, [uart](crate::uart) makes packets of its stream.
 
 use core::future::Future;
 use core::marker::PhantomData;

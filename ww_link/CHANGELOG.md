@@ -8,6 +8,8 @@
 
 ### Features
 
+- `UartFraming` and the frame lengths of a serial line, `UART_HOST_FRAME_LEN_MAX` and `UART_DEVICE_FRAME_LEN_MAX` (TR-7).
+- `hello::uart`: the frozen hello of a serial line, one packet without the frame prefix (TR-7).
 - `sender_of`: whether a host or a device sent a message, from its kind and payload (EVO-113).
 - `can::may_overtake`: whether a one-frame urgent message may pass a split one of a lower priority (TR-35).
 - `CanReceiver::with_groups` takes frames to groups; `Delivery` says the destination and priority (CBUS-3).

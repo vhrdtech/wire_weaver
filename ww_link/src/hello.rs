@@ -26,7 +26,7 @@
 //! Each medium freezes the frame around the payload too, and both sides write and read it outside the framer
 //! ([Framing::hello_frame](crate::Framing::hello_frame), [Framing::find_hello](crate::Framing::find_hello)): on USB
 //! ([usb]) one packet, so a peer whose framer is of another generation still reads the hello and says which layer
-//! differs. [udp] (a datagram with a CRC-32), [rtt] (the USB bytes anywhere in the stream) and [ws] (one WebSocket
+//! differs. [udp] (a datagram with a CRC-32), [uart] (a packet of a serial line), [rtt] (the USB bytes anywhere in the stream) and [ws] (one WebSocket
 //! message) freeze theirs the same way; `embassy-net` devices send the [udp] and [ws] frames.
 
 /// The magic a hello starts with.
@@ -338,6 +338,40 @@ pub mod udp {
         let payload = datagram.get(3..3 + len)?;
         let crc = datagram.get(3 + len..7 + len)?;
         if Crc32IsoHdlc::checksum(&datagram[..3], payload).to_le_bytes() != *crc {
+            return None;
+        }
+        Hello::from_bytes(payload).ok()
+    }
+}
+
+/// The hello on a serial line, frozen: the bytes of [usb::frame] alone in one packet of [ww_framer::uart], never with a
+/// frame prefix (unlike every other [UartFraming](crate::UartFraming) frame), written and read outside the framer by
+/// both sides. The packet's layout (COBS between `00` delimiters, a CRC-32/ISO-HDLC) is frozen with it.
+///
+/// | byte       | value                                                 |
+/// |------------|-------------------------------------------------------|
+/// | 0..3       | [frame_head] of the payload length (`30 48 10` today) |
+/// | 3..3 + len | the payload, see the [module](self) docs              |
+///
+/// A [SeqPrefix](ww_framer::prefix::SeqPrefix) byte may be `0x30` too, so a packet is a hello only when it ends with
+/// the payload.
+pub mod uart {
+    use super::*;
+
+    /// Length of this build's hello frame, before the packet's CRC and COBS.
+    pub const FRAME_LEN: usize = usb::FRAME_LEN;
+
+    /// The frozen frame of `hello`, to be sent as one packet.
+    pub fn frame(hello: &Hello) -> [u8; FRAME_LEN] {
+        usb::frame(hello)
+    }
+
+    /// The hello that is all of `frame`, a packet's content with its CRC checked and removed, read without the
+    /// framer. A longer payload (a later hello with more generation bytes) is read as well.
+    pub fn find(frame: &[u8]) -> Option<Hello> {
+        let len = read_frame_head(frame)?;
+        let payload = frame.get(3..)?;
+        if payload.len() != len {
             return None;
         }
         Hello::from_bytes(payload).ok()
@@ -677,6 +711,44 @@ mod tests {
         let crc = Crc32IsoHdlc::checksum(&d[..3], &d[3..]);
         d.extend_from_slice(&crc.to_le_bytes());
         let found = udp::find(&d).unwrap();
+        assert_eq!((found.generations.framer, found.token), (2, 7));
+    }
+
+    /// The frozen bytes on a serial line: one packet, no prefix (the CRC is zlib's `crc32` of the first 19 bytes of the
+    /// frame, the COBS bytes come from a second implementation).
+    #[test]
+    fn uart_line_bytes() {
+        use ww_framer::uart::{Decoder, Encoder};
+        let mut line = [0u8; UART_GOLDEN.len()];
+        let frame = uart::frame(&HOST);
+        let mut packet = Encoder::new(&frame);
+        assert_eq!(packet.fill(&mut line), UART_GOLDEN.len());
+        assert_eq!(packet.fill(&mut [0]), 0, "nothing follows");
+        assert_eq!(line, UART_GOLDEN);
+
+        let mut rx = Decoder::new([0u8; 64], 32);
+        rx.staging_buf()[..line.len()].copy_from_slice(&line);
+        rx.commit(line.len());
+        assert_eq!(rx.next_packet().and_then(uart::find), Some(HOST));
+    }
+
+    const UART_GOLDEN: [u8; 26] = [
+        0x00, 0x18, 0x30, 0x48, 0x10, 0x57, 0x57, 0x48, 0x04, 0x01, 0x01, 0x01, 0x01, 0x08, 0x07,
+        0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x96, 0x45, 0x5E, 0xA5, 0x00,
+    ];
+
+    #[test]
+    fn uart_hello_is_all_of_a_packet() {
+        let frame = uart::frame(&HOST);
+        assert_eq!(uart::find(&frame[..frame.len() - 1]), None, "cut short");
+        let more = [&frame[..], &[0]].concat();
+        assert_eq!(uart::find(&more), None, "something follows");
+        let prefixed = [&[0x30], &frame[..]].concat();
+        assert_eq!(uart::find(&prefixed), None, "a frame with a prefix");
+        // a later hello with a fifth generation byte
+        let mut longer = std::vec![0x30, 0x48, 17, b'W', b'W', b'D', 5, 2, 1, 1, 1, 9];
+        longer.extend_from_slice(&7u64.to_le_bytes());
+        let found = uart::find(&longer).unwrap();
         assert_eq!((found.generations.framer, found.token), (2, 7));
     }
 

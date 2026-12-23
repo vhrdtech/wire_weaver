@@ -1,6 +1,6 @@
 // ww_link 0.19.1 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 82305031e32e5f715a94db25c4ef810c82048609482a2a07b9ecb7c2f75caa0f
+// shrink_wrap sha256: 13d251aacb32e32d6863fdff9316dc9dbd63109dc9f56d0e41b932d5bacc983e
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "WireWeaver link layer: message kinds and their payloads carried over [ww_framer] frames.",
     "",
@@ -241,6 +241,10 @@
             "it existed, which reads none of the kinds added since `w2.0`.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A serial line: one frame per packet of [ww_framer::uart], see [UartHead], [UartChecksum], [UartTail],",
+        "[UartPrefix].",
+    ], ident: "UartFraming", generics: [], fields: Unit, sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "UDP: one frame per datagram, see [UdpHead], [UdpChecksum], [UdpTail], [UdpPrefix].",
     ], ident: "UdpFraming", generics: [], fields: Unit, sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),

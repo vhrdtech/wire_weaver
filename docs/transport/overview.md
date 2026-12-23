@@ -20,10 +20,10 @@ Generated [[server]] and [[client]] code does no IO of its own. The same API run
 | [WebSocket](websocket.md)   | devices on a network that can run TCP, Linux boards, simulators in another process  | `ws`         | `ww_device`, `ws` feature             |
 | [UDP](udp.md)               | devices on a network, telemetry where a lost event beats a stall                    | `udp`        | `ww_device`, `udp` feature            |
 | [CAN](can.md)               | several devices on a CAN or CAN FD bus, by node id                                  | `can`, with `socketcan` or `gs_usb` | `ww_device`, `can` module |
+| [UART](uart.md)             | a board with no USB to spare, or one wired to a Linux board's UART                  | `uart`       | `ww_device`, `uart` module            |
 | in-process                  | tests and simulators: the device runs in the same process                           | `in_process` | `ww_device::Server` on channels       |
 
-I2C and UART as [[transports|transport]] are planned (the `i2c` and `uart` features of `wire_weaver_client` are
-placeholders without code yet).
+I2C as a [[transport]] is planned.
 
 ## Connecting
 

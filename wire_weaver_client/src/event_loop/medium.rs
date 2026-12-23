@@ -20,6 +20,7 @@ use super::core::TxCore;
         feature = "rtt",
         feature = "ws",
         feature = "udp",
+        feature = "uart",
         feature = "can",
         feature = "in_process"
     )),
@@ -255,6 +256,8 @@ media! {
     Ws(crate::ws::WsTx, crate::ws::WsRx, crate::ws::WsTransport),
     #[cfg(feature = "udp")]
     Udp(crate::udp::UdpTx, crate::udp::UdpRx, crate::udp::UdpTransport),
+    #[cfg(feature = "uart")]
+    Uart(crate::uart::UartTx, crate::uart::UartRx, crate::uart::UartTransport),
     #[cfg(feature = "can")]
     Can(crate::can::CanTx, crate::can::CanRx, crate::can::CanTransport),
     #[cfg(feature = "in_process")]

@@ -12,6 +12,7 @@
 
 ### Features
 
+- `client = "embedded"` with `use_async = false`: a blocking client for firmware, on `ww_device::client` (CLT-14).
 - `client = "requests"`: an API's requests described without a client, `std` or an allocator (CLT-117).
 - Every client but `bus_client` has `MAX_LEN`; `slot_len = "auto"` or a number adds `SLOT_LEN` (CLT-117).
 - `#[chorus_bus]` takes `liveliness!(role, within = 20 ms)`: the role's nodes publish within the period (CBUS-10).

@@ -6,8 +6,8 @@ The `std`-side runtime a generated client depends on: the event loop, `Commander
 its quantities from `ww_quantity`) and property observation (`observe`). Host transports (USB, RTT (real-time
 transfer), WebSocket, UDP, local socket, in-process, the ww hub) are `Transport` implementations behind their own
 feature (`usb`, `rtt`,
-`ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. There is no
-`no_std` client yet (CLT-14); `client = "requests"` gives firmware the requests alone (CLT-117).
+`ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. The client
+for firmware, without `std`, is `ww_device::client` (`client = "embedded"`).
 
 The features `usb`, `clock_sync` and `hub` are on by default. With `hub`, `connect()` reaches a device that another
 program's hub holds through that hub, instead of failing because the device is busy.

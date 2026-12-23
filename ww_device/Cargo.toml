@@ -12,7 +12,13 @@ license.workspace = true
 [features]
 default = []
 # defmt formatting for the device side's types
-defmt = ["dep:defmt", "wire_weaver/defmt", "ww_link/defmt", "embassy-net?/defmt"]
+defmt = [
+    "dep:defmt",
+    "wire_weaver/defmt",
+    "ww_client_core?/defmt",
+    "ww_link/defmt",
+    "embassy-net?/defmt",
+]
 # Log through the `log` crate, e.g., on std (`defmt` takes precedence if both are enabled)
 log = ["dep:log"]
 # Clock implementation using embassy-time
@@ -40,6 +46,8 @@ embassy-net = ["embassy-time", "dep:embassy-net"]
 timed = ["ww_client_server/timed"]
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
 chorus = ["dep:ww_chorus"]
+# the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)
+client = ["dep:ww_client_core"]
 # urgent events that pass a split message on CAN: `CanSink::with_urgent` takes a queue of them (TR-35)
 urgent = ["dep:embassy-sync"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
@@ -62,6 +70,7 @@ rtt-target = { workspace = true, optional = true }
 shrink_wrap.workspace = true
 wire_weaver.workspace = true
 ww_chorus = { workspace = true, optional = true }
+ww_client_core = { workspace = true, optional = true }
 ww_client_server.workspace = true
 # CommonErrorOwned, the refusal a ModelModule's table answers with (feature model)
 ww_error = { workspace = true, optional = true }

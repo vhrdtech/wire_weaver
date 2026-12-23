@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - **Breaking:** a std client needs `borrowed` on types without a lifetime (CLT-117). See `wire_weaver_derive`.
 - `client = "requests"` describes an API's requests for firmware, with their longest message (CLT-117). See `wire_weaver_derive`.
 - `ww_client_core`: the host side of a link and its request table for PC and firmware, without IO (CLT-118). See `ww_client_core`.
+- `client = "embedded"`: firmware calls another device, blocking, without an allocator (CLT-14). See `ww_device`, `wire_weaver_derive`.
 - `ww bus watch` and the hub show a node that joins right after the start (CBUS-10). See `wire_weaver_client`.
 - Python reaches a program on a local socket, and a gone connection raises `Disconnected` (TOOL-27). See `wire_weaver_py`.
 - **Breaking:** quantities calculate with their units in Python; `float()` takes only plain ones, write `q.number` (TOOL-46). See `wire_weaver_py`.

@@ -1,0 +1,28 @@
+[package]
+name = "boot_loader"
+version = "0.1.0"
+description = "The bootloader example: fetches a firmware image from a main board over a serial line, with the blocking client for firmware"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_si
+ignored = ["ww_si"]
+
+[dependencies]
+boot_api.workspace = true
+wire_weaver.workspace = true
+ww_client_server.workspace = true
+ww_crc.workspace = true
+ww_device = { workspace = true, features = ["client"] }
+ww_si = { workspace = true, features = ["information", "time"] }
+
+[dev-dependencies]
+tests_common = { workspace = true, features = ["blocking_line"] }
+
+[lints]
+workspace = true

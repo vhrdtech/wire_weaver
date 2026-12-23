@@ -37,6 +37,10 @@ mod ww_trait;
 ///       each item, its path and a type per request with the types of its arguments and answer and its longest
 ///       messages (`ww_client_server::request::RequestInfo`); for firmware that writes requests and reads answers
 ///       itself, without `std` or an allocator; no `for <struct>`, needs `ww_client_server`
+///     * "embedded" - with `use_async = false`: a client for firmware, without `std` or an allocator (CLT-14),
+///       generating the struct after `for`: calls, property reads and writes over any packet line, each ending in
+///       `.blocking_call()`. Also emits `MESSAGE_LEN` for its buffers and `link_config(token)`; needs `ww_device`'s
+///       `client` feature. Streams, observed properties, sinks, keyed arrays and mounts have no method yet
 /// * slot_len = "auto" or a number - with any `client` but "sub_level" and "bus_client": emit `SLOT_LEN`, the bytes
 ///   of a slot for one request or its answer, without the text of a common error. "auto" computes it, a type without
 ///   a bound is then a compile error and the author gives the number. `MAX_LEN` is emitted without it too: the longest message with a common error's

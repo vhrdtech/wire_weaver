@@ -510,6 +510,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "boot_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
+name = "boot_loader"
+version = "0.1.0"
+dependencies = [
+ "boot_api",
+ "tests_common",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_crc",
+ "ww_device",
+ "ww_si",
+]
+
+[[package]]
 name = "borrow-or-share"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1924,6 +1945,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69aa7787b8ba0cf4e626c95839f811d853b75e24a0f7312a1eef324fedc13b21"
 dependencies = [
  "embedded-storage",
+]
+
+[[package]]
+name = "embedded_client"
+version = "0.1.0"
+dependencies = [
+ "embedded_client_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_link",
+ "ww_si",
+]
+
+[[package]]
+name = "embedded_client_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -5221,6 +5265,8 @@ dependencies = [
  "wire_weaver_client",
  "ww_client_server",
  "ww_device",
+ "ww_framer",
+ "ww_link",
  "ww_local_socket",
 ]
 
@@ -6618,6 +6664,7 @@ dependencies = [
  "tokio",
  "wire_weaver",
  "ww_chorus",
+ "ww_client_core",
  "ww_client_server",
  "ww_error",
  "ww_framer",

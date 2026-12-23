@@ -9,6 +9,8 @@
 //! - Blocking: implement [BlockingWrite] for the transmitter, give [BlockingUartSink] to
 //!   [blocking::Server] with [UartFraming] buffers, and feed it every packet a [Decoder]
 //!   takes out of the received bytes.
+//! - Blocking client (feature `client`): implement [BlockingWrite] and `BlockingRead`, and give the halves to
+//!   `blocking_line`.
 //!
 //! # What the driver has to do
 //!
@@ -186,6 +188,80 @@ impl<W: BlockingWrite> blocking::PacketSink for BlockingUartSink<W> {
             }
             self.line.write_all(&self.chunk[..len])?;
         }
+    }
+}
+
+/// The receiver of a serial line for [BlockingUartSource].
+#[cfg(feature = "client")]
+pub trait BlockingRead {
+    type Error;
+
+    /// The bytes received since the last call, as many as `buf` takes, and their number: 0 when there are none. Never
+    /// waits. The driver keeps what comes in between; after a line error it goes on reading.
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error>;
+}
+
+/// [client::blocking::PacketSource](crate::client::blocking::PacketSource) over the receiver of a serial line.
+#[cfg(feature = "client")]
+pub struct BlockingUartSource<R> {
+    line: R,
+    decoder: Decoder<[u8; LINE_LEN]>,
+}
+
+#[cfg(feature = "client")]
+impl<R> BlockingUartSource<R> {
+    pub fn new(line: R) -> Self {
+        BlockingUartSource {
+            line,
+            decoder: Decoder::new([0; LINE_LEN], UART_HOST_FRAME_LEN_MAX),
+        }
+    }
+
+    /// The receiver, e.g. to change its baud rate.
+    pub fn line_mut(&mut self) -> &mut R {
+        &mut self.line
+    }
+
+    /// Packets dropped so far.
+    pub fn stats(&self) -> UartStats {
+        self.decoder.stats()
+    }
+}
+
+#[cfg(feature = "client")]
+impl<R: BlockingRead> crate::client::blocking::PacketSource for BlockingUartSource<R> {
+    type Error = R::Error;
+
+    fn read_packet(&mut self, buf: &mut [u8]) -> Result<Option<usize>, R::Error> {
+        loop {
+            while let Some(packet) = self.decoder.next_packet() {
+                // a packet longer than `buf` is dropped
+                if let Some(to) = buf.get_mut(..packet.len()) {
+                    to.copy_from_slice(packet);
+                    return Ok(Some(packet.len()));
+                }
+            }
+            let len = self.line.read(self.decoder.staging_buf())?;
+            if len == 0 {
+                return Ok(None);
+            }
+            self.decoder.commit(len);
+        }
+    }
+}
+
+/// The line of a [blocking client](crate::client::blocking) over the halves of a UART driver.
+///
+/// It takes frames of up to [UART_HOST_FRAME_LEN_MAX] bytes, which is what a device sends unless its [UartBuffers]
+/// say otherwise.
+#[cfg(feature = "client")]
+pub fn blocking_line<W: BlockingWrite, R: BlockingRead>(
+    tx: W,
+    rx: R,
+) -> crate::client::blocking::Duplex<BlockingUartSink<W>, BlockingUartSource<R>> {
+    crate::client::blocking::Duplex {
+        sink: BlockingUartSink::new(tx),
+        source: BlockingUartSource::new(rx),
     }
 }
 

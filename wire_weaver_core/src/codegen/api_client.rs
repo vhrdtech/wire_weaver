@@ -3,6 +3,7 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::args_structs;
 use crate::codegen::client::bus as client_bus;
+use crate::codegen::client::embedded;
 use crate::codegen::client::observe as client_observe;
 pub use crate::codegen::client::request::SlotLen;
 use crate::codegen::client::request::{self, LevelPath, Requests};
@@ -116,6 +117,10 @@ pub enum ClientModel {
     /// The requests of the API alone, `client = "requests"` (CLT-117): their paths, types and longest messages, for
     /// firmware that writes requests and reads answers itself. No client struct, no `std`, no allocator.
     Requests,
+    /// A client for firmware, `client = "embedded", use_async = false` (CLT-14): the struct named by
+    /// `client_struct_path` (a plain identifier) is generated too, over `ww_device::client::blocking`. No `std`, no
+    /// allocator: calls, property reads and writes.
+    EmbeddedBlocking,
 }
 
 /// Determines which resource path will be used in generated client code
@@ -147,6 +152,12 @@ pub fn gen_client(
     let api_level = &api_bundle.root;
     if config.model == ClientModel::Requests {
         return requests_only(api_bundle, &config);
+    }
+    if config.model == ClientModel::EmbeddedBlocking {
+        return embedded::blocking_client(api_bundle, &config).unwrap_or_else(|e| {
+            let msg = format!("client = \"embedded\": {e}");
+            quote! { compile_error!(#msg); }
+        });
     }
     let Some(client_struct_path) = config.client_struct_path else {
         let msg = "the client needs its struct, `ww_codegen!(api :: Trait for Client, ..)`";
@@ -339,7 +350,7 @@ pub fn shared_signature(
 pub(crate) type GidPaths = (TokenStream, TokenStream, TokenStream);
 
 /// The [GidPaths] of a level's trait.
-fn trait_gid_paths(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> GidPaths {
+pub(crate) fn trait_gid_paths(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> GidPaths {
     let full_gid = Ident::new(
         format!("{}_FULL_GID", api_level.trait_name)
             .to_case(Case::Constant)
@@ -361,7 +372,7 @@ fn trait_gid_paths(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> Gid
     )
 }
 
-fn client_struct_name(mod_name: &str) -> Ident {
+pub(crate) fn client_struct_name(mod_name: &str) -> Ident {
     Ident::new(
         format!("{}_client", mod_name)
             .to_case(Case::Pascal)

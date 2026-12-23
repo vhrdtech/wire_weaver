@@ -96,8 +96,9 @@ enough:
 
 ## Requests without a client
 
-A generated client needs the standard library. Firmware that calls another device can use the description of the
-requests alone, which needs neither the standard library nor an allocator:
+Firmware that calls another device can use the generated client for firmware, `client = "embedded"`. Firmware that has a
+link of its own can use the description of the requests alone, which needs neither the standard library nor an
+allocator:
 
 ```rust
 --8<-- "tests/bounded/src/lib.rs:requests"

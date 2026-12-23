@@ -15,6 +15,7 @@
 | [Observing at a converter's switching rate](advanced.md#observing-at-a-converter-s-switching-rate) | A few values captured in an interrupt at the switching rate without missing one, and the instructions each capture costs on a Cortex-M. |
 | [Logic analyzer](advanced.md#logic-analyzer) | A recording that arrives complete and in order, counted edges that say what was missed, and a supply voltage observed sample by sample. |
 | [Compressed console](advanced.md#compressed-console) | A shell's text output sent as a compressed counted stream, read compressed and raw, with the bytes each took. |
+| [Bootloader that calls a main board](advanced.md#bootloader-that-calls-a-main-board) | Firmware as the client: a bootloader without an allocator or an executor fetches an image over a serial line with noise. |
 | [Door lock in process](advanced.md#door-lock-in-process) | One API used through a device with the generated client and, in the same process, by a plain struct, with one call site. |
 | [Print queue service](advanced.md#print-queue-service) | A service on a PC with no device behind it, used by many programs at once, with access rules per connection. |
 | [Media box](advanced.md#media-box) | A TV box whose home hub and apps are mounted from other processes at run time. |

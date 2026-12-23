@@ -182,6 +182,13 @@ outputs = ["console"]
 
 [[example]]
 page = "advanced"
+title = "Bootloader that calls a main board"
+shows = "Firmware as the client: a bootloader without an allocator or an executor fetches an image over a serial line with noise."
+dirs = ["examples/boot_api", "examples/boot_loader"]
+run = ["cargo nextest run -p boot_loader"]
+
+[[example]]
+page = "advanced"
 title = "Door lock in process"
 shows = "One API used through a device with the generated client and, in the same process, by a plain struct, with one call site."
 dirs = ["examples/door_lock_api", "examples/door_lock"]

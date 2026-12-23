@@ -1,0 +1,27 @@
+[package]
+name = "boot_api"
+version = "0.1.0"
+description = "API of the bootloader example: a main board hands out the firmware image of a smaller one, piece by piece"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): the first release, line 1 at its first revision.
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std, with owned types
+std = ["ww_api/std", "ww_si/std"]
+# logs the types with defmt, on firmware only
+defmt = ["ww_api/defmt", "ww_si/defmt"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["information"] }
+
+[lints]
+workspace = true

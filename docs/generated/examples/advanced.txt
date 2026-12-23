@@ -56,6 +56,20 @@ cargo run -p console --example console_ratio
 
 Used in: [Stream compression](../advanced/stream_compression.md).
 
+## Bootloader that calls a main board
+
+Firmware as the client: a bootloader without an allocator or an executor fetches an image over a serial line with noise.
+
+Code: [`examples/boot_api`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_api), [`examples/boot_loader`](https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_loader).
+
+Run it, from the repository root:
+
+```sh
+cargo nextest run -p boot_loader
+```
+
+Used in: [WireWeaver { .visually-hidden }](../index.md).
+
 ## Door lock in process
 
 One API used through a device with the generated client and, in the same process, by a plain struct, with one call site.

@@ -115,6 +115,8 @@ dns_sd = { layer = "runtime" }
 docs_highlight = { layer = "runtime" }
 dynamic = { layer = "runtime" }
 dynamic_api = { layer = "runtime" }
+embedded_client = { layer = "runtime" }
+embedded_client_api = { layer = "runtime", no_std = true }
 fan_api = { layer = "runtime", no_std = true }
 flash_budget_api = { layer = "runtime", no_std = true }
 foc_observe_api = { layer = "runtime", no_std = true }
@@ -247,6 +249,8 @@ thermo_devices = { layer = "runtime" }
 capture = { layer = "runtime" }
 capture_py = { layer = "runtime" }
 capture_api = { layer = "runtime", no_std = true }
+boot_api = { layer = "runtime", no_std = true }
+boot_loader = { layer = "runtime", no_std = true }
 console = { layer = "runtime" }
 console_api = { layer = "runtime", no_std = true }
 thermometer = { layer = "runtime" }

@@ -1,0 +1,24 @@
+[package]
+name = "embedded_client"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests the generated client of firmware (CLT-14) on a simulated line: calls, errors, timeouts, lost packets, versions and reconnects"
+
+[dev-dependencies]
+embedded_client_api = { workspace = true, features = ["std"] }
+tests_common = { workspace = true, features = ["blocking_line"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["clock_sync", "usb"] }
+ww_client_server.workspace = true
+ww_device = { workspace = true, features = ["client"] }
+ww_link.workspace = true
+ww_si = { workspace = true, features = ["electrical", "information", "time"] }
+
+[lints]
+workspace = true

@@ -24,6 +24,7 @@
 
 ### Features
 
+- `ClientModel::EmbeddedBlocking`: the client of `client = "embedded", use_async = false` (CLT-14).
 - `ClientModel::Requests` and `SlotLen`: the description of an API's requests and its longest message (CLT-117).
 - `liveliness!(role, within = 20 ms)` in a `#[chorus_bus]` root; the generated bus client watches it (CBUS-10).
 - `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).

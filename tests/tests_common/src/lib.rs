@@ -2,6 +2,8 @@
 //! `in_process` transport. Tests drive it with a generated client, exactly as a real device over USB, link setup,
 //! timeouts and streams included.
 
+#[cfg(feature = "blocking_line")]
+pub mod blocking_line;
 pub mod locked;
 mod lossy_udp;
 

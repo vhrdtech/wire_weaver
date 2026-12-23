@@ -21,6 +21,7 @@
 //! - [Server] — async glue: `wait()` (cancel-safe, `select` it with anything else) and `handle()`
 //!   (link logic + backend), plus a [Sink] to send stream updates from anywhere in the loop.
 //! - [blocking::Server] — the same for devices without async: packets are pushed in, time is polled.
+//! - `client` (feature `client`) — the other side of a link in firmware: a board that calls another one.
 //!
 //! Medium specific crates (e.g., `wire_weaver_usb_embassy`) only provide packet or byte IO and descriptors.
 #![no_std]
@@ -36,6 +37,8 @@ pub mod blocking;
 mod buffer;
 pub mod can;
 pub mod chorus;
+#[cfg(feature = "client")]
+pub mod client;
 pub mod link;
 pub mod mount;
 #[cfg(feature = "rtt")]

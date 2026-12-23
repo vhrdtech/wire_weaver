@@ -1,0 +1,77 @@
+//! What an answer says, for every front end. [returned] knows no type of the API, so a client links it once;
+//! [decode] is there once for each set of types, not once for each method.
+
+use wire_weaver::shrink_wrap::{BufReader, DeserializeShrinkWrap, SerializeShrinkWrap};
+use ww_client_server::ErrorKindDiscriminants;
+use ww_client_server::util::{Reply, read_reply};
+
+use super::error::Failure;
+use super::{CallError, Refusal};
+use crate::fmt::warn;
+
+/// An answer, its values not decoded yet.
+#[derive(Debug)]
+pub(super) enum Returned<'i> {
+    /// The value, or a whole `Result` where the method returns one.
+    Value(&'i [u8]),
+    /// The API's own error of a write.
+    Own(&'i [u8]),
+    /// A common error.
+    Common(BufReader<'i>),
+    /// An error of the protocol.
+    Refused(Refusal),
+}
+
+/// Reads an answer up to its value.
+pub(super) fn returned(event: &[u8]) -> Result<Returned<'_>, Failure> {
+    let read = || {
+        let error = match read_reply(event)?.1 {
+            Reply::Ran(value) => return Ok(Some(Returned::Value(value))),
+            Reply::Failed(error) => error,
+            Reply::Other => return Ok(None),
+        };
+        let mut rd = BufReader::new(error.kind);
+        let kind = rd.read_u8()?;
+        Ok(Some(
+            if kind == ErrorKindDiscriminants::UserBytes.discriminant() {
+                Returned::Own(rd.read_bytes()?)
+            } else if kind == ErrorKindDiscriminants::Common.discriminant() {
+                Returned::Common(rd)
+            } else {
+                Returned::Refused(Refusal {
+                    kind,
+                    err_seq: error.err_seq,
+                })
+            },
+        ))
+    };
+    match read() {
+        Ok(Some(returned)) => Ok(returned),
+        Ok(None) => Err(Failure::Malformed),
+        Err::<_, wire_weaver::shrink_wrap::Error>(e) => {
+            warn!("malformed answer: {:?}", e);
+            Err(Failure::Malformed)
+        }
+    }
+}
+
+/// Decodes the values of an answer. `is_result`: the value is a whole `Result`.
+pub(super) fn decode<'i, T, E, D>(
+    returned: Returned<'i>,
+    is_result: bool,
+) -> Result<T, CallError<'i, E, D>>
+where
+    T: DeserializeShrinkWrap<'i>,
+    E: DeserializeShrinkWrap<'i>,
+    D: SerializeShrinkWrap + DeserializeShrinkWrap<'i>,
+{
+    match returned {
+        Returned::Value(value) if is_result => {
+            Result::<T, E>::from_ww_bytes(value)?.map_err(CallError::Api)
+        }
+        Returned::Value(value) => Ok(T::from_ww_bytes(value)?),
+        Returned::Own(error) => Err(CallError::Api(E::from_ww_bytes(error)?)),
+        Returned::Common(mut rd) => Err(CallError::Common(rd.read()?)),
+        Returned::Refused(refusal) => Err(CallError::Refused(refusal)),
+    }
+}

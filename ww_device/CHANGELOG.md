@@ -8,6 +8,8 @@
 
 ### Features
 
+- `client::blocking` (feature `client`): the blocking client of firmware, over any packet line (CLT-14).
+- `uart::blocking_line`, `BlockingUartSource` and `BlockingRead` (feature `client`): that client over a UART driver (CLT-14).
 - `uart`: `uart_server`, `UartSink`, `UartSource` and `BlockingUartSink` serve a host over a UART driver (TR-7).
 - `can::UrgentQueue` with `CanSink::with_urgent` (feature `urgent`): one-frame events pass a long reply (TR-35).
 - `waiting::RequestQueue` with `with_waiting` (feature `waiting`): both servers serve waiting requests by priority (SRV-44).

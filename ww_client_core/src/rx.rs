@@ -15,11 +15,12 @@ const MALFORMED_MAX: u8 = 10;
 
 /// What a message was, from [LinkRx::handle].
 #[derive(Debug)]
-pub enum Received<'m> {
+pub enum Received<'m, I> {
     /// Nothing to do: the device is there.
     Alive,
-    /// The device's answer to the hello, accepted: pass it to [LinkTx::device_info](crate::LinkTx::device_info).
-    DeviceInfo(DeviceInfo<'m>),
+    /// The device's answer to the hello, accepted: what the caller took from it. Go on with
+    /// [LinkTx::device_info](crate::LinkTx::device_info).
+    DeviceInfo(I),
     /// Link setup is done: pass it to [LinkTx::link_ready](crate::LinkTx::link_ready).
     LinkReady,
     /// A `ww_client_server` event, never empty.
@@ -84,6 +85,7 @@ impl core::fmt::Display for Dropped {
             Self::FromHost => f.write_str("a message from a host"),
             Self::EarlierSession(kind) => write!(f, "{kind:?} of an earlier session"),
             Self::Repeated(kind) => write!(f, "{kind:?} answering a repeated hello"),
+            Self::Unexpected(Kind::Hello) => f.write_str("unexpected hello"),
             Self::Unexpected(kind) => write!(f, "unexpected {kind:?}"),
             Self::Unsupported(kind) => write!(f, "{kind:?}, which a client doesn't read"),
             Self::UnknownKind(kind) => write!(f, "unknown link message kind {kind}"),
@@ -107,13 +109,13 @@ impl core::fmt::Display for Dropped {
 
 /// Why this host can't go on with the device.
 #[derive(Debug)]
-pub enum Refused<'m> {
+pub enum Refused<R> {
     /// A device from before the hello existed, with its link version.
     BeforeHello(CompactVersion),
     /// A foundation layer is of another generation.
     Generation(Mismatch),
-    /// The device runs another API or speaks another wire line.
-    Incompatible(DeviceInfo<'m>),
+    /// The device runs another API or speaks another wire line: what the caller said about it.
+    Incompatible(R),
     /// A setup message of this session that can't be decoded: of a format this build doesn't know.
     UnknownFormat(Kind),
     /// More messages failed to decode than an earlier session can leave.
@@ -211,18 +213,18 @@ impl<T: Time> LinkRx<T> {
 
     /// Reads one message, as the framer gave it.
     ///
-    /// `accepts` says whether this host talks to the device, by its API and wire version; [same_line] is the rule for
-    /// a host with one API.
+    /// `accept` says whether this host talks to the device, by its API and wire version ([same_line] is the rule for a
+    /// host with one API), and takes what it needs of the `DeviceInfo`, which is too long to hand around.
     ///
     /// # Errors
     /// The two sides can't talk to each other: call [Self::stop].
-    pub fn handle<'m>(
+    pub fn handle<'m, I, R>(
         &mut self,
         now: T,
         kind: u8,
         payload: &'m [u8],
-        accepts: impl FnOnce(&DeviceInfo<'m>) -> bool,
-    ) -> Result<Received<'m>, Refused<'m>> {
+        accept: impl FnOnce(DeviceInfo<'m>) -> Result<I, R>,
+    ) -> Result<Received<'m, I>, Refused<R>> {
         if self.state == State::Idle {
             return Ok(Received::Dropped(Dropped::NoLink));
         }
@@ -262,7 +264,7 @@ impl<T: Time> LinkRx<T> {
             Message::Disconnect { reason, .. } => Ok(Received::Disconnected(reason)),
             Message::DevicePing | Message::Nop => Ok(Received::Alive),
             Message::Hello(hello) => self.device_hello(hello),
-            Message::DeviceInfo(info) => self.device_info(info, accepts),
+            Message::DeviceInfo(info) => self.device_info(info, accept),
             Message::LinkReady { token } => Ok(self.link_ready(token)),
             Message::DeviceLoopback { .. } if !self.is_up() => {
                 Ok(Received::Dropped(Dropped::Unexpected(Kind::DeviceLoopback)))
@@ -280,7 +282,7 @@ impl<T: Time> LinkRx<T> {
         }
     }
 
-    fn undecodable<'m>(&mut self, e: ww_link::Error) -> Result<Received<'m>, Refused<'m>> {
+    fn undecodable<'m, I, R>(&mut self, e: ww_link::Error) -> Result<Received<'m, I>, Refused<R>> {
         match e {
             ww_link::Error::UnknownKind(kind) => Ok(Received::Dropped(Dropped::UnknownKind(kind))),
             // setup messages of this device's own session always decode
@@ -297,7 +299,10 @@ impl<T: Time> LinkRx<T> {
         }
     }
 
-    fn device_hello<'m>(&mut self, hello: ww_link::Hello) -> Result<Received<'m>, Refused<'m>> {
+    fn device_hello<'m, I, R>(
+        &mut self,
+        hello: ww_link::Hello,
+    ) -> Result<Received<'m, I>, Refused<R>> {
         let is_ours = hello.token == self.token;
         if self.state != State::Hello {
             return Ok(Received::Dropped(if is_ours {
@@ -316,11 +321,11 @@ impl<T: Time> LinkRx<T> {
         Ok(Received::Alive)
     }
 
-    fn device_info<'m>(
+    fn device_info<'m, I, R>(
         &mut self,
         info: DeviceInfo<'m>,
-        accepts: impl FnOnce(&DeviceInfo<'m>) -> bool,
-    ) -> Result<Received<'m>, Refused<'m>> {
+        accept: impl FnOnce(DeviceInfo<'m>) -> Result<I, R>,
+    ) -> Result<Received<'m, I>, Refused<R>> {
         let is_ours = info.token == self.token;
         if self.state != State::Info {
             return Ok(Received::Dropped(if is_ours {
@@ -332,14 +337,12 @@ impl<T: Time> LinkRx<T> {
         if !is_ours {
             return Ok(Received::Dropped(Dropped::EarlierSession(Kind::DeviceInfo)));
         }
-        if !accepts(&info) {
-            return Err(Refused::Incompatible(info));
-        }
+        let taken = accept(info).map_err(Refused::Incompatible)?;
         self.state = State::Ready;
-        Ok(Received::DeviceInfo(info))
+        Ok(Received::DeviceInfo(taken))
     }
 
-    fn link_ready<'m>(&mut self, token: u64) -> Received<'m> {
+    fn link_ready<'m, I>(&mut self, token: u64) -> Received<'m, I> {
         if self.state == State::Up {
             return Received::Dropped(Dropped::Unexpected(Kind::LinkReady));
         }

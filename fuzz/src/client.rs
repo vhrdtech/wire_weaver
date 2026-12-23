@@ -41,9 +41,9 @@ pub fn receive(data: &[u8]) -> Seen {
             kind => (*kind, payload),
         };
         let was_up = link.is_up();
-        match link.handle(now, kind, payload, |_| true) {
-            Ok(Received::DeviceInfo(info)) => {
-                assert_eq!(info.token, TOKEN, "DeviceInfo of another session");
+        match link.handle(now, kind, payload, |info| Ok::<_, ()>(info.token)) {
+            Ok(Received::DeviceInfo(token)) => {
+                assert_eq!(token, TOKEN, "DeviceInfo of another session");
                 has_info = true;
             }
             Ok(Received::LinkReady) => {

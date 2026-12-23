@@ -75,11 +75,13 @@ impl Pair {
     pub fn receive_bytes(&mut self, kind: u8, payload: &[u8]) -> String {
         let host = FullVersion::new("test", Version::new(0, 1, 0));
         let received = self.rx.handle(self.now, kind, payload, |info| {
-            same_line(&host, WireVersion::new(1, 0), info)
+            match same_line(&host, WireVersion::new(1, 0), &info) {
+                true => Ok(Micros::new(info.packet_accumulation_time_us)),
+                false => Err(info.user_api_wire),
+            }
         });
         match received {
-            Ok(Received::DeviceInfo(info)) => {
-                let window = Micros::new(info.packet_accumulation_time_us);
+            Ok(Received::DeviceInfo(window)) => {
                 assert!(self.tx.device_info(window), "a hello waited for it");
                 "DeviceInfo".into()
             }
@@ -89,9 +91,7 @@ impl Pair {
             }
             Ok(Received::Dropped(dropped)) => format!("dropped {dropped}"),
             Ok(received) => format!("{received:?}"),
-            Err(Refused::Incompatible(info)) => {
-                format!("Incompatible {:?}", info.user_api_wire)
-            }
+            Err(Refused::Incompatible(wire)) => format!("Incompatible {wire:?}"),
             Err(refused) => format!("{refused:?}"),
         }
     }

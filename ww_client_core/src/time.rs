@@ -7,7 +7,9 @@ use core::time::Duration;
 const TOLERANCE_MICROS: u32 = 10;
 
 /// A length of time, as [Time] measures it.
-pub trait Span: Copy + Ord + core::fmt::Debug + Mul<u32, Output = Self> + Div<u32, Output = Self> {
+pub trait Span:
+    Copy + Ord + core::fmt::Debug + Mul<u32, Output = Self> + Div<u32, Output = Self>
+{
     /// This many milliseconds.
     fn from_millis(ms: u32) -> Self;
     /// This many microseconds.

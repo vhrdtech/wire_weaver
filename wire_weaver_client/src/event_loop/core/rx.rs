@@ -364,7 +364,7 @@ impl RxCore {
         let client = self.client_version.as_ref();
         let received = self
             .link
-            .handle(now, kind, payload, |info| accepts(client, info));
+            .handle(now, kind, payload, |info| accept(client, info));
         let r = match received {
             Ok(received) => self.on_received(received),
             Err(refused) => Err(self.refused(refused, payload)),
@@ -375,7 +375,7 @@ impl RxCore {
 
     fn on_received(
         &mut self,
-        received: Received<'_>,
+        received: Received<'_, Box<ww_link::DeviceInfo<'_>>>,
     ) -> anyhow::Result<Option<EventLoopExitReason>> {
         trace!("rx: {received:?}");
         match received {
@@ -463,6 +463,7 @@ impl RxCore {
             Dropped::EarlyDisconnect(reason) => self
                 .events
                 .disconnected(&format!("remote: {reason:?}"), false),
+            Dropped::Unexpected(_) => return warn!("{dropped}, ignoring"),
             _ => {}
         }
         if dropped.is_routine() {
@@ -473,7 +474,11 @@ impl RxCore {
     }
 
     /// The error a client gets for a device it can't talk to. `payload` is the message that told.
-    fn refused(&mut self, refused: Refused<'_>, payload: &[u8]) -> anyhow::Error {
+    fn refused(
+        &mut self,
+        refused: Refused<Box<ww_link::DeviceInfo<'_>>>,
+        payload: &[u8],
+    ) -> anyhow::Error {
         anyhow!(match refused {
             Refused::BeforeHello(version) => Error::IncompatibleLinkVersion {
                 device: format!("{} (before the hello)", numbers(&version)),
@@ -609,14 +614,19 @@ impl RxCore {
 /// Whether this client talks to the device. A dynamic client (no generated code) works with any API through the
 /// device's introspection data; a generated one needs the same API on the same wire line (EVO-25), whatever the crate
 /// versions; a host with clients of several lines takes a device on any of them (EVO-28).
-fn accepts(client: Option<&crate::ClientApi>, info: &ww_link::DeviceInfo<'_>) -> bool {
-    client.is_none_or(|client| {
+fn accept<'i>(
+    client: Option<&crate::ClientApi>,
+    info: ww_link::DeviceInfo<'i>,
+) -> Result<Box<ww_link::DeviceInfo<'i>>, Box<ww_link::DeviceInfo<'i>>> {
+    let is_known = client.is_none_or(|client| {
         client.is_dynamic()
             || client.wire.is_none()
             || client
                 .for_device(info.user_api_version.crate_id, info.user_api_wire)
                 .is_some()
-    })
+    });
+    let info = Box::new(info);
+    if is_known { Ok(info) } else { Err(info) }
 }
 
 /// `1.2.3`.

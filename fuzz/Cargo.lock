@@ -284,10 +284,12 @@ version = "0.0.0"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
+ "ww_client_core",
  "ww_framer",
  "ww_link",
  "ww_self",
  "ww_stream",
+ "ww_version",
 ]
 
 [[package]]
@@ -859,6 +861,14 @@ dependencies = [
  "wire_weaver_derive",
  "ww_error",
  "ww_version",
+]
+
+[[package]]
+name = "ww_client_core"
+version = "0.19.1"
+dependencies = [
+ "ww_client_server",
+ "ww_link",
 ]
 
 [[package]]

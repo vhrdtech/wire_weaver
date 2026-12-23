@@ -5,7 +5,7 @@ use local_socket::client::Client;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use std::path::PathBuf;
-use wire_weaver_py::Quantity;
+use wire_weaver_py::{AnyQuantity, Quantity};
 use ww_quantity::{DynQuantity, DynUnit, Prefix, whole_number};
 use ww_si::units::Volt;
 use ww_si::{Fixed, prefix::Milli};
@@ -41,13 +41,9 @@ impl Scope {
     }
 
     #[setter]
-    fn set_level(&self, py: Python<'_>, level: Bound<'_, Quantity>) -> PyResult<()> {
+    fn set_level(&self, py: Python<'_>, level: AnyQuantity) -> PyResult<()> {
         // another unit than volts is refused
-        let volts = level
-            .get()
-            .quantity()
-            .convert(&volt()?)
-            .map_err(PyValueError::new_err)?;
+        let volts = level.0.convert(&volt()?).map_err(PyValueError::new_err)?;
         let level = Fixed::<Volt, Milli, i32>::new((volts.to_f64() * 1000.0).round() as i32);
         py.detach(|| self.client.write_level(level).blocking_write())
             .map_err(wire_weaver_py::client_err)

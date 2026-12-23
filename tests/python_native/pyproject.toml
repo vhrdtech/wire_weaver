@@ -10,7 +10,11 @@ license = "MIT"
 dynamic = ["version"]
 
 [dependency-groups]
-dev = ["pytest>=9.0.3"]
+# wire_weaver_module_tests: the module `wire_weaver` of this checkout, a second copy of the classes
+dev = ["pytest>=9.0.3", "wire_weaver_module_tests"]
+
+[tool.uv.sources]
+wire_weaver_module_tests = { path = "../python_module" }
 
 [tool.maturin]
 module-name = "scope_native"

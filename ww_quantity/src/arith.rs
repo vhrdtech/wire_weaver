@@ -19,7 +19,8 @@ use ww_si::exact_units::{Fraction, Rounding};
 use ww_si::{Magnitude, Prefix};
 
 /// The product table of `exact_units` (its `products.rs`), `a · b = c`: also read as `b · a = c`, `c / a = b` and
-/// `c / b = a`. A product without a line here is a compound unit, `V·m`.
+/// `c / b = a`. A product without a line here is a compound unit, `V·m`. A copy: exact_units 0.2 keeps its table
+/// private; `product_table_is_the_one_of_exact_units` compares the two.
 const PRODUCTS: &[[&str; 3]] = &[
     ["Volt", "Ampere", "Watt"],
     ["Ampere", "Ohm", "Volt"],
@@ -609,6 +610,7 @@ mod tests {
     use super::*;
     use crate::parse_quantity;
     use crate::tests::{celsius_origin, fahrenheit_origin};
+    use std::collections::BTreeSet;
     use std::hash::DefaultHasher;
 
     fn q(text: &str) -> DynQuantity {
@@ -797,6 +799,33 @@ mod tests {
         assert_eq!(q("50 %").dimensionless(), Some(0.5));
         assert_eq!(q("1 V").dimensionless(), None);
         assert_eq!(q("1 rad").dimensionless(), None);
+    }
+
+    /// [PRODUCTS] has every line of the table in the `exact_units` that `Cargo.lock` pins, and no other.
+    #[test]
+    fn product_table_is_the_one_of_exact_units() {
+        let metadata = cargo_metadata::MetadataCommand::new()
+            .manifest_path(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+            .exec()
+            .expect("cargo metadata");
+        let exact_units = metadata.packages.iter().find(|p| p.name == "exact_units");
+        let manifest = &exact_units.expect("a dependency of ww_si").manifest_path;
+        let source = std::fs::read_to_string(manifest.with_file_name("src").join("products.rs"))
+            .expect("exact_units has src/products.rs");
+        let (_, table) = source.split_once("\nproducts! {").expect("the table");
+        let (table, _) = table.split_once("\n}").expect("the table's end");
+        let theirs: BTreeSet<[&str; 3]> = table
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.starts_with('#') && !line.starts_with("//"))
+            .filter_map(|line| {
+                let (product, c) = line.strip_suffix(';')?.split_once(" = ")?;
+                let (a, b) = product.split_once(" * ")?;
+                Some([a, b, c])
+            })
+            .collect();
+        let ours: BTreeSet<[&str; 3]> = PRODUCTS.iter().copied().collect();
+        assert_eq!(ours, theirs);
     }
 
     /// Every line names units of `ww_si` whose dimensions multiply.

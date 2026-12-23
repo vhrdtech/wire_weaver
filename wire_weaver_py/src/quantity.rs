@@ -6,10 +6,14 @@ use pyo3::basic::CompareOp;
 use pyo3::exceptions::{PyTypeError, PyValueError, PyZeroDivisionError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt};
+use std::borrow::Cow;
 use std::hash::{DefaultHasher, Hasher};
 use wire_weaver_client::ww_numeric::NumericValue;
+use wire_weaver_client::ww_self::OriginDefOwned;
 use wire_weaver_client::ww_self::units::{Bound as Bound_, Light};
-use ww_quantity::{ArithError, DynQuantity, DynUnit, float_number, parse_quantity, whole_number};
+use ww_quantity::{
+    ArithError, DynQuantity, DynUnit, Plain, float_number, parse_quantity, whole_number,
+};
 
 /// A value with a unit, as the device sent it: `value` in units of `prefix`, `str()` is `3300 mV`, `number` the
 /// value in the unit itself (3.3), `to_si()` in coherent SI. Read from a `ww_si::Quantity`, an `AnyQuantity` or an
@@ -291,9 +295,9 @@ impl Quantity {
     /// `"Times<Newton, Second>"` is `8896443230521 p(N·s)`; a pound of mass doesn't convert to a pound-force, an
     /// integer that no SI prefix holds whole is refused (convert a float for a rounded value).
     fn convert(&self, unit: &Bound<'_, PyAny>) -> PyResult<Quantity> {
-        let unit = match unit.cast::<Quantity>() {
-            Ok(q) => q.get().q.unit.clone(),
-            Err(_) => {
+        let unit = match quantity_of(unit, Some(&self.q.unit), None)? {
+            Some(q) => q.unit,
+            None => {
                 DynUnit::from_name(&unit.extract::<String>()?).map_err(PyValueError::new_err)?
             }
         };
@@ -310,23 +314,33 @@ impl Quantity {
     }
 
     /// The number of a quantity without a dimension: 0.5 for `50 %` or for `1 V / 2 V`. `TypeError` for one with a
-    /// unit, whose number depends on the unit it is asked in.
+    /// unit, whose number depends on the unit it is asked in: write [q.number](Self::number).
     fn __float__(&self) -> PyResult<f64> {
         self.q.dimensionless().ok_or_else(|| {
             let unit = self.q.unit.name();
             let hint = match self.q.origin_name() {
-                Some(origin) => format!("is a point ({origin}): .number is its number there"),
+                Some(origin) => format!("is a point ({origin}): write q.number for its number there"),
                 None => format!(
-                    "is in {unit}, not a plain number: .number is its number in {unit}, dividing by another \
-                     quantity, e.g. `float(q / Quantity(\"1\", \"{unit}\"))`, its number in that one"
+                    "is in {unit}, not a plain number: write q.number for its number in {unit}, or divide by another \
+                     quantity, e.g. float(q / Quantity(\"1\", \"{unit}\")), for its number in that one"
                 ),
             };
-            PyTypeError::new_err(format!("{} {hint}, .to_si() in SI", self.q))
+            PyTypeError::new_err(format!("{} {hint}, q.to_si() in SI", self.q))
         })
     }
 
-    fn __add__(&self, o: &Quantity) -> PyResult<Quantity> {
-        result(self.q.checked_add(&o.q))
+    /// The quantity as plain data for the `Quantity` of another extension module (TOOL-48), a class of its own:
+    /// `(value, numerator, denominator, unit, origin, si)`, as [ww_quantity::Plain] has them.
+    fn __ww_quantity__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let plain = self.q.to_plain().map_err(PyValueError::new_err)?;
+        let value = numeric_to_py(py, &plain.value)?;
+        let (num, den) = plain.scale;
+        let data = (value, num, den, plain.unit, plain.origin, plain.si);
+        Ok(data.into_pyobject(py)?.into_any())
+    }
+
+    fn __add__(&self, o: Operand<'_>) -> PyResult<Quantity> {
+        result(self.q.checked_add(&*o.beside(&self.q)?))
     }
 
     /// `0 + q`, where `sum()` starts; no other number adds to a quantity.
@@ -338,13 +352,13 @@ impl Quantity {
         Ok(py.NotImplemented())
     }
 
-    fn __sub__(&self, o: &Quantity) -> PyResult<Quantity> {
-        result(self.q.checked_sub(&o.q))
+    fn __sub__(&self, o: Operand<'_>) -> PyResult<Quantity> {
+        result(self.q.checked_sub(&*o.beside(&self.q)?))
     }
 
     fn __mul__(&self, o: Factor<'_>) -> PyResult<Quantity> {
         result(match o {
-            Factor::Quantity(o) => self.q.checked_mul(&o.get().q),
+            Factor::Quantity(o) => self.q.checked_mul(&*o.beside(&self.q)?),
             Factor::Number(n) => self.q.checked_scale(&n.0),
         })
     }
@@ -355,7 +369,7 @@ impl Quantity {
 
     fn __truediv__(&self, o: Factor<'_>) -> PyResult<Quantity> {
         result(match o {
-            Factor::Quantity(o) => self.q.checked_div(&o.get().q),
+            Factor::Quantity(o) => self.q.checked_div(&*o.beside(&self.q)?),
             Factor::Number(n) => self.q.checked_unscale(&n.0),
         })
     }
@@ -381,12 +395,14 @@ impl Quantity {
     }
 
     /// `==` is False between two kinds of quantity; `<` and the others raise `ValueError` naming both units.
-    fn __richcmp__(&self, o: &Quantity, op: CompareOp) -> PyResult<bool> {
+    fn __richcmp__(&self, o: Operand<'_>, op: CompareOp) -> PyResult<bool> {
+        let o = o.beside(&self.q);
         match op {
-            CompareOp::Eq => Ok(self.q.same_value(&o.q)),
-            CompareOp::Ne => Ok(!self.q.same_value(&o.q)),
+            // a quantity of another module in a unit unknown here is no quantity of this one
+            CompareOp::Eq => Ok(o.is_ok_and(|o| self.q.same_value(&o))),
+            CompareOp::Ne => Ok(!o.is_ok_and(|o| self.q.same_value(&o))),
             _ => {
-                let order = self.q.checked_cmp(&o.q).map_err(arith_err)?;
+                let order = self.q.checked_cmp(&*o?).map_err(arith_err)?;
                 Ok(order.is_some_and(|order| op.matches(order)))
             }
         }
@@ -404,6 +420,21 @@ impl Quantity {
 
     fn __repr__(&self) -> String {
         format!("Quantity({} {})", self.q, self.storage())
+    }
+}
+
+/// A `Quantity` argument of an extension module's own functions: of that module, or of another one that links this
+/// crate, such as the `wire_weaver` wheel (TOOL-48).
+pub struct AnyQuantity(pub DynQuantity);
+
+impl<'py> FromPyObject<'_, 'py> for AnyQuantity {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        match quantity_of(&obj, None, None)? {
+            Some(q) => Ok(AnyQuantity(q)),
+            None => Err(PyTypeError::new_err("expected a Quantity")),
+        }
     }
 }
 
@@ -431,8 +462,76 @@ fn arith_err(e: ArithError) -> PyErr {
 /// What a quantity multiplies with and divides by.
 #[derive(FromPyObject)]
 enum Factor<'py> {
-    Quantity(Bound<'py, Quantity>),
+    Quantity(Operand<'py>),
     Number(Number),
+}
+
+/// The other quantity of an operator: one of this module, or of another extension module that links its own copy of
+/// this crate (TOOL-48), told by its `__ww_quantity__`.
+enum Operand<'py> {
+    Own(Bound<'py, Quantity>),
+    Other(Bound<'py, PyAny>),
+}
+
+impl<'py> FromPyObject<'_, 'py> for Operand<'py> {
+    type Error = PyErr;
+
+    /// Only tells what it is: an error here makes the operator `NotImplemented`.
+    fn extract(obj: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        if let Ok(q) = obj.cast::<Quantity>() {
+            return Ok(Operand::Own(q.to_owned()));
+        }
+        if obj.get_type().hasattr(PLAIN)? {
+            return Ok(Operand::Other(obj.to_owned()));
+        }
+        Err(PyTypeError::new_err("not a quantity"))
+    }
+}
+
+impl Operand<'_> {
+    /// The quantity, its unit and origin read as those of `q` where they have the same name.
+    fn beside(&self, q: &DynQuantity) -> PyResult<Cow<'_, DynQuantity>> {
+        match self {
+            Operand::Own(o) => Ok(Cow::Borrowed(&o.get().q)),
+            Operand::Other(o) => {
+                other_quantity(o, Some(&q.unit), q.origin.as_ref()).map(Cow::Owned)
+            }
+        }
+    }
+}
+
+/// The method a `Quantity` of any extension module gives its plain data with.
+const PLAIN: &str = "__ww_quantity__";
+
+/// `obj` as a quantity: one of this module, or of another one that links this crate. `unit` and `origin` are ones the
+/// other module may mean besides those of `ww_si`. `None` for anything else.
+pub(crate) fn quantity_of(
+    obj: &Bound<'_, PyAny>,
+    unit: Option<&DynUnit>,
+    origin: Option<&OriginDefOwned>,
+) -> PyResult<Option<DynQuantity>> {
+    match obj.extract::<Operand<'_>>() {
+        Ok(Operand::Own(q)) => Ok(Some(q.get().q.clone())),
+        Ok(Operand::Other(q)) => other_quantity(&q, unit, origin).map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+fn other_quantity(
+    obj: &Bound<'_, PyAny>,
+    unit: Option<&DynUnit>,
+    origin: Option<&OriginDefOwned>,
+) -> PyResult<DynQuantity> {
+    let (value, num, den, name, origin_name, si): (Number, _, _, _, _, _) =
+        obj.call_method0(PLAIN)?.extract()?;
+    let plain = Plain {
+        value: value.0,
+        scale: (num, den),
+        unit: name,
+        origin: origin_name,
+        si,
+    };
+    DynQuantity::from_plain(&plain, unit, origin).map_err(PyValueError::new_err)
 }
 
 /// A plain number: `int`, `float`, a numpy scalar or another `numbers.Real`. An array isn't one, so that numpy's own

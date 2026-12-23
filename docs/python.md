@@ -219,7 +219,8 @@ ww.Quantity("3 V") + ww.Quantity("4 A")         # ValueError, it names both unit
 - A temperature in °C is a [[point]]. The difference of two is a quantity in kelvin, and a point plus such a
   difference is a point. The sum of two points, or a point times a number, raises `ValueError`.
 - `float()` takes only a quantity without a unit, such as a ratio. For another one, `number` is its value in its own
-  unit, and dividing by a quantity gives it in the unit you choose: `float(q / ww.Quantity("1 mV"))`.
+  unit, and dividing by a quantity gives it in the unit you choose: `float(q / ww.Quantity("1 mV"))`. `float(q)` of a
+  quantity with a unit raises `TypeError`, which names `q.number`.
 
 No numpy dtype carries a unit. An array of numbers times a quantity is an object array of quantities, slower than
 the numbers alone.
@@ -257,8 +258,17 @@ the library crate `wire_weaver_py` and calls `wire_weaver_py::register(m)` in it
 
 `register` adds the classes and the exceptions. `runtime()` is the one tokio runtime to connect on, and `device()`
 shows an open connection as the dynamic tree, next to the generated client that holds it. `Quantity` converts from and
-to `ww_quantity::DynQuantity`. The module has its own copy of these classes, so a `Quantity` of the `wire_weaver`
-wheel is not one of its quantities. The crate `tests/python_native` is a complete small module.
+to `ww_quantity::DynQuantity`. The crate `tests/python_native` is a complete small module.
+
+The module has its own copy of these classes, so its `Quantity` and the one of the `wire_weaver` wheel are two
+classes. A script can still mix them:
+
+- They add, multiply, compare and hash like quantities of one class. The result has the class of the left one.
+- Either can be written into a property or an argument of the other module.
+- `isinstance` tells them apart. A function of your module that takes either declares its argument as
+  `wire_weaver_py::AnyQuantity`.
+- A unit or an origin that an API declares itself is known only to the module that read it. Using it with another
+  unit in the other module raises `ValueError`, so `convert()` it first.
 
 ## Log files: `wire_weaver.logring`
 

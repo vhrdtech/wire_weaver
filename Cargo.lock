@@ -6811,6 +6811,7 @@ name = "ww_quantity"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "cargo_metadata",
  "shrink_wrap",
  "ww_numeric",
  "ww_self",

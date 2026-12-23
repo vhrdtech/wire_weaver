@@ -41,9 +41,11 @@ pub use ww_si::{Dim, DimOwned, MAX_UNIT_DEPTH, Prefix, UnitExpr};
 
 mod arith;
 pub mod expr;
+mod plain;
 mod scaled;
 
 pub use arith::ArithError;
+pub use plain::Plain;
 
 /// The unit of a `Quantity<U>`, built from `U` as introspection data describes it, or of an `AnyQuantity`, built
 /// from the `SIExpr` the device sent with the value.

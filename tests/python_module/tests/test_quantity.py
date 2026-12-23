@@ -65,7 +65,7 @@ def test_order():
 def test_float_only_without_a_unit():
     assert float(Q("1 V") / Q("2 V")) == 0.5
     assert float(Q("3300 mV") / Q("1 mV")) == 3300.0
-    with pytest.raises(TypeError, match=r"\.number"):
+    with pytest.raises(TypeError, match=r"write q\.number"):
         float(Q("3300 mV"))
     assert Q("3300 mV").number == 3.3
 

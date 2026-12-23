@@ -22,7 +22,8 @@
 //! to it, [`runtime`] is the runtime both connect on, [`device`] shows an open connection as the tree above,
 //! [`Quantity`] converts from and to `ww_quantity::DynQuantity`, and [`client_err`] and [`stream_err`] raise its
 //! errors. The classes are those of the extension module they are linked into: a `Quantity` of the `wire_weaver`
-//! wheel is another class.
+//! wheel is another class. The two calculate, compare and are written like one, by their numbers and units;
+//! [`AnyQuantity`] takes either as an argument.
 
 mod columns;
 mod convert;
@@ -37,7 +38,7 @@ mod requantize;
 mod runtime;
 mod tree;
 
-pub use quantity::Quantity;
+pub use quantity::{AnyQuantity, Quantity};
 pub use runtime::runtime;
 
 use pyo3::create_exception;

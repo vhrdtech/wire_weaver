@@ -2659,7 +2659,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
 - ✅ **TOOL-48 `wire_weaver_py` inside another extension module** — `wire_weaver_py::register(m)` adds the classes and
   exceptions to a pyo3 module of the caller's, `device()` shows an open connection of a generated client as the dynamic
-  tree, and `runtime()` is the one runtime both connect on. Test `tests/python_native`. Docs `docs/python.md`.
+  tree, and `runtime()` is the one runtime both connect on. Quantities of two such modules calculate and compare with
+  each other by number and unit (`ww_quantity::Plain`). Test `tests/python_native`. Docs `docs/python.md`.
 - ✅ **TOOL-47 An API as data in Python** — `describe()` on a device, an API from source and each level gives the items
   and types as plain dicts: names, docs, effects, arguments with units and defaults, enough for a `.pyi` generator
   outside. Test `tests/python_module` `test_describe.py`. Docs `docs/python.md#using-the-api`.

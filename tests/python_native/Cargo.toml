@@ -17,7 +17,6 @@ doctest = false
 
 [dependencies]
 local_socket.workspace = true
-local_socket_api.workspace = true
 pyo3.workspace = true
 wire_weaver_py.workspace = true
 ww_quantity.workspace = true

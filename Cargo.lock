@@ -3946,7 +3946,6 @@ name = "python_native"
 version = "0.1.0"
 dependencies = [
  "local_socket",
- "local_socket_api",
  "pyo3",
  "wire_weaver_py",
  "ww_quantity",

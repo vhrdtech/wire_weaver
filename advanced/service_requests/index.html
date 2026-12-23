@@ -4207,6 +4207,8 @@
       
         
       
+        
+      
     
     
     
@@ -4647,6 +4649,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12419,6 +12448,8 @@
       
         
       
+        
+      
     
     
     
@@ -12586,6 +12617,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15169,8 +15227,10 @@
 requests of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> run, and how a client's deadline and cancel reach the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. It then shows what a
 server and each connection hold at most, and how a server shuts down.</p>
 <h2 id="the-order-of-requests">The order of requests<a class="headerlink" href="#the-order-of-requests" title="Permanent link">&para;</a></h2>
-<p>The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> start in the order they arrive. How they run depends on the item, as the
-<code>receiver_model</code> of the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> says (<a href="../../api/handlers/">Sync, async and shared handlers</a>):</p>
+<p>The <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a> of one <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> start in the order they arrive. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> sends requests of one priority
+in the order they were made, but a request of a higher priority can pass others that still wait to be sent. How they
+run depends on the item, as the <code>receiver_model</code> of the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> says
+(<a href="../../api/handlers/">Sync, async and shared handlers</a>):</p>
 <ul>
 <li>Shared calls and reads run side by side through their <code>&amp;self</code> <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handlers</a>. A quick call is answered while a slow
   one still runs, and replies come back in the order the calls finish.</li>
@@ -15387,7 +15447,7 @@ disconnected. Each <a aria-describedby="vz-card-term-backend-65c035" class="vz-r
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

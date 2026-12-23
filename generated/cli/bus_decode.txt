@@ -1,0 +1,31 @@
+Show a capture of a CAN bus as messages, with nodes, items and values by name
+
+The names come from the bus API, by --api or --bundle. Without it, items show as numbers and values as bytes. Lost,
+broken and foreign frames show in their place.
+
+Examples:
+
+  ww bus decode bus.log --api tests/chorus_bus_api
+  candump -L can0 | ww bus decode - --bundle robot.ron
+
+Usage: ww bus decode [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>
+          The capture, a log of `candump -L`; `-` reads it from stdin
+
+Options:
+      --api <DIR>
+          Folder of the crate that defines the bus API
+
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
+      --bundle <FILE>
+          The bus API in a saved bundle (`.ron`, see `ww api save`)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

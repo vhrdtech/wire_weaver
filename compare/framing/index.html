@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12278,6 +12307,8 @@
       
         
       
+        
+      
     
     
     
@@ -12445,6 +12476,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15129,10 +15187,10 @@ packets into fixed-size frames.</p>
 <li><strong>A window on an idle link.</strong> Zenoh batches only under back-pressure, so a lone message on an idle link goes out
   at once. In WireWeaver a message of default priority waits for the window, at most 1 ms on full-speed USB. An urgent
   request skips it.</li>
-<li><strong>Priority decides when, not yet in which order.</strong> Today priority decides only when a frame goes out. Serving
-  waiting messages in priority order is planned: CLT-52 host-priority-queue, SRV-44 device-priority-queue and SRV-45
-  hub-priority-queue in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">FEATURES.md</a>. Zenoh and F
-  Prime do this already.</li>
+<li><strong>Priority decides when and in which order.</strong> The host sends its waiting requests by priority. A device serves
+  them so when its firmware adds a queue for it. The <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> doesn't yet order the requests of different programs:
+  SRV-45 hub-priority-queue in <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md">FEATURES.md</a>. Zenoh
+  and F Prime also serve their queues in priority order.</li>
 <li><strong>The reply follows the request.</strong> The device sends its reply to an urgent request at once. A <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> reads the
   priority with <code>cx.priority()</code>.</li>
 </ul>
@@ -15158,7 +15216,7 @@ packets into fixed-size frames.</p>
 <li>F Prime's ComQueue: <a href="https://github.com/nasa/fprime/blob/2954641/Svc/ComQueue/docs/sdd.md">https://github.com/nasa/fprime/blob/2954641/Svc/ComQueue/docs/sdd.md</a></li>
 <li>F Prime's ComAggregator: <a href="https://github.com/nasa/fprime/blob/2954641/Svc/ComAggregator/docs/sdd.md">https://github.com/nasa/fprime/blob/2954641/Svc/ComAggregator/docs/sdd.md</a></li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-prefix-0cfbe9" role="tooltip"><strong>frame prefix</strong>: One or more bytes at the start of every frame, before the first head, that the receiver uses to find lost, repeated and stale frames.</div><div class="vz-card vz-card-term" id="vz-card-term-accumulation-window-12b49c" role="tooltip"><strong>accumulation window</strong>: The time in which the host and the device collect messages into one frame before sending it; the device sets it at link setup, and urgent requests skip it.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-datagram-0c32c4" role="tooltip"><strong>datagram</strong>: A packet sent without a connection and without a promise that it arrives, as UDP sends it.</div><div class="vz-card vz-card-term" id="vz-card-term-framer-641dfa" role="tooltip"><strong>framer</strong>: The layer (<code>ww_framer</code>) that packs small messages into one packet and splits a large message over several.</div><div class="vz-card vz-card-term" id="vz-card-term-message-head-c67ae1" role="tooltip"><strong>message head</strong>: The bytes the framer writes before each message, or each piece of a split one: whether the piece is whole or split, the user kind and the length.</div><div class="vz-card vz-card-term" id="vz-card-term-frame-prefix-0cfbe9" role="tooltip"><strong>frame prefix</strong>: One or more bytes at the start of every frame, before the first head, that the receiver uses to find lost, repeated and stale frames.</div><div class="vz-card vz-card-term" id="vz-card-term-accumulation-window-12b49c" role="tooltip"><strong>accumulation window</strong>: The time in which the host and the device collect messages into one frame before sending it; the device sets it at link setup, and urgent requests skip it.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -15251,7 +15309,7 @@ packets into fixed-size frames.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

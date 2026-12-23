@@ -4,7 +4,7 @@ Tx Nop, 0 bytes
 Tx Hello, 16 bytes
 Rx Nop, 0 bytes
 Rx Hello, 16 bytes
-Rx DeviceInfo, 62 bytes
+Rx DeviceInfo, 63 bytes
 Tx LinkSetup, 33 bytes
 Rx LinkReady, 8 bytes
 session: InProcessWebSocket None, peer thermometer/book_tap

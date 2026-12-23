@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12283,6 +12312,8 @@
       
         
       
+        
+      
     
     
     
@@ -12453,6 +12484,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15015,33 +15073,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>462 of 462</td>
+<td>473 of 473</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>458 of 462</td>
+<td>469 of 473</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>370 of 462</td>
-<td>92</td>
+<td>370 of 473</td>
+<td>103</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>370 of 462</td>
-<td>92</td>
+<td>370 of 473</td>
+<td>103</td>
 </tr>
 <tr>
 <td>python</td>
-<td>368 of 462</td>
-<td>94</td>
+<td>368 of 473</td>
+<td>105</td>
 </tr>
 <tr>
 <td>c</td>
-<td>49 of 462</td>
-<td>413</td>
+<td>49 of 473</td>
+<td>424</td>
 </tr>
 </tbody>
 </table>
@@ -16889,7 +16947,7 @@
 <tr>
 <td><code>device_info.wire_version</code></td>
 <td><code>DeviceInfo</code></td>
-<td>both</td>
+<td>decode</td>
 <td>✅</td>
 <td>✅</td>
 <td>gap -</td>
@@ -16899,6 +16957,17 @@
 </tr>
 <tr>
 <td><code>device_info.request_context</code></td>
+<td><code>DeviceInfo</code></td>
+<td>decode</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>device_info.rx_frames</code></td>
 <td><code>DeviceInfo</code></td>
 <td>both</td>
 <td>✅</td>
@@ -17239,6 +17308,94 @@
 <td>gap -</td>
 </tr>
 <tr>
+<td><code>chorus.time_sync</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.time_sync.first</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.announce</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.chunk</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.query</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.report.receiving</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.report.failed</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.bulk.abort</code></td>
+<td><code>ChorusMessage</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
 <td><code>chorus.args.set_node_id</code></td>
 <td><code>SetNodeIdArgs</code></td>
 <td>both</td>
@@ -17263,6 +17420,28 @@
 <tr>
 <td><code>chorus.args.switch_step</code></td>
 <td><code>SwitchStepArgs</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.node_info</code></td>
+<td><code>NodeInfo</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
+<td><code>chorus.node_info.serial</code></td>
+<td><code>NodeInfo</code></td>
 <td>both</td>
 <td>✅</td>
 <td>✅</td>
@@ -21157,7 +21336,12 @@
 <tr>
 <td>c</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code>, <code>chorus.time_sync</code>, <code>chorus.time_sync.first</code>, <code>chorus.bulk.announce</code>, <code>chorus.bulk.chunk</code>, <code>chorus.bulk.query</code>, <code>chorus.bulk.report.receiving</code>, <code>chorus.bulk.report.failed</code>, <code>chorus.bulk.abort</code></td>
+</tr>
+<tr>
+<td>c</td>
+<td>ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model</td>
+<td><code>chorus.node_info</code>, <code>chorus.node_info.serial</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -21202,7 +21386,7 @@
 <tr>
 <td>c</td>
 <td>ww_link's DeviceInfo is a link message, not a type of an API in the model</td>
-<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code></td>
+<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code>, <code>device_info.rx_frames</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -21262,7 +21446,12 @@
 <tr>
 <td>dynamic</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code>, <code>chorus.time_sync</code>, <code>chorus.time_sync.first</code>, <code>chorus.bulk.announce</code>, <code>chorus.bulk.chunk</code>, <code>chorus.bulk.query</code>, <code>chorus.bulk.report.receiving</code>, <code>chorus.bulk.report.failed</code>, <code>chorus.bulk.abort</code></td>
+</tr>
+<tr>
+<td>dynamic</td>
+<td>ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model</td>
+<td><code>chorus.node_info</code>, <code>chorus.node_info.serial</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -21307,7 +21496,7 @@
 <tr>
 <td>dynamic</td>
 <td>ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
-<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code></td>
+<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code>, <code>device_info.rx_frames</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -21367,7 +21556,12 @@
 <tr>
 <td>explain</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code>, <code>chorus.time_sync</code>, <code>chorus.time_sync.first</code>, <code>chorus.bulk.announce</code>, <code>chorus.bulk.chunk</code>, <code>chorus.bulk.query</code>, <code>chorus.bulk.report.receiving</code>, <code>chorus.bulk.report.failed</code>, <code>chorus.bulk.abort</code></td>
+</tr>
+<tr>
+<td>explain</td>
+<td>ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model</td>
+<td><code>chorus.node_info</code>, <code>chorus.node_info.serial</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -21412,7 +21606,7 @@
 <tr>
 <td>explain</td>
 <td>ww_link's DeviceInfo is a link message, not a type of an API in the model</td>
-<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code></td>
+<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code>, <code>device_info.rx_frames</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -21472,7 +21666,12 @@
 <tr>
 <td>python</td>
 <td>ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model</td>
-<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code></td>
+<td><code>chorus.call.item</code>, <code>chorus.call.path</code>, <code>chorus.read.group</code>, <code>chorus.write.group_path</code>, <code>chorus.write_each</code>, <code>chorus.sync</code>, <code>chorus.at</code>, <code>chorus.publish</code>, <code>chorus.publish_path</code>, <code>chorus.value</code>, <code>chorus.refused.trait_not_here</code>, <code>chorus.refused.request</code>, <code>chorus.heartbeat</code>, <code>chorus.heartbeat.fixed_id</code>, <code>chorus.time_sync</code>, <code>chorus.time_sync.first</code>, <code>chorus.bulk.announce</code>, <code>chorus.bulk.chunk</code>, <code>chorus.bulk.query</code>, <code>chorus.bulk.report.receiving</code>, <code>chorus.bulk.report.failed</code>, <code>chorus.bulk.abort</code></td>
+</tr>
+<tr>
+<td>python</td>
+<td>ww_chorus_api's NodeInfo is read by discovery with its own codec, not through an API in the model</td>
+<td><code>chorus.node_info</code>, <code>chorus.node_info.serial</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -21517,7 +21716,7 @@
 <tr>
 <td>python</td>
 <td>ww_link's DeviceInfo is a link message, not a type of an API in the model</td>
-<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code></td>
+<td><code>device_info.ordinary</code>, <code>device_info.no_observe_samples</code>, <code>device_info.wire_version</code>, <code>device_info.request_context</code>, <code>device_info.rx_frames</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -21548,6 +21747,14 @@
 <tr>
 <td><code>device_info.no_observe_samples</code></td>
 <td>EVO-25 / the bytes of a device from before the appended user_api_wire, read as None; encoding None now writes its flag</td>
+</tr>
+<tr>
+<td><code>device_info.wire_version</code></td>
+<td>EVO-110 / the bytes of a device from before the appended rx_frames, read as 0; encoding 0 now writes its byte</td>
+</tr>
+<tr>
+<td><code>device_info.request_context</code></td>
+<td>EVO-110 / the bytes of a device from before the appended rx_frames, read as 0; encoding 0 now writes its byte</td>
 </tr>
 <tr>
 <td><code>link_setup.wire_version</code></td>
@@ -21836,7 +22043,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,0 +1,25 @@
+Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before any board exists,
+and a capture by name
+
+Usage: ww bus [OPTIONS] <COMMAND>
+
+Commands:
+  ls      The nodes on a CAN bus: state, uptime, groups, product, unique id, firmware and bus API version
+  watch   Nodes that join, restart, go offline or change their mode or health, a line each until stopped
+  call    Call a method, read a property or write one on many nodes at once, with one request
+  assign  Give a board a node id, by its unique id
+  budget  The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
+  decode  Show a capture of a CAN bus as messages, with nodes, items and values by name
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

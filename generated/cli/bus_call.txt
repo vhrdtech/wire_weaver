@@ -1,0 +1,51 @@
+Call a method, read a property or write one on many nodes at once, with one request
+
+TARGET is `all` (every node that serves the role), a group of the bus API (`leg[1]`, `spine`) or a node id. WHAT is
+an expression that starts with the role: a method call ('joint.freeze()'), a property (joint.angle) or a write
+('joint.torque = ..'). Quote it for the shell.
+
+It prints a line per node, also for one that is known and did not answer. A node built for a bus API without the
+item is named as incompatible. The exit code is 1 unless every node ran the request.
+
+Examples:
+
+  ww bus call --can can0 all joint.angle
+  ww bus call --can can0 'leg[1]' 'joint.freeze()'
+  ww bus call --can can0 4 joint.limits.max --api tests/chorus_bus_api
+
+Usage: ww bus call [OPTIONS] <TARGET> <WHAT>
+
+Arguments:
+  <TARGET>
+          Who gets the request: all, a group (leg[1]) or a node id
+
+  <WHAT>
+          What to do, starting with the role: joint.angle, 'joint.freeze()', 'joint.torque = ..'
+
+Options:
+      --api <DIR>
+          Folder of the crate that defines the bus API
+
+          [default: .]
+
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
+      --deadline-ms <MS>
+          How long to wait for answers, instead of the time computed from the bit rate and the number of nodes
+
+      --listen-ms <MS>
+          How long to listen for the nodes first: each one sends a heartbeat a second
+
+          [default: 1500]
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --vid-pid,
+--usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

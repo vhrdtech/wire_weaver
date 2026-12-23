@@ -232,6 +232,9 @@
         <loc>https://ww.vhrd.tech/api/arrays/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/api/bulk/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/api/chorus/</loc>
       </url>
       <url>
@@ -697,6 +700,9 @@
         <loc>https://ww.vhrd.tech/reference/cli/api/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/reference/cli/bus/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/reference/cli/devices/</loc>
       </url>
       <url>
@@ -968,6 +974,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/units_in_tools/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/usb_net/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/using/</loc>

@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12285,6 +12314,8 @@
       
         
       
+        
+      
     
     
     
@@ -12535,6 +12566,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15015,6 +15073,8 @@
       
         
       
+        
+      
     
     
     
@@ -15081,6 +15141,9 @@ connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:</p
   <code>HASH</code> is its signature. The <a aria-describedby="vz-card-term-wire-version-d0bbb6" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-version-d0bbb6" href="/glossary/#term-wire-version">wire version</a> (<a href="../../../std_library/ww_version/"><code>w2.3</code></a>) is not in that descriptor, so
   <code>ww list</code> cannot show it without connecting. <code>ww info</code> does, once the link is set up.</li>
 <li><code>LABEL</code> is the user label that the firmware set, if any.</li>
+<li><code>ALSO</code> appears when the <a href="../hub/">hub</a> has a listed board open as a <a href="../../../transport/can/"><abbr title="Controller Area Network">CAN</abbr> node</a> too. It has the
+  node's key and state, for example <code>can:can0:3 open (hub)</code>. A board on USB and a <abbr title="Controller Area Network">CAN</abbr> node are one row when they have
+  the same serial number.</li>
 </ul>
 <p>Only the devices that fit the <a href="../../../advanced/choosing_a_device/#the-filters">device selection</a> are shown, so
 <code>ww list</code> is also the way to check what a set of filters, or a <code>ww.toml</code>, selects. When some of the filters come from
@@ -15093,7 +15156,8 @@ hub out. A program gets the same list from code, see
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">list</span> <span class="na">--plain</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>usb <span class="m">003</span>-<span class="m">1</span> c0de:cafe <span class="s">&quot;VHRD&quot;</span> <span class="s">&quot;WireWeaver Generic&quot;</span> serial=<span class="m">09000</span>F000251313438333634 api=<span class="nn">all_gpio_api</span><span class="p">@</span><span class="m">0.1.0</span> hash=<span class="mh">5ff989a95162d4d7</span> via=both state=<span class="s">&quot;open (hub)&quot;</span>
 </span></code></pre></div>
-<p><code>via</code> tells how the device is reached (<code>hub</code>, <code>direct</code>, or <code>both</code>), and <code>state</code> is the <code>STATE</code> column's text.</p>
+<p><code>via</code> tells how the device is reached (<code>hub</code>, <code>direct</code>, or <code>both</code>), and <code>state</code> is the <code>STATE</code> column's text. <code>also</code>
+is the <code>ALSO</code> column's text, on lines that have one.</p>
 <p><code>--probes</code> lists the <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probes</a> for <a href="../../../advanced/other_connections/#through-a-debug-probe"><code>--rtt</code></a>, with the
 program that holds each one:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="nt">list</span> <span class="na">--probes</span>
@@ -15117,12 +15181,11 @@ and this list, and the shell completes the names after <code>--can</code>.</p>
 listens: each node sends a heartbeat once a second with its node id, state, uptime and hashes of its API and unique id.
 <code>ww</code> sends no frame of its own, though its controller acknowledges frames, as every controller on the bus does.
 <code>--listen-ms</code> sets how long it listens. <code>--roll-call</code> then sends one node info read to every node, and each answers
-with its API hash, unique id and firmware version. The <code>PRODUCT</code> column is the API's short name, else its crate name,
-or <code>unknown API</code> with the hash when this machine has not seen the API: build its firmware here, or connect to the
-node once with <code>ww introspect --can BUS:NODE</code>. <code>SERIAL</code> is the node's
-16-byte unique id in hex. A board with a shorter id can pad it with zero bytes, so its USB serial number can be the
-start of this text, in upper or lower case. <a href="../hub/"><code>ww hub status</code></a> shows the product and serial of the <abbr title="Controller Area Network">CAN</abbr> nodes
-the hub has open.</p>
+with its API hash, serial number and firmware version. The <code>PRODUCT</code> column is the API's short name, else its crate
+name, or <code>unknown API</code> with the hash when this machine has not seen the API: build its firmware here, or connect to
+the node once with <code>ww introspect --can BUS:NODE</code>. <code>SERIAL</code> is the board's serial number, the same text as over USB. A
+node that sends none shows its 16-byte unique id in hex, which <code>ww bus ls</code> shows for every node.
+<a href="../hub/"><code>ww hub status</code></a> shows the product and serial of the <abbr title="Controller Area Network">CAN</abbr> nodes the hub has open.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w">                            </span><span class="c1"># the CAN buses of this PC</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w"> </span>ww_can@1M<span class="w">                  </span><span class="c1"># listen only</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w"> </span>can0<span class="w"> </span>--roll-call<span class="w">           </span><span class="c1"># also read every node&#39;s product, serial and firmware</span>
@@ -15206,7 +15269,7 @@ example, with the doc comments left out, looks like this:</p>
 </span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>
 </span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="m">10</span> resources, <span class="m">1</span> traits, <span class="m">12</span> types, <span class="m">8124</span> bytes full, <span class="m">301</span> bytes sent
 </span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.1.2</span>
-</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>api hash: <span class="mh">da8ef190a3d9e75b</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>api hash: <span class="mh">9036e3ac5ccebedf</span>
 </span></code></pre></div>
 <p>In a tree, <code>impl name[]: crate::Trait</code> is a nested trait, and <code>[]</code> marks an array of them. A property shows its access
 (<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether it is observable. A <code>stream</code> runs from the device to the host, and a <code>sink</code>
@@ -15403,7 +15466,7 @@ method's <code>Err</code> is printed as an error, with exit code 1:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12382,6 +12411,8 @@
       
         
       
+        
+      
     
     
     
@@ -12549,6 +12580,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15220,7 +15278,8 @@ a dynamic decoder needs to read its bytes. A field is:</p>
 <p>The two <code>#[flag]</code> lines are how the model itself uses the technique it describes: the presence bits of <code>since</code>
 and <code>default</code> sit next to each other, as <code>ww_version::Version</code> does.</p>
 <p>An <code>ItemEnum</code> also says what a reader does with a variant it doesn't know, in <code>future_version</code>: a catch-all variant,
-<code>Unknown</code> by default, or <code>Off</code> for <code>no_future_version</code>. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> lets you append a variant only to an
+<code>Unknown</code> by default, or <code>Off</code> for <code>no_future_version</code>. A signature leaves it out, so a kept definition has it in <a href="../checker_dependency_changes/#what-the-bytes-leave-out-evo-111">a
+file of its own</a>. The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> lets you append a variant only to an
 enum with the catch-all. The dynamic decoder reads a newer variant as <code>&lt;unknown N&gt;</code> where there is a catch-all, and
 fails where there is not.</p>
 <h2 id="value">Value<a class="headerlink" href="#value" title="Permanent link">&para;</a></h2>
@@ -15334,7 +15393,7 @@ never sends one, and the dynamic serializer refuses to send one.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

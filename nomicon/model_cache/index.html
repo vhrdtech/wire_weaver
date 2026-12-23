@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12382,6 +12411,8 @@
       
         
       
+        
+      
     
     
     
@@ -12549,6 +12580,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15148,7 +15206,9 @@ The snapshot on this machine can be from a third build, and then says nothing ab
 <p>A <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> fails the check only when the host finds no definition with that signature anywhere. The error names
 both signatures, the likely cause and the fix. Either rebuild and reflash both sides from one revision, or build the
 device's firmware once on the host's machine. Its definitions then get into the cache.</p>
-<p>Entries are a few hundred bytes each, and nothing changes them once written. Deleting the directory loses only the
+<p>Entries are a few hundred bytes each, and nothing changes them once written. An entry's bytes leave out what its
+signature leaves out, an enum's catch-all for example. A <code>.leftout</code> file beside the entry <a href="../checker_dependency_changes/#what-the-bytes-leave-out-evo-111">records
+it</a>. Deleting the directory loses only the
 ability to talk to such devices.</p>
 <h2 id="superseded-definitions-in-snapshots">Superseded definitions in snapshots<a class="headerlink" href="#superseded-definitions-in-snapshots" title="Permanent link">&para;</a></h2>
 <p>The saved <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> keep such definitions too. <code>ww api save</code> may refresh the snapshot of a version that is not
@@ -15253,7 +15313,7 @@ uses them.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12312,6 +12341,8 @@
       
         
       
+        
+      
     
     
     
@@ -12479,6 +12510,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15065,8 +15123,10 @@ valid message is decoded normally.</p>
 The heads that follow still say where the next message starts, and a corrupted head fails its own checksum.</p>
 <p>With <a href="../../advanced/framer/#several-senders">several senders</a>, the receiver reads each sender's frames in its own
 slot, so the cases above apply per sender. A frame from a sender without a slot takes the least recently heard slot
-that holds no partial message. When every slot holds one, the receiver drops the least recently heard sender's
-partial message and counts it as evicted. A slot whose message the receiver already delivered counts as free.
+that holds no partial message. When every slot holds one, a frame without a prefix takes a slot only for a <code>Start</code>:
+its whole messages are read in place, and a <code>Continue</code> or <code>End</code> is skipped. A frame with a prefix always takes one. The
+receiver then drops the least recently heard sender's partial message and counts it as evicted. A slot whose message
+the receiver already delivered counts as free.
 <code>abort(key)</code> drops one sender's partial message on the medium's word, and the receiver counts it as aborted.</p>
 <p>With a <a href="../framer_prefix/">frame prefix</a>, the receiver drops duplicated, late and stale frames before any of this. A
 gap in the frame counter then drops a split message in progress at once.</p>
@@ -15165,7 +15225,7 @@ one frame lost.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

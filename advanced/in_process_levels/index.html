@@ -4207,6 +4207,8 @@
       
         
       
+        
+      
     
     
     
@@ -4647,6 +4649,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -6042,6 +6071,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The whole API by path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#observing-by-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Observing by path
       </span>
     </span>
   </a>
@@ -12430,6 +12470,8 @@
       
         
       
+        
+      
     
     
     
@@ -12597,6 +12639,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -14985,6 +15054,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#observing-by-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Observing by path
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15332,13 +15412,13 @@ about the slot:</p>
 </tr>
 <tr>
 <td><code>request(cx, path, op)</code></td>
-<td>a call, read, write, stream open or resume, or sink at <code>path</code> in the mounted API</td>
+<td>a call, read, write, stream open or resume, sink, or observe at <code>path</code> in the mounted API</td>
 </tr>
 </tbody>
 </table>
 <p>Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
 the parent is compiled. A path starts at the mounted API's root. The helpers <code>call</code>, <code>read</code>, <code>write</code>, <code>open</code>,
-<code>resume</code>, and <code>sink</code> wrap <code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
+<code>resume</code>, <code>sink</code>, and <code>observe</code> wrap <code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the <abbr title="television">TV</abbr> process mounts:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalTv</span><span class="p">::</span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the slot&#39;s view&quot;</span><span class="p">);</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="nf">is_up</span><span class="p">(</span><span class="o">&amp;</span><span class="n">view</span><span class="p">.</span><span class="nf">presence</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
@@ -15352,8 +15432,8 @@ connection to a device (a <code>Commander</code>) and a client's mount view are 
 program fills and empties at run time. An empty cell is <code>Absent</code>, and requests to it fail with
 <code>ErrorKind::Unavailable</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// A TV whose hub slot is a cell the program fills; it has no extensions.</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">struct</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">MountCell</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">MountCell</span><span class="o">&gt;</span><span class="p">,</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">LocalTv</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
@@ -15437,6 +15517,10 @@ and encodes the answer as the wire carries it:</p>
 <td><code>index_of</code>, <code>key</code>, and <code>keys</code> by their ids under the companion</td>
 </tr>
 <tr>
+<td>a level's own path, <code>PathOp::Observe</code></td>
+<td>the values of its properties as they change, as <code>PathAnswer::Observed</code></td>
+</tr>
+<tr>
 <td>a mount slot</td>
 <td>its presence at <code>[slot, 0]</code>; a request at <code>[slot, 1, ..]</code> goes to the slot's view</td>
 </tr>
@@ -15445,15 +15529,81 @@ and encodes the answer as the wire carries it:</p>
 <p>Wrap an <code>Authorized</code> implementor to have its hook asked, with the same paths and items as for the typed calls.
 <code>with_api</code> gives the wrapper the API's model, which <code>ByPath::api</code> answers. A sink's item that doesn't decode ends the
 sink with an <code>ErrorKind::Internal</code> error, after the items before it. Batched streams and items that the
-local trait leaves out answer <code>ErrorKind::Unimplemented</code>, and so does a path that names no item. A client
-of a device answers a property's write error as an <code>ErrorKind::Internal</code> error, without the error's bytes.</p>
+local trait leaves out answer <code>ErrorKind::Unimplemented</code>, and so does a path that names no item.</p>
+<p>A write that the API refuses with the property's own error is an answer, not an <code>Err</code>. A caller that checks only for
+<code>Err</code> takes it for done. <code>PathAnswer::into_written</code> tells the two apart, and <code>Written::error</code> decodes the refusal with
+the API's model:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="no">TOO_HIGH</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">written</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_written</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">written</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;refused&quot;</span><span class="p">);</span>
+</span></code></pre></div>
+<p><code>by_path::write_error(api, path)</code> gives the error type of a property's writes, <code>None</code> for a property without one.
+Transport errors and common errors stay an <code>Err</code>. The answer is the same from a local implementation, a <code>Commander</code>
+and a mount slot's view, also through the hub. A <code>Commander</code> needs the API's model for it. Without the model, a
+refusal is an <code>ErrorKind::Internal</code> error.</p>
+<h2 id="observing-by-path">Observing by path<a class="headerlink" href="#observing-by-path" title="Permanent link">&para;</a></h2>
+<p><code>PathOp::Observe</code> <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of one <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>, named by the level's path (empty for the root). A
+caller that has only the API's model asks <code>by_path::observable(api, path)</code> which properties of the level can be
+observed. Each comes with its index, name, and type, and with <code>batched</code> set when the device can send every sample:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">properties</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">observable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the desk&#39;s level&quot;</span><span class="p">);</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ObserveMode</span><span class="p">::</span><span class="nc">OnChange</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="nc">Micros</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">1_000</span><span class="p">),</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="p">};</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">asked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">properties</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">map</span><span class="p">(</span><span class="o">|</span><span class="n">property</span><span class="o">|</span><span class="w"> </span><span class="nc">ObserveProperty</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="n">property</span><span class="p">.</span><span class="n">index</span><span class="p">,</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="n">on_change</span><span class="p">,</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">});</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Observe</span><span class="p">(</span><span class="n">asked</span><span class="p">.</span><span class="nf">collect</span><span class="p">());</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">observation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_observation</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">observation</span><span class="p">.</span><span class="n">updates</span><span class="p">.</span><span class="nf">next</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="kd">let</span><span class="w"> </span><span class="nc">Observed</span><span class="p">::</span><span class="nc">Value</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">    </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;a value comes first: {first:?}&quot;</span><span class="p">);</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="p">};</span>
+</span></code></pre></div>
+<p>The answer is an <code>Observation</code>. <code>granted</code> and <code>refused</code> say what is observed, and why the rest is not. <code>updates</code> yields
+one item at a time:</p>
+<table>
+<thead>
+<tr>
+<th><code>Observed</code></th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Value { index, t, value }</code></td>
+<td>each granted property's value now, then its updates; <code>t</code> is the device's time when the update has one</td>
+</tr>
+<tr>
+<td><code>Missed { updates }</code></td>
+<td>updates were lost on the way</td>
+</tr>
+<tr>
+<td><code>Disconnected</code>, <code>Resumed</code></td>
+<td>the link went down, or is back, on a connection that is kept</td>
+</tr>
+<tr>
+<td><code>Ended(reason)</code></td>
+<td>the last item: <code>LevelGone</code> for a removed element or an unmounted backend, <code>DeviceGone</code> for a lost device</td>
+</tr>
+</tbody>
+</table>
+<p>The samples of a <code>+batched</code> property come one by one, oldest first, each with its own time. Dropping <code>updates</code> ends the
+observation. The same request works on a local implementation, on a <code>Commander</code>, and on a mount slot's view, also
+through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a>.</p>
+<p>On a device it joins the level's one subscription, so a value may come again when another
+<a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observer</a> joins. A local implementation sends every change and refuses <code>ObserveMode::Samples</code>. Arrays of properties
+(<code>name[]</code>) can't be observed.</p>
+<p>A hook is asked about the level (<code>Access::Observe</code>), then about the read of each property. One refusal refuses the
+whole request.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../pc_service/">A service on the PC</a>: serving an API from a program on the PC, the step before serving a
 <a aria-describedby="vz-card-term-local-trait-092cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-local-trait-092cd8" href="/glossary/#term-local-trait">local trait</a>.</li>
 <li><a href="../../api/arrays/">Arrays</a>: <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> and <a aria-describedby="vz-card-term-keyed-array-cb4ddc" class="vz-ref vz-term" data-vz-card="vz-card-term-keyed-array-cb4ddc" href="/glossary/#term-keyed-array">keyed arrays</a> as the device declares and serves them.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-key-a70504" role="tooltip"><strong>key</strong>: A value that identifies an element of a keyed array whatever index the device gave it, such as a flow's protocol and endpoints.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-counted-stream-7fafb2" role="tooltip"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div></div>
 
 
 
@@ -15546,7 +15696,7 @@ of a device answers a property's write error as an <code>ErrorKind::Internal</co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

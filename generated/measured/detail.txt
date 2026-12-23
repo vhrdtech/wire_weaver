@@ -2,8 +2,8 @@
 fw-z, sync: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        17306    17446     +140
-  flash of `process_request_bytes` (B)           2872     2872       +0
+  flash of the image (B)                        17278    17418     +140
+  flash of `process_request_bytes` (B)           2856     2856       +0
   stack frame of `process_request_bytes` (B)      576      576       +0
   flash of `common_error` (B)                     140      172      +32
   stack frame of `common_error` (B)                72       72       +0
@@ -20,8 +20,8 @@ fw-z, sync: a refusal with a text detail against a typed one
 fw-z, use_async: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        19330    19474     +144
-  flash of `process_request_bytes` (B)           3880     3880       +0
+  flash of the image (B)                        19366    19506     +140
+  flash of `process_request_bytes` (B)           3928     3928       +0
   stack frame of `process_request_bytes` (B)      408      408       +0
   flash of `common_error` (B)                     140      172      +32
   stack frame of `common_error` (B)                72       72       +0
@@ -31,7 +31,7 @@ fw-z, use_async: a refusal with a text detail against a typed one
   stack frame of `as_raw` (B)                       -        -       +0
   thumbv7m-none-eabi (Cortex-M3 under QEMU):
                                                  text    typed typed-text
-  instructions of one refusal, warm              3380     3507     +127
+  instructions of one refusal, warm              3382     3509     +127
   stack used by one refusal (B)                  1680     1672       -8
   future of process_request_bytes (B)             496      496       +0
   reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5
@@ -39,7 +39,7 @@ fw-z, use_async: a refusal with a text detail against a typed one
 fw-3, sync: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        22982    23066      +84
+  flash of the image (B)                        22970    23082     +112
   flash of `process_request_bytes` (B)           2856     2856       +0
   stack frame of `process_request_bytes` (B)      536      536       +0
   flash of `common_error` (B)                     152      172      +20
@@ -51,14 +51,14 @@ fw-3, sync: a refusal with a text detail against a typed one
   thumbv7m-none-eabi (Cortex-M3 under QEMU):
                                                  text    typed typed-text
   instructions of one refusal, warm              2228     2271      +43
-  stack used by one refusal (B)                  1260     1260       +0
+  stack used by one refusal (B)                  1252     1252       +0
   reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5
 
 fw-3, use_async: a refusal with a text detail against a typed one
   thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named
                                                  text    typed typed-text
-  flash of the image (B)                        25350    25458     +108
-  flash of `process_request_bytes` (B)           5724     5724       +0
+  flash of the image (B)                        25262    25366     +104
+  flash of `process_request_bytes` (B)           5648     5648       +0
   stack frame of `process_request_bytes` (B)      424      424       +0
   flash of `common_error` (B)                     152      172      +20
   stack frame of `common_error` (B)                72       72       +0

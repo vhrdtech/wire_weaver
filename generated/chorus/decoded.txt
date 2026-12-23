@@ -1,0 +1,6 @@
+0.000139 can0 node 48 -> leg[2]: write each joint.torque = [10 mN·m, -20 mN·m, 30 mN·m]
+0.020096 can0 node 48 -> all: sync step, number 1
+0.040084 can0 node 48 -> leg[2]: read joint.angle, seq 5
+0.040180 can0 node 7 -> node 48: reply joint.angle: 0.06 °, seq 5
+0.040276 can0 node 8 -> node 48: reply joint.angle: 0.07 °, seq 5
+0.040372 can0 node 9 -> node 48: reply joint.angle: 0.08 °, seq 5

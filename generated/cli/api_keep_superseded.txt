@@ -2,7 +2,8 @@ Keep the definitions an earlier snapshot of a crate version had and its current 
 
 A refresh in place keeps them by itself (EVO-68); this is for one that happened before, with the old snapshot taken from
 git history: frozen snapshots and devices that name those definitions by signature are understood again, and the checker
-compares the two definitions (EVO-69).
+compares the two definitions (EVO-69). A definition kept already gets the record of its catch-alls and markers when it
+has none (EVO-111).
 
 Usage: ww api keep-superseded --current <CURRENT> --into <INTO> <OLD>
 

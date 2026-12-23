@@ -4207,6 +4207,8 @@
       
         
       
+        
+      
     
     
     
@@ -4647,6 +4649,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12505,6 +12534,8 @@
       
         
       
+        
+      
     
     
     
@@ -12672,6 +12703,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15479,6 +15537,8 @@ bus often run different firmware, so the checker holds both lists to what every 
   take a <code>WriteEach</code> slice or a group request meant for another role.</li>
 <li>A sync point's staged items never change. Nodes of the two versions would apply a write at different times.</li>
 <li>Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.</li>
+<li>The period of a role (<code>liveliness!</code>) may be added, changed, or removed. It is not on the wire: only hosts act on it.
+  The checker lists each change among the compatible ones, because a shorter period flags nodes with older firmware.</li>
 </ul>
 <p>The roles are the root's <code>ww_impl!</code> items, so the rules for resources and
 <a href="../../nomicon/addressing_global_compact/">ww_global ids</a> apply to them as to any other item.</p>
@@ -15585,7 +15645,7 @@ ordinary case. A choice that changes what a <a aria-describedby="vz-card-term-cl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

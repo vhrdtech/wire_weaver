@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12285,6 +12314,8 @@
       
         
       
+        
+      
     
     
     
@@ -12557,6 +12588,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15059,6 +15117,8 @@
       
         
       
+        
+      
     
     
     
@@ -15146,6 +15206,10 @@ to its file under <code>/dev/bus/usb</code>, usually granted to your user with a
 <td>Work on the source of an API crate: tree, scaffold, snapshots, checks</td>
 </tr>
 <tr>
+<td><span id="ww-bus"></span><a href="../reference/cli/bus/"><code>ww bus</code></a></td>
+<td>Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before any board exists, and a capture by name</td>
+</tr>
+<tr>
 <td><span id="ww-introspect"></span><a href="../reference/cli/devices/#ww-introspect"><code>ww introspect</code></a></td>
 <td>Print the resource tree of the selected device's API, using its introspection data</td>
 </tr>
@@ -15203,55 +15267,57 @@ to its file under <code>/dev/bus/usb</code>, usually granted to your user with a
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  list          List connected devices implementing a WireWeaver API, without opening them
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  usb-loopback  Test the link to a device: round trips, then host → device and device → host speed
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  api           Work on the source of an API crate: tree, scaffold, snapshots, checks
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  introspect    Print the resource tree of the selected device&#39;s API, using its introspection data
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  call          Call a method, read a property or write one, from the device&#39;s introspection data (TOOL-41)
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  observe       Observe a trait level&#39;s `+observe` properties, from introspection alone (TOOL-11)
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  stream        Stream a plain, counted or reliable stream, from introspection alone (API-41)
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  sync          Keep several devices&#39; clocks on the host&#39;s UTC and show how well they follow (TOOL-16)
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>  hub           The ww hub: one process per user that holds devices and serves every program (SRV-13)
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  info          What the device is: firmware, board, ids, label and last reset, whatever its API and version
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  elf           The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  config        Show or save device selection in a project ww.toml
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  settings      Tools around ww_settings::Store, device flash dumps included
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>  udev          Print a udev rule for WireWeaver USB devices (not implemented yet, TOOL-37)
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  help          Print this message or the help of the given subcommand(s)
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>Options:
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  -h, --help     Print help
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>  -V, --version  Print version
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>Device selection (flags &gt; env variables &gt; ww.toml):
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>  -s, --serial &lt;SERIAL&gt;              Serial number or its part (case-insensitive) [env: WW_SERIAL]
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>  -l, --label &lt;LABEL&gt;                User label (case-insensitive) [env: WW_LABEL]
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>  -p, --product &lt;PRODUCT&gt;            Product description containing this substring (case-insensitive) [env: WW_PRODUCT]
-</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>      --manufacturer &lt;MANUFACTURER&gt;  Manufacturer containing this substring (case-insensitive) [env: WW_MANUFACTURER]
-</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>      --api &lt;NAME[@REQ]&gt;             Implemented API, optionally with a version requirement: name or name@req, e.g.
-</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>                                     blinky_api@^0.1 [env: WW_API]
-</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>      --vid-pid &lt;VID:PID&gt;            USB vendor and product id in hex, e.g. c0de:cafe [env: WW_VID_PID]
-</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>      --usb-path &lt;BUS-PORTS&gt;         USB bus and port chain as shown by &#39;ww list&#39;, e.g. 3-1.2 [env: WW_USB_PATH]
-</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>      --rtt &lt;CHIP&gt;                   Connect over RTT through a debug probe instead of USB: the probe-rs chip name, e.g.
-</span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>                                     STM32G0B1RETx [env: WW_RTT]
-</span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>      --websocket &lt;URL&gt;              Connect over WebSocket instead of USB: the device&#39;s URL, e.g.
-</span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>                                     ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
-</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>      --can [&lt;BUS:NODE&gt;]             Connect to a node of a CAN bus instead of USB: BUS:NODE, the bus name (ww_can@1M,
-</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>                                     gs_usb@500k, can0) and the node id 1-63, e.g. ww_can@1M:16; &#39;ww list --can&#39; shows
-</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>                                     the buses, &#39;ww list --can BUS&#39; the nodes of one [env: WW_CAN]
-</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>      --probe &lt;SERIAL|VID:PID&gt;       Debug probe to use with --rtt, when there are several: its serial number or a part
-</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
-</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>      --elf &lt;ELF&gt;                    Firmware ELF file: with --rtt the RTT control block address is taken from it
-</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
-</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>                                     firmware doesn&#39;t match it); `counters` and `report` decode with it when given here
-</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>                                     on the command line [env: WW_ELF]
-</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>      --probe-speed-khz &lt;KHZ&gt;        SWD clock with --rtt in kHz (the probe&#39;s default if not given) [env:
-</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>                                     WW_PROBE_SPEED_KHZ]
-</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>      --timeout-ms &lt;MS&gt;              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
-</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>      --link-setup-timeout-ms &lt;MS&gt;   How long to wait for the device to answer when connecting, in milliseconds (default
-</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>                                     depends on the transport: 1000 for USB), raise it if connecting fails with
-</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>                                     &quot;LinkSetup was not received&quot; [env: WW_LINK_SETUP_TIMEOUT_MS]
-</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>      --config &lt;PATH&gt;                Project config file to use instead of ww.toml in the current directory or its
-</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>                                     closest parent [env: WW_CONFIG]
-</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  bus           Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>                any board exists, and a capture by name
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  introspect    Print the resource tree of the selected device&#39;s API, using its introspection data
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  call          Call a method, read a property or write one, from the device&#39;s introspection data (TOOL-41)
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  observe       Observe a trait level&#39;s `+observe` properties, from introspection alone (TOOL-11)
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>  stream        Stream a plain, counted or reliable stream, from introspection alone (API-41)
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  sync          Keep several devices&#39; clocks on the host&#39;s UTC and show how well they follow (TOOL-16)
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  hub           The ww hub: one process per user that holds devices and serves every program (SRV-13)
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  info          What the device is: firmware, board, ids, label and last reset, whatever its API and version
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  elf           The ELF directory: firmware ELFs stored by build id, for counters, log and crash decoding
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>  config        Show or save device selection in a project ww.toml
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  settings      Tools around ww_settings::Store, device flash dumps included
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>  udev          Print a udev rule for WireWeaver USB devices (not implemented yet, TOOL-37)
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>  help          Print this message or the help of the given subcommand(s)
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>Options:
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>  -h, --help     Print help
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>  -V, --version  Print version
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>Device selection (flags &gt; env variables &gt; ww.toml):
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>  -s, --serial &lt;SERIAL&gt;              Serial number or its part (case-insensitive) [env: WW_SERIAL]
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>  -l, --label &lt;LABEL&gt;                User label (case-insensitive) [env: WW_LABEL]
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>  -p, --product &lt;PRODUCT&gt;            Product description containing this substring (case-insensitive) [env: WW_PRODUCT]
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>      --manufacturer &lt;MANUFACTURER&gt;  Manufacturer containing this substring (case-insensitive) [env: WW_MANUFACTURER]
+</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>      --api &lt;NAME[@REQ]&gt;             Implemented API, optionally with a version requirement: name or name@req, e.g.
+</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>                                     blinky_api@^0.1 [env: WW_API]
+</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>      --vid-pid &lt;VID:PID&gt;            USB vendor and product id in hex, e.g. c0de:cafe [env: WW_VID_PID]
+</span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>      --usb-path &lt;BUS-PORTS&gt;         USB bus and port chain as shown by &#39;ww list&#39;, e.g. 3-1.2 [env: WW_USB_PATH]
+</span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>      --rtt &lt;CHIP&gt;                   Connect over RTT through a debug probe instead of USB: the probe-rs chip name, e.g.
+</span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>                                     STM32G0B1RETx [env: WW_RTT]
+</span><span id="__span-0-40"><a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>      --websocket &lt;URL&gt;              Connect over WebSocket instead of USB: the device&#39;s URL, e.g.
+</span><span id="__span-0-41"><a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>                                     ws://127.0.0.1:8080/ww [env: WW_WEBSOCKET]
+</span><span id="__span-0-42"><a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>      --can [&lt;BUS:NODE&gt;]             Connect to a node of a CAN bus instead of USB: BUS:NODE, the bus name (ww_can@1M,
+</span><span id="__span-0-43"><a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>                                     gs_usb@500k, can0) and the node id 1-63, e.g. ww_can@1M:16; &#39;ww list --can&#39; shows
+</span><span id="__span-0-44"><a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>                                     the buses, &#39;ww list --can BUS&#39; the nodes of one [env: WW_CAN]
+</span><span id="__span-0-45"><a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>      --probe &lt;SERIAL|VID:PID&gt;       Debug probe to use with --rtt, when there are several: its serial number or a part
+</span><span id="__span-0-46"><a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>                                     of it, VID:PID in hex or VID:PID:SERIAL [env: WW_PROBE]
+</span><span id="__span-0-47"><a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>      --elf &lt;ELF&gt;                    Firmware ELF file: with --rtt the RTT control block address is taken from it
+</span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>                                     instead of scanning RAM (~1.5 s on an ST-LINK; RAM is still scanned if the running
+</span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>                                     firmware doesn&#39;t match it); `counters` and `report` decode with it when given here
+</span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>                                     on the command line [env: WW_ELF]
+</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>      --probe-speed-khz &lt;KHZ&gt;        SWD clock with --rtt in kHz (the probe&#39;s default if not given) [env:
+</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>                                     WW_PROBE_SPEED_KHZ]
+</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>      --timeout-ms &lt;MS&gt;              Request timeout in milliseconds [env: WW_TIMEOUT_MS]
+</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>      --link-setup-timeout-ms &lt;MS&gt;   How long to wait for the device to answer when connecting, in milliseconds (default
+</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>                                     depends on the transport: 1000 for USB), raise it if connecting fails with
+</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>                                     &quot;LinkSetup was not received&quot; [env: WW_LINK_SETUP_TIMEOUT_MS]
+</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>      --config &lt;PATH&gt;                Project config file to use instead of ww.toml in the current directory or its
+</span><span id="__span-0-58"><a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>                                     closest parent [env: WW_CONFIG]
+</span><span id="__span-0-59"><a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>      --no-config                    Do not load ww.toml [env: WW_NO_CONFIG]
 </span></code></pre></div>
 <h2 id="the-standard-librarys-commands">The standard library's commands<a class="headerlink" href="#the-standard-librarys-commands" title="Permanent link">&para;</a></h2>
 <p>The commands for the <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s APIs live in <a href="https://github.com/vhrdtech/ww_stdlib">ww_stdlib</a>. They need a
@@ -15399,7 +15465,7 @@ out of order. Printable text, ASCII or not, is shown as it is. The output of <co
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

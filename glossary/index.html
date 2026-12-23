@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12283,6 +12312,8 @@
       
         
       
+        
+      
     
     
     
@@ -12453,6 +12484,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -14875,9 +14933,13 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-build-id"><strong>build id</strong>: A hash of the linked firmware that the linker stores in the image; a host finds the matching file by it. <a href="../../std_library/ww_counters/">More</a></p>
 
+<p class="vz-gloss" id="term-bulk-transfer"><strong>bulk transfer</strong>: The same bytes from a host to many nodes of a bus at once, cut into chunks, with a verdict from each node; the host sends again only the chunks that somebody misses. <a href="../../api/bulk/">More</a></p>
+
 <p class="vz-gloss" id="term-bus-off"><strong>bus-off</strong>: The state of a CAN node that saw too many errors while sending: it neither sends nor receives until it has seen 128 sequences of 11 recessive bits. <a href="../../transport/simulated_can/#faults">More</a></p>
 
 <p class="vz-gloss" id="term-byte-stream"><strong>byte stream</strong>: A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths. <a href="../../basic/byte_streams/">More</a></p>
+
+<p class="vz-gloss" id="term-chunk"><strong>chunk</strong>: A part of a bulk transfer that travels in one message, 128 bytes on classic CAN and 240 bytes on CAN FD by default. <a href="../../api/bulk/">More</a></p>
 
 <p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time. <a href="../../api/claims/">More</a></p>
 
@@ -15097,6 +15159,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-ring-buffer"><strong>ring buffer</strong>: A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them. <a href="../../basic/rtt/">More</a></p>
 
+<p class="vz-gloss" id="term-roster"><strong>roster</strong>: The host's list of the nodes on a CAN bus, with the state of each one and what it told about itself, kept from the heartbeats and the node infos. <a href="../../transport/can/#discovery">More</a></p>
+
 <p class="vz-gloss" id="term-running-totals"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had. <a href="../../advanced/totals/">More</a></p>
 
 <p class="vz-gloss" id="term-sender-key"><strong>sender key</strong>: A value the medium gives with each frame that names its sender (a CAN source id and priority class), so the framer assembles each sender's messages apart. <a href="../../advanced/framer/#several-senders">More</a></p>
@@ -15282,7 +15346,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

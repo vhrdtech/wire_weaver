@@ -108,6 +108,12 @@ short = "A hash of the linked firmware that the linker stores in the image; a ho
 chapter = "../std_library/ww_counters/"
 
 [[term]]
+name = "bulk transfer"
+forms = ["bulk transfers"]
+short = "The same bytes from a host to many nodes of a bus at once, cut into chunks, with a verdict from each node; the host sends again only the chunks that somebody misses."
+chapter = "../api/bulk/"
+
+[[term]]
 name = "bus-off"
 short = "The state of a CAN node that saw too many errors while sending: it neither sends nor receives until it has seen 128 sequences of 11 recessive bits."
 chapter = "../transport/simulated_can/#faults"
@@ -117,6 +123,12 @@ name = "byte stream"
 forms = ["byte streams"]
 short = "A medium that delivers bytes in order but keeps no message boundaries, such as a serial line, a pipe or RTT; the framer cuts messages out of it by their lengths."
 chapter = "../basic/byte_streams/"
+
+[[term]]
+name = "chunk"
+forms = ["chunks"]
+short = "A part of a bulk transfer that travels in one message, 128 bytes on classic CAN and 240 bytes on CAN FD by default."
+chapter = "../api/bulk/"
 
 [[term]]
 name = "claim"
@@ -746,6 +758,12 @@ name = "ring buffer"
 forms = ["ring buffers"]
 short = "A fixed region of memory that one side writes and the other reads, wrapping around at its end; RTT's channels are two of them."
 chapter = "../basic/rtt/"
+
+[[term]]
+name = "roster"
+forms = ["rosters"]
+short = "The host's list of the nodes on a CAN bus, with the state of each one and what it told about itself, kept from the heartbeats and the node infos."
+chapter = "../transport/can/#discovery"
 
 [[term]]
 name = "running totals"

@@ -4199,6 +4199,8 @@
       
         
       
+        
+      
     
     
     
@@ -4636,6 +4638,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12283,6 +12312,8 @@
       
         
       
+        
+      
     
     
     
@@ -12453,6 +12484,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15454,10 +15512,10 @@ truncated timestamp and correlate device time with its own.</p>
 </span><span id="__span-1-70"><a id="__codelineno-1-70" name="__codelineno-1-70" href="#__codelineno-1-70"></a><span class="w">    </span><span class="sd">/// The sources the shared clock may follow, best first: `[Line { format: IrigB }, Host]`,</span>
 </span><span id="__span-1-71"><a id="__codelineno-1-71" name="__codelineno-1-71" href="#__codelineno-1-71"></a><span class="w">    </span><span class="sd">/// `[Line { format: Pps }, Line { format: IrigB }, Host]`, or `[Line { format: IrigB }]` for &quot;never let a PC</span>
 </span><span id="__span-1-72"><a id="__codelineno-1-72" name="__codelineno-1-72" href="#__codelineno-1-72"></a><span class="w">    </span><span class="sd">/// steer me&quot;. A source left out is never followed, only noted; holdover and free come after the list. `None`</span>
-</span><span id="__span-1-73"><a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a><span class="w">    </span><span class="sd">/// (the default, also after a reset) is the fixed ranking: any locked sync line, then the host, then holdover,</span>
-</span><span id="__span-1-74"><a id="__codelineno-1-74" name="__codelineno-1-74" href="#__codelineno-1-74"></a><span class="w">    </span><span class="sd">/// then free. `Unsupported` for a line format the device doesn&#39;t have (see `info().sync_formats`),</span>
-</span><span id="__span-1-75"><a id="__codelineno-1-75" name="__codelineno-1-75" href="#__codelineno-1-75"></a><span class="w">    </span><span class="sd">/// `InvalidArgument` for a source named twice. Switching to another source because of a new list slews, as</span>
-</span><span id="__span-1-76"><a id="__codelineno-1-76" name="__codelineno-1-76" href="#__codelineno-1-76"></a><span class="w">    </span><span class="sd">/// any switch does.</span>
+</span><span id="__span-1-73"><a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a><span class="w">    </span><span class="sd">/// (the default, also after a reset) is the fixed ranking: any locked sync line, then the bus, then the host, then</span>
+</span><span id="__span-1-74"><a id="__codelineno-1-74" name="__codelineno-1-74" href="#__codelineno-1-74"></a><span class="w">    </span><span class="sd">/// holdover, then free. `Unsupported` for a line format the device doesn&#39;t have (see `info().sync_formats`) or for</span>
+</span><span id="__span-1-75"><a id="__codelineno-1-75" name="__codelineno-1-75" href="#__codelineno-1-75"></a><span class="w">    </span><span class="sd">/// `Bus` on a device without one, `InvalidArgument` for a source named twice. Switching to another source because</span>
+</span><span id="__span-1-76"><a id="__codelineno-1-76" name="__codelineno-1-76" href="#__codelineno-1-76"></a><span class="w">    </span><span class="sd">/// of a new list slews, as any switch does.</span>
 </span><span id="__span-1-77"><a id="__codelineno-1-77" name="__codelineno-1-77" href="#__codelineno-1-77"></a><span class="w">    </span><span class="cp">#[optional(host_sync)]</span>
 </span><span id="__span-1-78"><a id="__codelineno-1-78" name="__codelineno-1-78" href="#__codelineno-1-78"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Unsupported, InvalidArgument))]</span>
 </span><span id="__span-1-79"><a id="__codelineno-1-79" name="__codelineno-1-79" href="#__codelineno-1-79"></a><span class="w">    </span><span class="cp">#[effect(edit)]</span>
@@ -15495,14 +15553,14 @@ truncated timestamp and correlate device time with its own.</p>
 <li><code>SyncConfig</code> - <code>Off</code>, <code>Master { format: SyncFormat }</code>, <code>Slave { format: SyncFormat }</code>; <code>unib32</code> <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>,
   <a aria-describedby="vz-card-term-evolvable-cbb874" class="vz-ref vz-term" data-vz-card="vz-card-term-evolvable-cbb874" href="/glossary/#term-evolvable">evolvable</a>.</li>
 <li><code>SyncFormat</code> - <code>IrigB</code>, <code>Pps</code>; <code>unib32</code> discriminant, evolvable.</li>
-<li><code>SyncSource</code> - <code>Host</code>, <code>Line { format }</code>: what the shared clock follows; <code>unib32</code> discriminant, evolvable.</li>
+<li><code>SyncSource</code> - <code>Host</code>, <code>Line { format }</code>, <code>Bus</code>: what the shared clock follows; <code>unib32</code> discriminant, evolvable.</li>
 <li>
 <p><code>SyncStatus&lt;'i&gt;</code> - the sync state and what the clock follows:</p>
 <ul>
 <li><code>state: SyncState</code>, <code>offset: Option&lt;Second&gt;</code> (local minus shared time at the last lock) and
   <code>last_lock: Option&lt;Second&gt;</code>;</li>
 <li><code>source: Option&lt;SyncSource&gt;</code> and <code>error: Option&lt;Second&gt;</code>, the estimated bound against <abbr title="Coordinated Universal Time">UTC</abbr>;</li>
-<li><code>slew_us: Option&lt;i32&gt;</code>, the offset still to slew in;</li>
+<li><code>slew: Option&lt;Micros&lt;i32&gt;&gt;</code>, the offset still to slew in;</li>
 <li><code>steerer: Option&lt;Steerer&gt;</code>, the host whose points it follows, and <code>noted: Option&lt;Steerer&gt;</code>, another one it only
   notes (see <a href="#one-steerer-at-a-time">one steerer at a time</a>).</li>
 </ul>
@@ -15511,8 +15569,8 @@ truncated timestamp and correlate device time with its own.</p>
   <a href="#states">States</a>; <code>unib32</code> discriminant, evolvable.
 * <code>TimeMapPoint</code> - one <code>time_map</code> item: <code>local: Second</code>, <code>shared: Second</code> (<abbr title="Coordinated Universal Time">UTC</abbr>, in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and storage of
   <code>local</code>), <code>state: SyncState</code>, <code>source: Option&lt;SyncSource&gt;</code> (<code>#[default = None]</code>).
-* <code>SteerPoint&lt;'i&gt;</code> - <code>local: Second</code>, <code>shared_us: u64</code> (<abbr title="Coordinated Universal Time">UTC</abbr>), <code>rate_ppb: i32</code>, <code>error_us: u32</code>: device time <code>local</code>
-  is shared time <code>shared_us</code>, and shared time runs <code>rate_ppb</code> parts per billion faster than local time from there
+* <code>SteerPoint&lt;'i&gt;</code> - <code>local: Second</code>, <code>shared: UnixMicros&lt;u64&gt;</code> (<abbr title="Coordinated Universal Time">UTC</abbr>), <code>rate: Ppb&lt;i32&gt;</code>, <code>error: Micros&lt;u32&gt;</code>: device time <code>local</code>
+  is shared time <code>shared</code>, and shared time runs <code>rate</code> parts per billion faster than local time from there
   on; <code>steerer: Option&lt;Steerer&gt;</code> (<code>#[default = None]</code>) says who sends it.
 * <code>Steerer&lt;'i&gt;</code> - <code>id: u64</code> (random per steering program, what the device tells steerers apart by), <code>host: &amp;str</code>,
   <code>program: &amp;str</code> (<code>ww hub</code>, <code>ww</code>, an app), <code>pid: u32</code>.
@@ -15527,6 +15585,9 @@ variants are available by enabling the crate's <code>std</code> feature.</p>
 follows its best source and only measures the others:</p>
 <ol>
 <li>a sync line it is locked to as a slave (<abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr>, <abbr title="pulse per second">PPS</abbr>): µs between the boards on the line;</li>
+<li>the time master of its <abbr title="Controller Area Network">CAN</abbr> bus, whose frames both controllers stamp
+   (<a href="../../transport/can/#the-time-of-the-bus">the time of the bus</a>): µs between the nodes of the bus. Against <abbr title="Coordinated Universal Time">UTC</abbr> it is
+   as good as the master's own source;</li>
 <li>its host, steering it over the API (<code>steer</code>): tens of µs to the host over USB. Against <abbr title="Coordinated Universal Time">UTC</abbr> it is only as good as
    the host's <abbr title="Network Time Protocol">NTP</abbr>, which is ms;</li>
 <li><strong>holdover</strong> on the last source, with its last offset and rate;</li>
@@ -15579,7 +15640,7 @@ configuration. <code>sync_status()</code> says which source the device follows (
 </tr>
 </tbody>
 </table>
-<p>The lock tolerance is the device's own. To enter <code>Locked</code>, <code>slew_us</code> (what is left to slew in) plus the source's own
+<p>The lock tolerance is the device's own. To enter <code>Locked</code>, <code>slew</code> (what is left to slew in) plus the source's own
 error must be within it. A new point that finds the clock more than twice that far off, or steps it, goes back to
 <code>Acquiring</code>.</p>
 <p>Bedrock boards (<code>bedrock_sync</code>) use 2 ms, plenty for LEDs, since a full-speed USB board's own error bound is about
@@ -15639,8 +15700,8 @@ that follows something better; it only correlates.</p>
 <p>You choose the master explicitly, with <code>configure_sync</code>. <abbr title="Inter-Range Instrumentation Group time code B">IRIG-B</abbr> and <abbr title="pulse per second">PPS</abbr> are one-way: a slave can't tell its master
 anything, so boards can't hold an election over the line. A device detects and reports two masters on one line
 (<code>SyncState::Conflict</code>) but doesn't resolve them. An automatic choice like PTP's best master clock algorithm
-needs a two-way link between the boards: <abbr title="Controller Area Network">CAN</abbr>, Ethernet or USB through one host. In it the best
-source wins and the lowest serial breaks a tie; it is not built (STD-51).</p>
+needs a two-way link between the boards: <abbr title="Controller Area Network">CAN</abbr>, Ethernet or USB through one host. The boards
+of a <a href="../../transport/can/#who-the-master-is"><abbr title="Controller Area Network">CAN</abbr> bus</a> do this; Ethernet and USB don't have it yet (STD-51).</p>
 <h3 id="steering-from-the-host">Steering from the host<a class="headerlink" href="#steering-from-the-host" title="Permanent link">&para;</a></h3>
 <p>The host steers a device in a loop:</p>
 <ol>
@@ -15648,12 +15709,12 @@ source wins and the lowest serial breaks a tie; it is not built (STD-51).</p>
    monotonic clock.</li>
 <li>It keeps the readings with the shortest round trips, whose midpoint is closest to when the device read its clock.</li>
 <li>It fits a line through them over a sliding window: an offset and a rate.</li>
-<li>About once a second it sends the fit as a <code>SteerPoint</code>: the device's <code>local</code> time, its <abbr title="Coordinated Universal Time">UTC</abbr> <code>shared_us</code> in µs,
-   <code>rate_ppb</code>, and the host's own error estimate <code>error_us</code>.</li>
+<li>About once a second it sends the fit as a <code>SteerPoint</code>: the device's <code>local</code> time, its <abbr title="Coordinated Universal Time">UTC</abbr> <code>shared</code> in µs,
+   <code>rate</code>, and the host's own error estimate <code>error</code>.</li>
 </ol>
 <p>The host adds the wall clock's offset from the monotonic clock as it sends. A step of the wall clock therefore moves
 the points without disturbing the fit.</p>
-<p>On its own, the device runs <code>shared(t) = shared_us + (t - local) * (1 + rate_ppb * 1e-9)</code>. It answers with the source
+<p>On its own, the device runs <code>utc(t) = shared + (t - local) * (1 + rate * 1e-9)</code>. It answers with the source
 it follows: <code>Host</code> when it took the point. It answers with a <code>Line</code> when it is locked to something better and only
 noted the point. The host then correlates the device through <code>time_map</code> instead of steering it.</p>
 <h3 id="where-the-steering-runs">Where the steering runs<a class="headerlink" href="#where-the-steering-runs" title="Permanent link">&para;</a></h3>
@@ -15663,7 +15724,7 @@ the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz
 <ul>
 <li><code>SteerPoint::local</code> is in the <a aria-describedby="vz-card-term-prefix-d53846" class="vz-ref vz-term" data-vz-card="vz-card-term-prefix-d53846" href="/glossary/#term-prefix">prefix</a> and storage of the device's <code>now()</code>. A device without 64-bit numbers,
   such as a Cortex-M0+ answering <code>U32</code> µs, gets 32 bits that wrap as its <code>now()</code> does. The host unwraps its readings
-  (<a href="../ww_si/"><code>ww_si::Unwrapper</code></a>). <code>shared_us</code> is a plain <code>u64</code>, since <abbr title="Coordinated Universal Time">UTC</abbr> needs all 64 bits. A <code>Second</code> in a <code>U64</code>
+  (<a href="../ww_si/"><code>ww_si::Unwrapper</code></a>). <code>shared</code> is a <code>UnixMicros&lt;u64&gt;</code>, since <abbr title="Coordinated Universal Time">UTC</abbr> needs all 64 bits. A <code>Second</code> in a <code>U64</code>
   would make such a device enable 64-bit numbers for one field.</li>
 <li>The host side is <code>wire_weaver_client::clock_sync</code>, behind its <code>clock_sync</code> feature, which is on by default. The
   <code>ww_clock_sync</code> crate re-exports it for any process holding a device <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>: the <code>ww</code> CLI, or a device's own
@@ -15879,7 +15940,7 @@ to exercise <code>ClockError::Unsupported</code>, and a slave that locks right a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

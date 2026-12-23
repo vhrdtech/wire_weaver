@@ -4302,6 +4302,8 @@
       
         
       
+        
+      
     
     
     
@@ -4742,6 +4744,33 @@
     
   
   Chorus: one request to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bulk/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bulk transfer to many nodes
 
     
   </span>
@@ -12408,6 +12437,8 @@
       
         
       
+        
+      
     
     
     
@@ -12575,6 +12606,33 @@
     
   
   ww api
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/bus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww bus
 
     
   </span>
@@ -15257,8 +15315,8 @@ is a different thing, see <a href="../../api/arrays/">arrays</a>.</p>
 <p>It is <code>None</code> as soon as anything can grow without a limit: a plain <code>Vec</code>, <code>RefVec</code> or <code>String</code>, a <code>RefBox</code>, or a
 compressed sequence.</p>
 <p><code>MaxSize::buffer_len_of(T::MAX_SIZE)</code> is a buffer length that any value of <code>T</code> serializes into. It is an upper bound
-and not the exact worst case. Every length counts as at least four nibbles, and every alignment as needed. <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">Owned</a> types
-don't have <code>MAX_SIZE</code> yet.</p>
+and not the exact worst case. Every length counts as at least four nibbles. Padding is counted exactly, from the bit where
+each field starts. <a aria-describedby="vz-card-term-owned-4f2475" class="vz-ref vz-term" data-vz-card="vz-card-term-owned-4f2475" href="/glossary/#term-owned">Owned</a> types don't have <code>MAX_SIZE</code> yet.</p>
 <p>A generated <code>no_alloc</code> <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> also gets two <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constants</a> for each <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>: <code>&lt;METHOD&gt;_REQUEST_MAX_LEN</code> and
 <code>&lt;METHOD&gt;_RESPONSE_MAX_LEN</code>. They are the longest <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that calls the method and the longest reply, or <code>None</code> when
 an argument or the return type is unbounded. Firmware can then check at compile time that its message buffer is big
@@ -15369,7 +15427,7 @@ fields of a struct, use <a href="../../serdes/derive_reference/#validate-path"><
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1797963572">wire_weaver 0.17.0 · 6b212a0 · built 2026-12-22 18:19 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1797985880">wire_weaver 0.18.0 · 4a7a995 · built 2026-12-23 00:31 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

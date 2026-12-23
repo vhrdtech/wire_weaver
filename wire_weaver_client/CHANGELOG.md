@@ -74,6 +74,10 @@
 
 ### Fixes
 
+- A newer device's definitions without a snapshot on the host are unknown, not missing: calls under them are sent (CLT-116).
+- One warning per connection names every definition not found, with its crate and version (CLT-116).
+- A type not found from another revision of a `w0` crate is refused: its bytes may have changed (CLT-116).
+- The API comparison uses the connection's resolver only, never the process-wide one, which can fetch (CLT-116).
 - Dropping a client on a current-thread runtime no longer blocks it for 50 ms, as it did since CLT-104 (CLT-115).
 - A connection to a CAN node goes through a running hub, so it works while the hub has the bus (CBUS-22).
 - The `socketcan` feature builds on musl targets again.

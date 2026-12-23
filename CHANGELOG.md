@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- An older client calls a newer device whose snapshots its host doesn't have (CLT-116). See `wire_weaver_client`.
+
 ## [0.19.0] - 2026-12-23
 
 - **Breaking:** takes exact_units 0.2.0 and ww_base with it; saved API snapshots name the new version.

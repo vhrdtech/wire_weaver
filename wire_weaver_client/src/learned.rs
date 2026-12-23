@@ -144,6 +144,7 @@ pub(crate) enum FlatVerdictOwned {
     Missing,
     Omitted,
     Incompatible { reason: String },
+    Unknown,
 }
 
 impl Whose<'_> {
@@ -677,7 +678,7 @@ mod tests {
             },
         )
         .unwrap();
-        let compat = ApiCompat::new(&client_bundle.api_bundle, &device.api_bundle);
+        let compat = ApiCompat::new(&client_bundle.api_bundle, &device.api_bundle, &resolver);
         assert!(!compat.mismatches().is_empty(), "led_off is missing");
         let mine = Whose::Device {
             client: Some(&client_bundle.api_hash),
@@ -720,7 +721,7 @@ mod tests {
     fn verdicts_out_of_order_or_twice_are_refused() {
         let client = bundle("learned_flat_client", "0.1.0", BLINKY);
         let device = bundle("learned_flat_device", "0.1.0", BLINKY_ON_ONLY);
-        let flat = ApiCompat::new(&client, &device).to_flat();
+        let flat = ApiCompat::new(&client, &device, crate::test_resolver()).to_flat();
         assert_eq!(flat.len(), 2, "{flat:?}");
         assert!(ApiCompat::from_flat(flat.clone()).is_some());
 

@@ -568,6 +568,11 @@ fuzz-framer-lossy:
 fuzz-framer-keyed:
     cargo +nightly-2026-11-19 fuzz run framer-keyed corpus/framer-keyed seeds/framer-keyed -- -max_len=4096
 
+# Fuzz UART packets over a line that loses, doubles and changes bytes (TR-7)
+[working-directory('fuzz')]
+fuzz-uart-line:
+    cargo +nightly-2026-11-19 fuzz run uart-line corpus/uart-line seeds/uart-line -- -max_len=4096
+
 # The fuzz targets that replay on stable: their committed seeds and fixed-seed inputs, a short smoke run
 [working-directory('fuzz')]
 test-fuzz-smoke:

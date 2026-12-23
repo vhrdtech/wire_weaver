@@ -22,6 +22,7 @@ pub mod prefix;
 mod tests;
 pub mod traits;
 pub mod tx;
+pub mod uart;
 
 pub use framed_rx::{Carry, FramedRx, SlotStats};
 #[cfg(feature = "std")]

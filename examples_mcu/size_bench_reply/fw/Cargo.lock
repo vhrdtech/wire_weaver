@@ -75,15 +75,6 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "convert_case"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "affbf0190ed2caf063e3def54ff444b449371d55c58e513a95ab98eca50adb49"
-dependencies = [
- "unicode-segmentation",
-]
-
-[[package]]
-name = "convert_case"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1af709f1f33454bf52eadfc8c78b3b9ef9cb26fb54d16dc9cd9a7299f899fd1b"
@@ -253,8 +244,8 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
 name = "exact_units"
-version = "0.1.1"
-source = "git+https://github.com/romixlab/exact_units#cf60c926ebec7c6c5358a04e8da05a19546667f5"
+version = "0.2.0"
+source = "git+https://github.com/romixlab/exact_units#5ea4d711f1565762df8382b39dfdfd74ce9110e8"
 dependencies = [
  "libm",
  "serde",
@@ -853,7 +844,7 @@ version = "0.18.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case 0.12.0",
+ "convert_case",
  "exact_units",
  "proc-macro2",
  "quote",
@@ -875,7 +866,7 @@ version = "0.18.0"
 dependencies = [
  "anyhow",
  "cargo_toml",
- "convert_case 0.12.0",
+ "convert_case",
  "darling",
  "pathsearch",
  "proc-macro2",
@@ -911,7 +902,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
+source = "git+https://github.com/vhrdtech/ww_base#8f2622805a3f6a136237bac89e72c5bd14476f61"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -920,9 +911,9 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
+source = "git+https://github.com/vhrdtech/ww_base#8f2622805a3f6a136237bac89e72c5bd14476f61"
 dependencies = [
- "convert_case 0.11.0",
+ "convert_case",
  "serde_json",
  "ww_version",
 ]
@@ -937,7 +928,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
+source = "git+https://github.com/vhrdtech/ww_base#8f2622805a3f6a136237bac89e72c5bd14476f61"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -961,7 +952,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
+source = "git+https://github.com/vhrdtech/ww_base#8f2622805a3f6a136237bac89e72c5bd14476f61"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -996,7 +987,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#d9ba1fecdb462c6e5ba9bdd2c0767f41313653cf"
+source = "git+https://github.com/vhrdtech/ww_base#8f2622805a3f6a136237bac89e72c5bd14476f61"
 dependencies = [
  "hex",
  "semver 1.0.28",

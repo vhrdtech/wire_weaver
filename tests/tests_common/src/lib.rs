@@ -12,7 +12,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use wire_weaver::prelude::*;
 use wire_weaver::ww_version::{ApiHashPair, FullVersion, ImageFacts, WireVersion};
 use wire_weaver::{
@@ -321,6 +321,10 @@ pub struct TestDevice {
     to_device: mpsc::UnboundedSender<Vec<u8>>,
     /// [TestDevice::slow_requests], µs
     slow: Arc<std::sync::atomic::AtomicU64>,
+    /// [TestDevice::hold_requests]
+    hold: watch::Sender<bool>,
+    /// Whether a request waits for the end of the hold
+    holding: watch::Receiver<bool>,
 }
 
 impl TestDevice {
@@ -358,6 +362,21 @@ impl TestDevice {
     /// requests stay in flight on the host. `Duration::ZERO` back to normal.
     pub fn slow_requests(&self, by: std::time::Duration) {
         self.slow.store(by.as_micros() as u64, Ordering::Relaxed);
+    }
+
+    /// While on, the device's loop waits at the next request, so that it stays in flight on the host however long
+    /// the test takes. Off answers it, and every request after it.
+    pub fn hold_requests(&self, on: bool) {
+        self.hold.send_replace(on);
+    }
+
+    /// Waits until a request is held ([Self::hold_requests]).
+    pub async fn request_held(&self) {
+        self.holding
+            .clone()
+            .wait_for(|holding| *holding)
+            .await
+            .expect("device is running");
     }
 
     /// Send a serialized `ww_client_server::Event` to the host, e.g., stream data from generated `stream_data_ser()`.
@@ -851,9 +870,13 @@ fn start_with<S: Process + Send + 'static>(
     let filter = Arc::new(Mutex::new(None));
     let (to_device, from_test) = mpsc::unbounded_channel::<Vec<u8>>();
     let slow = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let (hold, held_until) = watch::channel(false);
+    let (holding_tx, holding) = watch::channel(false);
     let backend = TestBackend {
         server,
         slow: slow.clone(),
+        hold: held_until,
+        holding: holding_tx,
         drop_requests: drop_requests.clone(),
         filter: filter.clone(),
         version,
@@ -970,6 +993,8 @@ fn start_with<S: Process + Send + 'static>(
         path: path.to_string(),
         links: links_out,
         slow,
+        hold,
+        holding,
         drop_requests,
         filter,
         to_device,
@@ -1075,6 +1100,8 @@ async fn run<
 struct TestBackend<S> {
     server: S,
     slow: Arc<std::sync::atomic::AtomicU64>,
+    hold: watch::Receiver<bool>,
+    holding: watch::Sender<bool>,
     drop_requests: Arc<AtomicBool>,
     filter: Arc<Mutex<Option<RequestFilter>>>,
     version: FullVersion<'static>,
@@ -1094,6 +1121,12 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
     ) -> Result<&'a [u8], ShrinkWrapError> {
         if self.drop_requests.load(Ordering::Relaxed) {
             return Ok(&[]);
+        }
+        if *self.hold.borrow() {
+            self.holding.send_replace(true);
+            // an error: the test dropped the device
+            _ = self.hold.wait_for(|hold| !*hold).await;
+            self.holding.send_replace(false);
         }
         let slow = self.slow.load(Ordering::Relaxed);
         if slow > 0 {

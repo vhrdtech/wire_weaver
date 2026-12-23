@@ -3166,7 +3166,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   At load 35, `device_move.rs` `an_app_moves_its_device_to_the_hub_by_release_and_reopen` and
   `an_app_cant_move_a_device_back_that_another_program_uses` failed as well. An `emit` call and a stream resume
   through a hub started 0.1 s before ran past the 1 s default request timeout.
-  The outcome depends on the wall clock. Done means finding what stalls the holder's calls while the hub starts, and
+  Fixed for `live_handover.rs`: the device holds a request until the handover is done (`TestDevice::hold_requests`),
+  and the holder's calls time out after 10 s. `device_move.rs` still depends on the wall clock.
+  Done means finding what stalls the holder's calls while the hub starts, and
   the tests passing under `--stress-count` with the CPU loaded.
 - 📋 **TEST-38 Shape cases of a `Series`** — A `Series<T>` field is written as columns with their own layout, so the
   shape table of TEST-37 doesn't cover it. It carries a gap in `FIELD_KIND_GAPS`. Done means shape cases of its own:

@@ -199,21 +199,27 @@ async fn a_holder_hands_its_live_link_to_the_hub() {
     device.slow_requests(Duration::from_millis(1));
     let (before, _) = holder.state();
 
+    // a request waits in the device until the link is handed over
+    device.hold_requests(true);
+    device.request_held().await;
+
     // this program wants the device too: the holder hands its live link to the hub, both go on through it
     let started = Instant::now();
-    let client = Client::config(|c| {
-        asker()(
-            c.usb_sim_path(socket.display().to_string())
-                .resolver(tests_common::resolver()),
-        )
+    let asker = ask(&socket);
+    let (mut holder, mut lines) = tokio::task::spawn_blocking(move || {
+        let lines = holder.until_containing("handed the live link to the ww hub in ");
+        (holder, lines)
     })
-    .connect()
     .await
-    .expect("connect through the hub after the handover");
+    .unwrap();
+    device.hold_requests(false);
+    let client = asker
+        .await
+        .unwrap()
+        .expect("connect through the hub after the handover");
     let connect = started.elapsed();
     assert_eq!(client.add(20, 22).call().await.unwrap(), 42);
 
-    let mut lines = holder.until_containing("handed the live link to the ww hub in ");
     lines.extend(holder.until_containing("route "));
     assert_eq!(
         lines.last().map(String::as_str),

@@ -94,6 +94,8 @@ async fn hold_usb(socket: &str, kind: &str) -> Result<(), String> {
     let client = hub_reconnect::client::Client::config(|c| {
         c.usb_sim_path(socket.to_string())
             .resolver(tests_common::resolver())
+            // for a call that is lost: a hub that starts slowly on a loaded PC fails none
+            .default_timeout(std::time::Duration::from_secs(10))
             .client_meta(ClientMeta::new().kind(kind).program("live-holder"))
     })
     .connect()

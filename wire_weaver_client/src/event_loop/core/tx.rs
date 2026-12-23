@@ -8,7 +8,7 @@ use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::grow::GrowBuffer;
-use ww_client_core::{LinkTx, SetupTimeout, Timed, Transmit};
+use ww_client_core::{LinkTx, SeqNumbers, SetupTimeout, Timed, Transmit};
 use ww_client_server::ww_si::Micros;
 use ww_link::{DisconnectReason, LinkSetup, Message, Role};
 use ww_version::{FullVersionOwned, VersionOwned};
@@ -33,6 +33,7 @@ use crate::{Error, SeqTy};
 use std::sync::Arc;
 
 /// Largest seq number that is serialized into 1 byte.
+#[cfg(test)]
 const SEQ_CYCLE_MAX: SeqTy = 127;
 
 /// Requests that wait for a seq or for room at the device at once; more are refused with [Error::TooManyWaiting].
@@ -1398,19 +1399,15 @@ impl TxCore {
         self.in_flight.len()
     }
 
-    /// Seq numbers cycle through `1..=SEQ_CYCLE_MAX`, which are serialized into 1 byte, larger ones up to `max_seq`
+    /// Seq numbers cycle through 1 to 127, which are serialized into 1 byte, larger ones up to `max_seq`
     /// are only used while all of these are in flight. Rx keeps the seq of a timed out request in flight for a while,
     /// see [LATE_REPLY_WINDOW](crate::event_loop::rx_dispatcher::LATE_REPLY_WINDOW).
     fn next_seq(&mut self) -> Option<SeqTy> {
-        let cycle_max = SEQ_CYCLE_MAX.min(self.max_seq);
-        for _ in 0..cycle_max {
-            let seq = self.next_seq;
-            self.next_seq = if seq >= cycle_max { 1 } else { seq + 1 };
-            if self.in_flight.insert(seq) {
-                return Some(seq);
-            }
-        }
-        (cycle_max + 1..=self.max_seq).find(|seq| self.in_flight.insert(*seq))
+        let mut numbers = SeqNumbers::new(self.max_seq).starting_at(self.next_seq);
+        let seq = numbers.take(|seq| self.in_flight.contains(&seq))?;
+        self.next_seq = numbers.next();
+        self.in_flight.insert(seq);
+        Some(seq)
     }
 
     fn start_loopback_test(
@@ -1666,26 +1663,6 @@ impl TxCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn seq_limited_by_max_seq() {
-        let mut tx = TxCore::new(Duration::from_secs(1));
-        tx.max_seq = 130;
-        let seqs: Vec<SeqTy> = (0..130).map(|_| tx.next_seq().unwrap()).collect();
-        assert_eq!(seqs, (1..=130).collect::<Vec<_>>());
-        assert_eq!(tx.next_seq(), None);
-        tx.in_flight.remove(&129);
-        assert_eq!(tx.next_seq(), Some(129));
-
-        let mut tx = TxCore::new(Duration::from_secs(1));
-        tx.max_seq = 3;
-        assert_eq!(
-            (0..4).map(|_| tx.next_seq()).collect::<Vec<_>>(),
-            [Some(1), Some(2), Some(3), None]
-        );
-        tx.in_flight.remove(&2);
-        assert_eq!(tx.next_seq(), Some(2));
-    }
 
     /// The only room is taken while all small seqs are in flight: the seq tried above them is no start for the
     /// next cycle.

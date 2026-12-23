@@ -12,16 +12,27 @@
 //! ```text
 //!  Transmit ◄── LinkTx ◄── device_info, link_ready ◄── LinkRx ◄── (kind, payload)
 //! ```
+//!
+//! [Requests] matches the answers to who waits for them. Where its entries live and who waits are parameters: maps
+//! and a channel's sender on a PC ([Maps]), arrays and a waker in firmware ([Arrays]).
 #![no_std]
 
 #[cfg(feature = "std")]
 extern crate std;
 
+mod requests;
 mod rx;
+mod seq;
+mod store;
 mod time;
 mod tx;
 
+pub use requests::{Answer, Expired, LATE_ANSWER, Queued, Requests, Waiting};
 pub use rx::{Dropped, LinkRx, Received, Refused, same_line};
+pub use seq::SeqNumbers;
+#[cfg(feature = "std")]
+pub use store::Maps;
+pub use store::{Arrays, SeqArray, SeqMap, Storage};
 pub use time::{Span, Time};
 pub use tx::{LinkSetupPacing, LinkTx, SetupTimeout, Timed, Transmit};
 

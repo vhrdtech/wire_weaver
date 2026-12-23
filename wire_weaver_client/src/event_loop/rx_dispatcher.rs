@@ -16,6 +16,7 @@ use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::prelude::UVlq32Backfill;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrapOwned};
+use ww_client_core::{Answer, LATE_ANSWER, Maps, Queued, Requests, Time};
 use ww_client_server::ResourceIndex;
 use ww_client_server::stream::StreamCodec;
 use ww_client_server::{ErrorKind, EventKind, PathKindOwned, RequestKindOwned};
@@ -69,15 +70,13 @@ impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
 pub(crate) type StreamUpdateSender = EventSender;
 pub(crate) type StreamUpdateReceiver = EventReceiver;
 
-const IGNORE_TIMER_DURATION: Duration = Duration::from_millis(1);
-
 /// How often reliable streams' receivers are polled for `Ack` / `Resend` (they decide when to send).
 const STREAM_POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 /// The seq of a timed out request stays in use until a reply to it arrives or this long after it was sent
 /// (or until its own timeout, if longer), so that a late reply is not taken for the answer to a new request
 /// with the same seq.
-pub(crate) const LATE_REPLY_WINDOW: Duration = Duration::from_secs(10);
+pub(crate) const LATE_REPLY_WINDOW: Duration = Duration::from_millis(LATE_ANSWER.get() as u64);
 
 pub(crate) enum DispatcherMessage<'i> {
     Connected,
@@ -111,38 +110,32 @@ pub(crate) enum DispatcherCommand {
     },
 }
 
-/// A sent request that waits for its answer.
-struct Waiting {
-    done_tx: ResponseSenderWrapper,
-    prune_at: Instant,
-    /// End of [LATE_REPLY_WINDOW], or [Self::prune_at] when that is later
-    release_at: Instant,
+/// Who waits for the answer to a request.
+enum Waiter {
+    Call(Box<Call>),
+    /// A request of `Command::Forward` with this tag: its answers go to the forward sink.
+    Forward(u64),
+}
+
+/// A request of this program.
+struct Call {
+    done_tx: ResponseSender,
+    timeout: Duration,
     /// Its `Cancel` goes out with the same one: sorted by priority on the way, it never overtakes the request
     priority: Priority,
+    /// It opens a counted or reliable stream
+    hook: Option<Box<StreamOpenHook>>,
+    /// It has a `GlobalCompact` path: the same request with a `GlobalFull` path
+    retry: Option<Box<FullRetry>>,
+    /// Renders the typed details of its common errors (API-80): the API's it was sent to
+    detail: Option<DetailRenderer>,
 }
 
-/// A request that nobody waits for anymore, whose seq a late reply may still name.
-struct Late {
-    /// The seq is free from then, or from the late reply on
-    release_at: Instant,
-    /// The caller went away before the timeout: until then, or the reply, the request takes its room at the device
-    /// (TR-37). `None`: it takes none.
-    room_until: Option<Instant>,
-}
-
-impl Late {
-    /// One that takes no room.
-    fn until(release_at: Instant) -> Self {
-        Late {
-            release_at,
-            room_until: None,
+impl Call {
+    fn finish(self, answer: Result<Vec<u8>, Error>) {
+        if self.done_tx.send(answer).is_err() {
+            debug!("nobody is waiting for the reply");
         }
-    }
-
-    /// When [RxDispatcher::prune] has something to do for it.
-    fn next_at(&self) -> Instant {
-        self.room_until
-            .map_or(self.release_at, |at| at.min(self.release_at))
     }
 }
 
@@ -154,20 +147,17 @@ pub(crate) struct RxDispatcher {
     pub(crate) request_context: bool,
     /// Requests to cancel on the device: seq and priority.
     cancels: Vec<(SeqTy, Priority)>,
-    /// Waiting for an answer, by seq.
-    response_map: HashMap<SeqTy, Waiting>,
-    /// Requests that open a counted or reliable stream, by seq
-    stream_opens: HashMap<SeqTy, Box<StreamOpenHook>>,
-    /// Requests with a `GlobalCompact` path, by seq: the same request with a `GlobalFull` path and the timeout
-    full_retries: HashMap<SeqTy, (Box<FullRetry>, Duration)>,
-    /// Renderers of the typed common-error details of requests, by seq (API-80): the API's they were sent to.
-    details: HashMap<SeqTy, DetailRenderer>,
+    /// Requests that wait for an answer, and seqs that a late reply may still name.
+    requests: Requests<Instant, Waiter, Maps>,
+    /// Requests whose caller went away before their timeout: until then, or the reply, each takes its room at the
+    /// device (TR-37).
+    rooms: HashMap<SeqTy, Instant>,
     /// Requests the device answered `TraitNotFound` to with a compact path, to be sent again by tx with
     /// [Self::take_retries]
     retries: Vec<Retry>,
     /// Streams the device opened with a codec this host doesn't know (API-55): their close, then the open again
     /// with `raw`, [Self::take_reopens]
-    reopens: Vec<(Vec<u8>, Option<Retry>)>,
+    reopens: Vec<(Vec<u8>, Retry)>,
     /// Requests the device answered `TraitNotFound` to with a `GlobalFull` path, to be sent again with an absolute
     /// one, [Self::take_absolute_retries] (SRV-53)
     absolute_retries: Vec<AbsoluteRetry>,
@@ -178,17 +168,11 @@ pub(crate) struct RxDispatcher {
     last_stream_poll: Option<Instant>,
     /// Disconnecting with `keep_streams`: counted and reliable streams wait for a resume on the next connection
     pub(crate) keep_streams: bool,
-    /// Requests that timed out or whose caller went away: their seq is not freed until a late reply arrives or
-    /// [LATE_REPLY_WINDOW] ends.
-    timed_out: HashMap<SeqTy, Late>,
     stream_handlers: HashMap<Vec<ResourceIndex>, Vec<StreamUpdateSender>>,
     /// Sinks registered on this connection, told when it goes and whether they are kept
     sinks: Vec<Weak<SinkLink>>,
     /// Observed trait levels, by path (CLT-28)
     observe_routes: HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>,
-    /// Forwarded requests waiting for their (last) answer (`Command::Forward`): tag, timeout instant and
-    /// [LATE_REPLY_WINDOW] end, by seq.
-    forwards: HashMap<SeqTy, (u64, Instant, Instant)>,
     /// `Command::ForwardSink`: answers to forwarded requests and events with seq 0 go here, raw
     pub(crate) forward_sink: Option<Box<dyn ForwardSink>>,
     /// Seq numbers whose requests completed, were cancelled or timed out and passed [LATE_REPLY_WINDOW] since the
@@ -208,8 +192,6 @@ fn wait_of(wait: ww_si::Millis<wire_weaver::shrink_wrap::UVlq32>) -> Duration {
     Duration::from_millis(wait.get().0.into())
 }
 
-struct ResponseSenderWrapper(Option<ResponseSender>);
-
 /// A request to send again (with a `GlobalFull` path, or a stream's open with `raw`): the request, its response
 /// sender, timeout and stream hook.
 pub(crate) type Retry = (
@@ -218,16 +200,6 @@ pub(crate) type Retry = (
     Duration,
     Option<Box<StreamOpenHook>>,
 );
-
-impl ResponseSenderWrapper {
-    fn send(&mut self, r: Result<Vec<u8>, Error>) -> Result<(), ()> {
-        if let Some(tx) = self.0.take() {
-            tx.send(r).map_err(|_| ())
-        } else {
-            Err(())
-        }
-    }
-}
 
 impl RxDispatcher {
     pub fn handle_cmd(&mut self, now: Instant, cmd: DispatcherCommand) {
@@ -241,19 +213,18 @@ impl RxDispatcher {
                 hook,
                 retry,
                 detail,
-            } => {
-                if self.respond_later(now, seq, done_tx, timeout, priority) {
-                    if let Some(hook) = hook {
-                        self.stream_opens.insert(seq, hook);
-                    }
-                    if let Some(retry) = retry {
-                        self.full_retries.insert(seq, (retry, timeout));
-                    }
-                    if let Some(detail) = detail {
-                        self.details.insert(seq, detail);
-                    }
-                }
-            }
+            } => self.expect_answer(
+                now,
+                seq,
+                Call {
+                    done_tx,
+                    timeout,
+                    priority,
+                    hook,
+                    retry,
+                    detail,
+                },
+            ),
             DispatcherCommand::OnStreamEvent {
                 path_kind,
                 stream_event_tx,
@@ -285,9 +256,7 @@ impl RxDispatcher {
             self.freed.push(seq);
             return;
         }
-        let prune_at = now + timeout;
-        let release_at = prune_at.max(now + LATE_REPLY_WINDOW);
-        self.forwards.insert(seq, (tag, prune_at, release_at));
+        self.wait_for(now, seq, timeout, Waiter::Forward(tag));
         if let Some(sink) = &mut self.forward_sink {
             sink.sent(tag, seq);
         }
@@ -310,13 +279,13 @@ impl RxDispatcher {
             sink.forward(Forwarded::Event(msg_bytes.to_vec()));
             return true;
         }
-        let Some((tag, prune_at, release_at)) = self.forwards.get_mut(&seq) else {
+        let Some(Waiter::Forward(tag)) = self.requests.get_mut(seq) else {
             return false;
         };
+        let tag = *tag;
         if let Ok(EventKind::Queued { wait }) = &event.result {
             self.received.push(seq);
-            *prune_at += wait_of(*wait);
-            *release_at += wait_of(*wait);
+            self.requests.queued(seq, wait_of(*wait));
         }
         // stream data under the request's seq (introspection) and a timed request's `Queued` come before the answer
         let last = !matches!(
@@ -327,13 +296,13 @@ impl RxDispatcher {
                 | EventKind::Queued { .. })
         );
         sink.forward(Forwarded::Reply {
-            tag: *tag,
+            tag,
             event: msg_bytes.to_vec(),
             last,
         });
         if last {
-            self.forwards.remove(&seq);
-            self.freed.push(seq);
+            self.requests.answer(seq);
+            self.free(seq);
         }
         true
     }
@@ -364,9 +333,12 @@ impl RxDispatcher {
     /// Forwarded requests waiting for their answer: seq and tag (CLT-98, a live move back from the hub).
     pub fn forward_tags(&self) -> Vec<(SeqTy, u64)> {
         let mut tags: Vec<_> = self
-            .forwards
+            .requests
             .iter()
-            .map(|(seq, (tag, ..))| (*seq, *tag))
+            .filter_map(|(seq, waiter)| match waiter {
+                Waiter::Forward(tag) => Some((seq, *tag)),
+                Waiter::Call(_) => None,
+            })
             .collect();
         tags.sort_unstable();
         tags
@@ -378,30 +350,37 @@ impl RxDispatcher {
     /// [Error::Disconnected]. `late` are device seqs in flight for nobody here: freed after a late answer or
     /// [LATE_REPLY_WINDOW].
     pub fn rekey(&mut self, now: Instant, map: &HashMap<SeqTy, SeqTy>, late: &[SeqTy]) {
-        fn moved<V>(
-            from: &mut HashMap<SeqTy, V>,
-            map: &HashMap<SeqTy, SeqTy>,
-        ) -> HashMap<SeqTy, V> {
-            from.drain()
-                .filter_map(|(seq, v)| map.get(&seq).map(|device| (*device, v)))
-                .collect()
-        }
-        let mut waiting = HashMap::new();
-        for (seq, mut request) in self.response_map.drain() {
-            match map.get(&seq) {
-                Some(device) => _ = waiting.insert(*device, request),
-                None => _ = request.done_tx.send(Err(Error::Disconnected)),
+        let mut before = std::mem::take(&mut self.requests);
+        while let Some((seq, request)) = before.pop() {
+            let device = match (map.get(&seq), &request.waiter) {
+                (Some(device), Waiter::Call(_)) => *device,
+                (_, Waiter::Forward(_)) => seq,
+                (None, Waiter::Call(_)) => {
+                    if let Waiter::Call(call) = request.waiter {
+                        call.finish(Err(Error::Disconnected));
+                    }
+                    continue;
+                }
+            };
+            if let Ok(Some(replaced)) = self.requests.put_back(device, request)
+                && let Waiter::Call(call) = replaced.waiter
+            {
+                call.finish(Err(Error::Disconnected));
             }
         }
-        self.response_map = waiting;
-        self.stream_opens = moved(&mut self.stream_opens, map);
-        self.full_retries = moved(&mut self.full_retries, map);
-        self.details = moved(&mut self.details, map);
-        self.timed_out = moved(&mut self.timed_out, map);
-        for seq in late {
-            self.timed_out
-                .insert(*seq, Late::until(now + LATE_REPLY_WINDOW));
+        while let Some((seq, free_at)) = before.pop_late() {
+            if let Some(device) = map.get(&seq) {
+                self.requests.hold_back(*device, free_at);
+            }
         }
+        for seq in late {
+            self.requests.hold_back(*seq, now + LATE_REPLY_WINDOW);
+        }
+        self.rooms = self
+            .rooms
+            .drain()
+            .filter_map(|(seq, until)| Some((*map.get(&seq)?, until)))
+            .collect();
         self.cancels = self
             .cancels
             .iter()
@@ -429,7 +408,7 @@ impl RxDispatcher {
 
     /// Closes of streams opened with a codec this host doesn't know, each with its open again with `raw`
     /// (API-55), since the last call.
-    pub fn take_reopens(&mut self) -> Vec<(Vec<u8>, Option<Retry>)> {
+    pub fn take_reopens(&mut self) -> Vec<(Vec<u8>, Retry)> {
         std::mem::take(&mut self.reopens)
     }
 
@@ -438,104 +417,62 @@ impl RxDispatcher {
         std::mem::take(&mut self.absolute_retries)
     }
 
-    fn respond_later(
-        &mut self,
-        now: Instant,
-        seq: SeqTy,
-        done_tx: ResponseSender,
-        timeout: Duration,
-        priority: Priority,
-    ) -> bool {
+    fn expect_answer(&mut self, now: Instant, seq: SeqTy, call: Call) {
         if seq == 0 {
-            _ = done_tx.send(Err(Error::User(
+            call.finish(Err(Error::User(
                 "Requests with seq == 0 will not be answered".into(),
             )));
-            return false;
+        } else if !self.is_connected {
+            call.finish(Err(Error::Disconnected));
+        } else {
+            self.wait_for(now, seq, call.timeout, Waiter::Call(Box::new(call)));
         }
-        if !self.is_connected {
-            _ = done_tx.send(Err(Error::Disconnected));
-            return false;
-        }
-        let prune_at = now + timeout;
-        let release_at = prune_at.max(now + LATE_REPLY_WINDOW);
-        let replaced = self.response_map.insert(
-            seq,
-            Waiting {
-                done_tx: ResponseSenderWrapper(Some(done_tx)),
-                prune_at,
-                release_at,
-                priority,
-            },
-        );
-        if let Some(mut replaced) = replaced {
-            _ = replaced.done_tx.send(Err(Error::User(
-                "Seq used for this request was used again".into(),
-            )));
-            // the seq is still in use by the new request, so it is not freed here
-        }
-        self.stream_opens.remove(&seq);
-        self.full_retries.remove(&seq);
-        self.details.remove(&seq);
-        true
     }
 
-    /// Time out all requests that are due at `now` (or within [IGNORE_TIMER_DURATION] of it) and free the seq numbers
-    /// of timed out requests that passed [LATE_REPLY_WINDOW].
+    fn wait_for(&mut self, now: Instant, seq: SeqTy, timeout: Duration, waiter: Waiter) {
+        // the seq is still in use by the new request, so it is not freed here
+        match self.requests.insert(now, seq, timeout, waiter) {
+            Ok(None | Some(Waiter::Forward(_))) => {}
+            Ok(Some(Waiter::Call(replaced))) => replaced.finish(Err(Error::User(
+                "Seq used for this request was used again".into(),
+            ))),
+            Err(_) => unreachable!("a map has room for every request"),
+        }
+    }
+
+    /// The seq can be reused, and the request takes no room at the device.
+    fn free(&mut self, seq: SeqTy) {
+        // its room with it: a `received` after this could be for the next request with the seq
+        self.rooms.remove(&seq);
+        self.freed.push(seq);
+    }
+
+    /// Time out all requests that are due at `now` and free the seq numbers of timed out requests that passed
+    /// [LATE_REPLY_WINDOW].
     pub fn prune(&mut self, now: Instant) {
-        let is_due = |at: &Instant| at.saturating_duration_since(now) < IGNORE_TIMER_DURATION;
-        let due: Vec<SeqTy> = self
-            .response_map
-            .iter()
-            .filter(|(_, request)| is_due(&request.prune_at))
-            .map(|(seq, _)| *seq)
-            .collect();
-        for seq in due {
-            self.stream_opens.remove(&seq);
-            self.full_retries.remove(&seq);
-            self.details.remove(&seq);
-            if let Some(mut request) = self.response_map.remove(&seq) {
-                let release_at = request.release_at;
-                _ = request.done_tx.send(Err(Error::Timeout));
-                trace!("pruned {seq:?}");
-                if self.request_context {
-                    self.cancels.push((seq, request.priority));
+        while let Some(expired) = self.requests.expire(now) {
+            let seq = expired.seq;
+            trace!("pruned {seq:?}");
+            match expired.waiter {
+                Waiter::Call(call) => {
+                    if self.request_context {
+                        self.cancels.push((seq, call.priority));
+                    }
+                    call.finish(Err(Error::Timeout));
                 }
-                if is_due(&release_at) {
-                    self.freed.push(seq);
-                } else {
-                    // may still lie in its FIFO: better that than to wait for the late answer that never comes
-                    self.received.push(seq);
-                    self.timed_out.insert(seq, Late::until(release_at));
-                }
+                Waiter::Forward(tag) => self.forward_failed(tag, Error::Timeout),
+            }
+            match expired.is_free {
+                true => self.free(seq),
+                // may still lie in its FIFO: better that than to wait for the late answer that never comes
+                false => self.received.push(seq),
             }
         }
-        let due: Vec<SeqTy> = self
-            .forwards
-            .iter()
-            .filter(|(_, (_, prune_at, _))| is_due(prune_at))
-            .map(|(seq, _)| *seq)
-            .collect();
-        for seq in due {
-            if let Some((tag, _, release_at)) = self.forwards.remove(&seq) {
-                self.forward_failed(tag, Error::Timeout);
-                if is_due(&release_at) {
-                    self.freed.push(seq);
-                } else {
-                    self.received.push(seq);
-                    self.timed_out.insert(seq, Late::until(release_at));
-                }
-            }
+        while let Some(seq) = self.requests.release(now) {
+            self.free(seq);
         }
-        self.timed_out.retain(|seq, late| {
-            let keep = !is_due(&late.release_at);
-            if !keep {
-                // its room with it: a `received` after this could be for the next request with the seq
-                self.freed.push(*seq);
-            } else if late.room_until.take_if(|at| is_due(at)).is_some() {
-                self.received.push(*seq);
-            }
-            keep
-        });
+        let due = self.rooms.extract_if(|_, until| until.is_due(now));
+        self.received.extend(due.map(|(seq, _)| seq));
     }
 
     /// Requests whose caller went away (its future dropped) before the answer: cancelled on a device that reads
@@ -547,26 +484,18 @@ impl RxDispatcher {
             return;
         }
         let dropped: Vec<SeqTy> = self
-            .response_map
+            .requests
             .iter()
-            .filter(|(_, request)| {
-                let done_tx = request.done_tx.0.as_ref();
-                done_tx.is_some_and(|tx| tx.is_closed())
-            })
-            .map(|(seq, _)| *seq)
+            .filter(|(_, waiter)| matches!(waiter, Waiter::Call(c) if c.done_tx.is_closed()))
+            .map(|(seq, _)| seq)
             .collect();
         for seq in dropped {
-            self.stream_opens.remove(&seq);
-            self.full_retries.remove(&seq);
-            self.details.remove(&seq);
-            if let Some(request) = self.response_map.remove(&seq) {
+            if let Some(request) = self.requests.abandon(now, seq)
+                && let Waiter::Call(call) = &request.waiter
+            {
                 trace!("caller of {seq:?} went away");
-                let late = Late {
-                    release_at: request.prune_at.max(now + LATE_REPLY_WINDOW),
-                    room_until: Some(request.prune_at),
-                };
-                self.timed_out.insert(seq, late);
-                self.cancels.push((seq, request.priority));
+                self.rooms.insert(seq, request.deadline());
+                self.cancels.push((seq, call.priority));
             }
         }
     }
@@ -594,12 +523,8 @@ impl RxDispatcher {
 
     /// Earliest instant at which [Self::prune] has something to do, None if no requests are outstanding.
     pub fn next_prune_at(&self) -> Option<Instant> {
-        self.response_map
-            .values()
-            .map(|request| request.prune_at)
-            .chain(self.forwards.values().map(|(_, prune_at, _)| *prune_at))
-            .chain(self.timed_out.values().map(Late::next_at))
-            .min()
+        let rooms = self.rooms.values().copied();
+        self.requests.poll_timeout().into_iter().chain(rooms).min()
     }
 
     pub fn handle_msg(&mut self, msg: DispatcherMessage) {
@@ -659,39 +584,30 @@ impl RxDispatcher {
         match event.result {
             Ok(event_kind) => match event_kind {
                 EventKind::Value { data } => {
-                    if let Some(hook) = self.stream_opens.remove(&event.seq.0)
+                    let Some(mut call) = self.take_call(event.seq.0) else {
+                        return;
+                    };
+                    if let Some(hook) = call.hook.take()
                         && let Some(reopen) = self.stream_opened(*hook, data.as_slice())
                     {
-                        self.reopen_raw(event.seq.0, reopen);
+                        self.reopen_raw(call, reopen);
                         return;
                     }
-                    if let Some(mut done_tx) = self.take_response(event.seq.0) {
-                        let return_or_value_bytes = data.as_slice().to_vec();
-                        if done_tx.send(Ok(return_or_value_bytes)).is_err() {
-                            debug!("nobody is waiting for the reply to {:?}", &event.seq);
-                        }
-                    } else {
-                        self.unexpected_reply(event.seq.0);
-                    }
+                    call.finish(Ok(data.as_slice().to_vec()));
                 }
                 EventKind::Written => {
-                    if let Some(mut done_tx) = self.take_response(event.seq.0) {
-                        if done_tx.send(Ok(vec![])).is_err() {
-                            debug!("nobody is waiting for the reply to {:?}", &event.seq);
-                        }
-                    } else {
-                        self.unexpected_reply(event.seq.0);
+                    if let Some(call) = self.take_call(event.seq.0) {
+                        call.finish(Ok(vec![]));
                     }
                 }
                 EventKind::StreamData { ref path, .. }
                 | EventKind::StreamSideband { ref path, .. } => {
-                    if event.seq.0 != 0 && matches!(event_kind, EventKind::StreamSideband { .. }) {
-                        // reply to a stream sideband request, routed to the stream, releases the seq here
-                        if let Some(mut done_tx) = self.take_response(event.seq.0) {
-                            _ = done_tx.send(Ok(vec![]));
-                        } else {
-                            self.unexpected_reply(event.seq.0);
-                        }
+                    // reply to a stream sideband request, routed to the stream, releases the seq here
+                    if event.seq.0 != 0
+                        && matches!(event_kind, EventKind::StreamSideband { .. })
+                        && let Some(call) = self.take_call(event.seq.0)
+                    {
+                        call.finish(Ok(vec![]));
                     }
                     let ev = match event_kind {
                         EventKind::StreamData { data, .. } => {
@@ -762,49 +678,55 @@ impl RxDispatcher {
                 EventKind::Queued { wait } => self.request_queued(event.seq.0, wait_of(wait)),
             },
             Err(e) => {
-                let seq = event.seq.0;
+                let Some(mut call) = self.take_call(event.seq.0) else {
+                    debug!("remote err: {e:?}");
+                    return;
+                };
                 // a received error holds a typed detail as bytes, so this fails only on a broken invariant
                 let owned = match e.make_owned() {
                     Ok(owned) => owned,
-                    Err(err) => {
-                        if let Some(mut done_tx) = self.take_response(seq) {
-                            _ = done_tx.send(Err(Error::ShrinkWrap(err)));
-                        }
-                        return;
-                    }
+                    Err(err) => return call.finish(Err(Error::ShrinkWrap(err))),
                 };
-                if matches!(e.kind(), ErrorKind::TraitNotFound)
-                    && let Some((retry, timeout)) = self.full_retries.remove(&seq)
-                    && let Some(mut done_tx) = self.take_response(seq)
-                    && let Some(done_tx) = done_tx.0.take()
-                {
-                    let hook = self.stream_opens.remove(&seq);
-                    if let Some(compact) = retry.compact {
-                        // a device built before the trait got its ww_global id: ask again by crate and trait name
-                        debug!(
-                            "TraitNotFound for compact {compact:?}, asking again with GlobalFull"
-                        );
-                        self.retries.push((retry, done_tx, timeout, hook));
-                    } else {
-                        // a device with introspection resolves no global path (SRV-53): ask with the absolute one
-                        debug!(
-                            "TraitNotFound for a GlobalFull path, resolving it from introspection"
-                        );
-                        self.absolute_retries.push(AbsoluteRetry {
-                            bytes: retry.bytes,
-                            done_tx,
-                            timeout,
-                            hook,
-                            error: owned,
-                        });
+                match call.retry.take() {
+                    Some(retry) if matches!(e.kind(), ErrorKind::TraitNotFound) => {
+                        self.ask_again(call, retry, owned);
                     }
-                } else if let Some((mut done_tx, detail)) = self.take_answer(seq) {
-                    _ = done_tx.send(Err(self.remote_error(owned, detail)));
-                } else {
-                    self.unexpected_reply(event.seq.0);
-                    debug!("remote err: {e:?}");
+                    _ => {
+                        let error = self.remote_error(owned, call.detail.take());
+                        call.finish(Err(error));
+                    }
                 }
             }
+        }
+    }
+
+    /// The device answered `TraitNotFound`: the request goes out again with the next longer path.
+    fn ask_again(
+        &mut self,
+        call: Call,
+        retry: Box<FullRetry>,
+        error: ww_client_server::ErrorOwned,
+    ) {
+        let Call {
+            done_tx,
+            timeout,
+            hook,
+            ..
+        } = call;
+        if let Some(compact) = retry.compact {
+            // a device built before the trait got its ww_global id: ask again by crate and trait name
+            debug!("TraitNotFound for compact {compact:?}, asking again with GlobalFull");
+            self.retries.push((retry, done_tx, timeout, hook));
+        } else {
+            // a device with introspection resolves no global path (SRV-53): ask with the absolute one
+            debug!("TraitNotFound for a GlobalFull path, resolving it from introspection");
+            self.absolute_retries.push(AbsoluteRetry {
+                bytes: retry.bytes,
+                done_tx,
+                timeout,
+                hook,
+                error,
+            });
         }
     }
 
@@ -873,15 +795,10 @@ impl RxDispatcher {
         None
     }
 
-    /// Close the stream the request `seq` opened with a codec this host doesn't know, and send the open again with
-    /// `raw` (API-55): the answer to that one goes to whoever waits for `seq`'s.
-    fn reopen_raw(&mut self, seq: SeqTy, mut hook: StreamOpenHook) {
+    /// Close the stream `call` opened with a codec this host doesn't know, and send the open again with `raw`
+    /// (API-55): the answer to that one goes to whoever waits for this one's.
+    fn reopen_raw(&mut self, call: Call, mut hook: StreamOpenHook) {
         let Some(reopen) = hook.raw_reopen.take() else {
-            return;
-        };
-        let Some(done_tx) = self.take_response(seq).and_then(|mut w| w.0.take()) else {
-            // nobody waits for the open anymore: closing it is enough
-            self.reopens.push((reopen.close, None));
             return;
         };
         let retry = Box::new(FullRetry {
@@ -890,7 +807,7 @@ impl RxDispatcher {
         });
         self.reopens.push((
             reopen.close,
-            Some((retry, done_tx, reopen.timeout, Some(Box::new(hook)))),
+            (retry, call.done_tx, reopen.timeout, Some(Box::new(hook))),
         ));
     }
 
@@ -936,66 +853,53 @@ impl RxDispatcher {
 
     /// The device runs the request with `seq` after `wait` (API-66): its timeout runs from then.
     fn request_queued(&mut self, seq: SeqTy, wait: Duration) {
-        if let Some(request) = self.response_map.get_mut(&seq) {
-            request.prune_at += wait;
-            request.release_at += wait;
-            if let Some(done_tx) = &mut request.done_tx.0 {
-                done_tx.queued();
-            }
-            self.received.push(seq);
-        } else if let Some(late) = self.timed_out.get_mut(&seq) {
-            late.release_at += wait;
-            if late.room_until.take().is_some() {
+        match self.requests.queued(seq, wait) {
+            Queued::For(waiter) => {
+                if let Waiter::Call(call) = waiter {
+                    call.done_tx.queued();
+                }
                 self.received.push(seq);
             }
-        } else {
-            warn!("unknown seq: {seq}");
+            Queued::Late => {
+                if self.rooms.remove(&seq).is_some() {
+                    self.received.push(seq);
+                }
+            }
+            Queued::Unknown => warn!("unknown seq: {seq}"),
         }
     }
 
-    fn take_response(&mut self, seq: SeqTy) -> Option<ResponseSenderWrapper> {
-        self.take_answer(seq).map(|(done_tx, _)| done_tx)
-    }
-
-    /// [Self::take_response] with the renderer of the request's typed common-error details (API-80).
-    fn take_answer(
-        &mut self,
-        seq: SeqTy,
-    ) -> Option<(ResponseSenderWrapper, Option<DetailRenderer>)> {
-        self.full_retries.remove(&seq);
-        let detail = self.details.remove(&seq);
-        let request = self.response_map.remove(&seq)?;
-        self.freed.push(seq);
-        Some((request.done_tx, detail))
-    }
-
-    /// Reply to a request that is not waited for: either a late reply to a timed out one, whose seq can be reused
-    /// now, or an unknown seq.
-    fn unexpected_reply(&mut self, seq: SeqTy) {
-        if self.timed_out.remove(&seq).is_some() {
-            debug!("late reply to timed out request {seq}, dropping");
-            self.freed.push(seq);
-        } else {
-            warn!("unknown seq: {seq}");
-        }
+    /// The call whose answer arrived, its seq freed. A late one frees its seq too.
+    fn take_call(&mut self, seq: SeqTy) -> Option<Call> {
+        let call = match self.requests.answer(seq) {
+            Answer::For(Waiter::Call(call)) => Some(*call),
+            // its sink is gone
+            Answer::For(Waiter::Forward(_)) => None,
+            Answer::Late => {
+                debug!("late reply to timed out request {seq}, dropping");
+                None
+            }
+            Answer::Unknown => {
+                warn!("unknown seq: {seq}");
+                return None;
+            }
+        };
+        self.free(seq);
+        call
     }
 
     fn cancel_all_requests(&mut self) {
         trace!("canceling all requests");
-        self.stream_opens.clear();
-        self.full_retries.clear();
-        self.details.clear();
-        for (seq, mut request) in self.response_map.drain() {
-            _ = request.done_tx.send(Err(Error::Disconnected));
-            self.freed.push(seq);
+        while let Some((seq, request)) = self.requests.pop() {
+            match request.waiter {
+                Waiter::Call(call) => call.finish(Err(Error::Disconnected)),
+                Waiter::Forward(tag) => self.forward_failed(tag, Error::Disconnected),
+            }
+            self.free(seq);
         }
-        let forwards: Vec<_> = self.forwards.drain().collect();
-        for (seq, (tag, _, _)) in forwards {
-            self.forward_failed(tag, Error::Disconnected);
-            self.freed.push(seq);
+        while let Some((seq, _)) = self.requests.pop_late() {
+            self.free(seq);
         }
-        self.freed
-            .extend(self.timed_out.drain().map(|(seq, _)| seq));
     }
 
     fn is_connected_as_stream_event(&self) -> RawStreamEvent {

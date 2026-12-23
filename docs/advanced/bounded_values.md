@@ -94,6 +94,34 @@ enough:
 --8<-- "tests/bounded/src/lib.rs:request_fits"
 ```
 
+## Requests without a client
+
+A generated client needs the standard library. Firmware that calls another device can use the description of the
+requests alone, which needs neither the standard library nor an allocator:
+
+```rust
+--8<-- "tests/bounded/src/lib.rs:requests"
+```
+
+Each item of the API gets a module with its path and a type per [[request]]. The type implements `RequestInfo`, which
+names the types of the arguments and of the answer, and gives the longest request and the longest answer in bytes. The
+firmware writes a request with `ww_client_server::builder::write_request` and reads the answer with
+`ww_client_server::util::read_reply`.
+
+Two constants cover the whole API. They differ in one part of an answer, the text of a [[common error]], which can be
+64 bytes long:
+
+| Constant | Type | Text of a common error | Use |
+|----------|------|------------------------|-----|
+| `MAX_LEN` | `Option<usize>` | Counted | Receive and reassembly buffers |
+| `SLOT_LEN` | `usize` | Left out | A slot that holds one request and then its answer |
+
+An error type of the API itself counts whole in both. Stream items, observe updates, and sink data are in neither.
+
+`MAX_LEN` is `None` when a type of the API is unbounded. Every client but a bus client has it. `SLOT_LEN` appears with the
+`slot_len` argument. With `slot_len = "auto"` it is computed, and an unbounded type is a compile error. The API above has
+such a type, so its author gives the number of bytes.
+
 ## Numbers in a range
 
 A number can have [[bounds]] too. A `Fixed` has a bounds parameter, such as `Range<0, 100>`, and the bounds are checked

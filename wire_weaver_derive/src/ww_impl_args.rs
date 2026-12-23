@@ -5,7 +5,7 @@ use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::{Error, ExprArray, Ident, Path, Result, Token};
-use wire_weaver_core::codegen::api_client::SharedSubLevel;
+use wire_weaver_core::codegen::api_client::{SharedSubLevel, SlotLen};
 use wire_weaver_core::codegen::omit::Omit;
 
 pub(crate) struct ApiArgs {
@@ -24,6 +24,10 @@ pub(crate) struct ApiArgs {
 pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) client: String,
+
+    /// `"auto"` or a number of bytes: emit the client's `SLOT_LEN` (CLT-117).
+    #[darling(default)]
+    pub(crate) slot_len: Option<SlotLenArg>,
 
     #[darling(default)]
     pub(crate) server: bool,
@@ -136,6 +140,24 @@ pub(crate) struct ImplExtArgs {
     /// `chorus = robot_bus_api::Robot` (CBUS-3): the bus API this server is a node of, parsed before darling.
     #[darling(skip)]
     pub(crate) chorus: Option<Path>,
+}
+
+/// `slot_len = "auto"` or `slot_len = 256`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SlotLenArg(pub(crate) SlotLen);
+
+impl FromMeta for SlotLenArg {
+    fn from_value(value: &syn::Lit) -> darling::Result<Self> {
+        let slot_len = match value {
+            syn::Lit::Str(s) if s.value() == "auto" => SlotLen::Auto,
+            syn::Lit::Int(bytes) => SlotLen::Bytes(bytes.base10_parse()?),
+            _ => {
+                let msg = "expected slot_len = \"auto\" or a number of bytes, slot_len = 256";
+                return Err(darling::Error::custom(msg).with_span(value));
+            }
+        };
+        Ok(Self(slot_len))
+    }
 }
 
 impl Parse for ApiArgs {

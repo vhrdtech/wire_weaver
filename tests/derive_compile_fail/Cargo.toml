@@ -7,14 +7,17 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91) and of #[derive(Settings)]'s wire line (EVO-99), with trybuild."
+description = "Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), of #[derive(Settings)]'s wire line (EVO-99) and of a computed slot (CLT-117), with trybuild."
 
 [dependencies]
 ww_api = { workspace = true, features = ["std"] }
 ww_settings.workspace = true
 
 [dev-dependencies]
+bounded_api = { workspace = true, features = ["std"] }
 trybuild.workspace = true
+wire_weaver.workspace = true
+ww_client_server = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

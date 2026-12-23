@@ -826,7 +826,7 @@ fn resolve<'a>(ty: &'a TypeOwned, bundle: &'a ApiBundleOwned) -> PyResult<&'a Ty
         .map_err(|e| PyValueError::new_err(format!("{e:#}")))
 }
 
-fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
+pub(crate) fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
     matches!(
         ty.get_in_line(bundle),
         Ok(TypeOwned::NumericAny(NumericAnyTypeOwned::Base(
@@ -835,7 +835,7 @@ fn is_u8(ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
     )
 }
 
-fn numeric_base(any: &NumericAnyTypeOwned) -> &NumericBaseType {
+pub(crate) fn numeric_base(any: &NumericAnyTypeOwned) -> &NumericBaseType {
     match any {
         NumericAnyTypeOwned::Base(base)
         | NumericAnyTypeOwned::SubType { base, .. }

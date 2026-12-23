@@ -3,6 +3,7 @@
 
 use crate::columns::decode_columns;
 use crate::convert::{prefix_err, to_py, to_value, type_name};
+use crate::ended::{self, Open, RecvError};
 use crate::locked::Locked;
 use crate::observe::Observer;
 use crate::positioned::PositionedStream;
@@ -18,7 +19,9 @@ use wire_weaver_client::ww_self::errors;
 use wire_weaver_client::ww_self::{
     ApiItemKindOwned, ApiItemOwned, ArgumentOwned, Delivery, PropertyAccess, TypeOwned, ValueOwned,
 };
-use wire_weaver_client::{DynResource, DynResourceKind, DynSink, DynStream};
+use wire_weaver_client::{
+    DynResource, DynResourceKind, DynSink, DynStream, DynStreamOpen, Error, StreamError,
+};
 
 /// Python object for a resource: trait node, array, method, property, stream or sink.
 pub(crate) fn wrap(
@@ -287,6 +290,13 @@ impl Node {
         self.res.path().to_string()
     }
 
+    /// The calls and types below this level as plain data (TOOL-47), for a program that writes code for the API, such
+    /// as `.pyi` stubs: a `dict` of `trait`, `doc`, `path`, `items` and `types`, only of what `json.dumps` takes.
+    /// Works on `load_api()`'s result without a device.
+    fn describe<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        crate::describe::describe(py, &self.res)
+    }
+
     /// This level's `+observe` properties: name -> type name, e.g. `{"speed": "u16"}`.
     fn observable_properties(&self) -> PyResult<BTreeMap<String, String>> {
         let bundle = self.res.bundle();
@@ -516,6 +526,35 @@ pub(crate) fn return_to_py(
     Ok(to_py(py, &value, ty, bundle)?.unbind())
 }
 
+/// How an error names `res`: `arm()`, a property `level`.
+fn call_name(res: &DynResource) -> String {
+    match res.kind() {
+        Ok(DynResourceKind::Property { .. }) => res.path().to_string(),
+        _ => format!("{}()", res.path()),
+    }
+}
+
+/// The result of an open as [return_to_py] takes it, and the stream unless it was refused.
+pub(crate) fn open_result<S>(
+    res: &DynResource,
+    opened: DynStreamOpen<S>,
+) -> (Option<ValueOwned>, Option<S>) {
+    let is_result = res
+        .stream_fn()
+        .and_then(|(_, ty)| ty)
+        .is_some_and(|ty| matches!(ty.get_in_line(res.bundle()), Ok(TypeOwned::Result { .. })));
+    match opened {
+        DynStreamOpen::Open { result, stream } => {
+            let result = match result {
+                Some(v) if is_result => Some(ValueOwned::Result(Ok(Box::new(v)))),
+                result => result,
+            };
+            (result, Some(*stream))
+        }
+        DynStreamOpen::Rejected(e) => (Some(ValueOwned::Result(Err(Box::new(e)))), None),
+    }
+}
+
 /// `RemoteError` for the `Err(e)` of a call, an error of the API's own: `e` in `value`, `common` None, and the
 /// variant's doc line as the message. A common error comes through the protocol instead (`client_err`, STD-16).
 fn remote_error(
@@ -530,7 +569,7 @@ fn remote_error(
         Some(text) => text,
         None => value.repr()?.to_string(),
     };
-    let err = RemoteError::new_err(format!("{}() returned an error: {text}", res.path()));
+    let err = RemoteError::new_err(format!("{} returned an error: {text}", call_name(res)));
     err.value(py).setattr("value", value)?;
     err.value(py).setattr("common", py.None())?;
     Ok(err)
@@ -655,6 +694,16 @@ impl Property {
             _ => unreachable!("Property wraps a property"),
         }
     }
+
+    /// `RemoteError` for an error of the API's own, as a method raises it.
+    fn raise(&self, py: Python<'_>, e: Error) -> PyErr {
+        match self.res.property_error(&e) {
+            Some((value, ty)) => {
+                remote_error(py, &self.res, &value, ty).unwrap_or_else(|failed| failed)
+            }
+            None => client_err(e),
+        }
+    }
 }
 
 #[pymethods]
@@ -667,7 +716,7 @@ impl Property {
         let t = self::timeout(timeout).or(conn.timeout);
         let value = py
             .detach(|| res.read_blocking(conn.client.cmd(), t))
-            .map_err(client_err)?;
+            .map_err(|e| self.raise(py, e))?;
         Ok(to_py(py, &value, &self.ty(), self.res.bundle())?.unbind())
     }
 
@@ -684,7 +733,7 @@ impl Property {
         let res = &self.res;
         let t = self::timeout(timeout).or(conn.timeout);
         py.detach(|| res.write_blocking(conn.client.cmd(), &value, t))
-            .map_err(client_err)
+            .map_err(|e| self.raise(py, e))
     }
 
     /// Serialize a value as it is sent to a device.
@@ -743,16 +792,34 @@ impl Property {
 pub struct Stream {
     res: DynResource,
     conn: Option<Arc<Conn>>,
-    stream: Mutex<Option<DynStream>>,
+    stream: Mutex<Option<Open<DynStream>>>,
 }
 
 impl Stream {
-    fn with_stream<T>(&self, f: impl FnOnce(&mut DynStream) -> PyResult<T>) -> PyResult<T> {
-        let mut guard = self.stream.locked();
-        let stream = guard.as_mut().ok_or_else(|| {
+    /// One look at the open stream: what `f` gives, an end kept, so that the next look doesn't wait for more.
+    fn look<T>(
+        &self,
+        py: Python<'_>,
+        f: impl FnOnce(&mut DynStream) -> Result<Option<T>, StreamError>,
+    ) -> Result<Option<T>, RecvError> {
+        let mut guard = self.stream.locked(py);
+        let open = guard.as_mut().ok_or_else(|| {
             WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
         })?;
-        f(stream)
+        if let Some(ended) = open.ended {
+            return Err(RecvError::Ended(ended));
+        }
+        f(&mut open.stream).map_err(|e| {
+            let e = RecvError::from(e);
+            if let RecvError::Ended(ended) = e {
+                open.ended = Some(ended);
+            }
+            e
+        })
+    }
+
+    fn raise(&self, e: RecvError) -> PyErr {
+        e.raise(self.res.path())
     }
 
     fn item_to_py(&self, py: Python<'_>, value: ValueOwned) -> PyResult<Py<PyAny>> {
@@ -763,97 +830,99 @@ impl Stream {
         Ok(to_py(py, &value, &ty, self.res.bundle())?.unbind())
     }
 
-    /// Wait for one item, checking for Ctrl+C every 100ms, None on timeout.
-    fn recv_inner(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Option<ValueOwned>> {
+    /// Wait for one item, None on timeout.
+    fn recv_inner(
+        &self,
+        py: Python<'_>,
+        timeout: Option<f64>,
+    ) -> Result<Option<ValueOwned>, RecvError> {
         let conn = conn(&self.res, &self.conn)?;
-        let deadline = self::timeout(timeout).map(|t| std::time::Instant::now() + t);
-        loop {
-            let slice = match deadline {
-                Some(d) => {
-                    let left = d.saturating_duration_since(std::time::Instant::now());
-                    if left.is_zero() {
-                        return Ok(None);
-                    }
-                    left.min(Duration::from_millis(100))
-                }
-                None => Duration::from_millis(100),
-            };
-            let got = self.with_stream(|stream| {
-                Ok(py.detach(|| {
+        ended::wait(py, self::timeout(timeout), |slice| {
+            self.look(py, |stream| {
+                py.detach(|| {
                     conn.runtime
                         .block_on(async { tokio::time::timeout(slice, stream.recv()).await })
-                }))
-            })?;
-            match got {
-                Ok(item) => return item.map(Some).map_err(stream_err),
-                Err(_elapsed) => py.check_signals()?,
-            }
-        }
+                })
+                .ok()
+                .transpose()
+            })
+        })
     }
 
-    /// Wait for the rest of the next batch, or the next one whole (API-41), checking for Ctrl+C every 100ms,
-    /// None on timeout.
+    /// Wait for the rest of the next batch, or the next one whole (API-41), None on timeout.
     fn recv_batch_inner(
         &self,
         py: Python<'_>,
         timeout: Option<f64>,
-    ) -> PyResult<Option<Vec<wire_weaver_client::BatchItem<ValueOwned>>>> {
+    ) -> Result<Option<Vec<wire_weaver_client::BatchItem<ValueOwned>>>, RecvError> {
         let conn = conn(&self.res, &self.conn)?;
-        let deadline = self::timeout(timeout).map(|t| std::time::Instant::now() + t);
-        loop {
-            let slice = match deadline {
-                Some(d) => {
-                    let left = d.saturating_duration_since(std::time::Instant::now());
-                    if left.is_zero() {
-                        return Ok(None);
-                    }
-                    left.min(Duration::from_millis(100))
-                }
-                None => Duration::from_millis(100),
-            };
-            let got = self.with_stream(|stream| {
-                Ok(py.detach(|| {
+        ended::wait(py, self::timeout(timeout), |slice| {
+            self.look(py, |stream| {
+                py.detach(|| {
                     conn.runtime
                         .block_on(async { tokio::time::timeout(slice, stream.recv_batch()).await })
-                }))
-            })?;
-            match got {
-                Ok(batch) => return batch.map(Some).map_err(stream_err),
-                Err(_elapsed) => py.check_signals()?,
-            }
-        }
+                })
+                .ok()
+                .transpose()
+            })
+        })
     }
 }
 
 #[pymethods]
 impl Stream {
-    /// Subscribe and ask a device to start the stream.
-    fn open(&self, py: Python<'_>) -> PyResult<()> {
+    /// Subscribe and ask a device to start the stream, again when it ended, by calling its stream function with
+    /// `args` (positional or by keyword). Returns the function's result (its `Ok` value, None without one), raises
+    /// `RemoteError` for an `Err`. Does nothing on an open stream, unless it takes arguments.
+    #[pyo3(signature = (*args, **kwargs))]
+    fn open(
+        &self,
+        py: Python<'_>,
+        args: &Bound<'_, PyTuple>,
+        kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<Py<PyAny>> {
         let conn = conn(&self.res, &self.conn)?;
-        let mut guard = self.stream.locked();
-        if guard.is_none() {
-            let res = &self.res;
-            *guard = Some(
-                py.detach(|| res.stream_blocking(conn.client.cmd()))
-                    .map_err(client_err)?,
-            );
+        let (defs, return_ty) = self.res.stream_fn().unwrap_or_default();
+        let values = py_args(&self.res, defs, args, kwargs)?;
+        let mut guard = self.stream.locked(py);
+        if guard.as_ref().is_some_and(|open| open.ended.is_none()) {
+            if defs.is_empty() && return_ty.is_none() {
+                return Ok(py.None());
+            }
+            return Err(WireWeaverError::new_err(format!(
+                "'{}' is open already",
+                self.res.path()
+            )));
         }
-        Ok(())
+        // the ended one unsubscribes before the new one subscribes
+        *guard = None;
+        let res = &self.res;
+        let opened = py
+            .detach(|| res.stream_with_blocking(conn.client.cmd(), &values))
+            .map_err(client_err)?;
+        let (value, stream) = open_result(res, opened);
+        *guard = stream.map(Open::new);
+        drop(guard);
+        return_to_py(py, res, value, return_ty)
     }
 
-    /// Ask a device to stop the stream and unsubscribe.
+    /// Ask a device to stop the stream and unsubscribe; nothing is asked of one that ended.
     fn close(&self, py: Python<'_>) -> PyResult<()> {
-        let stream = self.stream.locked().take();
-        if let Some(stream) = stream {
-            py.detach(|| stream.close_blocking()).map_err(stream_err)?;
+        let open = self.stream.locked(py).take();
+        match open {
+            Some(Open {
+                stream,
+                ended: None,
+            }) => ended::closed(py.detach(|| stream.close_blocking())),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
-    /// Wait for the next item, `timeout` in seconds (None waits forever), raises TimeoutError.
+    /// Wait for the next item, `timeout` in seconds (None waits forever), raises TimeoutError, and `Disconnected`
+    /// once the connection is gone. A `for` loop over the stream ends there.
     #[pyo3(signature = (timeout=None))]
     fn recv(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Py<PyAny>> {
-        match self.recv_inner(py, timeout)? {
+        match self.recv_inner(py, timeout).map_err(|e| self.raise(e))? {
             Some(value) => self.item_to_py(py, value),
             None => Err(pyo3::exceptions::PyTimeoutError::new_err(format!(
                 "no item from '{}'",
@@ -864,7 +933,9 @@ impl Stream {
 
     /// Next item if one is already received, None otherwise.
     fn try_recv(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        let item = self.with_stream(|s| s.try_recv().map_err(stream_err))?;
+        let item = self
+            .look(py, |stream| stream.try_recv())
+            .map_err(|e| self.raise(e))?;
         item.map(|v| self.item_to_py(py, v)).transpose()
     }
 
@@ -878,12 +949,15 @@ impl Stream {
         py: Python<'py>,
         timeout: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let items = self.recv_batch_inner(py, timeout)?.ok_or_else(|| {
-            pyo3::exceptions::PyTimeoutError::new_err(format!(
-                "no batch from '{}'",
-                self.res.path()
-            ))
-        })?;
+        let items = self
+            .recv_batch_inner(py, timeout)
+            .map_err(|e| self.raise(e))?
+            .ok_or_else(|| {
+                pyo3::exceptions::PyTimeoutError::new_err(format!(
+                    "no batch from '{}'",
+                    self.res.path()
+                ))
+            })?;
         let ty = match self.res.kind() {
             Ok(DynResourceKind::Stream { ty, .. }) => ty.clone(),
             _ => unreachable!(),
@@ -895,16 +969,15 @@ impl Stream {
         slf
     }
 
-    fn __next__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    fn __next__(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         match self.recv_inner(py, None) {
-            Ok(Some(value)) => self.item_to_py(py, value),
-            Ok(None) => unreachable!("no timeout"),
-            Err(e) => Err(e),
+            Ok(value) => value.map(|v| self.item_to_py(py, v)).transpose(),
+            Err(e) => e.stop(),
         }
     }
 
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
-        slf.get().open(py)?;
+        slf.get().open(py, &PyTuple::empty(py), None)?;
         Ok(slf)
     }
 
@@ -1002,7 +1075,7 @@ impl Sink {
     /// device continues where it is in a session it has.
     #[pyo3(signature = (session = None))]
     fn open(&self, py: Python<'_>, session: Option<u32>) -> PyResult<()> {
-        let mut guard = self.sink.locked();
+        let mut guard = self.sink.locked(py);
         let sink = self.prepared(py, &mut guard)?;
         match session {
             Some(session) => {
@@ -1019,8 +1092,8 @@ impl Sink {
     /// Save it with what the program sent, `resume(cursor)` continues from it after a restart. None outside a
     /// session and for other sinks.
     #[getter]
-    fn cursor(&self) -> Option<(u32, u64)> {
-        let guard = self.sink.locked();
+    fn cursor(&self, py: Python<'_>) -> Option<(u32, u64)> {
+        let guard = self.sink.locked(py);
         guard
             .as_ref()
             .and_then(|sink| sink.cursor())
@@ -1031,7 +1104,7 @@ impl Sink {
     /// program, instead of `open()`. Returns the position where the device is, at or after `pos`: continue the
     /// program's own data from there. Raises `SessionLost` when the device no longer has the session (it rebooted).
     fn resume(&self, py: Python<'_>, cursor: (u32, u64)) -> PyResult<u64> {
-        let mut guard = self.sink.locked();
+        let mut guard = self.sink.locked(py);
         let sink = self.prepared(py, &mut guard)?;
         let cursor = wire_weaver_client::StreamCursor {
             session: shrink_wrap::UVlq32(cursor.0),
@@ -1041,8 +1114,10 @@ impl Sink {
             .map_err(stream_err)
     }
 
+    /// Close the sink. On a credit sink it waits until the device accepted everything first, and raises `Disconnected`
+    /// when the connection went before that.
     fn close(&self, py: Python<'_>) -> PyResult<()> {
-        let sink = self.sink.locked().take();
+        let sink = self.sink.locked(py).take();
         if let Some(mut sink) = sink {
             py.detach(|| sink.close_blocking()).map_err(stream_err)?;
         }
@@ -1054,7 +1129,7 @@ impl Sink {
     #[pyo3(signature = (value, units = None))]
     fn send(&self, py: Python<'_>, value: &Bound<'_, PyAny>, units: Option<u64>) -> PyResult<()> {
         let value = to_value(value, &self.ty(), self.res.bundle())?;
-        let mut guard = self.sink.locked();
+        let mut guard = self.sink.locked(py);
         let sink = guard.as_mut().ok_or_else(|| {
             WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
         })?;
@@ -1068,7 +1143,7 @@ impl Sink {
     /// Credit sinks (`#[credit]`): wait until the device accepted everything sent so far, resending what was lost.
     /// Does nothing for other sinks. `close()` flushes too.
     fn flush(&self, py: Python<'_>) -> PyResult<()> {
-        let mut guard = self.sink.locked();
+        let mut guard = self.sink.locked(py);
         let sink = guard.as_mut().ok_or_else(|| {
             WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
         })?;
@@ -1087,15 +1162,20 @@ impl Sink {
     /// Credit sinks: `(accepted, sent)` units in this session (one per value, the bytes of a byte sink's payloads),
     /// None for other sinks or before `open()`.
     #[getter]
-    fn progress(&self) -> Option<(u64, u64)> {
-        let guard = self.sink.locked();
+    fn progress(&self, py: Python<'_>) -> Option<(u64, u64)> {
+        let guard = self.sink.locked(py);
         guard.as_ref().and_then(|sink| sink.credit_progress())
     }
 
     /// Credit sinks: send `Query` after `query_interval` s without credit, fail after `stall_timeout` s
     /// without progress (None waits forever). Call it after `open()`.
     #[pyo3(signature = (query_interval = 1.0, stall_timeout = Some(30.0)))]
-    fn set_credit_config(&self, query_interval: f64, stall_timeout: Option<f64>) -> PyResult<()> {
+    fn set_credit_config(
+        &self,
+        py: Python<'_>,
+        query_interval: f64,
+        stall_timeout: Option<f64>,
+    ) -> PyResult<()> {
         let config = wire_weaver_client::CreditConfig {
             query_interval: Duration::try_from_secs_f64(query_interval)
                 .map_err(|e| PyValueError::new_err(format!("query_interval: {e}")))?,
@@ -1104,7 +1184,7 @@ impl Sink {
                 .transpose()
                 .map_err(|e| PyValueError::new_err(format!("stall_timeout: {e}")))?,
         };
-        let mut guard = self.sink.locked();
+        let mut guard = self.sink.locked(py);
         let sink = guard.as_mut().ok_or_else(|| {
             WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
         })?;
@@ -1117,10 +1197,14 @@ impl Sink {
         Ok(slf)
     }
 
-    #[pyo3(signature = (*_args))]
-    fn __exit__(&self, py: Python<'_>, _args: &Bound<'_, PyTuple>) -> PyResult<bool> {
-        self.close(py)?;
-        Ok(false)
+    #[pyo3(signature = (*args))]
+    fn __exit__(&self, py: Python<'_>, args: &Bound<'_, PyTuple>) -> PyResult<bool> {
+        let raised = args.get_item(0).is_ok_and(|ty| !ty.is_none());
+        match self.close(py) {
+            // the body's exception says why
+            Err(e) if raised && e.is_instance_of::<crate::Disconnected>(py) => Ok(false),
+            result => result.map(|()| false),
+        }
     }
 
     /// Serialize an item as it is sent to a device.

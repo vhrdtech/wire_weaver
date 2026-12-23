@@ -2,19 +2,19 @@
 //! `docs/api/stream_reliability.md`.
 
 use crate::convert::to_py;
+use crate::ended::{self, Ended, Open, RecvError};
 use crate::locked::Locked;
-use crate::tree::{conn, docs, py_args, repr_with_docs, return_to_py, timeout};
-use crate::{Conn, WireWeaverError, client_err, stream_err};
+use crate::tree::{conn, docs, open_result, py_args, repr_with_docs, return_to_py, timeout};
+use crate::{Conn, WireWeaverError, client_err};
 use pyo3::exceptions::{PyTimeoutError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 use shrink_wrap::{UVlq32, UVlq64};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use wire_weaver_client::ww_self::{TypeOwned, ValueOwned};
 use wire_weaver_client::{
-    AckMode, Cause, DynPositionedStream, DynResource, DynResourceKind, DynStreamOpen, Error, Run,
-    StreamCursor, StreamError, StreamEvent, seconds,
+    AckMode, Cause, DynPositionedStream, DynResource, DynResourceKind, Error, Run, StreamCursor,
+    StreamError, StreamEvent, seconds,
 };
 
 fn item_ty(res: &DynResource) -> TypeOwned {
@@ -32,19 +32,53 @@ fn item_ty(res: &DynResource) -> TypeOwned {
 pub struct PositionedStream {
     pub(crate) res: DynResource,
     pub(crate) conn: Option<Arc<Conn>>,
-    pub(crate) stream: Mutex<Option<DynPositionedStream>>,
+    pub(crate) stream: Mutex<Option<Open<DynPositionedStream>>>,
 }
 
 impl PositionedStream {
     fn with_stream<T>(
         &self,
+        py: Python<'_>,
         f: impl FnOnce(&mut DynPositionedStream) -> PyResult<T>,
     ) -> PyResult<T> {
-        let mut guard = self.stream.locked();
-        let stream = guard.as_mut().ok_or_else(|| {
-            WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
-        })?;
-        f(stream)
+        let mut guard = self.stream.locked(py);
+        let open = guard.as_mut().ok_or_else(|| self.not_open())?;
+        f(&mut open.stream)
+    }
+
+    fn not_open(&self) -> PyErr {
+        WireWeaverError::new_err(format!("'{}' is not open", self.res.path()))
+    }
+
+    fn raise(&self, e: RecvError) -> PyErr {
+        e.raise(self.res.path())
+    }
+
+    /// One look at the open stream: what `f` gives, or why it ended.
+    fn look<T>(
+        &self,
+        py: Python<'_>,
+        f: impl FnOnce(&mut DynPositionedStream) -> Result<Option<T>, StreamError>,
+    ) -> Result<Option<T>, RecvError> {
+        let mut guard = self.stream.locked(py);
+        let open = guard.as_mut().ok_or_else(|| self.not_open())?;
+        f(&mut open.stream).map_err(|e| match (RecvError::from(e), open.ended) {
+            (RecvError::Ended(_), Some(ended)) => RecvError::Ended(ended),
+            (e, _) => e,
+        })
+    }
+
+    /// Keeps why the stream ends, told by the last event before its end.
+    fn note_end(&self, py: Python<'_>, ev: &StreamEvent<ValueOwned>) {
+        let ended = match ev {
+            StreamEvent::Closed => Some(Ended::ByPeer),
+            StreamEvent::Disconnected => Some(Ended::Disconnected),
+            StreamEvent::Resumed { .. } => None,
+            _ => return,
+        };
+        if let Some(open) = self.stream.locked(py).as_mut() {
+            open.ended = ended;
+        }
     }
 
     fn value_to_py(&self, py: Python<'_>, value: &ValueOwned) -> PyResult<Py<PyAny>> {
@@ -55,40 +89,36 @@ impl PositionedStream {
         Ok(to_py(py, value, &ty, self.res.bundle())?.unbind())
     }
 
-    /// Wait for one event, checking for Ctrl+C every 100ms, None on timeout.
+    /// Wait for one event, None on timeout.
     fn next_event(
         &self,
         py: Python<'_>,
         timeout: Option<f64>,
-    ) -> PyResult<Option<StreamEvent<ValueOwned>>> {
+    ) -> Result<Option<StreamEvent<ValueOwned>>, RecvError> {
         conn(&self.res, &self.conn)?;
-        let deadline = self::timeout(timeout).map(|t| Instant::now() + t);
-        loop {
-            let slice = match deadline {
-                Some(d) => {
-                    let left = d.saturating_duration_since(Instant::now());
-                    if left.is_zero() {
-                        return Ok(None);
-                    }
-                    left.min(Duration::from_millis(100))
+        let ev = ended::wait(py, self::timeout(timeout), |slice| {
+            self.look(py, |s| {
+                match py.detach(|| s.recv_event_timeout_blocking(slice)) {
+                    Err(StreamError::Other(Error::Timeout)) => Ok(None),
+                    ev => ev.map(Some),
                 }
-                None => Duration::from_millis(100),
-            };
-            let got =
-                self.with_stream(|s| Ok(py.detach(|| s.recv_event_timeout_blocking(slice))))?;
-            match got {
-                Ok(ev) => return Ok(Some(ev)),
-                Err(StreamError::Other(Error::Timeout)) => py.check_signals()?,
-                Err(e) => return Err(stream_err(e)),
-            }
+            })
+        })?;
+        if let Some(ev) = &ev {
+            self.note_end(py, ev);
         }
+        Ok(ev)
     }
 
-    fn next_value(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Option<Py<PyAny>>> {
+    fn next_value(
+        &self,
+        py: Python<'_>,
+        timeout: Option<f64>,
+    ) -> Result<Option<Py<PyAny>>, RecvError> {
         loop {
             match self.next_event(py, timeout)? {
                 Some(StreamEvent::Item { value, .. }) => {
-                    return self.value_to_py(py, &value).map(Some);
+                    return Ok(Some(self.value_to_py(py, &value)?));
                 }
                 Some(_) => continue,
                 None => return Ok(None),
@@ -96,38 +126,24 @@ impl PositionedStream {
         }
     }
 
-    /// Wait for the next whole batch (API-41), checking for Ctrl+C every 100ms, None on timeout. No blocking
-    /// variant of `recv_batch` exists on `DynPositionedStream` yet, so this drives the async one through the
-    /// connection's runtime, the same way `Stream::recv_inner` (tree.rs) drives `DynStream::recv`.
+    /// Wait for the next whole batch (API-41), None on timeout. No blocking variant of `recv_batch` exists on
+    /// `DynPositionedStream` yet, so this drives the async one through the connection's runtime.
     fn next_batch(
         &self,
         py: Python<'_>,
         timeout: Option<f64>,
-    ) -> PyResult<Option<wire_weaver_client::Batch<ValueOwned>>> {
+    ) -> Result<Option<wire_weaver_client::Batch<ValueOwned>>, RecvError> {
         let conn = conn(&self.res, &self.conn)?;
-        let deadline = self::timeout(timeout).map(|t| Instant::now() + t);
-        loop {
-            let slice = match deadline {
-                Some(d) => {
-                    let left = d.saturating_duration_since(Instant::now());
-                    if left.is_zero() {
-                        return Ok(None);
-                    }
-                    left.min(Duration::from_millis(100))
-                }
-                None => Duration::from_millis(100),
-            };
-            let got = self.with_stream(|s| {
-                Ok(py.detach(|| {
+        ended::wait(py, self::timeout(timeout), |slice| {
+            self.look(py, |s| {
+                py.detach(|| {
                     conn.runtime
                         .block_on(async { tokio::time::timeout(slice, s.recv_batch()).await })
-                }))
-            })?;
-            match got {
-                Ok(batch) => return batch.map(Some).map_err(stream_err),
-                Err(_elapsed) => py.check_signals()?,
-            }
-        }
+                })
+                .ok()
+                .transpose()
+            })
+        })
     }
 
     fn event_to_py(&self, py: Python<'_>, ev: StreamEvent<ValueOwned>) -> PyResult<Py<PyAny>> {
@@ -225,7 +241,7 @@ impl PositionedStream {
             session: UVlq32(session),
             pos: UVlq64(pos),
         });
-        let mut guard = self.stream.locked();
+        let mut guard = self.stream.locked(py);
         if guard.is_some() {
             return Err(WireWeaverError::new_err(format!(
                 "'{}' is open already",
@@ -236,36 +252,27 @@ impl PositionedStream {
         let opened = py
             .detach(|| res.positioned_stream_blocking(conn.client.cmd(), &values, ack_mode, resume))
             .map_err(client_err)?;
-        let is_result = return_ty
-            .as_ref()
-            .is_some_and(|ty| matches!(ty.get_in_line(res.bundle()), Ok(TypeOwned::Result { .. })));
-        let value = match opened {
-            DynStreamOpen::Open { result, stream } => {
-                *guard = Some(*stream);
-                match (result, is_result) {
-                    (Some(v), true) => Some(ValueOwned::Result(Ok(Box::new(v)))),
-                    (result, _) => result,
-                }
-            }
-            DynStreamOpen::Rejected(e) => Some(ValueOwned::Result(Err(Box::new(e)))),
-        };
+        let (value, stream) = open_result(res, opened);
+        *guard = stream.map(Open::new);
         drop(guard);
         return_to_py(py, res, value, return_ty.as_ref())
     }
 
     /// Close the stream on the device.
     fn close(&self, py: Python<'_>) -> PyResult<()> {
-        let stream = self.stream.locked().take();
-        if let Some(stream) = stream {
-            py.detach(|| stream.close_blocking()).map_err(stream_err)?;
+        let open = self.stream.locked(py).take();
+        match open {
+            Some(open) => ended::closed(py.detach(|| open.stream.close_blocking())),
+            None => Ok(()),
         }
-        Ok(())
     }
 
-    /// Wait for the next value (gaps are skipped, see `stats`), `timeout` in seconds, raises TimeoutError.
+    /// Wait for the next value (gaps are skipped, see `stats`), `timeout` in seconds, raises TimeoutError, and
+    /// `Disconnected` once the connection is gone. A `for` loop over the stream ends there.
     #[pyo3(signature = (timeout=None))]
     fn recv(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Py<PyAny>> {
-        self.next_value(py, timeout)?
+        self.next_value(py, timeout)
+            .map_err(|e| self.raise(e))?
             .ok_or_else(|| PyTimeoutError::new_err(format!("no item from '{}'", self.res.path())))
     }
 
@@ -275,7 +282,7 @@ impl PositionedStream {
     /// `"disconnected"`, `"closed"`. Raises TimeoutError.
     #[pyo3(signature = (timeout=None))]
     fn recv_event(&self, py: Python<'_>, timeout: Option<f64>) -> PyResult<Py<PyAny>> {
-        match self.next_event(py, timeout)? {
+        match self.next_event(py, timeout).map_err(|e| self.raise(e))? {
             Some(ev) => self.event_to_py(py, ev),
             None => Err(PyTimeoutError::new_err(format!(
                 "no event from '{}'",
@@ -293,9 +300,12 @@ impl PositionedStream {
         py: Python<'py>,
         timeout: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let batch = self.next_batch(py, timeout)?.ok_or_else(|| {
-            PyTimeoutError::new_err(format!("no batch from '{}'", self.res.path()))
-        })?;
+        let batch = self
+            .next_batch(py, timeout)
+            .map_err(|e| self.raise(e))?
+            .ok_or_else(|| {
+                PyTimeoutError::new_err(format!("no batch from '{}'", self.res.path()))
+            })?;
         crate::columns::batch_dict(
             py,
             Some(batch.pos),
@@ -307,13 +317,13 @@ impl PositionedStream {
 
     /// Where to resume from after a restart, `(session, pos)`; save it with the data. None before opening.
     #[getter]
-    fn cursor(&self) -> PyResult<Option<(u32, u64)>> {
-        self.with_stream(|s| Ok(s.cursor().map(|c| (c.session.0, c.pos.0))))
+    fn cursor(&self, py: Python<'_>) -> PyResult<Option<(u32, u64)>> {
+        self.with_stream(py, |s| Ok(s.cursor().map(|c| (c.session.0, c.pos.0))))
     }
 
     /// Confirm every unit before `pos` (an item's `pos + units`), with `open(ack="explicit")`.
-    fn ack(&self, pos: u64) -> PyResult<()> {
-        self.with_stream(|s| {
+    fn ack(&self, py: Python<'_>, pos: u64) -> PyResult<()> {
+        self.with_stream(py, |s| {
             s.ack(pos);
             Ok(())
         })
@@ -322,7 +332,7 @@ impl PositionedStream {
     /// What happened to the data: received, lost by cause, duplicates, ... as a dict.
     #[getter]
     fn stats<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let st = self.with_stream(|s| Ok(s.stats()))?;
+        let st = self.with_stream(py, |s| Ok(s.stats()))?;
         let d = PyDict::new(py);
         d.set_item("received", st.received)?;
         d.set_item("lost_device", st.lost_device)?;
@@ -354,12 +364,12 @@ impl PositionedStream {
         slf
     }
 
-    fn __next__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        Ok(self.next_value(py, None)?.expect("no timeout"))
+    fn __next__(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
+        self.next_value(py, None).or_else(RecvError::stop)
     }
 
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
-        if slf.get().stream.locked().is_none() {
+        if slf.get().stream.locked(py).is_none() {
             let args = PyTuple::empty(py);
             slf.get().open(py, &args, None, "receive", None)?;
         }

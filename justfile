@@ -35,6 +35,9 @@ test-all:
     cargo nextest run -p wire_weaver_client --features uart -E 'test(/^uart::/)'
     # the conformance corpus through Python (TEST-23)
     just test-conformance-py
+    # the Python module by itself: quantities, a local socket, an API as data (TOOL-27)
+    just test-module-py
+    just test-native-py
     # the thermometer's Python scripts, the book's Python outputs
     just test-thermometer-py
     # the logic analyzer's Python scripts, the book's streams and observing outputs
@@ -156,6 +159,16 @@ test-lz4-c:
 # The conformance corpus through Python (TEST-23): wire_weaver_py of this checkout as the `wire_weaver` module
 [working-directory('tests/conformance_py')]
 test-conformance-py:
+    uv run --group dev pytest -q tests
+
+# The Python module by itself (TOOL-27, TOOL-46, TOOL-47): quantities, a server process on a local socket, an API as data
+[working-directory('tests/python_module')]
+test-module-py:
+    uv run --group dev pytest -q tests
+
+# An extension module of its own that holds wire_weaver_py's classes (TOOL-48)
+[working-directory('tests/python_native')]
+test-native-py:
     uv run --group dev pytest -q tests
 
 # The thermometer's Python scripts against its simulated device, their output checked against docs/generated/

@@ -187,6 +187,8 @@ pins_dep = { layer = "runtime", no_std = true }
 power_stage_api = { layer = "runtime", no_std = true }
 properties = { layer = "runtime" }
 properties_api = { layer = "runtime" }
+python_module = { layer = "runtime" }
+python_native = { layer = "runtime" }
 quantities = { layer = "runtime" }
 quantities_api = { layer = "runtime", no_std = true }
 reconnect_revision = { layer = "runtime" }

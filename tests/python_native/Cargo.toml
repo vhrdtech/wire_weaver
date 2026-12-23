@@ -1,0 +1,27 @@
+[package]
+name = "python_native"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "An extension module of its own over a generated client, holding the classes of wire_weaver_py (TOOL-48), built by maturin."
+
+[lib]
+crate-type = ["cdylib"]
+# a Python extension module: its tests are the pytest files beside it, `just test-native-py`
+test = false
+doctest = false
+
+[dependencies]
+local_socket.workspace = true
+local_socket_api.workspace = true
+pyo3.workspace = true
+wire_weaver_py.workspace = true
+ww_quantity.workspace = true
+ww_si = { workspace = true, features = ["electrical", "std"] }
+
+[lints]
+workspace = true

@@ -309,6 +309,7 @@ keep_trying_api = { version = "0.1.0", path = "./tests/keep_trying_api" }
 keyed = { version = "0.1.0", path = "./tests/keyed" }
 keyed_api = { version = "0.1.0", path = "./tests/keyed_api" }
 large_messages_api = { version = "0.1.0", path = "./tests/large_messages_api" }
+local_socket = { version = "0.1.0", path = "./tests/local_socket" }
 local_socket_api = { version = "0.1.0", path = "./tests/local_socket_api" }
 media_box_api = { version = "0.1.0", path = "./examples/media_box_api" }
 media_hub_api = { version = "0.1.0", path = "./examples/media_hub_api" }

@@ -2,11 +2,17 @@
 
 ### Fixes
 
+- A property read or write refused with the API's own error raises `RemoteError` with its `value` (TOOL-27).
 - A Python int or float for a quantity is written in the narrowest number type, `u8` first (INT-30).
 
 ### Features
 
 - `ww.Quantity` adds, subtracts, multiplies, divides, compares and hashes by the rules of `exact_units` (TOOL-46).
+- `connect(local_socket=PATH)` reaches a program on this PC over a Unix socket or a named pipe (TOOL-27).
+- `Disconnected`, a `WireWeaverError`, is raised once the connection is gone; loops over streams and observers end (TOOL-27).
+- `Stream.open()` takes the arguments of a plain stream function and returns its result (CLT-23).
+- `Device.describe()` and `Node.describe()` give an API's items and types as plain data (TOOL-47).
+- `register`, `device`, `runtime`, `Quantity` and the error functions are public for another extension module (TOOL-48).
 - An `EnumSet<E>` is a `set` of variant names; an unknown name is a `ValueError` (INT-27).
 - A `char` is a `str` of one character; another length is a `ValueError` (INT-26).
 - A typed common-error detail and `RawUnsized` values are `bytes` (SRV-98); `RemoteError.common` has a typed detail as its enum value when the device declares its type (CLT-93).

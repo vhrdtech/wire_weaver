@@ -15,18 +15,25 @@ use ww_quantity::{ArithError, DynQuantity, DynUnit, float_number, parse_quantity
 /// value in the unit itself (3.3), `to_si()` in coherent SI. Read from a `ww_si::Quantity`, an `AnyQuantity` or an
 /// `exact_units::Fixed` (CLT-54), whose scale, storage and bounds are fixed by its type: `1730000000000000 µs` exactly
 /// from a `u64`, `4 KiB`. A `Point` (CLT-65) reads the same way, shown in its own origin instead of its `Fixed`'s raw
-/// unit: `str()` is `25.5 °C`, `number` 25.5, `to_si()` 298.65 (K); [Self::origin] names the origin (`"Celsius"`).
+/// unit: `str()` is `25.5 °C`, `number` 25.5, `to_si()` 298.65 (K); `origin` names the origin (`"Celsius"`).
 ///
-/// It calculates and compares with its unit (TOOL-45), by the rules `exact_units` has for typed values: `V + mV`,
+/// It calculates and compares with its unit (TOOL-46), by the rules `exact_units` has for typed values: `V + mV`,
 /// `V * A` is W, `V / A` is Ω, a plain number multiplies and divides, `V + A` is a `ValueError`. Equal values are
 /// equal and hash the same however they are written (3300 mV and 3.3 V).
 #[pyclass(module = "wire_weaver", name = "Quantity", frozen)]
-pub(crate) struct Quantity {
+pub struct Quantity {
     pub(crate) q: DynQuantity,
     /// The code a `Coded` value was read as (LVL-6), `None` for any other quantity.
     pub(crate) code: Option<i128>,
     /// The light a `Coded` value's code means through its codec's transfer curve (STD-112), `None` without one.
     pub(crate) light: Option<Light>,
+}
+
+impl Quantity {
+    /// The quantity in Rust.
+    pub fn quantity(&self) -> &DynQuantity {
+        &self.q
+    }
 }
 
 #[pymethods]

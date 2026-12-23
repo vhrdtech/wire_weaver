@@ -11,7 +11,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Python reaches a program on a local socket, and a gone connection raises `Disconnected` (TOOL-27). See `wire_weaver_py`.
 - **Breaking:** quantities calculate with their units in Python; `float()` takes only plain ones (TOOL-46). See `wire_weaver_py`.
+- An API can be read as plain data in Python with `describe()` (TOOL-47). See `wire_weaver_py`.
+- Another Python extension module can hold the classes of `wire_weaver_py` over its own client (TOOL-48). See `wire_weaver_py`.
 - A device can be reached over a serial line (TR-7). See `ww_framer`, `ww_device` and `wire_weaver_client`.
 - **Breaking:** a link message tells who sent it, link generation 2; update hosts and devices together (EVO-113). See `ww_link`.
 - **Breaking:** the `client = "raw"` mode, which never worked, is removed (CLT-14). See `wire_weaver_derive`.

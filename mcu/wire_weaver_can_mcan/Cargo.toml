@@ -17,7 +17,7 @@ defmt = ["dep:defmt", "canzone/defmt", "ww_device/defmt"]
 
 [dependencies]
 # by git without a rev, Cargo.lock pins the commit
-canzone = { version = "0.4.0", git = "https://github.com/romixlab/canzone", default-features = false }
+canzone = { version = "0.5.0", git = "https://github.com/romixlab/canzone", default-features = false }
 defmt = { version = "1.0", optional = true }
 embassy-sync = "0.8"
 embassy-time = "0.5"

@@ -696,6 +696,12 @@ level = "allow"
 reason = "core here means the centre piece of WireWeaver (transform and codegen), not a types-only crate: it parses crates and reads manifests"
 
 [[exceptions]]
+lint = "core-crate-deps"
+crates = ["ww_client_core"]
+level = "allow"
+reason = "core here means the client's logic without IO, over ww_link and ww_client_server, not a types-only crate"
+
+[[exceptions]]
 lint = "core-crate-types"
 crates = ["wire_weaver_core"]
 level = "allow"

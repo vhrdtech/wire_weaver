@@ -1,5 +1,6 @@
 //! The receiving half of a link.
 
+use ww_client_server::ww_si::{Micros, Millis};
 use ww_link::hello::Mismatch;
 use ww_link::{
     CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Kind, Message, Role, WireVersion,
@@ -9,7 +10,7 @@ use crate::time::{Span, Time};
 use crate::{GENERATIONS, host_hello};
 
 /// A device that sent nothing for this long is gone.
-const PEER_TIMEOUT_MILLIS: u32 = ww_link::PEER_TIMEOUT_MS as u32;
+const PEER_TIMEOUT: Millis<u32> = Millis::new(ww_link::PEER_TIMEOUT_MS as u32);
 /// Messages that fail to decode, probably of an earlier session, before the link is given up.
 const MALFORMED_MAX: u8 = 10;
 
@@ -196,14 +197,14 @@ impl<T: Time> LinkRx<T> {
     /// How long ago the device was last heard, zero without a link.
     pub fn last_rx_ago(&self, now: T) -> T::Span {
         self.last_rx_at
-            .map_or(T::Span::from_micros(0), |at| now.since(at))
+            .map_or(T::Span::from_micros(Micros::new(0)), |at| now.since(at))
     }
 
     /// When the device counts as gone, if nothing arrives until then.
     pub fn poll_timeout(&self) -> Option<T> {
         self.last_rx_at
             .filter(|_| self.is_up())
-            .map(|at| at.after(T::Span::from_millis(PEER_TIMEOUT_MILLIS)))
+            .map(|at| at.after(T::Span::from_millis(PEER_TIMEOUT)))
     }
 
     /// Whether the device was silent for the whole peer timeout: the link is lost.

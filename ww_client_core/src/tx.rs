@@ -1,17 +1,17 @@
 //! The sending half of a link.
 
-use ww_client_server::ww_si::Micros;
+use ww_client_server::ww_si::{Micros, Millis};
 use ww_link::{DisconnectReason, Hello};
 
 use crate::host_hello;
 use crate::time::{Span, Time};
 
 /// A host that sent nothing else for this long sends a ping.
-const PING_INTERVAL_MILLIS: u32 = ww_link::PING_INTERVAL_MS as u32;
+const PING_INTERVAL: Millis<u32> = Millis::new(ww_link::PING_INTERVAL_MS as u32);
 /// A device that hasn't answered the hello after this long is late, reported once.
-const LATE_MILLIS: u32 = 1000;
+const LATE: Millis<u32> = Millis::new(1000);
 /// Held messages wait this long at least for [LinkTx::flush], when the device's window is shorter.
-const HOLD_MILLIS: u32 = 1;
+const HOLD: Millis<u32> = Millis::new(1);
 
 /// When the hello is sent again during link setup, derived from the timeout, so that there is one setting to adjust.
 ///
@@ -30,7 +30,10 @@ impl<S: Span> LinkSetupPacing<S> {
 
     /// The wait before the first retry.
     pub fn first_interval(&self) -> S {
-        (self.timeout / 20).clamp(S::from_millis(10), S::from_millis(500))
+        (self.timeout / 20).clamp(
+            S::from_millis(Millis::new(10)),
+            S::from_millis(Millis::new(500)),
+        )
     }
 
     /// The wait after one of `previous`.
@@ -68,7 +71,7 @@ pub enum Transmit {
 pub enum Timed<S> {
     /// Nothing was due.
     Nothing,
-    /// The hello goes out again; `late` is how long the device took so far, set once it is worth a warning.
+    /// The hello goes out again; `late` is how long the device took so far, set once when that deserves a warning.
     HelloAgain {
         /// The time since the first hello.
         late: Option<S>,
@@ -340,7 +343,7 @@ impl<T: Time> LinkTx<T> {
     pub fn ping_in(&self) -> T::Span {
         match self.state {
             State::Paused { ping_in } => ping_in,
-            _ => T::Span::from_millis(PING_INTERVAL_MILLIS),
+            _ => T::Span::from_millis(PING_INTERVAL),
         }
     }
 
@@ -400,7 +403,7 @@ impl<T: Time> LinkTx<T> {
                 }
                 let late = started
                     .map(|started| now.since(started))
-                    .filter(|waited| *waited >= T::Span::from_millis(LATE_MILLIS));
+                    .filter(|waited| *waited >= T::Span::from_millis(LATE));
                 if late.is_some() {
                     *started = None;
                 }
@@ -437,7 +440,7 @@ impl<T: Time> LinkTx<T> {
     }
 
     fn next_ping(now: T) -> T {
-        now.after(T::Span::from_millis(PING_INTERVAL_MILLIS))
+        now.after(T::Span::from_millis(PING_INTERVAL))
     }
 
     /// When what was written goes out at the latest.
@@ -450,9 +453,9 @@ impl<T: Time> LinkTx<T> {
         else {
             return None;
         };
-        let window = T::Span::from_micros(self.accumulation.get().into());
+        let window = T::Span::from_micros(Micros::new(self.accumulation.get().into()));
         Some(since.after(if held {
-            window.max(T::Span::from_millis(HOLD_MILLIS))
+            window.max(T::Span::from_millis(HOLD))
         } else {
             window
         }))

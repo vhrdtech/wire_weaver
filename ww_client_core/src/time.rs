@@ -2,18 +2,19 @@
 
 use core::ops::{Div, Mul};
 use core::time::Duration;
+use ww_client_server::ww_si::{Micros, Millis};
 
 /// Deadlines this close to now are due, so that a caller doesn't spin on tiny sleeps.
-const TOLERANCE_MICROS: u32 = 10;
+const TOLERANCE: Micros<u32> = Micros::new(10);
 
 /// A length of time, as [Time] measures it.
 pub trait Span:
     Copy + Ord + core::fmt::Debug + Mul<u32, Output = Self> + Div<u32, Output = Self>
 {
     /// This many milliseconds.
-    fn from_millis(ms: u32) -> Self;
+    fn from_millis(time: Millis<u32>) -> Self;
     /// This many microseconds.
-    fn from_micros(us: u32) -> Self;
+    fn from_micros(time: Micros<u32>) -> Self;
 }
 
 /// A point on the caller's monotonic clock.
@@ -35,28 +36,28 @@ pub trait Time: Copy + Ord + core::fmt::Debug {
 
     /// Whether this deadline has come at `now`.
     fn is_due(self, now: Self) -> bool {
-        self <= now.after(Self::Span::from_micros(TOLERANCE_MICROS))
+        self <= now.after(Self::Span::from_micros(TOLERANCE))
     }
 }
 
 impl Span for Duration {
-    fn from_millis(ms: u32) -> Self {
-        Self::from_millis(ms.into())
+    fn from_millis(time: Millis<u32>) -> Self {
+        Self::from_millis(time.get().into())
     }
 
-    fn from_micros(us: u32) -> Self {
-        Self::from_micros(us.into())
+    fn from_micros(time: Micros<u32>) -> Self {
+        Self::from_micros(time.get().into())
     }
 }
 
 /// Microseconds, up to 71 minutes.
 impl Span for u32 {
-    fn from_millis(ms: u32) -> Self {
-        ms.saturating_mul(1000)
+    fn from_millis(time: Millis<u32>) -> Self {
+        time.get().saturating_mul(1000)
     }
 
-    fn from_micros(us: u32) -> Self {
-        us
+    fn from_micros(time: Micros<u32>) -> Self {
+        time.get()
     }
 }
 

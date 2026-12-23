@@ -190,9 +190,9 @@ conformance-update:
     CONFORMANCE=update cargo nextest run -p conformance corpus
     CONFORMANCE=update cargo nextest run -p conformance report
 
-# Fill in the golden bytes of new dispatch_golden cases ("request"/"reply"/an event "?") from the sync server (TEST-31)
+# Fill in the golden bytes of new dispatch_golden cases ("request"/"reply"/an event "?") from the sync server, and of new client requests (TEST-31)
 dispatch-golden-update:
-    DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden corpus
+    DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden corpus client_requests
 
 # Observe cells under miri: the ring's writer and reader on two threads over many interleavings (about a minute);
 # shrink_wrap's SeriesCells round trips run under miri in its own repository (`just miri` there)

@@ -41,6 +41,8 @@ pub trait Table {
 
 /// Runs the script on `table` and ends QEMU.
 pub fn run(table: &mut impl Table) -> ! {
+    #[cfg(feature = "table-server")]
+    crate::table_server::run();
     steps::mark_start();
     let is_ok = script(table);
     steps::mark_end();

@@ -4,9 +4,7 @@ use crate::pair::MS;
 use std::collections::HashSet;
 #[cfg(feature = "std")]
 use ww_client_core::Maps;
-use ww_client_core::{
-    Answer, Arrays, Expired, LATE_ANSWER, Queued, Requests, SeqNumbers, Storage,
-};
+use ww_client_core::{Answer, Arrays, Expired, LATE_ANSWER, Queued, Requests, SeqNumbers, Storage};
 
 const TIMEOUT: u32 = 500 * MS;
 const LATE: u32 = LATE_ANSWER.get() * MS;
@@ -17,6 +15,7 @@ const REMEMBERED: u32 = 8;
 struct Bench<S: Storage<u64, char>> {
     now: u64,
     numbers: SeqNumbers,
+    max: u32,
     table: Requests<u64, char, S>,
 }
 
@@ -24,7 +23,8 @@ impl<S: Storage<u64, char, Waiting: Default, Late: Default>> Bench<S> {
     fn new(max: u32) -> Self {
         Self {
             now: 5_000_000,
-            numbers: SeqNumbers::new(max),
+            numbers: SeqNumbers::new(),
+            max,
             table: Requests::default(),
         }
     }
@@ -34,7 +34,7 @@ impl<S: Storage<u64, char, Waiting: Default, Late: Default>> Bench<S> {
     }
 
     fn send(&mut self, timeout: u32, waiter: char) -> u32 {
-        let seq = self.table.next_seq(self.now, &mut self.numbers);
+        let seq = self.table.next_seq(self.now, &mut self.numbers, self.max);
         let seq = seq.expect("a number is free");
         assert_eq!(
             self.table.insert(self.now, seq, timeout, waiter),
@@ -96,7 +96,7 @@ fn a_number_is_held_back_ten_seconds<S: Storage<u64, char, Waiting: Default, Lat
     b.poll();
     assert_eq!(b.table.poll_timeout(), Some(sent + u64::from(LATE)));
     assert_eq!(b.send(20_000 * MS, 'b'), 2);
-    assert_eq!(b.table.next_seq(b.now, &mut b.numbers), None);
+    assert_eq!(b.table.next_seq(b.now, &mut b.numbers, b.max), None);
     b.wait(LATE - TIMEOUT);
     assert_eq!(b.poll(), (vec![], vec![1]));
     assert_eq!(b.send(TIMEOUT, 'c'), 1);
@@ -259,6 +259,9 @@ fn a_full_table_of_firmware_gives_the_waiter_back() {
     b.send(TIMEOUT, 'a');
     b.send(TIMEOUT, 'b');
     assert_eq!(b.table.insert(b.now, 3, TIMEOUT, 'c'), Err('c'));
+    // zero is no number of a request
+    assert_eq!(b.table.insert(b.now, 0, TIMEOUT, 'z'), Err('z'));
+    assert_eq!(b.table.answer(0), Answer::Unknown);
     // the same number again replaces who waited
     assert_eq!(b.table.insert(b.now, 2, TIMEOUT, 'd'), Ok(Some('b')));
     assert_eq!(b.table.answer(1), Answer::For('a'));
@@ -267,26 +270,26 @@ fn a_full_table_of_firmware_gives_the_waiter_back() {
 
 #[test]
 fn numbers_stay_within_the_limit_of_the_link() {
-    let mut numbers = SeqNumbers::new(3);
-    let taken: Vec<_> = (0..5).map(|_| numbers.take(|_| false)).collect();
+    let mut numbers = SeqNumbers::new();
+    let taken: Vec<_> = (0..5).map(|_| numbers.take(3, |_| false)).collect();
     assert_eq!(taken, [1, 2, 3, 1, 2].map(Some));
-    assert_eq!(numbers.take(|seq| seq != 1), Some(1));
-    assert_eq!(numbers.take(|_| true), None);
-    assert_eq!(numbers.take_large(|_| false), None);
+    assert_eq!(numbers.take(3, |seq| seq != 1), Some(1));
+    assert_eq!(numbers.take(3, |_| true), None);
+    assert_eq!(numbers.take_large(3, |_| false), None);
 
-    let mut numbers = SeqNumbers::new(130);
+    let mut numbers = SeqNumbers::new();
     let mut used = HashSet::new();
     for expected in 1..=130 {
-        assert_eq!(numbers.take(|seq| used.contains(&seq)), Some(expected));
+        assert_eq!(numbers.take(130, |seq| used.contains(&seq)), Some(expected));
         used.insert(expected);
     }
-    assert_eq!(numbers.take(|seq| used.contains(&seq)), None);
+    assert_eq!(numbers.take(130, |seq| used.contains(&seq)), None);
     used.remove(&129);
-    assert_eq!(numbers.take(|seq| used.contains(&seq)), Some(129));
+    assert_eq!(numbers.take(130, |seq| used.contains(&seq)), Some(129));
 
-    let mut numbers = SeqNumbers::new(129).starting_at(127);
-    assert_eq!(numbers.take(|_| false), Some(127));
-    assert_eq!(numbers.take(|seq| seq < 128), Some(128));
-    let large: Vec<_> = (0..3).map(|_| numbers.take_large(|_| false)).collect();
+    let mut numbers = SeqNumbers::starting_at(127);
+    assert_eq!(numbers.take(129, |_| false), Some(127));
+    assert_eq!(numbers.take(129, |seq| seq < 128), Some(128));
+    let large: Vec<_> = (0..3).map(|_| numbers.take_large(129, |_| false)).collect();
     assert_eq!(large, [128, 129, 128].map(Some));
 }

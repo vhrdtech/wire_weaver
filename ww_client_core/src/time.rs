@@ -36,7 +36,12 @@ pub trait Time: Copy + Ord + core::fmt::Debug {
 
     /// Whether this deadline has come at `now`.
     fn is_due(self, now: Self) -> bool {
-        self <= now.after(Self::Span::from_micros(TOLERANCE))
+        self <= now.latest_due()
+    }
+    /// The latest deadline that has come at this time.
+    #[must_use]
+    fn latest_due(self) -> Self {
+        self.after(Self::Span::from_micros(TOLERANCE))
     }
 }
 

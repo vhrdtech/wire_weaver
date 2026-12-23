@@ -5,6 +5,14 @@
 
 extern crate panic_semihosting;
 
+#[cfg(feature = "table-server")]
+#[macro_use]
+#[path = "../flash_budget.rs"]
+mod flash_budget;
+#[cfg(feature = "table-server")]
+#[path = "../table_server.rs"]
+mod table_server;
+
 #[path = "../request_table.rs"]
 mod request_table;
 

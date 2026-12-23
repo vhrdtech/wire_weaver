@@ -14,6 +14,8 @@ only-plain = []
 only-fixed = []
 # the flash budget servers (TEST-30) with `use_async = true` and sync handlers, as Portwright's
 flash-async = []
+# qemu-flash-table-* with the server of qemu-flash-calls8 in the image: what a server links anyway counts for neither
+table-server = []
 # the qemu-media-* bins: one async server for one or two media, its dispatcher compiled once (SRV-66)
 media = ["flash-async"]
 # the qemu-media-* bins with four hosts keyed by a byte instead of one, the size of a session table (TR-28)

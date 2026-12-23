@@ -4,6 +4,14 @@
 
 extern crate panic_semihosting;
 
+#[cfg(feature = "table-server")]
+#[macro_use]
+#[path = "../flash_budget.rs"]
+mod flash_budget;
+#[cfg(feature = "table-server")]
+#[path = "../table_server.rs"]
+mod table_server;
+
 #[path = "../request_table.rs"]
 mod request_table;
 
@@ -20,7 +28,7 @@ struct Shared {
 
 impl Table for Shared {
     fn send(&mut self, now: u64, timeout: u32, waker: Waker) -> Option<u32> {
-        let seq = self.requests.next_seq(now, &mut self.numbers)?;
+        let seq = self.requests.next_seq(now, &mut self.numbers, u32::MAX)?;
         self.requests.insert(now, seq, timeout, waker).ok()?;
         Some(seq)
     }
@@ -64,7 +72,7 @@ impl Table for Shared {
 }
 
 static TABLE: ConstStaticCell<Shared> = ConstStaticCell::new(Shared {
-    numbers: SeqNumbers::new(u32::MAX),
+    numbers: SeqNumbers::new(),
     requests: Requests::new(SeqArray::new(), SeqArray::new()),
 });
 

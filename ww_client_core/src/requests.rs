@@ -91,12 +91,12 @@ impl<T: Time, W, S: Storage<T, W>> Requests<T, W, S> {
         }
     }
 
-    /// The number for a request sent at `now`, `None` when all are in use.
-    pub fn next_seq(&self, now: T, numbers: &mut SeqNumbers) -> Option<u32> {
+    /// The number for a request sent at `now`, up to the link's `max`; `None` when all are in use.
+    pub fn next_seq(&self, now: T, numbers: &mut SeqNumbers, max: u32) -> Option<u32> {
         let is_used = |seq| self.is_used(seq);
         match self.forgot(now) {
-            true => numbers.take_large(is_used),
-            false => numbers.take(is_used),
+            true => numbers.take_large(max, is_used),
+            false => numbers.take(max, is_used),
         }
     }
 
@@ -184,10 +184,11 @@ impl<T: Time, W, S: Storage<T, W>> Requests<T, W, S> {
 
     /// One request that timed out by `now`; call it until `None`.
     pub fn expire(&mut self, now: T) -> Option<Expired<W>> {
-        let (seq, _) = self.waiting.iter().find(|(_, r)| r.deadline.is_due(now))?;
+        let due = now.latest_due();
+        let (seq, _) = self.waiting.iter().find(|(_, r)| r.deadline <= due)?;
         let request = self.waiting.remove(seq)?;
         let free_at = request.deadline.after(request.grace);
-        let is_free = free_at.is_due(now);
+        let is_free = free_at <= due;
         if !is_free {
             self.hold_back(seq, free_at);
         }
@@ -200,7 +201,8 @@ impl<T: Time, W, S: Storage<T, W>> Requests<T, W, S> {
 
     /// One number whose late answer is not expected anymore by `now`, free again; call it until `None`.
     pub fn release(&mut self, now: T) -> Option<u32> {
-        let (seq, _) = self.late.iter().find(|(_, free_at)| free_at.is_due(now))?;
+        let due = now.latest_due();
+        let (seq, _) = self.late.iter().find(|(_, free_at)| **free_at <= due)?;
         self.late.remove(seq)?;
         Some(seq)
     }

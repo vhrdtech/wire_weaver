@@ -1,7 +1,7 @@
 //! A client's request table (CLT-118) on Cortex-M0+ (`thumbv6m-none-eabi`) at `fw-z` and `fw-3`: the image with
 //! `ww_client_core`'s table against the same image with a plain array table written for firmware alone. Both run the
 //! same script under QEMU, which fails when a table does its job differently. The shared table may cost
-//! [OVER_PLAIN_MAX] bytes more at `fw-z`.
+//! [OVER_PLAIN_MAX] bytes more at `fw-z`. The same two with a server in the image are for information.
 
 use crate::steps::{TARGET, built, elf};
 use crate::{Filter, Res, qemu_icount};
@@ -26,17 +26,11 @@ pub fn run(
             continue;
         }
         println!("\n{TARGET} (Cortex-M0+), {profile}");
-        let shared = built(qemu_dir, profile, SHARED_BIN, "")?;
-        let plain = built(qemu_dir, profile, PLAIN_BIN, "")?;
-        for (what, bytes) in [
-            ("image with the plain table", plain),
-            ("image with ww_client_core's table", shared),
-            ("the shared table costs more", shared - plain),
-        ] {
-            println!("  {what:<46} {bytes:>7} B");
-        }
-        if profile == "fw-z" && shared - plain > OVER_PLAIN_MAX {
-            over = Some(shared - plain);
+        // for information; first, so that the images without a server are the ones QEMU runs below
+        costs_more(qemu_dir, profile, "table-server")?;
+        let more = costs_more(qemu_dir, profile, "")?;
+        if profile == "fw-z" && more > OVER_PLAIN_MAX {
+            over = Some(more);
         }
         if qemu {
             for bin in [SHARED_BIN, PLAIN_BIN] {
@@ -54,4 +48,24 @@ pub fn run(
         }
         None => Ok(()),
     }
+}
+
+/// Builds both images, prints their flash and gives back what the shared table costs more.
+fn costs_more(qemu_dir: &Path, profile: &str, features: &str) -> Res<i64> {
+    let shared = built(qemu_dir, profile, SHARED_BIN, features)?;
+    let plain = built(qemu_dir, profile, PLAIN_BIN, features)?;
+    let more = shared - plain;
+    let with = if features.is_empty() {
+        ""
+    } else {
+        " and a server"
+    };
+    for (what, bytes) in [
+        ("the plain table", plain),
+        ("ww_client_core's table", shared),
+    ] {
+        println!("  {:<46} {bytes:>7} B", format!("image with {what}{with}"));
+    }
+    println!("  {:<46} {more:>7} B", "the shared table costs more");
+    Ok(more)
 }

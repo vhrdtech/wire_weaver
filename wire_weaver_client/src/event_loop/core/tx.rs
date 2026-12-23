@@ -1403,9 +1403,9 @@ impl TxCore {
     /// are only used while all of these are in flight. Rx keeps the seq of a timed out request in flight for a while,
     /// see [LATE_REPLY_WINDOW](crate::event_loop::rx_dispatcher::LATE_REPLY_WINDOW).
     fn next_seq(&mut self) -> Option<SeqTy> {
-        let mut numbers = SeqNumbers::new(self.max_seq).starting_at(self.next_seq);
-        let seq = numbers.take(|seq| self.in_flight.contains(&seq))?;
-        self.next_seq = numbers.next();
+        let mut numbers = SeqNumbers::starting_at(self.next_seq);
+        let seq = numbers.take(self.max_seq, |seq| self.in_flight.contains(&seq))?;
+        self.next_seq = numbers.next(self.max_seq);
         self.in_flight.insert(seq);
         Some(seq)
     }

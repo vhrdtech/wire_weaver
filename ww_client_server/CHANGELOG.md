@@ -11,6 +11,8 @@
 
 ### Features
 
+- `request::RequestInfo`: the types and longest messages of one request, implemented by generated code (CLT-117).
+- `max_len`: the lengths of trait paths, stream opens, observe requests and answers with errors (CLT-117).
 - `target::observed`: the properties an `Observe` asks for; `ObserveMode` converts from and to `wire_weaver::observe::ObserveMode` (CLT-111).
 - `dispatch::write_whole` and `reply_event`: a reply longer than the scratch buffer, written whole into its own (SRV-107).
 - `ErrorKindOwned::meaning`, and `ErrorOwned`'s text ends with it: what the error means to the person who sent the request (SRV-105).

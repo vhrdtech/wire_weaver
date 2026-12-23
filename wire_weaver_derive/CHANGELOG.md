@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- A std client needs the borrowed form of a type: `derive_shrink_wrap(owned)` alone no longer compiles in it (CLT-117).
 - `ww_codegen!(.., client = "raw")` is removed: the code it made never compiled (CLT-14).
 - A promise client's `new` takes the caller's `CallContext` as its third argument (CLT-102).
 
@@ -11,6 +12,8 @@
 
 ### Features
 
+- `client = "requests"`: an API's requests described without a client, `std` or an allocator (CLT-117).
+- Every client but `bus_client` has `MAX_LEN`; `slot_len = "auto"` or a number adds `SLOT_LEN` (CLT-117).
 - `#[chorus_bus]` takes `liveliness!(role, within = 20 ms)`: the role's nodes publish within the period (CBUS-10).
 - `ww_codegen!(bus_api :: Bus for BusName, client = "bus_client")`: requests to roles, groups and nodes, an answer from each (CBUS-4).
 - `ww_codegen!(.., chorus = ..)` no longer needs `no_alloc = true` (CBUS-14).

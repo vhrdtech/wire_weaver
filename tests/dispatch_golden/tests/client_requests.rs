@@ -3,6 +3,9 @@
 //! `client_requests.txt`. `DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden client_requests` adds the bytes
 //! of new requests; it refuses to change recorded ones.
 
+#[path = "client/lengths.rs"]
+mod lengths;
+
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::future::Future;
@@ -34,7 +37,7 @@ macro_rules! root_client {
                 }
             }
 
-            mod generated {
+            pub mod generated {
                 wire_weaver::ww_codegen!(
                     $api :: $root for super::Client,
                     client = "std_client",
@@ -353,6 +356,22 @@ async fn client_requests() {
     properties(&mut r).await;
     streams(&mut r).await;
     paths(&mut r).await;
+
+    for (api, max_len) in [
+        ("credit_sink", credit_sink::generated::MAX_LEN),
+        ("streams", streams::generated::MAX_LEN),
+        ("streams_reliable", streams_reliable::generated::MAX_LEN),
+        ("traits", traits::generated::MAX_LEN),
+    ] {
+        let max_len = max_len.expect("every type of it is bounded");
+        let of_api = r
+            .requests
+            .iter()
+            .filter(|(name, _)| name.split_once(':').is_some_and(|(of, _)| of == api));
+        for (name, bytes) in of_api {
+            assert!(bytes.len() / 2 <= max_len, "{name}: at most {max_len}");
+        }
+    }
 
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("client_requests.txt");
     let mut golden = parse(&std::fs::read_to_string(&file).unwrap_or_default());

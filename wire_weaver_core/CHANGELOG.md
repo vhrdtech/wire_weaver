@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `GenClientConfig` and `GenClientConfigRaw` have a `slot_len`; the raw one's `client_struct_path` is an `Option` (CLT-117).
 - `ClientModel::Raw` and `ClientModel::no_alloc` are removed: the code they made never compiled (CLT-14).
 - `Authorized`'s `observe_<name>` also asks `Access::Read` of the property (SRV-108).
 - Generated replies carry the request's `Route`; a `serve_trait` backend forwards `process_bytes` to `process_request_from` (TR-28).
@@ -21,6 +22,7 @@
 
 ### Features
 
+- `ClientModel::Requests` and `SlotLen`: the description of an API's requests and its longest message (CLT-117).
 - `liveliness!(role, within = 20 ms)` in a `#[chorus_bus]` root; the generated bus client watches it (CBUS-10).
 - `ClientModel::StdBusClient`: the typed client of a `#[chorus_bus]` root, a type per role and group (CBUS-4).
 - Generated `<Root>ByPath` observes a level's properties (CLT-111).

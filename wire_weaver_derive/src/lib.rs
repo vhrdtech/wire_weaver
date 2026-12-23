@@ -33,6 +33,14 @@ mod ww_trait;
 ///     * "bus_client" - std client of a `#[chorus_bus]` root (CBUS-4), generating the struct after `for`: one request
 ///       to every node with a role, to a group or to one node, an answer from each (`docs/api/chorus.md`); needs
 ///       `wire_weaver_client`'s `can` feature
+///     * "requests" - no client: only the description of the API's requests (CLT-117), a module per trait with, for
+///       each item, its path and a type per request with the types of its arguments and answer and its longest
+///       messages (`ww_client_server::request::RequestInfo`); for firmware that writes requests and reads answers
+///       itself, without `std` or an allocator; no `for <struct>`, needs `ww_client_server`
+/// * slot_len = "auto" or a number - with any `client` but "sub_level" and "bus_client": emit `SLOT_LEN`, the bytes
+///   of a slot for one request or its answer, without the text of a common error. "auto" computes it, a type without
+///   a bound is then a compile error and the author gives the number. `MAX_LEN` is emitted without it too: the longest message with a common error's
+///   text, `None` when unbounded.
 /// * server = true/false - whether to generate server code or not.
 /// * local_trait = "Name" - emit the API as an async Rust trait `Name` (with `NameDyn` for trait objects) that the
 ///   generated client and plain local types implement (CLT-57, `docs/advanced/in_process.md`). Usually called in the

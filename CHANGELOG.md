@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - **Breaking:** the `client = "raw"` mode, which never worked, is removed (CLT-14). See `wire_weaver_derive`, `wire_weaver_core`.
+- `client = "requests"` describes an API's requests for firmware, and clients know their longest message (CLT-117). See `wire_weaver_derive`.
 - An older client calls a newer device whose snapshots its host doesn't have (CLT-116). See `wire_weaver_client`.
 
 ## [0.19.0] - 2026-12-23

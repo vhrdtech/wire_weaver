@@ -7,7 +7,7 @@ its quantities from `ww_quantity`) and property observation (`observe`). Host tr
 transfer), WebSocket, UDP, local socket, in-process, the ww hub) are `Transport` implementations behind their own
 feature (`usb`, `rtt`,
 `ws`, `udp`, `local_socket`, `in_process`, `hub`), selected by a generated client's `ClientConfig`. There is no
-`no_std` client yet (CLT-14).
+`no_std` client yet (CLT-14); `client = "requests"` gives firmware the requests alone (CLT-117).
 
 The features `usb`, `clock_sync` and `hub` are on by default. With `hub`, `connect()` reaches a device that another
 program's hub holds through that hub, instead of failing because the device is busy.

@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `max_len::call_request` counts the priority and context flag: a call without arguments needs one byte more (SW-19).
 - Decoding an `Event` takes 520 B of stack on thumbv7m at `opt-level = "z"`, was 6.6 KB, and 738 instructions, was 5 130: a decoded `Event` is 100 B, was 776 B (shrink_wrap SW-87, a decoded `Series` without its column cursors). Same bytes.
 
 ### Performance

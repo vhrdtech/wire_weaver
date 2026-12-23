@@ -62,8 +62,9 @@ const fn request(path: MaxSize, path_len: usize, args: Option<MaxSize>) -> Optio
     let Some(args) = args else {
         return None;
     };
-    // UVlq32Backfill, PathKind discriminant, path length and elements
-    let size = MaxSize::seq(Some(MaxSize::bytes(5)), Some(MaxSize::nibbles(1)));
+    // UVlq32Backfill, the priority and the flag of `context`, PathKind discriminant, path length and elements
+    let size = MaxSize::seq(Some(MaxSize::bytes(5)), Some(MaxSize::bits(4)));
+    let size = MaxSize::seq(size, Some(MaxSize::nibbles(1)));
     let size = MaxSize::seq(size, Some(MaxSize::len_slot(path_len)));
     let size = MaxSize::seq(size, Some(path));
     // RequestKind discriminant, the arguments serialized on their own
@@ -154,8 +155,17 @@ mod tests {
             assert!(len <= max && max <= len + 4, "{len} vs {max}");
         }
         assert_eq!(call_request(&[0], None), None);
-        // 7 bytes, the path length counted as a u16 slot
-        assert_eq!(call_request(&[0], Some(MaxSize::ZERO)), Some(9));
+        // 8 bytes, and the path length takes a u16 slot until the end
+        let max = call_request(&[0], Some(MaxSize::ZERO)).expect("bounded");
+        assert_eq!(max, 10);
+        let path = [crate::ResourceIndex::new(UNib32(0))];
+        for (len, fits) in [(max, true), (max - 1, false)] {
+            let read = crate::builder::PlainKind::Read;
+            let priority = crate::Priority::NORMAL;
+            let mut buf = vec![0u8; len];
+            let written = crate::builder::write_request(&mut buf, u32::MAX, priority, &path, read);
+            assert_eq!(written.is_ok(), fits, "a buffer of {len} bytes");
+        }
     }
 
     #[test]

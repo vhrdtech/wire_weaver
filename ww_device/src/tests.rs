@@ -1215,9 +1215,9 @@ mod stream {
 /// window, a lone one as well; an urgent request's reply, immediate or deferred, is flushed at once (CLT-50, SRV-42).
 mod async_server {
     use super::*;
-    use crate::server::{Clock, Server};
+    use crate::server::{Clock, Ready, Server};
     use crate::transport::{MessageRx, MessageTx};
-    use core::cell::RefCell;
+    use core::cell::{Cell, RefCell};
     use core::task::Poll;
     use std::collections::VecDeque;
     use std::rc::Rc;
@@ -1348,6 +1348,223 @@ mod async_server {
             };
             embassy_futures::block_on(server.handle(ready, &mut Echo));
         }
+    }
+
+    /// Each reply takes 2 ms to write: twice the accumulation window, a fifth of a loopback turn.
+    struct SlowTx {
+        log: Log,
+        now: Rc<Cell<Instant>>,
+    }
+
+    impl MessageTx for SlowTx {
+        type Error = ();
+        type Key = ();
+        type PeerState = ();
+
+        fn switch_to(&mut self, _to: (), _state: ()) {}
+
+        async fn write_message(
+            &mut self,
+            kind: u8,
+            _priority: wire_weaver::Priority,
+            _message: &[u8],
+        ) -> Result<(), ()> {
+            self.now
+                .set(Instant::from_micros(self.now.get().as_micros() + 2000));
+            self.log
+                .borrow_mut()
+                .push(Out::Message(Kind::from_repr(kind).unwrap()));
+            Ok(())
+        }
+
+        async fn flush(&mut self) -> Result<(), ()> {
+            Ok(())
+        }
+
+        fn reset(&mut self) {}
+    }
+
+    struct SharedClock(Rc<Cell<Instant>>);
+
+    impl Clock for SharedClock {
+        fn now(&self) -> Instant {
+            self.0.get()
+        }
+
+        /// As embassy-time's `Timer`: pending at its first poll, also when `at` has passed.
+        async fn wait_until(&self, at: Instant) {
+            embassy_futures::yield_now().await;
+            if self.0.get() < at {
+                core::future::pending::<()>().await
+            }
+        }
+    }
+
+    /// Two servers in one task, as a device with USB and a network has them, take turns at being asked first. One has
+    /// a message ready at every turn. The other's reply still goes out when its accumulation window is over: a timer
+    /// that is pending at its first poll would lose every turn to the message (SRV-111).
+    #[test]
+    fn a_busy_server_does_not_hold_up_the_flush_of_another() {
+        let now = Rc::new(Cell::new(Instant::from_millis(10)));
+        let (busy_queue, queue) = (Queue::default(), Queue::default());
+        let log = Log::default();
+        let (mut scratch, mut event_scratch) = ([[0u8; 128]; 2], [[0u8; 128]; 2]);
+        let [busy_scratch, scratch] = &mut scratch;
+        let [busy_event_scratch, event_scratch] = &mut event_scratch;
+        let rx = |queue: &Queue| Rx {
+            queue: queue.clone(),
+            current: None,
+        };
+        let busy_tx = SlowTx {
+            log: Log::default(),
+            now: now.clone(),
+        };
+        let mut busy = Server::new(
+            config(),
+            busy_tx,
+            rx(&busy_queue),
+            SharedClock(now.clone()),
+            busy_scratch,
+            busy_event_scratch,
+        );
+        let mut server = Server::new(
+            config(),
+            Tx(log.clone()),
+            rx(&queue),
+            SharedClock(now),
+            scratch,
+            event_scratch,
+        );
+        for queue in [&busy_queue, &queue] {
+            push(queue, &get_device_info());
+            push(
+                queue,
+                &link_setup(FullVersion::new("test_api", Version::new(0, 3, 0))),
+            );
+        }
+        while let Poll::Ready(ready) = embassy_futures::poll_once(busy.wait()) {
+            embassy_futures::block_on(busy.handle(ready, &mut Echo));
+        }
+        while let Poll::Ready(ready) = embassy_futures::poll_once(server.wait()) {
+            embassy_futures::block_on(server.handle(ready, &mut Echo));
+        }
+        assert!(busy.is_up() && server.is_up());
+        log.borrow_mut().clear();
+
+        for seq in 0..100 {
+            let data = &[1, 2, 3];
+            push(
+                &busy_queue,
+                &Message::Loopback {
+                    repeat: 1,
+                    seq,
+                    data,
+                },
+            );
+        }
+        push(
+            &queue,
+            &Message::Data {
+                channel: 0,
+                bytes: &[1, 0xA],
+            },
+        );
+        let mut turns = 0;
+        while log.borrow().last() != Some(&Out::Flush) {
+            turns += 1;
+            assert!(turns <= 4, "no flush in 4 turns: {:?}", log.borrow());
+            embassy_futures::block_on(async {
+                use embassy_futures::select::{Either, select};
+                if turns % 2 == 0 {
+                    match select(server.wait(), busy.wait()).await {
+                        Either::First(ready) => server.handle(ready, &mut Echo).await,
+                        Either::Second(ready) => busy.handle(ready, &mut Echo).await,
+                    }
+                } else {
+                    match select(busy.wait(), server.wait()).await {
+                        Either::First(ready) => busy.handle(ready, &mut Echo).await,
+                        Either::Second(ready) => server.handle(ready, &mut Echo).await,
+                    }
+                }
+            });
+        }
+        assert_eq!(*log.borrow(), [Out::Message(Kind::Data2), Out::Flush]);
+    }
+
+    /// A long loopback batch is answered over several turns, so another server of the same task is served in between
+    /// (SRV-110); every reply is sent once, and the host's next message is answered after them. A transport that
+    /// comes up again in the middle starts with nothing sent.
+    #[test]
+    fn loopback_batch_leaves_turns() {
+        let queue = Queue::default();
+        let log = Log::default();
+        let now = Rc::new(Cell::new(Instant::from_millis(10)));
+        let mut scratch = [0u8; 128];
+        let mut event_scratch = [0u8; 128];
+        let rx = Rx {
+            queue: queue.clone(),
+            current: None,
+        };
+        let tx = SlowTx {
+            log: log.clone(),
+            now: now.clone(),
+        };
+        let clock = SharedClock(now);
+        let mut server = Server::new(config(), tx, rx, clock, &mut scratch, &mut event_scratch);
+        // the replies of each turn, until nothing is ready or `turns_max` were taken
+        let turns = |server: &mut Server<'_, SlowTx, Rx, SharedClock>, turns_max: usize| {
+            let mut turns = Vec::new();
+            while turns.len() < turns_max
+                && let Poll::Ready(ready) = embassy_futures::poll_once(server.wait())
+            {
+                embassy_futures::block_on(server.handle(ready, &mut Echo));
+                turns.push(core::mem::take(&mut *log.borrow_mut()));
+            }
+            turns
+        };
+        let setup = |queue: &Queue| {
+            push(queue, &get_device_info());
+            push(
+                queue,
+                &link_setup(FullVersion::new("test_api", Version::new(0, 3, 0))),
+            );
+        };
+        setup(&queue);
+        turns(&mut server, usize::MAX);
+        assert!(server.is_up());
+
+        let batch = Message::Loopback {
+            repeat: 12,
+            seq: 7,
+            data: &[1, 2, 3],
+        };
+        let request = Message::Data {
+            channel: 0,
+            bytes: &[1, 0xA],
+        };
+        push(&queue, &batch);
+        push(&queue, &request);
+        let replies: Vec<_> = turns(&mut server, usize::MAX)
+            .into_iter()
+            .filter(|turn| !turn.is_empty())
+            .collect();
+        let loopback = Out::Message(Kind::DeviceLoopback);
+        let expected = [
+            vec![loopback; 5],
+            vec![loopback; 5],
+            vec![loopback; 2],
+            vec![Out::Message(Kind::Data2)],
+        ];
+        assert_eq!(replies, expected);
+
+        push(&queue, &batch);
+        turns(&mut server, 2);
+        embassy_futures::block_on(server.handle(Ready::transport_down(), &mut Echo));
+        server.rx_mut().consume();
+        setup(&queue);
+        push(&queue, &batch);
+        let replies = turns(&mut server, usize::MAX).concat();
+        assert_eq!(replies.iter().filter(|out| **out == loopback).count(), 12);
     }
 
     #[test]

@@ -167,8 +167,13 @@ pub(crate) fn request_priority(request: &[u8]) -> wire_weaver::Priority {
 
 /// Seq numbers for each of `repeat` loopback replies: one echo keeps the host's seq, several are numbered from 0.
 pub fn loopback_seqs(repeat: u32, seq: u32) -> impl Iterator<Item = u32> {
+    loopback_seqs_from(repeat, seq, 0)
+}
+
+/// [loopback_seqs] without the first `sent` ones, for a server that answers a test message in several turns.
+pub(crate) fn loopback_seqs_from(repeat: u32, seq: u32, sent: u32) -> impl Iterator<Item = u32> {
     let first = if repeat == 1 { seq } else { 0 };
-    (0..repeat).map(move |i| first.wrapping_add(i))
+    (sent..repeat).map(move |i| first.wrapping_add(i))
 }
 
 /// Encode one loopback reply into `scratch`.

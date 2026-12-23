@@ -784,6 +784,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   everything else. `Sink::flush` (async and blocking) lets firmware send what waits now. Tests: `ww_device`
   `async_server::replies_flushed_by_priority`, `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of
   CLT-50's re-measure.
+- ✅ **SRV-110 Loopback batches leave turns** — The async `Server` answers a loopback test message for at most 10 ms
+  per `handle` call and keeps the rest of the batch for the next, so a device that serves two media in one task (USB
+  and a network) answers the other between them. Before, 64 replies of 1 KiB held the task for 130 ms on a USB full
+  speed device. The blocking server sends a batch whole. Pointers: `ww_device/src/server.rs` (`Sink::loopback`),
+  `ww_device/src/tests.rs` (`loopback_batch_leaves_turns`). Portwright (B153A, 23 Dec 2026): the device sends 488.7
+  test messages a second over USB alone, 496 before.
+- ✅ **SRV-111 A deadline that passed is ready at once** — `Server::wait_until` asked the clock's timer also for a
+  deadline in the past, and embassy-time's `Timer` is pending at its first poll. Beside a server that always had a
+  message ready, `select` dropped the timer each time: a reply waited for its flush until that server paused, 0.1 to
+  over 1 s on a Portwright under a loopback test. Pointers: `ww_device/src/server.rs` (`wait_until`),
+  `ww_device/src/tests.rs` (`a_busy_server_does_not_hold_up_the_flush_of_another`).
+  Portwright (B153A, 23 Dec 2026), calls over WebSocket beside `ww usb-loopback`: 154 of 154 answered, 66 to 114 ms
+  while the device sends, 348 ms at most; up to 1.8 s before.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

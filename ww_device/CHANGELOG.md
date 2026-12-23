@@ -4,7 +4,12 @@
 
 ### Changed
 
+- Async `Server` answers a long loopback batch over several `handle` calls, so servers beside it get turns (SRV-110).
 - Mount event closures are `FnMut`, as `EventOut::send_with` takes them (SRV-107).
+
+### Fixed
+
+- Async `Server` sends a waiting reply on time beside a busy server of the same task (SRV-111).
 
 ### Features
 

@@ -47,6 +47,18 @@ impl Clock for EmbassyClock {
     }
 }
 
+/// Ready at the first poll once `at` has passed. embassy-time's `Timer` never is: selected on beside something that is
+/// always ready, such as a busy server of another medium, it would be dropped each time and never fire (SRV-111).
+async fn wait_until<C: Clock>(clock: &C, at: Instant) {
+    if clock.now() < at {
+        clock.wait_until(at).await;
+    }
+}
+
+/// How long the replies to one loopback test message hold the task before other servers have their turn (SRV-110). A
+/// turn costs some 0.2 ms on a Cortex-M0+ at 64 MHz: 2 % of this.
+const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
+
 /// What [Server::wait] observed, to be passed to [Server::handle].
 #[must_use = "pass to Server::handle()"]
 #[derive(Debug)]
@@ -58,6 +70,11 @@ impl Ready {
     /// (`poll_properties` at its `next_wake`). [Server::handle] does nothing with it.
     pub fn is_due(&self) -> bool {
         matches!(self.0, ReadyKind::Due)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn transport_down() -> Self {
+        Self(ReadyKind::TransportDown)
     }
 }
 
@@ -578,7 +595,7 @@ impl<
         let clock = &self.clock;
         let due = async {
             match at {
-                Some(at) => clock.wait_until(at).await,
+                Some(at) => wait_until(clock, at).await,
                 None => pending().await,
             }
         };
@@ -607,7 +624,7 @@ impl<
         }
         let timer = async {
             match timer_at {
-                Some(at) => clock.wait_until(at).await,
+                Some(at) => wait_until(clock, at).await,
                 None => pending().await,
             }
         };
@@ -675,6 +692,7 @@ impl<
             ReadyKind::TransportUp => {
                 self.rx.reset();
                 self.out.tx.reset();
+                self.out.loopback_sent = 0;
                 self.link.on_transport_up(now);
                 self.bus.clear();
             }
@@ -712,6 +730,7 @@ impl<
                     } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
                         debug!("a message of kind {} to a group, dropped", kind);
                     } else {
+                        let sent = core::mem::take(&mut self.out.loopback_sent);
                         match self.link.handle_message(now, key, kind, message) {
                             Some((slot, Received::Data(data))) => request = Some((slot, key, data)),
                             Some((slot, Received::Loopback { repeat, seq, data })) => {
@@ -721,7 +740,13 @@ impl<
                                     clock: &self.clock,
                                     later: NoChorus,
                                 };
-                                sink.loopback(slot, repeat, seq, data, self.scratch).await;
+                                let seqs = crate::loopback_seqs_from(repeat, seq, sent);
+                                let turn = sink.loopback(slot, seqs, data, self.scratch).await;
+                                if let Some(more) = turn {
+                                    // the message stays with the receive side, the next wait returns for it
+                                    self.out.loopback_sent = sent + more;
+                                    received = false;
+                                }
                             }
                             None => {}
                         }
@@ -985,6 +1010,8 @@ struct Out<Tx: MessageTx, const N: usize> {
     /// What the transmit side keeps per host ([MessageTx::switch_to]), of each slot's host while it sends to
     /// another.
     peers: [Tx::PeerState; N],
+    /// Replies already sent to the loopback test message the receive side still holds (SRV-110)
+    loopback_sent: u32,
 }
 
 impl<Tx: MessageTx, const N: usize> Out<Tx, N> {
@@ -996,6 +1023,7 @@ impl<Tx: MessageTx, const N: usize> Out<Tx, N> {
             tx,
             to: None,
             peers: [Tx::PeerState::default(); N],
+            loopback_sent: 0,
         }
     }
 
@@ -1149,27 +1177,31 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
         }
     }
 
+    /// Sends the replies of `seqs` for as long as [LOOPBACK_TURN], one at least. Returns how many it sent when some are
+    /// left, so that other servers of the same task have their turn between a test's long batches (SRV-110).
     async fn loopback(
         &mut self,
         slot: usize,
-        repeat: u32,
-        seq: u32,
+        seqs: impl Iterator<Item = u32>,
         data: &[u8],
         scratch: &mut [u8],
-    ) {
-        for seq in crate::loopback_seqs(repeat, seq) {
-            let Some((kind, bytes)) = crate::loopback_reply(seq, data, scratch) else {
-                return;
-            };
+    ) -> Option<u32> {
+        let start = self.clock.now();
+        for (sent, seq) in (0u32..).zip(seqs) {
+            if sent > 0 && self.clock.now().saturating_duration_since(start) >= LOOPBACK_TURN {
+                return Some(sent);
+            }
+            let (kind, bytes) = crate::loopback_reply(seq, data, scratch)?;
             // one over the link's limit is dropped, the next one goes on
             if self
                 .send_to(Some(slot), kind, Priority::NORMAL, bytes)
                 .await
                 == Err(SendError::Transport)
             {
-                return;
+                return None;
             }
         }
+        None
     }
 }
 

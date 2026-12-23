@@ -7,8 +7,8 @@ level: advanced
 A UART sends bytes over one wire in each direction, and a PC sees it as a serial port (a COM port on Windows). This
 page connects a [[client]] to a board over such a line, and explains what the line costs and what noise does to it.
 
-Use a UART where the board gives you nothing better: it has no USB peripheral, its USB port is taken, or it sits next
-to a Linux board that has a free UART. Where the board has USB, use [USB](usb.md). It is faster, it needs no baud rate,
+Use a UART where the board gives you nothing better. It may have no USB peripheral, or its USB port may be taken. It may
+also sit next to a Linux board that has a free UART. Where the board has USB, use [USB](usb.md). It is faster, it needs no baud rate,
 and it repeats a damaged packet by itself.
 
 ## Host side
@@ -63,9 +63,14 @@ A UART has no packets and no checksum, so `ww_framer::uart` adds both. Each [[fr
 | 5 or more, one more for every full 254 bytes | The frame and its CRC-32, encoded with COBS. |
 | 1 | The delimiter `00`. |
 
-COBS rewrites the bytes so that no `00` is left among them. A `00` on the line is therefore always the end of a packet,
-and a receiver that lost its place finds it again at the next one. A packet of a 64-byte frame takes 71 bytes on the
-line.
+COBS rewrites the bytes so that no `00` is left among them. A `00` on the line therefore always ends a packet. A
+receiver that lost its place finds it again at the next `00`, as the figure shows. A packet of a 64-byte frame takes 71
+bytes on the line.
+
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/uart_packets.svg"
+<figcaption>Noise hits the second packet. Its CRC-32 fails, and the third packet arrives whole.</figcaption>
+</figure>
 
 The host sends frames of up to 64 bytes, so a small device needs only a small receive buffer. The device chooses its
 own frame length, up to 1024 bytes. A longer frame spends fewer bytes on overhead, and more is lost when noise hits it.

@@ -22,7 +22,7 @@ default = ["clock_sync", "hub", "usb"]
 snapshot_fetch = ["ww_snapshots/fetch"]
 # USB (using nusb)
 usb = ["dep:nusb"]
-# WebSocket (using tokio-tungstenite)
+# WebSocket: tokio-tungstenite on a PC, the page's own socket on wasm32 (CLT-56)
 ws = [
     "dep:tokio-tungstenite",
     "dep:futures-util",
@@ -71,6 +71,23 @@ libc = { workspace = true, optional = true }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
 
+# what a PC's runtime has and a browser page has not
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+im_promise = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time"] } # rt-multi-thread: block_in_place when a Commander drops
+tokio-tungstenite = { workspace = true, optional = true }
+tokio-util = { workspace = true, optional = true }
+
+# a browser page: its clock, timers, event loop and WebSocket (CLT-56)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gloo-timers.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["BinaryType", "CloseEvent", "Event", "MessageEvent", "WebSocket"] }
+web-time.workspace = true
+ww_client_core = { workspace = true, features = ["web"] }
+
 [dependencies]
 anyhow.workspace = true
 either.workspace = true
@@ -78,7 +95,7 @@ exact_units = { workspace = true, features = ["information"] }
 futures-lite.workspace = true
 futures-util = { workspace = true, features = ["sink", "std"], optional = true }
 hex = { workspace = true, features = ["std"] }
-im_promise = { workspace = true, features = ["tokio"] }
+im_promise.workspace = true
 # the CAN interfaces other crates register (TR-38)
 inventory = { workspace = true, optional = true }
 nusb = { workspace = true, optional = true }
@@ -88,9 +105,7 @@ serialport = { workspace = true, optional = true }
 sha2.workspace = true
 strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync", "rt", "rt-multi-thread", "time", "macros"] } # rt-multi-thread: block_in_place when a Commander drops
-tokio-tungstenite = { workspace = true, optional = true }
-tokio-util = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["sync", "macros"] }
 tracing.workspace = true
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_evolution.workspace = true

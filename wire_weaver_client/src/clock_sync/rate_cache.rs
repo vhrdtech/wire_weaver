@@ -1,8 +1,9 @@
 //! [RateCache]: each device's clock rate as this PC last measured it, so a fresh connection steers right away.
 
+use crate::rt::{SystemTime, UNIX_EPOCH};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 /// Overrides the state dir [RateCache] keeps its files in (tests, a second setup on one PC).
 pub const STATE_DIR_ENV: &str = "WW_STATE_DIR";

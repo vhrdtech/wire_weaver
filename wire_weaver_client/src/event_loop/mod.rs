@@ -4,7 +4,11 @@ pub(crate) mod command;
 pub(crate) mod commander;
 pub(crate) mod core;
 pub(crate) mod event_queue;
+#[cfg(not(target_arch = "wasm32"))]
 mod fine_timer;
+// a page has no thread for a finer timer than its own, whole milliseconds
+#[cfg(target_arch = "wasm32")]
+use crate::rt as fine_timer;
 pub(crate) mod live;
 #[cfg(feature = "hub")]
 pub(crate) mod live_back;

@@ -187,7 +187,7 @@ pub(crate) async fn take_back(
         }
     };
     let claim = given.claim;
-    if tokio::time::timeout(TUNNEL_END_WAIT, tunnel.read_to_end(&mut rx, rx_ctl))
+    if crate::rt::timeout(TUNNEL_END_WAIT, tunnel.read_to_end(&mut rx, rx_ctl))
         .await
         .is_err()
     {

@@ -17,8 +17,9 @@
 //! a pseudo-random sequence derived from it. Rx checks it without knowing what tx sent, and the replies of one
 //! `repeat = N` request (all with the same data) are checked the same way.
 
+use crate::rt::StdInstant as Instant;
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tracing::{debug, warn};

@@ -7,8 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::rt::JoinHandle;
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
 use tracing::{debug, info};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, ApiLevelOwned};
 use ww_timebase::{InstanceId, SteererOwned};
@@ -163,16 +163,10 @@ pub(crate) struct Senders {
     status: watch::Sender<Status>,
 }
 
-/// Starts the steering task of `shared` on the connection of `weak`, on `rt`.
-pub(crate) fn start(
-    rt: &tokio::runtime::Handle,
-    shared: &Arc<Shared>,
-    senders: Senders,
-    weak: WeakCommander,
-    start: Start,
-) {
+/// Starts the steering task of `shared` on the connection of `weak`; the caller knows that a task can run here.
+pub(crate) fn start(shared: &Arc<Shared>, senders: Senders, weak: WeakCommander, start: Start) {
     let paused = shared.paused.subscribe();
-    let task = rt.spawn(steer(weak, start, senders, paused));
+    let task = crate::rt::spawn(steer(weak, start, senders, paused));
     *shared.task.lock().unwrap_or_else(|e| e.into_inner()) = Some(task);
 }
 

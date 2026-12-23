@@ -3,10 +3,11 @@ use crate::client::batch::{BatchItem, ItemTime, Unpacker};
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::TryRecvError;
 use crate::event_loop::rx_dispatcher::StreamUpdateReceiver;
+use crate::rt::StdInstant as Instant;
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::ops::ControlFlow;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::Error as SWError;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -395,7 +396,7 @@ impl Stream<TailBytesOwned> {
     ) -> Result<Vec<u8>, StreamError> {
         let mut bytes = vec![];
         loop {
-            let ev = tokio::time::timeout(idle_timeout, self.rx.recv())
+            let ev = crate::rt::timeout(idle_timeout, self.rx.recv())
                 .await
                 .map_err(|_| Error::Timeout)?
                 .ok_or(StreamError::Closed)?;

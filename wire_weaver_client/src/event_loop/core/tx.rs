@@ -1,8 +1,9 @@
 //! Tx half: commands in, link messages out. Owns link setup retries, the frame accumulation
 //! window, pings and seq allocation.
 
+use crate::rt::StdInstant as Instant;
 use std::collections::{HashSet, VecDeque};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::anyhow;
 use tracing::{debug, error, info, trace, warn};

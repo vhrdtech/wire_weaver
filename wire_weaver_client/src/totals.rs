@@ -124,7 +124,7 @@ impl<T: Accumulate + SerializeShrinkWrap> TotalsSender<T> {
         state: &mut watch::Receiver<ConnectionState>,
     ) {
         let random = RandomState::new()
-            .hash_one(std::process::id())
+            .hash_one(crate::rt::entropy())
             .to_le_bytes();
         let mut next = TotalsSession(u16::from_le_bytes([random[0], random[1]]));
         let mut in_session = false;
@@ -159,7 +159,7 @@ impl<T: Accumulate + SerializeShrinkWrap> TotalsSender<T> {
             }
             let quiet = async {
                 if in_session && repeats_left > 0 {
-                    tokio::time::sleep(self.repeat_after).await;
+                    crate::rt::sleep(self.repeat_after).await;
                 } else {
                     std::future::pending::<()>().await;
                 }

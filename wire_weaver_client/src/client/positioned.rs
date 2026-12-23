@@ -5,11 +5,12 @@
 //! out through a [PositionedStream] handle (or the two halves of [PositionedStream::split]); what it took (or
 //! confirmed, with [AckMode::Explicit]) goes back into the receiver, whose `Ack` the event loop sends.
 
+use crate::rt::StdInstant as Instant;
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::pin::pin;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use ww_client_server::ResourceIndex;
 
 use tracing::{debug, warn};

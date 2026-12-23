@@ -210,7 +210,7 @@ impl GlobalPaths {
     /// first if needed), from a task of its own; answer it with the device's `TraitNotFound` when the data has no
     /// such trait or can't be had.
     pub(crate) fn resend_absolute(self: Arc<Self>, retry: AbsoluteRetry) {
-        tokio::spawn(async move {
+        crate::rt::spawn(async move {
             self.api().await;
             // finding the trait may read snapshots
             let (paths, bytes) = (self.clone(), retry.bytes.clone());

@@ -1112,6 +1112,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   back off from 1/20 of it up to 1/4. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
   `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it; on a J-Link with an STM32G0, TR-13 broke RTT connects, not
   the old 250 ms budget. See `docs/transport/keep_trying.md`, `wire_weaver_client/src/event_loop/transport.rs`.
+- 🚧 **CLT-56 Client in a browser page** — `wire_weaver_client` on `wasm32-unknown-unknown` over the page's own WebSocket.
+  - Built with `--no-default-features --features ws,clock_sync`. Time, sleeps and tasks come from `rt`: tokio's on a
+    PC, `performance.now()`, `setTimeout` and the page's event loop in a browser.
+  - A page has no blocking calls, no discovery, no hub and no lock files; `connect_blocking()` answers an error.
+  - A page's timers fire about once a second in a hidden tab: sleeps end late there, never early.
+  - Pointers: [Docs](docs/transport/websocket.md#from-a-browser-page), `wire_weaver_client/src/rt/`, `ws_web.rs`.
+  - Left: a test in a real browser, a wasm32 check in CI.
 - 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
   emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
   `wire_weaver::call` (SRV-48), plus a `NameDyn` companion for trait objects. The std client implements it

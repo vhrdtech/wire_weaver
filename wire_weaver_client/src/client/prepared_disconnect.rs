@@ -112,7 +112,7 @@ impl PreparedDisconnect {
     /// a program that exits right after has said goodbye to the device, but no longer than `max_wait`. Returns at
     /// once when the event loop is gone already. `false`: `max_wait` passed without an answer.
     pub(crate) fn on_drop(self, max_wait: std::time::Duration) -> bool {
-        let (tx, mut rx) = oneshot::channel::<()>();
+        let (tx, rx) = oneshot::channel::<()>();
         if self
             .transport_cmd_tx
             .try_send(Command::DisconnectAndExit {
@@ -123,26 +123,13 @@ impl PreparedDisconnect {
         {
             return true;
         }
-        let mut wait = move || {
-            let deadline = std::time::Instant::now() + max_wait;
-            while std::time::Instant::now() < deadline {
-                match rx.try_recv() {
-                    Err(oneshot::error::TryRecvError::Empty) => {
-                        std::thread::sleep(std::time::Duration::from_millis(1))
-                    }
-                    // closed (said so, or the event loop is gone)
-                    _ => return true,
-                }
-            }
-            false
-        };
-        // on a worker of a multi-thread runtime the wait gives the worker's other tasks to another thread: the event
-        // loop that answers may be one of them, and so may every other connection's
-        match tokio::runtime::Handle::try_current() {
-            Ok(rt) if rt.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
-                tokio::task::block_in_place(wait)
-            }
-            _ => wait(),
+        #[cfg(not(target_arch = "wasm32"))]
+        return wait(rx, max_wait);
+        // a page can't wait; it lives on, and its event loop says goodbye in its next turn
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (rx, max_wait);
+            true
         }
     }
 
@@ -187,7 +174,7 @@ mod tests {
         let (cmd_tx, mut cmd_rx) = mpsc::channel(4);
         let commander = crate::Commander::new(cmd_tx);
         // the event loop answers the disconnect and its channel stays, as it does for a later reconnect
-        let event_loop = tokio::spawn(async move {
+        let event_loop = crate::rt::spawn(async move {
             match cmd_rx.recv().await {
                 Some(Command::DisconnectAndExit {
                     disconnected_tx: Some(tx),
@@ -221,7 +208,7 @@ mod tests {
     async fn asynch_waits_for_the_clock_steering_task() {
         let (cmd_tx, mut cmd_rx) = mpsc::channel(4);
         // the event loop: answers the disconnect
-        tokio::spawn(async move {
+        crate::rt::spawn(async move {
             if let Some(Command::DisconnectAndExit {
                 disconnected_tx: Some(tx),
                 ..
@@ -233,9 +220,9 @@ mod tests {
         let (shared, _senders) = crate::clock_sync::auto::prepare();
         let gone = Arc::new(AtomicBool::new(false));
         let guard = Gone(gone.clone());
-        let task = tokio::spawn(async move {
+        let task = crate::rt::spawn(async move {
             let _guard = guard;
-            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            crate::rt::sleep(std::time::Duration::from_secs(3600)).await;
         });
         *shared.task.lock().unwrap() = Some(task);
         tokio::task::yield_now().await;
@@ -247,5 +234,31 @@ mod tests {
             .await
             .unwrap();
         assert!(gone.load(Ordering::SeqCst), "the steering task is gone");
+    }
+}
+
+/// Waits until the event loop says over `rx` that the transport is closed; `false` when `max_wait` passed first.
+#[cfg(not(target_arch = "wasm32"))]
+fn wait(mut rx: oneshot::Receiver<()>, max_wait: std::time::Duration) -> bool {
+    let mut wait = move || {
+        let deadline = crate::rt::StdInstant::now() + max_wait;
+        while crate::rt::StdInstant::now() < deadline {
+            match rx.try_recv() {
+                Err(oneshot::error::TryRecvError::Empty) => {
+                    std::thread::sleep(std::time::Duration::from_millis(1))
+                }
+                // closed (said so, or the event loop is gone)
+                _ => return true,
+            }
+        }
+        false
+    };
+    // on a worker of a multi-thread runtime the wait gives the worker's other tasks to another thread: the event
+    // loop that answers may be one of them, and so may every other connection's
+    match tokio::runtime::Handle::try_current() {
+        Ok(rt) if rt.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(wait)
+        }
+        _ => wait(),
     }
 }

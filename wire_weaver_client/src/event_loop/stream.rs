@@ -278,7 +278,7 @@ where
     async fn close(mut self) {
         self.to_io = None;
         let mut exited = self.exited.clone();
-        if tokio::time::timeout(CLOSE_TIMEOUT, exited.wait_for(|e| *e))
+        if crate::rt::timeout(CLOSE_TIMEOUT, exited.wait_for(|e| *e))
             .await
             .is_err()
         {

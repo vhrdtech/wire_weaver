@@ -5,8 +5,9 @@
 //! messages, so that [ToRx::Expect] is registered before the corresponding answer is decoded.
 //! Since tx emits `Expect` before the request bytes and channels are FIFO, this is sufficient.
 
+use crate::rt::StdInstant as Instant;
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::anyhow;
 use tokio::sync::oneshot;

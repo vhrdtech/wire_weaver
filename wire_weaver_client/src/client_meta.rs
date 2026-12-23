@@ -140,7 +140,7 @@ impl ClientMeta {
             app_version: cut(self.app_version.as_deref().unwrap_or(""), MAX_VERSION_BYTES),
             label: cut(self.label.as_deref().unwrap_or(""), MAX_NAME_BYTES),
             kind: self.kind.unwrap_or(d.kind),
-            pid: self.pid.unwrap_or_else(std::process::id),
+            pid: self.pid.unwrap_or_else(crate::rt::process_id),
             user: cut(self.user.as_deref().unwrap_or(&d.user), MAX_NAME_BYTES),
             host: cut(self.host.as_deref().unwrap_or(&d.host), MAX_NAME_BYTES),
             purpose: self.purpose.as_deref().map(|p| cut(p, MAX_PURPOSE_BYTES)),
@@ -244,6 +244,7 @@ fn cut(s: &str, max: usize) -> String {
 }
 
 /// Names of shells whose children are commands typed by a person.
+#[cfg(not(target_arch = "wasm32"))]
 const SHELLS: [&str; 10] = [
     "bash",
     "zsh",
@@ -257,6 +258,7 @@ const SHELLS: [&str; 10] = [
     "ksh",
 ];
 
+#[cfg(not(target_arch = "wasm32"))]
 fn is_shell(process_name: &str) -> bool {
     let name = process_name.trim().to_ascii_lowercase();
     let name = name.strip_suffix(".exe").unwrap_or(&name);
@@ -267,8 +269,8 @@ fn random_instance_id() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     // RandomState is seeded randomly by the OS per process and per instance, no new dependency needed
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u32(std::process::id());
-    if let Ok(t) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+    h.write_u64(crate::rt::entropy());
+    if let Ok(t) = crate::rt::SystemTime::now().duration_since(crate::rt::UNIX_EPOCH) {
         h.write_u128(t.as_nanos());
     }
     h.finish().max(1)

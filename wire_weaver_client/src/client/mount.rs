@@ -11,9 +11,10 @@ use crate::client::prepared_connection::learn_mounted;
 use crate::config::IntrospectBundle;
 use crate::device_info::DeviceApiInfo;
 use crate::event_loop::commander::WeakCommander;
+use crate::rt::StdInstant as Instant;
 use crate::{ClientLine, Commander, DynConfig, Error, PreparedRead, WwClient};
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::sync::watch;
 use tracing::{debug, warn};
 use wire_weaver::prelude::UNib32;
@@ -219,7 +220,7 @@ impl Parts {
         observer: Observer<PresenceUpdate, MountPresenceOwned>,
         presence: MountPresenceOwned,
     ) -> Result<MountView, Error> {
-        let runtime = tokio::runtime::Handle::try_current().map_err(|e| Error::Unsupported {
+        crate::rt::can_spawn().map_err(|e| Error::Unsupported {
             what: "a mount view",
             reason: format!("it follows its slot on a tokio runtime: {e}"),
         })?;
@@ -229,7 +230,7 @@ impl Parts {
             view: self.view.downgrade(),
             slot: self.slot.clone(),
         };
-        runtime.spawn(follower.run(observer, tx));
+        crate::rt::spawn(follower.run(observer, tx));
         Ok(MountView {
             link: self.link,
             view: self.view,

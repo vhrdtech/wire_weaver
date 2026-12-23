@@ -20,6 +20,7 @@ mod config;
 mod connection_event;
 mod detail;
 mod device_info;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod device_list;
 mod device_move;
 pub mod envelope;
@@ -43,6 +44,7 @@ pub use client::observe;
 mod learned;
 mod local_registry;
 pub use local_registry::{load_by_hash, product_by_hash};
+mod rt;
 mod selection;
 pub mod tap;
 pub mod totals;
@@ -130,7 +132,10 @@ pub mod usb_sim;
 #[cfg(feature = "dns_sd")]
 pub mod discovery;
 
-#[cfg(feature = "ws")]
+#[cfg(all(feature = "ws", not(target_arch = "wasm32")))]
+mod ws;
+#[cfg(all(feature = "ws", target_arch = "wasm32"))]
+#[path = "ws_web.rs"]
 mod ws;
 
 #[cfg(feature = "udp")]

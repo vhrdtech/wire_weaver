@@ -560,6 +560,7 @@ pub(crate) struct ClientBundle {
 }
 
 enum Loading {
+    #[cfg(not(target_arch = "wasm32"))]
     Running(std::thread::JoinHandle<Result<IntrospectBundle>>),
     /// The bundle, or the error's text: one result for every clone of the config
     Done(std::result::Result<IntrospectBundle, String>),
@@ -574,6 +575,10 @@ impl ClientBundle {
     ) -> Self {
         let hash = api_hash.clone();
         let load = move || IntrospectBundle::from_client(&ww_self_bytes, hash, detail, resolver);
+        // a browser page has no thread to load it on
+        #[cfg(target_arch = "wasm32")]
+        let loading = Loading::Done(load().map_err(|e| format!("{e:#}")));
+        #[cfg(not(target_arch = "wasm32"))]
         let loading = match std::thread::Builder::new()
             .name("ww-client-bundle".into())
             .spawn(load)
@@ -594,6 +599,7 @@ impl ClientBundle {
             .lock()
             .map_err(|_| crate::Error::Other("the client API's load panicked".into()))?;
         let done = match std::mem::replace(&mut *loading, Loading::Done(Err(String::new()))) {
+            #[cfg(not(target_arch = "wasm32"))]
             Loading::Running(thread) => match thread.join() {
                 Ok(loaded) => loaded.map_err(|e| format!("{e:#}")),
                 Err(_) => Err("the client API's load panicked".into()),

@@ -100,7 +100,7 @@ fn host() -> Host {
 /// The seqs and kinds of the answers in `sent`, taken out of it.
 fn answers(sent: &mut Packets) -> Vec<String> {
     let messages = host().messages(&core::mem::take(&mut sent.0));
-    let data = messages.iter().filter(|(kind, _)| *kind == Kind::Data0);
+    let data = messages.iter().filter(|(kind, _)| *kind == Kind::Data2);
     data.map(|(_, event)| {
         let event = Event::from_ww_bytes(event).unwrap();
         match event.result {

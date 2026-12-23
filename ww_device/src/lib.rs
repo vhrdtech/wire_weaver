@@ -179,5 +179,5 @@ pub fn loopback_reply<'s>(seq: u32, data: &[u8], scratch: &'s mut [u8]) -> Optio
     out[..4].copy_from_slice(&0u32.to_le_bytes());
     out[4..8].copy_from_slice(&seq.to_le_bytes());
     out[8..].copy_from_slice(data);
-    Some((ww_link::Kind::Loopback as u8, out))
+    Some((ww_link::Kind::DeviceLoopback as u8, out))
 }

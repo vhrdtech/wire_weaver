@@ -108,7 +108,7 @@ impl<M: RawMutex, F: CanForm, const SLOTS: usize, const BYTES: usize>
     pub fn push(&self, event: SerializedEvent<'_>) -> Result<(), UrgentError> {
         let mut bytes = [0; BYTES];
         let mut framer = TxFramer::<F>::new(&mut bytes);
-        if framer.write_full(Kind::Data0 as u8, event.bytes()) != Ok(true) {
+        if framer.write_full(Kind::Data2 as u8, event.bytes()) != Ok(true) {
             return Err(UrgentError::TooLong);
         }
         let (len, out_of_band) = framer.flush_frame().ok_or(UrgentError::TooLong)?;

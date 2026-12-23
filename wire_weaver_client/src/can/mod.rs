@@ -1085,6 +1085,11 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
                         priority: id.priority,
                         bytes: message.into(),
                     });
+                } else if ww_link::sender_of(kind, message) == Some(ww_link::Role::Host) {
+                    trace!(
+                        "CAN message of kind {kind} of node {} as a host, for a server",
+                        source.get()
+                    );
                 } else {
                     routes.deliver(source.get(), kind, message);
                 }

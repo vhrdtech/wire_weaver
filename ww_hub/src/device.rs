@@ -515,7 +515,7 @@ impl ForwardSink for Router {
                 if let Some(queue) = self.routes.queue(tunnel)
                     && let Some((_, rest)) = envelope::split_seq(&event)
                 {
-                    queue.push(Kind::Data0, envelope::with_seq(seq, rest));
+                    queue.push(Kind::Data2, envelope::with_seq(seq, rest));
                 }
             }
             // the client times out on its own
@@ -523,7 +523,7 @@ impl ForwardSink for Router {
             Forwarded::Loopback(payload) => {
                 let owner = self.routes.loopback_owner.load(Ordering::Relaxed);
                 if let Some(queue) = self.routes.queue(owner) {
-                    queue.push(Kind::Loopback, payload);
+                    queue.push(Kind::DeviceLoopback, payload);
                 }
             }
             other => _ = self.task.send(other),
@@ -703,7 +703,7 @@ impl Device {
                     if seq != 0
                         && let Some(queue) = state.tunnels.get(&id)
                     {
-                        queue.push(Kind::Data0, reply);
+                        queue.push(Kind::Data2, reply);
                     }
                     return Ok(());
                 }
@@ -1244,7 +1244,7 @@ impl State {
                 Introspect::Cached(events) => {
                     if let Some(queue) = self.tunnels.get(&id) {
                         for e in events {
-                            queue.push(Kind::Data0, envelope::with_seq(seq, e));
+                            queue.push(Kind::Data2, envelope::with_seq(seq, e));
                         }
                     }
                     Ok(())
@@ -1294,7 +1294,7 @@ impl State {
         if let (Some(opened), Some(queue)) = (&stream.opened, self.tunnels.get(&id))
             && seq != 0
         {
-            queue.push(Kind::Data0, envelope::with_seq(seq, opened));
+            queue.push(Kind::Data2, envelope::with_seq(seq, opened));
         }
         Ok(())
     }
@@ -1341,7 +1341,7 @@ impl State {
         if seq != 0
             && let Some(queue) = self.tunnels.get(&id)
         {
-            queue.push(Kind::Data0, envelope::written(seq));
+            queue.push(Kind::Data2, envelope::written(seq));
         }
     }
 
@@ -1447,7 +1447,7 @@ impl State {
             Forwarded::Event(event) => self.fan_out(event),
             Forwarded::Loopback(payload) => {
                 if let Some(queue) = self.loopback_owner.and_then(|t| self.tunnels.get(&t)) {
-                    queue.push(Kind::Loopback, payload);
+                    queue.push(Kind::DeviceLoopback, payload);
                 }
             }
             Forwarded::Failed { tag, error } => {
@@ -1502,7 +1502,7 @@ impl State {
             return;
         };
         if let Some(queue) = self.tunnels.get(&tunnel) {
-            queue.push(Kind::Data0, envelope::with_seq(seq, rest));
+            queue.push(Kind::Data2, envelope::with_seq(seq, rest));
         }
         if introspect && let Introspect::Fetching { events, .. } = &mut self.introspect {
             events.push(rest.to_vec());
@@ -1566,7 +1566,7 @@ impl State {
                 for (t, seq) in &waiting {
                     if let Some(queue) = self.tunnels.get(t) {
                         for e in &events {
-                            queue.push(Kind::Data0, envelope::with_seq(*seq, e));
+                            queue.push(Kind::Data2, envelope::with_seq(*seq, e));
                         }
                     }
                 }
@@ -1610,7 +1610,7 @@ impl State {
                 events.push(rest.to_vec());
             }
             if let Some(queue) = self.tunnels.get(&requester.0) {
-                queue.push(Kind::Data0, event);
+                queue.push(Kind::Data2, event);
             }
             if matches!(class, Unsolicited::Sideband { .. }) {
                 self.introspected(Some(()));
@@ -1635,7 +1635,7 @@ impl State {
         };
         let send = |queue: &TunnelQueue, bytes: Vec<u8>| match data {
             true => queue.push_data(bytes),
-            false => queue.push(Kind::Data0, bytes),
+            false => queue.push(Kind::Data2, bytes),
         };
         match targets {
             Some(targets) => {

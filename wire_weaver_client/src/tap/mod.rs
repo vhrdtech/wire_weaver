@@ -264,18 +264,18 @@ impl Tap for ClientTap {
                 tap.message(dir, kind, bytes);
             }
         });
-        // tracers see the data messages: requests out, events (all but empty ones) in
-        if st.tracers.is_empty() || kind > ww_link::Kind::Data2 as u8 {
+        if st.tracers.is_empty() {
             return;
         }
-        let ev = match dir {
-            Dir::Tx => TraceEvent::Request {
+        // tracers see the data messages: requests out, events (all but empty ones) in
+        let ev = match (dir, ww_link::Kind::from_repr(kind)) {
+            (Dir::Tx, Some(ww_link::Kind::Data0)) => TraceEvent::Request {
                 bytes: bytes.to_vec(),
             },
-            Dir::Rx if bytes.is_empty() => return,
-            Dir::Rx => TraceEvent::Event {
+            (Dir::Rx, Some(ww_link::Kind::Data2)) if !bytes.is_empty() => TraceEvent::Event {
                 bytes: bytes.to_vec(),
             },
+            _ => return,
         };
         self.trace(&mut st, ev);
     }

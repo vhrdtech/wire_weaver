@@ -38,11 +38,11 @@ pub fn messages(payloads: &[Vec<u8>; 3]) -> [Message<'_>; 4] {
             bytes: &payloads[0],
         },
         Message::Data {
-            channel: 0,
+            channel: 2,
             bytes: &payloads[1],
         },
         Message::Data {
-            channel: 0,
+            channel: 2,
             bytes: &payloads[2],
         },
         Message::Ping,

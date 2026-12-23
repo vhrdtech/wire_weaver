@@ -21,6 +21,7 @@
 
 ### Breaking
 
+- Servers send data on Data2, `DevicePing` and `DeviceLoopback`, and ignore what other devices send (EVO-113).
 - `LinkConfig` gains `rx_frames`: struct literals that name every field add it (TR-37).
 - `DiscoveryTx`, `TimeTx` and `BusMedium` take the sender key as a type parameter: implementations name it (CBUS-13).
 - `CanTx::send` takes a `mark`, `CanRxFrame` and `Addressed` gain `stamp`: pass `None` without hardware timestamps (CBUS-5).

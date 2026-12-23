@@ -14,7 +14,7 @@ table:
 3. `rx_speed` sends from the device to the host: the device answers each [[request]] with 64 messages, with at most 2
    requests in flight. Gaps in their numbering are lost messages.
 
-The [[link layer]] of the device answers (`Loopback` in [ww_link](../../advanced/link_layer.md)). The command
+The [[link layer]] of the device answers (`DeviceLoopback` in [ww_link](../../advanced/link_layer.md)). The command
 therefore works with any device, whatever its API, without downloading its [[introspection]] data. It exits with an
 error when anything got lost or corrupted, or when the device stopped answering (3 timeouts in a row). The
 numbers above are the defaults of the tuning options, which you can lower for a slow [[transport]] or a device with

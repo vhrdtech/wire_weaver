@@ -90,6 +90,45 @@ fn two_hosts_get_their_own_sessions() {
     assert!(table.is_up(1), "the other host stays up");
 }
 
+/// What another device of the bus sends, in the session it has the other way with this node, takes no slot and
+/// evicts nobody; from the node of a session it keeps the silent host of it no longer.
+#[test]
+fn what_a_device_sends_touches_no_session() {
+    let t0 = Instant::from_millis(100);
+    let mut table = Table::new(config(), 512);
+    table.on_transport_up(t0);
+    let a = connect_host(&mut table, 1, t0);
+    let sent = [
+        Message::DevicePing,
+        Message::Data {
+            channel: 2,
+            bytes: &[1],
+        },
+        Message::DeviceLoopback {
+            repeat: 1,
+            seq: 0,
+            data: &[1],
+        },
+        Message::Disconnect {
+            from: Role::Device,
+            reason: DisconnectReason::RequestByUser,
+        },
+    ];
+    let mut scratch = [0u8; 64];
+    let late = t0 + (PEER_TIMEOUT - ACC);
+    for message in &sent {
+        for key in [1, 3] {
+            assert!(feed_from(&mut table, late, key, message, &mut scratch).is_none());
+        }
+    }
+    assert!(table.is_up(a.slot));
+    assert_eq!(table.key(1), None, "node 3 took no slot");
+
+    table.handle_timeout(t0 + PEER_TIMEOUT);
+    let down = table.poll_event().expect("the host was silent");
+    assert_eq!(down.event, LinkEvent::Down(DownReason::PeerTimeout));
+}
+
 /// A host's hello into a full table takes over the session heard from longest ago; anything else from a new sender
 /// is dropped.
 #[test]
@@ -163,12 +202,12 @@ fn ping_and_peer_timeout_per_session() {
     table.handle_timeout(t0 + PING);
     assert_eq!(
         drain_table(&mut table, t0 + PING),
-        [(a.slot, Some(Kind::Ping)), (a.slot, None)]
+        [(a.slot, Some(Kind::DevicePing)), (a.slot, None)]
     );
     table.handle_timeout(t0 + half + PING);
     assert_eq!(
         drain_table(&mut table, t0 + half + PING),
-        [(b.slot, Some(Kind::Ping)), (b.slot, None)]
+        [(b.slot, Some(Kind::DevicePing)), (b.slot, None)]
     );
 
     // host 2 keeps talking, host 1 went quiet
@@ -374,7 +413,7 @@ mod server {
         let normal = Priority::NORMAL.level() << 5;
         push(&queue, 2, &data(&[1, normal]));
         run_ready(&mut server);
-        assert_eq!(*log.borrow(), [(2, Out::Message(Kind::Data0))]);
+        assert_eq!(*log.borrow(), [(2, Out::Message(Kind::Data2))]);
         log.borrow_mut().clear();
 
         // an event goes to both; what host 2 had is flushed before the framer moves on to host 1
@@ -383,9 +422,9 @@ mod server {
             *log.borrow(),
             [
                 (2, Out::Flush),
-                (1, Out::Message(Kind::Data0)),
+                (1, Out::Message(Kind::Data2)),
                 (1, Out::Flush),
-                (2, Out::Message(Kind::Data0)),
+                (2, Out::Message(Kind::Data2)),
             ]
         );
         log.borrow_mut().clear();
@@ -403,7 +442,7 @@ mod server {
         .unwrap();
         assert_eq!(
             *log.borrow(),
-            [(2, Out::Flush), (1, Out::Message(Kind::Data0))]
+            [(2, Out::Flush), (1, Out::Message(Kind::Data2))]
         );
         let a2 = connect(&mut server, &queue, 1);
         assert_ne!(a2, a);
@@ -425,7 +464,7 @@ mod server {
         use core::cell::Cell;
         use ww_client_server::timed::{AtQueue, SharedTime};
 
-        const DATA: (u8, Out) = (1, Out::Message(Kind::Data0));
+        const DATA: (u8, Out) = (1, Out::Message(Kind::Data2));
 
         fn data_to(host: u8) -> (u8, Out) {
             (host, DATA.1)
@@ -772,7 +811,7 @@ mod framed {
         run();
         a.receive(&sent);
         b.receive(&sent);
-        assert_eq!(a.take(Kind::Data0), [vec![0xA, urgent]]);
-        assert_eq!(b.take(Kind::Data0), [vec![0xB, urgent]]);
+        assert_eq!(a.take(Kind::Data2), [vec![0xA, urgent]]);
+        assert_eq!(b.take(Kind::Data2), [vec![0xB, urgent]]);
     }
 }

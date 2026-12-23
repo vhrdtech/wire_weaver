@@ -1681,7 +1681,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   when the program ended right after. See [CAN, host side](docs/transport/can.md#host-side), `can::tests`,
   `ww_hub` `tests::shutdown_closes_the_can_buses`.
 - 🧪 **TR-6 CAN** · `v0.5.x` — A client reaches the server on one node of a CAN or CAN FD bus by its node id, with
-  `ww_client_server` on Data0 over the bus link: the 29-bit ID carries priority, framer head, destination, source
+  `ww_client_server` on Data0 and Data2 over the bus link: the 29-bit ID carries priority, framer head, destination, source
   and a count, a split message ends with a CRC-16. Nodes use `ww_device::can` (`mcu/wire_weaver_can_mcan` on M_CAN,
   `can_blinky` on B129A); the host's `CanBus` runs SocketCAN or gs_usb with an event loop per node, hub key
   `can:<bus>:<node>`, and `CanStats` count repeats, gaps and RX FIFO losses. Hardware check open: CBUS-6. See
@@ -2062,6 +2062,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `.._without_a_record_is_not_guessed`, `a_kept_definition_gets_its_missing_record`; `ww_self`
   `a_catch_all_left_out_is_kept_beside_the_entry`; `ww_snapshots` `a_superseded_definition_is_copied_with_its_record`,
   `a_fetched_definition_has_its_record`.
+- ✅ **EVO-113 Each link message tells its direction** · `v0.5.x` — Wire break of `ww_link`, line `w2.0`, generation 2:
+  a device sends its data on Data2 (requests stay on Data0) and has its own `DevicePing` and `DeviceLoopback`, and a
+  `Disconnect` ends with its sender's role. `sender_of` reads the role of any message; each side drops its own role's
+  before it touches a session. Two nodes can hold sessions both ways under one node id, as CLT-14 needs.
+  `ww_client_server` stays on `w3`: its bytes don't change. No conformance case changes. Tests `wire_weaver_client`
+  `can::tests::both_ways`, `ww_device` `what_a_device_sends_touches_no_session`. See
+  [Who sent a message](docs/advanced/link_layer.md#who-sent-a-message).
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

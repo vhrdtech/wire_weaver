@@ -58,7 +58,7 @@ fn hello_is_repeated_until_the_deadline() {
     assert_eq!(result, Err(SetupTimeout));
     assert_eq!(waits, [50, 100, 200, 250, 250, 150]);
     assert_eq!(waits.iter().sum::<u32>() * MS, SETUP_TIMEOUT);
-    assert_eq!(late, [], "a second is over at the deadline only");
+    assert!(late.is_empty(), "a second is over at the deadline only");
     assert_eq!((p.sent(), p.next_timeout_in()), (vec![], None));
 }
 

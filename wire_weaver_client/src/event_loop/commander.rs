@@ -105,7 +105,7 @@ pub struct Commander {
     /// Shared by all clones: the one that drops last disconnects, see the `Drop` impl, unless this is true: the event
     /// loop was stopped by [Commander::disconnect] (`asynch` or `blocking`) and has not run again since.
     clones: Arc<AtomicBool>,
-    /// The thread of the current-thread tokio runtime this Commander was made on, which runs its event loop: a drop
+    /// The thread of the current-thread tokio runtime the connect ran on, which runs its event loop: a drop
     /// there can't wait for the loop, see the `Drop` impl.
     loop_thread: Option<std::thread::ThreadId>,
     /// The connection's own clock steering (CLT-46), see [Commander::clock_sync]
@@ -399,6 +399,12 @@ impl Commander {
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
         }
+    }
+
+    /// Makes `thread` the one that runs the event loop, for a Commander made on another thread (the blocking pool),
+    /// see [current_thread_runtime].
+    pub(crate) fn set_loop_thread(&mut self, thread: Option<std::thread::ThreadId>) {
+        self.loop_thread = thread;
     }
 
     /// Set the timeout used by default by this CommandSender.
@@ -2396,7 +2402,7 @@ impl Drop for Commander {
 }
 
 /// This thread, when it drives a current-thread tokio runtime (`#[tokio::test]`, `new_current_thread`).
-fn current_thread_runtime() -> Option<std::thread::ThreadId> {
+pub(crate) fn current_thread_runtime() -> Option<std::thread::ThreadId> {
     let rt = tokio::runtime::Handle::try_current().ok()?;
     (rt.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread)
         .then(|| std::thread::current().id())

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Dropping a client on a current-thread runtime no longer blocks it for 50 ms (CLT-115). See `wire_weaver_client`.
+
 ## [0.18.0] - 2026-12-23
 
 - A dependency's enum with a catch-all may gain a variant without a new wire line (EVO-111). See `wire_weaver_evolution`, `ww_self`.

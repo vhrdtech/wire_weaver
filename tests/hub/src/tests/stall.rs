@@ -266,3 +266,29 @@ fn connect_of_a_dynamic_client_never_stops_its_runtime() {
         )
     });
 }
+
+/// A client dropped on its current-thread runtime hands its disconnect over: waiting for the event loop, which runs on
+/// the same thread, would block that thread until the wait's limit, 50 ms each time (CLT-115). The fastest of a few
+/// drops counts, so a loaded PC does not fail it.
+#[tokio::test]
+async fn a_drop_on_the_runtime_of_its_connect_never_waits() {
+    let _device = device("hub/stall-drop");
+    let mut fastest = Duration::MAX;
+    for _ in 0..5 {
+        let client = Client::config(|c| {
+            c.in_process_path("hub/stall-drop".into())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connected");
+        assert_eq!(client.add(2, 3).call().await.unwrap(), 5);
+        let start = std::time::Instant::now();
+        drop(client);
+        fastest = fastest.min(start.elapsed());
+    }
+    assert!(
+        fastest < Duration::from_millis(25),
+        "the fastest drop blocked its runtime for {fastest:?}"
+    );
+}

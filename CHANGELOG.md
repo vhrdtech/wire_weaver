@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
 - **Breaking:** takes exact_units 0.2.0 and ww_base with it; saved API snapshots name the new version.
 - Dropping a client on a current-thread runtime no longer blocks it for 50 ms (CLT-115). See `wire_weaver_client`.
 

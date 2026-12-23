@@ -2,8 +2,10 @@
 
 use crate::pair::MS;
 use std::collections::HashSet;
+#[cfg(feature = "std")]
+use ww_client_core::Maps;
 use ww_client_core::{
-    Answer, Arrays, Expired, LATE_ANSWER, Maps, Queued, Requests, SeqNumbers, Storage,
+    Answer, Arrays, Expired, LATE_ANSWER, Queued, Requests, SeqNumbers, Storage,
 };
 
 const TIMEOUT: u32 = 500 * MS;
@@ -191,6 +193,7 @@ macro_rules! with_storage {
 
 macro_rules! with_both {
     ($($test:ident)*) => {
+        #[cfg(feature = "std")]
         with_storage!(maps: Maps; $($test)*);
         with_storage!(arrays: Arrays<4>; $($test)*);
     };
@@ -236,6 +239,7 @@ fn the_ninth_timeout_moves_firmware_to_longer_numbers() {
     assert_eq!(b.send(TIMEOUT, 'c'), REMEMBERED + 2);
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn a_pc_remembers_every_timeout() {
     let mut b = Bench::<Maps>::new(u32::MAX);

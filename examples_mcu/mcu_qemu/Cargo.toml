@@ -55,6 +55,8 @@ static_cell = "2.1"
 
 wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
 ww_client_server = { path = "../../ww_client_server", default-features = false }
+# the request table of qemu-flash-table-shared (CLT-118)
+ww_client_core = { path = "../../ww_client_core" }
 ww_stream = { path = "../../ww_stream", default-features = false }
 ww_framer = { path = "../../ww_framer" }
 ww_link = { path = "../../ww_link" }
@@ -533,6 +535,20 @@ bench = false
 [[bin]]
 name = "qemu-flash-chorus-link"
 path = "src/bin/flash_chorus_link.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-table-shared"
+path = "src/bin/flash_table_shared.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-table-plain"
+path = "src/bin/flash_table_plain.rs"
 test = false
 doctest = false
 bench = false

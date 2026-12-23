@@ -518,6 +518,7 @@ dependencies = [
  "static_cell",
  "wire_weaver",
  "ww_chorus",
+ "ww_client_core",
  "ww_client_server",
  "ww_crc",
  "ww_date_time",
@@ -1115,6 +1116,14 @@ version = "0.1.0"
 dependencies = [
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "ww_client_core"
+version = "0.19.1"
+dependencies = [
+ "ww_client_server",
+ "ww_link",
 ]
 
 [[package]]

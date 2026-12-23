@@ -7,7 +7,7 @@ use core::time::Duration;
 const TOLERANCE_MICROS: u32 = 10;
 
 /// A length of time, as [Time] measures it.
-pub trait Span: Copy + Ord + Mul<u32, Output = Self> + Div<u32, Output = Self> {
+pub trait Span: Copy + Ord + core::fmt::Debug + Mul<u32, Output = Self> + Div<u32, Output = Self> {
     /// This many milliseconds.
     fn from_millis(ms: u32) -> Self;
     /// This many microseconds.
@@ -18,7 +18,7 @@ pub trait Span: Copy + Ord + Mul<u32, Output = Self> + Div<u32, Output = Self> {
 ///
 /// A PC uses `std::time::Instant` (feature `std`), firmware a `u64` of microseconds since boot. Lengths of time are
 /// a type of their own, so that firmware computes them in 32 bits.
-pub trait Time: Copy + Ord {
+pub trait Time: Copy + Ord + core::fmt::Debug {
     /// What lies between two points in time.
     type Span: Span;
 

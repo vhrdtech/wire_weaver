@@ -473,7 +473,7 @@ impl RxCore {
     }
 
     /// The error a client gets for a device it can't talk to. `payload` is the message that told.
-    fn refused(&self, refused: Refused<'_>, payload: &[u8]) -> anyhow::Error {
+    fn refused(&mut self, refused: Refused<'_>, payload: &[u8]) -> anyhow::Error {
         anyhow!(match refused {
             Refused::BeforeHello(version) => Error::IncompatibleLinkVersion {
                 device: format!("{} (before the hello)", numbers(&version)),

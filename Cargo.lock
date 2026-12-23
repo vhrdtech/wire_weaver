@@ -6235,6 +6235,7 @@ dependencies = [
  "ww_byte_stream",
  "ww_can_sim",
  "ww_chorus",
+ "ww_client_core",
  "ww_client_server",
  "ww_clock_fit",
  "ww_crc",
@@ -6476,6 +6477,16 @@ dependencies = [
  "ww_quantity",
  "ww_self",
  "ww_si",
+ "ww_version",
+]
+
+[[package]]
+name = "ww_client_core"
+version = "0.19.1"
+dependencies = [
+ "defmt 1.1.1",
+ "ww_client_server",
+ "ww_link",
  "ww_version",
 ]
 

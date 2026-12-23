@@ -11,6 +11,7 @@
 
 ### Features
 
+- `builder::RequestWriter` writes a request with its arguments in place; `util::read_queued` reads a `Queued` event (CLT-14).
 - `request::RequestInfo`: the types and longest messages of one request, implemented by generated code (CLT-117).
 - `max_len`: the lengths of trait paths, stream opens, observe requests and answers with errors (CLT-117).
 - `target::observed`: the properties an `Observe` asks for; `ObserveMode` converts from and to `wire_weaver::observe::ObserveMode` (CLT-111).

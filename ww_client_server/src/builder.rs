@@ -1,7 +1,7 @@
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
     BufWriter, Error,
-    buf_writer::{BufWriterState, UnsizedBuilder},
+    buf_writer::{BufWriterState, RevPos, UnsizedBuilder},
     tail_bytes::TailBytes,
 };
 
@@ -54,6 +54,22 @@ pub fn write_request<'b>(
         PlainKind::Commit => (13, &[][..]),
     };
     let mut wr = BufWriter::new(buf);
+    write_head(&mut wr, seq, priority, path, discriminant)?;
+    if matches!(kind, PlainKind::Call(_) | PlainKind::Write(_)) {
+        wr.write(&TailBytes(data))?;
+    }
+    wr.finish_and_take()
+}
+
+/// Everything of a request up to its data. Inlined: [write_request] is the same code as if it stood there.
+#[inline(always)]
+fn write_head(
+    wr: &mut BufWriter<'_>,
+    seq: u32,
+    priority: Priority,
+    path: &[ResourceIndex],
+    discriminant: u8,
+) -> Result<(), Error> {
     wr.write_uvlq32(seq)?;
     wr.write(&priority.to_wire())?;
     // no context
@@ -64,11 +80,77 @@ pub fn write_request<'b>(
     for id in path {
         wr.write_unib32(id.get().0)?;
     }
-    wr.write_nib_masked(discriminant)?;
-    if matches!(kind, PlainKind::Call(_) | PlainKind::Write(_)) {
-        wr.write(&TailBytes(data))?;
+    wr.write_nib_masked(discriminant)
+}
+
+/// A request whose arguments or value are serialized where they go, without a buffer of their own.
+///
+/// The bytes are those of [write_request] with the same data. The arguments go into [data](Self::data) between
+/// [new](Self::new) and [finish](Self::finish), which know nothing of their type: a client links both once.
+pub struct RequestWriter<'b> {
+    wr: BufWriter<'b>,
+    /// Lengths pushed from here on belong to the data
+    data_at: RevPos,
+    /// A read and a commit have none, not even its alignment
+    has_data: bool,
+}
+
+impl<'b> RequestWriter<'b> {
+    /// Starts a request; the data in `kind` is not looked at.
+    ///
+    /// # Errors
+    ///
+    /// When it doesn't fit `buf`.
+    #[inline(never)]
+    pub fn new(
+        buf: &'b mut [u8],
+        seq: u32,
+        priority: Priority,
+        path: &[ResourceIndex],
+        kind: PlainKind<'_>,
+    ) -> Result<Self, Error> {
+        let discriminant = match kind {
+            PlainKind::Call(_) => 0,
+            PlainKind::Read => 2,
+            PlainKind::Write(_) => 4,
+            PlainKind::Commit => 13,
+        };
+        let mut wr = BufWriter::new(buf);
+        write_head(&mut wr, seq, priority, path, discriminant)?;
+        let has_data = matches!(kind, PlainKind::Call(_) | PlainKind::Write(_));
+        if has_data {
+            wr.align_byte();
+        }
+        let data_at = wr.rev_len_pos();
+        Ok(Self {
+            wr,
+            data_at,
+            has_data,
+        })
     }
-    wr.finish_and_take()
+
+    /// Where the serialized arguments of a call or the value of a write go.
+    #[inline(always)]
+    pub fn data(&mut self) -> &mut BufWriter<'b> {
+        &mut self.wr
+    }
+
+    /// The whole request.
+    ///
+    /// # Errors
+    ///
+    /// When it doesn't fit the buffer.
+    #[inline(never)]
+    pub fn finish(mut self) -> Result<&'b [u8], Error> {
+        self.wr.latched()?;
+        if self.has_data {
+            // the lengths inside the data end the data, the path's comes after them
+            let newest = self.wr.rev_len_pos();
+            self.wr.encode_len_fifo(newest, self.data_at)?;
+            self.wr.align_byte();
+        }
+        self.wr.finish_and_take()
+    }
 }
 
 impl EventBuilder {
@@ -145,7 +227,9 @@ mod tests {
 
     use crate::{
         Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind,
-        builder::{ErrorBuilder, EventBuilder, EventKindBuilder, PlainKind, write_request},
+        builder::{
+            ErrorBuilder, EventBuilder, EventKindBuilder, PlainKind, RequestWriter, write_request,
+        },
         resource_path,
     };
 
@@ -273,6 +357,67 @@ mod tests {
     struct Custom<'i> {
         a: u8,
         b: RefVec<'i, u8>,
+    }
+
+    #[derive_shrink_wrap(borrowed)]
+    struct Bits {
+        a: bool,
+    }
+
+    fn check_in_place(data: &impl SerializeShrinkWrap, path: &[crate::ResourceIndex]) {
+        let mut buf = [0u8; 64];
+        let data_bytes = data.to_ww_bytes(&mut buf).unwrap();
+        for kind in [PlainKind::Call(data_bytes), PlainKind::Write(data_bytes)] {
+            let (mut a, mut b) = ([0u8; 64], [0u8; 64]);
+            let expected = write_request(&mut a, 200, Priority::NORMAL, path, kind).unwrap();
+            let mut request =
+                RequestWriter::new(&mut b, 200, Priority::NORMAL, path, kind).unwrap();
+            data.ser_shrink_wrap(request.data()).unwrap();
+            assert_eq!(request.finish().unwrap(), expected, "{kind:?} {path:?}");
+        }
+    }
+
+    #[test]
+    fn data_serialized_in_place_is_the_same_request() {
+        let short = Custom {
+            a: 37,
+            b: RefVec::new_bytes(b"1234"),
+        };
+        let long = [7u8; 20];
+        let long = Custom {
+            a: 1,
+            b: RefVec::new_bytes(&long),
+        };
+        for path in [
+            &resource_path([])[..],
+            &resource_path([1]),
+            &resource_path([2, 300, 5]),
+        ] {
+            check_in_place(&(), path);
+            check_in_place(&Bits { a: true }, path);
+            check_in_place(&0x1234_5678u32, path);
+            check_in_place(&short, path);
+            check_in_place(&long, path);
+            for kind in [PlainKind::Read, PlainKind::Commit] {
+                let (mut a, mut b) = ([0u8; 64], [0u8; 64]);
+                let expected = write_request(&mut a, 1, Priority::NORMAL, path, kind).unwrap();
+                let request = RequestWriter::new(&mut b, 1, Priority::NORMAL, path, kind).unwrap();
+                assert_eq!(request.finish().unwrap(), expected, "{kind:?} {path:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn data_that_does_not_fit_is_an_error() {
+        let path = resource_path([1]);
+        let mut buf = [0u8; 6];
+        let kind = PlainKind::Call(&[]);
+        let mut request = RequestWriter::new(&mut buf, 1, Priority::NORMAL, &path, kind).unwrap();
+        // some of it latches its error, which `finish` returns
+        _ = RefVec::new_bytes(&[7u8; 8]).ser_shrink_wrap(request.data());
+        _ = 1u32.ser_shrink_wrap(request.data());
+        request.data().write_u32_latch(1);
+        assert!(request.finish().is_err());
     }
 
     #[test]

@@ -15,6 +15,7 @@ use wire_weaver::shrink_wrap::{
     BufReader, BufWriter, Error, SerializeShrinkWrap, UVlq32, ref_vec::RefVec,
     tail_bytes::TailBytes,
 };
+use ww_si::Millis;
 
 /// Serialize an `Ok` event of any kind. Links the serializer of every [EventKind], see the [module docs](self):
 /// device code uses the writer of its kind instead.
@@ -99,6 +100,20 @@ pub fn read_reply(event: &[u8]) -> Result<(u32, Reply<'_>), Error> {
         Reply::Other
     };
     Ok((seq, reply))
+}
+
+/// The seq and the wait of an [EventKind::Queued] event, `None` for any other. Apart from [read_reply], which says
+/// [Other](Reply::Other) for it, so that only a client which waits for such a request links this.
+pub fn read_queued(event: &[u8]) -> Option<(u32, Millis<u32>)> {
+    let mut rd = BufReader::new(event);
+    let seq = rd.read_uvlq32().ok()?;
+    let is_queued = rd.read_bool().ok()?
+        && rd.read_nib_value().ok()? == EventKindDiscriminants::Queued.discriminant();
+    if !is_queued {
+        return None;
+    }
+    let wait = rd.read_uvlq32().ok()?;
+    Some((seq, Millis::new(wait)))
 }
 
 /// Serialize an event carrying `error`.
@@ -227,6 +242,27 @@ mod tests {
         let other = read_reply(whole(&mut buf, 0, Ok(item))).unwrap();
         assert!(matches!(other, (0, Reply::Other)));
         assert!(read_reply(&[]).is_err());
+    }
+
+    #[test]
+    fn read_queued_reads_only_queued() {
+        let mut buf = [0; 64];
+        for seq in SEQS {
+            for wait in [0, 127, 90_000] {
+                let queued = EventKind::Queued {
+                    wait: Millis::new(UVlq32(wait)),
+                };
+                let event = whole(&mut buf, seq, Ok(queued));
+                assert_eq!(read_queued(event), Some((seq, Millis::new(wait))));
+            }
+            assert_eq!(
+                read_queued(whole(&mut buf, seq, Ok(EventKind::Written))),
+                None
+            );
+            let error = WwError::new(6, ErrorKind::BadPath);
+            assert_eq!(read_queued(whole(&mut buf, seq, Err(error))), None);
+        }
+        assert_eq!(read_queued(&[]), None);
     }
 
     #[test]

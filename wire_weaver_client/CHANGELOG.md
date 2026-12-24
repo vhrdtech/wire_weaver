@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `Error` has a variant `DeviceOverrun(Overrun)`: add it where you match every variant (CLT-126).
 - `ApiInfo` has a `board` field, from a USB device's API id or the hub: add it where you build one (SRV-112).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
@@ -84,6 +85,9 @@
 
 ### Fixes
 
+- A device that floods sideband, introspection data, a reliable stream or loopback answers loses the link with `Error::DeviceOverrun` (CLT-126).
+- Data, updates and items without bytes count against a queue's bound, and are dropped and counted (CLT-126).
+- Loopback answers no test waits for are ignored, repeated `Queued`, `Query` and `Close` don't pile up (CLT-126).
 - A device refused for what it speaks fails connect with `Incompatible..` or `UnknownPeerFormat`, not `ConnectFailed`; `Error::is_incompatible` tells (CLT-122).
 - The link setup timeout covers the wait for a device to get ready: without a peer timeout it hung (CLT-124).
 - `can::discovery::listen` keeps what it hears right after the start: `BusDiscovery::start_with_events` (CBUS-4).

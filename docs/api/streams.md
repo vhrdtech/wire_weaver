@@ -153,7 +153,8 @@ after the open reaches the handle; [[events]] before it are not buffered.
 - `close()` closes the stream on the device. Dropping the handle doesn't.
 
 When user code doesn't read, the host queues at most `ClientConfig::stream_queue_bytes` (4 MiB by default) of a
-stream's items. The host drops what comes beyond, counts it in `dropped()` and reports it once as `Dropped`.
+stream's items. The host drops what comes beyond, counts it in `dropped()` and reports it once as `Dropped`. A device that fills the queue with
+[[sideband]] alone, which has no data to drop, loses its link with `Error::DeviceOverrun`.
 
 Counted and [[reliable streams]] return a `PositionedStream<T>` instead, with positions, [[gaps]] and resuming, see
 [Reading on the host](../advanced/lossless_host.md).

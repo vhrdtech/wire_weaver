@@ -1479,6 +1479,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device says it is ready. A device that answers the hello and then sends nothing fails the connect at that deadline,
   also without a peer timeout (CLT-123). Pointers: `ww_client_core` (`LinkTx::device_info`),
   `event_loop::core::tests::a_device_that_never_gets_ready_fails_link_setup`.
+- ✅ **CLT-126 A device can't grow the client's memory** · `v0.5.x` — every queue a device's messages fill is bounded.
+  A plain stream's or sink's queue holds as many events as its byte limit (4 MiB at least) has room for at their fixed
+  size. Data takes half of the places at most and is dropped and counted; sideband alone filling all ends the link with
+  `Error::DeviceOverrun`, which names what the device did. So do introspection data past the largest bundle, a reliable
+  stream past its window, and loopback answers past a running test's window. Repeated `Queued`, `Query` and `Close`
+  cost one entry each, observers and counted streams drop past the same event bound. A slow reader keeps its link.
+  The hub's queues are not bounded yet. Tested in `event_loop::core::tests::device_overrun`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

@@ -157,7 +157,7 @@ pub const DEFAULT_MAX_MESSAGE_LEN: usize = 16_384;
 pub type SeqTy = u32;
 /// Default for [ClientConfig::max_seq], the largest request seq number that is serialized into 3 bytes.
 pub const DEFAULT_MAX_SEQ: SeqTy = (1 << 21) - 1;
-pub use error::{CallError, DecodeReply, Error, OutcomeError};
+pub use error::{CallError, DecodeReply, Error, OutcomeError, Overrun};
 pub use error_list::{ErrorList, set_strict_error_lists};
 
 pub use ww_client_server;

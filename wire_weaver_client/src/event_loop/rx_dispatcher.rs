@@ -5,11 +5,11 @@ use crate::client::sink::SinkLink;
 use crate::detail::{CommonReply, DetailRenderer};
 use crate::event_loop::command::{ForwardSink, Forwarded, StreamOpenHook};
 use crate::event_loop::core::FullRetry;
-use crate::event_loop::event_queue::{EventReceiver, EventSender};
+use crate::event_loop::event_queue::{EventReceiver, EventSender, SendError};
 use crate::global_paths::AbsoluteRetry;
 use crate::rt::StdInstant as Instant;
-use crate::{Error, RawStreamEvent, SeqTy};
-use std::collections::HashMap;
+use crate::{Error, Overrun, RawStreamEvent, SeqTy};
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -183,6 +183,10 @@ pub(crate) struct RxDispatcher {
     /// Requests that take no room at the device anymore while their seq stays in use, since the last
     /// [Self::take_received]: it keeps them until their time, or they timed out.
     received: Vec<SeqTy>,
+    /// Seqs in use that tx was told of with [Self::take_received]: a device may repeat `Queued` (CLT-126)
+    told_received: HashSet<SeqTy>,
+    /// The device went past a bound with the last message: its link is to end
+    pub(crate) overrun: Option<Overrun>,
     /// Both sides' limits of the current link, from link setup: a reply the device refused for its length is
     /// answered with [Error::MessageTooBig] naming them
     pub(crate) message_limit: Option<crate::MessageLimit>,
@@ -285,8 +289,10 @@ impl RxDispatcher {
         };
         let tag = *tag;
         if let Ok(EventKind::Queued { wait }) = &event.result {
-            self.received.push(seq);
             self.requests.queued(seq, wait_of(*wait));
+            if self.told_received.insert(seq) {
+                self.received.push(seq);
+            }
         }
         // stream data under the request's seq (introspection) and a timed request's `Queued` come before the answer
         let last = !matches!(
@@ -390,6 +396,7 @@ impl RxDispatcher {
         // tunnel seqs: the device's seqs in flight are the tx side's now
         self.freed.clear();
         self.received.clear();
+        self.told_received.clear();
     }
 
     /// Seq numbers that became reusable since the last call.
@@ -432,6 +439,7 @@ impl RxDispatcher {
 
     fn wait_for(&mut self, now: Instant, seq: SeqTy, timeout: Duration, waiter: Waiter) {
         // the seq is still in use by the new request, so it is not freed here
+        self.told_received.remove(&seq);
         match self.requests.insert(now, seq, timeout, waiter) {
             Ok(None | Some(Waiter::Forward(_))) => {}
             Ok(Some(Waiter::Call(replaced))) => replaced.finish(Err(Error::User(
@@ -445,6 +453,7 @@ impl RxDispatcher {
     fn free(&mut self, seq: SeqTy) {
         // its room with it: a `received` after this could be for the next request with the seq
         self.rooms.remove(&seq);
+        self.told_received.remove(&seq);
         self.freed.push(seq);
     }
 
@@ -466,14 +475,23 @@ impl RxDispatcher {
             match expired.is_free {
                 true => self.free(seq),
                 // may still lie in its FIFO: better that than to wait for the late answer that never comes
-                false => self.received.push(seq),
+                false => self.no_room(seq),
             }
         }
         while let Some(seq) = self.requests.release(now) {
             self.free(seq);
         }
         let due = self.rooms.extract_if(|_, until| until.is_due(now));
-        self.received.extend(due.map(|(seq, _)| seq));
+        for seq in due.map(|(seq, _)| seq).collect::<Vec<_>>() {
+            self.no_room(seq);
+        }
+    }
+
+    /// The request with `seq` takes no room at the device anymore: tx hears it once.
+    fn no_room(&mut self, seq: SeqTy) {
+        if self.told_received.insert(seq) {
+            self.received.push(seq);
+        }
     }
 
     /// Requests whose caller went away (its future dropped) before the answer: cancelled on a device that reads
@@ -635,12 +653,20 @@ impl RxDispatcher {
                         return;
                     }
                     if let Some(listeners) = self.stream_handlers.get_mut(&path) {
-                        listeners.retain(|tx| {
-                            let keep = tx.send(ev.clone()).is_ok();
-                            if !keep {
+                        listeners.retain(|tx| match tx.send(ev.clone()) {
+                            Ok(()) => true,
+                            Err(SendError::Gone) => {
                                 debug!("dropped subscriber for stream at {:?}", path);
+                                false
                             }
-                            keep
+                            Err(SendError::Flood { limit }) => {
+                                self.overrun = Some(Overrun::StreamFlood {
+                                    path: path.iter().map(|p| p.get().0).collect(),
+                                    limit,
+                                });
+                                // it hears that the link went
+                                true
+                            }
                         });
                         if listeners.is_empty() {
                             self.stream_handlers.remove(&path);
@@ -651,7 +677,8 @@ impl RxDispatcher {
                     let path = path.iter().map(|p| p.unwrap()).collect::<Vec<_>>();
                     match self.positioned.get(&path) {
                         Some(shared) => {
-                            shared.lock().on_item(head, data.as_slice());
+                            let taken = shared.lock().on_item(head, data.as_slice());
+                            self.overrun = taken.err();
                             shared.wake();
                         }
                         None => trace!("stream event for {path:?}, which is not open"),
@@ -859,11 +886,11 @@ impl RxDispatcher {
                 if let Waiter::Call(call) = waiter {
                     call.done_tx.queued();
                 }
-                self.received.push(seq);
+                self.no_room(seq);
             }
             Queued::Late => {
                 if self.rooms.remove(&seq).is_some() {
-                    self.received.push(seq);
+                    self.no_room(seq);
                 }
             }
             Queued::Unknown => warn!("unknown seq: {seq}"),

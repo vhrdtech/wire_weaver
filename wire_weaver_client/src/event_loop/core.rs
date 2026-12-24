@@ -87,6 +87,9 @@ pub(crate) enum ToTx {
     Rekeyed,
     /// A request without a reply (seq 0), e.g., a stream's `Ack`: sent only while the link is up.
     Send(Vec<u8>),
+    /// [Self::Send] of what a stream answers its device with (`Ack`, `Resend`): tx says [ToRx::StreamAnswerTaken] once it
+    /// took it, and rx makes no more until then. They are cumulative, so what waits meanwhile becomes one (CLT-126).
+    StreamAnswer(Vec<u8>),
     /// The device answered `TraitNotFound` to a request with a `GlobalCompact` path: send it again with its
     /// `GlobalFull` path, and that trait's later requests too (API-20).
     RetryFull {
@@ -98,7 +101,7 @@ pub(crate) enum ToTx {
     /// The device answered `TraitNotFound` to a request with a `GlobalFull` path: the connection's
     /// [GlobalPaths](crate::global_paths::GlobalPaths) sends it again with the trait's absolute path (SRV-53).
     ResolveAbsolute(Box<crate::global_paths::AbsoluteRetry>),
-    /// `Loopback` message received, for a running loopback test. `intact` is [loopback::is_intact] of its data.
+    /// `Loopback` message received, for a running loopback test that asked for it ([ToRx::LoopbackAsked]). `intact` is [loopback::is_intact] of its data.
     Loopback { seq: u32, len: usize, intact: bool },
     /// Rx is exiting (remote Disconnect, peer timeout, read error, ...) and tx should too,
     /// without sending anything else.
@@ -143,6 +146,14 @@ pub(crate) enum ToRx {
     ObserveRoute {
         hook: Box<crate::client::observe::ObserveRouteHook>,
     },
+    /// Tx took a [ToTx::StreamAnswer].
+    StreamAnswerTaken,
+    /// A loopback test starts, with this many answers on the way at most ([LoopbackTest::window]); None: it ended.
+    ///
+    /// [LoopbackTest::window]: loopback::LoopbackTest::window
+    LoopbackTest(Option<u32>),
+    /// The loopback test asks the device for this many answers. Delivered before the request leaves.
+    LoopbackAsked(u32),
     /// [Command::CallerGone]: look for requests whose caller went away.
     CallerGone,
     /// Transport is up, rx should start expecting link setup messages.
@@ -734,6 +745,7 @@ fn on_ctl(
 pub(crate) mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
 
+    mod device_overrun;
     mod request_window;
     mod send_order;
 

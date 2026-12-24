@@ -9,6 +9,24 @@ use exact_units::Bytes;
 use wire_weaver::call::ErrorKind as CallErrorKind;
 use ww_error::RawCommonErrorOwned;
 
+/// What a device did that ended its link, see [Error::DeviceOverrun].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum Overrun {
+    /// Sideband alone filled the queue of a plain stream or a sink, or a device sent more introspection data than a
+    /// bundle may have.
+    #[error(
+        "sent more than {limit} events or bytes that can't be dropped on the stream at {path:?}"
+    )]
+    StreamFlood { path: Vec<u32>, limit: usize },
+    /// A reliable stream went on past its window, without an `Ack` that let it.
+    #[error("sent on past the window of {window} bytes of the reliable stream at {path:?}")]
+    ReliableWindow { path: Vec<u32>, window: usize },
+    /// Answers to a running loopback test that it didn't ask for, more than the test's whole window.
+    #[error("sent more than {limit} loopback answers the running test didn't ask for")]
+    Loopback { limit: u32 },
+}
+
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("Called a method that required event loop to be running")]
@@ -174,6 +192,10 @@ pub enum Error {
     },
     #[error("All command senders were dropped")]
     CmdTxDropped,
+    /// The device sent more than the protocol lets it, or than this host asked for, and more than this host keeps
+    /// (CLT-126): the link was closed. A program that reads slowly doesn't get here, its data is dropped and counted.
+    #[error("The device {0}: the link was closed")]
+    DeviceOverrun(Overrun),
     #[error("Exit command received")]
     ExitRequested,
     #[error("No ping from device")]
@@ -529,6 +551,7 @@ impl Error {
             | Error::CmdTxDropped
             | Error::ExitRequested
             | Error::NoPingFromDevice
+            | Error::DeviceOverrun(_)
             | Error::Transport(_)
             | Error::HubRefused { .. } => CallErrorKind::Unavailable,
             Error::NoTransportSelected

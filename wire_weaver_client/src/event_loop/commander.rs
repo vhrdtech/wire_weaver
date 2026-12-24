@@ -19,7 +19,7 @@ use crate::config::IntrospectBundle;
 use crate::detail::DetailRenderers;
 use crate::device_info::DeviceApiInfo;
 use crate::event_loop::command::{Command, StreamOpenHook};
-use crate::event_loop::event_queue::event_queue;
+use crate::event_loop::event_queue::{bulk_queue, event_queue};
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::rx_dispatcher::StreamUpdateReceiver;
@@ -2331,8 +2331,8 @@ impl TransportCommander {
             },
             RequestKindOwned::Introspect,
         )?;
-        // introspection data must not be dropped
-        let (stream_event_tx, stream_event_rx) = event_queue(usize::MAX);
+        // introspection data must not be dropped: a device that sends more than a bundle may have loses the link
+        let (stream_event_tx, stream_event_rx) = bulk_queue(ww_self::compressed::MAX_LEN);
         self.cmd_tx
             .send(Command::OnStreamEvent {
                 path_kind: Box::new(PathKindOwned::Absolute {
@@ -2366,8 +2366,8 @@ impl TransportCommander {
             },
             RequestKindOwned::Introspect,
         )?;
-        // introspection data must not be dropped
-        let (stream_event_tx, stream_event_rx) = event_queue(usize::MAX);
+        // introspection data must not be dropped: a device that sends more than a bundle may have loses the link
+        let (stream_event_tx, stream_event_rx) = bulk_queue(ww_self::compressed::MAX_LEN);
         self.cmd_tx
             .blocking_send(Command::OnStreamEvent {
                 path_kind: Box::new(PathKindOwned::Absolute {

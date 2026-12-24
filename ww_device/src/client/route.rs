@@ -163,6 +163,14 @@ struct Opening {
     /// Of the wish that `stage` is about.
     turn: u32,
     path: RoutePath,
+    /// Whether the board may have it open while it is `Due`: its answer didn't come, or was no use.
+    is_sent: bool,
+}
+
+impl Opening {
+    fn is_of(&self, wish: &Wish) -> bool {
+        wish.is_wanted && wish.turn == self.turn
+    }
 }
 
 /// Where the task and the loop of a [Route] meet: a part of its static.
@@ -194,6 +202,7 @@ impl Door {
                 stage: Stage::Closed,
                 turn: 0,
                 path: RoutePath::EMPTY,
+                is_sent: false,
             })),
             waker: WakerCell::new(),
             listed: Mutex::new(Cell::new(0)),
@@ -261,9 +270,14 @@ impl Door {
     fn set_stage(&self, stage: Stage) {
         critical_section::with(|cs| {
             let cell = self.opening.borrow(cs);
+            let before = cell.get();
             cell.set(Opening {
                 stage,
-                ..cell.get()
+                is_sent: matches!(
+                    (before.stage, stage),
+                    (Stage::Asked | Stage::Open, Stage::Due(_))
+                ),
+                ..before
             });
         });
     }
@@ -364,29 +378,25 @@ impl<const N: usize> ArgsCell<N> {
 
     /// Serializes `args`, for the `prepare` of [Door::open].
     pub(super) fn set(&self, args: &dyn WriteArgs) -> Result<(), RouteError> {
-        critical_section::with(|cs| {
-            let (len, bytes) = &mut *self.0.borrow_ref_mut(cs);
-            let mut wr = BufWriter::new(bytes);
-            let written = args.write(&mut wr).and_then(|()| wr.finish_and_take());
-            match written {
-                Ok(args) => {
-                    *len = u16::try_from(args.len()).unwrap_or(u16::MAX);
-                    Ok(())
-                }
-                Err(_) => Err(RouteError::Refused(CallError::TooLong {
-                    len: None,
-                    max: Bytes::new(u32::try_from(N).unwrap_or(u32::MAX)),
-                })),
-            }
-        })
+        // not in the critical section: the type's own code writes them
+        let mut bytes = [0; N];
+        let mut wr = BufWriter::new(&mut bytes);
+        let written = args.write(&mut wr).and_then(|()| wr.finish_and_take());
+        let Ok(len) = written.map(|args| args.len()) else {
+            return Err(RouteError::Refused(CallError::TooLong {
+                len: None,
+                max: Bytes::new(u32::try_from(N).unwrap_or(u32::MAX)),
+            }));
+        };
+        let len = u16::try_from(len).unwrap_or(u16::MAX);
+        critical_section::with(|cs| *self.0.borrow_ref_mut(cs) = (len, bytes));
+        Ok(())
     }
 
-    /// Reads the arguments, in a critical section.
+    /// Reads a copy of the arguments.
     pub(super) fn with<R>(&self, f: impl FnOnce(&[u8]) -> R) -> R {
-        critical_section::with(|cs| {
-            let (len, bytes) = &*self.0.borrow_ref(cs);
-            f(bytes.get(..(*len).into()).unwrap_or(&[]))
-        })
+        let (len, bytes) = critical_section::with(|cs| *self.0.borrow_ref(cs));
+        f(bytes.get(..len.into()).unwrap_or(&[]))
     }
 }
 
@@ -518,8 +528,38 @@ pub trait RouteList<'p>: sealed::Sealed {
     #[doc(hidden)]
     fn list(&self) -> &'p [&'p dyn Route];
 
+    /// Whose turn it is to send.
+    #[doc(hidden)]
+    fn round(&self) -> Option<&Cell<Round>>;
+
     #[doc(hidden)]
     fn message(message: RouteMessage<'p>) -> Option<Self::Message>;
+}
+
+/// Most messages of open routes between two looks at what came in: a task that fills a sink all the time must not keep
+/// the loop from reading.
+pub(super) const SENT_IN_A_ROW_MAX: u8 = 8;
+
+/// Which route of a list sends next, so that a busy one doesn't hold up those behind it.
+#[doc(hidden)]
+#[derive(Copy, Clone, Debug)]
+pub struct Round {
+    /// Its place in the list.
+    first: u8,
+    /// Messages that may still go out before the loop reads again.
+    left: u8,
+}
+
+impl Round {
+    pub(super) const NEW: Self = Self {
+        first: 0,
+        left: SENT_IN_A_ROW_MAX,
+    };
+
+    /// The loop has read what came in.
+    pub(super) fn start(&mut self) {
+        self.left = SENT_IN_A_ROW_MAX;
+    }
 }
 
 /// A message on its way out.
@@ -556,18 +596,25 @@ impl<'p> RouteList<'p> for NoRoutes {
     }
 
     #[inline(always)]
+    fn round(&self) -> Option<&Cell<Round>> {
+        None
+    }
+
     fn message(_message: RouteMessage<'p>) -> Option<Infallible> {
         None
     }
 }
 
 /// The streams, observed properties and sinks of a board, see [PeerLink::with_routes](super::PeerLink::with_routes).
-pub struct Routes<'p>(&'p [&'p dyn Route]);
+pub struct Routes<'p> {
+    list: &'p [&'p dyn Route],
+    round: Cell<Round>,
+}
 
 impl Drop for Routes<'_> {
     /// The loop is gone.
     fn drop(&mut self) {
-        run::unlist(self.0);
+        run::unlist(self.list);
     }
 }
 
@@ -578,7 +625,11 @@ impl<'p> RouteList<'p> for Routes<'p> {
     type Message = RouteMessage<'p>;
 
     fn list(&self) -> &'p [&'p dyn Route] {
-        self.0
+        self.list
+    }
+
+    fn round(&self) -> Option<&Cell<Round>> {
+        Some(&self.round)
     }
 
     fn message(message: RouteMessage<'p>) -> Option<RouteMessage<'p>> {
@@ -599,7 +650,10 @@ impl<'p> Routes<'p> {
             let other = critical_section::with(|cs| door.listed.borrow(cs).replace(id_of(shared)));
             assert!(other == 0, "a route is in the list of one loop, once");
         }
-        Self(list)
+        Self {
+            list,
+            round: Cell::new(Round::NEW),
+        }
     }
 }
 
@@ -624,8 +678,10 @@ pub(super) mod run {
             if opening.stage != Stage::Closed {
                 door.set_stage(Stage::Closed);
                 let wish = door.wish();
-                route.lost(wish.is_wanted && wish.turn == opening.turn);
+                route.lost(opening.is_of(&wish));
             }
+            // the board can have come back as another one, which the task learns from its ticket
+            door.wake();
         }
     }
 
@@ -642,15 +698,7 @@ pub(super) mod run {
         for route in list {
             let door = route.door();
             let (wish, opening) = (door.wish(), door.opening());
-            let is_same = wish.is_wanted && wish.turn == opening.turn;
-            match opening.stage {
-                Stage::Asked | Stage::Open if !is_same => {
-                    door.set_stage(Stage::Leaving);
-                    route.lost(false);
-                }
-                Stage::Due(_) if !is_same => door.set_stage(Stage::Closed),
-                _ => {}
-            }
+            leave(*route);
             if door.opening().stage == Stage::Closed && wish.is_wanted {
                 match check(wish.since) {
                     Ok(()) => {
@@ -663,6 +711,7 @@ pub(super) mod run {
                                 stage: Stage::Due(now),
                                 turn: wish.turn,
                                 path: wish.path,
+                                is_sent: false,
                             });
                         });
                     }
@@ -672,6 +721,23 @@ pub(super) mod run {
             has_work |= is_ready(*route, now, has_number);
         }
         has_work
+    }
+
+    /// Takes back what no task wants anymore.
+    fn leave(route: &dyn Route) {
+        let door = route.door();
+        let opening = door.opening();
+        if opening.is_of(&door.wish()) {
+            return;
+        }
+        match opening.stage {
+            Stage::Due(_) if !opening.is_sent => door.set_stage(Stage::Closed),
+            Stage::Asked | Stage::Open | Stage::Due(_) => {
+                door.set_stage(Stage::Leaving);
+                route.lost(false);
+            }
+            Stage::Closed | Stage::Leaving => {}
+        }
     }
 
     fn is_ready(route: &dyn Route, now: u64, has_number: bool) -> bool {
@@ -691,7 +757,7 @@ pub(super) mod run {
         list.iter().any(|route| {
             let door = route.door();
             let (wish, opening) = (door.wish(), door.opening());
-            let is_same = wish.is_wanted && wish.turn == opening.turn;
+            let is_same = opening.is_of(&wish);
             match opening.stage {
                 Stage::Closed => wish.is_wanted,
                 Stage::Open => !is_same || route.has_work(),
@@ -737,24 +803,41 @@ pub(super) mod run {
         scratch: &mut [u8],
     ) -> Option<(RouteMessage<'p>, Option<Asks>)> {
         let len_max = len_max.min(scratch.len());
+        // a task can have changed its mind since `advance`
+        for route in list {
+            leave(*route);
+        }
+        // closes first: two statics can have the same path, and the board knows the path alone
+        for route in list {
+            let door = route.door();
+            let opening = door.opening();
+            if opening.stage != Stage::Leaving {
+                continue;
+            }
+            let out = scratch.get_mut(..len_max)?;
+            door.set_stage(Stage::Closed);
+            // one longer than a message had an open that was too: the board doesn't have it
+            if let Ok(len) = route.write_close(opening.path.as_slice(), out) {
+                return Some((RouteMessage(Place::Scratch(len)), None));
+            }
+        }
+        let seq = seq?;
         for (nth, route) in (0..).zip(list) {
             let door = route.door();
-            let Opening { stage, turn, path } = door.opening();
-            let path = path.as_slice();
+            let opening = door.opening();
+            if !matches!(opening.stage, Stage::Due(at) if at.is_due(now)) {
+                continue;
+            }
+            let turn = opening.turn;
             let out = scratch.get_mut(..len_max)?;
-            let (written, asks) = match (stage, seq) {
-                (Stage::Leaving, _) => {
-                    door.set_stage(Stage::Closed);
-                    (route.write_close(path, out), None)
-                }
-                (Stage::Due(at), Some(seq)) if at.is_due(now) => {
-                    door.set_stage(Stage::Asked);
-                    (route.write_open(seq, path, out), Some(Asks { nth, turn }))
-                }
-                _ => continue,
-            };
+            let written = route.write_open(seq, opening.path.as_slice(), out);
+            // a task of a higher priority opened it anew meanwhile: this path isn't of what was written
+            if !opening.is_of(&door.wish()) {
+                continue;
+            }
+            door.set_stage(Stage::Asked);
             if let Ok(len) = written {
-                return Some((RouteMessage(Place::Scratch(len)), asks));
+                return Some((RouteMessage(Place::Scratch(len)), Some(Asks { nth, turn })));
             }
             door.set_stage(Stage::Closed);
             let too_long = Failure::TooLong {
@@ -766,29 +849,45 @@ pub(super) mod run {
         None
     }
 
-    /// The next message of an open route.
+    /// The next message of an open route, `None` too when enough went out in a row.
     #[inline(never)]
     pub(crate) fn next<'p>(
         list: &[&'p dyn Route],
+        round: &mut Round,
         now: u64,
         len_max: usize,
         scratch: &mut [u8],
     ) -> Option<RouteMessage<'p>> {
-        list.iter().find_map(|route| {
+        let left = round.left.checked_sub(1)?;
+        let (before, from) = list.split_at_checked(round.first.into())?;
+        let in_turn = (round.first..).zip(from).chain((0..).zip(before));
+        for (nth, route) in in_turn {
             let (wish, opening) = (route.door().wish(), route.door().opening());
             // what a new ticket has to say waits for its own open
             if opening.stage != Stage::Open || wish.turn != opening.turn {
-                return None;
+                continue;
             }
-            route.next(now, opening.path.as_slice(), len_max, scratch)
-        })
+            let Some(message) = route.next(now, opening.path.as_slice(), len_max, scratch) else {
+                continue;
+            };
+            let behind = nth.wrapping_add(1);
+            round.first = if usize::from(behind) < list.len() {
+                behind
+            } else {
+                0
+            };
+            round.left = left;
+            return Some(message);
+        }
+        None
     }
 
     /// Whether nobody waits for the answer to the open of the route `nth` anymore, sent at `turn`.
     pub(crate) fn is_gone(list: &[&dyn Route], nth: u8, turn: u32) -> bool {
         list.get(usize::from(nth)).is_none_or(|route| {
-            let opening = route.door().opening();
-            opening.stage != Stage::Asked || opening.turn != turn
+            let (wish, opening) = (route.door().wish(), route.door().opening());
+            // the answer to the open of a dropped ticket is no use to the next one
+            opening.stage != Stage::Asked || opening.turn != turn || !opening.is_of(&wish)
         })
     }
 
@@ -841,7 +940,8 @@ pub(super) mod run {
         let door = route.door();
         if end == End::Again {
             route.lost(true);
-            door.set_stage(Stage::Due(now));
+            // not at once: a board that always ends it would get an open in every round trip
+            door.set_stage(Stage::Due(now.after(Span::from_millis(OPEN_AGAIN))));
             return;
         }
         // the board forgot the route already where it refused or ended it

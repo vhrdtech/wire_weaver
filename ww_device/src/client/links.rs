@@ -298,6 +298,11 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
             slot.expire(wakers, now);
         }
         let mut has_work = false;
+        if let Some(round) = self.routes.round() {
+            let mut started = round.get();
+            started.start();
+            round.set(started);
+        }
         if R::ROUTES && self.session.is_up() {
             let session = &self.session;
             let check = |since| session.check(since);
@@ -413,7 +418,11 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
         }
         if R::ROUTES && self.session.is_up() {
             let len_max = self.len_max()?;
-            let message = run::next(self.routes.list(), now, len_max, scratch)?;
+            let cell = self.routes.round()?;
+            let mut round = cell.get();
+            let message = run::next(self.routes.list(), &mut round, now, len_max, scratch);
+            cell.set(round);
+            let message = message?;
             return R::message(message).map(Next::Route);
         }
         None

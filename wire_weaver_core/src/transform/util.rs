@@ -190,7 +190,7 @@ pub fn parse_root_args(tokens: proc_macro2::TokenStream) -> syn::Result<RootArgs
     if tokens.is_empty() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
-            "expected `wire = \"w<line>.<revision>\"`, `detail = Type` `short_name = \"pw\"` or \
+            "expected `wire = \"w<line>.<revision>\"`, `detail = Type`, `short_name = \"pw\"` or \
              `own_definitions = \"left_out\"`; outside tests the wire version lives in Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare \
              `#[ww_api_root]` (EVO-31)",
         ));

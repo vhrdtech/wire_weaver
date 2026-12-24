@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- **Breaking:** a connect refused over versions keeps its typed error (CLT-122). See `wire_weaver_client`.
+- A connect refused over versions keeps its typed error, no longer `ConnectFailed` (CLT-122). See `wire_weaver_client`.
 - `type_bundle!` embeds the bundle of one type, for a program that shows and edits its values (EVO-114). See `ww_api`.
 
 ## [0.20.0] - 2026-12-24

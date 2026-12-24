@@ -6,6 +6,9 @@
 //!   that calls 8 methods without those methods and without the runtime: no bootloader and no task is in it;
 //! - instructions, stack and memory of each step of `qemu-client` and `qemu-async-client`, which fail when an answer
 //!   is wrong. The Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles.
+//!
+//! Fails when a client is larger than its [Images::limits] (Roman, 24 Dec 2026): 3 % above the sizes of 0.20.1. They
+//! are raised on purpose, in the change that adds the bytes (streams, sinks), never to get a run green.
 
 use crate::steps::{TARGET, built, elf, steps};
 use crate::{Filter, Res};
@@ -21,6 +24,8 @@ struct Images {
     ok: &'static str,
     /// The feature the images need.
     feature: &'static str,
+    /// The most flash of client and bootloader in bytes, one line per profile of [PROFILES]: alone, in a serving board.
+    limits: [[i64; 2]; 2],
 }
 
 const BLOCKING: Images = Images {
@@ -28,12 +33,14 @@ const BLOCKING: Images = Images {
     run: "qemu-client",
     ok: "client: ok",
     feature: "",
+    limits: [[20_700, 11_100], [30_200, 18_800]],
 };
 const ASYNC: Images = Images {
     flash: "qemu-flash-async-client",
     run: "qemu-async-client",
     ok: "async client: ok",
     feature: "client-async",
+    limits: [[30_800, 19_200], [41_400, 27_600]],
 };
 
 pub fn run(
@@ -43,6 +50,7 @@ pub fn run(
     qemu_host: Option<&str>,
     qemu: bool,
 ) -> Res<()> {
+    let mut over = Vec::new();
     for (profile, async_) in filter.pairs(&PROFILES) {
         let (name, images) = if async_ {
             ("async", ASYNC)
@@ -94,11 +102,33 @@ pub fn run(
         for (what, bytes) in rows {
             println!("  {what:<46} {bytes:>7} B");
         }
+        let at = PROFILES.iter().position(|p| *p == profile);
+        let limits = images.limits[at.ok_or("a profile without limits")?];
+        let sizes = [
+            ("alone", packets - none),
+            ("in a serving board", both - server),
+        ];
+        for ((place, bytes), limit) in sizes.into_iter().zip(limits) {
+            println!(
+                "  {:<46} {limit:>7} B",
+                format!("limit of client and bootloader, {place}")
+            );
+            if bytes > limit {
+                over.push(format!(
+                    "{name} client {place} at {profile}: {bytes} B, {} B over the limit of {limit} B",
+                    bytes - limit
+                ));
+            }
+        }
         if qemu {
             built(qemu_dir, profile, images.run, images.feature)?;
             let elf = elf(qemu_dir, profile, images.run);
             steps(root, &elf, qemu_host, images.ok)?;
         }
     }
-    Ok(())
+    if over.is_empty() {
+        Ok(())
+    } else {
+        Err(over.join("\n").into())
+    }
 }

@@ -1286,7 +1286,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   future: requests and answers lie in a `static` `Peer`, a dropped call frees its slot, `Client` is the loop of a board
   that only calls, and `Server::with_peers` that of one that is called too. Missing: streams, observed properties,
   sinks, keyed arrays and mounts. Pointers: `ww_device::client`, `tests/embedded_client`, `tests/board_peers`,
-  `examples/boot_loader`, `just client-budget`.
+  `examples/boot_loader`, `just client-budget`, which fails when a client outgrows its flash limit.
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,

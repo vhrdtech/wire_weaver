@@ -346,6 +346,11 @@ fn items(cx: &Requests, level: &ApiLevelOwned, path: &LevelPath, nested: usize) 
                 let below = item.get_as_level(cx.api_bundle).expect("api level");
                 let below = util::mod_name(below, cx.api_bundle);
                 all.below.push(quote! { super::#below::request::LENGTHS });
+                content.extend(quote! {
+                    // a static of a stream or a sink names its type from the root: `request::LEVEL::ITEM::Open`
+                    #[allow(unused_imports)]
+                    pub use super::super::#below::request::*;
+                });
             }
             ApiItemKindOwned::Mount { .. } => {
                 let presence = Request::read(

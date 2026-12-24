@@ -71,6 +71,14 @@ pub(crate) fn embedded_client(
         Front::Async => (config.slot_len.or(Some(SlotLen::Auto)), quote! {}),
     };
     let len_consts = request::len_consts(&root_mod, slot_len);
+    // the statics of streams, observed properties and sinks name their types
+    let requests_use = match front {
+        Front::Blocking => quote! {},
+        Front::Async => quote! {
+            #[allow(unused_imports)]
+            pub use #root_mod::request;
+        },
+    };
     let (full_gid, ..) = trait_gid_paths(api_bundle, root);
     let wire = wire_version(wire);
     let link_doc = format!(
@@ -86,6 +94,7 @@ pub(crate) fn embedded_client(
         #level
         #[allow(unused_imports)]
         pub use #root_mod::#ident;
+        #requests_use
         #len_consts
         #message_len
 

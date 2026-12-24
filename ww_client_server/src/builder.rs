@@ -54,8 +54,9 @@ pub enum StreamKind {
     },
     /// [RequestKind::StreamSideband](crate::RequestKind::StreamSideband), without data.
     Sideband(StreamSideband),
-    /// [RequestKind::Observe](crate::RequestKind::Observe), with a whole
-    /// [ObserveRequest](crate::observe::ObserveRequest) written as its data.
+    /// [RequestKind::Observe](crate::RequestKind::Observe), with an [ObserveRequest](crate::observe::ObserveRequest)
+    /// as its data. It is serialized in place: the request isn't aligned in front of it, so its bytes can't be copied
+    /// in.
     Observe,
     /// [RequestKind::SinkWrite](crate::RequestKind::SinkWrite), or its form with units, with the item as its data.
     #[cfg(feature = "streams")]

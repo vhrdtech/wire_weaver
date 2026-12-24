@@ -2,6 +2,7 @@
 
 use board_peers_api::{BoardId, MeasureError, NODE_WIRE_VERSION, Reading};
 use wire_weaver::prelude::*;
+use ww_device::Clock;
 use ww_device::client::{CallError, Peer};
 use ww_si::Millis;
 
@@ -129,7 +130,7 @@ fn a_slot_goes_to_who_waited_for_it() {
             })
         })
         .collect();
-    let until = clock.us() + 100_000;
+    let until = clock.now().as_micros() + 100_000;
     called.world.settle_with::<()>(&mut tasks);
     while clock.step(until) {
         called.world.settle_with(&mut tasks);
@@ -247,12 +248,16 @@ fn a_call_takes_the_accumulation_window_of_the_answer() {
     let clock = SimClock::default();
     let peer: Slots<1> = Peer::with_clock(clock.clone());
     let mut called = connect(&peer, &clock);
-    let start = clock.us();
+    let start = clock.now().as_micros();
     assert_eq!(
         called.world.run(called.other.whoami().call()),
         Ok(BoardId(7))
     );
-    assert_eq!(clock.us() - start, 1000, "a request goes out at once");
+    assert_eq!(
+        clock.now().as_micros() - start,
+        1000,
+        "a request goes out at once"
+    );
 }
 
 #[test]

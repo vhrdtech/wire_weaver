@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
+use std::time::Duration;
 
 use ww_device::{Clock, Instant};
 
@@ -39,16 +40,11 @@ impl SimClock {
         }
         true
     }
-
-    /// Microseconds since the start.
-    pub fn us(&self) -> u64 {
-        self.0.lock().unwrap().now
-    }
 }
 
 impl Clock for SimClock {
     fn now(&self) -> Instant {
-        Instant::from_micros(self.us())
+        Instant::from_micros(self.0.lock().unwrap().now)
     }
 
     async fn wait_until(&self, at: Instant) {
@@ -144,8 +140,8 @@ impl<'a> World<'a> {
     }
 
     /// Lets time pass.
-    pub fn pass(&mut self, ms: u64) {
-        let until = self.clock.us() + ms * 1000;
+    pub fn pass(&mut self, time: Duration) {
+        let until = self.clock.now().as_micros() + time.as_micros() as u64;
         self.settle();
         while self.clock.step(until) {
             self.settle();
@@ -164,7 +160,7 @@ impl<'a> World<'a> {
 
     /// Runs `tasks` side by side to their end, for a minute at most.
     pub fn finish_all<T>(&mut self, mut tasks: Vec<Task<'_, T>>) -> Vec<T> {
-        let until = self.clock.us() + 60_000_000;
+        let until = self.clock.now().as_micros() + 60_000_000;
         loop {
             self.settle_with(&mut tasks);
             if tasks.iter().all(|task| task.result.is_some()) {

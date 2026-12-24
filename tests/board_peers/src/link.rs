@@ -1,5 +1,7 @@
 //! Links that are lost, come back, or never come up.
 
+use std::time::Duration;
+
 use board_peers_api::{BoardId, Reading};
 use wire_weaver::ww_version::WireVersion;
 use ww_device::client::{CallError, Peer};
@@ -59,12 +61,12 @@ fn a_silent_board_is_noticed_and_connected_again() {
     let peer: Slots<1> = Peer::with_clock(clock.clone());
     let mut called = connect(&peer, &clock);
     let other = called.other;
-    called.world.pass(60_000);
+    called.world.pass(Duration::from_millis(60_000));
     assert!(other.link().is_connected(), "an idle link is kept up");
 
     called.line.set_lost(true);
     called.line.hold();
-    called.world.pass(60_000);
+    called.world.pass(Duration::from_millis(60_000));
     assert!(!other.link().is_connected());
     called.line.set_lost(false);
     called.line.let_go();
@@ -77,7 +79,7 @@ fn a_board_of_another_wire_line_is_refused() {
     let clock = SimClock::default();
     let peer: Slots<1> = Peer::with_clock(clock.clone());
     let mut called = start(&peer, &clock, WireVersion::new(2, 0));
-    called.world.pass(100);
+    called.world.pass(Duration::from_millis(100));
     let refused = called.world.run(called.other.whoami().call());
     assert!(
         matches!(refused, Err(CallError::Incompatible { .. })),

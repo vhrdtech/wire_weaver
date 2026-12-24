@@ -1,5 +1,7 @@
 //! Streams (CLT-127).
 
+use std::time::Duration;
+
 use board_sim::tasks::SimClock;
 use client_routes_api::{PeriodError, Reading};
 use tokio::task::LocalSet;
@@ -38,10 +40,10 @@ fn a_plain_stream_on_a_line() {
 
     // a cut line: the loop opens it again
     on.line.set_cut(true);
-    on.world.pass(100);
+    on.world.pass(Duration::from_millis(100));
     assert!(!reader.is_open());
     on.line.set_cut(false);
-    on.world.pass(2000);
+    on.world.pass(Duration::from_millis(2000));
     assert!(reader.is_open());
     on.board.ask(Do::Reading(Reading::new(4)));
     let missed = Missed {
@@ -53,7 +55,7 @@ fn a_plain_stream_on_a_line() {
     assert_eq!(on.world.run(reader.next()), Ok(Reading::new(4)));
 
     drop(reader);
-    on.world.pass(100);
+    on.world.pass(Duration::from_millis(100));
     assert_eq!(on.board.seen().opened, ["readings", "readings"]);
     assert_eq!(on.board.seen().closed, ["readings"]);
 
@@ -75,7 +77,7 @@ fn a_full_ring_drops_the_newest_and_counts() {
     for n in 0..SENT {
         on.board.ask(Do::Reading(Reading::new(n)));
     }
-    on.world.pass(100);
+    on.world.pass(Duration::from_millis(100));
     let mut kept = 0;
     while let Some(value) = reader.try_next().unwrap() {
         assert_eq!(value, Reading::new(kept));

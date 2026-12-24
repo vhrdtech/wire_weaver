@@ -32,11 +32,23 @@ pub mod check;
 )]
 mod client;
 mod error;
+#[cfg_attr(
+    not(any(test, feature = "client-streams")),
+    expect(dead_code, reason = "streams and sinks use the rest")
+)]
 mod lend;
 mod links;
 pub mod observe;
 mod pool;
+#[cfg_attr(
+    not(feature = "client-streams"),
+    expect(dead_code, reason = "streams and sinks use the rest")
+)]
 mod ring;
+#[cfg_attr(
+    not(feature = "client-streams"),
+    expect(dead_code, reason = "streams and sinks use the rest")
+)]
 mod route;
 mod session;
 #[cfg(feature = "client-streams")]

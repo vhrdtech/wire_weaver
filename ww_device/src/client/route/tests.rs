@@ -440,7 +440,8 @@ fn busy_routes_take_turns_and_let_the_loop_read() {
         run::advance(&list, 0, true, &always);
         agree(&list);
     }
-    (a.0.did(), b.0.did());
+    a.0.did();
+    b.0.did();
     let mut round = routes.round().unwrap().get();
     let mut sent = 0;
     while run::next(&list, &mut round, 0, 32, &mut scratch).is_some() {
